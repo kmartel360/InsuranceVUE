@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
 import { ref, computed } from 'vue'
+import { getApiUrl } from '@/config/api'
 
 // Set up axios interceptors once
 let interceptorsSetup = false
@@ -73,7 +74,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const login = async (email, password) => {
     try {
-      const response = await axios.post('/auth/login', {
+      const response = await axios.post(getApiUrl('auth/login'), {
         email,
         password,
       })
@@ -95,7 +96,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const register = async (userData) => {
     try {
-      const response = await axios.post('/auth/register', userData)
+      const response = await axios.post(getApiUrl('auth/register'), userData)
       
       if (response.data.access_token) {
         setAuth(response.data.access_token, response.data.user)
