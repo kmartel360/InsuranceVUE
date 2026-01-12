@@ -17,30 +17,56 @@ const accountData = ref({
   postal_code: '',
   country: 'Canada',
   timezone: '',
+  has_spouse: false,
+  num_dependent_children: 0,
 })
 
 const loading = ref(false)
 const saving = ref(false)
+const error = ref(null)
+const success = ref(false)
 const accountDataLocal = ref({})
 
-onMounted(async () => {
-  // TODO: Load current user data from API
-  // For now, using placeholder data
-  accountDataLocal.value = { ...accountData.value }
+const loadUserData = async () => {
+  loading.value = true
+  error.value = null
+  try {
+    const response = await axios.get('/api/users/me')
+    accountData.value = { ...response.data }
+    accountDataLocal.value = { ...response.data }
+  } catch (err) {
+    console.error('Error loading user data:', err)
+    error.value = 'Failed to load user data'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadUserData()
 })
 
 const resetForm = () => {
   accountDataLocal.value = { ...accountData.value }
+  error.value = null
+  success.value = false
 }
 
 const saveChanges = async () => {
   saving.value = true
+  error.value = null
+  success.value = false
   try {
-    // TODO: API call to update user account
-    await new Promise(resolve => setTimeout(resolve, 1000)) // Simulated delay
-    accountData.value = { ...accountDataLocal.value }
-  } catch (error) {
-    console.error('Error saving account:', error)
+    const response = await axios.put('/api/users/me', accountDataLocal.value)
+    accountData.value = { ...response.data }
+    accountDataLocal.value = { ...response.data }
+    success.value = true
+    setTimeout(() => {
+      success.value = false
+    }, 3000)
+  } catch (err) {
+    console.error('Error saving account:', err)
+    error.value = err.response?.data?.error || 'Failed to save changes'
   } finally {
     saving.value = false
   }
@@ -78,18 +104,53 @@ const timezones = [
     <VCol cols="12">
       <VCard title="Account Details">
         <VCardText>
+          <!-- Loading State -->
+          <VProgressLinear
+            v-if="loading"
+            indeterminate
+            color="primary"
+            class="mb-4"
+          />
+
+          <!-- Error Alert -->
+          <VAlert
+            v-if="error"
+            type="error"
+            closable
+            class="mb-4"
+            @click:close="error = null"
+          >
+            {{ error }}
+          </VAlert>
+
+          <!-- Success Alert -->
+          <VAlert
+            v-if="success"
+            type="success"
+            closable
+            class="mb-4"
+            @click:close="success = false"
+          >
+            Account updated successfully!
+          </VAlert>
+
           <VForm @submit.prevent="saveChanges">
             <VRow>
               <!-- User Information -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2">User Information</div>
+              </VCol>
+              
               <VCol
                 cols="12"
                 md="6"
               >
                 <VTextField
                   v-model="accountDataLocal.email"
-                  label="Email"
+                  label="Email *"
                   type="email"
                   placeholder="email@example.com"
+                  required
                 />
               </VCol>
 
@@ -102,6 +163,12 @@ const timezones = [
                   label="Username"
                   placeholder="username"
                 />
+              </VCol>
+
+              <!-- Personal Information -->
+              <VCol cols="12">
+                <VDivider class="my-2" />
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Personal Information</div>
               </VCol>
 
               <VCol
@@ -151,6 +218,11 @@ const timezones = [
 
               <!-- Address Information -->
               <VCol cols="12">
+                <VDivider class="my-2" />
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Address</div>
+              </VCol>
+
+              <VCol cols="12">
                 <VTextField
                   v-model="accountDataLocal.address"
                   label="Address"
@@ -192,9 +264,40 @@ const timezones = [
                 />
               </VCol>
 
+              <!-- Family Information -->
+              <VCol cols="12">
+                <VDivider class="my-2" />
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Family Information (for Tax Purposes)</div>
+              </VCol>
+
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VSwitch
+                  v-model="accountDataLocal.has_spouse"
+                  label="Has Spouse/Partner"
+                  color="primary"
+                />
+              </VCol>
+
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VTextField
+                  v-model.number="accountDataLocal.num_dependent_children"
+                  label="Number of Dependent Children"
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                />
+              </VCol>
+
               <!-- Account Status -->
               <VCol cols="12">
                 <VDivider class="my-2" />
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Account Status</div>
               </VCol>
 
               <VCol
@@ -204,6 +307,10 @@ const timezones = [
                 <VSwitch
                   v-model="accountDataLocal.active"
                   label="Account Active"
+                  color="success"
+                  disabled
+                  hint="Contact administrator to change account status"
+                  persistent-hint
                 />
               </VCol>
 
@@ -212,21 +319,25 @@ const timezones = [
                 md="6"
               >
                 <VTextField
-                  :model-value="accountDataLocal.roles?.join(', ') || ''"
+                  :model-value="accountDataLocal.roles?.join(', ') || 'User'"
                   label="Roles"
                   readonly
+                  variant="filled"
+                  bg-color="grey-lighten-4"
                 />
               </VCol>
 
               <!-- Form Actions -->
               <VCol
                 cols="12"
-                class="d-flex gap-4"
+                class="d-flex gap-4 mt-4"
               >
                 <VBtn
                   type="submit"
                   :loading="saving"
+                  color="primary"
                 >
+                  <VIcon start icon="ri-save-line" />
                   Save changes
                 </VBtn>
 
@@ -235,7 +346,9 @@ const timezones = [
                   variant="outlined"
                   type="reset"
                   @click.prevent="resetForm"
+                  :disabled="saving"
                 >
+                  <VIcon start icon="ri-refresh-line" />
                   Reset
                 </VBtn>
               </VCol>
