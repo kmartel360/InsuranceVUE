@@ -32,6 +32,7 @@ services:
       FLASK_ENV: production
       SESSION_TYPE: sqlalchemy
       SESSION_SQLALCHEMY_TABLE: sessions
+      SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
     volumes:
       - ./instance:/app/instance
       - ./docs:/app/docs
@@ -45,8 +46,12 @@ services:
       sh -c "
         echo 'Waiting for database...' &&
         sleep 5 &&
-        echo 'Running database migrations...' &&
-        flask db upgrade &&
+        if [ \"$$SKIP_MIGRATIONS\" != \"true\" ]; then
+          echo 'Running database migrations...' &&
+          flask db upgrade
+        else
+          echo 'Skipping migrations (SKIP_MIGRATIONS=true)'
+        fi &&
         echo 'Starting gunicorn...' &&
         gunicorn --bind 0.0.0.0:5000 --workers 4 --timeout 120 --access-logfile - --error-logfile - run:app
       "

@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 # Configuration
 SQLITE_DB = os.getenv('SQLITE_PATH', 'instance/data.db')
-POSTGRES_URL = os.getenv('DATABASE_URL', 'postgresql://insurance_user:password@localhost:5432/insurance_db')
+POSTGRES_URL = os.getenv('DATABASE_URL', 'postgresql://insurance_user:adminadmin@192.168.0.19:6332/insurance_db')
 
 def export_sqlite_to_json(sqlite_path, output_file='data_backup.json'):
     """Export all data from SQLite to JSON file"""
@@ -60,6 +60,14 @@ def export_sqlite_to_json(sqlite_path, output_file='data_backup.json'):
                         value = value.isoformat()
                     elif isinstance(value, Decimal):
                         value = float(value)
+                    
+                    # Special handling for policy_event.statement_month
+                    # SQLite has it as Date, PostgreSQL expects String(7) YYYY-MM format
+                    if table_name == 'policy_event' and column.name == 'statement_month' and value:
+                        # Convert YYYY-MM-DD to YYYY-MM
+                        if isinstance(value, str) and len(value) >= 7:
+                            value = value[:7]  # Take only YYYY-MM part
+                    
                     row_dict[column.name] = value
                 table_data.append(row_dict)
             
@@ -114,11 +122,63 @@ def import_json_to_postgres(json_file, postgres_url):
         print("\n🗑️  Clearing existing tables...")
         connection = engine.connect()
         
+        # Define table import order (parent tables before children due to foreign keys)
+        # Tables not in this list will be imported alphabetically after these
+        table_order = [
+            'roles',
+            'users',
+            'roles_users',
+            'personal_info',
+            'refresh_tokens',
+            'insurance_company',
+            'client',
+            'policy_type',
+            'policy',
+            'policy_event',
+            'commercial_coverage',
+            'contacts',
+            'client_document',
+            'tax_profile',
+            'tax_bracket',
+            'tax_category',
+            'budget',
+            'budget_month',
+            'home_office_settings',
+            'home_office_expense',
+            'vehicle_expense',
+            'todo_items',
+            'audit_logs'
+        ]
+        
+        # Sort tables by dependency order
+        tables_to_import = []
+        remaining_tables = []
+        
+        for table_name in data_export['tables'].keys():
+            # Skip system tables
+            if table_name in ['sessions', 'alembic_version'] or table_name.startswith('_alembic_tmp_'):
+                continue
+            
+            if table_name in table_order:
+                tables_to_import.append((table_order.index(table_name), table_name))
+            else:
+                remaining_tables.append(table_name)
+        
+        # Sort by dependency order, then add remaining alphabetically
+        tables_to_import.sort()
+        sorted_table_names = [t[1] for t in tables_to_import] + sorted(remaining_tables)
+        
         # Import tables
         total_rows = 0
-        for table_name, table_data in data_export['tables'].items():
-            if table_name == 'sessions':
+        for table_name in sorted_table_names:
+            table_data = data_export['tables'][table_name]
+            
+            # Skip if already skipped above
+            if table_name in ['sessions', 'alembic_version']:
                 print(f"  ├─ Skipping {table_name} (system table)")
+                continue
+            if table_name.startswith('_alembic_tmp_'):
+                print(f"  ├─ Skipping {table_name} (temporary migration table)")
                 continue
                 
             print(f"  ├─ Importing table: {table_name}")
