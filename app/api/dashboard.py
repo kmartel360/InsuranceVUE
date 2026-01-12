@@ -42,10 +42,9 @@ def get_dashboard_stats():
     
     try:
         # Query PolicyEvent table for the specified month
-        # Filter by statement_month year and month
+        # statement_month is stored as YYYY-MM string format
         events = models.PolicyEvent.query.filter(
-            extract('year', models.PolicyEvent.statement_month) == year,
-            extract('month', models.PolicyEvent.statement_month) == month
+            models.PolicyEvent.statement_month == month_str
         ).all()
         
         # Initialize counters
