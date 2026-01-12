@@ -3,6 +3,10 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# Build argument for API URL
+ARG VITE_API_BASE_URL=https://api.kmartel.com
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
 # Copy package files
 COPY package*.json ./
 
@@ -15,7 +19,7 @@ RUN npm install --legacy-peer-deps
 # Copy rest of source code
 COPY . .
 
-# Build for production
+# Build for production with the API URL
 RUN npm run build
 
 # Production stage with nginx
