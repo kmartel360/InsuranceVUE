@@ -171,6 +171,11 @@ class PolicyEventHandler:
                 expiry_date = None
         
         # 8. Create PolicyEvent
+        # Convert statement_month_date to YYYY-MM string format for VARCHAR(7) column
+        statement_month_str = None
+        if statement_month_date:
+            statement_month_str = statement_month_date.strftime('%Y-%m')
+        
         event = PolicyEvent(
             policy_id=policy.id,
             client_customer_code=policy.client_customer_code,
@@ -182,7 +187,7 @@ class PolicyEventHandler:
             premium=premium_val,
             commission_rate=commission_rate,
             actual_commission=actual_commission,
-            statement_month=statement_month_date,
+            statement_month=statement_month_str,
             line_of_business_id=event_data.get('line_of_business_id') or policy.line_of_business_id,
             insurance_company_id=event_data.get('insurance_company_id') or policy.insurance_company_id
         )
