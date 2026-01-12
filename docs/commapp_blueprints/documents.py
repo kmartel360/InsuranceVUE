@@ -617,8 +617,22 @@ def register(app):
                     download_url = make_download_url(doc_id, safe_client, token=token)
                 return jsonify({"doc_id": doc_id, "filename": filename, "download_url": download_url})
 
-            return send_file(file_path, as_attachment=True, download_name=filename,
-                             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            # Convert DOCX to PDF
+            try:
+                from docx2pdf import convert as docx2pdf_convert
+                pdf_filename = filename.replace('.docx', '.pdf')
+                pdf_path = os.path.join(docs_dir, pdf_filename)
+                docx2pdf_convert(file_path, pdf_path)
+                current_app.logger.info(f"Successfully converted certificate to PDF: {pdf_path}")
+                
+                # Return PDF instead of DOCX
+                return send_file(pdf_path, as_attachment=True, download_name=pdf_filename,
+                                mimetype="application/pdf")
+            except Exception as pdf_error:
+                current_app.logger.warning(f"Failed to convert to PDF: {pdf_error}. Falling back to DOCX")
+                # Fallback to DOCX if PDF conversion fails
+                return send_file(file_path, as_attachment=True, download_name=filename,
+                                mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
         except Exception as e:
             try:
                 current_app.logger.exception("[EXPORT CERTIFICATE] failed")

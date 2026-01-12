@@ -990,13 +990,22 @@ def api_client_document_pdf(customer_code, doc_id):
         if not row:
             return jsonify({"error": "Document not found"}), 404
         
+        # Handle both datetime and string formats for created_at
+        created_at = row[5]
+        if hasattr(created_at, 'isoformat'):
+            created_at = created_at.isoformat()
+        elif created_at:
+            created_at = str(created_at)
+        else:
+            created_at = None
+        
         rec = {
             "id": row[0],
             "client_customer_code": row[1],
             "policy_id": row[2],
             "filename": row[3],
             "original_filename": row[4],
-            "created_at": row[5].isoformat() if row[5] else None,
+            "created_at": created_at,
         }
 
         base_docs = os.path.join(current_app.root_path, "..", "docs")
