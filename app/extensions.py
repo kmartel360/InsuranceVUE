@@ -25,14 +25,14 @@ cors = CORS(
             "origins": allowed_origins,
             "supports_credentials": True,
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization"],
+            "allow_headers": ["Content-Type", "Authorization", "x-operator"],
             "expose_headers": ["Content-Type", "Authorization"]
         },
         r"/auth/*": {
             "origins": allowed_origins,
             "supports_credentials": True,
             "methods": ["GET", "POST", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization"],
+            "allow_headers": ["Content-Type", "Authorization", "x-operator"],
             "expose_headers": ["Content-Type", "Authorization"]
         }
     }

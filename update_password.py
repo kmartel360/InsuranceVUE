@@ -3,6 +3,10 @@
 Update user password in production database
 """
 import os
+
+# Set DATABASE_URL BEFORE importing app to ensure connection to production PostgreSQL
+os.environ['DATABASE_URL'] = "postgresql://insurance_user:adminadmin@192.168.0.19:6332/insurance_db"
+
 from app import create_app, db
 import models
 
@@ -13,9 +17,8 @@ NEW_PASSWORD = "adminadmin"
 def update_password():
     """Update user password"""
     print(f"🔐 Updating password for: {EMAIL}")
-    
-    # Set DATABASE_URL for production
-    os.environ['DATABASE_URL'] = "postgresql://insurance_user:adminadmin@192.168.0.19:6332/insurance_db"
+    print(f"   Database: {os.environ['DATABASE_URL']}")
+    print()
     
     # Create Flask app context
     app = create_app()
@@ -29,14 +32,20 @@ def update_password():
             return False
         
         print(f"✓ Found user: {user.username} (ID: {user.id})")
+        print(f"  Current password hash: {user.password[:80]}...")
+        print()
         
         # Update password using Argon2 via app.utils.password
         from app.utils.password import hash_password
-        user.password = hash_password(NEW_PASSWORD)
+        new_hash = hash_password(NEW_PASSWORD)
+        user.password = new_hash
+        
+        print(f"🔑 New password hash: {new_hash[:80]}...")
+        print()
         
         db.session.commit()
         
-        print(f"✅ Password updated successfully!")
+        print(f"✅ Password updated successfully in PostgreSQL!")
         print(f"   Email: {EMAIL}")
         print(f"   Password: {NEW_PASSWORD}")
         
