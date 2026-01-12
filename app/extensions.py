@@ -15,7 +15,10 @@ ma = Marshmallow()
 
 # CORS configuration - allow both /api and /auth routes
 # Configure allowed origins from environment or use defaults
-allowed_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:8080,http://192.168.0.19:8080").split(",")
+allowed_origins = os.getenv(
+    "CORS_ORIGINS", 
+    "https://insurance.kmartel.com,https://api.kmartel.com,http://localhost:5173,http://localhost:3000,http://0.0.0.0:3000,http://192.168.0.19:3000,http://localhost:8080,http://192.168.0.19:8080"
+).split(",")
 
 cors = CORS(
     resources={
