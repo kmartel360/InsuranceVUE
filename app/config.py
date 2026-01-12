@@ -9,7 +9,6 @@ class Config:
     
     # Session configuration - use SQLAlchemy in production
     SESSION_TYPE = os.getenv("SESSION_TYPE", "filesystem")
-    SESSION_SQLALCHEMY = None  # Will be set to db instance in extensions
     SESSION_SQLALCHEMY_TABLE = os.getenv("SESSION_SQLALCHEMY_TABLE", "sessions")
     SESSION_PERMANENT = False
     SESSION_USE_SIGNER = True

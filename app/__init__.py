@@ -13,7 +13,11 @@ def create_app(config_object=Config):
     migrate.init_app(app, db)
     ma.init_app(app)
     cors.init_app(app)
+    
+    # Pass existing db instance to Flask-Session
+    app.config['SESSION_SQLALCHEMY'] = db
     sess.init_app(app)
+    
     apifairy.init_app(app)
 
     # Import models and admin helpers lazily to ensure db metadata is available
