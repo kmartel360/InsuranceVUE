@@ -1,13 +1,18 @@
 # Frontend Dockerfile
-FROM node:20-alpine as builder
+FROM node:20-alpine AS builder
 
 WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
+
+# Copy the build-icons script and iconify plugin files needed for postinstall
+COPY src/plugins/iconify ./src/plugins/iconify
+
+# Install dependencies (this will run postinstall)
 RUN npm install --legacy-peer-deps
 
-# Copy source code
+# Copy rest of source code
 COPY . .
 
 # Build for production
