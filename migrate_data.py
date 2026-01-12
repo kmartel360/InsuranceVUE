@@ -6,7 +6,8 @@ Exports all data from SQLite and imports into PostgreSQL
 import os
 import sys
 import json
-from datetime import datetime
+from datetime import datetime, date, timezone
+from decimal import Decimal
 from sqlalchemy import create_engine, MetaData, Table, inspect
 from sqlalchemy.orm import sessionmaker
 
@@ -32,7 +33,7 @@ def export_sqlite_to_json(sqlite_path, output_file='data_backup.json'):
         
         data_export = {
             'metadata': {
-                'exported_at': datetime.utcnow().isoformat(),
+                'exported_at': datetime.now(timezone.utc).isoformat(),
                 'sqlite_path': sqlite_path,
                 'table_count': len(table_names)
             },
@@ -54,9 +55,11 @@ def export_sqlite_to_json(sqlite_path, output_file='data_backup.json'):
                 row_dict = {}
                 for column in table.columns:
                     value = getattr(row, column.name)
-                    # Handle datetime objects
-                    if isinstance(value, (datetime,)):
+                    # Handle datetime, date, and Decimal objects
+                    if isinstance(value, (datetime, date)):
                         value = value.isoformat()
+                    elif isinstance(value, Decimal):
+                        value = float(value)
                     row_dict[column.name] = value
                 table_data.append(row_dict)
             
