@@ -108,7 +108,7 @@ const loadTaxCategories = async () => {
 const loadBudgets = async () => {
   loading.value = true
   try {
-    const response = await axios.get('/api/budgets?include_monthly=true')
+    const response = await budgetApi.getAll({ include_monthly: true })
     budgets.value = response.data
     totalItems.value = response.data.length
   } catch (error) {
