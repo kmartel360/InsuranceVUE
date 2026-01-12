@@ -9,7 +9,7 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     :item="{
       title: 'Dashboard',
       to: '/dashboard',
-      icon: 'mdi-view-dashboard',
+      icon: 'ri-dashboard-line',
     }"
   />
   <!-- 👉 Insurance Management -->
@@ -23,15 +23,7 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     :item="{
       title: 'Clients',
       to: '/clients',
-      icon: 'mdi-account-group',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Policies',
-      to: '/policies',
-      icon: 'mdi-file-document',
+      icon: 'ri-group-line',
     }"
   />
   
@@ -39,15 +31,7 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     :item="{
       title: 'Todos',
       to: '/todos',
-      icon: 'mdi-checkbox-marked-circle',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Contacts',
-      to: '/contacts',
-      icon: 'mdi-account-box',
+      icon: 'ri-todo-line',
     }"
   />
   
@@ -55,7 +39,7 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     :item="{
       title: 'Certificates',
       to: '/certificates',
-      icon: 'mdi-certificate',
+      icon: 'ri-award-line',
     }"
   />
   
@@ -63,23 +47,7 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     :item="{
       title: 'Renewals',
       to: '/renewals',
-      icon: 'mdi-refresh-circle',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Insurance Companies',
-      to: '/insurance-companies',
-      icon: 'mdi-domain',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Budget',
-      to: '/budget',
-      icon: 'mdi-cash-multiple',
+      icon: 'ri-restart-line',
     }"
   />
 
@@ -106,10 +74,18 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     }"
   />
 
-  <!-- 👉 Tax Tools -->
+  <!-- 👉 Financials -->
   <VerticalNavSectionTitle
     :item="{
-      heading: 'Tax Tools',
+      heading: 'Financials',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Budget',
+      to: '/budget',
+      icon: 'ri-money-dollar-box-line',
     }"
   />
   
@@ -118,6 +94,29 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       title: 'Tax Estimator',
       to: '/tax-estimator',
       icon: 'ri-calculator-line',
+    }"
+  />
+
+  <!-- 👉 Reference Data -->
+  <VerticalNavSectionTitle
+    :item="{
+      heading: 'Contact Management',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Insurance Companies',
+      to: '/insurance-companies',
+      icon: 'ri-building-4-line',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Contacts',
+      to: '/contacts',
+      icon: 'ri-contacts-line',
     }"
   />
 
