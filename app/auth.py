@@ -181,6 +181,85 @@ def logout():
     return jsonify({'message': 'Logout successful'}), 200
 
 
+@auth_bp.route('/forgot-password', methods=['POST'])
+def forgot_password():
+    """Generate password reset token for user"""
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    email = data.get('email', '').strip()
+    
+    if not email:
+        return jsonify({'error': 'Email is required'}), 400
+    
+    # Find user
+    user = models.User.query.filter_by(email=email).first()
+    
+    if not user:
+        # Don't reveal if email exists or not for security
+        return jsonify({'message': 'If that email exists, a reset link has been sent'}), 200
+    
+    # Generate reset token (valid for 1 hour)
+    reset_token = generate_token(user, expiration_hours=1)
+    
+    # In production, you would send this via email
+    # For now, we'll return it directly for testing
+    print(f"🔑 Password reset token for {email}: {reset_token}")
+    
+    return jsonify({
+        'message': 'Password reset token generated',
+        'reset_token': reset_token  # Remove this in production, send via email instead
+    }), 200
+
+
+@auth_bp.route('/reset-password', methods=['POST'])
+def reset_password():
+    """Reset password using reset token"""
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    reset_token = data.get('reset_token', '').strip()
+    new_password = data.get('new_password', '')
+    
+    if not reset_token:
+        return jsonify({'error': 'Reset token is required'}), 400
+    
+    if not new_password:
+        return jsonify({'error': 'New password is required'}), 400
+    
+    # Validate password strength
+    if len(new_password) < 8:
+        return jsonify({'error': 'Password must be at least 8 characters long'}), 400
+    
+    # Verify token and get user
+    payload = verify_token(reset_token)
+    
+    if not payload:
+        return jsonify({'error': 'Invalid or expired reset token'}), 401
+    
+    user = models.User.query.get(payload['user_id'])
+    
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    # Update password
+    try:
+        user.password = hash_password(new_password)
+        db.session.commit()
+        
+        print(f"✅ Password reset successful for {user.email}")
+        
+        return jsonify({'message': 'Password reset successful'}), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"❌ Password reset failed: {e}")
+        return jsonify({'error': 'Failed to reset password'}), 500
+
+
 @auth_bp.route('/verify', methods=['GET'])
 def verify():
     """Verify JWT token and return user data"""
