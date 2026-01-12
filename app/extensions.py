@@ -6,12 +6,34 @@ from flask_admin import Admin
 from flask_session import Session
 from flask_security import Security
 from apifairy import APIFairy
+import os
 
 
 db = SQLAlchemy()
 migrate = Migrate()
 ma = Marshmallow()
-cors = CORS(resources={r"/api/*": {"origins": ["http://localhost:3000"], "supports_credentials": True}})
+
+# CORS configuration - allow both /api and /auth routes
+# Configure allowed origins from environment or use defaults
+allowed_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:8080,http://192.168.0.19:8080").split(",")
+
+cors = CORS(
+    resources={
+        r"/api/*": {
+            "origins": allowed_origins,
+            "supports_credentials": True,
+            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"]
+        },
+        r"/auth/*": {
+            "origins": allowed_origins,
+            "supports_credentials": True,
+            "methods": ["GET", "POST", "OPTIONS"],
+            "allow_headers": ["Content-Type", "Authorization"]
+        }
+    }
+)
+
 admin = Admin(name="Admin")
 sess = Session()
 security = Security()

@@ -120,89 +120,90 @@ def import_json_to_postgres(json_file, postgres_url):
         
         # First, drop all tables except sessions (will be created by init_db.sql)
         print("\n🗑️  Clearing existing tables...")
-        connection = engine.connect()
         
-        # Define table import order (parent tables before children due to foreign keys)
-        # Tables not in this list will be imported alphabetically after these
-        table_order = [
-            'roles',
-            'users',
-            'roles_users',
-            'personal_info',
-            'refresh_tokens',
-            'insurance_company',
-            'client',
-            'policy_type',
-            'policy',
-            'policy_event',
-            'commercial_coverage',
-            'contacts',
-            'client_document',
-            'tax_profile',
-            'tax_bracket',
-            'tax_category',
-            'budget',
-            'budget_month',
-            'home_office_settings',
-            'home_office_expense',
-            'vehicle_expense',
-            'todo_items',
-            'audit_logs'
-        ]
-        
-        # Sort tables by dependency order
-        tables_to_import = []
-        remaining_tables = []
-        
-        for table_name in data_export['tables'].keys():
-            # Skip system tables
-            if table_name in ['sessions', 'alembic_version'] or table_name.startswith('_alembic_tmp_'):
-                continue
+        # Use begin() for automatic transaction management and commit
+        with engine.begin() as connection:
+            # Define table import order (parent tables before children due to foreign keys)
+            # Tables not in this list will be imported alphabetically after these
+            table_order = [
+                'roles',
+                'users',
+                'roles_users',
+                'personal_info',
+                'refresh_tokens',
+                'insurance_company',
+                'client',
+                'policy_type',
+                'policy',
+                'policy_event',
+                'commercial_coverage',
+                'contacts',
+                'client_document',
+                'tax_profile',
+                'tax_bracket',
+                'tax_category',
+                'budget',
+                'budget_month',
+                'home_office_settings',
+                'home_office_expense',
+                'vehicle_expense',
+                'todo_items',
+                'audit_logs'
+            ]
             
-            if table_name in table_order:
-                tables_to_import.append((table_order.index(table_name), table_name))
-            else:
-                remaining_tables.append(table_name)
-        
-        # Sort by dependency order, then add remaining alphabetically
-        tables_to_import.sort()
-        sorted_table_names = [t[1] for t in tables_to_import] + sorted(remaining_tables)
-        
-        # Import tables
-        total_rows = 0
-        for table_name in sorted_table_names:
-            table_data = data_export['tables'][table_name]
+            # Sort tables by dependency order
+            tables_to_import = []
+            remaining_tables = []
             
-            # Skip if already skipped above
-            if table_name in ['sessions', 'alembic_version']:
-                print(f"  ├─ Skipping {table_name} (system table)")
-                continue
-            if table_name.startswith('_alembic_tmp_'):
-                print(f"  ├─ Skipping {table_name} (temporary migration table)")
-                continue
+            for table_name in data_export['tables'].keys():
+                # Skip system tables
+                if table_name in ['sessions', 'alembic_version'] or table_name.startswith('_alembic_tmp_'):
+                    continue
                 
-            print(f"  ├─ Importing table: {table_name}")
+                if table_name in table_order:
+                    tables_to_import.append((table_order.index(table_name), table_name))
+                else:
+                    remaining_tables.append(table_name)
             
-            # Reflect table structure
-            table = Table(table_name, metadata, autoload_with=engine)
+            # Sort by dependency order, then add remaining alphabetically
+            tables_to_import.sort()
+            sorted_table_names = [t[1] for t in tables_to_import] + sorted(remaining_tables)
             
-            # Insert data in batches
-            rows = table_data['rows']
-            if rows:
-                batch_size = 100
-                for i in range(0, len(rows), batch_size):
-                    batch = rows[i:i+batch_size]
-                    connection.execute(table.insert(), batch)
+            # Import tables
+            total_rows = 0
+            for table_name in sorted_table_names:
+                table_data = data_export['tables'][table_name]
                 
-                total_rows += len(rows)
-                print(f"  │  ✓ Imported {len(rows)} rows")
-            else:
-                print(f"  │  ⊘ No data to import")
-        
-        connection.close()
-        
-        print(f"\n✅ Import complete!")
-        print(f"   Total rows imported: {total_rows}")
+                # Skip if already skipped above
+                if table_name in ['sessions', 'alembic_version']:
+                    print(f"  ├─ Skipping {table_name} (system table)")
+                    continue
+                if table_name.startswith('_alembic_tmp_'):
+                    print(f"  ├─ Skipping {table_name} (temporary migration table)")
+                    continue
+                    
+                print(f"  ├─ Importing table: {table_name}")
+                
+                # Reflect table structure
+                table = Table(table_name, metadata, autoload_with=engine)
+                
+                # Insert data in batches
+                rows = table_data['rows']
+                if rows:
+                    batch_size = 100
+                    for i in range(0, len(rows), batch_size):
+                        batch = rows[i:i+batch_size]
+                        connection.execute(table.insert(), batch)
+                    
+                    total_rows += len(rows)
+                    print(f"  │  ✓ Imported {len(rows)} rows")
+                else:
+                    print(f"  │  ⊘ No data to import")
+            
+            # Transaction will auto-commit when exiting the 'with' block
+            
+            print(f"\n✅ Import complete!")
+            print(f"   Total rows imported: {total_rows}")
         
         return True
         
