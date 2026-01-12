@@ -4,7 +4,6 @@ from decimal import Decimal
 from app.extensions import db
 from sqlalchemy import CheckConstraint
 from sqlalchemy.orm import validates
-from flask_security import UserMixin, RoleMixin
 
 # `db` is provided by `app.extensions` to ensure a single SQLAlchemy instance
 # is shared across the application and models.
@@ -675,7 +674,7 @@ roles_users = db.Table(
 )
 
 
-class Role(db.Model, RoleMixin):
+class Role(db.Model):
     __tablename__ = 'roles'
     id = db.Column(db.Integer(), primary_key=True)
     name = db.Column(db.String(80), unique=True, nullable=False)
@@ -685,7 +684,7 @@ class Role(db.Model, RoleMixin):
         return f"<Role {self.name}>"
 
 
-class User(db.Model, UserMixin):
+class User(db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(256), unique=True, nullable=False, index=True)
