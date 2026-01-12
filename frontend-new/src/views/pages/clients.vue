@@ -58,6 +58,10 @@ const rules = {
   email: v => !v || /.+@.+\..+/.test(v) || 'Invalid email',
 }
 
+const provinces = [
+  'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
+]
+
 // Computed property for auto-generated display name
 const displayName = computed(() => {
   if (clientForm.value.customer_type === 'commercial') {
@@ -320,6 +324,14 @@ onMounted(() => {
               @click="viewClient(item.customer_code)"
             >
               <VIcon icon="ri-eye-line" />
+            </VBtn>
+            <VBtn
+              icon
+              size="small"
+              variant="text"
+              @click="editClient(item)"
+            >
+              <VIcon icon="ri-edit-line" />
             </VBtn>
             <VBtn
               icon

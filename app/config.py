@@ -2,11 +2,18 @@ import os
 
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "change-me")
-    SECURITY_PASSWORD_SALT = os.getenv("SECURITY_PASSWORD_SALT", "change-me-too")
+    SECRET_KEY = os.getenv("SECRET_KEY", "change-me-dev-only")
+    SECURITY_PASSWORD_SALT = os.getenv("SECURITY_PASSWORD_SALT", "change-me-too-dev-only")
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///data.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    
+    # Session configuration - use SQLAlchemy in production
     SESSION_TYPE = os.getenv("SESSION_TYPE", "filesystem")
+    SESSION_SQLALCHEMY = None  # Will be set to db instance in extensions
+    SESSION_SQLALCHEMY_TABLE = os.getenv("SESSION_SQLALCHEMY_TABLE", "sessions")
+    SESSION_PERMANENT = False
+    SESSION_USE_SIGNER = True
+    
     SWAGGER = {"uiversion": 3}
     JSON_SORT_KEYS = False
     

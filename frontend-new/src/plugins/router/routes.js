@@ -41,6 +41,10 @@ export const routes = [
         component: () => import('@/views/pages/insurance-companies.vue'),
       },
       {
+        path: 'insurance-companies/:id',
+        component: () => import('@/views/pages/insurance-companies/_id.vue'),
+      },
+      {
         path: 'budget',
         component: () => import('@/views/pages/budget.vue'),
       },

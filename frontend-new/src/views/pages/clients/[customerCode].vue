@@ -47,10 +47,19 @@ const showEditClientDialog = ref(false)
 const formValid = ref(false)
 const clientForm = ref({
   customer_code: '',
+  customer_type: 'personal',
   name: '',
+  first_name: '',
+  last_name: '',
+  first_name_2: '',
+  last_name_2: '',
+  company_name: '',
+  contact: '',
   email: '',
   phone: '',
   address: '',
+  address1: '',
+  address2: '',
   city: '',
   province: 'ON',
   postal_code: '',
@@ -59,8 +68,62 @@ const clientForm = ref({
 
 const rules = {
   required: v => !!v || 'Required',
+  customerCode: v => /^\d{6}$/.test(v) || 'Must be exactly 6 digits',
   email: v => !v || /.+@.+\..+/.test(v) || 'Invalid email',
 }
+
+const provinces = [
+  'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
+]
+
+// Computed property for auto-generated display name
+const displayName = computed(() => {
+  if (clientForm.value.customer_type === 'commercial') {
+    return clientForm.value.company_name || ''
+  } else {
+    // Personal client - format as "Lastname, Firstname & ..."
+    const firstName1 = clientForm.value.first_name?.trim() || ''
+    const lastName1 = clientForm.value.last_name?.trim() || ''
+    const firstName2 = clientForm.value.first_name_2?.trim() || ''
+    const lastName2 = clientForm.value.last_name_2?.trim() || ''
+    
+    if (!firstName1 && !lastName1 && !firstName2 && !lastName2) {
+      return ''
+    }
+    
+    // Build first person's name
+    let name = ''
+    if (lastName1 && firstName1) {
+      name = `${lastName1}, ${firstName1}`
+    } else if (lastName1) {
+      name = lastName1
+    } else if (firstName1) {
+      name = firstName1
+    }
+    
+    // Add second person if exists
+    if (firstName2 || lastName2) {
+      // Check if they have the same last name
+      if (lastName2 && lastName2 === lastName1) {
+        // Same last name: "Lastname, Firstname1 & Firstname2"
+        if (firstName2) {
+          name += ` & ${firstName2}`
+        }
+      } else {
+        // Different last names: "Lastname1, Firstname1 & Lastname2, Firstname2"
+        if (lastName2 && firstName2) {
+          name += ` & ${lastName2}, ${firstName2}`
+        } else if (lastName2) {
+          name += ` & ${lastName2}`
+        } else if (firstName2) {
+          name += ` & ${firstName2}`
+        }
+      }
+    }
+    
+    return name
+  }
+})
 
 const policyHeaders = [
   { title: 'Policy Number', key: 'policy_number', sortable: true },
@@ -443,13 +506,22 @@ const performMerge = async () => {
 }
 
 const editClient = () => {
-  // Only copy editable fields
+  // Copy all editable fields from the client
   clientForm.value = {
     customer_code: client.value.customer_code,
+    customer_type: client.value.customer_type || 'personal',
     name: client.value.name || '',
+    first_name: client.value.first_name || '',
+    last_name: client.value.last_name || '',
+    first_name_2: client.value.first_name_2 || '',
+    last_name_2: client.value.last_name_2 || '',
+    company_name: client.value.company_name || '',
+    contact: client.value.contact || '',
     email: client.value.email || '',
     phone: client.value.phone || '',
     address: client.value.address || '',
+    address1: client.value.address1 || '',
+    address2: client.value.address2 || '',
     city: client.value.city || '',
     province: client.value.province || 'ON',
     postal_code: client.value.postal_code || '',
@@ -462,10 +534,19 @@ const closeEditClientDialog = () => {
   showEditClientDialog.value = false
   clientForm.value = {
     customer_code: '',
+    customer_type: 'personal',
     name: '',
+    first_name: '',
+    last_name: '',
+    first_name_2: '',
+    last_name_2: '',
+    company_name: '',
+    contact: '',
     email: '',
     phone: '',
     address: '',
+    address1: '',
+    address2: '',
     city: '',
     province: 'ON',
     postal_code: '',
@@ -478,13 +559,22 @@ const saveClient = async () => {
     return
 
   try {
-    // Include customer_code for schema validation
+    // Build update data with all fields
     const updateData = {
       customer_code: clientForm.value.customer_code,
-      name: clientForm.value.name,
+      customer_type: clientForm.value.customer_type,
+      name: displayName.value || clientForm.value.name,
+      first_name: clientForm.value.first_name || null,
+      last_name: clientForm.value.last_name || null,
+      first_name_2: clientForm.value.first_name_2 || null,
+      last_name_2: clientForm.value.last_name_2 || null,
+      company_name: clientForm.value.company_name || null,
+      contact: clientForm.value.contact || null,
       email: clientForm.value.email || null,
       phone: clientForm.value.phone || null,
-      address: clientForm.value.address || null,
+      address: clientForm.value.address1 || clientForm.value.address || null,
+      address1: clientForm.value.address1 || null,
+      address2: clientForm.value.address2 || null,
       city: clientForm.value.city || null,
       province: clientForm.value.province || null,
       postal_code: clientForm.value.postal_code || null,
@@ -1308,7 +1398,8 @@ onMounted(() => {
     <!-- Edit Client Dialog -->
     <VDialog
       v-model="showEditClientDialog"
-      max-width="800"
+      max-width="900"
+      scrollable
       persistent
     >
       <VCard>
@@ -1319,12 +1410,95 @@ onMounted(() => {
         <VCardText>
           <VForm v-model="formValid">
             <VRow>
+              <!-- Basic Info -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2">Basic Information</div>
+              </VCol>
               <VCol cols="12" md="6">
                 <VTextField
-                  v-model="clientForm.name"
-                  label="Name"
-                  :rules="[rules.required]"
-                  required
+                  v-model="clientForm.customer_code"
+                  label="Customer Code *"
+                  :rules="[rules.required, rules.customerCode]"
+                  disabled
+                  hint="Exactly 6 digits"
+                  persistent-hint
+                />
+              </VCol>
+              <VCol cols="12" md="6">
+                <VSelect
+                  v-model="clientForm.customer_type"
+                  label="Customer Type"
+                  :items="[{title: 'Personal', value: 'personal'}, {title: 'Commercial', value: 'commercial'}]"
+                />
+              </VCol>
+              <VCol cols="12">
+                <VTextField
+                  :model-value="displayName"
+                  label="Display Name (Auto-generated)"
+                  readonly
+                  variant="filled"
+                  hint="Automatically generated from company name or personal names"
+                  persistent-hint
+                  bg-color="grey-lighten-4"
+                />
+              </VCol>
+
+              <!-- Personal Info -->
+              <VCol cols="12" v-if="clientForm.customer_type === 'personal'">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Personal Details</div>
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
+                <VTextField
+                  v-model="clientForm.first_name"
+                  label="First Name"
+                />
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
+                <VTextField
+                  v-model="clientForm.last_name"
+                  label="Last Name"
+                />
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
+                <VTextField
+                  v-model="clientForm.first_name_2"
+                  label="Second Person First Name"
+                  hint="For joint policies (e.g., spouse)"
+                  persistent-hint
+                />
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
+                <VTextField
+                  v-model="clientForm.last_name_2"
+                  label="Second Person Last Name"
+                />
+              </VCol>
+
+              <!-- Commercial Info -->
+              <VCol cols="12" v-if="clientForm.customer_type === 'commercial'">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Commercial Details</div>
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'commercial'">
+                <VTextField
+                  v-model="clientForm.company_name"
+                  label="Company Name"
+                />
+              </VCol>
+              <VCol cols="12" md="6" v-if="clientForm.customer_type === 'commercial'">
+                <VTextField
+                  v-model="clientForm.contact"
+                  label="Contact Person"
+                />
+              </VCol>
+
+              <!-- Contact Info -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Contact Information</div>
+              </VCol>
+              <VCol cols="12" md="6">
+                <VTextField
+                  v-model="clientForm.phone"
+                  label="Phone"
                 />
               </VCol>
               <VCol cols="12" md="6">
@@ -1335,36 +1509,44 @@ onMounted(() => {
                   type="email"
                 />
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="clientForm.phone"
-                  label="Phone"
-                />
+
+              <!-- Address -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Address</div>
               </VCol>
-              <VCol cols="12" md="6">
+              <VCol cols="12">
                 <VTextField
-                  v-model="clientForm.postal_code"
-                  label="Postal Code"
+                  v-model="clientForm.address1"
+                  label="Address Line 1"
                 />
               </VCol>
               <VCol cols="12">
                 <VTextField
-                  v-model="clientForm.address"
-                  label="Address"
+                  v-model="clientForm.address2"
+                  label="Address Line 2"
                 />
               </VCol>
-              <VCol cols="12" md="6">
+              <VCol cols="12" md="4">
                 <VTextField
                   v-model="clientForm.city"
                   label="City"
                 />
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
+              <VCol cols="12" md="4">
+                <VSelect
                   v-model="clientForm.province"
                   label="Province"
+                  :items="provinces"
                 />
               </VCol>
+              <VCol cols="12" md="4">
+                <VTextField
+                  v-model="clientForm.postal_code"
+                  label="Postal Code"
+                />
+              </VCol>
+
+              <!-- Status -->
               <VCol cols="12">
                 <VCheckbox
                   v-model="clientForm.active"

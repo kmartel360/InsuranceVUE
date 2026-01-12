@@ -1,12 +1,18 @@
 <script setup>
 import { ref } from 'vue'
+import axios from 'axios'
 
 const isCurrentPasswordVisible = ref(false)
 const isNewPasswordVisible = ref(false)
 const isConfirmPasswordVisible = ref(false)
-const currentPassword = ref('12345678')
-const newPassword = ref('87654321')
-const confirmPassword = ref('87654321')
+const currentPassword = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+
+const loading = ref(false)
+const error = ref(null)
+const success = ref(false)
+const formValid = ref(false)
 
 const passwordRequirements = [
   'Minimum 8 characters long - the more, the better',
@@ -14,108 +20,65 @@ const passwordRequirements = [
   'At least one number, symbol, or whitespace character',
 ]
 
-const serverKeys = [
-  {
-    name: 'Server Key 1',
-    key: '23eaf7f0-f4f7-495e-8b86-fad3261282ac',
-    createdOn: '28 Apr 2021, 18:20 GTM+4:10',
-    permission: 'Full Access',
-  },
-  {
-    name: 'Server Key 2',
-    key: 'bb98e571-a2e2-4de8-90a9-2e231b5e99',
-    createdOn: '12 Feb 2021, 10:30 GTM+2:30',
-    permission: 'Read Only',
-  },
-  {
-    name: 'Server Key 3',
-    key: '2e915e59-3105-47f2-8838-6e46bf83b711',
-    createdOn: '28 Dec 2020, 12:21 GTM+4:10',
-    permission: 'Full Access',
-  },
-]
+const validatePasswords = () => {
+  // Reset validation
+  formValid.value = false
+  
+  if (!currentPassword.value) {
+    return false
+  }
+  
+  if (!newPassword.value || newPassword.value.length < 8) {
+    return false
+  }
+  
+  if (newPassword.value !== confirmPassword.value) {
+    return false
+  }
+  
+  formValid.value = true
+  return true
+}
 
-const recentDevicesHeaders = [
-  {
-    title: 'BROWSER',
-    key: 'browser',
-  },
-  {
-    title: 'DEVICE',
-    key: 'device',
-  },
-  {
-    title: 'LOCATION',
-    key: 'location',
-  },
-  {
-    title: 'RECENT ACTIVITY',
-    key: 'recentActivity',
-  },
-]
+const resetForm = () => {
+  currentPassword.value = ''
+  newPassword.value = ''
+  confirmPassword.value = ''
+  error.value = null
+  success.value = false
+  formValid.value = false
+}
 
-const recentDevices = [
-  {
-    browser: 'Chrome on Windows',
-    device: 'HP Spectre 360',
-    location: 'New York, NY',
-    recentActivity: '28 Apr 2022, 18:20',
-    deviceIcon: {
-      icon: 'ri-macbook-line',
-      color: 'primary',
-    },
-  },
-  {
-    browser: 'Chrome on iPhone',
-    device: 'iPhone 12x',
-    location: 'Los Angeles, CA',
-    recentActivity: '20 Apr 2022, 10:20',
-    deviceIcon: {
-      icon: 'ri-android-line',
-      color: 'error',
-    },
-  },
-  {
-    browser: 'Chrome on Android',
-    device: 'Oneplus 9 Pro',
-    location: 'San Francisco, CA',
-    recentActivity: '16 Apr 2022, 04:20',
-    deviceIcon: {
-      icon: 'ri-smartphone-line',
-      color: 'success',
-    },
-  },
-  {
-    browser: 'Chrome on macOS',
-    device: 'Apple iMac',
-    location: 'New York, NY',
-    recentActivity: '28 Apr 2022, 18:20',
-    deviceIcon: {
-      icon: 'ri-mac-line',
-      color: 'secondary',
-    },
-  },
-  {
-    browser: 'Chrome on Windows',
-    device: 'HP Spectre 360',
-    location: 'Los Angeles, CA',
-    recentActivity: '20 Apr 2022, 10:20',
-    deviceIcon: {
-      icon: 'ri-macbook-line',
-      color: 'primary',
-    },
-  },
-  {
-    browser: 'Chrome on Android',
-    device: 'Oneplus 9 Pro',
-    location: 'San Francisco, CA',
-    recentActivity: '16 Apr 2022, 04:20',
-    deviceIcon: {
-      icon: 'ri-android-line',
-      color: 'success',
-    },
-  },
-]
+const saveChanges = async () => {
+  if (!validatePasswords()) {
+    error.value = 'Please fill in all fields correctly'
+    return
+  }
+  
+  loading.value = true
+  error.value = null
+  success.value = false
+  
+  try {
+    await axios.post('/api/users/me/change-password', {
+      current_password: currentPassword.value,
+      new_password: newPassword.value,
+      confirm_password: confirmPassword.value,
+    })
+    
+    success.value = true
+    resetForm()
+    
+    setTimeout(() => {
+      success.value = false
+    }, 5000)
+  } catch (err) {
+    console.error('Error changing password:', err)
+    error.value = err.response?.data?.error || 'Failed to change password'
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
@@ -123,7 +86,31 @@ const recentDevices = [
     <!-- SECTION: Change Password -->
     <VCol cols="12">
       <VCard title="Change Password">
-        <VForm>
+        <VCardText>
+          <!-- Error Alert -->
+          <VAlert
+            v-if="error"
+            type="error"
+            closable
+            class="mb-4"
+            @click:close="error = null"
+          >
+            {{ error }}
+          </VAlert>
+
+          <!-- Success Alert -->
+          <VAlert
+            v-if="success"
+            type="success"
+            closable
+            class="mb-4"
+            @click:close="success = false"
+          >
+            Password changed successfully!
+          </VAlert>
+        </VCardText>
+
+        <VForm @submit.prevent="saveChanges">
           <VCardText>
             <!-- 👉 Current Password -->
             <VRow class="mb-3">
@@ -131,15 +118,16 @@ const recentDevices = [
                 cols="12"
                 md="6"
               >
-                <!-- 👉 current password -->
                 <VTextField
                   v-model="currentPassword"
                   :type="isCurrentPasswordVisible ? 'text' : 'password'"
                   :append-inner-icon="isCurrentPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
-                  autocomplete="on"
-                  label="Current Password"
+                  autocomplete="current-password"
+                  label="Current Password *"
                   placeholder="············"
+                  required
                   @click:append-inner="isCurrentPasswordVisible = !isCurrentPasswordVisible"
+                  @input="validatePasswords"
                 />
               </VCol>
             </VRow>
@@ -150,15 +138,16 @@ const recentDevices = [
                 cols="12"
                 md="6"
               >
-                <!-- 👉 new password -->
                 <VTextField
                   v-model="newPassword"
                   :type="isNewPasswordVisible ? 'text' : 'password'"
                   :append-inner-icon="isNewPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
-                  label="New Password"
-                  autocomplete="on"
+                  label="New Password *"
+                  autocomplete="new-password"
                   placeholder="············"
+                  required
                   @click:append-inner="isNewPasswordVisible = !isNewPasswordVisible"
+                  @input="validatePasswords"
                 />
               </VCol>
 
@@ -166,15 +155,18 @@ const recentDevices = [
                 cols="12"
                 md="6"
               >
-                <!-- 👉 confirm password -->
                 <VTextField
                   v-model="confirmPassword"
                   :type="isConfirmPasswordVisible ? 'text' : 'password'"
                   :append-inner-icon="isConfirmPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
-                  autocomplete="on"
-                  label="Confirm New Password"
+                  autocomplete="new-password"
+                  label="Confirm New Password *"
                   placeholder="············"
+                  required
+                  :error="confirmPassword && newPassword !== confirmPassword"
+                  :error-messages="confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match' : ''"
                   @click:append-inner="isConfirmPasswordVisible = !isConfirmPasswordVisible"
+                  @input="validatePasswords"
                 />
               </VCol>
             </VRow>
@@ -206,158 +198,28 @@ const recentDevices = [
 
           <!-- 👉 Action Buttons -->
           <VCardText class="d-flex flex-wrap gap-4">
-            <VBtn>Save changes</VBtn>
+            <VBtn
+              type="submit"
+              :loading="loading"
+              :disabled="!formValid"
+              color="primary"
+            >
+              <VIcon start icon="ri-lock-password-line" />
+              Save changes
+            </VBtn>
 
             <VBtn
               type="reset"
               color="secondary"
               variant="outlined"
+              @click="resetForm"
+              :disabled="loading"
             >
+              <VIcon start icon="ri-refresh-line" />
               Reset
             </VBtn>
           </VCardText>
         </VForm>
-      </VCard>
-    </VCol>
-    <!-- !SECTION -->
-
-    <!-- SECTION Two-steps verification -->
-    <VCol cols="12">
-      <VCard title="Two-steps verification">
-        <VCardText>
-          <p class="font-weight-semibold">
-            Two factor authentication is not enabled yet.
-          </p>
-          <p>
-            Two-factor authentication adds an additional layer of security to your account by requiring more than just a password to log in.
-            <a
-              href="javascript:void(0)"
-              class="text-decoration-none"
-            >Learn more.</a>
-          </p>
-
-          <VBtn>
-            Enable two-factor authentication
-          </VBtn>
-        </VCardText>
-      </VCard>
-    </VCol>
-    <!-- !SECTION -->
-
-    <VCol cols="12">
-      <!-- SECTION: Create an API key -->
-      <VCard title="Create an API key">
-        <VRow>
-          <!-- 👉 Choose API Key -->
-          <VCol
-            cols="12"
-            md="5"
-            order-md="0"
-            order="1"
-          >
-            <VCardText>
-              <VForm @submit.prevent="() => {}">
-                <VRow>
-                  <!-- 👉 Choose API Key -->
-                  <VCol cols="12">
-                    <VSelect
-                      label="Choose the API key type you want to create"
-                      placeholder="Select API key type"
-                      :items="['Full Control', 'Modify', 'Read & Execute', 'List Folder Contents', 'Read Only', 'Read & Write']"
-                    />
-                  </VCol>
-
-                  <!-- 👉 Name the API Key -->
-                  <VCol cols="12">
-                    <VTextField
-                      label="Name the API key"
-                      placeholder="Name the API key"
-                    />
-                  </VCol>
-
-                  <!-- 👉 Create Key Button -->
-                  <VCol cols="12">
-                    <VBtn
-                      type="submit"
-                      block
-                    >
-                      Create Key
-                    </VBtn>
-                  </VCol>
-                </VRow>
-              </VForm>
-            </VCardText>
-          </VCol>
-        </VRow>
-      </VCard>
-    <!-- !SECTION -->
-    </VCol>
-
-    <VCol cols="12">
-      <!-- SECTION: API Keys List -->
-      <VCard title="API Key List &amp; Access">
-        <VCardText>
-          An API key is a simple encrypted string that identifies an application without any principal. They are useful for accessing public data anonymously, and are used to associate API requests with your project for quota and billing.
-        </VCardText>
-
-        <!-- 👉 Server Status -->
-        <VCardText class="d-flex flex-column gap-y-4">
-          <div
-            v-for="serverKey in serverKeys"
-            :key="serverKey.key"
-            class="bg-var-theme-background pa-4"
-          >
-            <div class="d-flex align-center flex-wrap mb-3">
-              <h6 class="text-h6 mb-0 me-3">
-                {{ serverKey.name }}
-              </h6>
-              <VChip
-                color="primary"
-                size="small"
-              >
-                {{ serverKey.permission }}
-              </VChip>
-            </div>
-            <p class="text-base font-weight-medium">
-              <span class="me-3">{{ serverKey.key }}</span>
-              <VIcon
-                :size="18"
-                icon="ri-file-copy-line"
-                class="cursor-pointer"
-              />
-            </p>
-            <span>Created on {{ serverKey.createdOn }}</span>
-          </div>
-        </VCardText>
-      </VCard>
-      <!-- !SECTION -->
-    </VCol>
-
-    <!-- SECTION Recent Devices -->
-    <VCol cols="12">
-      <!-- 👉 Table -->
-      <VCard title="Recent Devices">
-        <VDataTable
-          :headers="recentDevicesHeaders"
-          :items="recentDevices"
-          hide-default-footer
-          class="text-no-wrap"
-        >
-          <template #item.browser="{ item }">
-            <div class="d-flex">
-              <VIcon
-                start
-                :icon="item.deviceIcon.icon"
-                :color="item.deviceIcon.color"
-              />
-              <span>
-                {{ item.browser }}
-              </span>
-            </div>
-          </template>
-          <!-- TODO Refactor this after vuetify provides proper solution for removing default footer -->
-          <template #bottom />
-        </VDataTable>
       </VCard>
     </VCol>
     <!-- !SECTION -->

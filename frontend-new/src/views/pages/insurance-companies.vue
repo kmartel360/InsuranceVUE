@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 
+const router = useRouter()
 const loading = ref(false)
 const companies = ref([])
 const totalItems = ref(0)
@@ -13,6 +15,7 @@ const headers = [
   { title: 'City', key: 'city', sortable: true },
   { title: 'Province', key: 'province', sortable: true },
   { title: 'Phone', key: 'phone', sortable: true },
+  { title: 'Emails', key: 'emails', sortable: false },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
@@ -102,6 +105,18 @@ const getEmailsDisplay = (emails) => {
   return emails.map(e => e.email).join(', ')
 }
 
+const viewCompany = (company) => {
+  router.push(`/insurance-companies/${company.id}`)
+}
+
+const addEmail = () => {
+  editedCompany.value.emails.push({ type: 'general', email: '', primary: false })
+}
+
+const removeEmail = (index) => {
+  editedCompany.value.emails.splice(index, 1)
+}
+
 onMounted(() => {
   loadCompanies()
 })
@@ -111,7 +126,7 @@ onMounted(() => {
   <div>
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="mdi-domain" />
+        <VIcon icon="ri-building-4-line" />
         <span class="ms-2">Insurance Companies</span>
         <VSpacer />
         <VBtn
@@ -120,7 +135,7 @@ onMounted(() => {
         >
           <VIcon
             start
-            icon="mdi-plus"
+            icon="ri-add-line"
           />
           New Company
         </VBtn>
@@ -135,6 +150,20 @@ onMounted(() => {
         :items-per-page="itemsPerPage"
         @update:items-per-page="itemsPerPage = $event"
       >
+        <template #item.name="{ item }">
+          <a
+            href="javascript:void(0)"
+            class="text-primary text-decoration-none font-weight-medium"
+            @click="viewCompany(item)"
+          >
+            {{ item.name }}
+          </a>
+        </template>
+        
+        <template #item.emails="{ item }">
+          {{ getEmailsDisplay(item.emails) }}
+        </template>
+
         <template #item.actions="{ item }">
           <VBtn
             size="small"
@@ -142,7 +171,7 @@ onMounted(() => {
             icon
             @click="editCompany(item)"
           >
-            <VIcon icon="mdi-pencil" />
+            <VIcon icon="ri-edit-line" />
           </VBtn>
           <VBtn
             size="small"
@@ -151,7 +180,7 @@ onMounted(() => {
             color="error"
             @click="deleteCompany(item)"
           >
-            <VIcon icon="mdi-delete" />
+            <VIcon icon="ri-delete-bin-line" />
           </VBtn>
         </template>
       </VDataTable>
@@ -174,9 +203,74 @@ onMounted(() => {
             v-model="editedCompany.phone"
             label="Phone"
           />
+          
+          <!-- Email Management -->
+          <div class="mt-4 mb-2">
+            <div class="d-flex align-center mb-2">
+              <span class="text-subtitle-2">Email Addresses</span>
+              <VSpacer />
+              <VBtn
+                size="small"
+                variant="tonal"
+                color="primary"
+                @click="addEmail"
+              >
+                <VIcon start icon="ri-add-line" />
+                Add Email
+              </VBtn>
+            </div>
+            
+            <VCard
+              v-for="(emailObj, idx) in editedCompany.emails"
+              :key="idx"
+              variant="outlined"
+              class="mb-2 pa-3"
+            >
+              <VRow>
+                <VCol cols="12" sm="5">
+                  <VTextField
+                    v-model="emailObj.email"
+                    label="Email"
+                    density="compact"
+                    hide-details
+                  />
+                </VCol>
+                <VCol cols="12" sm="3">
+                  <VTextField
+                    v-model="emailObj.type"
+                    label="Type"
+                    placeholder="e.g. billing"
+                    density="compact"
+                    hide-details
+                  />
+                </VCol>
+                <VCol cols="12" sm="3">
+                  <VCheckbox
+                    v-model="emailObj.primary"
+                    label="Primary"
+                    density="compact"
+                    hide-details
+                  />
+                </VCol>
+                <VCol cols="12" sm="1" class="d-flex align-center">
+                  <VBtn
+                    icon
+                    size="small"
+                    variant="text"
+                    color="error"
+                    @click="removeEmail(idx)"
+                  >
+                    <VIcon icon="ri-delete-bin-line" />
+                  </VBtn>
+                </VCol>
+              </VRow>
+            </VCard>
+          </div>
+
           <VTextField
             v-model="editedCompany.address1"
             label="Address Line 1"
+            class="mt-4"
           />
           <VTextField
             v-model="editedCompany.address2"

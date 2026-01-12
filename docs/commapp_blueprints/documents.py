@@ -287,14 +287,6 @@ def register(app):
                 }),
                 500,
             )
-        
-        # Import docx2pdf for PDF conversion
-        try:
-            from docx2pdf import convert as docx2pdf_convert
-            pdf_available = True
-        except Exception as e:
-            current_app.logger.warning(f"docx2pdf not available: {e}")
-            pdf_available = False
 
         base_docs = os.path.join(os.path.dirname(__file__), "..", "docs")
         base_docs = os.path.normpath(base_docs)
@@ -544,48 +536,23 @@ def register(app):
             
             filename_body_parts = [p for p in (client_part, policy_part, cert_holder_part) if p]
             suffix = datetime.utcnow().strftime("%Y%m%d%H%M%S")
-            
-            # Generate both DOCX and PDF filenames
             if filename_body_parts:
-                docx_filename = f"Commercial_Certificate_{'_'.join(filename_body_parts)}.docx"
-                pdf_filename = f"Commercial_Certificate_{'_'.join(filename_body_parts)}.pdf"
+                filename = f"Commercial_Certificate_{'_'.join(filename_body_parts)}.docx"
             else:
-                docx_filename = f"certificate_{policy_part or term.id}_{suffix}.docx"
-                pdf_filename = f"certificate_{policy_part or term.id}_{suffix}.pdf"
+                filename = f"certificate_{policy_part or term.id}_{suffix}.docx"
 
             # Use Flask's configured instance path to reliably locate the project's
             # `instance/` directory (avoids using parent of root_path which was wrong).
             instance_dir = getattr(current_app, "instance_path", None) or os.path.join(os.path.dirname(current_app.root_path), "instance")
             docs_dir = os.path.join(instance_dir, "exported_certificates", str((client.customer_code if client else None) or (getattr(term, "client_customer_code", None) or "")))
             os.makedirs(docs_dir, exist_ok=True)
-            
-            # Save DOCX first
-            docx_path = os.path.join(docs_dir, docx_filename)
-            pdf_path = os.path.join(docs_dir, pdf_filename)
-            
-            # Determine final filename and path to use
-            final_filename = pdf_filename if pdf_available else docx_filename
-            final_path = pdf_path if pdf_available else docx_path
+            file_path = os.path.join(docs_dir, filename)
 
             doc_id = None
             client_code = (client.customer_code if client else None) or (getattr(term, "client_customer_code", None) or "")
             try:
-                # Save the DOCX file first
-                with open(docx_path, "wb") as f:
+                with open(file_path, "wb") as f:
                     f.write(out_buf.getvalue())
-                
-                # Convert to PDF if available
-                if pdf_available:
-                    try:
-                        docx2pdf_convert(docx_path, pdf_path)
-                        current_app.logger.info(f"[CERT] Converted certificate to PDF: {pdf_filename}")
-                    except Exception as e:
-                        current_app.logger.warning(f"[CERT] PDF conversion failed, falling back to DOCX: {e}")
-                        # Fall back to DOCX if conversion fails
-                        final_filename = docx_filename
-                        final_path = docx_path
-                
-                # Record in database
                 try:
                     res = db.session.execute(
                         text(
@@ -594,8 +561,8 @@ def register(app):
                         {
                             "cc": client_code,
                             "tid": term.id,
-                            "fn": final_filename,
-                            "orig": final_filename,
+                            "fn": filename,
+                            "orig": filename,
                             "ch": context.get("certificate_holder_name", ""),
                             "chid": (certificate_holder_id if "certificate_holder_id" in locals() else None),
                             "ts": datetime.utcnow().isoformat(),
@@ -648,15 +615,24 @@ def register(app):
                     except Exception:
                         token = None
                     download_url = make_download_url(doc_id, safe_client, token=token)
-                return jsonify({"doc_id": doc_id, "filename": final_filename, "download_url": download_url})
+                return jsonify({"doc_id": doc_id, "filename": filename, "download_url": download_url})
 
-            # Determine MIME type based on file type
-            if final_filename.endswith('.pdf'):
-                mimetype = "application/pdf"
-            else:
-                mimetype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            
-            return send_file(final_path, as_attachment=True, download_name=final_filename, mimetype=mimetype)
+            # Convert DOCX to PDF
+            try:
+                from docx2pdf import convert as docx2pdf_convert
+                pdf_filename = filename.replace('.docx', '.pdf')
+                pdf_path = os.path.join(docs_dir, pdf_filename)
+                docx2pdf_convert(file_path, pdf_path)
+                current_app.logger.info(f"Successfully converted certificate to PDF: {pdf_path}")
+                
+                # Return PDF instead of DOCX
+                return send_file(pdf_path, as_attachment=True, download_name=pdf_filename,
+                                mimetype="application/pdf")
+            except Exception as pdf_error:
+                current_app.logger.warning(f"Failed to convert to PDF: {pdf_error}. Falling back to DOCX")
+                # Fallback to DOCX if PDF conversion fails
+                return send_file(file_path, as_attachment=True, download_name=filename,
+                                mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
         except Exception as e:
             try:
                 current_app.logger.exception("[EXPORT CERTIFICATE] failed")
