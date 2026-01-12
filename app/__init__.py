@@ -1,6 +1,6 @@
 from flask import Flask
 from .config import Config
-from .extensions import db, migrate, ma, cors, admin, sess, security, apifairy
+from .extensions import db, migrate, ma, cors, admin, sess, apifairy
 import click
 
 
@@ -22,13 +22,8 @@ def create_app(config_object=Config):
 
     # Import models and admin helpers lazily to ensure db metadata is available
     from flask_admin.contrib.sqla import ModelView
-    from flask_security import SQLAlchemyUserDatastore
     # application models (project root)
     import models as app_models
-
-    # Initialize Flask-Security with SQLAlchemy datastore
-    user_datastore = SQLAlchemyUserDatastore(db, app_models.User, app_models.Role)
-    security.init_app(app, user_datastore)
 
     # Initialize Flask-Admin via dedicated admin module (custom views)
     from .admin_views import init_admin

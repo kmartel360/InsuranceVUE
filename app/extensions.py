@@ -4,7 +4,6 @@ from flask_marshmallow import Marshmallow
 from flask_cors import CORS
 from flask_admin import Admin
 from flask_session import Session
-from flask_security import Security
 from apifairy import APIFairy
 import os
 
