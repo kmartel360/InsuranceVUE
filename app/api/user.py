@@ -1,6 +1,6 @@
 from flask import jsonify, request, g
 from apifairy import authenticate, body, response, other_responses
-from flask_security import hash_password, verify_password
+from app.utils.password import hash_password, verify_password
 from app.extensions import db
 from . import api_bp
 from .schemas import UserSchema

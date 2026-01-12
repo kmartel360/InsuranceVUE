@@ -20,11 +20,11 @@ def get_operator():
     if operator:
         return operator
         
-    # Try to get from Flask-Security current_user
+    # Try to get from Flask g object (set by our JWT middleware)
     try:
-        from flask_security import current_user
-        if current_user and current_user.is_authenticated:
-            return current_user.email
+        from flask import g
+        if hasattr(g, 'current_user') and g.current_user:
+            return g.current_user.email
     except Exception:
         pass
         

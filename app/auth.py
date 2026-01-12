@@ -1,14 +1,10 @@
 from flask import Blueprint, request, jsonify, g
-from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
 from app.extensions import db
 import models
 import jwt
 import os
-
-# Initialize Argon2 password hasher
-ph = PasswordHasher()
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -74,7 +70,7 @@ def register():
     
     try:
         # Create new user
-        hashed_password = ph.hash(password)
+        hashed_password = hash_password(password)
         new_user = models.User(
             email=email,
             username=username,
@@ -146,13 +142,7 @@ def login():
     print(f"✓ User found: {user.email}, Active: {user.active}")
     
     # Verify password
-    try:
-        ph.verify(user.password, password)
-        password_valid = True
-    except (VerifyMismatchError, Exception) as e:
-        password_valid = False
-        print(f"🔐 Password verification exception: {e}")
-    
+    password_valid = verify_password(password, user.password)
     print(f"🔐 Password verification: {password_valid}")
     
     if not password_valid:

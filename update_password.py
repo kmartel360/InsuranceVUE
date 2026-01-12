@@ -30,8 +30,8 @@ def update_password():
         
         print(f"✓ Found user: {user.username} (ID: {user.id})")
         
-        # Update password using Flask-Security's hash_password
-        from flask_security import hash_password
+        # Update password using Argon2 via app.utils.password
+        from app.utils.password import hash_password
         user.password = hash_password(NEW_PASSWORD)
         
         db.session.commit()

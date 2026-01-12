@@ -5,7 +5,7 @@ Verify user password and test login
 import os
 from app import create_app, db
 import models
-from flask_security import verify_password
+from app.utils.password import verify_password
 
 EMAIL = "kmartel@all-risks.com"
 
