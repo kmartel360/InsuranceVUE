@@ -1,0 +1,340 @@
+<script setup>
+import { ref, watch, onMounted } from 'vue'
+import { clientApi, insuranceCompanyApi } from '@/services/api'
+
+const props = defineProps({
+  modelValue: {
+    type: Boolean,
+    required: true,
+  },
+  client: {
+    type: Object,
+    required: true,
+  },
+})
+
+const emit = defineEmits(['update:modelValue', 'success', 'error'])
+
+const loading = ref(false)
+const insuranceCompanies = ref([])
+const linesOfBusiness = ref([])
+const loadingData = ref(false)
+
+const formData = ref({
+  policy_number: '',
+  insurance_company_id: null,
+  line_of_business_id: null,
+  start_date: '',
+  expiry_date: '',
+  premium: null,
+  commission_rate: null,
+  statement_month: '',
+  transaction_date: '',
+})
+
+// Reset form when dialog opens/closes
+watch(() => props.modelValue, (newVal) => {
+  if (newVal) {
+    // Set default dates
+    const today = new Date()
+    const oneYearLater = new Date(today)
+    oneYearLater.setFullYear(oneYearLater.getFullYear() + 1)
+    
+    formData.value = {
+      policy_number: '',
+      insurance_company_id: null,
+      line_of_business_id: null,
+      start_date: today.toISOString().split('T')[0],
+      expiry_date: oneYearLater.toISOString().split('T')[0],
+      premium: null,
+      commission_rate: null, // Will be auto-filled when LOB is selected
+      statement_month: today.toISOString().substring(0, 7), // YYYY-MM
+      transaction_date: today.toISOString().split('T')[0],
+    }
+  }
+})
+
+// Load insurance companies and lines of business
+const loadLookupData = async () => {
+  loadingData.value = true
+  try {
+    const [companiesRes, lobRes] = await Promise.all([
+      insuranceCompanyApi.getAll(),
+      fetch('/api/policy-types').then(r => r.json())
+    ])
+    
+    insuranceCompanies.value = companiesRes.data?.data || companiesRes.data || []
+    linesOfBusiness.value = lobRes.data || lobRes || []
+  } catch (error) {
+    console.error('Error loading lookup data:', error)
+  } finally {
+    loadingData.value = false
+  }
+}
+
+onMounted(() => {
+  loadLookupData()
+})
+
+const closeDialog = () => {
+  emit('update:modelValue', false)
+}
+
+const validateForm = () => {
+  if (!formData.value.policy_number?.trim()) {
+    return 'Policy number is required'
+  }
+  if (!formData.value.insurance_company_id) {
+    return 'Insurance company is required'
+  }
+  if (!formData.value.line_of_business_id) {
+    return 'Line of business is required'
+  }
+  if (!formData.value.start_date) {
+    return 'Start date is required'
+  }
+  if (!formData.value.expiry_date) {
+    return 'Expiry date is required'
+  }
+  if (!formData.value.premium || formData.value.premium <= 0) {
+    return 'Premium must be greater than 0'
+  }
+  if (!formData.value.commission_rate || formData.value.commission_rate < 0 || formData.value.commission_rate > 100) {
+    return 'Commission rate must be between 0 and 100'
+  }
+  if (!formData.value.statement_month) {
+    return 'Statement month is required'
+  }
+  
+  // Validate dates
+  const startDate = new Date(formData.value.start_date)
+  const expiryDate = new Date(formData.value.expiry_date)
+  if (expiryDate <= startDate) {
+    return 'Expiry date must be after start date'
+  }
+  
+  return null
+}
+
+const submitPolicy = async () => {
+  const error = validateForm()
+  if (error) {
+    emit('error', error)
+    return
+  }
+
+  loading.value = true
+  try {
+    // Prepare data, removing empty optional fields
+    const payload = { ...formData.value }
+    if (!payload.transaction_date || payload.transaction_date === '') {
+      delete payload.transaction_date
+    }
+    
+    // Convert commission_rate from percentage (12.5) to decimal (0.125)
+    if (payload.commission_rate) {
+      payload.commission_rate = payload.commission_rate / 100
+    }
+    
+    await clientApi.createPolicy(props.client.customer_code, payload)
+    
+    emit('success')
+    closeDialog()
+  } catch (error) {
+    console.error('Error creating policy:', error)
+    emit('error', error.response?.data?.error || 'Failed to create policy')
+  } finally {
+    loading.value = false
+  }
+}
+
+// Auto-calculate expiry date when start date changes
+watch(() => formData.value.start_date, (newDate) => {
+  if (newDate) {
+    const start = new Date(newDate)
+    const expiry = new Date(start)
+    expiry.setFullYear(expiry.getFullYear() + 1)
+    formData.value.expiry_date = expiry.toISOString().split('T')[0]
+  }
+})
+
+// Auto-fill commission rate when line of business is selected
+watch(() => formData.value.line_of_business_id, (newLobId) => {
+  if (newLobId) {
+    const lob = linesOfBusiness.value.find(l => l.id === newLobId)
+    if (lob && lob.commission_rate) {
+      // Convert commission_rate from decimal (e.g., 0.15) to percentage (e.g., 15)
+      formData.value.commission_rate = parseFloat(lob.commission_rate) * 100
+    }
+  }
+})
+</script>
+
+<template>
+  <VDialog
+    :model-value="modelValue"
+    max-width="700"
+    persistent
+    @update:model-value="closeDialog"
+  >
+    <VCard>
+      <VCardTitle class="d-flex align-center">
+        <VIcon
+          icon="ri-file-add-line"
+          color="primary"
+          class="me-2"
+        />
+        New Policy for {{ client.name }}
+      </VCardTitle>
+
+      <VCardText>
+        <VAlert
+          color="info"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          Creating a new policy will automatically create an NBS (New Business) event
+        </VAlert>
+
+        <VForm @submit.prevent="submitPolicy">
+          <VRow>
+            <!-- Policy Number -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.policy_number"
+                label="Policy Number *"
+                hint="Unique policy identifier"
+                persistent-hint
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Insurance Company -->
+            <VCol cols="12" md="6">
+              <VSelect
+                v-model="formData.insurance_company_id"
+                :items="insuranceCompanies"
+                item-title="name"
+                item-value="id"
+                label="Insurance Company *"
+                :loading="loadingData"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Line of Business -->
+            <VCol cols="12" md="6">
+              <VSelect
+                v-model="formData.line_of_business_id"
+                :items="linesOfBusiness"
+                item-title="name"
+                item-value="id"
+                label="Line of Business *"
+                :loading="loadingData"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Premium -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.premium"
+                label="Premium *"
+                type="number"
+                step="0.01"
+                prefix="$"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Start Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.start_date"
+                label="Start Date *"
+                type="date"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Expiry Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.expiry_date"
+                label="Expiry Date *"
+                type="date"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Commission Rate -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.commission_rate"
+                label="Commission Rate *"
+                type="number"
+                step="0.01"
+                suffix="%"
+                hint="Auto-filled from Line of Business"
+                persistent-hint
+                :disabled="loading"
+                readonly
+                required
+              />
+            </VCol>
+
+            <!-- Statement Month -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.statement_month"
+                label="Statement Month *"
+                type="month"
+                hint="YYYY-MM"
+                persistent-hint
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Transaction Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.transaction_date"
+                label="Transaction Date"
+                type="date"
+                hint="Defaults to start date"
+                persistent-hint
+                :disabled="loading"
+              />
+            </VCol>
+          </VRow>
+        </VForm>
+      </VCardText>
+
+      <VCardActions>
+        <VSpacer />
+        <VBtn
+          variant="text"
+          @click="closeDialog"
+          :disabled="loading"
+        >
+          Cancel
+        </VBtn>
+        <VBtn
+          color="primary"
+          @click="submitPolicy"
+          :loading="loading"
+        >
+          Create Policy
+        </VBtn>
+      </VCardActions>
+    </VCard>
+  </VDialog>
+</template>

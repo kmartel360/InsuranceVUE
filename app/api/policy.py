@@ -1,0 +1,359 @@
+from flask import jsonify, request
+from apifairy import authenticate, body, response, other_responses
+from app.extensions import db
+from app.utils.pagination import paginate, get_sort_params, apply_sorting
+from app.utils.filters import apply_filters
+from app.utils.query_optimization import optimize_policy_query
+from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
+from app.utils.business.event_handler import PolicyEventHandler
+from . import api_bp
+from .schemas import PolicySchema
+import models
+from datetime import datetime, date
+from decimal import Decimal
+
+policy_schema = PolicySchema()
+policies_schema = PolicySchema(many=True)
+
+
+@api_bp.route('/policies', methods=['GET'])
+def get_policies():
+    """
+    Get all policies with optional pagination, filtering, sorting, and includes.
+    
+    Query Parameters:
+    - page: Page number for pagination
+    - limit: Items per page (max 500, default 50)
+    - sort: Sort field (policy_number, start_date, expiry_date, created_at)
+    - order: Sort order (asc, desc)
+    - include: Comma-separated includes (client, events)
+    - filter[field_operator]=value: Advanced filtering
+    
+    Examples:
+    - /policies?filter[client_customer_code_eq]=123456
+    - /policies?filter[is_active_eq]=true&sort=expiry_date&order=asc
+    - /policies?include=client,events&page=1&limit=20
+    """
+    use_pagination = request.args.get('page') is not None or request.args.get('limit') is not None
+    
+    # Parse includes
+    include = (request.args.get('include') or '').lower()
+    include_client = 'client' in include
+    include_events = 'events' in include or 'event' in include
+    
+    # Get sort parameters
+    sort_field, sort_order = get_sort_params(
+        allowed_fields=['policy_number', 'start_date', 'expiry_date', 'created_at', 'premium'],
+        default_sort='policy_number',
+        default_order='asc'
+    )
+    
+    # Build query with optimization
+    policies_q = models.Policy.query
+    policies_q = optimize_policy_query(policies_q, include_events=include_events, include_client=include_client)
+    
+    # Apply filters
+    policies_q = apply_filters(
+        policies_q,
+        models.Policy,
+        allowed_fields=['client_customer_code', 'policy_number', 'line_of_business_id',
+                        'start_date', 'expiry_date', 'is_active', 'insurance_company_id',
+                        'premium', 'commission_rate', 'statement_month', 'created_at']
+    )
+    
+    # Apply sorting
+    policies_q = apply_sorting(policies_q, models.Policy, sort_field, sort_order)
+    
+    if use_pagination:
+        pagination_result = paginate(policies_q)
+        # Serialize using schema
+        result = policies_schema.dump(pagination_result.items)
+        response_data = pagination_result.to_dict()
+        response_data['data'] = result
+        return jsonify(response_data)
+    else:
+        policies = policies_q.all()
+        return jsonify(policies_schema.dump(policies))
+
+
+@api_bp.route('/policies/<int:id>', methods=['GET'])
+@response(policy_schema)
+@other_responses({404: 'Policy not found'})
+def get_policy(id):
+    """Get a policy by ID"""
+    policy = models.Policy.query.get_or_404(id)
+    return policy
+
+
+@api_bp.route('/policies', methods=['POST'])
+@body(policy_schema)
+@response(policy_schema, 201)
+def create_policy(policy):
+    """Create a new policy"""
+    db.session.add(policy)
+    db.session.commit()
+    return policy
+
+
+@api_bp.route('/policies/<int:id>', methods=['PUT'])
+@other_responses({404: 'Policy not found', 400: 'Invalid policy data'})
+def update_policy(id):
+    """Update a policy - allows partial updates"""
+    existing_policy = models.Policy.query.get_or_404(id)
+    
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Update only provided fields
+    updatable_fields = ['client_customer_code', 'policy_number', 'line_of_business_id',
+                        'start_date', 'expiry_date', 'is_renewal', 'premium', 'latest_premium',
+                        'is_active', 'commission_rate', 'statement_month', 'insurance_company_id',
+                        'actual_commission']
+    
+    for field in updatable_fields:
+        if field in data:
+            setattr(existing_policy, field, data[field])
+    
+    db.session.commit()
+    
+    # Return updated policy
+    return jsonify({
+        'id': existing_policy.id,
+        'policy_number': existing_policy.policy_number,
+        'is_active': existing_policy.is_active,
+        'latest_premium': float(existing_policy.latest_premium) if existing_policy.latest_premium else None,
+        'message': 'Policy updated successfully'
+    })
+
+
+@api_bp.route('/policies/<int:id>', methods=['DELETE'])
+@other_responses({404: 'Policy not found'})
+def delete_policy(id):
+    """Delete a policy"""
+    policy = models.Policy.query.get_or_404(id)
+    db.session.delete(policy)
+    db.session.commit()
+    return '', 204
+
+
+@api_bp.route('/policies/<int:id>/actions', methods=['POST'])
+@other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields'})
+def perform_policy_action(id):
+    """
+    Perform an action on a policy (renewal, policy change, cancellation, reinstatement).
+    
+    Request body should contain:
+    - action: 'renewal' (RWL), 'policy_change' (PCH), 'cancel' (XLC), 'reinstate' (REI)
+    - start_date: Date of the action (required)
+    - premium: Premium amount (optional for cancel/reinstate, required for renewal/change)
+    - commission_rate: Commission rate (optional)
+    - statement_month: Statement month in YYYY-MM format (optional)
+    - transaction_date: Transaction date (optional)
+    """
+    policy = models.Policy.query.get_or_404(id)
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'Request body is required'}), 400
+    
+    action = data.get('action', '').lower()
+    if not action:
+        return jsonify({'error': 'action field is required'}), 400
+    
+    # Map action names to transaction types
+    action_map = {
+        'renewal': 'RWL',
+        'policy_change': 'PCH',
+        'cancel': 'XLC',
+        'reinstate': 'REI'
+    }
+    
+    transaction_type = action_map.get(action)
+    if not transaction_type:
+        return jsonify({'error': f'Invalid action: {action}. Valid actions are: renewal, policy_change, cancel, reinstate'}), 400
+    
+    # Validate required fields based on action type
+    start_date = data.get('start_date')
+    statement_month = data.get('statement_month')
+    
+    # For renewals, start_date is required (new term start date)
+    if action == 'renewal':
+        if not start_date:
+            return jsonify({'error': 'start_date is required for renewal'}), 400
+    
+    # For policy changes, statement_month is required (not start_date)
+    if action == 'policy_change':
+        if not statement_month:
+            return jsonify({'error': 'statement_month is required for policy change'}), 400
+    
+    # For cancel and reinstate, start_date is required
+    if action in ['cancel', 'reinstate']:
+        if not start_date:
+            return jsonify({'error': f'start_date is required for {action}'}), 400
+    
+    # For renewal and policy_change, premium is required
+    if action in ['renewal', 'policy_change']:
+        if 'premium' not in data or data['premium'] is None:
+            return jsonify({'error': f'premium is required for {action}'}), 400
+    
+    # Prepare event data
+    # For policy changes, if no start_date provided, use the policy's current start_date
+    if action == 'policy_change' and not start_date:
+        start_date = policy.start_date.isoformat() if policy.start_date else None
+    
+    event_data = {
+        'transaction_type': transaction_type,
+        'start_date': start_date,
+        'premium': data.get('premium'),
+        'commission_rate': data.get('commission_rate'),
+        'statement_month': data.get('statement_month'),
+        'transaction_date': data.get('transaction_date'),
+        'expiry_date': data.get('expiry_date')
+    }
+    
+    try:
+        handler = PolicyEventHandler()
+        
+        # RENEWAL: Create a new policy record for the new term
+        if action == 'renewal':
+            # Parse dates
+            if isinstance(start_date, str):
+                start_date_obj = datetime.strptime(start_date, '%Y-%m-%d').date()
+            else:
+                start_date_obj = start_date
+                
+            expiry_date = data.get('expiry_date')
+            if expiry_date:
+                if isinstance(expiry_date, str):
+                    expiry_date_obj = datetime.strptime(expiry_date, '%Y-%m-%d').date()
+                else:
+                    expiry_date_obj = expiry_date
+            else:
+                # Default: one year from start date
+                from datetime import timedelta
+                expiry_date_obj = start_date_obj.replace(year=start_date_obj.year + 1)
+            
+            # Handle statement_month - ensure it's in YYYY-MM format
+            statement_month = data.get('statement_month')
+            statement_month_date = None
+            if statement_month:
+                # If it's already a date object, use it
+                if isinstance(statement_month, date):
+                    statement_month_date = statement_month
+                # If it's a string, parse it
+                elif isinstance(statement_month, str) and statement_month.strip():
+                    try:
+                        if len(statement_month) == 10:  # YYYY-MM-DD
+                            statement_month_date = datetime.strptime(statement_month, '%Y-%m-%d').date()
+                        elif len(statement_month) == 7:  # YYYY-MM
+                            statement_month_date = datetime.strptime(statement_month + '-18', '%Y-%m-%d').date()
+                    except ValueError as e:
+                        # Log and skip invalid statement_month
+                        print(f"Warning: Invalid statement_month format: {statement_month}")
+                        statement_month_date = None
+            
+            # Get commission rate from line_of_business if not provided
+            commission_rate = data.get('commission_rate')
+            if not commission_rate and policy.line_of_business_rel:
+                commission_rate = policy.line_of_business_rel.commission_rate
+            elif not commission_rate:
+                commission_rate = policy.commission_rate or 0
+            
+            # Create new policy for the new term
+            new_policy = models.Policy(
+                client_customer_code=policy.client_customer_code,
+                policy_number=policy.policy_number,
+                line_of_business_id=policy.line_of_business_id,
+                insurance_company_id=policy.insurance_company_id,
+                start_date=start_date_obj,
+                expiry_date=expiry_date_obj,
+                premium=Decimal(str(data.get('premium'))),
+                latest_premium=Decimal(str(data.get('premium'))),
+                commission_rate=Decimal(str(commission_rate)),
+                is_renewal=True,
+                is_active=True,
+                statement_month=statement_month_date
+            )
+            db.session.add(new_policy)
+            db.session.flush()  # Get new_policy.id
+            
+            # Mark the old policy term as inactive
+            policy.is_active = False
+            db.session.add(policy)
+            
+            # Create RWL event for the renewal
+            rwl_event_data = {
+                'transaction_type': 'RWL',  # Renewal transaction
+                'start_date': start_date_obj.isoformat(),
+                'expiry_date': expiry_date_obj.isoformat() if expiry_date_obj else None,
+                'premium': data.get('premium'),
+                'commission_rate': commission_rate,
+                'statement_month': data.get('statement_month'),  # Pass as-is, handler will convert
+                'transaction_date': data.get('transaction_date')
+            }
+            event = handler.create_event(new_policy, rwl_event_data)
+            db.session.commit()
+            
+            # Return the new policy data
+            policy_data = {
+                'id': new_policy.id,
+                'policy_number': new_policy.policy_number,
+                'client_customer_code': new_policy.client_customer_code,
+                'start_date': new_policy.start_date.isoformat(),
+                'expiry_date': new_policy.expiry_date.isoformat(),
+                'premium': float(new_policy.premium),
+                'latest_premium': float(new_policy.latest_premium),
+                'is_active': new_policy.is_active,
+                'is_renewal': new_policy.is_renewal,
+                'actual_commission': float(new_policy.actual_commission) if new_policy.actual_commission else None,
+                'line_of_business': new_policy.line_of_business_rel.name if new_policy.line_of_business_rel else None,
+                'insurance_company': new_policy.insurance_company_rel.name if new_policy.insurance_company_rel else None,
+                'created_event': {
+                    'id': event.id,
+                    'transaction_type': event.transaction_type,
+                    'start_date': event.start_date.isoformat() if event.start_date else None,
+                    'premium': float(event.premium) if event.premium else None,
+                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
+                }
+            }
+            
+        # NON-RENEWAL ACTIONS: Update existing policy with event
+        else:
+            event = handler.create_event(policy, event_data)
+            db.session.commit()
+            
+            # Return updated policy with events
+            policy_data = {
+                'id': policy.id,
+                'policy_number': policy.policy_number,
+                'client_customer_code': policy.client_customer_code,
+                'start_date': policy.start_date.isoformat() if policy.start_date else None,
+                'expiry_date': policy.expiry_date.isoformat() if policy.expiry_date else None,
+                'premium': float(policy.premium) if policy.premium else None,
+                'latest_premium': float(policy.latest_premium) if policy.latest_premium else None,
+                'is_active': policy.is_active,
+                'actual_commission': float(policy.actual_commission) if policy.actual_commission else None,
+                'line_of_business': policy.line_of_business_rel.name if policy.line_of_business_rel else None,
+                'insurance_company': policy.insurance_company_rel.name if policy.insurance_company_rel else None,
+                'created_event': {
+                    'id': event.id,
+                    'transaction_type': event.transaction_type,
+                    'start_date': event.start_date.isoformat() if event.start_date else None,
+                    'premium': float(event.premium) if event.premium else None,
+                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
+                }
+            }
+        
+        return jsonify(policy_data), 200
+    
+    except ValueError as e:
+        db.session.rollback()
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Validation error: {str(e)}'}), 400
+    except Exception as e:
+        db.session.rollback()
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Failed to perform action: {str(e)}'}), 500

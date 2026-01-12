@@ -1,0 +1,545 @@
+from flask import jsonify, request
+from apifairy import authenticate, body, response, other_responses
+from app.extensions import db
+from app.utils.pagination import paginate, get_sort_params, apply_sorting
+from app.utils.filters import apply_filters
+from app.utils.query_optimization import optimize_client_query
+from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError, add_version_to_dict
+from app.utils.audit import create_audit_log, log_merge
+from . import api_bp
+from .schemas import ClientSchema, TodoItemSchema
+import models
+import traceback
+import json
+
+client_schema = ClientSchema()
+clients_schema = ClientSchema(many=True)
+todo_schema = TodoItemSchema()
+todos_schema = TodoItemSchema(many=True)
+
+
+@api_bp.route('/clients', methods=['GET'])
+def get_clients():
+    """
+    Get all clients with optional pagination, filtering, sorting, and includes.
+    
+    Query Parameters:
+    - page: Page number for pagination
+    - limit: Items per page (max 500, default 50)
+    - sort: Sort field (name, customer_code, created_at, updated_at)
+    - order: Sort order (asc, desc)
+    - include: Comma-separated includes (policies, todos, events)
+    - filter[field_operator]=value: Advanced filtering
+    
+    Examples:
+    - /clients?page=1&limit=20&sort=name&order=asc
+    - /clients?include=policies,todos
+    - /clients?filter[active_eq]=true&filter[province_eq]=ON
+    - /clients?filter[customer_type_eq]=personal&filter[city_contains]=Toronto
+    """
+    # Check if pagination is requested
+    use_pagination = request.args.get('page') is not None or request.args.get('limit') is not None
+    
+    # Parse include parameter
+    include = (request.args.get('include') or '').lower()
+    include_policies = 'policies' in include or 'policy' in include
+    include_todos = 'todos' in include or 'todo' in include
+    include_events = 'events' in include or 'event' in include
+    
+    # Get sort parameters
+    sort_field, sort_order = get_sort_params(
+        allowed_fields=['name', 'customer_code', 'created_at', 'updated_at', 'customer_type', 'province', 'city'],
+        default_sort='name',
+        default_order='asc'
+    )
+    
+    # Build query with optimization
+    clients_q = models.Client.query
+    
+    if include_policies:
+        clients_q = optimize_client_query(clients_q, include_policies=True, include_events=include_events)
+    
+    # Apply filters
+    clients_q = apply_filters(
+        clients_q,
+        models.Client,
+        allowed_fields=['name', 'customer_code', 'email', 'phone', 'active', 
+                        'province', 'city', 'customer_type', 'created_at', 'updated_at',
+                        'first_name', 'last_name', 'company_name', 'postal_code']
+    )
+    
+    # Apply sorting
+    clients_q = apply_sorting(clients_q, models.Client, sort_field, sort_order)
+    
+    if use_pagination:
+        # Paginated response
+        pagination_result = paginate(clients_q)
+        
+        # Serialize with includes
+        result = []
+        for c in pagination_result.items:
+            cd = _serialize_client(c, include_policies, include_todos, include_events)
+            result.append(cd)
+        
+        # Build response
+        response_data = pagination_result.to_dict()
+        response_data['data'] = result
+        return jsonify(response_data)
+    else:
+        # Non-paginated response (all results)
+        clients = clients_q.all()
+        result = [_serialize_client(c, include_policies, include_todos, include_events) for c in clients]
+        return jsonify({'data': result, 'total': len(result)})
+
+
+@api_bp.route('/clients/<customer_code>', methods=['GET'])
+@other_responses({404: 'Client not found'})
+def get_client(customer_code):
+    """
+    Get a client by customer code with optional includes.
+    
+    Query Parameters:
+    - include: Comma-separated includes (policies, todos, events)
+    
+    Examples:
+    - /clients/123456
+    - /clients/123456?include=policies
+    - /clients/123456?include=policies,todos,events
+    """
+    client = models.Client.query.get_or_404(customer_code)
+    
+    # Parse include parameter
+    include = (request.args.get('include') or '').lower()
+    include_policies = 'policies' in include or 'policy' in include
+    include_todos = 'todos' in include or 'todo' in include
+    include_events = 'events' in include or 'event' in include
+    
+    # Serialize with includes
+    client_data = _serialize_client(client, include_policies, include_todos, include_events)
+    
+    return jsonify(client_data)
+
+
+@api_bp.route('/clients', methods=['POST'])
+@body(client_schema)
+@response(client_schema, 201)
+def create_client(client):
+    """Create a new client"""
+    db.session.add(client)
+    db.session.commit()
+    return client
+
+
+@api_bp.route('/clients/<customer_code>', methods=['PUT'])
+@response(client_schema)
+@other_responses({404: 'Client not found', 409: 'Version conflict', 400: 'Invalid request data'})
+def update_client(customer_code):
+    """
+    Update a client with optimistic locking support.
+    
+    Include 'version' in request body for optimistic locking.
+    Returns 409 Conflict if version mismatch.
+    """
+    existing_client = models.Client.query.get_or_404(customer_code)
+    
+    # Get request data
+    request_data = request.get_json() or {}
+    if not request_data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Check version if provided (optimistic locking)
+    if 'version' in request_data:
+        try:
+            check_version(existing_client, request_data['version'])
+        except VersionMismatchError as e:
+            return jsonify({
+                'error': 'Version conflict',
+                'message': 'Client was modified by another user',
+                'current_version': e.current_version,
+                'provided_version': e.provided_version
+            }), 409
+    
+    # Track changes for audit
+    changes = {}
+    
+    # Update fields
+    for field in ['customer_type', 'name', 'first_name', 'last_name', 'first_name_2', 
+                  'last_name_2', 'company_name', 'contact', 'phone', 'email', 
+                  'address', 'address1', 'address2', 'city', 'province', 
+                  'postal_code', 'active']:
+        if field in request_data:
+            old_value = getattr(existing_client, field)
+            new_value = request_data[field]
+            if old_value != new_value:
+                changes[field] = {'old': old_value, 'new': new_value}
+                setattr(existing_client, field, new_value)
+    
+    # Increment version
+    increment_version(existing_client)
+    
+    db.session.commit()
+    
+    # Log the update
+    if changes:
+        create_audit_log(
+            db,
+            operation='update',
+            entity_type='client',
+            entity_id=customer_code,
+            changes=changes,
+            note=f"Updated {len(changes)} field(s)"
+        )
+        db.session.commit()
+    
+    return existing_client
+
+
+@api_bp.route('/clients/<customer_code>', methods=['DELETE'])
+@other_responses({404: 'Client not found'})
+def delete_client(customer_code):
+    """Delete a client"""
+    client = models.Client.query.get_or_404(customer_code)
+    
+    # Log the deletion
+    create_audit_log(
+        db,
+        operation='delete',
+        entity_type='client',
+        entity_id=customer_code,
+        note=f"Deleted client: {client.name}"
+    )
+    
+    db.session.delete(client)
+    db.session.commit()
+    return '', 204
+
+
+@api_bp.route('/clients/<customer_code>/todos', methods=['GET'])
+@response(todos_schema)
+def get_client_todos(customer_code):
+    """
+    Get all todos for a specific client.
+    
+    Nested resource endpoint for convenience.
+    Also supports filtering via /todos?filter[client_customer_code_eq]=<code>
+    """
+    # Verify client exists
+    models.Client.query.get_or_404(customer_code)
+    
+    # Get todos for this client
+    todos = (
+        models.TodoItem.query
+        .filter_by(client_customer_code=customer_code)
+        .order_by(
+            models.TodoItem.follow_up_date.asc().nullslast(),
+            models.TodoItem.created_at.desc().nullslast()
+        )
+        .all()
+    )
+    
+    return todos
+
+
+@api_bp.route('/clients/<customer_code>/policies', methods=['POST'])
+@other_responses({404: 'Client not found', 400: 'Invalid policy data'})
+def create_client_policy(customer_code):
+    """
+    Create a new policy for a client with NBS event.
+    
+    Convenience endpoint - delegates to POST /api/policy-events with NBS type.
+    POST to /clients/<customer_code>/policies
+    
+    Required fields:
+    - policy_number: Unique policy number
+    - insurance_company_id: Insurance company ID
+    - line_of_business_id: Line of business ID
+    - start_date: Policy start date (YYYY-MM-DD)
+    - expiry_date: Policy expiry date (YYYY-MM-DD)
+    - premium: Policy premium amount
+    - commission_rate: Commission rate (0-100)
+    - statement_month: Statement month (YYYY-MM or YYYY-MM-DD)
+    
+    Optional fields:
+    - transaction_date: Transaction date (defaults to start_date)
+    """
+    # Verify client exists
+    client = models.Client.query.get_or_404(customer_code)
+    
+    # Get request data
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Add client_customer_code and transaction_type for NBS
+    data['client_customer_code'] = customer_code
+    data['transaction_type'] = 'NBS'
+    
+    # Delegate to the policy_event endpoint
+    from .policy_event import create_policy_event
+    return create_policy_event()
+
+
+@api_bp.route('/clients/<customer_code>/merge/<other_code>', methods=['POST'])
+@other_responses({404: 'Client not found', 400: 'Invalid merge', 500: 'Merge failed'})
+def merge_clients(customer_code, other_code):
+    """
+    Merge one client into another.
+    
+    POST to /clients/<target_code>/merge/<source_code>
+    - Moves all policies, events, and todos from source to target
+    - Deletes the source client
+    - Logs the merge in audit trail
+    
+    Query Parameters:
+    - dry_run=true: Preview the merge without executing
+    
+    Request Body (optional):
+    - dry_run: boolean - Same as query param
+    
+    Returns:
+    - Preview if dry_run=true
+    - Merge result if executed
+    """
+    target = models.Client.query.get_or_404(customer_code)
+    other = models.Client.query.get_or_404(other_code)
+    
+    # Check for dry_run flag
+    dry_run = False
+    if request.args.get('dry_run') in ('1', 'true', 'True'):
+        dry_run = True
+    
+    try:
+        data = request.get_json(silent=True) or {}
+        if isinstance(data, dict) and data.get('dry_run'):
+            dry_run = True
+    except Exception:
+        pass
+    
+    # Prepare affected records
+    policies = models.Policy.query.filter_by(client_customer_code=other.customer_code).all()
+    policy_ids = [p.id for p in policies]
+    
+    events = models.PolicyEvent.query.filter_by(client_customer_code=other.customer_code).all()
+    event_ids = [e.id for e in events]
+    
+    todos = models.TodoItem.query.filter_by(client_customer_code=other.customer_code).all()
+    todo_ids = [t.id for t in todos]
+    
+    preview = {
+        'target_customer_code': target.customer_code,
+        'target_name': target.name,
+        'other_customer_code': other.customer_code,
+        'other_name': other.name,
+        'policies_count': len(policy_ids),
+        'policy_ids_sample': policy_ids[:20],
+        'events_count': len(event_ids),
+        'event_ids_sample': event_ids[:50],
+        'todos_count': len(todo_ids),
+        'todo_ids_sample': todo_ids[:20],
+    }
+    
+    # If dry_run, return preview without modifying DB
+    if dry_run:
+        return jsonify({'dry_run': True, 'preview': preview})
+    
+    # Execute the merge
+    try:
+        # Reassign policies
+        for p in policies:
+            p.client_customer_code = target.customer_code
+        
+        # Reassign events
+        for e in events:
+            e.client_customer_code = target.customer_code
+        
+        # Reassign todos
+        for t in todos:
+            t.client_customer_code = target.customer_code
+        
+        db.session.commit()
+        
+        # Delete the source client
+        db.session.delete(other)
+        db.session.commit()
+        
+        # Log the merge
+        log_merge(
+            db,
+            target_id=target.customer_code,
+            merged_id=other.customer_code,
+            affected_records={
+                'policies': policy_ids,
+                'events': event_ids,
+                'todos': todo_ids
+            },
+            note=f"Merged client {other.customer_code} ({other.name}) into {target.customer_code} ({target.name})"
+        )
+        db.session.commit()
+        
+        return jsonify({
+            'status': 'merged',
+            'message': f'Merged client {other.customer_code} into {target.customer_code}',
+            'details': preview
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'error': 'Failed to merge',
+            'message': str(e),
+            'traceback': traceback.format_exc()
+        }), 500
+
+
+def _format_currency(amount):
+    """Format amount as currency string."""
+    try:
+        return f"${float(amount):,.2f}"
+    except Exception:
+        return "$0.00"
+
+
+def _serialize_client(client, include_policies=False, include_todos=False, include_events=False):
+    """
+    Serialize client to dict with optional includes.
+    
+    Args:
+        client: Client model instance
+        include_policies: Include related policies
+        include_todos: Include related todos
+        include_events: Include policy events (requires include_policies=True)
+        
+    Returns:
+        Dictionary representation of client
+    """
+    data = {
+        'customer_code': client.customer_code,
+        'name': client.name,
+        'customer_type': client.customer_type,
+        'first_name': client.first_name,
+        'last_name': client.last_name,
+        'first_name_2': client.first_name_2,
+        'last_name_2': client.last_name_2,
+        'company_name': client.company_name,
+        'contact': client.contact,
+        'phone': client.phone,
+        'email': client.email,
+        'address': client.address,
+        'address1': client.address1,
+        'address2': client.address2,
+        'city': client.city,
+        'province': client.province,
+        'postal_code': client.postal_code,
+        'active': client.active,
+        'created_at': client.created_at.isoformat() if client.created_at else None,
+        'updated_at': client.updated_at.isoformat() if client.updated_at else None,
+    }
+    
+    # Add version for optimistic locking
+    add_version_to_dict(client, data)
+    
+    # Include policies if requested
+    if include_policies:
+        policies = (
+            models.Policy.query
+            .filter_by(client_customer_code=client.customer_code)
+            .order_by(models.Policy.policy_number.asc(), models.Policy.start_date.desc())
+            .all()
+        )
+        
+        data['policies'] = []
+        total_premium = 0.0
+        total_commission = 0.0
+        
+        for policy in policies:
+            policy_data = {
+                'id': policy.id,
+                'policy_number': policy.policy_number,
+                'start_date': policy.start_date.isoformat() if policy.start_date else None,
+                'expiry_date': policy.expiry_date.isoformat() if policy.expiry_date else None,
+                'premium': float(policy.premium or 0),
+                'latest_premium': float(policy.latest_premium or 0),
+                'commission_rate': float(policy.commission_rate or 0),
+                'actual_commission': float(policy.actual_commission or 0) if policy.actual_commission else None,
+                'is_active': policy.is_active,
+                'line_of_business_id': policy.line_of_business_id,
+                'insurance_company_id': policy.insurance_company_id,
+            }
+            
+            # Add line of business name if available
+            if policy.line_of_business_rel:
+                policy_data['line_of_business'] = policy.line_of_business_rel.name
+            
+            # Add insurance company name if available
+            if policy.insurance_company_rel:
+                policy_data['insurance_company'] = policy.insurance_company_rel.name
+            
+            # Include events if requested or if policies are included
+            if include_events or include_policies:
+                events = (
+                    models.PolicyEvent.query
+                    .filter_by(policy_id=policy.id)
+                    .order_by(
+                        models.PolicyEvent.start_date.asc(),
+                        models.PolicyEvent.transaction_date.asc().nullslast(),
+                        models.PolicyEvent.id.asc()
+                    )
+                    .all()
+                )
+                
+                policy_data['events'] = [
+                    {
+                        'id': e.id,
+                        'transaction_type': e.transaction_type,
+                        'start_date': e.start_date.isoformat() if e.start_date else None,
+                        'transaction_date': e.transaction_date.isoformat() if e.transaction_date else None,
+                        'premium': float(e.premium or 0),
+                        'commission_rate': float(e.commission_rate or 0),
+                        'actual_commission': float(e.actual_commission or 0) if e.actual_commission else None,
+                        'statement_month': e.statement_month,
+                    }
+                    for e in events
+                ]
+            
+            # Accumulate totals (only for active policies)
+            if policy.is_active:
+                total_premium += float(policy.latest_premium or policy.premium or 0)
+                total_commission += float(policy.actual_commission or 0) if policy.actual_commission else 0
+            
+            data['policies'].append(policy_data)
+        
+        # Add aggregated totals
+        data['total_premium'] = round(total_premium, 2)
+        data['total_premium_formatted'] = _format_currency(total_premium)
+        data['total_commission'] = round(total_commission, 2)
+        data['total_commission_formatted'] = _format_currency(total_commission)
+    
+    # Include todos if requested
+    if include_todos:
+        todos = (
+            models.TodoItem.query
+            .filter_by(client_customer_code=client.customer_code)
+            .order_by(
+                models.TodoItem.follow_up_date.asc().nullslast(),
+                models.TodoItem.created_at.desc().nullslast()
+            )
+            .all()
+        )
+        
+        data['todos'] = [
+            {
+                'id': t.id,
+                'note': t.note,
+                'description': t.description,
+                'follow_up_date': t.follow_up_date.isoformat() if t.follow_up_date else None,
+                'completed': t.completed,
+                'completed_at': t.completed_at.isoformat() if t.completed_at else None,
+                'priority': t.priority,
+                'category': t.category,
+                'status': t.status,  # Uses computed property from model
+            }
+            for t in todos
+        ]
+    
+    return data

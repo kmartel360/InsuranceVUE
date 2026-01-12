@@ -1,0 +1,87 @@
+export const routes = [
+  { path: '/', redirect: '/dashboard' },
+  {
+    path: '/',
+    component: () => import('@/layouts/default.vue'),
+    children: [
+      {
+        path: 'dashboard',
+        component: () => import('@/views/pages/dashboard.vue'),
+      },
+      {
+        path: 'clients',
+        component: () => import('@/views/pages/clients.vue'),
+      },
+      {
+        path: 'clients/:customerCode',
+        component: () => import('@/views/pages/clients/[customerCode].vue'),
+      },
+      {
+        path: 'policies/:policyId/commercial-coverage',
+        component: () => import('@/views/pages/policies/[policyId]/commercial-coverage.vue'),
+      },
+      {
+        path: 'policies',
+        component: () => import('@/views/pages/policies.vue'),
+      },
+      {
+        path: 'todos',
+        component: () => import('@/views/pages/todos.vue'),
+      },
+      {
+        path: 'contacts',
+        component: () => import('@/views/pages/contacts.vue'),
+      },
+      {
+        path: 'certificates',
+        component: () => import('@/views/pages/certificates.vue'),
+      },
+      {
+        path: 'insurance-companies',
+        component: () => import('@/views/pages/insurance-companies.vue'),
+      },
+      {
+        path: 'budget',
+        component: () => import('@/views/pages/budget.vue'),
+      },
+      {
+        path: 'renewals',
+        component: () => import('@/views/pages/renewals.vue'),
+      },
+      {
+        path: 'analytics/book-of-business',
+        component: () => import('@/views/pages/analytics/book-of-business.vue'),
+      },
+      {
+        path: 'analytics/earnings',
+        component: () => import('@/views/pages/analytics/earnings.vue'),
+      },
+      {
+        path: 'tax-estimator',
+        component: () => import('@/views/pages/tax-estimator.vue'),
+      },
+      {
+        path: 'account-settings',
+        component: () => import('@/views/pages/account-settings/account-settings.vue'),
+      },
+    ],
+  },
+  {
+    path: '/',
+    component: () => import('@/layouts/blank.vue'),
+    children: [
+      {
+        path: 'login',
+        component: () => import('@/pages/login.vue'),
+      },
+      {
+        path: 'register',
+        component: () => import('@/pages/register.vue'),
+      },
+      {
+        path: '/:pathMatch(.*)*',
+        component: () => import('@/pages/[...error].vue'),
+      },
+    ],
+  },
+]

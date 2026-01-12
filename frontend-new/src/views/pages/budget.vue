@@ -1,0 +1,544 @@
+<script setup>
+import { ref, onMounted, computed } from 'vue'
+import axios from 'axios'
+import { budgetApi } from '@/services/api'
+
+const loading = ref(false)
+const budgets = ref([])
+const totalItems = ref(0)
+const itemsPerPage = ref(25)
+const currentPage = ref(1)
+const expandedRows = ref([])
+const selectedYear = ref(new Date().getFullYear())
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const headers = [
+  { title: '', key: 'data-table-expand', sortable: false },
+  { title: 'Category', key: 'category', sortable: true },
+  { title: 'Description', key: 'description', sortable: false },
+  { title: 'Annual Total', key: 'annual_total', sortable: true },
+  { title: 'Tax Deductible', key: 'is_deductible', sortable: true },
+  { title: 'Year', key: 'year', sortable: true },
+  { title: 'Actions', key: 'actions', sortable: false },
+]
+
+// Dialogs
+const showEditDialog = ref(false)
+const showMonthEditDialog = ref(false)
+const showDeleteDialog = ref(false)
+const editedBudget = ref({
+  id: null,
+  category: '',
+  description: '',
+  initial_amount: 0,
+  is_deductible: false,
+  tax_category_id: null,
+  year: new Date().getFullYear(),
+})
+const defaultBudget = {
+  id: null,
+  category: '',
+  description: '',
+  initial_amount: 0,
+  is_deductible: false,
+  tax_category_id: null,
+  year: new Date().getFullYear(),
+}
+const budgetToDelete = ref(null)
+
+// Month editing
+const editedMonth = ref({
+  budget_id: null,
+  budget_category: '',
+  month: 1,
+  amount: 0,
+  notes: '',
+  rollover: false,
+})
+const savingMonth = ref(false)
+
+const taxCategoryOptions = ref([])
+const loadingTaxCategories = ref(false)
+
+const currentYear = new Date().getFullYear()
+const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
+
+// Computed properties for display
+const formatCurrency = (value) => {
+  return new Intl.NumberFormat('en-CA', {
+    style: 'currency',
+    currency: 'CAD',
+  }).format(value)
+}
+
+const filteredBudgets = computed(() => {
+  return budgets.value.filter(budget => budget.year === selectedYear.value)
+})
+
+const totalBudget = computed(() => {
+  return filteredBudgets.value.reduce((sum, budget) => {
+    // Sum all monthly amounts for each budget
+    const monthlyTotal = budget.monthly?.reduce((mSum, month) => mSum + parseFloat(month.amount || 0), 0) || 0
+    return sum + monthlyTotal
+  }, 0)
+})
+
+const getAnnualTotal = (budget) => {
+  return budget.monthly?.reduce((sum, month) => sum + parseFloat(month.amount || 0), 0) || 0
+}
+
+const getMonthAmount = (budget, monthNum) => {
+  const month = budget.monthly?.find(m => m.month === monthNum)
+  return month?.amount || 0
+}
+
+const loadTaxCategories = async () => {
+  loadingTaxCategories.value = true
+  try {
+    const response = await budgetApi.getTaxCategories()
+    taxCategoryOptions.value = response.data
+  } catch (error) {
+    console.error('Error loading tax categories:', error)
+  } finally {
+    loadingTaxCategories.value = false
+  }
+}
+
+const loadBudgets = async () => {
+  loading.value = true
+  try {
+    const response = await axios.get('/api/budgets?include_monthly=true')
+    budgets.value = response.data
+    totalItems.value = response.data.length
+  } catch (error) {
+    console.error('Error loading budgets:', error)
+    if (error.response?.status === 401) {
+      console.warn('Authentication required for budget items')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const editBudget = (budget) => {
+  editedBudget.value = {
+    id: budget.id,
+    category: budget.category,
+    description: budget.description,
+    initial_amount: budget.monthly?.[0]?.amount || 0,  // Get amount from first month
+    is_deductible: budget.is_deductible,
+    tax_category_id: budget.tax_category_id,
+    year: budget.year,
+  }
+  showEditDialog.value = true
+}
+
+const editMonth = (budget, monthNum) => {
+  const monthData = budget.monthly?.find(m => m.month === monthNum)
+  editedMonth.value = {
+    budget_id: budget.id,
+    budget_category: budget.category,
+    month: monthNum,
+    amount: monthData?.amount || 0,
+    notes: monthData?.notes || '',
+    rollover: false,
+  }
+  showMonthEditDialog.value = true
+}
+
+const saveMonth = async () => {
+  savingMonth.value = true
+  try {
+    const url = `/api/budgets/${editedMonth.value.budget_id}/monthly/${editedMonth.value.month}${editedMonth.value.rollover ? '?rollover=true' : ''}`
+    await axios.put(url, {
+      amount: editedMonth.value.amount,
+      notes: editedMonth.value.notes,
+    })
+    showMonthEditDialog.value = false
+    loadBudgets()
+  } catch (error) {
+    console.error('Error saving month:', error)
+    alert(`Error: ${error.response?.data?.error || 'Failed to save month'}`)
+  } finally {
+    savingMonth.value = false
+  }
+}
+
+const deleteBudget = (budget) => {
+  budgetToDelete.value = budget
+  showDeleteDialog.value = true
+}
+
+const saveBudget = async () => {
+  try {
+    console.log('Saving budget data:', editedBudget.value)
+    
+    // Prepare data with correct field names
+    const budgetData = {
+      category: editedBudget.value.category,
+      description: editedBudget.value.description,
+      year: editedBudget.value.year,
+      is_deductible: editedBudget.value.is_deductible,
+      tax_category_id: editedBudget.value.tax_category_id || null,
+    }
+    
+    if (editedBudget.value.id) {
+      // Update existing
+      await axios.put(`/api/budgets/${editedBudget.value.id}`, budgetData)
+    } else {
+      // Create new with initial_amount
+      budgetData.initial_amount = editedBudget.value.initial_amount || 0
+      await axios.post('/api/budgets', budgetData)
+    }
+    showEditDialog.value = false
+    loadBudgets()
+  } catch (error) {
+    console.error('Error saving budget:', error)
+    console.error('Error response:', error.response?.data)
+    console.error('Error status:', error.response?.status)
+    if (error.response?.status === 401) {
+      alert('Authentication required. Please log in.')
+    } else {
+      alert(`Error: ${error.response?.data?.message || 'Failed to save budget'}`)
+    }
+  }
+}
+
+const confirmDelete = async () => {
+  try {
+    await axios.delete(`/api/budgets/${budgetToDelete.value.id}`)
+    showDeleteDialog.value = false
+    loadBudgets()
+  } catch (error) {
+    console.error('Error deleting budget:', error)
+    if (error.response?.status === 401) {
+      alert('Authentication required. Please log in.')
+    }
+  }
+}
+
+const newBudget = () => {
+  editedBudget.value = { ...defaultBudget }
+  showEditDialog.value = true
+}
+
+onMounted(() => {
+  loadTaxCategories()
+  loadBudgets()
+})
+</script>
+
+<template>
+  <div>
+    <VCard class="mb-4">
+      <VCardText>
+        <VRow>
+          <VCol cols="12" md="3">
+            <VCard color="primary" variant="tonal">
+              <VCardText>
+                <div class="text-h6">Total Budget</div>
+                <div class="text-h4">{{ formatCurrency(totalBudget) }}</div>
+              </VCardText>
+            </VCard>
+          </VCol>
+          <VCol cols="12" md="3">
+            <VCard color="success" variant="tonal">
+              <VCardText>
+                <div class="text-h6">Budget Items</div>
+                <div class="text-h4">{{ filteredBudgets.length }}</div>
+              </VCardText>
+            </VCard>
+          </VCol>
+          <VCol cols="12" md="6">
+            <VSelect
+              v-model="selectedYear"
+              :items="yearOptions"
+              label="Select Year"
+              density="comfortable"
+              variant="outlined"
+            />
+          </VCol>
+        </VRow>
+      </VCardText>
+    </VCard>
+
+    <VCard>
+      <VCardTitle class="d-flex align-center pe-2">
+        <VIcon icon="ri-money-dollar-circle-line" />
+        <span class="ms-2">Budget Management</span>
+        <VSpacer />
+        <VBtn
+          color="primary"
+          @click="newBudget"
+        >
+          <VIcon
+            start
+            icon="ri-add-line"
+          />
+          New Budget Item
+        </VBtn>
+      </VCardTitle>
+
+      <VDivider />
+
+      <VDataTable
+        :headers="headers"
+        :items="filteredBudgets"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        show-expand
+        v-model:expanded="expandedRows"
+        @update:items-per-page="itemsPerPage = $event"
+      >
+        <template #item.annual_total="{ item }">
+          <strong>{{ formatCurrency(getAnnualTotal(item.raw || item)) }}</strong>
+        </template>
+
+        <template #item.is_deductible="{ item }">
+          <VChip
+            :color="(item.raw || item).is_deductible ? 'success' : 'default'"
+            size="small"
+          >
+            {{ (item.raw || item).is_deductible ? 'Yes' : 'No' }}
+          </VChip>
+        </template>
+
+        <template #item.actions="{ item }">
+          <VBtn
+            size="small"
+            variant="text"
+            icon
+            @click="editBudget(item.raw || item)"
+          >
+            <VIcon icon="ri-edit-line" />
+          </VBtn>
+          <VBtn
+            size="small"
+            variant="text"
+            icon
+            color="error"
+            @click="deleteBudget(item.raw || item)"
+          >
+            <VIcon icon="ri-delete-bin-line" />
+          </VBtn>
+        </template>
+
+        <template v-slot:expanded-row="{ item, columns }">
+          <tr>
+            <td :colspan="columns.length" class="pa-4">
+              <VCard variant="flat" color="grey-lighten-5">
+                <VCardText>
+                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ item.raw.category || item.category }}</div>
+                  <VRow dense>
+                    <VCol
+                      v-for="monthNum in 12"
+                      :key="monthNum"
+                      cols="6"
+                      sm="4"
+                      md="3"
+                      lg="2"
+                    >
+                      <VCard
+                        variant="outlined"
+                        class="text-center"
+                        hover
+                        @click="editMonth(item.raw || item, monthNum)"
+                        style="cursor: pointer;"
+                      >
+                        <VCardText class="pa-2">
+                          <div class="text-caption text-medium-emphasis">{{ monthNames[monthNum - 1] }}</div>
+                          <div class="text-body-1 font-weight-medium">
+                            {{ formatCurrency(getMonthAmount(item.raw || item, monthNum)) }}
+                          </div>
+                        </VCardText>
+                      </VCard>
+                    </VCol>
+                  </VRow>
+                  <div class="text-caption text-medium-emphasis mt-2">
+                    Click any month to edit. Use rollover to apply changes to remaining months.
+                  </div>
+                </VCardText>
+              </VCard>
+            </td>
+          </tr>
+        </template>
+      </VDataTable>
+    </VCard>
+
+    <!-- Edit Dialog -->
+    <VDialog
+      v-model="showEditDialog"
+      max-width="700"
+    >
+      <VCard>
+        <VCardTitle>{{ editedBudget.id ? 'Edit Budget Item' : 'New Budget Item' }}</VCardTitle>
+        <VCardText>
+          <VRow>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="editedBudget.category"
+                label="Category"
+                required
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model.number="editedBudget.initial_amount"
+                label="Monthly Amount"
+                type="number"
+                step="0.01"
+                prefix="$"
+                required
+                hint="This amount will be applied to all 12 months"
+                persistent-hint
+              />
+            </VCol>
+          </VRow>
+
+          <VRow>
+
+    <!-- Month Edit Dialog -->
+    <VDialog
+      v-model="showMonthEditDialog"
+      max-width="500"
+    >
+      <VCard>
+        <VCardTitle>
+          Edit {{ monthNames[editedMonth.month - 1] }} - {{ editedMonth.budget_category }}
+        </VCardTitle>
+        <VCardText>
+          <VTextField
+            v-model.number="editedMonth.amount"
+            label="Amount"
+            type="number"
+            step="0.01"
+            prefix="$"
+            required
+            autofocus
+          />
+
+          <VTextarea
+            v-model="editedMonth.notes"
+            label="Notes (optional)"
+            rows="2"
+            class="mt-3"
+          />
+
+          <VCheckbox
+            v-model="editedMonth.rollover"
+            color="primary"
+          >
+            <template #label>
+              <div>
+                <div class="font-weight-medium">Apply to all remaining months</div>
+                <div class="text-caption text-medium-emphasis">
+                  This will set {{ monthNames[editedMonth.month - 1] }}-Dec to ${{ editedMonth.amount?.toFixed(2) || '0.00' }}
+                </div>
+              </div>
+            </template>
+          </VCheckbox>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showMonthEditDialog = false"
+            :disabled="savingMonth"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="saveMonth"
+            :loading="savingMonth"
+          >
+            Save
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="editedBudget.description"
+                label="Description"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VSelect
+                v-model="editedBudget.year"
+                label="Year"
+                :items="yearOptions"
+              />
+            </VCol>
+          </VRow>
+
+          <VRow>
+            <VCol cols="12" md="6">
+              <VSwitch
+                v-model="editedBudget.is_deductible"
+                label="Tax Deductible"
+                color="success"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VSelect
+                v-model="editedBudget.tax_category_id"
+                label="Tax Category"
+                :items="taxCategoryOptions"
+                item-title="title"
+                item-value="value"
+                :loading="loadingTaxCategories"
+                :disabled="!editedBudget.is_deductible"
+                clearable
+              />
+            </VCol>
+          </VRow>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showEditDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="saveBudget"
+          >
+            Save
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Delete Dialog -->
+    <VDialog
+      v-model="showDeleteDialog"
+      max-width="400"
+    >
+      <VCard>
+        <VCardTitle>Confirm Delete</VCardTitle>
+        <VCardText>
+          Are you sure you want to delete budget item "{{ budgetToDelete?.category }}"?
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showDeleteDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            @click="confirmDelete"
+          >
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+  </div>
+</template>

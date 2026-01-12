@@ -1,0 +1,437 @@
+from flask import jsonify, request
+from sqlalchemy import func, extract, case
+from app.extensions import db
+from . import api_bp
+import models
+from datetime import datetime
+from decimal import Decimal
+
+
+@api_bp.route('/analytics/book-of-business', methods=['GET'])
+def get_book_of_business():
+    """
+    Get book of business grouped by insurance company.
+    
+    Query Parameters:
+    - year: Filter by year (default: current year)
+    - active_only: Show only active policies (default: true)
+    - include_unassigned: Include policies without insurance company (default: true)
+    
+    Returns summary by insurance company with:
+    - Policy count
+    - Total premium
+    - Total commission
+    - Breakdown by line of business
+    """
+    year = request.args.get('year', type=int, default=datetime.now().year)
+    active_only = request.args.get('active_only', 'true').lower() == 'true'
+    include_unassigned = request.args.get('include_unassigned', 'true').lower() == 'true'
+    
+    # First, get company-level totals
+    company_query = db.session.query(
+        models.InsuranceCompany.id.label('company_id'),
+        models.InsuranceCompany.name.label('company_name'),
+        func.count(models.Policy.id).label('policy_count'),
+        func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+        func.sum(
+            func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+            func.coalesce(models.Policy.commission_rate, 0)
+        ).label('total_commission')
+    ).join(
+        models.Policy, 
+        models.InsuranceCompany.id == models.Policy.insurance_company_id
+    )
+    
+    # Apply filters to company query
+    if active_only:
+        company_query = company_query.filter(models.Policy.is_active == True)
+    
+    # Filter by year
+    company_query = company_query.filter(
+        db.or_(
+            extract('year', models.Policy.start_date) <= year,
+            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date.is_(None)
+        )
+    )
+    
+    company_query = company_query.group_by(
+        models.InsuranceCompany.id,
+        models.InsuranceCompany.name
+    ).order_by(
+        models.InsuranceCompany.name
+    )
+    
+    company_results = company_query.all()
+    
+    # Build companies dict with totals
+    companies = {}
+    for row in company_results:
+        companies[row.company_id] = {
+            'id': row.company_id,
+            'name': row.company_name,
+            'policy_count': row.policy_count,
+            'total_premium': float(row.total_premium or 0),
+            'total_commission': float(row.total_commission or 0),
+            'lines_of_business': []
+        }
+    
+    # Second, get LOB breakdown for each company
+    lob_query = db.session.query(
+        models.Policy.insurance_company_id.label('company_id'),
+        models.Policy_Type.name.label('lob_name'),
+        func.count(models.Policy.id).label('lob_count'),
+        func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('lob_premium')
+    ).join(
+        models.Policy_Type,
+        models.Policy.line_of_business_id == models.Policy_Type.id
+    ).filter(
+        models.Policy.insurance_company_id.isnot(None)
+    )
+    
+    # Apply same filters
+    if active_only:
+        lob_query = lob_query.filter(models.Policy.is_active == True)
+    
+    lob_query = lob_query.filter(
+        db.or_(
+            extract('year', models.Policy.start_date) <= year,
+            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date.is_(None)
+        )
+    )
+    
+    lob_query = lob_query.group_by(
+        models.Policy.insurance_company_id,
+        models.Policy_Type.name
+    ).order_by(
+        models.Policy.insurance_company_id,
+        models.Policy_Type.name
+    )
+    
+    lob_results = lob_query.all()
+    
+    # Add LOB breakdown to companies
+    for row in lob_results:
+        if row.company_id in companies:
+            companies[row.company_id]['lines_of_business'].append({
+                'name': row.lob_name,
+                'count': row.lob_count,
+                'premium': float(row.lob_premium or 0)
+            })
+    
+    # Handle policies without insurance company
+    if include_unassigned:
+        unassigned_query = db.session.query(
+            func.count(models.Policy.id).label('policy_count'),
+            func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+            func.sum(
+                func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+                func.coalesce(models.Policy.commission_rate, 0)
+            ).label('total_commission')
+        ).filter(
+            models.Policy.insurance_company_id.is_(None)
+        )
+        
+        if active_only:
+            unassigned_query = unassigned_query.filter(models.Policy.is_active == True)
+        
+        unassigned = unassigned_query.first()
+        
+        if unassigned and unassigned.policy_count > 0:
+            companies[None] = {
+                'id': None,
+                'name': 'Unassigned',
+                'policy_count': unassigned.policy_count,
+                'total_premium': float(unassigned.total_premium or 0),
+                'total_commission': float(unassigned.total_commission or 0),
+                'lines_of_business': []
+            }
+    
+    # Calculate totals
+    total_policies = sum(c['policy_count'] for c in companies.values())
+    total_premium = sum(c['total_premium'] for c in companies.values())
+    total_commission = sum(c['total_commission'] for c in companies.values())
+    
+    # Get personal vs commercial breakdown
+    personal_commercial_query = db.session.query(
+        models.Client.customer_type,
+        func.count(models.Policy.id).label('policy_count'),
+        func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+        func.sum(
+            func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+            func.coalesce(models.Policy.commission_rate, 0)
+        ).label('total_commission')
+    ).join(
+        models.Client,
+        models.Policy.client_customer_code == models.Client.customer_code
+    )
+    
+    # Apply same filters
+    if active_only:
+        personal_commercial_query = personal_commercial_query.filter(models.Policy.is_active == True)
+    
+    personal_commercial_query = personal_commercial_query.filter(
+        db.or_(
+            extract('year', models.Policy.start_date) <= year,
+            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date.is_(None)
+        )
+    )
+    
+    personal_commercial_query = personal_commercial_query.group_by(
+        models.Client.customer_type
+    )
+    
+    pc_results = personal_commercial_query.all()
+    
+    # Build personal/commercial breakdown
+    personal_stats = {
+        'policy_count': 0,
+        'total_premium': 0,
+        'total_commission': 0
+    }
+    commercial_stats = {
+        'policy_count': 0,
+        'total_premium': 0,
+        'total_commission': 0
+    }
+    
+    for row in pc_results:
+        if row.customer_type == 'personal':
+            personal_stats = {
+                'policy_count': row.policy_count,
+                'total_premium': float(row.total_premium or 0),
+                'total_commission': float(row.total_commission or 0)
+            }
+        elif row.customer_type == 'commercial':
+            commercial_stats = {
+                'policy_count': row.policy_count,
+                'total_premium': float(row.total_premium or 0),
+                'total_commission': float(row.total_commission or 0)
+            }
+    
+    return jsonify({
+        'year': year,
+        'summary': {
+            'total_policies': total_policies,
+            'total_premium': total_premium,
+            'total_commission': total_commission,
+            'company_count': len([c for c in companies.values() if c['id'] is not None]),
+            'personal': personal_stats,
+            'commercial': commercial_stats
+        },
+        'companies': sorted(companies.values(), key=lambda x: x['total_premium'], reverse=True)
+    })
+
+
+@api_bp.route('/analytics/earnings', methods=['GET'])
+def get_earnings():
+    """
+    Get earnings data with fiscal year calculations.
+    
+    Fiscal Year Logic:
+    - Statement month determines when commission is paid
+    - November statement → paid in December (current fiscal year)
+    - December statement → paid in January (next fiscal year)
+    - Fiscal year runs December-November
+    
+    Query Parameters:
+    - fiscal_year: Fiscal year to query (default: current fiscal year)
+    - group_by: Grouping level - 'month', 'quarter', 'year' (default: 'month')
+    
+    Returns:
+    - Monthly/quarterly breakdown of earnings
+    - New business vs renewal
+    - By line of business
+    """
+    # Determine current fiscal year (December-November)
+    today = datetime.now()
+    if today.month == 12:
+        default_fiscal_year = today.year + 1
+    else:
+        default_fiscal_year = today.year
+    
+    fiscal_year = request.args.get('fiscal_year', type=int, default=default_fiscal_year)
+    group_by = request.args.get('group_by', 'month')
+    
+    # Fiscal year date range
+    # Fiscal year 2025 payments: Jan 2025 - Dec 2025
+    # Statement months: Dec 2024 - Nov 2025 (statement month + 1 = payment month)
+    fiscal_start_year = fiscal_year - 1
+    fiscal_start_month = 12  # December statement → January payment (start of FY)
+    fiscal_end_year = fiscal_year
+    fiscal_end_month = 11  # November statement → December payment (end of FY)
+    
+    # Build list of statement months in YYYY-MM format for fiscal year
+    statement_months = []
+    # December of fiscal_start_year
+    statement_months.append(f"{fiscal_start_year}-12")
+    # January through November of fiscal_end_year
+    for month in range(1, 12):
+        statement_months.append(f"{fiscal_end_year}-{month:02d}")
+    
+    # Query PolicyEvents instead of Policies
+    # Note: statement_month can be in format YYYY-MM-DD or YYYY-MM, so we use LIKE
+    # Also query the policy's LOB as fallback when event doesn't have one
+    PolicyLOB = db.aliased(models.Policy_Type)
+    
+    query = db.session.query(
+        models.PolicyEvent.id,
+        models.PolicyEvent.policy_number,
+        models.PolicyEvent.client_customer_code,
+        models.PolicyEvent.transaction_type,
+        models.PolicyEvent.statement_month,
+        models.PolicyEvent.premium,
+        models.PolicyEvent.commission_rate,
+        models.PolicyEvent.actual_commission,
+        models.Policy.is_renewal,
+        models.Policy_Type.name.label('event_lob_name'),
+        PolicyLOB.name.label('policy_lob_name'),
+        models.InsuranceCompany.name.label('company_name')
+    ).join(
+        models.Policy,
+        models.PolicyEvent.policy_id == models.Policy.id
+    ).outerjoin(
+        models.Policy_Type,
+        models.PolicyEvent.line_of_business_id == models.Policy_Type.id
+    ).outerjoin(
+        PolicyLOB,
+        models.Policy.line_of_business_id == PolicyLOB.id
+    ).outerjoin(
+        models.InsuranceCompany,
+        models.Policy.insurance_company_id == models.InsuranceCompany.id
+    ).filter(
+        models.PolicyEvent.deleted_at.is_(None)
+    )
+    
+    # Build OR conditions for statement months (handles YYYY-MM and YYYY-MM-DD formats)
+    statement_conditions = []
+    for stmt_month in statement_months:
+        statement_conditions.append(models.PolicyEvent.statement_month.like(f"{stmt_month}%"))
+    
+    query = query.filter(db.or_(*statement_conditions))
+    
+    events = query.all()
+    
+    # Process earnings
+    monthly_data = {}
+    new_business_total = Decimal('0')
+    renewal_total = Decimal('0')
+    lob_breakdown = {}
+    company_breakdown = {}
+    
+    for event in events:
+        # Calculate commission
+        premium = event.premium or Decimal('0')
+        commission_rate = event.commission_rate or Decimal('0')
+        commission = event.actual_commission or (premium * commission_rate)
+        
+        # Determine payment month (statement month + 1)
+        stmt_month_str = event.statement_month  # Format: YYYY-MM-DD or YYYY-MM
+        if not stmt_month_str:
+            continue
+        
+        # Extract year and month from statement_month (handle YYYY-MM-DD or YYYY-MM)
+        try:
+            year, month = map(int, stmt_month_str[:7].split('-'))
+        except:
+            continue
+        if month == 12:
+            payment_month = f"{year + 1}-01"
+        else:
+            payment_month = f"{year}-{month + 1:02d}"
+        
+        # Initialize month if needed
+        if payment_month not in monthly_data:
+            monthly_data[payment_month] = {
+                'month': payment_month,
+                'new_business': Decimal('0'),
+                'renewal': Decimal('0'),
+                'total': Decimal('0'),
+                'policy_count': 0
+            }
+        
+        # Add to monthly totals
+        monthly_data[payment_month]['total'] += commission
+        monthly_data[payment_month]['policy_count'] += 1
+        
+        # Determine if new business or renewal from transaction type or policy flag
+        is_renewal = event.is_renewal
+        # Also check transaction type
+        if event.transaction_type and event.transaction_type.upper() in ['RWL', 'RENEWAL']:
+            is_renewal = True
+        elif event.transaction_type and event.transaction_type.upper() in ['NBS', 'NEW BUSINESS']:
+            is_renewal = False
+        
+        if is_renewal:
+            monthly_data[payment_month]['renewal'] += commission
+            renewal_total += commission
+        else:
+            monthly_data[payment_month]['new_business'] += commission
+            new_business_total += commission
+        
+        # LOB breakdown - use event LOB if available, otherwise use policy LOB
+        lob_name = event.event_lob_name or event.policy_lob_name or 'Unassigned'
+        if lob_name not in lob_breakdown:
+            lob_breakdown[lob_name] = {'new_business': Decimal('0'), 'renewal': Decimal('0'), 'count': 0}
+        lob_breakdown[lob_name]['count'] += 1
+        if is_renewal:
+            lob_breakdown[lob_name]['renewal'] += commission
+        else:
+            lob_breakdown[lob_name]['new_business'] += commission
+        
+        # Company breakdown
+        company_name = event.company_name or 'Unassigned'
+        if company_name not in company_breakdown:
+            company_breakdown[company_name] = {'new_business': Decimal('0'), 'renewal': Decimal('0'), 'count': 0}
+        company_breakdown[company_name]['count'] += 1
+        if is_renewal:
+            company_breakdown[company_name]['renewal'] += commission
+        else:
+            company_breakdown[company_name]['new_business'] += commission
+    
+    # Convert to list and sort
+    monthly_list = sorted(monthly_data.values(), key=lambda x: x['month'])
+    for month in monthly_list:
+        month['new_business'] = float(month['new_business'])
+        month['renewal'] = float(month['renewal'])
+        month['total'] = float(month['total'])
+    
+    # Convert LOB breakdown
+    lob_list = [
+        {
+            'name': name,
+            'new_business': float(data['new_business']),
+            'renewal': float(data['renewal']),
+            'total': float(data['new_business'] + data['renewal']),
+            'count': data['count']
+        }
+        for name, data in sorted(lob_breakdown.items(), key=lambda x: x[1]['new_business'] + x[1]['renewal'], reverse=True)
+    ]
+    
+    # Convert company breakdown
+    company_list = [
+        {
+            'name': name,
+            'new_business': float(data['new_business']),
+            'renewal': float(data['renewal']),
+            'total': float(data['new_business'] + data['renewal']),
+            'count': data['count']
+        }
+        for name, data in sorted(company_breakdown.items(), key=lambda x: x[1]['new_business'] + x[1]['renewal'], reverse=True)
+    ]
+    
+    return jsonify({
+        'fiscal_year': fiscal_year,
+        'period': f"December {fiscal_start_year} - November {fiscal_end_year} (Paid in {fiscal_year})",
+        'summary': {
+            'new_business': float(new_business_total),
+            'renewal': float(renewal_total),
+            'total': float(new_business_total + renewal_total),
+            'policy_count': len(events)
+        },
+        'monthly': monthly_list,
+        'by_line_of_business': lob_list,
+        'by_company': company_list
+    })

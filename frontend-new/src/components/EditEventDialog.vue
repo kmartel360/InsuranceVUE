@@ -1,0 +1,199 @@
+<script setup>
+import { ref, watch } from 'vue'
+import { policyApi } from '@/services/api'
+
+const props = defineProps({
+  modelValue: {
+    type: Boolean,
+    required: true,
+  },
+  event: {
+    type: Object,
+    default: null,
+  },
+})
+
+const emit = defineEmits(['update:modelValue', 'success', 'error'])
+
+const loading = ref(false)
+const formData = ref({
+  start_date: '',
+  expiry_date: '',
+  premium: null,
+  statement_month: '',
+  transaction_date: '',
+})
+
+// Reset form when dialog opens/closes or event changes
+watch(() => [props.modelValue, props.event], () => {
+  if (props.modelValue && props.event) {
+    // Pre-fill with event data
+    formData.value = {
+      start_date: props.event.start_date ? props.event.start_date.split('T')[0] : '',
+      expiry_date: props.event.expiry_date ? props.event.expiry_date.split('T')[0] : '',
+      premium: props.event.premium || null,
+      statement_month: props.event.statement_month ? props.event.statement_month.substring(0, 7) : '', // YYYY-MM
+      transaction_date: props.event.transaction_date ? props.event.transaction_date.split('T')[0] : '',
+    }
+  }
+}, { immediate: true })
+
+const closeDialog = () => {
+  emit('update:modelValue', false)
+}
+
+const validateForm = () => {
+  if (!formData.value.start_date) {
+    return 'Start date is required'
+  }
+  // Allow negative premiums for XLC (cancellation) events
+  if (formData.value.premium && props.event.transaction_type !== 'XLC' && formData.value.premium <= 0) {
+    return 'Premium must be greater than 0'
+  }
+  return null
+}
+
+const submitEvent = async () => {
+  const error = validateForm()
+  if (error) {
+    emit('error', error)
+    return
+  }
+
+  loading.value = true
+  try {
+    // Prepare data, removing empty optional fields
+    const payload = { ...formData.value }
+    
+    // Remove empty fields
+    Object.keys(payload).forEach(key => {
+      if (payload[key] === '' || payload[key] === null) {
+        delete payload[key]
+      }
+    })
+
+    await policyApi.updateEvent(props.event.id, payload)
+    
+    emit('success')
+    closeDialog()
+  } catch (error) {
+    console.error('Error updating event:', error)
+    emit('error', error.response?.data?.error || 'Failed to update event')
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <VDialog
+    :model-value="modelValue"
+    max-width="600"
+    persistent
+    @update:model-value="closeDialog"
+  >
+    <VCard>
+      <VCardTitle class="d-flex align-center">
+        <VIcon
+          icon="ri-edit-line"
+          color="primary"
+          class="me-2"
+        />
+        Edit {{ event?.transaction_type }} Event
+      </VCardTitle>
+
+      <VCardText v-if="event">
+        <VAlert
+          color="warning"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          <strong>Note:</strong> Transaction type and commission rate cannot be edited. 
+          Commission will be recalculated automatically.
+        </VAlert>
+
+        <VForm @submit.prevent="submitEvent">
+          <VRow>
+            <!-- Start Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.start_date"
+                label="Start Date *"
+                type="date"
+                :disabled="loading"
+                required
+              />
+            </VCol>
+
+            <!-- Expiry Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.expiry_date"
+                label="Expiry Date"
+                type="date"
+                :disabled="loading"
+              />
+            </VCol>
+
+            <!-- Premium -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.premium"
+                label="Premium"
+                type="number"
+                step="0.01"
+                prefix="$"
+                :hint="event?.transaction_type === 'XLC' ? 'Use negative value for cancellation refunds' : ''"
+                :persistent-hint="event?.transaction_type === 'XLC'"
+                :disabled="loading"
+              />
+            </VCol>
+
+            <!-- Statement Month -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.statement_month"
+                label="Statement Month"
+                type="month"
+                hint="YYYY-MM"
+                persistent-hint
+                :disabled="loading"
+              />
+            </VCol>
+
+            <!-- Transaction Date -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.transaction_date"
+                label="Transaction Date"
+                type="date"
+                hint="When the transaction occurred"
+                persistent-hint
+                :disabled="loading"
+              />
+            </VCol>
+          </VRow>
+        </VForm>
+      </VCardText>
+
+      <VCardActions>
+        <VSpacer />
+        <VBtn
+          variant="text"
+          @click="closeDialog"
+          :disabled="loading"
+        >
+          Cancel
+        </VBtn>
+        <VBtn
+          color="primary"
+          @click="submitEvent"
+          :loading="loading"
+        >
+          Save Changes
+        </VBtn>
+      </VCardActions>
+    </VCard>
+  </VDialog>
+</template>

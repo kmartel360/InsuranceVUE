@@ -1,0 +1,480 @@
+"""
+PolicyEventHandler - Unified business logic for PolicyEvent lifecycle management.
+
+This handler consolidates all event-related business logic into a single source of truth,
+replacing duplicated code across imports, API endpoints, and data management.
+
+Adapted for current schema:
+- Client uses customer_code (String(6)) as primary key, not integer id
+- PolicyEvent.statement_month is String(7) in YYYY-MM format
+- Policy model fields: latest_premium, is_active, actual_commission, events_json, is_renewal
+"""
+
+from decimal import Decimal
+from datetime import date, datetime
+from typing import Dict, Optional, List
+import json
+import re
+
+from models import db, Policy, PolicyEvent
+from sqlalchemy import func
+
+
+class PolicyEventHandler:
+    """
+    Unified business logic for PolicyEvent lifecycle management.
+    
+    Handles:
+    - Event creation with transaction type logic
+    - Premium calculations (replace vs delta)
+    - Active state management (cancellations and reinstatements)
+    - Commission calculations and aggregations
+    - REW special case (deleting existing RWL events)
+    - Policy state reconstruction from event history
+    """
+    
+    # Transaction type categories
+    REPLACE_TYPES = {'NBS', 'RWL', 'RII', 'REW'}  # Replace baseline premium
+    DELTA_TYPES = {'PCH'}  # Add delta to current premium
+    CANCEL_TYPES = {'XLC', 'CANCEL'}  # Mark policy as inactive
+    REINSTATE_TYPES = {'REI', 'REINSTATE', 'REINSTATEMENT'}  # Mark policy as active
+    
+    # Agent commission share (65%)
+    AGENT_SHARE = Decimal('0.65')
+    
+    def __init__(self):
+        """Initialize handler."""
+        pass
+    
+    def create_event(self, policy: Policy, event_data: Dict) -> PolicyEvent:
+        """
+        Create PolicyEvent and atomically update policy state.
+        
+        Args:
+            policy: Policy instance to attach event to
+            event_data: Dict with keys:
+                - transaction_type (required): NBS, RWL, RII, REW, PCH, XLC, CANCEL, REI, REINSTATE, etc.
+                - start_date (required): Date of transaction (PolicyEvent.start_date)
+                - premium (optional): Premium amount
+                - commission_rate (optional): Commission rate as decimal
+                - actual_commission (optional): Actual commission paid
+                - statement_month (optional): String in YYYY-MM format
+                - line_of_business_id (optional): LOB foreign key
+                - insurance_company_id (optional): Insurance company foreign key
+                - transaction_date (optional): Date transaction actually occurred
+        
+        Returns:
+            PolicyEvent instance (flushed but not committed)
+        
+        Raises:
+            ValueError: Invalid transaction type or missing required fields
+        """
+        # 1. Validate required fields
+        transaction_type = event_data.get('transaction_type')
+        if not transaction_type:
+            raise ValueError("transaction_type is required")
+        
+        transaction_type = transaction_type.upper()
+        
+        start_date = event_data.get('start_date')
+        if not start_date:
+            raise ValueError("start_date is required")
+        
+        # Convert start_date to date object if needed
+        if isinstance(start_date, str):
+            try:
+                start_date = datetime.strptime(start_date, '%Y-%m-%d').date()
+            except ValueError:
+                raise ValueError("start_date must be in YYYY-MM-DD format")
+        
+        # 2. Handle statement_month - convert to date object with day 18
+        statement_month = event_data.get('statement_month')
+        statement_month_date = None
+        if statement_month:
+            if isinstance(statement_month, date):
+                statement_month_date = statement_month
+            elif isinstance(statement_month, str):
+                # Parse various formats to date with day 18
+                if re.match(r'^\d{4}-\d{2}-\d{2}$', statement_month):
+                    # Already YYYY-MM-DD
+                    statement_month_date = datetime.strptime(statement_month, '%Y-%m-%d').date()
+                elif re.match(r'^\d{4}-\d{2}$', statement_month):
+                    # YYYY-MM format, add day 18
+                    statement_month_date = datetime.strptime(statement_month + '-18', '%Y-%m-%d').date()
+                else:
+                    raise ValueError("statement_month must be in YYYY-MM or YYYY-MM-DD format")
+        
+        # 3. Handle REW special case: Delete existing RWL events on the same date
+        if transaction_type == 'REW':
+            existing_rwl_events = PolicyEvent.query.filter(
+                PolicyEvent.policy_id == policy.id,
+                PolicyEvent.transaction_type == 'RWL',
+                PolicyEvent.start_date == start_date
+            ).all()
+            
+            for event in existing_rwl_events:
+                db.session.delete(event)
+            
+            if existing_rwl_events:
+                db.session.flush()
+        
+        # 4. Extract and validate premium
+        premium_val = event_data.get('premium')
+        if premium_val is not None:
+            if isinstance(premium_val, (int, float)):
+                premium_val = Decimal(str(premium_val))
+            elif not isinstance(premium_val, Decimal):
+                try:
+                    premium_val = Decimal(str(premium_val))
+                except:
+                    premium_val = None
+        
+        # 5. Extract commission_rate
+        commission_rate = event_data.get('commission_rate')
+        if commission_rate is not None:
+            if isinstance(commission_rate, (int, float)):
+                commission_rate = Decimal(str(commission_rate))
+            elif not isinstance(commission_rate, Decimal):
+                try:
+                    commission_rate = Decimal(str(commission_rate))
+                except:
+                    commission_rate = None
+        
+        # 6. Calculate actual_commission if not provided
+        actual_commission = event_data.get('actual_commission')
+        if actual_commission is not None:
+            if isinstance(actual_commission, (int, float)):
+                actual_commission = Decimal(str(actual_commission))
+            elif not isinstance(actual_commission, Decimal):
+                try:
+                    actual_commission = Decimal(str(actual_commission))
+                except:
+                    actual_commission = None
+        elif premium_val is not None and commission_rate is not None:
+            # Calculate: premium × commission_rate × agent_share (65%)
+            actual_commission = premium_val * commission_rate * self.AGENT_SHARE
+        
+        # 7. Handle transaction_date
+        transaction_date = event_data.get('transaction_date')
+        if transaction_date and isinstance(transaction_date, str):
+            try:
+                transaction_date = datetime.strptime(transaction_date, '%Y-%m-%d').date()
+            except ValueError:
+                transaction_date = None
+        
+        # 7b. Handle expiry_date
+        expiry_date = event_data.get('expiry_date')
+        if expiry_date and isinstance(expiry_date, str):
+            try:
+                expiry_date = datetime.strptime(expiry_date, '%Y-%m-%d').date()
+            except ValueError:
+                expiry_date = None
+        
+        # 8. Create PolicyEvent
+        event = PolicyEvent(
+            policy_id=policy.id,
+            client_customer_code=policy.client_customer_code,
+            policy_number=policy.policy_number,
+            transaction_type=transaction_type,
+            start_date=start_date,
+            expiry_date=expiry_date,
+            transaction_date=transaction_date,
+            premium=premium_val,
+            commission_rate=commission_rate,
+            actual_commission=actual_commission,
+            statement_month=statement_month_date,
+            line_of_business_id=event_data.get('line_of_business_id') or policy.line_of_business_id,
+            insurance_company_id=event_data.get('insurance_company_id') or policy.insurance_company_id
+        )
+        
+        db.session.add(event)
+        db.session.flush()  # Get event.id before using it
+        
+        # 9. Update policy.latest_premium based on transaction type
+        if transaction_type in self.REPLACE_TYPES:
+            # NBS/RWL/RII/REW: Replace baseline premium
+            if premium_val is not None:
+                policy.latest_premium = premium_val
+        elif transaction_type in self.DELTA_TYPES:
+            # PCH: Add delta to current premium
+            current = policy.latest_premium or policy.premium or Decimal('0')
+            if premium_val is not None:
+                policy.latest_premium = current + premium_val
+        
+        # 10. Update policy.is_active based on transaction type
+        if transaction_type in self.CANCEL_TYPES:
+            # XLC/CANCEL: Mark policy as inactive
+            policy.is_active = False
+        elif transaction_type in self.REINSTATE_TYPES:
+            # REI/REINSTATE/REINSTATEMENT: Mark policy as active again
+            policy.is_active = True
+        
+        # 11. Aggregate policy.actual_commission from all events
+        total_actual_commission = db.session.query(
+            func.sum(PolicyEvent.actual_commission)
+        ).filter(
+            PolicyEvent.policy_id == policy.id
+        ).scalar() or Decimal('0')
+        
+        policy.actual_commission = total_actual_commission
+        
+        # 12. Update policy.events_json cache
+        self._rebuild_events_json(policy)
+        
+        return event
+    
+    def rebuild_policy_state(self, policy: Policy) -> None:
+        """
+        Recalculate policy state from all existing events.
+        Used after bulk imports or data restoration.
+        
+        Updates:
+            - policy.latest_premium (from event sequence)
+            - policy.is_active (from latest XLC/REI)
+            - policy.actual_commission (SUM of all events)
+            - policy.events_json (cache rebuild)
+            - policy.is_renewal (from event history or policy number)
+        """
+        # Query all events for this policy, ordered by start_date
+        events = PolicyEvent.query.filter(
+            PolicyEvent.policy_id == policy.id
+        ).order_by(
+            PolicyEvent.start_date.asc(),
+            PolicyEvent.id.asc()
+        ).all()
+        
+        if not events:
+            # No events, reset to defaults
+            policy.latest_premium = policy.premium or Decimal('0')
+            policy.is_active = True
+            policy.actual_commission = Decimal('0')
+            policy.events_json = {}
+            # Check if another policy with same number exists with earlier date
+            policy.is_renewal = self._determine_is_renewal(policy)
+            return
+        
+        # Initialize state
+        latest_premium = policy.premium or Decimal('0')
+        is_active = True
+        
+        # Process events in chronological order
+        for event in events:
+            tx_type = event.transaction_type.upper() if event.transaction_type else ''
+            
+            # Update premium based on transaction type
+            if tx_type in self.REPLACE_TYPES:
+                if event.premium is not None:
+                    latest_premium = event.premium
+            elif tx_type in self.DELTA_TYPES:
+                if event.premium is not None:
+                    latest_premium = latest_premium + event.premium
+            
+            # Update active state
+            if tx_type in self.CANCEL_TYPES:
+                is_active = False
+            elif tx_type in self.REINSTATE_TYPES:
+                is_active = True
+        
+        # Apply calculated state
+        policy.latest_premium = latest_premium
+        policy.is_active = is_active
+        
+        # Aggregate actual_commission
+        total_actual_commission = sum(
+            (event.actual_commission or Decimal('0')) for event in events
+        )
+        policy.actual_commission = total_actual_commission
+        
+        # Determine is_renewal from event history
+        policy.is_renewal = self._determine_is_renewal(policy, events)
+        
+        # Rebuild events_json cache
+        self._rebuild_events_json(policy)
+    
+    def _determine_is_renewal(self, policy: Policy, events: Optional[List[PolicyEvent]] = None) -> bool:
+        """
+        Determine if policy is a renewal based on:
+        1. Another policy with same policy_number but earlier start_date exists
+        2. First event transaction_type is not NBS (fallback)
+        
+        Args:
+            policy: Policy instance to check
+            events: Optional list of events (already queried); if None, will query
+        
+        Returns:
+            True if renewal, False if new business
+        """
+        # Check if another policy with same policy_number and earlier start_date exists
+        if policy.policy_number:
+            earlier_policy = Policy.query.filter(
+                Policy.policy_number == policy.policy_number,
+                Policy.id != policy.id,
+                Policy.start_date < policy.start_date
+            ).first()
+            
+            if earlier_policy:
+                return True
+        
+        # Fallback: Check first event transaction_type
+        if events is None:
+            events = PolicyEvent.query.filter(
+                PolicyEvent.policy_id == policy.id
+            ).order_by(
+                PolicyEvent.start_date.asc(),
+                PolicyEvent.id.asc()
+            ).all()
+        
+        if events:
+            first_event = events[0]
+            tx_type = first_event.transaction_type.upper() if first_event.transaction_type else ''
+            # If not NBS, consider it a renewal
+            return tx_type != 'NBS'
+        
+        # No events and no earlier policy = new business
+        return False
+    
+    def delete_event(self, event: PolicyEvent) -> None:
+        """
+        Delete event and recalculate parent policy state.
+        For NBS events, also deletes the policy record since NBS creates the policy.
+        For RWL events, also deletes the policy record since RWL creates a new policy term,
+        and reactivates the previous policy term.
+        
+        Args:
+            event: PolicyEvent to delete
+        """
+        policy = Policy.query.get(event.policy_id)
+        transaction_type = event.transaction_type.upper()
+        
+        # If deleting an NBS event, delete the entire policy
+        # NBS is the event that creates the policy, so without it the policy shouldn't exist
+        if transaction_type == 'NBS':
+            # Check if this is the only event on the policy
+            event_count = PolicyEvent.query.filter_by(policy_id=policy.id).count()
+            
+            if event_count == 1:
+                # Only one event (the NBS), delete the entire policy
+                db.session.delete(event)
+                if policy:
+                    db.session.delete(policy)
+                db.session.flush()
+            else:
+                # Multiple events exist - this shouldn't normally happen with proper NBS usage
+                # but handle it by just deleting the event and rebuilding
+                db.session.delete(event)
+                db.session.flush()
+                if policy:
+                    self.rebuild_policy_state(policy)
+        elif transaction_type == 'RWL':
+            # RWL creates a new policy term, so deleting it should:
+            # 1. Delete the new policy term
+            # 2. Reactivate the previous policy term
+            
+            # Check if this is the only event on this policy (should be for clean RWL)
+            event_count = PolicyEvent.query.filter_by(policy_id=policy.id).count()
+            
+            if event_count == 1 and policy:
+                # Find the previous policy term (same policy_number, earlier start_date, inactive)
+                previous_policy = Policy.query.filter(
+                    Policy.policy_number == policy.policy_number,
+                    Policy.id != policy.id,
+                    Policy.is_active == False,
+                    Policy.start_date < policy.start_date
+                ).order_by(Policy.start_date.desc()).first()
+                
+                # Delete the renewal policy and event
+                db.session.delete(event)
+                db.session.delete(policy)
+                db.session.flush()
+                
+                # Reactivate the previous policy term
+                if previous_policy:
+                    previous_policy.is_active = True
+                    db.session.flush()
+            else:
+                # Multiple events on this renewal term - just delete the event and rebuild
+                db.session.delete(event)
+                db.session.flush()
+                if policy:
+                    self.rebuild_policy_state(policy)
+        else:
+            # Normal event deletion - just remove event and rebuild policy state
+            db.session.delete(event)
+            db.session.flush()
+            if policy:
+                self.rebuild_policy_state(policy)
+    
+    def _rebuild_events_json(self, policy: Policy) -> None:
+        """
+        Rebuild policy.events_json cache from all events.
+        
+        Events are sorted sequentially by:
+        1. transaction_date (if available) - when the transaction actually occurred
+        2. start_date (fallback) - when coverage began
+        3. id (tiebreaker) - for same-day transactions
+        
+        Args:
+            policy: Policy instance to update
+        """
+        events = PolicyEvent.query.filter(
+            PolicyEvent.policy_id == policy.id
+        ).order_by(
+            PolicyEvent.transaction_date.asc().nullslast(),
+            PolicyEvent.start_date.asc().nullslast(),
+            PolicyEvent.id.asc()
+        ).all()
+        
+        if not events:
+            policy.events_json = {}
+            return
+        
+        # Build events array
+        events_list = []
+        for event in events:
+            # Handle dates - convert to ISO string
+            start_date_str = event.start_date.isoformat() if event.start_date else None
+            transaction_date_str = event.transaction_date.isoformat() if event.transaction_date else None
+            expiry_date_str = event.expiry_date.isoformat() if event.expiry_date else None
+            
+            # Handle statement_month - it should be a string, but convert if it's a date object
+            if event.statement_month:
+                if isinstance(event.statement_month, date):
+                    statement_month_str = event.statement_month.isoformat()[:7]  # Get YYYY-MM part
+                else:
+                    statement_month_str = str(event.statement_month)[:7] if event.statement_month else None
+            else:
+                statement_month_str = None
+            
+            events_list.append({
+                'id': event.id,
+                'policy_number': event.policy_number,
+                'transaction_type': event.transaction_type,
+                'start_date': start_date_str,
+                'expiry_date': expiry_date_str,
+                'transaction_date': transaction_date_str,
+                'premium': float(event.premium) if event.premium else None,
+                'commission_rate': float(event.commission_rate) if event.commission_rate else None,
+                'actual_commission': float(event.actual_commission) if event.actual_commission else None,
+                'statement_month': statement_month_str,
+                'line_of_business_id': event.line_of_business_id,
+                'insurance_company_id': event.insurance_company_id
+            })
+        
+        # Store as dict (JSON column will serialize it)
+        policy.events_json = {
+            'events': events_list,
+            'is_active': policy.is_active,
+            'latest_premium': float(policy.latest_premium) if policy.latest_premium else 0
+        }
+
+
+# Convenience function for backward compatibility
+def rebuild_policy_state(policy: Policy) -> None:
+    """
+    Backward compatibility wrapper for rebuild_policy_state.
+    
+    Args:
+        policy: Policy instance to rebuild state for
+    """
+    handler = PolicyEventHandler()
+    handler.rebuild_policy_state(policy)

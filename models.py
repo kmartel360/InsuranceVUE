@@ -1,0 +1,1143 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from app.extensions import db
+from sqlalchemy import CheckConstraint
+from sqlalchemy.orm import validates
+from flask_security import UserMixin, RoleMixin
+
+# `db` is provided by `app.extensions` to ensure a single SQLAlchemy instance
+# is shared across the application and models.
+
+Policy_Type = {
+    "Auto Insurance": Decimal("0.125"),
+    "Home Insurance": Decimal("0.20"),
+    "Commercial Insurance": Decimal("0.20"),
+    "15% Commercial": Decimal("0.15"),
+    "12.5% Commercial": Decimal("0.125"),
+}
+
+
+
+
+class Policy_Type(db.Model):
+    __tablename__ = "policy_type"  # Keep old table name for compatibility
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(128), nullable=False, unique=True)
+    commission_rate = db.Column(db.Numeric(5, 4), nullable=False)
+    # Comma-separated list of raw LOB aliases (e.g. "OAUTB,OAUTO,TENAN") used during import heuristics
+    raw_lobs = db.Column(db.String(512), nullable=True)
+
+    def __repr__(self):
+        return f"<LineOfBusiness {self.name} ({self.commission_rate})>"
+
+class Budget(db.Model):
+    """Budget with monthly tracking and rollover support."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    category = db.Column(db.String(128), nullable=False)
+    tax_category_id = db.Column(db.Integer, db.ForeignKey("tax_category.id"), nullable=True, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    is_deductible = db.Column(db.Boolean, default=False)
+    description = db.Column(db.String(256))
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    
+    # Relationships
+    tax_category = db.relationship("TaxCategory", backref="budgets", foreign_keys=[tax_category_id])
+    monthly_amounts = db.relationship("BudgetMonth", back_populates="budget", cascade="all, delete-orphan", order_by="BudgetMonth.month")
+
+    def __repr__(self):
+        return f"<Budget {self.category} {self.year}>"
+    
+    def to_dict(self, include_monthly=False):
+        result = {
+            "id": self.id,
+            "user_id": self.user_id,
+            "category": self.category,
+            "tax_category_id": self.tax_category_id,
+            "tax_category_value": self.tax_category.value if self.tax_category else None,
+            "tax_category_label": self.tax_category.label if self.tax_category else None,
+            "year": self.year,
+            "is_deductible": self.is_deductible,
+            "description": self.description,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_monthly:
+            result["monthly"] = [m.to_dict() for m in self.monthly_amounts]
+        return result
+
+
+class BudgetMonth(db.Model):
+    """Monthly budget amounts with rollover support."""
+    __tablename__ = "budget_month"
+    id = db.Column(db.Integer, primary_key=True)
+    budget_id = db.Column(db.Integer, db.ForeignKey("budget.id", ondelete="CASCADE"), nullable=False, index=True)
+    month = db.Column(db.Integer, nullable=False, index=True)  # 1-12
+    amount = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    notes = db.Column(db.String(512))
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    
+    __table_args__ = (
+        db.UniqueConstraint('budget_id', 'month', name='uq_budget_month_budget_month'),
+    )
+    
+    # Relationships
+    budget = db.relationship("Budget", back_populates="monthly_amounts")
+    
+    def __repr__(self):
+        return f"<BudgetMonth {self.budget_id} M{self.month}: ${self.amount}>"
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "budget_id": self.budget_id,
+            "month": self.month,
+            "amount": float(self.amount),
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class VehicleExpense(db.Model):
+    """Comprehensive vehicle expense tracking for T2125 Motor Vehicle Expenses."""
+    __tablename__ = "vehicle_expense"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    
+    # Vehicle identification
+    vehicle_description = db.Column(db.String(256))  # Make, model, year (e.g., "2020 Honda Civic")
+    
+    # Purchase/sale information for CCA
+    purchase_date = db.Column(db.Date, nullable=True)
+    purchase_price = db.Column(db.Numeric(12, 2), default=0)  # Original cost
+    sale_date = db.Column(db.Date, nullable=True)
+    sale_price = db.Column(db.Numeric(12, 2), default=0)
+    
+    # Odometer and usage
+    odometer_start = db.Column(db.Integer, default=0)  # Start of year
+    odometer_end = db.Column(db.Integer, default=0)    # End of year
+    business_km = db.Column(db.Integer, default=0)
+    personal_km = db.Column(db.Integer, default=0)
+    
+    # CCA (Capital Cost Allowance) tracking
+    cca_class = db.Column(db.String(16), default='10')  # Usually Class 10 (30%) or 10.1 for passenger vehicles
+    cca_rate = db.Column(db.Numeric(5, 4), default=0.30)  # 30% for Class 10
+    ucc_beginning = db.Column(db.Numeric(12, 2), default=0)  # Undepreciated Capital Cost at start of year
+    cca_claimed = db.Column(db.Numeric(12, 2), default=0)   # CCA claimed this year
+    ucc_ending = db.Column(db.Numeric(12, 2), default=0)    # UCC at end of year
+    
+    # Operating expenses (annual totals)
+    fuel = db.Column(db.Numeric(12, 2), default=0)
+    insurance = db.Column(db.Numeric(12, 2), default=0)
+    license_registration = db.Column(db.Numeric(12, 2), default=0)
+    maintenance_repairs = db.Column(db.Numeric(12, 2), default=0)
+    lease_payments = db.Column(db.Numeric(12, 2), default=0)  # If leasing
+    loan_interest = db.Column(db.Numeric(12, 2), default=0)   # Interest portion only
+    
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    
+    __table_args__ = (db.UniqueConstraint('user_id', 'year', 'vehicle_description', name='uq_vehicle_user_year_desc'),)
+    
+    def __repr__(self):
+        return f"<VehicleExpense {self.vehicle_description} {self.year}>"
+    
+    @property
+    def total_km(self):
+        """Calculate total kilometers driven."""
+        return self.business_km + self.personal_km
+    
+    @property
+    def business_percent(self):
+        """Calculate business use percentage."""
+        if self.total_km == 0:
+            return 0
+        return (self.business_km / self.total_km) * 100
+    
+    @property
+    def total_expenses(self):
+        """Calculate total vehicle expenses before business percentage."""
+        return (self.fuel + self.insurance + self.license_registration + 
+                self.maintenance_repairs + self.lease_payments + self.loan_interest)
+    
+    @property
+    def deductible_expenses(self):
+        """Calculate deductible expenses (operating expenses * business %)."""
+        return self.total_expenses * (self.business_percent / 100)
+    
+    @property
+    def deductible_cca(self):
+        """Calculate deductible CCA (CCA * business %)."""
+        return self.cca_claimed * (self.business_percent / 100)
+    
+    @property
+    def total_deduction(self):
+        """Total vehicle deduction for T2125."""
+        return self.deductible_expenses + self.deductible_cca
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "year": self.year,
+            "vehicle_description": self.vehicle_description,
+            "purchase_date": self.purchase_date.isoformat() if self.purchase_date else None,
+            "purchase_price": float(self.purchase_price),
+            "sale_date": self.sale_date.isoformat() if self.sale_date else None,
+            "sale_price": float(self.sale_price),
+            "odometer_start": self.odometer_start,
+            "odometer_end": self.odometer_end,
+            "business_km": self.business_km,
+            "personal_km": self.personal_km,
+            "total_km": self.total_km,
+            "business_percent": round(self.business_percent, 2),
+            "cca_class": self.cca_class,
+            "cca_rate": float(self.cca_rate),
+            "ucc_beginning": float(self.ucc_beginning),
+            "cca_claimed": float(self.cca_claimed),
+            "ucc_ending": float(self.ucc_ending),
+            "fuel": float(self.fuel),
+            "insurance": float(self.insurance),
+            "license_registration": float(self.license_registration),
+            "maintenance_repairs": float(self.maintenance_repairs),
+            "lease_payments": float(self.lease_payments),
+            "loan_interest": float(self.loan_interest),
+            "total_expenses": float(self.total_expenses),
+            "deductible_expenses": float(self.deductible_expenses),
+            "deductible_cca": float(self.deductible_cca),
+            "total_deduction": float(self.total_deduction),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class HomeOfficeExpense(db.Model):
+    """Comprehensive home office expense tracking for T2125 Business Use of Home."""
+    __tablename__ = "home_office_expense"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    
+    # Space calculation
+    home_type = db.Column(db.String(32), default='rent')  # 'rent' or 'own'
+    total_square_feet = db.Column(db.Numeric(10, 2), default=0)
+    office_square_feet = db.Column(db.Numeric(10, 2), default=0)
+    
+    # Annual expenses
+    rent = db.Column(db.Numeric(12, 2), default=0)  # If renting
+    mortgage_interest = db.Column(db.Numeric(12, 2), default=0)  # Interest only, not principal
+    property_tax = db.Column(db.Numeric(12, 2), default=0)
+    home_insurance = db.Column(db.Numeric(12, 2), default=0)
+    electricity = db.Column(db.Numeric(12, 2), default=0)
+    heat = db.Column(db.Numeric(12, 2), default=0)
+    water = db.Column(db.Numeric(12, 2), default=0)
+    maintenance = db.Column(db.Numeric(12, 2), default=0)  # Cleaning, minor repairs
+    other_expenses = db.Column(db.Numeric(12, 2), default=0)
+    
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    
+    __table_args__ = (db.UniqueConstraint('user_id', 'year', name='uq_home_office_user_year'),)
+    
+    def __repr__(self):
+        return f"<HomeOfficeExpense {self.year} {self.business_percent}%>"
+    
+    @property
+    def business_percent(self):
+        """Calculate business use percentage based on square footage."""
+        if self.total_square_feet == 0:
+            return 0
+        return (self.office_square_feet / self.total_square_feet) * 100
+    
+    @property
+    def total_expenses(self):
+        """Calculate total home expenses before business percentage."""
+        return (self.rent + self.mortgage_interest + self.property_tax + 
+                self.home_insurance + self.electricity + self.heat + 
+                self.water + self.maintenance + self.other_expenses)
+    
+    @property
+    def deductible_amount(self):
+        """Calculate deductible home office expenses (total * business %)."""
+        return self.total_expenses * (self.business_percent / 100)
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "year": self.year,
+            "home_type": self.home_type,
+            "total_square_feet": float(self.total_square_feet),
+            "office_square_feet": float(self.office_square_feet),
+            "business_percent": round(self.business_percent, 2),
+            "rent": float(self.rent),
+            "mortgage_interest": float(self.mortgage_interest),
+            "property_tax": float(self.property_tax),
+            "home_insurance": float(self.home_insurance),
+            "electricity": float(self.electricity),
+            "heat": float(self.heat),
+            "water": float(self.water),
+            "maintenance": float(self.maintenance),
+            "other_expenses": float(self.other_expenses),
+            "total_expenses": float(self.total_expenses),
+            "deductible_amount": float(self.deductible_amount),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class HomeOfficeSettings(db.Model):
+    __tablename__ = "home_office_settings"
+    id = db.Column(db.Integer, primary_key=True)
+    # Link settings to a specific user (one-to-one)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, unique=False, index=True)
+    total_rooms = db.Column(db.Numeric(5, 2), nullable=False)
+    office_rooms = db.Column(db.Numeric(5, 2), nullable=False)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    def __repr__(self):
+        return f"<HomeOfficeSettings {self.office_rooms}/{self.total_rooms} rooms>"
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "total_rooms": float(self.total_rooms) if self.total_rooms is not None else None,
+            "office_rooms": float(self.office_rooms) if self.office_rooms is not None else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "user_id": self.user_id,
+        }
+
+
+class PersonalInfo(db.Model):
+    __tablename__ = "personal_info"
+    id = db.Column(db.Integer, primary_key=True)
+    # Associate personal info with a specific user (one-to-one)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, unique=False, index=True)
+    full_name = db.Column(db.String(256))
+    business_name = db.Column(db.String(256))
+    email = db.Column(db.String(256))
+    phone = db.Column(db.String(64))
+    address = db.Column(db.String(512))
+    city = db.Column(db.String(128))
+    province = db.Column(db.String(64))
+    postal_code = db.Column(db.String(16))
+    country = db.Column(db.String(64), default="Canada")
+    timezone = db.Column(db.String(128))
+    # Tax fields: spouse and dependents
+    has_spouse = db.Column(db.Boolean, default=False)
+    num_dependent_children = db.Column(db.Integer, default=0)
+    # Tax installments paid (scoped by year)
+    tax_installments_2024 = db.Column(db.Numeric(10, 2), default=0)
+    tax_installments_2025 = db.Column(db.Numeric(10, 2), default=0)
+    tax_installments_2026 = db.Column(db.Numeric(10, 2), default=0)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    def __repr__(self):
+        return f"<PersonalInfo {self.full_name}>"
+
+class TodoItem(db.Model):
+    __tablename__ = "todo_items"
+    id = db.Column(db.Integer, primary_key=True)
+    note = db.Column(db.Text, nullable=False)  # Title/summary
+    description = db.Column(db.Text, nullable=True)  # Longer details
+    follow_up_date = db.Column(db.Date)
+    completed = db.Column(db.Boolean, default=False, index=True)
+    completed_at = db.Column(db.Date)
+    reminder_sent = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    # Enhanced fields for better organization
+    priority = db.Column(db.String(16), default='medium', nullable=False, index=True)  # low, medium, high, urgent
+    category = db.Column(db.String(32), default='general', nullable=False, index=True)  # general, new_business, renewals, claims, policy_change, follow_up
+
+    # Foreign key to client by customer_code (external system - PERMANENT)
+    client_customer_code = db.Column(
+        db.String(6), db.ForeignKey("client.customer_code"), nullable=True, index=True
+    )
+    # Optional: who marked the todo as completed (username or user id)
+    completed_by = db.Column(db.String(128), nullable=True)
+
+    def __repr__(self):
+        return f"<TodoItem {self.id}: [{self.priority}] {self.note[:30]}>"
+
+    @property
+    def status(self):
+        """Computed status: active, overdue, completed"""
+        if self.completed:
+            return 'completed'
+        if self.follow_up_date and self.follow_up_date < date.today():
+            return 'overdue'
+        return 'active'
+
+    @property
+    def days_until_due(self):
+        """Days until/since follow_up_date (negative = overdue)"""
+        if not self.follow_up_date:
+            return None
+        return (self.follow_up_date - date.today()).days
+
+
+class Client(db.Model):
+    # Make customer_code the single primary key (exactly 6 digits)
+    customer_code = db.Column(db.String(6), primary_key=True, nullable=False)
+    customer_type = db.Column(db.String(16))  # 'personal' or 'commercial'
+    name = db.Column(db.String(128), nullable=False)
+    first_name = db.Column(db.String(64))
+    last_name = db.Column(db.String(64))
+    # Second person (e.g., spouse for joint policies)
+    first_name_2 = db.Column(db.String(64))
+    last_name_2 = db.Column(db.String(64))
+    company_name = db.Column(db.String(128))
+    contact = db.Column(db.String(128))
+    phone = db.Column(db.String(64))
+    email = db.Column(db.String(256))
+    # Expanded address fields
+    address = db.Column(db.String(512))
+    address1 = db.Column(db.String(256))
+    address2 = db.Column(db.String(256))
+    city = db.Column(db.String(128))
+    province = db.Column(db.String(64))
+    postal_code = db.Column(db.String(32))
+    active = db.Column(db.Boolean, default=True)
+    # Timestamps
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    # Optimistic locking version
+    _version = db.Column(db.Integer, default=1, nullable=False)
+    # Relationships
+    policies = db.relationship("Policy", backref="client_rel", foreign_keys="Policy.client_customer_code")
+
+    __table_args__ = (
+        CheckConstraint("length(customer_code) = 6 AND customer_code >= '000000' AND customer_code <= '999999'", name="chk_customer_code_digits"),
+    )
+
+    # Legacy alias property
+    @property
+    def terms(self):
+        return self.policies
+
+    @staticmethod
+    def generate_customer_code():
+        """Generate a unique 6-digit customer code"""
+        import random
+
+        while True:
+            code = str(random.randint(100000, 999999))
+            if not Client.query.filter_by(customer_code=code).first():
+                return code
+
+    @validates('customer_code')
+    def validate_customer_code(self, key, value):
+        if value is None:
+            raise ValueError('customer_code cannot be null')
+        if not isinstance(value, str) or not value.isdigit() or len(value) != 6:
+            raise ValueError('customer_code must be exactly 6 digits (0-9)')
+        return value
+
+    def __repr__(self):
+        return f"<Client {self.name} ({self.customer_code})>"
+
+
+
+class Policy(db.Model):
+    """Main policy/term model. Represents an insurance policy term."""
+    __tablename__ = "policy"
+    id = db.Column(db.Integer, primary_key=True)
+    # Foreign key to client by customer_code (external system - PERMANENT)
+    client_customer_code = db.Column(
+        db.String(6), db.ForeignKey("client.customer_code"), nullable=False, index=True
+    )
+    policy_number = db.Column(db.String(64), nullable=False, index=True)
+    # Foreign key to canonical LineOfBusiness (policy_type.id)
+    line_of_business_id = db.Column(
+        db.Integer, db.ForeignKey("policy_type.id"), nullable=True
+    )
+    start_date = db.Column(db.Date, nullable=False, index=True)
+    expiry_date = db.Column(db.Date)
+    is_renewal = db.Column(db.Boolean, default=False)
+    premium = db.Column(db.Numeric(12, 2))  # Original policy premium (RWL/NBS)
+    latest_premium = db.Column(db.Numeric(12, 2))  # Current active premium (after all PCH/RII changes)
+    is_active = db.Column(db.Boolean, default=True)  # False if cancelled without reinstatement
+    commission_rate = db.Column(db.Numeric(5, 4))
+    statement_month = db.Column(db.Date)
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    # Optimistic locking version
+    _version = db.Column(db.Integer, default=1, nullable=False)
+    # Foreign key to insurance company
+    insurance_company_id = db.Column(
+        db.Integer, db.ForeignKey("insurance_company.id"), nullable=True
+    )
+    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+    line_of_business_rel = db.relationship("Policy_Type", foreign_keys=[line_of_business_id])
+    # Actual commission paid to agent 
+    actual_commission = db.Column(db.Numeric(12, 2))
+    # Cached events JSON: {"events": [...], "is_active": bool, "latest_premium": float}
+    events_json = db.Column(db.JSON, nullable=True, default={})
+
+    events = db.relationship(
+        "PolicyEvent", backref="policy", foreign_keys="PolicyEvent.policy_id", cascade="all, delete-orphan"
+    )
+
+    # One-to-one relationship for commercial coverages associated with this policy
+    commercial_coverage = db.relationship(
+        "CommercialCoverage",
+        uselist=False,
+        backref="policy",
+        foreign_keys="CommercialCoverage.policy_id",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def has_commercial_coverage(self):
+        """Check if this policy has commercial coverage attached"""
+        # Use scalar subquery for efficiency (avoids loading the entire relationship)
+        from sqlalchemy import exists, select
+        return db.session.query(
+            exists().where(CommercialCoverage.policy_id == self.id)
+        ).scalar() or False
+
+    def latest_commission(self):
+        """Return the latest commission for this policy.
+
+        Priority:
+        1. If `actual_commission` is set on the `Policy`, return that (agent's persisted share).
+        2. Otherwise sum up `paid_commission()` for each related `PolicyEvent`.
+        Returns a float (0.0 on error).
+        """
+        try:
+            if self.actual_commission is not None:
+                return float(self.actual_commission)
+            total = Decimal("0")
+            for ev in getattr(self, "events", []) or []:
+                try:
+                    val = ev.paid_commission()
+                    total += Decimal(str(val or 0))
+                except Exception:
+                    # Ignore individual event failures and continue
+                    continue
+            return float(total)
+        except Exception:
+            return 0.0
+
+    def commission_amount(self):
+        """Calculate gross commission: premium × commission_rate"""
+        try:
+            premium = self.latest_premium or self.premium or Decimal("0")
+            rate = self.commission_rate or Decimal("0")
+            return float(premium * rate)
+        except Exception:
+            return 0.0
+
+    def paid_commission(self, share=0.65):
+        """Calculate agent's share of commission (default 65%)"""
+        try:
+            if self.actual_commission is not None:
+                return float(self.actual_commission)
+            return self.commission_amount() * float(share)
+        except Exception:
+            return 0.0
+
+    def __repr__(self):
+        return f"<Policy {self.policy_number} {self.start_date} - {self.expiry_date}>"
+
+
+class PolicyEvent(db.Model):
+    __tablename__ = "policy_event"
+
+    # Agent's commission share (65% of total commission)
+    AGENT_COMMISSION_SHARE = Decimal("0.65")
+
+    id = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False, index=True)
+    # Foreign key to client by customer_code (external system - PERMANENT)
+    client_customer_code = db.Column(
+        db.String(6), db.ForeignKey("client.customer_code"), nullable=True, index=True
+    )
+    policy_number = db.Column(db.String(64), index=True)  # Denormalized for convenience
+    transaction_type = db.Column(db.String(32))
+    start_date = db.Column(db.Date)
+    expiry_date = db.Column(db.Date)
+    transaction_date = db.Column(db.Date)  # Date the transaction actually occurred vs statement month (ie, 09/15/2025 transaction, statement/paid month 11/2025)
+    line_of_business_id = db.Column(db.Integer, db.ForeignKey("policy_type.id"), nullable=True)
+    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
+    premium = db.Column(db.Numeric(12, 2))
+    commission_rate = db.Column(db.Numeric(5, 4))
+    actual_commission = db.Column(db.Numeric(12, 2))
+    statement_month = db.Column(db.String(7), index=True)  # YYYY-MM format
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    deleted_at = db.Column(db.Date)  # soft-delete timestamp
+    
+    # Relationships
+    line_of_business_rel = db.relationship("Policy_Type", foreign_keys=[line_of_business_id])
+    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    def commission_amount(self):
+        """Calculate total commission from premium and rate"""
+        try:
+            return (self.premium or 0) * (self.commission_rate or 0)
+        except Exception:
+            return 0
+
+    def paid_commission(self, share=None):
+        """Calculate agent's share of commission (65% by default)"""
+        try:
+            if share is None:
+                share = PolicyEvent.AGENT_COMMISSION_SHARE
+            # If we have actual_commission from PDF/Excel import, it's already the agent's 65% share
+            if self.actual_commission is not None:
+                return self.actual_commission
+            # Otherwise calculate it from premium and rate
+            return self.commission_amount() * share
+        except Exception:
+            return 0
+
+    def __repr__(self):
+        return f"<PolicyEvent {self.policy_number} {self.transaction_type} {self.start_date}>"
+
+class Contact(db.Model):
+    __tablename__ = "contacts"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(256), nullable=False)
+    address1 = db.Column(db.String(512))
+    address2 = db.Column(db.String(512))
+    city = db.Column(db.String(128))
+    province = db.Column(db.String(64))
+    postal_code = db.Column(db.String(32))
+    created_at = db.Column(db.Date, default=date.today)
+
+    def __repr__(self):
+        return f"<Contact {self.name} ({self.id})>"
+
+
+class InsuranceCompany(db.Model):
+    __tablename__ = "insurance_company"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String(256), nullable=False, unique=True)
+    address1 = db.Column(db.String(512))
+    address2 = db.Column(db.String(512))
+    city = db.Column(db.String(128))
+    province = db.Column(db.String(64))
+    postal_code = db.Column(db.String(32))
+    phone = db.Column(db.String(32))
+    emails = db.Column(db.JSON, default=list)  # e.g. [{"type":"billing","email":"billing@co","primary":True}, ...]
+    created_at = db.Column(db.Date, default=date.today)
+
+    def __repr__(self):
+        return f"<InsuranceCompany {self.name} ({self.id})>"
+
+
+# Commercial coverage information tied to a specific Term (policy term)
+class CommercialCoverage(db.Model):
+    __tablename__ = "commercial_coverage"
+    id = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False)
+
+    # Legacy alias for backwards compatibility
+    @property
+    def term_id(self):
+        return self.policy_id
+
+    @term_id.setter
+    def term_id(self, value):
+        self.policy_id = value
+
+    # JSON storage for structured coverage data (primary storage)
+    liability_data = db.Column(db.JSON, nullable=True)  # general_aggregate, each_occurrence, etc.
+    property_data = db.Column(db.JSON, nullable=True)   # property coverage amounts
+    additional_coverages = db.Column(db.JSON, nullable=True)  # checkboxes and deductibles
+    custom_coverages = db.Column(db.JSON, nullable=True)  # user-defined custom coverages
+
+    # Required fields
+    description_of_operations = db.Column(db.String(512))
+
+    # Foreign key to insurance company table (improved referential integrity)
+    insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
+    insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+# Authentication models
+
+# Association table for Users <-> Roles
+roles_users = db.Table(
+    'roles_users',
+    db.Column('user_id', db.Integer(), db.ForeignKey('users.id'), primary_key=True),
+    db.Column('role_id', db.Integer(), db.ForeignKey('roles.id'), primary_key=True),
+)
+
+
+class Role(db.Model, RoleMixin):
+    __tablename__ = 'roles'
+    id = db.Column(db.Integer(), primary_key=True)
+    name = db.Column(db.String(80), unique=True, nullable=False)
+    description = db.Column(db.String(255))
+
+    def __repr__(self):
+        return f"<Role {self.name}>"
+
+
+class User(db.Model, UserMixin):
+    __tablename__ = 'users'
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(256), unique=True, nullable=False, index=True)
+    username = db.Column(db.String(128), unique=True, nullable=True)
+    # `password` stores the hashed password (Flask-Security expects this name)
+    password = db.Column(db.String(255), nullable=False)
+    active = db.Column(db.Boolean, default=True)
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    fs_uniquifier = db.Column(db.String(255), unique=True, nullable=True)
+    is_admin = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.Date, default=date.today)
+
+# One-to-one relationship to PersonalInfo and HomeOfficeSettings
+    personal_info = db.relationship(
+        "PersonalInfo", uselist=False, backref="user", foreign_keys="PersonalInfo.user_id"
+    )
+    home_office_settings = db.relationship(
+        "HomeOfficeSettings",
+        uselist=False,
+        backref="user",
+        foreign_keys="HomeOfficeSettings.user_id",
+    )
+    # One-to-many: budgets owned by this user
+    budgets = db.relationship("Budget", backref="user", foreign_keys="Budget.user_id")
+
+    # Roles relationship used by Flask-Security
+    roles = db.relationship('Role', secondary=roles_users, backref=db.backref('users', lazy='dynamic'))
+
+    # Backwards-compatibility property for code referencing `password_hash`
+    @property
+    def password_hash(self):
+        return self.password
+
+    @password_hash.setter
+    def password_hash(self, value):
+        self.password = value
+
+
+class ClientDocument(db.Model):
+    __tablename__ = "client_document"
+
+    id = db.Column(db.Integer, primary_key=True)
+    client_customer_code = db.Column(
+        db.String(6), db.ForeignKey("client.customer_code"), nullable=False, index=True
+    )
+    policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=True, index=True)
+    filename = db.Column(db.String(512), nullable=False)  # Stored filename on disk
+    original_filename = db.Column(db.String(512), nullable=True)  # Original filename when uploaded
+    certificate_holder_name = db.Column(db.String(256), nullable=True)
+    certificate_holder_id = db.Column(db.String(64), nullable=True)
+    created_at = db.Column(db.DateTime, default=lambda: datetime.utcnow())
+    updated_at = db.Column(db.DateTime, default=lambda: datetime.utcnow(), onupdate=lambda: datetime.utcnow())
+
+    # Relationships
+    client = db.relationship("Client", foreign_keys=[client_customer_code], 
+                            primaryjoin="ClientDocument.client_customer_code == Client.customer_code")
+    policy = db.relationship("Policy", foreign_keys=[policy_id])
+
+    # Legacy alias
+    @property
+    def term_id(self):
+        return self.policy_id
+
+    @term_id.setter
+    def term_id(self, value):
+        self.policy_id = value
+
+    @property
+    def term(self):
+        return self.policy
+
+    def __repr__(self):
+        return f"<ClientDocument {self.id} {self.filename}>"
+
+
+class TaxCategory(db.Model):
+    """Tax deductible expense categories for CRA T2125 and business use forms."""
+    __tablename__ = "tax_category"
+    id = db.Column(db.Integer, primary_key=True)
+    value = db.Column(db.String(64), unique=True, nullable=False, index=True)  # 'advertising', 'meals', etc.
+    label = db.Column(db.String(256), nullable=False)  # 'T2125 - Advertising'
+    category_group = db.Column(db.String(64))  # 'T2125', 'vehicle', 'home'
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    display_order = db.Column(db.Integer, default=0)
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "value": self.value,
+            "label": self.label,
+            "category_group": self.category_group,
+            "is_active": self.is_active,
+            "display_order": self.display_order,
+        }
+
+    def __repr__(self):
+        return f"<TaxCategory {self.value}: {self.label}>"
+
+
+class TaxBracket(db.Model):
+    __tablename__ = "tax_bracket"
+    id = db.Column(db.Integer, primary_key=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    jurisdiction = db.Column(db.String(32), nullable=False)  # "FEDERAL", "ON", "BC", "AB", etc.
+    bracket_min = db.Column(db.Numeric(12, 2), nullable=False)
+    bracket_max = db.Column(db.Numeric(12, 2), nullable=True)  # NULL = top bracket
+    rate = db.Column(db.Numeric(5, 4), nullable=False)  # e.g., 0.15 for 15%
+    basic_personal_amount = db.Column(db.Numeric(12, 2), nullable=True)  # BPA for credit calculation
+    lowest_rate = db.Column(db.Numeric(5, 4), nullable=True)  # For CPP credit calculation
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    __table_args__ = (db.UniqueConstraint('year', 'jurisdiction', 'bracket_min', name='uq_tax_bracket'),)
+
+    def __repr__(self):
+        return f"<TaxBracket {self.year} {self.jurisdiction} ${self.bracket_min}+ @{self.rate}>"
+
+
+class TaxProfile(db.Model):
+    """Tax profile settings per user per year for tax estimation."""
+    __tablename__ = "tax_profile"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    marital_status = db.Column(db.String(32))  # 'single', 'married'
+    spouse_income = db.Column(db.Numeric(12, 2))
+    number_of_children = db.Column(db.Integer, default=0)
+    children_under_7 = db.Column(db.Integer, default=0)
+    
+    # Business percentages
+    vehicle_business_percent = db.Column(db.Numeric(5, 2))
+    home_office_business_percent = db.Column(db.Numeric(5, 2))
+    
+    # T2125 Operating Expenses (manually entered)
+    advertising = db.Column(db.Numeric(12, 2), default=0)
+    insurance = db.Column(db.Numeric(12, 2), default=0)
+    interest_bank_charges = db.Column(db.Numeric(12, 2), default=0)
+    professional_fees = db.Column(db.Numeric(12, 2), default=0)
+    office_expenses = db.Column(db.Numeric(12, 2), default=0)
+    supplies = db.Column(db.Numeric(12, 2), default=0)
+    meals_entertainment = db.Column(db.Numeric(12, 2), default=0)
+    rent = db.Column(db.Numeric(12, 2), default=0)
+    salaries_wages = db.Column(db.Numeric(12, 2), default=0)
+    telephone_utilities = db.Column(db.Numeric(12, 2), default=0)
+    travel = db.Column(db.Numeric(12, 2), default=0)
+    other_expenses = db.Column(db.Numeric(12, 2), default=0)
+    cca = db.Column(db.Numeric(12, 2), default=0)
+    
+    # Manual vehicle expenses (not from budget)
+    vehicle_fuel = db.Column(db.Numeric(12, 2), default=0)
+    vehicle_license = db.Column(db.Numeric(12, 2), default=0)
+    vehicle_maintenance = db.Column(db.Numeric(12, 2), default=0)
+    
+    # Tax deductions and credits
+    rrsp_contributions = db.Column(db.Numeric(12, 2))
+    childcare_expenses = db.Column(db.Numeric(12, 2))
+    medical_expenses = db.Column(db.Numeric(12, 2))
+    tuition_fees = db.Column(db.Numeric(12, 2))
+    other_income = db.Column(db.Numeric(12, 2))
+    tax_installments_paid = db.Column(db.Numeric(12, 2))
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    __table_args__ = (db.UniqueConstraint('user_id', 'year', name='uq_tax_profile_user_year'),)
+    
+    # Relationships to detailed expense tracking
+    vehicle_expenses = db.relationship(
+        "VehicleExpense",
+        primaryjoin="and_(TaxProfile.user_id==VehicleExpense.user_id, TaxProfile.year==VehicleExpense.year)",
+        foreign_keys="[VehicleExpense.user_id, VehicleExpense.year]",
+        viewonly=True,
+        overlaps="vehicle_expenses"
+    )
+    
+    home_office_expense = db.relationship(
+        "HomeOfficeExpense",
+        primaryjoin="and_(TaxProfile.user_id==HomeOfficeExpense.user_id, TaxProfile.year==HomeOfficeExpense.year)",
+        foreign_keys="[HomeOfficeExpense.user_id, HomeOfficeExpense.year]",
+        uselist=False,  # One per year
+        viewonly=True,
+        overlaps="home_office_expense"
+    )
+
+    def __repr__(self):
+        return f"<TaxProfile User:{self.user_id} Year:{self.year}>"
+    
+    def to_dict(self, include_expenses=False):
+        """Convert to dictionary with optional detailed expenses."""
+        result = {
+            "id": self.id,
+            "user_id": self.user_id,
+            "year": self.year,
+            "marital_status": self.marital_status,
+            "spouse_income": float(self.spouse_income) if self.spouse_income else None,
+            "number_of_children": self.number_of_children,
+            "children_under_7": self.children_under_7,
+            "rrsp_contributions": float(self.rrsp_contributions) if self.rrsp_contributions else None,
+            "childcare_expenses": float(self.childcare_expenses) if self.childcare_expenses else None,
+            "medical_expenses": float(self.medical_expenses) if self.medical_expenses else None,
+            "tuition_fees": float(self.tuition_fees) if self.tuition_fees else None,
+            "other_income": float(self.other_income) if self.other_income else None,
+            "tax_installments_paid": float(self.tax_installments_paid) if self.tax_installments_paid else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        
+        if include_expenses:
+            result["vehicles"] = [v.to_dict() for v in self.vehicle_expenses] if self.vehicle_expenses else []
+            result["home_office"] = self.home_office_expense.to_dict() if self.home_office_expense else None
+        
+        return result
+
+
+class RefreshToken(db.Model):
+    __tablename__ = "refresh_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    token_hash = db.Column(db.String(128), nullable=False, unique=True)
+    issued_at = db.Column(db.Date, default=date.today)
+    expires_at = db.Column(db.Date)
+    revoked = db.Column(db.Boolean, default=False)
+    replaced_by = db.Column(
+        db.Integer, db.ForeignKey("refresh_tokens.id"), nullable=True
+    )
+
+    user = db.relationship("User", foreign_keys=[user_id], backref="refresh_tokens")
+
+    def __repr__(self):
+        return f"<RefreshToken {self.id} user={self.user_id} revoked={self.revoked}>"
+
+
+class AuditLog(db.Model):
+    """Audit trail for tracking changes to entities."""
+    __tablename__ = "audit_logs"
+    id = db.Column(db.Integer, primary_key=True)
+    operator = db.Column(db.String(128), nullable=False)  # User who performed the action
+    operation = db.Column(db.String(64), nullable=False)  # create, update, delete, merge
+    entity_type = db.Column(db.String(64), nullable=False)  # client, policy, etc.
+    entity_id = db.Column(db.String(128), nullable=False)  # ID of affected entity
+    changes = db.Column(db.Text, nullable=True)  # JSON string of changes
+    note = db.Column(db.Text, nullable=True)  # Additional notes
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    
+    def __repr__(self):
+        return f"<AuditLog {self.operation} {self.entity_type}:{self.entity_id} by {self.operator}>"
+
+
+# Seed data for TaxCategory
+TAX_CATEGORIES_SEED = [
+    {'value': '', 'label': 'None', 'category_group': None, 'display_order': 0},
+    {'value': 'advertising', 'label': 'T2125 - Advertising', 'category_group': 'T2125', 'display_order': 1},
+    {'value': 'meals', 'label': 'T2125 - Meals & Entertainment', 'category_group': 'T2125', 'display_order': 2},
+    {'value': 'insurance', 'label': 'T2125 - Business Insurance', 'category_group': 'T2125', 'display_order': 3},
+    {'value': 'interest', 'label': 'T2125 - Interest & Bank Charges', 'category_group': 'T2125', 'display_order': 4},
+    {'value': 'office', 'label': 'T2125 - Office Expenses', 'category_group': 'T2125', 'display_order': 5},
+    {'value': 'supplies', 'label': 'T2125 - Supplies', 'category_group': 'T2125', 'display_order': 6},
+    {'value': 'telephone', 'label': 'T2125 - Telephone & Internet', 'category_group': 'T2125', 'display_order': 7},
+    {'value': 'travel', 'label': 'T2125 - Travel', 'category_group': 'T2125', 'display_order': 8},
+    {'value': 'utilities', 'label': 'T2125 - Utilities', 'category_group': 'T2125', 'display_order': 9},
+    {'value': 'professional', 'label': 'T2125 - Professional Fees', 'category_group': 'T2125', 'display_order': 10},
+    {'value': 'rent', 'label': 'T2125 - Rent', 'category_group': 'T2125', 'display_order': 11},
+    {'value': 'other', 'label': 'T2125 - Other Business Expense', 'category_group': 'T2125', 'display_order': 12},
+    {'value': 'vehicle_fuel', 'label': 'Business Vehicle - Fuel (Gasoline, Oil)', 'category_group': 'vehicle', 'display_order': 13},
+    {'value': 'vehicle_insurance', 'label': 'Business Vehicle - Insurance', 'category_group': 'vehicle', 'display_order': 14},
+    {'value': 'vehicle_license', 'label': 'Business Vehicle - License & Registration', 'category_group': 'vehicle', 'display_order': 15},
+    {'value': 'vehicle_maintenance', 'label': 'Business Vehicle - Maintenance & Repairs', 'category_group': 'vehicle', 'display_order': 16},
+    {'value': 'vehicle_interest', 'label': 'Business Vehicle - Interest on Vehicle Loan', 'category_group': 'vehicle', 'display_order': 17},
+    {'value': 'vehicle_lease', 'label': 'Business Vehicle - Lease Payments', 'category_group': 'vehicle', 'display_order': 18},
+    {'value': 'home_heat', 'label': 'Business Use of Home - Heat', 'category_group': 'home', 'display_order': 19},
+    {'value': 'home_electricity', 'label': 'Business Use of Home - Electricity', 'category_group': 'home', 'display_order': 20},
+    {'value': 'home_insurance', 'label': 'Business Use of Home - Insurance', 'category_group': 'home', 'display_order': 21},
+    {'value': 'home_maintenance', 'label': 'Business Use of Home - Maintenance', 'category_group': 'home', 'display_order': 22},
+    {'value': 'home_mortgage_interest', 'label': 'Business Use of Home - Mortgage Interest', 'category_group': 'home', 'display_order': 23},
+    {'value': 'home_property_tax', 'label': 'Business Use of Home - Property Tax', 'category_group': 'home', 'display_order': 24},
+    {'value': 'home_rent', 'label': 'Business Use of Home - Rent', 'category_group': 'home', 'display_order': 25},
+    {'value': 'home_other', 'label': 'Business Use of Home - Other', 'category_group': 'home', 'display_order': 26},
+]
+
+
+def seed_tax_categories():
+    """Seed tax categories if not already present."""
+    if TaxCategory.query.count() == 0:
+        for cat_data in TAX_CATEGORIES_SEED:
+            cat = TaxCategory(**cat_data)
+            db.session.add(cat)
+        db.session.commit()
+        
+# Insurance companies seed list
+INSURANCE_COMPANIES_SEED = [
+    "Aviva",
+    "Heartland",
+    "Intact",
+    "SGI",
+    "Coachman",
+    "CAA",
+    "Gore Mutual",
+    "Pembridge",
+    "Economical Insurance",
+    "Echelon",
+    "Pafco",
+    "Wawanesa",
+    "Totten",
+    "Unique Underwriting",
+    "Max Insurance",
+    "SWG Insurance",
+    "Wynward Insurance",
+    "SRIM Insurance Managers",
+    "Forward Insurance",
+    "Premier Marine",
+    "Chutter",
+    "PMU Speciality",
+    "Excess Underwriting",
+    "Vailo",
+]
+
+
+def seed_insurance_companies():
+    """Insert missing insurance companies from INSURANCE_COMPANIES_SEED."""
+    existing = {row.name for row in InsuranceCompany.query.with_entities(InsuranceCompany.name).all()}
+    to_add = [InsuranceCompany(name=name) for name in INSURANCE_COMPANIES_SEED if name not in existing]
+    if to_add:
+        db.session.add_all(to_add)
+        db.session.commit()
+        
+
+CONTACTS_SEED = [
+    {
+        "name": "Honda Canada Finance",
+        "address1": "600-175 Commerce Valley Drive West",
+        "address2": None,
+        "city": "Thornhill",
+        "province": "ON",
+        "postal_code": "L3T7P6",
+    },
+    {
+        "name": "Hyundai Captial Lease",
+        "address1": "600-175 Commerce Valley Dr West",
+        "address2": None,
+        "city": "Thornhill",
+        "province": "ON",
+        "postal_code": "L3T7P6",
+    },
+    {
+        "name": "Royal Bank of Canada",
+        "address1": "10 York Mills Road",
+        "address2": None,
+        "city": "Toronto",
+        "province": "ON",
+        "postal_code": "M2P0A2",
+    },
+    {
+        "name": "The Bank of Nova Scotia",
+        "address1": "4715 Tahoe Blvd",
+        "address2": None,
+        "city": "Mississauga",
+        "province": "ON",
+        "postal_code": "L4W0B4",
+    },
+    {
+        "name": "HYUNDAI CAPITAL CANADA INC",
+        "address1": "601-175 COMMERCE VALLEY DR. W",
+        "address2": None,
+        "city": "Thornhill",
+        "province": "ON",
+        "postal_code": "L3T7P6",
+    },
+    {
+        "name": "Vault Credit Corporation",
+        "address1": "41 Scarsdale Road Unit 5",
+        "address2": None,
+        "city": "Toronto",
+        "province": "ON",
+        "postal_code": "M3B2R2",
+    },
+    {
+        "name": "CIBC Auto Finance",
+        "address1": "PO BOX 700 STN A",
+        "address2": None,
+        "city": "Toronto",
+        "province": "ON",
+        "postal_code": "M5W1G2",
+    },
+    {
+        "name": "Mercedes-Benz Financial Services",
+        "address1": "2680 Matheson Blvd East Suite 500",
+        "address2": None,
+        "city": "Mississauga",
+        "province": "ON",
+        "postal_code": "L4W0A5",
+    },
+    {
+        "name": "GM Financial Canada Leasing Ltd.",
+        "address1": "Box 9550 STN T CSC",
+        "address2": None,
+        "city": "Ottawa",
+        "province": "ON",
+        "postal_code": "K1G3V2",
+    },
+    {
+        "name": "TD Auto Finance",
+        "address1": "PO BOX 4086 STN A",
+        "address2": None,
+        "city": "Toronto",
+        "province": "ON",
+        "postal_code": "M5W5K3",
+    },
+]
+
+
+def seed_contacts():
+    """Insert missing contacts from CONTACTS_SEED into contacts table."""
+    existing = {row.name for row in Contact.query.with_entities(Contact.name).all()}
+    to_add = [
+        Contact(
+            name=item["name"],
+            address1=item["address1"],
+            address2=item.get("address2"),
+            city=item["city"],
+            province=item["province"],
+            postal_code=item["postal_code"],
+        )
+        for item in CONTACTS_SEED
+        if item["name"] not in existing
+    ]
+    if to_add:
+        db.session.add_all(to_add)
+        db.session.commit()
+
+
+POLICY_TYPE_SEED = [
+    {"name": "12.5% Commercial", "commission_rate": Decimal("0.125")},
+    {"name": "15% Commercial", "commission_rate": Decimal("0.15")},
+    {"name": "20% Commercial", "commission_rate": Decimal("0.2")},
+    {"name": "AUTO", "commission_rate": Decimal("0.125")},
+    {"name": "FLEET", "commission_rate": Decimal("0.125")},
+    {"name": "Garage", "commission_rate": Decimal("0.125")},
+    {"name": "HOME", "commission_rate": Decimal("0.2")},
+]
+
+
+def seed_policy_types():
+    """Insert missing policy types from POLICY_TYPE_SEED."""
+    existing = {
+        row.name for row in Policy_Type.query.with_entities(Policy_Type.name).all()
+    }
+    to_add = [
+        Policy_Type(name=item["name"], commission_rate=item["commission_rate"])
+        for item in POLICY_TYPE_SEED
+        if item["name"] not in existing
+    ]
+    if to_add:
+        db.session.add_all(to_add)
+        db.session.commit()

@@ -1,0 +1,300 @@
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: '/api',
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
+
+// Request interceptor for adding auth headers if needed
+api.interceptors.request.use(
+  config => {
+    // Add auth token
+    const token = localStorage.getItem('auth_token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    
+    // Add X-Operator header for audit logging
+    const operator = localStorage.getItem('operator') || 'system'
+    config.headers['X-Operator'] = operator
+    return config
+  },
+  error => Promise.reject(error)
+)
+
+// Response interceptor for error handling
+api.interceptors.response.use(
+  response => response,
+  error => {
+    if (error.response?.status === 409) {
+      // Version conflict - optimistic locking
+      return Promise.reject({
+        type: 'VERSION_CONFLICT',
+        message: 'This record was modified by another user. Please refresh and try again.',
+        ...error.response.data
+      })
+    }
+    return Promise.reject(error)
+  }
+)
+
+// Helper to build query string from filters
+export const buildQueryString = (params) => {
+  const searchParams = new URLSearchParams()
+  
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== null && value !== undefined && value !== '') {
+      if (key.startsWith('filter[')) {
+        // Filter parameters
+        searchParams.append(key, value)
+      } else if (Array.isArray(value)) {
+        // Array parameters (e.g., include)
+        value.forEach(v => searchParams.append(key, v))
+      } else {
+        searchParams.append(key, value)
+      }
+    }
+  })
+  
+  return searchParams.toString()
+}
+
+// Client API
+export const clientApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/clients${query ? '?' + query : ''}`)
+  },
+  
+  getOne(customerCode, params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/clients/${customerCode}${query ? '?' + query : ''}`)
+  },
+  
+  create(data) {
+    return api.post('/clients', data)
+  },
+  
+  update(customerCode, data) {
+    return api.put(`/clients/${customerCode}`, data)
+  },
+  
+  delete(customerCode) {
+    return api.delete(`/clients/${customerCode}`)
+  },
+  
+  getTodos(customerCode) {
+    return api.get(`/clients/${customerCode}/todos`)
+  },
+  
+  merge(targetCode, sourceCode, dryRun = false) {
+    return api.post(`/clients/${targetCode}/merge/${sourceCode}${dryRun ? '?dry_run=true' : ''}`)
+  },
+
+  createPolicy(customerCode, policyData) {
+    return api.post(`/clients/${customerCode}/policies`, policyData)
+  }
+}
+
+// Policy API
+export const policyApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/policies${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/policies/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/policies', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/policies/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/policies/${id}`)
+  },
+  
+  performAction(id, actionData) {
+    return api.post(`/policies/${id}/actions`, actionData)
+  },
+
+  deleteEvent(eventId) {
+    return api.delete(`/policy-events/${eventId}`)
+  },
+
+  updateEvent(eventId, eventData) {
+    return api.put(`/policy-events/${eventId}`, eventData)
+  }
+}
+
+// Todo API
+export const todoApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/todos${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/todos/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/todos', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/todos/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/todos/${id}`)
+  }
+}
+
+// Insurance Company API
+export const insuranceCompanyApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/insurance-companies${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/insurance-companies/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/insurance-companies', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/insurance-companies/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/insurance-companies/${id}`)
+  }
+}
+
+// Commercial Coverage API
+export const commercialCoverageApi = {
+  getByPolicy(policyId) {
+    return api.get(`/policies/${policyId}/commercial-coverage`)
+  },
+  
+  createOrUpdate(policyId, data) {
+    return api.post(`/policies/${policyId}/commercial-coverage`, data)
+  },
+  
+  delete(policyId) {
+    return api.delete(`/policies/${policyId}/commercial-coverage`)
+  },
+  
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/commercial-coverages${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/commercial-coverages/${id}`)
+  }
+}
+
+// Contact API
+export const contactApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/contacts${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/contacts/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/contacts', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/contacts/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/contacts/${id}`)
+  }
+}
+
+// Certificate API
+export const certificateApi = {
+  generate(termId, type, payload = {}) {
+    const endpoint = `/terms/${termId}/export/${type}`
+    return api.post(endpoint, payload, {
+      headers: {
+        'Accept': 'application/json'
+      }
+    })
+  },
+  
+  getClientDocuments(customerCode) {
+    return api.get(`/clients/${customerCode}/documents`)
+  },
+  
+  downloadDocument(customerCode, docId) {
+    return api.get(`/clients/${customerCode}/documents/${docId}`, {
+      responseType: 'blob'
+    })
+  },
+  
+  downloadPDF(customerCode, docId) {
+    return api.get(`/clients/${customerCode}/documents/${docId}/pdf`, {
+      responseType: 'blob'
+    })
+  },
+  
+  deleteDocument(customerCode, docId) {
+    return api.delete(`/clients/${customerCode}/documents/${docId}`)
+  },
+  
+  getContacts() {
+    return api.get('/contacts')
+  }
+}
+
+// Budget API
+export const budgetApi = {
+  getAll(params) {
+    return api.get('/budgets', { params })
+  },
+  
+  getById(id) {
+    return api.get(`/budgets/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/budgets', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/budgets/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/budgets/${id}`)
+  },
+  
+  copyYear(fromYear, toYear) {
+    return api.post('/budgets/copy-year', { from_year: fromYear, to_year: toYear })
+  },
+  
+  getTaxCategories() {
+    return api.get('/tax-categories')
+  }
+}
+
+export default api

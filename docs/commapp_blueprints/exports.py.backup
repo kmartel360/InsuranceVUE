@@ -1,0 +1,521 @@
+from io import StringIO, BytesIO
+import csv
+import io
+import os
+from datetime import datetime, date
+from flask import Blueprint, request, Response, jsonify, current_app
+import export_utils
+
+from models import PolicyEvent
+# Import shared utilities
+from utils.date import month_window
+
+
+def register(app):
+    bp = Blueprint("exports", __name__)
+
+    jwt_req = getattr(app, "jwt_required", None)
+
+    @bp.route("/export/clients-csv", methods=["GET"])
+    def export_clients_csv():
+        try:
+            from models import Client
+
+            si = io.StringIO()
+            writer = csv.writer(si)
+            writer.writerow(
+                [
+                    "id",
+                    "name",
+                    "customer_code",
+                    "contact",
+                    "phone",
+                    "email",
+                    "address",
+                ]
+            )
+            clients = Client.query.order_by(Client.customer_code).all()
+            for c in clients:
+                writer.writerow(
+                    [
+                        getattr(c, "id", None),
+                        getattr(c, "name", ""),
+                        getattr(c, "customer_code", ""),
+                        getattr(c, "contact", ""),
+                        getattr(c, "phone", ""),
+                        getattr(c, "email", ""),
+                        getattr(c, "address", ""),
+                    ]
+                )
+            output = si.getvalue()
+            resp = Response(output, mimetype="text/csv")
+            resp.headers["Content-Disposition"] = "attachment; filename=clients.csv"
+            return resp
+        except Exception as e:
+            try:
+                current_app.logger.exception("[EXPORT CLIENTS CSV] failed")
+            except Exception:
+                pass
+            return jsonify({"error": str(e)}), 500
+
+    if jwt_req:
+        export_clients_csv = jwt_req(export_clients_csv)
+
+    @bp.route("/export/commissions", methods=["GET"])
+    def export_commissions():
+        try:
+            from models import PolicyEvent, Client
+
+            q = request.args.get("month")
+            if q:
+                year, month = map(int, q.split("-"))
+                month_start, month_end = month_window(year, month)
+            else:
+                today = date.today()
+                month_start, month_end = month_window(today.year, today.month)
+
+            events = PolicyEvent.query.filter(
+                PolicyEvent.statement_month >= month_start,
+                PolicyEvent.statement_month < month_end,
+            ).all()
+            si = StringIO()
+            writer = csv.writer(si)
+            writer.writerow(
+                [
+                    "Client",
+                    "Policy #",
+                    "Line of Business",
+                    "Kind",
+                    "Start",
+                    "Expiry",
+                    "Premium",
+                    "Commission",
+                    "Paid Commission",
+                ]
+            )
+
+            for e in events:
+                client_key = (
+                    getattr(e, "client_id", None)
+                    if hasattr(e, "client_id")
+                    else getattr(e, "client_customer_code", None)
+                )
+                client = Client.query.get(client_key) if client_key else None
+                lob = (e.lob.name if e.lob else None) or (e.policy.lob.name if e.policy and e.policy.lob else "")
+                start = (
+                    e.policy.start_date.isoformat()
+                    if e.policy and e.policy.start_date
+                    else (e.start_date.isoformat() if e.start_date else "")
+                )
+                expiry = (
+                    e.policy.expiry_date.isoformat()
+                    if e.policy and e.policy.expiry_date
+                    else (e.expiry_date.isoformat() if e.expiry_date else "")
+                )
+                try:
+                    comm = float((e.premium or 0) * (e.commission_rate or 0))
+                except Exception:
+                    comm = 0.0
+                paid = (
+                    float(e.actual_commission)
+                    if e.actual_commission is not None
+                    else comm * float(PolicyEvent.AGENT_COMMISSION_SHARE)
+                )
+                writer.writerow(
+                    [
+                        client.name if client else "",
+                        e.policy_number,
+                        lob,
+                        (
+                            "Renewal"
+                            if (e.policy and e.policy.is_renewal)
+                            or ((e.transaction_type or "").upper() in ["RWL", "REW", "RII"])
+                            else "New"
+                        ),
+                        start,
+                        expiry,
+                        f"{float(e.premium or 0):.2f}",
+                        f"{comm:.2f}",
+                        f"{paid:.2f}",
+                    ]
+                )
+            output = si.getvalue()
+            resp = Response(output, mimetype="text/csv")
+            resp.headers["Content-Disposition"] = (
+                f"attachment; filename=commissions_{month_start.isoformat()}.csv"
+            )
+            return resp
+        except Exception as e:
+            try:
+                current_app.logger.exception("[EXPORT COMMISSIONS] failed")
+            except Exception:
+                pass
+            return jsonify({"error": str(e)}), 500
+
+    @bp.route("/export/commissions-pdf", methods=["GET"])
+    def export_commissions_pdf():
+        try:
+            # Lazy import ReportLab to avoid hard dependency at startup
+            try:
+                from reportlab.pdfgen import canvas as rl_canvas
+                from reportlab.lib.pagesizes import letter
+                from reportlab.lib.units import inch
+            except Exception:
+                return (
+                    jsonify({"error": "ReportLab library is not installed on the server."}),
+                    500,
+                )
+
+            from models import PolicyEvent, Client
+
+            q = request.args.get("month")
+            if q:
+                try:
+                    year, month = map(int, q.split("-"))
+                    month_start, month_end = month_window(year, month)
+                except Exception:
+                    return jsonify({"error": "invalid month format, expected YYYY-MM"}), 400
+            else:
+                today = date.today()
+                month_start, month_end = month_window(today.year, today.month)
+
+            events = (
+                PolicyEvent.query.filter(
+                    PolicyEvent.statement_month >= month_start,
+                    PolicyEvent.statement_month < month_end,
+                )
+                .order_by(PolicyEvent.policy_id.asc().nullslast(), PolicyEvent.id.asc())
+                .all()
+            )
+
+            buf = BytesIO()
+            c = rl_canvas.Canvas(buf, pagesize=letter)
+            width, height = letter
+            margin = inch * 0.5
+            y = height - margin
+
+            # Header
+            c.setFont("Helvetica-Bold", 14)
+            c.drawString(margin, y, f"Commission Statement — {q}")
+            y -= 20
+            c.setFont("Helvetica", 10)
+            c.drawString(
+                margin, y, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"
+            )
+            y -= 24
+
+            # Table header
+            c.setFont("Helvetica-Bold", 9)
+            cols = [
+                "Client",
+                "Policy",
+                "LOB",
+                "Type",
+                "Start",
+                "Expiry",
+                "Premium",
+                "Commission",
+                "Paid",
+            ]
+            col_x = [
+                margin,
+                margin + 120,
+                margin + 200,
+                margin + 300,
+                margin + 340,
+                margin + 400,
+                margin + 460,
+                margin + 520,
+                margin + 580,
+            ]
+            for i, h in enumerate(cols):
+                if col_x[i] < width - margin:
+                    c.drawString(col_x[i], y, h)
+            y -= 14
+            c.setFont("Helvetica", 9)
+
+            for e in events:
+                if y < margin + 40:
+                    c.showPage()
+                    y = height - margin
+                client_key = (
+                    getattr(e, "client_id", None)
+                    if hasattr(e, "client_id")
+                    else getattr(e, "client_customer_code", None)
+                )
+                client = Client.query.get(client_key) if client_key else None
+                lob = (e.lob.name if e.lob else None) or (e.policy.lob.name if e.policy and e.policy.lob else "")
+                start = (
+                    e.policy.start_date.isoformat()
+                    if e.policy and e.policy.start_date
+                    else (e.start_date.isoformat() if e.start_date else "")
+                )
+                expiry = (
+                    e.policy.expiry_date.isoformat()
+                    if e.policy and e.policy.expiry_date
+                    else (e.expiry_date.isoformat() if e.expiry_date else "")
+                )
+                try:
+                    comm = float((e.premium or 0) * (e.commission_rate or 0))
+                except Exception:
+                    comm = 0.0
+                paid = (
+                    float(e.actual_commission)
+                    if e.actual_commission is not None
+                    else comm * float(PolicyEvent.AGENT_COMMISSION_SHARE)
+                )
+
+                row = [
+                    (client.name if client else "")[:20],
+                    (e.policy_number or "")[:12],
+                    (lob or "")[:18],
+                    (
+                        "Renewal"
+                        if (e.policy and e.policy.is_renewal)
+                        or ((e.transaction_type or "").upper() in ["RWL", "REW", "RII"])
+                        else "New"
+                    ),
+                    start or "",
+                    expiry or "",
+                    f"{float(e.premium or 0):.2f}",
+                    f"{comm:.2f}",
+                    f"{paid:.2f}",
+                ]
+                for i, col in enumerate(row):
+                    if col_x[i] < width - margin:
+                        c.drawString(col_x[i], y, str(col))
+                y -= 12
+
+            c.save()
+            buf.seek(0)
+            resp = Response(buf.getvalue(), mimetype="application/pdf")
+            resp.headers["Content-Disposition"] = (
+                f"attachment; filename=commissions_{month_start.isoformat()}.pdf"
+            )
+            return resp
+        except Exception as e:
+            try:
+                current_app.logger.exception("[EXPORT COMMISSIONS PDF] failed")
+            except Exception:
+                pass
+            return jsonify({"error": str(e)}), 500
+
+    @bp.route("/export/clients-missing-contacts", methods=["GET"])
+    def export_clients_missing_contacts():
+        """CSV export of clients missing contact fields. Optional ?field=phone|email|address"""
+        try:
+            from models import Client
+            
+            field = request.args.get("field")
+            clients = Client.query.order_by(Client.name).all()
+            rows = []
+            for c in clients:
+                missing = []
+                if not getattr(c, "phone", None):
+                    missing.append("phone")
+                if not getattr(c, "email", None):
+                    missing.append("email")
+                if not getattr(c, "address", None):
+                    missing.append("address")
+                if not missing:
+                    continue
+                if field and field not in missing:
+                    continue
+                rows.append(
+                    [
+                        getattr(c, "id", None),
+                        c.name,
+                        c.customer_code,
+                        c.contact,
+                        c.phone if hasattr(c, "phone") else "",
+                        c.email if hasattr(c, "email") else "",
+                        c.address if hasattr(c, "address") else "",
+                        ";".join(missing),
+                    ]
+                )
+
+            si = StringIO()
+            writer = csv.writer(si)
+            writer.writerow(
+                [
+                    "id",
+                    "name",
+                    "customer_code",
+                    "contact",
+                    "phone",
+                    "email",
+                    "address",
+                    "missing",
+                ]
+            )
+            for r in rows:
+                writer.writerow(r)
+            output = si.getvalue()
+            resp = Response(output, mimetype="text/csv")
+            resp.headers["Content-Disposition"] = (
+                "attachment; filename=clients_missing_contacts.csv"
+            )
+            return resp
+        except Exception as e:
+            try:
+                current_app.logger.exception("[EXPORT CLIENTS MISSING CONTACTS] failed")
+            except Exception:
+                pass
+            return jsonify({"error": str(e)}), 500
+
+    @bp.route("/export/commissions-pdf", methods=["GET"])
+    def export_commissions_pdf_route():
+        """Generate a simple PDF commission statement for the given statement month"""
+        try:
+            import reportlab
+            from reportlab.lib.pagesizes import letter
+            from reportlab.lib.units import inch
+            from reportlab.pdfgen import canvas as rl_canvas
+        except ImportError:
+            return jsonify({"error": "ReportLab library is not installed on the server."}), 500
+        
+        try:
+            from models import PolicyEvent, Client
+            
+            q = request.args.get("month")
+            if q:
+                try:
+                    year, month = map(int, q.split("-"))
+                    month_start, month_end = month_window(year, month)
+                except Exception:
+                    return jsonify({"error": "invalid month format, expected YYYY-MM"}), 400
+            else:
+                today = date.today()
+                month_start, month_end = month_window(today.year, today.month)
+                q = f"{today.year}-{today.month:02d}"
+
+            events = (
+                PolicyEvent.query.filter(
+                    PolicyEvent.statement_month >= month_start,
+                    PolicyEvent.statement_month < month_end,
+                )
+                .order_by(PolicyEvent.policy_id.asc().nullslast(), PolicyEvent.id.asc())
+                .all()
+            )
+
+            buf = BytesIO()
+            c = rl_canvas.Canvas(buf, pagesize=letter)
+            width, height = letter
+            margin = inch * 0.5
+            y = height - margin
+
+            # Header
+            c.setFont("Helvetica-Bold", 14)
+            c.drawString(margin, y, f"Commission Statement — {q}")
+            y -= 20
+            c.setFont("Helvetica", 10)
+            c.drawString(
+                margin, y, f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}"
+            )
+            y -= 24
+
+            # Table header
+            c.setFont("Helvetica-Bold", 9)
+            cols = [
+                "Client",
+                "Policy",
+                "LOB",
+                "Type",
+                "Start",
+                "Expiry",
+                "Premium",
+                "Commission",
+                "Paid",
+            ]
+            col_x = [
+                margin,
+                margin + 120,
+                margin + 200,
+                margin + 300,
+                margin + 340,
+                margin + 400,
+                margin + 460,
+                margin + 520,
+                margin + 580,
+            ]
+            for i, h in enumerate(cols):
+                if col_x[i] < width - margin:
+                    c.drawString(col_x[i], y, h)
+            y -= 14
+            c.setFont("Helvetica", 9)
+
+            for e in events:
+                if y < margin + 40:
+                    c.showPage()
+                    y = height - margin
+                    c.setFont("Helvetica-Bold", 9)
+                    for i, h in enumerate(cols):
+                        if col_x[i] < width - margin:
+                            c.drawString(col_x[i], y, h)
+                    y -= 14
+                    c.setFont("Helvetica", 9)
+
+                client_key = (
+                    getattr(e, "client_id", None)
+                    if hasattr(e, "client_id")
+                    else getattr(e, "client_customer_code", None)
+                )
+                client = Client.query.get(client_key) if client_key else None
+                lob = (e.lob.name if e.lob else None) or (e.policy.lob.name if e.policy and e.policy.lob else "")
+                start = (
+                    e.policy.start_date.isoformat()
+                    if e.policy and e.policy.start_date
+                    else (e.start_date.isoformat() if e.start_date else "")
+                )
+                expiry = (
+                    e.policy.expiry_date.isoformat()
+                    if e.policy and e.policy.expiry_date
+                    else (e.expiry_date.isoformat() if e.expiry_date else "")
+                )
+                try:
+                    comm = float((e.premium or 0) * (e.commission_rate or 0))
+                except Exception:
+                    comm = 0.0
+                paid = (
+                    float(e.actual_commission)
+                    if e.actual_commission is not None
+                    else comm * float(PolicyEvent.AGENT_COMMISSION_SHARE)
+                )
+
+                row = [
+                    (client.name if client else "")[:20],
+                    (e.policy_number or "")[:12],
+                    (lob or "")[:18],
+                    (
+                        "Renewal"
+                        if (e.policy and e.policy.is_renewal)
+                        or ((e.transaction_type or "").upper() in ["RWL", "REW", "RII"])
+                        else "New"
+                    ),
+                    start or "",
+                    expiry or "",
+                    f"{float(e.premium or 0):.2f}",
+                    f"{comm:.2f}",
+                    f"{paid:.2f}",
+                ]
+
+                for i, cell in enumerate(row):
+                    if col_x[i] < width - margin:
+                        c.drawString(col_x[i], y, str(cell))
+                y -= 12
+
+            c.save()
+            buf.seek(0)
+            resp = Response(buf.getvalue(), mimetype="application/pdf")
+            resp.headers["Content-Disposition"] = (
+                f"attachment; filename=commissions_{month_start.isoformat()}.pdf"
+            )
+            return resp
+        except Exception as e:
+            try:
+                current_app.logger.exception("[EXPORT COMMISSIONS PDF] failed")
+            except Exception:
+                pass
+            return jsonify({"error": str(e)}), 500
+
+    app.register_blueprint(bp)
