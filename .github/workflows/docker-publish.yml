@@ -8,29 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-<<<<<<< HEAD
   changes:
-=======
-changes:
-    runs-on: ubuntu-latest
-    outputs:
-      backend: ${{ steps.filter.outputs.backend }}
-      frontend: ${{ steps.filter.outputs.frontend }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v2
-        id: filter
-        with:
-          filters: |
-            backend:
-              - 'app/**'
-              - 'models.py'
-              - 'requirements.txt'
-              - 'Dockerfile'
-            frontend:
-              - 'frontend-new/**'
-  build-backend:
->>>>>>> 395472d77c2a4750d6e97b9c3ab743bfd7064f00
     runs-on: ubuntu-latest
     if: github.repository == 'kmartel360/InsuranceVue' || github.event_name == 'workflow_dispatch'
     outputs:
