@@ -1,5 +1,4 @@
 Flask
-Flask-Security-Too
 Flask-SQLAlchemy
 flask-marshmallow
 marshmallow
