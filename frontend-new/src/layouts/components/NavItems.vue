@@ -50,6 +50,14 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-restart-line',
     }"
   />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Marketing',
+      to: '/marketing',
+      icon: 'ri-megaphone-line',
+    }"
+  />
 
   <!-- 👉 Analytics -->
   <VerticalNavSectionTitle

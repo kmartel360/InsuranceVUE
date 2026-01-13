@@ -53,6 +53,10 @@ export const routes = [
         component: () => import('@/views/pages/renewals.vue'),
       },
       {
+        path: 'marketing',
+        component: () => import('@/views/pages/marketing/index.vue'),
+      },
+      {
         path: 'analytics/book-of-business',
         component: () => import('@/views/pages/analytics/book-of-business.vue'),
       },

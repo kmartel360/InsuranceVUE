@@ -382,6 +382,43 @@ class TodoItem(db.Model):
         return (self.follow_up_date - date.today()).days
 
 
+class Referral(db.Model):
+    """Track referrals from existing clients."""
+    __tablename__ = "referral"
+    id = db.Column(db.Integer, primary_key=True)
+    referrer_customer_code = db.Column(db.String(10), db.ForeignKey("client.customer_code"), nullable=True, index=True)
+    prospect_name = db.Column(db.String(256), nullable=False)
+    prospect_phone = db.Column(db.String(32), nullable=True)
+    prospect_email = db.Column(db.String(256), nullable=True)
+    status = db.Column(db.String(32), nullable=False, default='new', index=True)  # new, contacted, scheduled, quoted, converted, lost
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.Date, default=date.today, nullable=False)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today, nullable=False)
+    converted_customer_code = db.Column(db.String(10), db.ForeignKey("client.customer_code"), nullable=True)
+    
+    # Relationships
+    referrer = db.relationship("Client", foreign_keys=[referrer_customer_code], backref="referrals_given")
+    converted_client = db.relationship("Client", foreign_keys=[converted_customer_code], backref="referral_source")
+    
+    def __repr__(self):
+        return f"<Referral {self.prospect_name} from {self.referrer_customer_code}>"
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "referrer_customer_code": self.referrer_customer_code,
+            "referrer_name": self.referrer.name if self.referrer else None,
+            "prospect_name": self.prospect_name,
+            "prospect_phone": self.prospect_phone,
+            "prospect_email": self.prospect_email,
+            "status": self.status,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "converted_customer_code": self.converted_customer_code,
+        }
+
+
 class Client(db.Model):
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)

@@ -231,6 +231,30 @@ export const contactApi = {
   }
 }
 
+// Referral API
+export const referralApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/referrals${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/referrals/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/referrals', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/referrals/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/referrals/${id}`)
+  }
+}
+
 // Certificate API
 export const certificateApi = {
   generate(termId, type, payload = {}) {

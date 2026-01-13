@@ -42,11 +42,13 @@ def create_app(config_object=Config):
     from .api import api_bp
     from .documents import documents_bp
     from .api.renewals import renewals_bp
+    from .api.referral import referral_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(documents_bp)
     app.register_blueprint(renewals_bp)
+    app.register_blueprint(referral_bp)
     
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
