@@ -68,6 +68,34 @@ def get_clients():
                         'first_name', 'last_name', 'company_name', 'postal_code']
     )
     
+    # Apply custom auto/home cross-sell filter
+    if request.args.get('filter[missing_auto_or_home]') == 'true':
+        # Find clients who have auto but not home, or home but not auto
+        # Subquery to get clients with auto policies (line_of_business_id = 4)
+        has_auto = db.session.query(models.Policy.client_customer_code).filter(
+            models.Policy.line_of_business_id == 4
+        ).distinct().subquery()
+        
+        # Subquery to get clients with home policies (line_of_business_id = 7)
+        has_home = db.session.query(models.Policy.client_customer_code).filter(
+            models.Policy.line_of_business_id == 7
+        ).distinct().subquery()
+        
+        # Filter: (has auto AND not has home) OR (has home AND not has auto)
+        from sqlalchemy import and_, or_, exists, not_
+        clients_q = clients_q.filter(
+            or_(
+                and_(
+                    models.Client.customer_code.in_(db.session.query(has_auto)),
+                    ~models.Client.customer_code.in_(db.session.query(has_home))
+                ),
+                and_(
+                    models.Client.customer_code.in_(db.session.query(has_home)),
+                    ~models.Client.customer_code.in_(db.session.query(has_auto))
+                )
+            )
+        )
+    
     # Apply sorting
     clients_q = apply_sorting(clients_q, models.Client, sort_field, sort_order)
     
