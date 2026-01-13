@@ -280,11 +280,13 @@ def export_commercial_certificate(term_id):
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            db.session.execute(
+            # Insert and get the new ID
+            result = db.session.execute(
                 text("""
                     INSERT INTO client_document 
                     (client_customer_code, policy_id, filename, original_filename, certificate_holder_name, certificate_holder_id, created_at)
                     VALUES (:cc, :pid, :fn, :ofn, :chn, :chi, :ca)
+                    RETURNING id
                 """),
                 {
                     "cc": client_code,
@@ -298,9 +300,9 @@ def export_commercial_certificate(term_id):
             )
             db.session.commit()
             
-            # Get the inserted ID
-            result = db.session.execute(text("SELECT last_insert_rowid()")).fetchone()
-            doc_id = result[0] if result else None
+            # Get the inserted ID from RETURNING clause
+            row = result.fetchone()
+            doc_id = row[0] if row else None
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()
@@ -436,11 +438,12 @@ def export_auto_binder(term_id):
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            db.session.execute(
+            result = db.session.execute(
                 text("""
                     INSERT INTO client_document 
                     (client_customer_code, policy_id, filename, original_filename, created_at)
                     VALUES (:cc, :pid, :fn, :ofn, :ca)
+                    RETURNING id
                 """),
                 {
                     "cc": client_code,
@@ -452,8 +455,8 @@ def export_auto_binder(term_id):
             )
             db.session.commit()
             
-            result = db.session.execute(text("SELECT last_insert_rowid()")).fetchone()
-            doc_id = result[0] if result else None
+            row = result.fetchone()
+            doc_id = row[0] if row else None
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()
@@ -610,11 +613,12 @@ def export_home_binder(term_id):
     # Insert metadata
     doc_id = None
     try:
-        db.session.execute(
+        result = db.session.execute(
             text("""
                 INSERT INTO client_document 
                 (client_customer_code, policy_id, filename, original_filename, certificate_holder_name, certificate_holder_id, created_at)
                 VALUES (:cc, :pid, :fn, :ofn, :chn, :chi, :ca)
+                RETURNING id
             """),
             {
                 "cc": client_code,
@@ -628,8 +632,8 @@ def export_home_binder(term_id):
         )
         db.session.commit()
         
-        result = db.session.execute(text("SELECT last_insert_rowid()")).fetchone()
-        doc_id = result[0] if result else None
+        row = result.fetchone()
+        doc_id = row[0] if row else None
     except Exception as e:
         current_app.logger.error(f"Failed to save document metadata: {e}")
         db.session.rollback()
@@ -739,11 +743,12 @@ def export_liability_slip(term_id):
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            db.session.execute(
+            result = db.session.execute(
                 text("""
                     INSERT INTO client_document 
                     (client_customer_code, policy_id, filename, original_filename, created_at)
                     VALUES (:cc, :pid, :fn, :ofn, :ca)
+                    RETURNING id
                 """),
                 {
                     "cc": client_code,
@@ -755,8 +760,8 @@ def export_liability_slip(term_id):
             )
             db.session.commit()
             
-            result = db.session.execute(text("SELECT last_insert_rowid()")).fetchone()
-            doc_id = result[0] if result else None
+            row = result.fetchone()
+            doc_id = row[0] if row else None
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()
@@ -852,10 +857,12 @@ def api_client_document_download(customer_code, doc_id):
             if valid_doc_id == doc_id:
                 token_ok = True
 
-        # If no valid public token, require authentication
+        # If no valid public token, require authentication (global middleware handles this for /api/* routes)
+        # Just verify g.current_user_id was set by the middleware
         if not token_ok:
             from flask import g
-            if not getattr(g, "current_user", None):
+            # Global auth middleware sets g.current_user_id for authenticated requests
+            if not getattr(g, "current_user_id", None):
                 return jsonify({"error": "Authentication required"}), 401
 
         row = db.session.execute(
@@ -910,7 +917,9 @@ def api_client_document_delete(customer_code, doc_id):
     """Delete a specific document."""
     from flask import g
     
-    if not getattr(g, "current_user", None):
+    # Global auth middleware already verified authentication for /api/* routes
+    # Just verify g.current_user_id was set
+    if not getattr(g, "current_user_id", None):
         return jsonify({"error": "Authentication required"}), 401
     
     if not customer_code or customer_code in ("null", "undefined"):
