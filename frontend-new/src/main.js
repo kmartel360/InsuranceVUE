@@ -8,6 +8,21 @@ import { API_BASE_URL } from '@/config/api'
 import '@core/scss/template/index.scss'
 import '@layouts/styles/index.scss'
 
+// Fix for passive event listener warnings
+// Make touch/wheel event listeners passive by default
+const addEventListenerOriginal = EventTarget.prototype.addEventListener
+EventTarget.prototype.addEventListener = function (type, listener, options) {
+  const passiveEvents = ['touchstart', 'touchmove', 'wheel', 'mousewheel']
+  if (passiveEvents.includes(type)) {
+    if (typeof options === 'object' && options.passive === undefined) {
+      options.passive = true
+    } else if (typeof options === 'undefined' || typeof options === 'boolean') {
+      options = { capture: options || false, passive: true }
+    }
+  }
+  return addEventListenerOriginal.call(this, type, listener, options)
+}
+
 // Configure axios globally
 axios.defaults.baseURL = API_BASE_URL || ''
 

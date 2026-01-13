@@ -42,7 +42,7 @@ def get_dashboard_stats():
     
     try:
         # Query PolicyEvent table for the specified month
-        # statement_month is stored as YYYY-MM string format
+        # statement_month is stored as YYYY-MM string format (VARCHAR(7))
         events = models.PolicyEvent.query.filter(
             models.PolicyEvent.statement_month == month_str
         ).all()

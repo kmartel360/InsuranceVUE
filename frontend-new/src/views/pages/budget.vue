@@ -329,17 +329,18 @@ onMounted(() => {
             <td :colspan="columns.length" class="pa-4">
               <VCard variant="flat" color="grey-lighten-5">
                 <VCardText>
-                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ item.raw.category || item.category }}</div>
+                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ (item?.raw || item)?.category || 'Unknown' }}</div>
                   <VRow dense>
                     <VCol
                       v-for="monthNum in 12"
-                      :key="monthNum"
+                      :key="`month-${(item?.raw || item)?.id || 'temp'}-${monthNum}`"
                       cols="6"
                       sm="4"
                       md="3"
                       lg="2"
                     >
                       <VCard
+                        v-if="item?.raw || item"
                         variant="outlined"
                         class="text-center"
                         hover
