@@ -159,6 +159,30 @@ export const todoApi = {
   }
 }
 
+// Policy Type API (Lines of Business)
+export const policyTypeApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/policy-types${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/policy-types/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/policy-types', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/policy-types/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/policy-types/${id}`)
+  }
+}
+
 // Insurance Company API
 export const insuranceCompanyApi = {
   getAll(params = {}) {
