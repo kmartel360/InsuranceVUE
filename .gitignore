@@ -89,6 +89,7 @@ htmlcov/
 
 # Documentation builds
 docs/_build/
+tests/
 
 # Backup files
 *.backup

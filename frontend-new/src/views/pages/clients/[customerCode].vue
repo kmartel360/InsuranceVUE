@@ -194,7 +194,9 @@ const priorityColor = priority => {
 
 // Check if policy is commercial (LOB 1, 2, or 3)
 const isCommercialPolicy = (policy) => {
-  return policy.line_of_business_id && [1, 2, 3].includes(policy.line_of_business_id)
+  // Convert to number since API may return as string
+  const lobId = Number(policy.line_of_business_id)
+  return policy.line_of_business_id && [1, 2, 3].includes(lobId)
 }
 
 const navigateToCommercialCoverage = (policy) => {
@@ -1381,6 +1383,7 @@ onMounted(() => {
 
     <!-- New Policy Dialog -->
     <NewPolicyDialog
+      v-if="client"
       v-model="showNewPolicyDialog"
       :client="client"
       @success="handleNewPolicySuccess"

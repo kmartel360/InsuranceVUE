@@ -306,6 +306,7 @@ PUBLIC_ENDPOINTS = [
     '/health',
     '/static',  # Static files
     '/admin',   # Admin interface (has its own auth)
+    '/api/policy-types',  # Reference data for forms
 ]
 
 def is_public_endpoint(path):

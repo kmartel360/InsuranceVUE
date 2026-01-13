@@ -343,6 +343,24 @@
                           Loading coverage details...
                         </VAlert>
                         
+                        <!-- No Coverage Found -->
+                        <VAlert v-if="!loadingCoverage && !commercialCoverage" type="warning" variant="tonal" class="mb-4">
+                          <div class="d-flex align-center justify-space-between">
+                            <div>
+                              <VIcon icon="ri-alert-line" class="me-2" />
+                              No commercial coverage found for this policy. Please add coverage details in the Policies section before generating a certificate.
+                            </div>
+                            <VBtn
+                              color="primary"
+                              variant="elevated"
+                              size="small"
+                              :to="`/policies?client=${selectedClient}`"
+                            >
+                              Go to Policies
+                            </VBtn>
+                          </div>
+                        </VAlert>
+                        
                         <!-- Description of Operations -->
                         <VCard v-if="commercialCoverage?.description_of_operations" variant="outlined" class="mb-4">
                           <VCardTitle class="text-subtitle-2 bg-grey-lighten-4">
@@ -1200,7 +1218,9 @@ const loadContacts = async () => {
   try {
     loadingContacts.value = true
     const response = await certificateApi.getContacts()
-    contacts.value = response.data.map(contact => ({
+    // Handle both old format (array) and new format (object with data array)
+    const contactsData = Array.isArray(response.data) ? response.data : response.data.data || []
+    contacts.value = contactsData.map(contact => ({
       ...contact,
       full_name: contact.name || 'Unknown'
     }))

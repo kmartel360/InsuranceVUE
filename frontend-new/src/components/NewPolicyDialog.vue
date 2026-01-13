@@ -64,9 +64,22 @@ const loadLookupData = async () => {
     ])
     
     insuranceCompanies.value = companiesRes.data?.data || companiesRes.data || []
-    linesOfBusiness.value = lobRes.data || lobRes || []
+    
+    // Handle both array and paginated response, and guard against error objects
+    if (Array.isArray(lobRes)) {
+      linesOfBusiness.value = lobRes
+    } else if (lobRes?.data && Array.isArray(lobRes.data)) {
+      linesOfBusiness.value = lobRes.data
+    } else if (lobRes?.error) {
+      console.error('Error loading policy types:', lobRes.error)
+      linesOfBusiness.value = []
+    } else {
+      linesOfBusiness.value = []
+    }
   } catch (error) {
     console.error('Error loading lookup data:', error)
+    insuranceCompanies.value = []
+    linesOfBusiness.value = []
   } finally {
     loadingData.value = false
   }

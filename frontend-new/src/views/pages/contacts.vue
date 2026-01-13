@@ -43,8 +43,14 @@ const loadContacts = async () => {
   loading.value = true
   try {
     const response = await axios.get('/api/contacts')
-    contacts.value = response.data
-    totalItems.value = response.data.length
+    // Handle both array and paginated response formats
+    if (Array.isArray(response.data)) {
+      contacts.value = response.data
+      totalItems.value = response.data.length
+    } else if (response.data.data) {
+      contacts.value = response.data.data
+      totalItems.value = response.data.total || response.data.data.length
+    }
   } catch (error) {
     console.error('Error loading contacts:', error)
   } finally {
