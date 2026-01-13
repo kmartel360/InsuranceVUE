@@ -315,16 +315,96 @@ def get_current_user():
     return user
 
 
-# Load user from JWT token for each request - will be registered with app.before_request
+# Public endpoints that don't require authentication
+PUBLIC_ENDPOINTS = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/health',
+    '/static',  # Static files
+    '/admin',   # Admin interface (has its own auth)
+]
+
+def is_public_endpoint(path):
+    """Check if the request path is a public endpoint"""
+    # Check exact matches
+    if path in PUBLIC_ENDPOINTS:
+        return True
+    
+    # Check prefix matches (for /static/*, /admin/*)
+    for public_path in PUBLIC_ENDPOINTS:
+        if path.startswith(public_path):
+            return True
+    
+    return False
+
+
+# Global authentication middleware - will be registered with app.before_request
 def load_user_from_token():
-    """Load user from JWT token for each request"""
+    """
+    Global authentication middleware that:
+    1. Loads user from JWT token for each request
+    2. Enforces authentication for all API endpoints (except public ones)
+    3. Sets g.current_user and g.current_user_id for authenticated requests
+    """
+    # Skip auth for public endpoints
+    if is_public_endpoint(request.path):
+        return None
+    
+    # Skip auth for OPTIONS requests (CORS preflight)
+    if request.method == 'OPTIONS':
+        return None
+    
+    # Get Authorization header
     auth_header = request.headers.get('Authorization', '')
-    if auth_header:
-        print(f"[AUTH] Authorization header found: {auth_header[:30]}...")
-    user = get_current_user()
-    if user:
-        g.current_user = user
-        g.current_user_id = user.id
-        print(f"[AUTH] User loaded: {user.id} - {user.email}")
-    else:
-        print(f"[AUTH] No user found in token")
+    
+    # For API endpoints, require authentication
+    if request.path.startswith('/api/'):
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({
+                'error': 'Authentication required',
+                'message': 'Please provide a valid authentication token'
+            }), 401
+        
+        # Extract and verify token
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        
+        if not payload:
+            return jsonify({
+                'error': 'Invalid or expired token',
+                'message': 'Please log in again'
+            }), 401
+        
+        # Load user from token payload
+        user_id = payload.get('user_id')
+        if user_id:
+            user = models.User.query.get(user_id)
+            if user and user.active:
+                g.current_user = user
+                g.current_user_id = user.id
+                # print(f"[AUTH] User authenticated: {user.id} - {user.email}")
+                return None
+            else:
+                return jsonify({
+                    'error': 'User not found or inactive',
+                    'message': 'Please contact administrator'
+                }), 401
+        else:
+            return jsonify({
+                'error': 'Invalid token payload',
+                'message': 'Token does not contain user information'
+            }), 401
+    
+    # For non-API endpoints, try to load user if token exists (optional auth)
+    elif auth_header and auth_header.startswith('Bearer '):
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if payload:
+            user_id = payload.get('user_id')
+            if user_id:
+                user = models.User.query.get(user_id)
+                if user and user.active:
+                    g.current_user = user
+                    g.current_user_id = user.id
