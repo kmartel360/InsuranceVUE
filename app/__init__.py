@@ -51,24 +51,10 @@ def create_app(config_object=Config):
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
 
-    # Add security headers including CSP
+    # Add security headers (excluding CSP which is handled by web server/CDN)
     @app.after_request
     def add_security_headers(response):
         """Add security headers to all responses."""
-        # Content Security Policy - allow fonts from self and common CDNs
-        csp = (
-            "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
-            "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; "
-            "img-src 'self' data: https: blob:; "
-            "connect-src 'self' https://api.kmartel.com; "
-            "frame-ancestors 'none'; "
-            "base-uri 'self'; "
-            "form-action 'self'"
-        )
-        response.headers['Content-Security-Policy'] = csp
-        
         # Other security headers
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'

@@ -135,6 +135,14 @@ const editBudget = (budget) => {
 }
 
 const editMonth = (budget, monthNum) => {
+  console.log('editMonth called', { budget, monthNum })
+  console.log('showMonthEditDialog before:', showMonthEditDialog.value)
+  
+  if (!budget || !budget.id) {
+    console.error('Invalid budget object:', budget)
+    return
+  }
+  
   const monthData = budget.monthly?.find(m => m.month === monthNum)
   editedMonth.value = {
     budget_id: budget.id,
@@ -144,7 +152,10 @@ const editMonth = (budget, monthNum) => {
     notes: monthData?.notes || '',
     rollover: false,
   }
+  
+  console.log('Opening dialog with:', editedMonth.value)
   showMonthEditDialog.value = true
+  console.log('showMonthEditDialog after:', showMonthEditDialog.value)
 }
 
 const saveMonth = async () => {
@@ -344,7 +355,7 @@ onMounted(() => {
                         variant="outlined"
                         class="text-center"
                         hover
-                        @click="editMonth(item.raw || item, monthNum)"
+                        @click.stop="editMonth(item.raw || item, monthNum)"
                         style="cursor: pointer;"
                       >
                         <VCardText class="pa-2">
@@ -398,67 +409,6 @@ onMounted(() => {
           </VRow>
 
           <VRow>
-
-    <!-- Month Edit Dialog -->
-    <VDialog
-      v-model="showMonthEditDialog"
-      max-width="500"
-    >
-      <VCard>
-        <VCardTitle>
-          Edit {{ monthNames[editedMonth.month - 1] }} - {{ editedMonth.budget_category }}
-        </VCardTitle>
-        <VCardText>
-          <VTextField
-            v-model.number="editedMonth.amount"
-            label="Amount"
-            type="number"
-            step="0.01"
-            prefix="$"
-            required
-            autofocus
-          />
-
-          <VTextarea
-            v-model="editedMonth.notes"
-            label="Notes (optional)"
-            rows="2"
-            class="mt-3"
-          />
-
-          <VCheckbox
-            v-model="editedMonth.rollover"
-            color="primary"
-          >
-            <template #label>
-              <div>
-                <div class="font-weight-medium">Apply to all remaining months</div>
-                <div class="text-caption text-medium-emphasis">
-                  This will set {{ monthNames[editedMonth.month - 1] }}-Dec to ${{ editedMonth.amount?.toFixed(2) || '0.00' }}
-                </div>
-              </div>
-            </template>
-          </VCheckbox>
-        </VCardText>
-        <VCardActions>
-          <VSpacer />
-          <VBtn
-            variant="text"
-            @click="showMonthEditDialog = false"
-            :disabled="savingMonth"
-          >
-            Cancel
-          </VBtn>
-          <VBtn
-            color="primary"
-            @click="saveMonth"
-            :loading="savingMonth"
-          >
-            Save
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
             <VCol cols="12" md="6">
               <VTextField
                 v-model="editedBudget.description"
@@ -537,6 +487,68 @@ onMounted(() => {
             @click="confirmDelete"
           >
             Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Month Edit Dialog -->
+    <VDialog
+      v-model="showMonthEditDialog"
+      max-width="500"
+      persistent
+    >
+      <VCard>
+        <VCardTitle>
+          Edit {{ monthNames[editedMonth.month - 1] }} - {{ editedMonth.budget_category }}
+        </VCardTitle>
+        <VCardText>
+          <VTextField
+            v-model.number="editedMonth.amount"
+            label="Amount"
+            type="number"
+            step="0.01"
+            prefix="$"
+            required
+            autofocus
+          />
+
+          <VTextarea
+            v-model="editedMonth.notes"
+            label="Notes (optional)"
+            rows="2"
+            class="mt-3"
+          />
+
+          <VCheckbox
+            v-model="editedMonth.rollover"
+            color="primary"
+          >
+            <template #label>
+              <div>
+                <div class="font-weight-medium">Apply to all remaining months</div>
+                <div class="text-caption text-medium-emphasis">
+                  This will set {{ monthNames[editedMonth.month - 1] }}-Dec to ${{ editedMonth.amount?.toFixed(2) || '0.00' }}
+                </div>
+              </div>
+            </template>
+          </VCheckbox>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showMonthEditDialog = false"
+            :disabled="savingMonth"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="saveMonth"
+            :loading="savingMonth"
+          >
+            Save
           </VBtn>
         </VCardActions>
       </VCard>
