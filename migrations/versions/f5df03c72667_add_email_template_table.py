@@ -123,7 +123,7 @@ Best regards,
         ('commercial', 'Commercial Insurance Review', 'Time for Your Annual Commercial Insurance Review',
          'Dear {{client_name}},
 
-I hope your business at {company_name} is thriving. As we approach your policy renewal period, I''d like to schedule a comprehensive review of your commercial insurance coverage.
+I hope your business at {{company_name}} is thriving. As we approach your policy renewal period, I''d like to schedule a comprehensive review of your commercial insurance coverage.
 
 Business needs change, and it''s important to ensure your coverage keeps pace:
 
