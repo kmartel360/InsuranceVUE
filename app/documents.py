@@ -26,13 +26,13 @@ from .export_utils import (
 documents_bp = Blueprint("documents", __name__, url_prefix='/api')
 
 
-def _make_public_token(doc_id, ttl_seconds=300):
+def _make_public_token(doc_id, ttl_seconds=86400):
     """
     Generate a short-lived public token for document downloads.
     
     Args:
         doc_id: Document ID
-        ttl_seconds: Time to live in seconds (default 5 minutes)
+        ttl_seconds: Time to live in seconds (default 24 hours)
         
     Returns:
         Base64-encoded token string, or None on error

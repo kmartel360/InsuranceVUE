@@ -319,6 +319,11 @@ def is_public_endpoint(path):
         if path.startswith(public_path):
             return True
     
+    # Allow document downloads with public tokens
+    # Path format: /api/clients/{customer_code}/documents/{doc_id}?public_token=...
+    if '/documents/' in path and request.args.get('public_token'):
+        return True
+    
     return False
 
 
