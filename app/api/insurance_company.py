@@ -1,5 +1,4 @@
-from flask import jsonify
-from apifairy import authenticate, body, response, other_responses
+from flask import jsonify, request
 from app.extensions import db
 from . import api_bp
 from .schemas import InsuranceCompanySchema
@@ -10,54 +9,109 @@ companies_schema = InsuranceCompanySchema(many=True)
 
 
 @api_bp.route('/insurance-companies', methods=['GET'])
-@response(companies_schema)
 def get_insurance_companies():
     """Get all insurance companies"""
-    companies = models.InsuranceCompany.query.all()
-    return companies
+    try:
+        companies = models.InsuranceCompany.query.all()
+        return jsonify(companies_schema.dump(companies)), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['GET'])
-@response(company_schema)
-@other_responses({404: 'Insurance company not found'})
 def get_insurance_company(id):
     """Get an insurance company by ID"""
-    company = models.InsuranceCompany.query.get_or_404(id)
-    return company
+    try:
+        company = models.InsuranceCompany.query.get(id)
+        if not company:
+            return jsonify({'error': 'Insurance company not found'}), 404
+        return jsonify(company_schema.dump(company)), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/insurance-companies', methods=['POST'])
-@body(company_schema)
-@response(company_schema, 201)
-def create_insurance_company(company):
+def create_insurance_company():
     """Create a new insurance company"""
-    db.session.add(company)
-    db.session.commit()
-    return company
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+        
+        # Validate required fields
+        if not data.get('name'):
+            return jsonify({'error': 'Name is required'}), 400
+        
+        company = models.InsuranceCompany(
+            name=data.get('name'),
+            address1=data.get('address1'),
+            address2=data.get('address2'),
+            city=data.get('city'),
+            province=data.get('province'),
+            postal_code=data.get('postal_code'),
+            phone=data.get('phone'),
+            emails=data.get('emails', [])
+        )
+        
+        db.session.add(company)
+        db.session.commit()
+        
+        return jsonify(company_schema.dump(company)), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['PUT'])
-@body(company_schema)
-@response(company_schema)
-@other_responses({404: 'Insurance company not found'})
-def update_insurance_company(id, company):
+def update_insurance_company(id):
     """Update an insurance company"""
-    existing = models.InsuranceCompany.query.get_or_404(id)
-    
-    for field in ['name', 'address1', 'address2', 'city', 'province', 
-                  'postal_code', 'phone', 'emails']:
-        if hasattr(company, field):
-            setattr(existing, field, getattr(company, field))
-    
-    db.session.commit()
-    return existing
+    try:
+        company = models.InsuranceCompany.query.get(id)
+        if not company:
+            return jsonify({'error': 'Insurance company not found'}), 404
+        
+        data = request.get_json()
+        if not data:
+            return jsonify({'error': 'No data provided'}), 400
+        
+        # Update fields
+        if 'name' in data:
+            company.name = data['name']
+        if 'address1' in data:
+            company.address1 = data['address1']
+        if 'address2' in data:
+            company.address2 = data['address2']
+        if 'city' in data:
+            company.city = data['city']
+        if 'province' in data:
+            company.province = data['province']
+        if 'postal_code' in data:
+            company.postal_code = data['postal_code']
+        if 'phone' in data:
+            company.phone = data['phone']
+        if 'emails' in data:
+            company.emails = data['emails']
+        
+        db.session.commit()
+        
+        return jsonify(company_schema.dump(company)), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['DELETE'])
-@other_responses({404: 'Insurance company not found'})
 def delete_insurance_company(id):
     """Delete an insurance company"""
-    company = models.InsuranceCompany.query.get_or_404(id)
-    db.session.delete(company)
-    db.session.commit()
-    return '', 204
+    try:
+        company = models.InsuranceCompany.query.get(id)
+        if not company:
+            return jsonify({'error': 'Insurance company not found'}), 404
+        
+        db.session.delete(company)
+        db.session.commit()
+        
+        return jsonify({'message': 'Insurance company deleted successfully'}), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500

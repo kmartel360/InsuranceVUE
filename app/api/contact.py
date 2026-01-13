@@ -31,8 +31,29 @@ def get_contacts():
         return auth_error
     
     try:
+        # Get pagination parameters
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
+        per_page = min(per_page, 100)  # Max 100 items per page
+        
+        # Query contacts
         query = models.Contact.query.order_by(models.Contact.name)
-        return paginate(query, contact_schema)
+        
+        # Paginate
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        
+        # Serialize contacts
+        contacts = contacts_schema.dump(pagination.items)
+        
+        return jsonify({
+            'data': contacts,
+            'pagination': {
+                'page': pagination.page,
+                'per_page': pagination.per_page,
+                'total': pagination.total,
+                'pages': pagination.pages
+            }
+        }), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

@@ -111,42 +111,27 @@ def register():
 @auth_bp.route('/login', methods=['POST'])
 def login():
     """Login user and return JWT token"""
-    print("=" * 80)
-    print("🔵 LOGIN FUNCTION CALLED!")
-    print(f"Request path: {request.path}")
-    print(f"Request method: {request.method}")
-    print("=" * 80)
-    
     data = request.get_json()
     
     if not data:
-        print("❌ No data provided")
         return jsonify({'error': 'No data provided'}), 400
     
     email = data.get('email', '').strip()
     password = data.get('password', '')
     
-    print(f"🔍 Login attempt - Email: {email}, Password length: {len(password)}")
-    
     if not email or not password:
-        print("❌ Email or password missing")
         return jsonify({'error': 'Email and password are required'}), 400
     
     # Find user by email
     user = models.User.query.filter_by(email=email).first()
     
     if not user:
-        print(f"❌ User not found: {email}")
         return jsonify({'error': 'Invalid email or password'}), 401
-    
-    print(f"✓ User found: {user.email}, Active: {user.active}")
     
     # Verify password
     password_valid = verify_password(password, user.password)
-    print(f"🔐 Password verification: {password_valid}")
     
     if not password_valid:
-        print(f"❌ Password verification failed for {email}")
         return jsonify({'error': 'Invalid email or password'}), 401
     
     # Check if user is active
@@ -251,12 +236,9 @@ def reset_password():
         user.password = hash_password(new_password)
         db.session.commit()
         
-        print(f"✅ Password reset successful for {user.email}")
-        
         return jsonify({'message': 'Password reset successful'}), 200
     except Exception as e:
         db.session.rollback()
-        print(f"❌ Password reset failed: {e}")
         return jsonify({'error': 'Failed to reset password'}), 500
 
 
