@@ -7,6 +7,7 @@ Create Date: 2026-01-13 11:55:39.091585
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import text
 
 
 # revision identifiers, used by Alembic.
@@ -32,12 +33,19 @@ def upgrade():
     )
     op.create_index(op.f('ix_email_template_key'), 'email_template', ['key'], unique=True)
     
+    # Determine the timestamp function based on database dialect
+    bind = op.get_bind()
+    if bind.dialect.name == 'sqlite':
+        timestamp_func = "datetime('now')"
+    else:  # PostgreSQL, MySQL, etc.
+        timestamp_func = "CURRENT_TIMESTAMP"
+    
     # Insert default system templates
-    op.execute("""
+    op.execute(text(f"""
         INSERT INTO email_template (key, name, subject, body, is_system, created_at, updated_at)
         VALUES 
         ('renewal', 'Renewal Reminder', 'Your Policy Renewal - Action Required', 
-         'Dear {client_name},
+         'Dear {{client_name}},
 
 I hope this message finds you well. I wanted to reach out to you regarding your upcoming policy renewal.
 
@@ -57,10 +65,10 @@ Best regards,
 [Your Name]
 [Your Company]
 [Your Phone Number]', 
-         1, datetime('now'), datetime('now')),
+         1, {timestamp_func}, {timestamp_func}),
          
         ('crossSellAuto', 'Cross-Sell Auto Insurance', 'Save More by Bundling Your Auto Insurance',
-         'Dear {client_name},
+         'Dear {{client_name}},
 
 I hope you''re enjoying your current home insurance coverage with us. I wanted to reach out with an opportunity that could save you money.
 
@@ -82,10 +90,10 @@ Best regards,
 [Your Name]
 [Your Company]
 [Your Phone Number]',
-         1, datetime('now'), datetime('now')),
+         1, {timestamp_func}, {timestamp_func}),
          
         ('crossSellHome', 'Cross-Sell Home Insurance', 'Protect Your Home - Special Bundle Discount Available',
-         'Dear {client_name},
+         'Dear {{client_name}},
 
 Thank you for trusting us with your auto insurance. I wanted to reach out about an important coverage opportunity for your home.
 
@@ -110,10 +118,10 @@ Best regards,
 [Your Name]
 [Your Company]
 [Your Phone Number]',
-         1, datetime('now'), datetime('now')),
+         1, {timestamp_func}, {timestamp_func}),
          
         ('commercial', 'Commercial Insurance Review', 'Time for Your Annual Commercial Insurance Review',
-         'Dear {client_name},
+         'Dear {{client_name}},
 
 I hope your business at {company_name} is thriving. As we approach your policy renewal period, I''d like to schedule a comprehensive review of your commercial insurance coverage.
 
@@ -136,10 +144,10 @@ Best regards,
 [Your Name]
 [Your Company]
 [Your Phone Number]',
-         1, datetime('now'), datetime('now')),
+         1, {timestamp_func}, {timestamp_func}),
          
         ('referralRequest', 'Referral Request', 'Could You Help Someone You Know?',
-         'Dear {client_name},
+         'Dear {{client_name}},
 
 I hope you''re happy with the service and coverage we''ve provided for your insurance needs. Your satisfaction means everything to us.
 
@@ -165,8 +173,8 @@ Best regards,
 [Your Name]
 [Your Company]
 [Your Phone Number]',
-         1, datetime('now'), datetime('now'))
-    """)
+         1, {timestamp_func}, {timestamp_func})
+    """))
 
 
 def downgrade():
