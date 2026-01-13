@@ -4,6 +4,11 @@ Tests both authenticated and unauthenticated API access
 """
 import requests
 import json
+import sys
+
+# Force UTF-8 encoding for console output
+if sys.platform == 'win32':
+    sys.stdout.reconfigure(encoding='utf-8')
 
 BASE_URL = "http://localhost:5000"
 
