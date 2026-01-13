@@ -137,6 +137,14 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
   
   <VerticalNavLink
     :item="{
+      title: 'Email Templates',
+      icon: 'ri-mail-settings-line',
+      to: '/email-templates',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
       title: 'Account Settings',
       icon: 'ri-user-settings-line',
       to: '/account-settings',

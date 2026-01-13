@@ -322,4 +322,31 @@ export const budgetApi = {
   }
 }
 
+// Email Template API
+export const emailTemplateApi = {
+  getAll() {
+    return api.get('/email-templates')
+  },
+  
+  getByKey(key) {
+    return api.get(`/email-templates/${key}`)
+  },
+  
+  create(data) {
+    return api.post('/email-templates', data)
+  },
+  
+  update(key, data) {
+    return api.put(`/email-templates/${key}`, data)
+  },
+  
+  delete(key) {
+    return api.delete(`/email-templates/${key}`)
+  },
+  
+  reset(key) {
+    return api.post(`/email-templates/${key}/reset`)
+  }
+}
+
 export default api

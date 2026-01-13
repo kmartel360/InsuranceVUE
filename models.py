@@ -419,6 +419,35 @@ class Referral(db.Model):
         }
 
 
+class EmailTemplate(db.Model):
+    """Email templates for marketing and communication."""
+    __tablename__ = "email_template"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(64), unique=True, nullable=False, index=True)  # e.g., 'renewal', 'crossSellAuto'
+    name = db.Column(db.String(128), nullable=False)  # Display name
+    subject = db.Column(db.String(256), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    is_system = db.Column(db.Boolean, default=False, nullable=False)  # System templates can't be deleted
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def __repr__(self):
+        return f"<EmailTemplate {self.key}: {self.name}>"
+    
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "key": self.key,
+            "name": self.name,
+            "subject": self.subject,
+            "body": self.body,
+            "is_system": self.is_system,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
 class Client(db.Model):
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)

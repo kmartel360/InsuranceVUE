@@ -68,9 +68,58 @@ def get_clients():
                         'first_name', 'last_name', 'company_name', 'postal_code']
     )
     
-    # Apply custom auto/home cross-sell filter
+    # Apply custom filters
+    from datetime import datetime, timedelta
+    from sqlalchemy import and_, or_, func
+    
+    # Custom filter: renewal_window (policies expiring in next N days)
+    renewal_window = request.args.get('filter[renewal_window]')
+    if renewal_window:
+        try:
+            days = int(renewal_window)
+            cutoff_date = datetime.now().date() + timedelta(days=days)
+            today = datetime.now().date()
+            
+            # Subquery to find clients with policies expiring in the window
+            expiring_policies = db.session.query(models.Policy.client_customer_code).filter(
+                and_(
+                    models.Policy.expiry_date.isnot(None),
+                    models.Policy.expiry_date >= today,
+                    models.Policy.expiry_date <= cutoff_date
+                )
+            ).distinct().subquery()
+            
+            clients_q = clients_q.filter(models.Client.customer_code.in_(db.session.query(expiring_policies)))
+        except (ValueError, TypeError):
+            pass
+    
+    # Custom filter: total_premium (calculated from policies)
+    total_premium_gte = request.args.get('filter[total_premium_gte]')
+    if total_premium_gte:
+        try:
+            min_premium = float(total_premium_gte)
+            
+            # Subquery to calculate total premium per client
+            from sqlalchemy import case
+            premium_subquery = db.session.query(
+                models.Policy.client_customer_code,
+                func.sum(
+                    case(
+                        (models.Policy.latest_premium.isnot(None), models.Policy.latest_premium),
+                        else_=func.coalesce(models.Policy.premium, 0)
+                    )
+                ).label('total_premium')
+            ).group_by(models.Policy.client_customer_code).subquery()
+            
+            clients_q = clients_q.join(
+                premium_subquery,
+                models.Client.customer_code == premium_subquery.c.client_customer_code
+            ).filter(premium_subquery.c.total_premium >= min_premium)
+        except (ValueError, TypeError):
+            pass
+    
+    # Custom filter: missing_auto_or_home (has auto but no home, or home but no auto)
     if request.args.get('filter[missing_auto_or_home]') == 'true':
-        # Find clients who have auto but not home, or home but not auto
         # Subquery to get clients with auto policies (line_of_business_id = 4)
         has_auto = db.session.query(models.Policy.client_customer_code).filter(
             models.Policy.line_of_business_id == 4
@@ -82,7 +131,6 @@ def get_clients():
         ).distinct().subquery()
         
         # Filter: (has auto AND not has home) OR (has home AND not has auto)
-        from sqlalchemy import and_, or_, exists, not_
         clients_q = clients_q.filter(
             or_(
                 and_(
@@ -109,9 +157,12 @@ def get_clients():
             cd = _serialize_client(c, include_policies, include_todos, include_events)
             result.append(cd)
         
-        # Build response
+        # Build response with top-level total for easier access
         response_data = pagination_result.to_dict()
         response_data['data'] = result
+        response_data['total'] = pagination_result.total
+        response_data['page'] = pagination_result.page
+        response_data['per_page'] = pagination_result.limit
         return jsonify(response_data)
     else:
         # Non-paginated response (all results)

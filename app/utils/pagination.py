@@ -48,7 +48,8 @@ def paginate(query, page=None, limit=None, max_limit=500, default_limit=50):
             
     if limit is None:
         try:
-            limit = int(request.args.get('limit', default_limit))
+            # Check both 'limit' and 'per_page' parameters
+            limit = int(request.args.get('limit') or request.args.get('per_page') or default_limit)
         except (TypeError, ValueError):
             limit = default_limit
     

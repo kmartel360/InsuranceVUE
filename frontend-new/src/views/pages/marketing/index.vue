@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { clientApi, referralApi } from '@/services/api'
+import { clientApi, referralApi, emailTemplateApi } from '@/services/api'
 
 const tab = ref('segments')
 const loading = ref(false)
@@ -83,7 +83,7 @@ const segments = [
     description: 'Has auto but no home, or home but no auto',
     icon: 'ri-home-2-line',
     color: 'teal',
-    filters: { 'filter[missing_auto_or_home]': 'true', 'filter[active_eq]': 'true' }
+    filters: { 'filter[missing_auto_or_home]': 'true', 'filter[active_eq]': 'true', 'filter[customer_type_eq]': 'personal' }
   }
 ]
 
@@ -125,6 +125,29 @@ const referralStatuses = [
   { title: 'Converted', value: 'converted' },
   { title: 'Lost', value: 'lost' },
 ]
+
+// Load email templates from API
+const loadEmailTemplates = async () => {
+  try {
+    const response = await emailTemplateApi.getAll()
+    const templateObj = {}
+    response.data.data.forEach(template => {
+      templateObj[template.key] = template
+    })
+    return templateObj
+  } catch (error) {
+    console.error('Error loading email templates:', error)
+    return {}
+  }
+}
+
+const emailTemplates = ref({})
+
+// Load templates on mount
+onMounted(async () => {
+  emailTemplates.value = await loadEmailTemplates()
+  loadReferrals()
+})
 
 const statusColor = (status) => {
   const colors = {
@@ -251,6 +274,72 @@ const createReferralRequest = (client) => {
   showReferralDialog.value = true
 }
 
+const sendEmail = (client, templateType) => {
+  if (!client.email) {
+    alert('This client does not have an email address on file.')
+    return
+  }
+  
+  const template = emailTemplates.value[templateType]
+  if (!template) {
+    alert('Email template not found.')
+    return
+  }
+  
+  // Replace variables in subject and body
+  let subject = template.subject
+  let body = template.body
+  
+  subject = subject.replace(/{client_name}/g, client.name || '')
+  subject = subject.replace(/{first_name}/g, client.first_name || '')
+  subject = subject.replace(/{company_name}/g, client.company_name || '')
+  
+  body = body.replace(/{client_name}/g, client.name || '')
+  body = body.replace(/{first_name}/g, client.first_name || '')
+  body = body.replace(/{company_name}/g, client.company_name || '')
+  body = body.replace(/{email}/g, client.email || '')
+  body = body.replace(/{phone}/g, client.phone || '')
+  
+  const encodedSubject = encodeURIComponent(subject)
+  const encodedBody = encodeURIComponent(body)
+  
+  // Open default email client with pre-filled content
+  window.location.href = `mailto:${client.email}?subject=${encodedSubject}&body=${encodedBody}`
+}
+
+const getEmailTemplateType = (segmentId) => {
+  const templateMap = {
+    'renewals-30': 'renewal',
+    'renewals-60': 'renewal',
+    'auto-home': null, // Will be determined by what they have
+    'commercial': 'commercial',
+    'all-active': 'referralRequest',
+    'high-premium': 'referralRequest',
+    'missing-email': null,
+    'inactive-recent': null
+  }
+  return templateMap[segmentId]
+}
+
+const sendSegmentEmail = (client) => {
+  const segment = selectedSegment.value
+  
+  // Determine template based on segment
+  if (segment.id === 'auto-home') {
+    // Need to check which they have to determine template
+    // For now, provide choice
+    const choice = confirm('Does this client need Auto insurance? Click OK for Auto, Cancel for Home')
+    sendEmail(client, choice ? 'crossSellAuto' : 'crossSellHome')
+  } else {
+    const templateType = getEmailTemplateType(segment.id)
+    if (templateType) {
+      sendEmail(client, templateType)
+    } else {
+      alert('No email template available for this segment.')
+    }
+  }
+}
+
 const openNewReferral = () => {
   referralForm.value = {
     referrer_customer_code: null,
@@ -297,7 +386,8 @@ const deleteReferral = async (referral) => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  emailTemplates.value = await loadEmailTemplates()
   loadSegmentClients()
   loadReferrals()
 })
@@ -386,12 +476,15 @@ onMounted(() => {
                     </div>
                   </VCardTitle>
                   
-                  <VDataTable
+                  <VDataTableServer
                     :headers="clientHeaders"
                     :items="clients"
                     :loading="loading"
-                    :items-per-page="itemsPerPage"
+                    v-model:items-per-page="itemsPerPage"
+                    v-model:page="page"
+                    :items-length="totalClients"
                     density="comfortable"
+                    @update:options="loadSegmentClients"
                   >
                     <template #item.customer_type="{ item }">
                       <VChip
@@ -417,6 +510,17 @@ onMounted(() => {
                           icon
                           size="small"
                           variant="text"
+                          color="primary"
+                          :disabled="!item.email"
+                          @click="sendSegmentEmail(item)"
+                        >
+                          <VIcon icon="ri-mail-send-line" />
+                          <VTooltip activator="parent" location="top">Send Email</VTooltip>
+                        </VBtn>
+                        <VBtn
+                          icon
+                          size="small"
+                          variant="text"
                           color="success"
                           @click="createReferralRequest(item)"
                         >
@@ -425,7 +529,7 @@ onMounted(() => {
                         </VBtn>
                       </div>
                     </template>
-                  </VDataTable>
+                  </VDataTableServer>
                 </VCard>
               </VCol>
             </VRow>

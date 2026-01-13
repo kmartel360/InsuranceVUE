@@ -57,6 +57,10 @@ export const routes = [
         component: () => import('@/views/pages/marketing/index.vue'),
       },
       {
+        path: 'email-templates',
+        component: () => import('@/views/pages/email-templates.vue'),
+      },
+      {
         path: 'analytics/book-of-business',
         component: () => import('@/views/pages/analytics/book-of-business.vue'),
       },
