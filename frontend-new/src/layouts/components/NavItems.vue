@@ -137,6 +137,14 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
   
   <VerticalNavLink
     :item="{
+      title: 'Data Integrity',
+      icon: 'ri-database-2-line',
+      to: '/data-integrity',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
       title: 'Email Templates',
       icon: 'ri-mail-settings-line',
       to: '/email-templates',

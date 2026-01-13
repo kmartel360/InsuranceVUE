@@ -544,6 +544,7 @@ def _serialize_client(client, include_policies=False, include_todos=False, inclu
                 'is_active': policy.is_active,
                 'line_of_business_id': policy.line_of_business_id,
                 'insurance_company_id': policy.insurance_company_id,
+                'has_commercial_coverage': policy.has_commercial_coverage,  # Add flag for commercial coverage
             }
             
             # Add line of business name if available

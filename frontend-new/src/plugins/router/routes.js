@@ -53,6 +53,10 @@ export const routes = [
         component: () => import('@/views/pages/renewals.vue'),
       },
       {
+        path: 'data-integrity',
+        component: () => import('@/views/pages/data-integrity.vue'),
+      },
+      {
         path: 'marketing',
         component: () => import('@/views/pages/marketing/index.vue'),
       },
