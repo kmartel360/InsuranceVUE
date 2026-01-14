@@ -114,7 +114,7 @@ def update_policy_integrity_fields(policy_id):
         lob_id = data['line_of_business_id']
         if lob_id is not None:
             # Validate the LOB exists
-            lob = models.LineOfBusiness.query.get(lob_id)
+            lob = models.Policy_Type.query.get(lob_id)
             if not lob:
                 return jsonify({'error': 'Line of business not found'}), 404
         policy.line_of_business_id = lob_id
