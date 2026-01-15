@@ -141,7 +141,20 @@ Example response (201):
 ```
 
 ## PUT /api/todos/{id}
-Important: this endpoint uses schema validation and `note` is required.
+Important: this endpoint accepts JSON directly (not using schema deserialization with load_instance).
+
+Request body fields (all optional except `note`):
+- `note` (required) - string
+- `description` - string or null
+- `follow_up_date` - string (YYYY-MM-DD format) or null
+- `completed` - boolean
+- `completed_at` - string (YYYY-MM-DD format) or null
+- `priority` - string: "low", "medium", "high", or "urgent"
+- `category` - string: "general", "new_business", "renewals", "claims", "policy_change", or "follow_up"
+- `client_customer_code` - string (6 digits) or null
+- `completed_by` - string or null
+
+**Do NOT send:** `id`, `created_at`, `updated_at`, `reminder_sent`, `user_id`, `client_id`
 
 Example error (400, missing required `note`):
 ```json

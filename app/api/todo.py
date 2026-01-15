@@ -97,21 +97,38 @@ def create_todo(todo):
 
 
 @api_bp.route('/todos/<int:id>', methods=['PUT'])
-@body(todo_schema)
 @response(todo_schema)
 @other_responses({404: 'Todo item not found'})
-def update_todo(id, todo):
+def update_todo(id):
     """Update a todo item"""
-    existing = models.TodoItem.query.get_or_404(id)
+    import logging
+    from flask import request
+    logger = logging.getLogger(__name__)
     
-    for field in ['note', 'description', 'follow_up_date', 'completed', 
-                  'completed_at', 'priority', 'category', 'client_customer_code',
-                  'completed_by']:
-        if hasattr(todo, field):
-            setattr(existing, field, getattr(todo, field))
-    
-    db.session.commit()
-    return existing
+    try:
+        data = request.get_json()
+        logger.info(f"Updating todo {id} with data: {data}")
+        
+        existing = models.TodoItem.query.get_or_404(id)
+        
+        # Update only the fields that are provided
+        updatable_fields = ['note', 'description', 'follow_up_date', 'completed', 
+                           'completed_at', 'priority', 'category', 'client_customer_code',
+                           'completed_by']
+        
+        for field in updatable_fields:
+            if field in data:
+                value = data[field]
+                logger.debug(f"Setting {field} = {value}")
+                setattr(existing, field, value)
+        
+        db.session.commit()
+        logger.info(f"Successfully updated todo {id}")
+        return existing
+    except Exception as e:
+        logger.error(f"Error updating todo {id}: {str(e)}", exc_info=True)
+        db.session.rollback()
+        raise
 
 
 @api_bp.route('/todos/<int:id>', methods=['DELETE'])
