@@ -1,10 +1,21 @@
 import os
+from pathlib import Path
 
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me-dev-only")
     SECURITY_PASSWORD_SALT = os.getenv("SECURITY_PASSWORD_SALT", "change-me-too-dev-only")
-    SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///data.db")
+
+    _database_url = os.getenv("DATABASE_URL", "sqlite:///data.db")
+    # Flask-SQLAlchemy treats relative sqlite paths as relative to app.instance_path.
+    # Normalize common repo-relative URLs (like sqlite:///instance/data.db) to an
+    # absolute path so it works consistently across entrypoints.
+    if _database_url.startswith("sqlite:///instance/"):
+        rel_path = _database_url.removeprefix("sqlite:///")
+        abs_path = (Path(__file__).resolve().parents[1] / rel_path).resolve()
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{abs_path.as_posix()}"
+    else:
+        SQLALCHEMY_DATABASE_URI = _database_url
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Session configuration - use SQLAlchemy in production
@@ -20,3 +31,7 @@ class Config:
     APIFAIRY_TITLE = 'Insurance Client Management API'
     APIFAIRY_VERSION = '1.0'
     APIFAIRY_UI = 'swagger_ui'  # or 'rapidoc', 'redoc', 'elements'
+    # Match frontend docs expectation (frontend-new/INSURANCE_README.md)
+    APIFAIRY_UI_PATH = '/apidocs'
+    # Keep explicit for clarity (APIFairy default is '/apispec.json')
+    APIFAIRY_APISPEC_PATH = '/apispec.json'

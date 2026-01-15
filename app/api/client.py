@@ -210,7 +210,6 @@ def create_client(client):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['PUT'])
-@response(client_schema)
 @other_responses({404: 'Client not found', 409: 'Version conflict', 400: 'Invalid request data'})
 def update_client(customer_code):
     """
@@ -224,19 +223,19 @@ def update_client(customer_code):
     # Get request data
     request_data = request.get_json() or {}
     if not request_data:
-        return jsonify({'error': 'No data provided'}), 400
+        return {'error': 'No data provided'}, 400
     
     # Check version if provided (optimistic locking)
     if 'version' in request_data:
         try:
             check_version(existing_client, request_data['version'])
         except VersionMismatchError as e:
-            return jsonify({
+            return {
                 'error': 'Version conflict',
                 'message': 'Client was modified by another user',
                 'current_version': e.current_version,
-                'provided_version': e.provided_version
-            }), 409
+                'provided_version': e.provided_version,
+            }, 409
     
     # Track changes for audit
     changes = {}
@@ -269,8 +268,8 @@ def update_client(customer_code):
             note=f"Updated {len(changes)} field(s)"
         )
         db.session.commit()
-    
-    return existing_client
+
+    return client_schema.dump(existing_client)
 
 
 @api_bp.route('/clients/<customer_code>', methods=['DELETE'])

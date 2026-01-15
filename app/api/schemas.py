@@ -8,6 +8,8 @@ class ClientSchema(ma.SQLAlchemySchema):
         model = models.Client
         load_instance = True
 
+    version = fields.Integer(dump_only=True, attribute='_version')
+
     customer_code = ma.auto_field(required=True)
     customer_type = ma.auto_field()
     name = ma.auto_field(required=True)
@@ -36,6 +38,7 @@ class PolicySchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
+    version = fields.Integer(dump_only=True, attribute='_version')
     client_customer_code = ma.auto_field(required=True)
     policy_number = ma.auto_field(required=True)
     line_of_business_id = ma.auto_field()

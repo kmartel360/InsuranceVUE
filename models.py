@@ -475,6 +475,14 @@ class Client(db.Model):
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
     # Optimistic locking version
     _version = db.Column(db.Integer, default=1, nullable=False)
+
+    @property
+    def version(self):
+        return self._version
+
+    @version.setter
+    def version(self, value):
+        self._version = value
     # Relationships
     policies = db.relationship("Policy", backref="client_rel", foreign_keys="Policy.client_customer_code")
 
@@ -535,6 +543,14 @@ class Policy(db.Model):
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
     # Optimistic locking version
     _version = db.Column(db.Integer, default=1, nullable=False)
+
+    @property
+    def version(self):
+        return self._version
+
+    @version.setter
+    def version(self, value):
+        self._version = value
     # Foreign key to insurance company
     insurance_company_id = db.Column(
         db.Integer, db.ForeignKey("insurance_company.id"), nullable=True

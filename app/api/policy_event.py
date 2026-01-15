@@ -4,6 +4,7 @@ from app.extensions import db
 from . import api_bp
 from .schemas import PolicyEventSchema
 from app.utils.business.event_handler import PolicyEventHandler
+from decimal import Decimal
 from datetime import date
 import models
 
@@ -296,7 +297,11 @@ def update_policy_event(id):
                 
                 # Convert commission_rate to decimal
                 if field == 'commission_rate' and value is not None:
-                    value = float(value)
+                    value = Decimal(str(value))
+
+                # Convert premium to Decimal for consistent downstream math
+                if field == 'premium' and value is not None:
+                    value = Decimal(str(value))
                 
                 # Handle statement_month conversion
                 if field == 'statement_month' and value:
@@ -314,7 +319,7 @@ def update_policy_event(id):
                 from app.utils.business.event_handler import PolicyEventHandler
                 handler = PolicyEventHandler()
                 # Recalculate actual_commission: premium × rate × agent_share (65%)
-                event.actual_commission = float(event.premium) * float(event.commission_rate) * float(handler.AGENT_SHARE)
+                event.actual_commission = Decimal(str(event.premium)) * Decimal(str(event.commission_rate)) * handler.AGENT_SHARE
         
         db.session.flush()
         
