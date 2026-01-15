@@ -90,6 +90,8 @@ htmlcov/
 # Documentation builds
 docs/_build/
 tests/
+androidapp/
+
 
 # Backup files
 *.backup
