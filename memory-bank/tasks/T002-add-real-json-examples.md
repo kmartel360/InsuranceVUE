@@ -27,6 +27,9 @@ Progress:
 - ✅ [memory-bank/api/contacts.md](../api/contacts.md)
 - ✅ [memory-bank/api/insurance-companies.md](../api/insurance-companies.md)
 - ✅ [memory-bank/api/todos.md](../api/todos.md)
+- ✅ [memory-bank/api/users.md](../api/users.md)
+- ✅ [memory-bank/api/policy-types.md](../api/policy-types.md)
+- ✅ [memory-bank/api/policy-events.md](../api/policy-events.md)
 - ⏳ Remaining contract pages (as needed)
 
 ## Touchpoints

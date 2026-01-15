@@ -307,9 +307,9 @@ def update_policy_event(id):
                 if field == 'statement_month' and value:
                     if isinstance(value, str):
                         if len(value) == 7:  # YYYY-MM
-                            value = date.fromisoformat(value + '-18')
+                            value = value
                         elif len(value) == 10:  # YYYY-MM-DD
-                            value = date.fromisoformat(value)
+                            value = date.fromisoformat(value).strftime('%Y-%m')
                 
                 setattr(event, field, value)
         
@@ -343,7 +343,7 @@ def update_policy_event(id):
                 'premium': float(event.premium) if event.premium else None,
                 'commission_rate': float(event.commission_rate) if event.commission_rate else None,
                 'actual_commission': float(event.actual_commission) if event.actual_commission else None,
-                'statement_month': event.statement_month.isoformat() if event.statement_month else None
+                'statement_month': event.statement_month if event.statement_month else None
             }
         }), 200
         

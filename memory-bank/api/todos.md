@@ -157,6 +157,7 @@ Example error (400, missing required `note`):
 ```
 
 ## DELETE /api/todos/{id}
+Returns `204 No Content` on success.
 
 ## Common failure modes
 - Assuming `/api/todos` returns an object wrapper; it returns an array unless you set `page` or `limit`.

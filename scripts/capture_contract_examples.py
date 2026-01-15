@@ -224,20 +224,18 @@ def main() -> None:
         print(pretty(data))
 
         status, data, raw = req("PUT", f"/api/policy-types/{policy_type_id}", {"raw_lobs": "DOCS,EXTRA"})
-        print("PUT /api/policy-types/{id}")
+        print("PUT /api/policy-types/{id} (missing required fields)")
         print(status)
         print(pretty(data))
 
-        # Demonstrate PUT requires a full payload (required fields)
-        status, data, raw = req(
-            "PUT",
-            f"/api/policy-types/{policy_type_id}",
-            {
-                "name": policy_type_create["name"],
-                "commission_rate": policy_type_create["commission_rate"],
-                "raw_lobs": "DOCS,EXTRA",
-            },
-        )
+        # Successful PUT requires the full schema payload (name + commission_rate)
+        status, existing_data, _ = req("GET", f"/api/policy-types/{policy_type_id}")
+        policy_type_update = {
+            "name": (existing_data or {}).get("name"),
+            "commission_rate": (existing_data or {}).get("commission_rate"),
+            "raw_lobs": "DOCS,EXTRA",
+        }
+        status, data, raw = req("PUT", f"/api/policy-types/{policy_type_id}", policy_type_update)
         print("PUT /api/policy-types/{id} (full body)")
         print(status)
         print(pretty(data))

@@ -17,6 +17,12 @@ See: [memory-bank/integrations/headers-and-version-conflicts.md](../integrations
 ## Conflicts
 - Version conflicts should return HTTP **409**.
 
+## DELETE Operations
+- Most DELETE endpoints return **204 No Content** on success (no response body).
+- This is standard RESTful behavior indicating successful deletion.
+- **Exception:** Policy Events DELETE returns **200 OK with JSON** due to complex business logic (see [policy-events.md](policy-events.md)).
+- Client implementations must handle `null` response bodies for 204 status codes.
+
 ## Pagination & filters
 The frontend uses query strings and a `filter[...]` convention (see [frontend-new/src/services/api.js](../../frontend-new/src/services/api.js)). Specific filter keys are per-endpoint.
 

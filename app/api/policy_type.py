@@ -40,7 +40,7 @@ def create_policy_type(policy_type):
 @body(policy_type_schema)
 @response(policy_type_schema)
 @other_responses({404: 'Policy type not found'})
-def update_policy_type(id, policy_type):
+def update_policy_type(policy_type, id):
     """Update a policy type"""
     existing = models.Policy_Type.query.get_or_404(id)
     

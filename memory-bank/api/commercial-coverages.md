@@ -27,5 +27,6 @@ Notable payload fields:
 - `insurance_company_id` or `insurance_company` (name fallback)
 
 ## DELETE /api/policies/{policy_id}/commercial-coverage
+Returns `204 No Content` on success.
 
 Source: [app/api/commercial_coverage.py](../../app/api/commercial_coverage.py).

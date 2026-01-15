@@ -218,6 +218,8 @@ Updates budget metadata only (not monthly amounts).
 ## DELETE /api/budgets/{id}
 Deletes budget and monthly records.
 
+Returns `204 No Content` on success.
+
 ## POST /api/budgets/copy-year
 Request body: `{ "from_year": 2024, "to_year": 2025 }`
 - Returns **409** if `to_year` already has budgets.

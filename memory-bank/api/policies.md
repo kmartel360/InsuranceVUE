@@ -177,6 +177,7 @@ Example response (200):
 ```
 
 ## DELETE /api/policies/{id}
+Returns `204 No Content` on success.
 
 ## POST /api/policies/{id}/actions
 
