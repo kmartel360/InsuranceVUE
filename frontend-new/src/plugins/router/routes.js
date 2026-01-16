@@ -84,6 +84,14 @@ export const routes = [
         path: 'admin/document-categories',
         component: () => import('@/views/pages/admin/document-categories.vue'),
       },
+      {
+        path: 'admin/system-settings',
+        component: () => import('@/views/pages/admin/SystemSettings.vue'),
+      },
+      {
+        path: 'admin/user-management',
+        component: () => import('@/views/pages/admin/UserManagement.vue'),
+      },
     ],
   },
   {

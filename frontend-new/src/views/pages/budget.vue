@@ -2,6 +2,10 @@
 import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 import { budgetApi } from '@/services/api'
+import TaxDocuments from './business/TaxDocuments.vue'
+
+// Active tab
+const activeTab = ref('budget')
 
 const loading = ref(false)
 const budgets = ref([])
@@ -242,12 +246,28 @@ onMounted(() => {
 
 <template>
   <div>
-    <VCard class="mb-4">
-      <VCardText>
-        <VRow>
-          <VCol cols="12" md="3">
-            <VCard color="primary" variant="tonal">
-              <VCardText>
+    <!-- Tabs -->
+    <VTabs v-model="activeTab" class="mb-6">
+      <VTab value="budget">
+        <VIcon icon="ri-money-dollar-circle-line" class="me-2" />
+        Budget Planning
+      </VTab>
+      <VTab value="tax-documents">
+        <VIcon icon="ri-receipt-line" class="me-2" />
+        Tax Documents
+      </VTab>
+    </VTabs>
+
+    <!-- Tab Content -->
+    <VWindow v-model="activeTab">
+      <!-- Budget Planning Tab -->
+      <VWindowItem value="budget">
+        <VCard class="mb-4">
+          <VCardText>
+            <VRow>
+              <VCol cols="12" md="3">
+                <VCard color="primary" variant="tonal">
+                  <VCardText>
                 <div class="text-h6">Total Budget</div>
                 <div class="text-h4">{{ formatCurrency(totalBudget) }}</div>
               </VCardText>
@@ -553,5 +573,12 @@ onMounted(() => {
         </VCardActions>
       </VCard>
     </VDialog>
+      </VWindowItem>
+
+      <!-- Tax Documents Tab -->
+      <VWindowItem value="tax-documents">
+        <TaxDocuments />
+      </VWindowItem>
+    </VWindow>
   </div>
 </template>

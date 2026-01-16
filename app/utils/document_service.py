@@ -17,7 +17,10 @@ class DocumentService:
         'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'odt', 'ods'  # Documents
     }
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
-    BASE_UPLOAD_DIR = Path('docs')
+    
+    # Get project root (parent of app directory)
+    PROJECT_ROOT = Path(__file__).parent.parent.parent
+    BASE_UPLOAD_DIR = PROJECT_ROOT / 'docs' / 'clientdocuments'
     
     @classmethod
     def validate_file(cls, file: FileStorage) -> tuple[str, str]:
@@ -88,7 +91,7 @@ class DocumentService:
         # Generate unique filename
         stored_filename = f"{uuid.uuid4()}.{extension}"
         
-        # Determine folder: docs/{customer_code}/{policy_id or 'general'}/
+        # Determine folder: docs/clientdocuments/{customer_code}/{policy_id or 'general'}/
         if policy_id:
             file_dir = cls.BASE_UPLOAD_DIR / client_customer_code / str(policy_id)
         else:
@@ -97,8 +100,11 @@ class DocumentService:
         # Create directory if it doesn't exist
         file_dir.mkdir(parents=True, exist_ok=True)
         
-        # Full file path
+        # Full absolute path for saving
         full_path = file_dir / stored_filename
+        
+        # Relative path for database (from project root)
+        relative_path = full_path.relative_to(cls.PROJECT_ROOT)
         
         # Save file to disk
         file.save(str(full_path))
@@ -114,7 +120,7 @@ class DocumentService:
             document_category_id=document_category_id,
             filename=original_filename,
             stored_filename=stored_filename,
-            file_path=str(full_path),
+            file_path=str(relative_path),
             file_size=file_size,
             mime_type=file.content_type or f'application/{extension}',
             uploaded_by=uploaded_by or 'system',
@@ -191,7 +197,7 @@ class DocumentService:
         document = cls.get_document(document_id)
         
         # Delete file from filesystem
-        file_path = Path(document.file_path)
+        file_path = cls.PROJECT_ROOT / document.file_path
         if file_path.exists():
             file_path.unlink()
             
@@ -236,7 +242,7 @@ class DocumentService:
         
         if policy_id is not None and document.document_type == 'client':
             # Reassign document to different policy (move file)
-            old_path = Path(document.file_path)
+            old_path = cls.PROJECT_ROOT / document.file_path
             
             # New path
             if policy_id:
@@ -246,6 +252,9 @@ class DocumentService:
             
             new_dir.mkdir(parents=True, exist_ok=True)
             new_path = new_dir / document.stored_filename
+            
+            # Relative path for database
+            new_relative_path = new_path.relative_to(cls.PROJECT_ROOT)
             
             # Move file
             if old_path.exists() and old_path != new_path:
@@ -259,18 +268,19 @@ class DocumentService:
                     pass
             
             document.policy_id = policy_id
-            document.file_path = str(new_path)
+            document.file_path = str(new_relative_path)
         
         db.session.commit()
         return document
     
     @classmethod
-    def get_all_categories(cls, active_only: bool = True) -> list[DocumentCategory]:
+    def get_all_categories(cls, active_only: bool = True, category_type: str = None) -> list[DocumentCategory]:
         """
         Get all document categories.
         
         Args:
             active_only: If True, only return active categories
+            category_type: Filter by category type (client_document, tax_document, general)
             
         Returns:
             list[DocumentCategory]: List of categories
@@ -278,4 +288,103 @@ class DocumentService:
         query = DocumentCategory.query
         if active_only:
             query = query.filter_by(is_active=True)
+        if category_type:
+            query = query.filter_by(category_type=category_type)
         return query.order_by(DocumentCategory.sort_order).all()
+    
+    @classmethod
+    def save_business_receipt(
+        cls,
+        file: FileStorage,
+        user_id: int,
+        document_category_id: int,
+        tax_category_id: int,
+        expense_date: str,
+        expense_amount: float,
+        notes: str = '',
+        uploaded_by: str = 'System'
+    ) -> Document:
+        """
+        Save a business/tax receipt.
+        
+        Args:
+            file: Uploaded file
+            user_id: ID of the user who owns the receipt
+            document_category_id: Document category ID
+            tax_category_id: Tax category ID
+            expense_date: Date of expense (YYYY-MM-DD string)
+            expense_amount: Amount of expense
+            notes: Optional notes
+            uploaded_by: Username of uploader
+            
+        Returns:
+            Document: Created document record
+            
+        Raises:
+            ValueError: If validation fails
+        """
+        from datetime import datetime
+        from models import TaxCategory
+        
+        # Validate file
+        original_filename, error_msg = cls.validate_file(file)
+        if error_msg:
+            raise ValueError(error_msg)
+        
+        # Validate category
+        category = DocumentCategory.query.get(document_category_id)
+        if not category:
+            raise ValueError(f"Document category {document_category_id} not found")
+        if not category.is_active:
+            raise ValueError(f"Category '{category.name}' is inactive")
+        
+        # Validate tax category
+        tax_cat = TaxCategory.query.get(tax_category_id)
+        if not tax_cat:
+            raise ValueError(f"Tax category {tax_category_id} not found")
+        
+        # Parse expense date
+        try:
+            expense_date_obj = datetime.strptime(expense_date, '%Y-%m-%d').date()
+        except ValueError:
+            raise ValueError("expense_date must be in YYYY-MM-DD format")
+        
+        # Generate unique filename
+        file_ext = Path(original_filename).suffix
+        stored_filename = f"{uuid.uuid4()}{file_ext}"
+        
+        # Build file path: docs/users/{user_id}/tax/{tax_year}/{filename}
+        tax_year = expense_date_obj.year
+        file_dir = cls.PROJECT_ROOT / 'docs' / 'users' / str(user_id) / 'tax' / str(tax_year)
+        file_dir.mkdir(parents=True, exist_ok=True)
+        
+        file_path = file_dir / stored_filename
+        
+        # Save file
+        file.save(str(file_path))
+        
+        # Get file info
+        file_size = file_path.stat().st_size
+        mime_type = file.content_type or 'application/octet-stream'
+        
+        # Create database record
+        document = Document(
+            user_id=user_id,
+            tax_category_id=tax_category_id,
+            expense_date=expense_date_obj,
+            expense_amount=expense_amount,
+            document_category_id=document_category_id,
+            document_type='business',
+            filename=original_filename,
+            stored_filename=stored_filename,
+            file_path=str(file_path.relative_to(cls.PROJECT_ROOT)),
+            file_size=file_size,
+            mime_type=mime_type,
+            uploaded_by=uploaded_by,
+            notes=notes
+        )
+        
+        db.session.add(document)
+        db.session.commit()
+        
+        return document

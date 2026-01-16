@@ -349,7 +349,12 @@ def load_user_from_token():
     
     # For API endpoints, require authentication
     if request.path.startswith('/api/'):
+        print(f"[AUTH] API endpoint: {request.path}")
+        print(f"[AUTH] Auth header present: {bool(auth_header)}")
+        print(f"[AUTH] Auth header value: {auth_header[:50] if auth_header else 'None'}...")
+        
         if not auth_header or not auth_header.startswith('Bearer '):
+            print("[AUTH] No Bearer token found")
             return jsonify({
                 'error': 'Authentication required',
                 'message': 'Please provide a valid authentication token'
@@ -359,7 +364,12 @@ def load_user_from_token():
         token = auth_header.replace('Bearer ', '')
         payload = verify_token(token)
         
+        print(f"[AUTH] Token verified: {bool(payload)}")
+        if payload:
+            print(f"[AUTH] Payload: {payload}")
+        
         if not payload:
+            print("[AUTH] Token verification failed")
             return jsonify({
                 'error': 'Invalid or expired token',
                 'message': 'Please log in again'
@@ -367,12 +377,17 @@ def load_user_from_token():
         
         # Load user from token payload
         user_id = payload.get('user_id')
+        print(f"[AUTH] User ID from token: {user_id}")
+        
         if user_id:
             user = models.User.query.get(user_id)
+            print(f"[AUTH] User found: {user.email if user else 'None'}")
+            print(f"[AUTH] User active: {user.active if user else 'N/A'}")
+            
             if user and user.active:
                 g.current_user = user
                 g.current_user_id = user.id
-                # print(f"[AUTH] User authenticated: {user.id} - {user.email}")
+                print(f"[AUTH] User authenticated: {user.id} - {user.email}")
                 return None
             else:
                 return jsonify({

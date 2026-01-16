@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import documentApi from '@/services/documentApi'
 import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
+import EditDocumentDialog from '@/components/EditDocumentDialog.vue'
 
 const props = defineProps({
   customerCode: {
@@ -20,10 +21,13 @@ const loading = ref(false)
 const showUploadDialog = ref(false)
 const showDeleteDialog = ref(false)
 const documentToDelete = ref(null)
+const showEditDialog = ref(false)
+const documentToEdit = ref(null)
 
 // Filters
 const selectedCategoryFilter = ref(null)
 const selectedPolicyFilter = ref(null)
+const searchQuery = ref('')
 
 // Snackbar
 const snackbar = ref(false)
@@ -31,17 +35,17 @@ const snackbarMessage = ref('')
 const snackbarColor = ref('success')
 
 const headers = [
-  { title: 'File Name', key: 'filename', sortable: true },
-  { title: 'Category', key: 'category_name', sortable: true },
   { title: 'Policy', key: 'policy_number', sortable: true },
-  { title: 'Uploaded', key: 'created_at', sortable: true },
-  { title: 'Size', key: 'file_size', sortable: true },
+  { title: 'Category', key: 'category_name', sortable: true },
+  { title: 'File Name', key: 'filename', sortable: true },
+  { title: 'Notes', key: 'notes', sortable: false },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' },
 ]
 
 const loadCategories = async () => {
   try {
-    const data = await documentApi.getCategories()
+    // Only load client document categories
+    const data = await documentApi.getCategories('client_document')
     categories.value = data.data || []
   } catch (error) {
     console.error('Failed to load categories:', error)
@@ -123,6 +127,26 @@ const handleDelete = async () => {
   }
 }
 
+const openEditDialog = (document) => {
+  documentToEdit.value = document
+  showEditDialog.value = true
+}
+
+const handleUpdate = async (updateData) => {
+  if (!documentToEdit.value) return
+
+  try {
+    await documentApi.updateDocument(documentToEdit.value.id, updateData)
+    showSuccess('Document updated successfully')
+    await loadDocuments()
+    showEditDialog.value = false
+    documentToEdit.value = null
+  } catch (error) {
+    console.error('Update failed:', error)
+    showError(error.response?.data?.error || 'Failed to update document')
+  }
+}
+
 const formatFileSize = (bytes) => {
   if (!bytes) return '—'
   const kb = bytes / 1024
@@ -174,7 +198,17 @@ const policyFilterOptions = computed(() => {
 })
 
 const filteredDocuments = computed(() => {
-  return documents.value
+  if (!searchQuery.value) {
+    return documents.value
+  }
+  
+  const query = searchQuery.value.toLowerCase()
+  return documents.value.filter(doc => {
+    return doc.filename?.toLowerCase().includes(query) ||
+           doc.notes?.toLowerCase().includes(query) ||
+           doc.category_name?.toLowerCase().includes(query) ||
+           doc.policy_number?.toLowerCase().includes(query)
+  })
 })
 
 onMounted(async () => {
@@ -187,6 +221,16 @@ onMounted(async () => {
   <div>
     <!-- Filters and Actions -->
     <VRow class="mb-4">
+      <VCol cols="12" md="3">
+        <VTextField
+          v-model="searchQuery"
+          label="Search documents"
+          prepend-inner-icon="ri-search-line"
+          clearable
+          density="compact"
+          placeholder="Search by filename, notes, category..."
+        />
+      </VCol>
       <VCol cols="12" md="3">
         <VSelect
           v-model="selectedCategoryFilter"
@@ -209,7 +253,7 @@ onMounted(async () => {
           @update:model-value="loadDocuments"
         />
       </VCol>
-      <VCol cols="12" md="6" class="d-flex justify-end align-center">
+      <VCol cols="12" md="3" class="d-flex justify-end align-center">
         <VBtn
           color="primary"
           prepend-icon="ri-upload-cloud-line"
@@ -228,7 +272,9 @@ onMounted(async () => {
           :items="filteredDocuments"
           :loading="loading"
           density="comfortable"
-          :items-per-page="10"
+          :items-per-page="25"
+          :items-per-page-options="[10, 25, 50, 100]"
+          :show-current-page="true"
         >
           <template #item.filename="{ item }">
             <div class="d-flex align-center">
@@ -262,12 +308,29 @@ onMounted(async () => {
             {{ formatDate(item.created_at) }}
           </template>
 
-          <template #item.file_size="{ item }">
-            {{ formatFileSize(item.file_size) }}
+          <template #item.notes="{ item }">
+            <span v-if="item.notes" class="text-body-2">{{ item.notes }}</span>
+            <span v-else class="text-disabled">—</span>
           </template>
 
           <template #item.actions="{ item }">
             <div class="d-flex gap-1">
+              <VTooltip location="top">
+                <template #activator="{ props }">
+                  <VBtn
+                    v-bind="props"
+                    icon
+                    size="small"
+                    variant="text"
+                    color="primary"
+                    @click="openEditDialog(item)"
+                  >
+                    <VIcon icon="ri-edit-line" size="20" />
+                  </VBtn>
+                </template>
+                <span>Edit</span>
+              </VTooltip>
+
               <VTooltip location="top">
                 <template #activator="{ props }">
                   <VBtn
@@ -334,6 +397,15 @@ onMounted(async () => {
       :categories="categories"
       :policies="policies"
       @upload="handleUpload"
+    />
+
+    <!-- Edit Document Dialog -->
+    <EditDocumentDialog
+      v-model="showEditDialog"
+      :document="documentToEdit"
+      :categories="categories"
+      :policies="policies"
+      @save="handleUpdate"
     />
 
     <!-- Delete Confirmation Dialog -->

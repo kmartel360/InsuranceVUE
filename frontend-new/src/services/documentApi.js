@@ -21,9 +21,14 @@ apiClient.interceptors.request.use((config) => {
 
 /**
  * Get all document categories
+ * @param {string} categoryType - Filter by category type (client_document, tax_document, general)
  */
-export const getCategories = async () => {
-  const response = await apiClient.get('/api/document-categories')
+export const getCategories = async (categoryType = 'client_document') => {
+  const params = {}
+  if (categoryType) {
+    params.category_type = categoryType
+  }
+  const response = await apiClient.get('/api/document-categories', { params })
   return response.data
 }
 

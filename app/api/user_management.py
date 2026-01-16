@@ -1,0 +1,363 @@
+"""
+User Management API
+Provides admin endpoints for managing users, roles, and passwords.
+"""
+from flask import Blueprint, request, jsonify, g
+from werkzeug.security import generate_password_hash
+from sqlalchemy import or_
+from datetime import datetime
+
+from models import db, User, Role
+from app.utils.audit import create_audit_log
+
+bp = Blueprint('user_management', __name__, url_prefix='/api/users')
+
+
+def get_current_user():
+    """Get the current authenticated user from Flask g object."""
+    user_id = getattr(g, 'current_user_id', None)
+    if not user_id:
+        return None
+    return User.query.get(user_id)
+
+
+def require_admin():
+    """Check if current user is admin. Returns (is_admin, error_response)"""
+    user = get_current_user()
+    if not user:
+        return False, (jsonify({"error": "Authentication required"}), 401)
+    
+    # Check if user is admin (either is_admin flag or has 'admin' role)
+    is_admin = user.is_admin or any(role.name.lower() == 'admin' for role in user.roles)
+    
+    if not is_admin:
+        return False, (jsonify({"error": "Admin access required"}), 403)
+    
+    return True, None
+
+
+def user_to_dict(user, include_sensitive=False):
+    """Convert user model to dictionary."""
+    data = {
+        'id': user.id,
+        'email': user.email,
+        'username': user.username,
+        'active': user.active,
+        'is_admin': user.is_admin,
+        'confirmed_at': user.confirmed_at.isoformat() if user.confirmed_at else None,
+        'created_at': user.created_at.isoformat() if user.created_at else None,
+        'roles': [{'id': role.id, 'name': role.name, 'description': role.description} for role in user.roles]
+    }
+    
+    if include_sensitive:
+        data['fs_uniquifier'] = user.fs_uniquifier
+    
+    return data
+
+
+@bp.route('', methods=['GET'])
+def list_users():
+    """
+    List all users with optional filtering and search.
+    Query params:
+    - search: Search in email and username
+    - active: Filter by active status (true/false)
+    - role: Filter by role name
+    - page: Page number (default: 1)
+    - per_page: Items per page (default: 50, max: 500)
+    """
+    # Debug logging
+    from flask import request
+    print(f"[USER_MGMT] Headers: {dict(request.headers)}")
+    print(f"[USER_MGMT] g.current_user_id: {getattr(g, 'current_user_id', 'NOT SET')}")
+    
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    # Get query parameters
+    search = request.args.get('search', '').strip()
+    active_filter = request.args.get('active', '').lower()
+    role_filter = request.args.get('role', '').strip()
+    page = max(1, int(request.args.get('page', 1)))
+    per_page = min(500, max(1, int(request.args.get('per_page', 50))))
+    
+    # Build query
+    query = User.query
+    
+    # Apply search
+    if search:
+        query = query.filter(
+            or_(
+                User.email.ilike(f'%{search}%'),
+                User.username.ilike(f'%{search}%')
+            )
+        )
+    
+    # Apply active filter
+    if active_filter in ['true', '1']:
+        query = query.filter(User.active == True)
+    elif active_filter in ['false', '0']:
+        query = query.filter(User.active == False)
+    
+    # Apply role filter
+    if role_filter:
+        query = query.join(User.roles).filter(Role.name == role_filter)
+    
+    # Order by creation date
+    query = query.order_by(User.created_at.desc())
+    
+    # Paginate
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    
+    result = {
+        'data': [user_to_dict(user) for user in pagination.items],
+        'total': pagination.total,
+        'page': page,
+        'per_page': per_page,
+        'total_pages': pagination.pages
+    }
+    
+    print(f"[USER_API] Returning: {result.keys()}")
+    print(f"[USER_API] Data length: {len(result['data'])}")
+    print(f"[USER_API] Total: {result['total']}")
+    
+    return jsonify(result), 200
+
+
+@bp.route('/<int:user_id>', methods=['GET'])
+def get_user(user_id):
+    """Get a single user by ID."""
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    return jsonify({'data': user_to_dict(user)}), 200
+
+
+@bp.route('', methods=['POST'])
+def create_user():
+    """
+    Create a new user.
+    Required fields: email, password
+    Optional fields: username, active, is_admin, role_ids
+    """
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    data = request.get_json()
+    
+    # Validate required fields
+    if not data.get('email'):
+        return jsonify({'error': 'Email is required'}), 400
+    if not data.get('password'):
+        return jsonify({'error': 'Password is required'}), 400
+    
+    # Check if email already exists
+    if User.query.filter_by(email=data['email']).first():
+        return jsonify({'error': 'Email already exists'}), 409
+    
+    # Check if username already exists
+    if data.get('username') and User.query.filter_by(username=data['username']).first():
+        return jsonify({'error': 'Username already exists'}), 409
+    
+    # Create user
+    user = User(
+        email=data['email'],
+        username=data.get('username'),
+        password=generate_password_hash(data['password']),
+        active=data.get('active', True),
+        is_admin=data.get('is_admin', False),
+        confirmed_at=datetime.utcnow() if data.get('confirmed', True) else None
+    )
+    
+    # Assign roles
+    role_ids = data.get('role_ids', [])
+    if role_ids:
+        roles = Role.query.filter(Role.id.in_(role_ids)).all()
+        user.roles = roles
+    
+    db.session.add(user)
+    db.session.commit()
+    
+    # Log action
+    current_user = get_current_user()
+    create_audit_log(
+        db,
+        'user_create',
+        'User',
+        user.id,
+        changes={
+            'email': user.email,
+            'username': user.username,
+            'is_admin': user.is_admin,
+            'active': user.active,
+            'roles': [role.name for role in user.roles]
+        },
+        note=f"Created by {current_user.email if current_user else 'system'}"
+    )
+    
+    return jsonify({
+        'message': 'User created successfully',
+        'data': user_to_dict(user)
+    }), 201
+
+
+@bp.route('/<int:user_id>', methods=['PUT'])
+def update_user(user_id):
+    """
+    Update a user.
+    Allowed fields: username, email, active, is_admin, role_ids
+    Note: Password is updated via separate endpoint
+    """
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    data = request.get_json()
+    changes = {}
+    
+    # Update email
+    if 'email' in data and data['email'] != user.email:
+        # Check if new email already exists
+        if User.query.filter(User.email == data['email'], User.id != user_id).first():
+            return jsonify({'error': 'Email already exists'}), 409
+        changes['email'] = {'old': user.email, 'new': data['email']}
+        user.email = data['email']
+    
+    # Update username
+    if 'username' in data and data['username'] != user.username:
+        # Check if new username already exists
+        if data['username'] and User.query.filter(User.username == data['username'], User.id != user_id).first():
+            return jsonify({'error': 'Username already exists'}), 409
+        changes['username'] = {'old': user.username, 'new': data['username']}
+        user.username = data['username']
+    
+    # Update active status
+    if 'active' in data and data['active'] != user.active:
+        changes['active'] = {'old': user.active, 'new': data['active']}
+        user.active = data['active']
+    
+    # Update admin status
+    if 'is_admin' in data and data['is_admin'] != user.is_admin:
+        changes['is_admin'] = {'old': user.is_admin, 'new': data['is_admin']}
+        user.is_admin = data['is_admin']
+    
+    # Update roles
+    if 'role_ids' in data:
+        old_roles = [role.name for role in user.roles]
+        roles = Role.query.filter(Role.id.in_(data['role_ids'])).all()
+        user.roles = roles
+        new_roles = [role.name for role in user.roles]
+        if old_roles != new_roles:
+            changes['roles'] = {'old': old_roles, 'new': new_roles}
+    
+    db.session.commit()
+    
+    # Log action
+    if changes:
+        current_user = get_current_user()
+        create_audit_log(
+            db,
+            'user_update',
+            'User',
+            user.id,
+            changes=changes,
+            note=f"Updated by {current_user.email if current_user else 'system'}"
+        )
+    
+    return jsonify({
+        'message': 'User updated successfully',
+        'data': user_to_dict(user)
+    }), 200
+
+
+@bp.route('/<int:user_id>', methods=['DELETE'])
+def delete_user(user_id):
+    """Delete a user (soft delete by setting active=False)."""
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    # Prevent deleting yourself
+    current_user = get_current_user()
+    if current_user and current_user.id == user_id:
+        return jsonify({'error': 'Cannot delete your own account'}), 400
+    
+    # Soft delete by deactivating
+    user.active = False
+    db.session.commit()
+    
+    # Log action
+    create_audit_log(
+        db,
+        'user_delete',
+        'User',
+        user.id,
+        changes={'active': False, 'email': user.email},
+        note=f"Deactivated by {current_user.email if current_user else 'system'}"
+    )
+    
+    return jsonify({'message': 'User deactivated successfully'}), 200
+
+
+@bp.route('/<int:user_id>/reset-password', methods=['POST'])
+def reset_password(user_id):
+    """
+    Reset a user's password.
+    Required field: new_password
+    """
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+    
+    data = request.get_json()
+    if not data.get('new_password'):
+        return jsonify({'error': 'New password is required'}), 400
+    
+    # Update password
+    user.password = generate_password_hash(data['new_password'])
+    db.session.commit()
+    
+    # Log action
+    current_user = get_current_user()
+    create_audit_log(
+        db,
+        'user_password_reset',
+        'User',
+        user.id,
+        changes={'user_email': user.email},
+        note=f"Password reset by {current_user.email if current_user else 'system'}"
+    )
+    
+    return jsonify({'message': 'Password reset successfully'}), 200
+
+
+@bp.route('/roles', methods=['GET'])
+def list_roles():
+    """List all available roles."""
+    is_admin, error = require_admin()
+    if not is_admin:
+        return error
+    
+    roles = Role.query.all()
+    return jsonify({
+        'data': [{'id': role.id, 'name': role.name, 'description': role.description} for role in roles]
+    }), 200

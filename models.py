@@ -1210,6 +1210,8 @@ class DocumentCategory(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
     description = db.Column(db.Text)
+    category_type = db.Column(db.String(50), default='client_document', nullable=False, index=True)  # client_document, tax_document, general
+    requires_policy = db.Column(db.Boolean, default=False)  # If true, policy_id must be provided
     sort_order = db.Column(db.Integer, default=0)
     is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.Date, default=date.today)
@@ -1223,6 +1225,8 @@ class DocumentCategory(db.Model):
             'id': self.id,
             'name': self.name,
             'description': self.description,
+            'category_type': self.category_type,
+            'requires_policy': self.requires_policy,
             'sort_order': self.sort_order,
             'is_active': self.is_active,
             'document_count': self.documents.count(),
@@ -1317,6 +1321,7 @@ class Document(db.Model):
         if self.document_type == 'client':
             result['client_customer_code'] = self.client_customer_code
             result['policy_id'] = self.policy_id
+            result['policy_number'] = self.policy.policy_number if self.policy else None
         
         # Add business/tax document fields
         elif self.document_type == 'business':
@@ -1337,6 +1342,7 @@ class Document(db.Model):
         # Add category details
         if self.category:
             result['category'] = self.category.to_dict()
+            result['category_name'] = self.category.name
         
         # Add metadata if requested
         if include_metadata and self.metadata_json:
@@ -1350,6 +1356,66 @@ class Document(db.Model):
     
     def __repr__(self):
         return f"<Document {self.id}: {self.filename} ({self.document_type})>"
+
+
+# =============================================================================
+# SYSTEM SETTINGS
+# =============================================================================
+
+class SystemSettings(db.Model):
+    """Application-wide configuration settings."""
+    __tablename__ = 'system_settings'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(128), unique=True, nullable=False, index=True)
+    value = db.Column(db.Text, nullable=True)
+    value_type = db.Column(db.String(32), nullable=False)  # string, int, float, bool, json
+    category = db.Column(db.String(64), nullable=False, index=True)  # documents, certificates, system, etc.
+    description = db.Column(db.String(512), nullable=True)
+    is_editable = db.Column(db.Boolean, default=True, nullable=False)  # Some settings shouldn't be changed via UI
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def get_typed_value(self):
+        """Convert stored value to appropriate Python type."""
+        if self.value is None:
+            return None
+        if self.value_type == 'int':
+            return int(self.value)
+        elif self.value_type == 'float':
+            return float(self.value)
+        elif self.value_type == 'bool':
+            return self.value.lower() in ('true', '1', 'yes')
+        elif self.value_type == 'json':
+            import json
+            return json.loads(self.value)
+        return self.value
+    
+    def set_typed_value(self, val):
+        """Convert Python value to string for storage."""
+        if val is None:
+            self.value = None
+        elif self.value_type == 'json':
+            import json
+            self.value = json.dumps(val)
+        else:
+            self.value = str(val)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'key': self.key,
+            'value': self.get_typed_value(),
+            'value_type': self.value_type,
+            'category': self.category,
+            'description': self.description,
+            'is_editable': self.is_editable,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+    
+    def __repr__(self):
+        return f"<SystemSettings {self.key}={self.get_typed_value()}>"
 
 
 # =============================================================================

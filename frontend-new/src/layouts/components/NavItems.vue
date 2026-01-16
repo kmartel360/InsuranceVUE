@@ -158,4 +158,35 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       to: '/account-settings',
     }"
   />
+
+  <!-- 👉 Administration -->
+  <VerticalNavSectionTitle
+    :item="{
+      heading: 'Administration',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'System Settings',
+      icon: 'ri-settings-3-line',
+      to: '/admin/system-settings',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'User Management',
+      icon: 'ri-user-settings-line',
+      to: '/admin/user-management',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Document Categories',
+      icon: 'ri-folder-settings-line',
+      to: '/admin/document-categories',
+    }"
+  />
 </template>

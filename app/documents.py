@@ -13,6 +13,7 @@ from flask import Blueprint, request, jsonify, current_app, send_file, make_resp
 from sqlalchemy import text
 
 from models import db, Client, Policy, CommercialCoverage, InsuranceCompany
+from app.utils.settings_service import SettingsService
 from .export_utils import (
     resolve_contact_payload,
     flatten_contact_to_context,
@@ -102,12 +103,17 @@ def export_commercial_certificate(term_id):
             "details": str(e),
         }), 500
 
-    # Locate template
-    base_docs = os.path.join(current_app.root_path, "..", "docs")
+    # Locate template using settings
+    template_base = SettingsService.get('template_base_path', 'docs', 'documents')
+    base_docs = os.path.join(current_app.root_path, "..", template_base)
     base_docs = os.path.normpath(base_docs)
+    
+    # Get template filename from settings
+    template_filename = SettingsService.get('commercial_certificate_template', 'certifcateofliability.docx', 'certificates')
     template_path = choose_template(
         base_docs,
         [
+            template_filename,
             "certifcateofliability_repaired.docx",
             "certifcateofliability_fixed.docx",
             "certifcateofliability.docx",
@@ -266,43 +272,50 @@ def export_commercial_certificate(term_id):
         else:
             filename = f"Commercial_Certificate_{term_id}_{suffix}.docx"
 
-        # Save file
-        base_docs = os.path.join(current_app.root_path, "..", "docs")
+        # Save file using settings
+        storage_base = SettingsService.get('storage_base_path', 'docs', 'documents')
+        docs_folder = SettingsService.get('client_documents_folder', 'clientdocuments', 'documents')
+        base_docs = os.path.join(current_app.root_path, "..", storage_base)
         base_docs = os.path.normpath(base_docs)
-        docs_dir = os.path.join(base_docs, "clientcertificates", str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")))
+        
+        # Build path: storage_base/docs_folder/customer_code/policy_or_general/
+        client_code = str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or ""))
+        policy_folder = str(term_id) if term_id else 'general'
+        docs_dir = os.path.join(base_docs, docs_folder, client_code, policy_folder)
         os.makedirs(docs_dir, exist_ok=True)
         file_path = os.path.join(docs_dir, filename)
         
         with open(file_path, "wb") as f:
             f.write(out_buf.read())
 
-        # Save document metadata
+        # Save document metadata using Document model
+        from models import Document, DocumentCategory
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            # Insert and get the new ID
-            result = db.session.execute(
-                text("""
-                    INSERT INTO client_document 
-                    (client_customer_code, policy_id, filename, original_filename, certificate_holder_name, certificate_holder_id, created_at)
-                    VALUES (:cc, :pid, :fn, :ofn, :chn, :chi, :ca)
-                    RETURNING id
-                """),
-                {
-                    "cc": client_code,
-                    "pid": term_id,
-                    "fn": filename,
-                    "ofn": filename,
-                    "chn": context.get("certificate_holder_name"),
-                    "chi": certificate_holder_id,
-                    "ca": datetime.utcnow(),
-                },
-            )
-            db.session.commit()
+            # Get category name from settings
+            cat_name = SettingsService.get('commercial_certificate_category_name', 'COMMERCIAL CERTIFICATE', 'certificates')
+            category = DocumentCategory.query.filter_by(name=cat_name).first()
+            if not category:
+                current_app.logger.warning(f"{cat_name} category not found, creating document without category")
             
-            # Get the inserted ID from RETURNING clause
-            row = result.fetchone()
-            doc_id = row[0] if row else None
+            # Create document record
+            document = Document(
+                filename=filename,
+                stored_filename=filename,
+                file_path=os.path.relpath(file_path, os.path.join(current_app.root_path, "..")),
+                file_size=os.path.getsize(file_path),
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                client_customer_code=client_code,
+                policy_id=term_id,
+                document_category_id=category.id if category else None,
+                notes=f"Certificate holder: {context.get('certificate_holder_name', 'N/A')}",
+                uploaded_by="system"
+            )
+            db.session.add(document)
+            db.session.commit()
+            doc_id = document.id
+            current_app.logger.info(f"Document saved with ID: {doc_id}, Category: COMMERCIAL CERTIFICATE")
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()
@@ -425,38 +438,49 @@ def export_auto_binder(term_id):
         else:
             filename = f"Auto_Binder_{term_id}_{suffix}.docx"
 
-        base_docs = os.path.join(current_app.root_path, "..", "docs")
+        # Save file using settings
+        storage_base = SettingsService.get('storage_base_path', 'docs', 'documents')
+        docs_folder = SettingsService.get('client_documents_folder', 'clientdocuments', 'documents')
+        base_docs = os.path.join(current_app.root_path, "..", storage_base)
         base_docs = os.path.normpath(base_docs)
-        docs_dir = os.path.join(base_docs, "clientcertificates", str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")))
+        
+        # Build path: storage_base/docs_folder/customer_code/policy_or_general/
+        client_code = str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or ""))
+        policy_folder = str(term_id) if term_id else 'general'
+        docs_dir = os.path.join(base_docs, docs_folder, client_code, policy_folder)
         os.makedirs(docs_dir, exist_ok=True)
         file_path = os.path.join(docs_dir, filename)
         
         with open(file_path, "wb") as f:
             f.write(out_buf.read())
 
-        # Save metadata
+        # Save metadata using Document model
+        from models import Document, DocumentCategory
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            result = db.session.execute(
-                text("""
-                    INSERT INTO client_document 
-                    (client_customer_code, policy_id, filename, original_filename, created_at)
-                    VALUES (:cc, :pid, :fn, :ofn, :ca)
-                    RETURNING id
-                """),
-                {
-                    "cc": client_code,
-                    "pid": term_id,
-                    "fn": filename,
-                    "ofn": filename,
-                    "ca": datetime.utcnow(),
-                },
-            )
-            db.session.commit()
+            # Get category name from settings
+            cat_name = SettingsService.get('auto_binder_category_name', 'AUTO BINDER', 'certificates')
+            category = DocumentCategory.query.filter_by(name=cat_name).first()
+            if not category:
+                current_app.logger.warning("AUTO BINDER category not found")
             
-            row = result.fetchone()
-            doc_id = row[0] if row else None
+            # Create document record
+            document = Document(
+                filename=filename,
+                stored_filename=filename,
+                file_path=os.path.relpath(file_path, os.path.join(current_app.root_path, "..")),
+                file_size=os.path.getsize(file_path),
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                client_customer_code=client_code,
+                policy_id=term_id,
+                document_category_id=category.id if category else None,
+                uploaded_by="system"
+            )
+            db.session.add(document)
+            db.session.commit()
+            doc_id = document.id
+            current_app.logger.info(f"Auto binder saved with ID: {doc_id}")
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()
@@ -584,10 +608,15 @@ def export_home_binder(term_id):
         current_app.logger.exception("Error rendering home binder template")
         return jsonify({"error": "Failed to render template", "details": str(e)}), 500
 
-    # Save file
-    base_docs = os.path.join(current_app.root_path, "..", "docs")
+    # Save file using settings
+    storage_base = SettingsService.get('storage_base_path', 'docs', 'documents')
+    docs_folder = SettingsService.get('client_documents_folder', 'clientdocuments', 'documents')
+    base_docs = os.path.join(current_app.root_path, "..", storage_base)
     base_docs = os.path.normpath(base_docs)
-    docs_dir = os.path.join(base_docs, "clientcertificates", str(client_code or "unknown"))
+    
+    # Build path: storage_base/docs_folder/customer_code/policy_or_general/
+    policy_folder = str(term_id) if term_id else 'general'
+    docs_dir = os.path.join(base_docs, docs_folder, str(client_code or "unknown"), policy_folder)
     try:
         os.makedirs(docs_dir, exist_ok=True)
     except Exception:
@@ -610,30 +639,33 @@ def export_home_binder(term_id):
         current_app.logger.exception("Error saving home binder file")
         return jsonify({"error": "Failed to save file", "details": str(e)}), 500
 
-    # Insert metadata
+    # Insert metadata using Document model
+    from models import Document, DocumentCategory
     doc_id = None
     try:
-        result = db.session.execute(
-            text("""
-                INSERT INTO client_document 
-                (client_customer_code, policy_id, filename, original_filename, certificate_holder_name, certificate_holder_id, created_at)
-                VALUES (:cc, :pid, :fn, :ofn, :chn, :chi, :ca)
-                RETURNING id
-            """),
-            {
-                "cc": client_code,
-                "pid": term_id,
-                "fn": filename,
-                "ofn": filename,
-                "chn": cert_holder_name or ctx.get("certificate_holder_name"),
-                "chi": cert_holder_id or ctx.get("certificate_holder_id"),
-                "ca": datetime.utcnow(),
-            },
-        )
-        db.session.commit()
+        # Get category name from settings
+        cat_name = SettingsService.get('home_binder_category_name', 'HOME BINDER', 'certificates')
+        category = DocumentCategory.query.filter_by(name=cat_name).first()
+        if not category:
+            current_app.logger.warning("HOME BINDER category not found")
         
-        row = result.fetchone()
-        doc_id = row[0] if row else None
+        # Create document record
+        document = Document(
+            filename=filename,
+            stored_filename=filename,
+            file_path=os.path.relpath(out_path, os.path.join(current_app.root_path, "..")),
+            file_size=os.path.getsize(out_path),
+            mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            client_customer_code=client_code,
+            policy_id=term_id,
+            document_category_id=category.id if category else None,
+            notes=f"Certificate holder: {cert_holder_name or ctx.get('certificate_holder_name') or 'N/A'}",
+            uploaded_by="system"
+        )
+        db.session.add(document)
+        db.session.commit()
+        doc_id = document.id
+        current_app.logger.info(f"Home binder saved with ID: {doc_id}")
     except Exception as e:
         current_app.logger.error(f"Failed to save document metadata: {e}")
         db.session.rollback()
@@ -730,38 +762,49 @@ def export_liability_slip(term_id):
         else:
             filename = f"Liability_Slip_{term_id}_{suffix}.docx"
 
-        base_docs = os.path.join(current_app.root_path, "..", "docs")
+        # Save file using settings
+        storage_base = SettingsService.get('storage_base_path', 'docs', 'documents')
+        docs_folder = SettingsService.get('client_documents_folder', 'clientdocuments', 'documents')
+        base_docs = os.path.join(current_app.root_path, "..", storage_base)
         base_docs = os.path.normpath(base_docs)
-        docs_dir = os.path.join(base_docs, "clientcertificates", str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")))
+        
+        # Build path: storage_base/docs_folder/customer_code/policy_or_general/
+        client_code = str((client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or ""))
+        policy_folder = str(term_id) if term_id else 'general'
+        docs_dir = os.path.join(base_docs, docs_folder, client_code, policy_folder)
         os.makedirs(docs_dir, exist_ok=True)
         file_path = os.path.join(docs_dir, filename)
 
         with open(file_path, "wb") as f:
             f.write(out_buf.read())
 
-        # Save metadata
+        # Save metadata using Document model
+        from models import Document, DocumentCategory
         doc_id = None
         client_code = (client.customer_code if client else None) or (getattr(policy, "client_customer_code", None) or "")
         try:
-            result = db.session.execute(
-                text("""
-                    INSERT INTO client_document 
-                    (client_customer_code, policy_id, filename, original_filename, created_at)
-                    VALUES (:cc, :pid, :fn, :ofn, :ca)
-                    RETURNING id
-                """),
-                {
-                    "cc": client_code,
-                    "pid": term_id,
-                    "fn": filename,
-                    "ofn": filename,
-                    "ca": datetime.utcnow(),
-                },
-            )
-            db.session.commit()
+            # Get category name from settings
+            cat_name = SettingsService.get('liability_slip_category_name', 'LIABILITY SLIP', 'certificates')
+            category = DocumentCategory.query.filter_by(name=cat_name).first()
+            if not category:
+                current_app.logger.warning("LIABILITY SLIP category not found")
             
-            row = result.fetchone()
-            doc_id = row[0] if row else None
+            # Create document record
+            document = Document(
+                filename=filename,
+                stored_filename=filename,
+                file_path=os.path.relpath(file_path, os.path.join(current_app.root_path, "..")),
+                file_size=os.path.getsize(file_path),
+                mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                client_customer_code=client_code,
+                policy_id=term_id,
+                document_category_id=category.id if category else None,
+                uploaded_by="system"
+            )
+            db.session.add(document)
+            db.session.commit()
+            doc_id = document.id
+            current_app.logger.info(f"Liability slip saved with ID: {doc_id}")
         except Exception as e:
             current_app.logger.error(f"Failed to save document metadata: {e}")
             db.session.rollback()

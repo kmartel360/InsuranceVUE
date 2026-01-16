@@ -127,12 +127,13 @@ def update_current_user():
         return jsonify({"error": "Failed to update user", "details": str(e)}), 500
 
 
-@api_bp.route('/users', methods=['GET'])
-@response(users_schema)
-def get_users():
-    """Get all users"""
-    users = models.User.query.all()
-    return users
+# DEPRECATED: These endpoints have been replaced by user_management.py
+# @api_bp.route('/users', methods=['GET'])
+# @response(users_schema)
+# def get_users():
+#     """Get all users"""
+#     users = models.User.query.all()
+#     return users
 
 
 @api_bp.route('/users/<int:id>', methods=['GET'])
@@ -144,14 +145,15 @@ def get_user(id):
     return user
 
 
-@api_bp.route('/users', methods=['POST'])
-@body(user_schema)
-@response(user_schema, 201)
-def create_user(user):
-    """Create a new user"""
-    db.session.add(user)
-    db.session.commit()
-    return user
+# DEPRECATED: This endpoint has been replaced by user_management.py
+# @api_bp.route('/users', methods=['POST'])
+# @body(user_schema)
+# @response(user_schema, 201)
+# def create_user(user):
+#     """Create a new user"""
+#     db.session.add(user)
+#     db.session.commit()
+#     return user
 
 
 @api_bp.route('/users/<int:id>', methods=['PUT'])

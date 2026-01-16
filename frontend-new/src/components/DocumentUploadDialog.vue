@@ -23,12 +23,14 @@ const show = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
-const selectedFile = ref(null)
+const selectedFiles = ref([])
 const selectedCategory = ref(null)
 const selectedPolicy = ref(null)
 const notes = ref('')
 const dragging = ref(false)
 const uploading = ref(false)
+const uploadProgress = ref(0)
+const uploadTotal = ref(0)
 const error = ref('')
 
 // File validation
@@ -47,31 +49,43 @@ const isValidFile = (file) => {
 }
 
 const handleFileSelect = (event) => {
-  const file = event.target.files[0]
-  if (file) {
-    const validationError = isValidFile(file)
-    if (validationError) {
-      error.value = validationError
-      selectedFile.value = null
-    } else {
-      selectedFile.value = file
-      error.value = ''
-    }
+  const files = Array.from(event.target.files)
+  if (files.length > 0) {
+    const validFiles = []
+    const errors = []
+    
+    files.forEach(file => {
+      const validationError = isValidFile(file)
+      if (validationError) {
+        errors.push(`${file.name}: ${validationError}`)
+      } else {
+        validFiles.push(file)
+      }
+    })
+    
+    selectedFiles.value = validFiles
+    error.value = errors.length > 0 ? errors.join('\n') : ''
   }
 }
 
 const handleDrop = (event) => {
   dragging.value = false
-  const file = event.dataTransfer.files[0]
-  if (file) {
-    const validationError = isValidFile(file)
-    if (validationError) {
-      error.value = validationError
-      selectedFile.value = null
-    } else {
-      selectedFile.value = file
-      error.value = ''
-    }
+  const files = Array.from(event.dataTransfer.files)
+  if (files.length > 0) {
+    const validFiles = []
+    const errors = []
+    
+    files.forEach(file => {
+      const validationError = isValidFile(file)
+      if (validationError) {
+        errors.push(`${file.name}: ${validationError}`)
+      } else {
+        validFiles.push(file)
+      }
+    })
+    
+    selectedFiles.value = validFiles
+    error.value = errors.length > 0 ? errors.join('\n') : ''
   }
 }
 
@@ -85,8 +99,8 @@ const handleDragLeave = () => {
 }
 
 const handleUpload = async () => {
-  if (!selectedFile.value) {
-    error.value = 'Please select a file'
+  if (selectedFiles.value.length === 0) {
+    error.value = 'Please select at least one file'
     return
   }
   if (!selectedCategory.value) {
@@ -95,35 +109,47 @@ const handleUpload = async () => {
   }
 
   uploading.value = true
+  uploadProgress.value = 0
+  uploadTotal.value = selectedFiles.value.length
   error.value = ''
 
   try {
-    const formData = new FormData()
-    formData.append('file', selectedFile.value)
-    formData.append('category_id', selectedCategory.value)
-    if (selectedPolicy.value) {
-      formData.append('policy_id', selectedPolicy.value)
-    }
-    if (notes.value) {
-      formData.append('notes', notes.value)
-    }
+    // Upload files sequentially
+    for (let i = 0; i < selectedFiles.value.length; i++) {
+      const file = selectedFiles.value[i]
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('document_category_id', selectedCategory.value)
+      if (selectedPolicy.value) {
+        formData.append('policy_id', selectedPolicy.value)
+      }
+      if (notes.value) {
+        formData.append('notes', notes.value)
+      }
 
-    emit('upload', formData)
+      await emit('upload', formData)
+      uploadProgress.value = i + 1
+    }
+    
     closeDialog()
   } catch (err) {
     error.value = err.response?.data?.error || 'Upload failed'
   } finally {
     uploading.value = false
+    uploadProgress.value = 0
+    uploadTotal.value = 0
   }
 }
 
 const closeDialog = () => {
-  selectedFile.value = null
+  selectedFiles.value = []
   selectedCategory.value = null
   selectedPolicy.value = null
   notes.value = ''
   error.value = ''
   uploading.value = false
+  uploadProgress.value = 0
+  uploadTotal.value = 0
   show.value = false
 }
 
@@ -178,17 +204,62 @@ const categoryOptions = computed(() => {
                 :color="dragging ? 'primary' : 'grey'"
               />
               <div class="text-h6 mb-1">
-                {{ selectedFile ? selectedFile.name : 'Drop file here or click to browse' }}
+                {{ selectedFiles.length > 0 ? `${selectedFiles.length} file${selectedFiles.length > 1 ? 's' : ''} selected` : 'Drop files here or click to browse' }}
               </div>
               <div class="text-caption text-disabled">
-                Max 10MB - PDF, Images, Office docs, Text
+                Max 10MB per file - PDF, Images, Office docs, Text
               </div>
               <input
                 ref="fileInput"
                 type="file"
+                multiple
                 hidden
                 @change="handleFileSelect"
               />
+            </div>
+          </VCol>
+
+          <!-- Selected Files List -->
+          <VCol v-if="selectedFiles.length > 0" cols="12">
+            <VCard variant="outlined">
+              <VCardText>
+                <div class="text-caption text-disabled mb-2">Selected Files:</div>
+                <VList density="compact">
+                  <VListItem
+                    v-for="(file, index) in selectedFiles"
+                    :key="index"
+                    :title="file.name"
+                    :subtitle="`${(file.size / 1024).toFixed(1)} KB`"
+                  >
+                    <template #prepend>
+                      <VIcon icon="ri-file-line" size="20" />
+                    </template>
+                    <template #append>
+                      <VBtn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        @click="selectedFiles.splice(index, 1)"
+                      >
+                        <VIcon icon="ri-close-line" size="16" />
+                      </VBtn>
+                    </template>
+                  </VListItem>
+                </VList>
+              </VCardText>
+            </VCard>
+          </VCol>
+
+          <!-- Upload Progress -->
+          <VCol v-if="uploading" cols="12">
+            <VProgressLinear
+              :model-value="(uploadProgress / uploadTotal) * 100"
+              color="primary"
+              height="8"
+              rounded
+            />
+            <div class="text-center text-caption mt-2">
+              Uploading {{ uploadProgress }} of {{ uploadTotal }} files...
             </div>
           </VCol>
 
@@ -254,9 +325,9 @@ const categoryOptions = computed(() => {
           color="primary"
           @click="handleUpload"
           :loading="uploading"
-          :disabled="!selectedFile || !selectedCategory"
+          :disabled="selectedFiles.length === 0 || !selectedCategory"
         >
-          Upload
+          Upload {{ selectedFiles.length > 1 ? `${selectedFiles.length} Files` : '' }}
         </VBtn>
       </VCardActions>
     </VCard>

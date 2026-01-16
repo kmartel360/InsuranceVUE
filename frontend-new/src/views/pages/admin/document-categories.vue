@@ -13,6 +13,8 @@ const categoryToDelete = ref(null)
 const categoryForm = ref({
   name: '',
   description: '',
+  category_type: 'client_document',
+  requires_policy: false,
   sort_order: 0,
   is_active: true,
 })
@@ -34,6 +36,7 @@ const showInactive = ref(false)
 const headers = [
   { title: 'Sort Order', key: 'sort_order', sortable: true, width: '120px' },
   { title: 'Name', key: 'name', sortable: true },
+  { title: 'Type', key: 'category_type', sortable: true, width: '150px' },
   { title: 'Description', key: 'description', sortable: false },
   { title: 'Document Count', key: 'document_count', sortable: true, width: '150px' },
   { title: 'Status', key: 'is_active', sortable: true, width: '120px' },
@@ -65,6 +68,8 @@ const openCreateDialog = () => {
   categoryForm.value = {
     name: '',
     description: '',
+    category_type: 'client_document',
+    requires_policy: false,
     sort_order: getNextSortOrder(),
     is_active: true,
   }
@@ -76,6 +81,8 @@ const openEditDialog = (category) => {
   categoryForm.value = {
     name: category.name,
     description: category.description || '',
+    category_type: category.category_type || 'client_document',
+    requires_policy: category.requires_policy || false,
     sort_order: category.sort_order,
     is_active: category.is_active,
   }
@@ -222,6 +229,15 @@ onMounted(async () => {
             <div class="font-weight-medium">{{ item.name }}</div>
           </template>
 
+          <template #item.category_type="{ item }">
+            <VChip
+              size="small"
+              :color="item.category_type === 'client_document' ? 'primary' : item.category_type === 'tax_document' ? 'warning' : 'default'"
+            >
+              {{ item.category_type === 'client_document' ? 'Client' : item.category_type === 'tax_document' ? 'Tax' : 'General' }}
+            </VChip>
+          </template>
+
           <template #item.description="{ item }">
             <span class="text-medium-emphasis">{{ item.description || '—' }}</span>
           </template>
@@ -334,6 +350,31 @@ onMounted(async () => {
                   label="Description"
                   placeholder="Brief description of this category..."
                   rows="3"
+                />
+              </VCol>
+
+              <VCol cols="12" md="6">
+                <VSelect
+                  v-model="categoryForm.category_type"
+                  label="Category Type *"
+                  :items="[
+                    { title: 'Client Documents', value: 'client_document' },
+                    { title: 'Tax Documents', value: 'tax_document' },
+                    { title: 'General', value: 'general' }
+                  ]"
+                  :rules="[rules.required]"
+                  hint="Determines where this category appears"
+                  persistent-hint
+                  required
+                />
+              </VCol>
+
+              <VCol cols="12" md="6">
+                <VCheckbox
+                  v-model="categoryForm.requires_policy"
+                  label="Requires Policy"
+                  hint="Policy selection mandatory when uploading"
+                  persistent-hint
                 />
               </VCol>
 

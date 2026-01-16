@@ -40,6 +40,7 @@ def create_app(config_object=Config):
     from .views import main_bp
     from .auth import auth_bp, load_user_from_token
     from .api import api_bp
+    from .api.user_management import bp as user_management_bp
     from .documents import documents_bp
     from .api.renewals import renewals_bp
     from .api.referral import referral_bp
@@ -47,6 +48,7 @@ def create_app(config_object=Config):
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(user_management_bp)
     app.register_blueprint(documents_bp)
     app.register_blueprint(renewals_bp)
     app.register_blueprint(referral_bp)
