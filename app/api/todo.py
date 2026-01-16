@@ -103,6 +103,7 @@ def update_todo(id):
     """Update a todo item"""
     import logging
     from flask import request
+    from datetime import datetime, date
     logger = logging.getLogger(__name__)
     
     try:
@@ -119,6 +120,23 @@ def update_todo(id):
         for field in updatable_fields:
             if field in data:
                 value = data[field]
+                
+                # Convert ISO date strings to Python date objects for date fields
+                if field in ['follow_up_date', 'completed_at'] and value:
+                    if isinstance(value, str):
+                        # Parse ISO format date strings (YYYY-MM-DD or ISO 8601 with time)
+                        try:
+                            if 'T' in value:
+                                # ISO 8601 format with time (e.g., '2026-01-16T10:38:56.234Z')
+                                parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                                value = parsed.date()
+                            else:
+                                # Simple date format (e.g., '2026-01-23')
+                                value = datetime.strptime(value, '%Y-%m-%d').date()
+                        except ValueError as ve:
+                            logger.warning(f"Could not parse date {value} for field {field}: {ve}")
+                            value = None
+                
                 logger.debug(f"Setting {field} = {value}")
                 setattr(existing, field, value)
         

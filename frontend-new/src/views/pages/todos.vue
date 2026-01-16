@@ -14,15 +14,16 @@ const sortBy = ref([{ key: 'follow_up_date', order: 'asc' }])
 
 const filters = ref({
   task: '',
-  completed: null,
+  completed: false, // Default to hiding completed todos
   priority: null,
   customer_code: '',
 })
 
 const headers = [
-  { title: 'Done', key: 'completed', sortable: true, width: '80px' },
-  { title: 'Task', key: 'note', sortable: false },
+  { title: 'Status', key: 'completed', sortable: true, width: '80px' },
   { title: 'Priority', key: 'priority', sortable: true, width: '120px' },
+  { title: 'Category', key: 'category', sortable: true, width: '120px' },
+  { title: 'Note', key: 'note', sortable: false },
   { title: 'Client', key: 'client_customer_code', sortable: true, width: '150px' },
   { title: 'Follow-up Date', key: 'follow_up_date', sortable: true, width: '150px' },
   { title: 'Actions', key: 'actions', sortable: false, width: '150px' },
@@ -33,7 +34,6 @@ const showTodoDialog = ref(false)
 const editingTodo = ref(null)
 const todoForm = ref({
   note: '',
-  description: '',
   priority: 'normal',
   category: 'follow_up',
   follow_up_date: null,
@@ -148,10 +148,16 @@ const applyFilters = () => {
 
 const toggleCompleted = async todo => {
   try {
-    await todoApi.update(todo.id, { ...todo, completed: !todo.completed })
-    loadTodos()
+    const newCompleted = !todo.completed
+    await todoApi.update(todo.id, {
+      ...todo,
+      completed: newCompleted,
+      completed_at: newCompleted ? new Date().toISOString().split('T')[0] : null,
+    })
+    await loadTodos()
   } catch (error) {
     console.error('Error updating todo:', error)
+    alert('Error updating todo. Please try again.')
   }
 }
 
@@ -164,7 +170,6 @@ const openTodoDialog = (todo = null) => {
     editingTodo.value = todo
     todoForm.value = {
       note: todo.note || '',
-      description: todo.description || '',
       priority: todo.priority || 'normal',
       category: todo.category || 'follow_up',
       follow_up_date: todo.follow_up_date || null,
@@ -175,7 +180,6 @@ const openTodoDialog = (todo = null) => {
     editingTodo.value = null
     todoForm.value = {
       note: '',
-      description: '',
       priority: 'normal',
       category: 'follow_up',
       follow_up_date: null,
@@ -298,25 +302,9 @@ onMounted(() => {
             :model-value="item.completed"
             color="success"
             hide-details
-            @update:model-value="toggleCompleted(item)"
+            @click.stop="toggleCompleted(item)"
           />
-        </template>
-
-        <template #item.note="{ item }">
-          <div>
-            <div class="font-weight-medium">{{ item.note }}</div>
-            <div v-if="item.description" class="text-caption text-medium-emphasis">
-              {{ item.description }}
-            </div>
-            <VChip
-              v-if="item.category"
-              size="x-small"
-              variant="tonal"
-              class="mt-1"
-            >
-              {{ item.category }}
-            </VChip>
-          </div>
+          />
         </template>
 
         <template #item.priority="{ item }">
@@ -326,6 +314,19 @@ onMounted(() => {
           >
             {{ item.priority }}
           </VChip>
+        </template>
+
+        <template #item.category="{ item }">
+          <VChip
+            size="small"
+            variant="tonal"
+          >
+            {{ item.category || 'general' }}
+          </VChip>
+        </template>
+
+        <template #item.note="{ item }">
+          <div class="font-weight-medium">{{ item.note }}</div>
         </template>
 
         <template #item.follow_up_date="{ item }">
@@ -398,14 +399,6 @@ onMounted(() => {
                 placeholder="e.g., Follow up with client about renewal"
                 required
                 autofocus
-              />
-            </VCol>
-            <VCol cols="12">
-              <VTextarea
-                v-model="todoForm.description"
-                label="Description"
-                placeholder="Additional details..."
-                rows="3"
               />
             </VCol>
             <VCol cols="12" md="6">

@@ -343,7 +343,8 @@ class TodoItem(db.Model):
     __tablename__ = "todo_items"
     id = db.Column(db.Integer, primary_key=True)
     note = db.Column(db.Text, nullable=False)  # Title/summary
-    description = db.Column(db.Text, nullable=True)  # Longer details
+    # description field kept for backward compatibility but not used in UI
+    description = db.Column(db.Text, nullable=True)
     follow_up_date = db.Column(db.Date)
     completed = db.Column(db.Boolean, default=False, index=True)
     completed_at = db.Column(db.Date)
@@ -1197,6 +1198,162 @@ def seed_contacts():
         db.session.add_all(to_add)
         db.session.commit()
 
+
+# =============================================================================
+# DOCUMENT MANAGEMENT SYSTEM
+# =============================================================================
+
+class DocumentCategory(db.Model):
+    """Categories for organizing documents (tags, not folders)."""
+    __tablename__ = "document_categories"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False, unique=True)
+    description = db.Column(db.Text)
+    sort_order = db.Column(db.Integer, default=0)
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+    
+    # Relationships
+    documents = db.relationship('Document', back_populates='category', lazy='dynamic')
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'name': self.name,
+            'description': self.description,
+            'sort_order': self.sort_order,
+            'is_active': self.is_active,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+    
+    def __repr__(self):
+        return f"<DocumentCategory {self.name}>"
+
+
+class Document(db.Model):
+    """Unified document storage for client documents and business/tax receipts."""
+    __tablename__ = "documents"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    
+    # Client documents (insurance-related)
+    client_customer_code = db.Column(
+        db.String(6), 
+        db.ForeignKey("client.customer_code", ondelete="CASCADE"),
+        nullable=True,
+        index=True
+    )
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    
+    # Business/tax documents (agent's own receipts)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True
+    )
+    tax_category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("tax_category.id"),
+        nullable=True,
+        index=True
+    )
+    expense_date = db.Column(db.Date, nullable=True, index=True)
+    expense_amount = db.Column(db.Numeric(10, 2), nullable=True)
+    
+    # Common fields
+    document_category_id = db.Column(
+        db.Integer,
+        db.ForeignKey("document_categories.id"),
+        nullable=False
+    )
+    document_type = db.Column(db.String(50), nullable=False, default='client', index=True)
+    filename = db.Column(db.String(255), nullable=False)
+    stored_filename = db.Column(db.String(255), nullable=False)
+    file_path = db.Column(db.Text, nullable=False)
+    file_size = db.Column(db.Integer)
+    mime_type = db.Column(db.String(100))
+    uploaded_by = db.Column(db.String(128))
+    uploaded_at = db.Column(db.Date, default=date.today, nullable=False, index=True)
+    notes = db.Column(db.Text)
+    metadata_json = db.Column(db.Text)  # JSON string for certificate holder, etc.
+    
+    # Relationships
+    category = db.relationship('DocumentCategory', back_populates='documents')
+    client = db.relationship('Client', foreign_keys=[client_customer_code])
+    policy = db.relationship('Policy', foreign_keys=[policy_id])
+    user = db.relationship('User', foreign_keys=[user_id])
+    tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
+    
+    def to_dict(self, include_metadata=False):
+        """Convert document to dictionary.
+        
+        Args:
+            include_metadata: If True, parse and include metadata_json
+        """
+        result = {
+            'id': self.id,
+            'document_type': self.document_type,
+            'filename': self.filename,
+            'stored_filename': self.stored_filename,
+            'file_path': self.file_path,
+            'file_size': self.file_size,
+            'mime_type': self.mime_type,
+            'uploaded_by': self.uploaded_by,
+            'uploaded_at': self.uploaded_at.isoformat() if self.uploaded_at else None,
+            'notes': self.notes,
+        }
+        
+        # Add client document fields
+        if self.document_type == 'client':
+            result['client_customer_code'] = self.client_customer_code
+            result['policy_id'] = self.policy_id
+        
+        # Add business/tax document fields
+        elif self.document_type == 'business':
+            result['user_id'] = self.user_id
+            result['tax_category_id'] = self.tax_category_id
+            result['expense_date'] = self.expense_date.isoformat() if self.expense_date else None
+            result['expense_amount'] = float(self.expense_amount) if self.expense_amount else None
+            
+            # Include tax category details
+            if self.tax_category:
+                result['tax_category'] = {
+                    'id': self.tax_category.id,
+                    'value': self.tax_category.value,
+                    'label': self.tax_category.label,
+                    'category_group': self.tax_category.category_group,
+                }
+        
+        # Add category details
+        if self.category:
+            result['category'] = self.category.to_dict()
+        
+        # Add metadata if requested
+        if include_metadata and self.metadata_json:
+            import json
+            try:
+                result['metadata'] = json.loads(self.metadata_json)
+            except (json.JSONDecodeError, TypeError):
+                result['metadata'] = None
+        
+        return result
+    
+    def __repr__(self):
+        return f"<Document {self.id}: {self.filename} ({self.document_type})>"
+
+
+# =============================================================================
+# SEED DATA
+# =============================================================================
 
 POLICY_TYPE_SEED = [
     {"name": "12.5% Commercial", "commission_rate": Decimal("0.125")},

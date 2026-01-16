@@ -139,8 +139,9 @@ const policyHeaders = [
 
 const todoHeaders = [
   { title: 'Status', key: 'completed', width: '80px' },
-  { title: 'Task', key: 'note' },
   { title: 'Priority', key: 'priority', width: '120px' },
+  { title: 'Category', key: 'category', width: '120px' },
+  { title: 'Task', key: 'note' },
   { title: 'Follow Up', key: 'follow_up_date', width: '150px' },
   { title: 'Actions', key: 'actions', sortable: false, width: '100px' },
 ]
@@ -150,7 +151,6 @@ const showTodoDialog = ref(false)
 const editingTodo = ref(null)
 const todoForm = ref({
   note: '',
-  description: '',
   priority: 'normal',
   category: 'follow_up',
   follow_up_date: null,
@@ -400,7 +400,8 @@ const loadTodos = async () => {
   loadingTodos.value = true
   try {
     const response = await clientApi.getTodos(route.params.customerCode)
-    todos.value = response.data
+    // Filter out completed todos by default
+    todos.value = response.data.filter(todo => !todo.completed)
   } catch (error) {
     console.error('Error loading todos:', error)
   } finally {
@@ -413,7 +414,6 @@ const openTodoDialog = (todo = null) => {
     editingTodo.value = todo
     todoForm.value = {
       note: todo.note || '',
-      description: todo.description || '',
       priority: todo.priority || 'normal',
       category: todo.category || 'follow_up',
       follow_up_date: todo.follow_up_date || null,
@@ -423,7 +423,6 @@ const openTodoDialog = (todo = null) => {
     editingTodo.value = null
     todoForm.value = {
       note: '',
-      description: '',
       priority: 'normal',
       category: 'follow_up',
       follow_up_date: null,
@@ -456,14 +455,16 @@ const saveTodo = async () => {
 
 const toggleTodoComplete = async (todo) => {
   try {
+    const newCompleted = !todo.completed
     await todoApi.update(todo.id, {
       ...todo,
-      completed: !todo.completed,
-      completed_at: !todo.completed ? new Date().toISOString() : null,
+      completed: newCompleted,
+      completed_at: newCompleted ? new Date().toISOString().split('T')[0] : null,
     })
     await loadTodos()
   } catch (error) {
     console.error('Error updating todo:', error)
+    alert('Error updating todo. Please try again.')
   }
 }
 
@@ -1614,14 +1615,6 @@ onMounted(() => {
                 placeholder="e.g., Follow up with client about renewal"
                 required
                 autofocus
-              />
-            </VCol>
-            <VCol cols="12">
-              <VTextarea
-                v-model="todoForm.description"
-                label="Description"
-                placeholder="Additional details..."
-                rows="3"
               />
             </VCol>
             <VCol cols="12" md="6">
