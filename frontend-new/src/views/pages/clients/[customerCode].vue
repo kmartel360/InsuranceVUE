@@ -5,6 +5,7 @@ import { clientApi, policyApi, todoApi } from '@/services/api'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
 import EditEventDialog from '@/components/EditEventDialog.vue'
+import DocumentsTab from '@/components/DocumentsTab.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -769,6 +770,9 @@ onMounted(() => {
           <VTab value="todos">
             Todos
           </VTab>
+          <VTab value="documents">
+            Documents
+          </VTab>
         </VTabs>
 
         <VWindow v-model="tab">
@@ -1315,6 +1319,13 @@ onMounted(() => {
                 </VDataTable>
               </VCardText>
             </VCard>
+          </VWindowItem>
+
+          <VWindowItem value="documents">
+            <DocumentsTab
+              :customer-code="route.params.customerCode"
+              :policies="policies"
+            />
           </VWindowItem>
         </VWindow>
       </VCardText>

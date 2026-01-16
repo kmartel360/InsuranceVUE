@@ -1225,6 +1225,7 @@ class DocumentCategory(db.Model):
             'description': self.description,
             'sort_order': self.sort_order,
             'is_active': self.is_active,
+            'document_count': self.documents.count(),
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }

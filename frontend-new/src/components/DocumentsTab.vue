@@ -1,0 +1,405 @@
+<script setup>
+import { ref, onMounted, computed } from 'vue'
+import documentApi from '@/services/documentApi'
+import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
+
+const props = defineProps({
+  customerCode: {
+    type: String,
+    required: true,
+  },
+  policies: {
+    type: Array,
+    default: () => [],
+  },
+})
+
+const documents = ref([])
+const categories = ref([])
+const loading = ref(false)
+const showUploadDialog = ref(false)
+const showDeleteDialog = ref(false)
+const documentToDelete = ref(null)
+
+// Filters
+const selectedCategoryFilter = ref(null)
+const selectedPolicyFilter = ref(null)
+
+// Snackbar
+const snackbar = ref(false)
+const snackbarMessage = ref('')
+const snackbarColor = ref('success')
+
+const headers = [
+  { title: 'File Name', key: 'filename', sortable: true },
+  { title: 'Category', key: 'category_name', sortable: true },
+  { title: 'Policy', key: 'policy_number', sortable: true },
+  { title: 'Uploaded', key: 'created_at', sortable: true },
+  { title: 'Size', key: 'file_size', sortable: true },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'end' },
+]
+
+const loadCategories = async () => {
+  try {
+    const data = await documentApi.getCategories()
+    categories.value = data.data || []
+  } catch (error) {
+    console.error('Failed to load categories:', error)
+    showError('Failed to load categories')
+  }
+}
+
+const loadDocuments = async () => {
+  loading.value = true
+  try {
+    const params = {}
+    if (selectedCategoryFilter.value) {
+      params.category_id = selectedCategoryFilter.value
+    }
+    if (selectedPolicyFilter.value) {
+      params.policy_id = selectedPolicyFilter.value
+    }
+
+    const data = await documentApi.getClientDocuments(props.customerCode, params)
+    documents.value = data.data || []
+  } catch (error) {
+    console.error('Failed to load documents:', error)
+    showError('Failed to load documents')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleUpload = async (formData) => {
+  try {
+    await documentApi.uploadDocument(props.customerCode, formData)
+    showSuccess('Document uploaded successfully')
+    await loadDocuments()
+  } catch (error) {
+    console.error('Upload failed:', error)
+    showError(error.response?.data?.error || 'Upload failed')
+  }
+}
+
+const handleDownload = async (document) => {
+  try {
+    const blob = await documentApi.downloadDocument(document.id)
+    
+    // Create download link
+    const url = window.URL.createObjectURL(blob)
+    const link = window.document.createElement('a')
+    link.href = url
+    link.download = document.filename
+    window.document.body.appendChild(link)
+    link.click()
+    window.document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+    
+    showSuccess('Document downloaded')
+  } catch (error) {
+    console.error('Download failed:', error)
+    showError('Failed to download document')
+  }
+}
+
+const confirmDelete = (document) => {
+  documentToDelete.value = document
+  showDeleteDialog.value = true
+}
+
+const handleDelete = async () => {
+  if (!documentToDelete.value) return
+
+  try {
+    await documentApi.deleteDocument(documentToDelete.value.id)
+    showSuccess('Document deleted successfully')
+    await loadDocuments()
+  } catch (error) {
+    console.error('Delete failed:', error)
+    showError('Failed to delete document')
+  } finally {
+    showDeleteDialog.value = false
+    documentToDelete.value = null
+  }
+}
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '—'
+  const kb = bytes / 1024
+  if (kb < 1024) {
+    return `${kb.toFixed(1)} KB`
+  }
+  return `${(kb / 1024).toFixed(2)} MB`
+}
+
+const formatDate = (dateString) => {
+  if (!dateString) return '—'
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+const showSuccess = (message) => {
+  snackbarMessage.value = message
+  snackbarColor.value = 'success'
+  snackbar.value = true
+}
+
+const showError = (message) => {
+  snackbarMessage.value = message
+  snackbarColor.value = 'error'
+  snackbar.value = true
+}
+
+const categoryFilterOptions = computed(() => {
+  return [
+    { title: 'All Categories', value: null },
+    ...categories.value
+      .filter(c => c.is_active)
+      .map(c => ({ title: c.name, value: c.id })),
+  ]
+})
+
+const policyFilterOptions = computed(() => {
+  return [
+    { title: 'All Policies', value: null },
+    { title: 'General (No Policy)', value: 'general' },
+    ...props.policies.map(p => ({
+      title: `${p.policy_number} - ${p.line_of_business}`,
+      value: p.id,
+    })),
+  ]
+})
+
+const filteredDocuments = computed(() => {
+  return documents.value
+})
+
+onMounted(async () => {
+  await loadCategories()
+  await loadDocuments()
+})
+</script>
+
+<template>
+  <div>
+    <!-- Filters and Actions -->
+    <VRow class="mb-4">
+      <VCol cols="12" md="3">
+        <VSelect
+          v-model="selectedCategoryFilter"
+          label="Filter by Category"
+          :items="categoryFilterOptions"
+          item-title="title"
+          item-value="value"
+          density="compact"
+          @update:model-value="loadDocuments"
+        />
+      </VCol>
+      <VCol cols="12" md="3">
+        <VSelect
+          v-model="selectedPolicyFilter"
+          label="Filter by Policy"
+          :items="policyFilterOptions"
+          item-title="title"
+          item-value="value"
+          density="compact"
+          @update:model-value="loadDocuments"
+        />
+      </VCol>
+      <VCol cols="12" md="6" class="d-flex justify-end align-center">
+        <VBtn
+          color="primary"
+          prepend-icon="ri-upload-cloud-line"
+          @click="showUploadDialog = true"
+        >
+          Upload Document
+        </VBtn>
+      </VCol>
+    </VRow>
+
+    <!-- Documents Table -->
+    <VCard flat>
+      <VCardText>
+        <VDataTable
+          :headers="headers"
+          :items="filteredDocuments"
+          :loading="loading"
+          density="comfortable"
+          :items-per-page="10"
+        >
+          <template #item.filename="{ item }">
+            <div class="d-flex align-center">
+              <VIcon
+                :icon="getFileIcon(item.filename)"
+                size="20"
+                class="me-2"
+              />
+              <span>{{ item.filename }}</span>
+            </div>
+          </template>
+
+          <template #item.category_name="{ item }">
+            <VChip
+              v-if="item.category_name"
+              size="small"
+              variant="tonal"
+              color="primary"
+            >
+              {{ item.category_name }}
+            </VChip>
+            <span v-else class="text-disabled">—</span>
+          </template>
+
+          <template #item.policy_number="{ item }">
+            <span v-if="item.policy_number">{{ item.policy_number }}</span>
+            <VChip v-else size="small" variant="tonal">General</VChip>
+          </template>
+
+          <template #item.created_at="{ item }">
+            {{ formatDate(item.created_at) }}
+          </template>
+
+          <template #item.file_size="{ item }">
+            {{ formatFileSize(item.file_size) }}
+          </template>
+
+          <template #item.actions="{ item }">
+            <div class="d-flex gap-1">
+              <VTooltip location="top">
+                <template #activator="{ props }">
+                  <VBtn
+                    v-bind="props"
+                    icon
+                    size="small"
+                    variant="text"
+                    color="primary"
+                    @click="handleDownload(item)"
+                  >
+                    <VIcon icon="ri-download-line" size="20" />
+                  </VBtn>
+                </template>
+                <span>Download</span>
+              </VTooltip>
+
+              <VTooltip location="top">
+                <template #activator="{ props }">
+                  <VBtn
+                    v-bind="props"
+                    icon
+                    size="small"
+                    variant="text"
+                    color="error"
+                    @click="confirmDelete(item)"
+                  >
+                    <VIcon icon="ri-delete-bin-line" size="20" />
+                  </VBtn>
+                </template>
+                <span>Delete</span>
+              </VTooltip>
+            </div>
+          </template>
+
+          <template #no-data>
+            <div class="text-center py-8">
+              <VIcon
+                icon="ri-file-list-3-line"
+                size="48"
+                color="grey"
+                class="mb-2"
+              />
+              <div class="text-h6 mb-1">No documents yet</div>
+              <div class="text-caption text-disabled mb-4">
+                Upload your first document to get started
+              </div>
+              <VBtn
+                color="primary"
+                variant="tonal"
+                prepend-icon="ri-upload-cloud-line"
+                @click="showUploadDialog = true"
+              >
+                Upload Document
+              </VBtn>
+            </div>
+          </template>
+        </VDataTable>
+      </VCardText>
+    </VCard>
+
+    <!-- Upload Dialog -->
+    <DocumentUploadDialog
+      v-model="showUploadDialog"
+      :categories="categories"
+      :policies="policies"
+      @upload="handleUpload"
+    />
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog
+      v-model="showDeleteDialog"
+      max-width="400"
+    >
+      <VCard>
+        <VCardTitle class="d-flex align-center">
+          <VIcon icon="ri-alert-line" color="error" class="me-2" />
+          Confirm Delete
+        </VCardTitle>
+        <VCardText>
+          Are you sure you want to delete <strong>{{ documentToDelete?.filename }}</strong>?
+          This action cannot be undone.
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showDeleteDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            @click="handleDelete"
+          >
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarMessage }}
+    </VSnackbar>
+  </div>
+</template>
+
+<script>
+// File icon helper
+const getFileIcon = (filename) => {
+  const ext = filename.split('.').pop().toLowerCase()
+  const iconMap = {
+    pdf: 'ri-file-pdf-line',
+    doc: 'ri-file-word-line',
+    docx: 'ri-file-word-line',
+    xls: 'ri-file-excel-line',
+    xlsx: 'ri-file-excel-line',
+    jpg: 'ri-image-line',
+    jpeg: 'ri-image-line',
+    png: 'ri-image-line',
+    gif: 'ri-image-line',
+    bmp: 'ri-image-line',
+    webp: 'ri-image-line',
+    txt: 'ri-file-text-line',
+    csv: 'ri-file-excel-line',
+  }
+  return iconMap[ext] || 'ri-file-line'
+}
+
+export { getFileIcon }
+</script>

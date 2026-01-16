@@ -38,6 +38,179 @@ def get_document_categories():
         return jsonify({'error': str(e)}), 500
 
 
+@api_bp.route('/document-categories', methods=['POST'])
+def create_document_category():
+    """
+    Create a new document category.
+    
+    JSON Body:
+    - name: Category name (required, unique)
+    - description: Category description (optional)
+    - sort_order: Display order (optional, auto-assigned if not provided)
+    - is_active: Active status (default: true)
+    
+    Returns:
+        Created category
+    """
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        if not data.get('name'):
+            return jsonify({'error': 'Category name is required'}), 400
+        
+        # Check for duplicate name
+        existing = DocumentCategory.query.filter_by(name=data['name']).first()
+        if existing:
+            return jsonify({'error': f'Category "{data["name"]}" already exists'}), 409
+        
+        # Auto-assign sort_order if not provided
+        if 'sort_order' not in data:
+            max_order = db.session.query(db.func.max(DocumentCategory.sort_order)).scalar() or 0
+            data['sort_order'] = max_order + 1
+        
+        # Create category
+        category = DocumentCategory(
+            name=data['name'],
+            description=data.get('description', ''),
+            sort_order=data.get('sort_order', 0),
+            is_active=data.get('is_active', True)
+        )
+        
+        db.session.add(category)
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Category created successfully',
+            'category': category.to_dict()
+        }), 201
+    
+    except Exception as e:
+        print(f"Error creating category: {e}")
+        traceback.print_exc()
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/document-categories/<int:category_id>', methods=['PUT'])
+def update_document_category(category_id):
+    """
+    Update a document category.
+    
+    JSON Body:
+    - name: New category name (optional)
+    - description: New description (optional)
+    - sort_order: New sort order (optional)
+    - is_active: New active status (optional)
+    
+    Returns:
+        Updated category
+    """
+    try:
+        category = DocumentCategory.query.get(category_id)
+        if not category:
+            return jsonify({'error': 'Category not found'}), 404
+        
+        data = request.get_json()
+        
+        # Check for duplicate name if changing name
+        if 'name' in data and data['name'] != category.name:
+            existing = DocumentCategory.query.filter_by(name=data['name']).first()
+            if existing:
+                return jsonify({'error': f'Category "{data["name"]}" already exists'}), 409
+        
+        # Update fields
+        if 'name' in data:
+            category.name = data['name']
+        if 'description' in data:
+            category.description = data['description']
+        if 'sort_order' in data:
+            category.sort_order = data['sort_order']
+        if 'is_active' in data:
+            category.is_active = data['is_active']
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Category updated successfully',
+            'category': category.to_dict()
+        }), 200
+    
+    except Exception as e:
+        print(f"Error updating category: {e}")
+        traceback.print_exc()
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/document-categories/<int:category_id>', methods=['DELETE'])
+def delete_document_category(category_id):
+    """
+    Delete a document category (soft delete - sets is_active to false).
+    Cannot delete if documents are using this category.
+    
+    Returns:
+        Success message
+    """
+    try:
+        category = DocumentCategory.query.get(category_id)
+        if not category:
+            return jsonify({'error': 'Category not found'}), 404
+        
+        # Check if any documents are using this category
+        document_count = Document.query.filter_by(document_category_id=category_id).count()
+        if document_count > 0:
+            return jsonify({
+                'error': f'Cannot delete category "{category.name}" - {document_count} document(s) are using it. Deactivate instead.',
+                'document_count': document_count
+            }), 409
+        
+        # Hard delete if no documents using it
+        db.session.delete(category)
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Category "{category.name}" deleted successfully'
+        }), 200
+    
+    except Exception as e:
+        print(f"Error deleting category: {e}")
+        traceback.print_exc()
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/document-categories/<int:category_id>/toggle-active', methods=['POST'])
+def toggle_category_active(category_id):
+    """
+    Toggle a category's active status (deactivate/reactivate).
+    
+    Returns:
+        Updated category
+    """
+    try:
+        category = DocumentCategory.query.get(category_id)
+        if not category:
+            return jsonify({'error': 'Category not found'}), 404
+        
+        # Toggle active status
+        category.is_active = not category.is_active
+        db.session.commit()
+        
+        status = 'activated' if category.is_active else 'deactivated'
+        
+        return jsonify({
+            'message': f'Category "{category.name}" {status} successfully',
+            'category': category.to_dict()
+        }), 200
+    
+    except Exception as e:
+        print(f"Error toggling category: {e}")
+        traceback.print_exc()
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
 # =============================================================================
 # CLIENT DOCUMENTS
 # =============================================================================

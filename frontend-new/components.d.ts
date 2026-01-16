@@ -10,6 +10,8 @@ declare module 'vue' {
     CardStatisticsHorizontal: typeof import('./src/@core/components/cards/CardStatisticsHorizontal.vue')['default']
     CardStatisticsVertical: typeof import('./src/@core/components/cards/CardStatisticsVertical.vue')['default']
     CardStatisticsWithImages: typeof import('./src/@core/components/cards/CardStatisticsWithImages.vue')['default']
+    DocumentsTab: typeof import('./src/components/DocumentsTab.vue')['default']
+    DocumentUploadDialog: typeof import('./src/components/DocumentUploadDialog.vue')['default']
     EditEventDialog: typeof import('./src/components/EditEventDialog.vue')['default']
     ErrorHeader: typeof import('./src/components/ErrorHeader.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']

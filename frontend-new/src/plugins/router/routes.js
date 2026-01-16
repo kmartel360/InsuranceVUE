@@ -80,6 +80,10 @@ export const routes = [
         path: 'account-settings',
         component: () => import('@/views/pages/account-settings/account-settings.vue'),
       },
+      {
+        path: 'admin/document-categories',
+        component: () => import('@/views/pages/admin/document-categories.vue'),
+      },
     ],
   },
   {
