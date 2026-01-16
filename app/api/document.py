@@ -555,146 +555,132 @@ def reassign_document_to_policy(document_id):
 # BUSINESS/TAX DOCUMENTS
 # =============================================================================
 
-@api_bp.route('/business/documents', methods=['POST'])
-def upload_business_document():
+@api_bp.route('/business/documents', methods=['GET', 'POST', 'OPTIONS'])
+def business_documents():
     """
-    Upload a business/tax receipt.
-    
-    Form Data:
-    - file: File upload
-    - document_category_id: Category ID
-    - tax_category_id: Tax category ID
-    - expense_date: Date of expense (YYYY-MM-DD)
-    - expense_amount: Amount of expense
-    - notes: Optional notes
-    
-    Returns:
-        Document metadata
+    Handle business/tax documents - GET to list, POST to upload.
     """
-    try:
-        from flask import g
-        user_id = getattr(g, 'current_user_id', None)
-        if not user_id:
-            return jsonify({'error': 'Authentication required'}), 401
-        
-        # Get file
-        if 'file' not in request.files:
-            return jsonify({'error': 'No file provided'}), 400
-        
-        file = request.files['file']
-        if not file or file.filename == '':
-            return jsonify({'error': 'No file selected'}), 400
-        
-        # Get form data
-        document_category_id = request.form.get('document_category_id')
-        tax_category_id = request.form.get('tax_category_id')
-        expense_date = request.form.get('expense_date')
-        expense_amount = request.form.get('expense_amount')
-        notes = request.form.get('notes', '')
-        uploaded_by = request.form.get('uploaded_by', 'System')
-        
-        # Validation
-        if not all([document_category_id, tax_category_id, expense_date, expense_amount]):
-            return jsonify({'error': 'Missing required fields'}), 400
-        
-        # Save business document
-        document = DocumentService.save_business_receipt(
-            file=file,
-            user_id=user_id,
-            document_category_id=int(document_category_id),
-            tax_category_id=int(tax_category_id),
-            expense_date=expense_date,
-            expense_amount=float(expense_amount),
-            notes=notes,
-            uploaded_by=uploaded_by
-        )
-        
-        # Audit log
-        create_audit_log(
-            db=db,
-            operation='upload_business_document',
-            entity_type='Document',
-            entity_id=document.id,
-            changes={'filename': document.filename, 'expense_amount': expense_amount},
-            note=f'Uploaded business receipt: {document.filename}'
-        )
-        
-        return jsonify({
-            'message': 'Business document uploaded successfully',
-            'document': document.to_dict()
-        }), 201
+    # Handle OPTIONS preflight
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'ok'})
+        response.headers.add('Access-Control-Allow-Origin', request.headers.get('Origin', '*'))
+        response.headers.add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        response.headers.add('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Operator')
+        return response, 200
     
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
+    if request.method == 'POST':
+        # Upload a business/tax receipt
+        try:
+            from flask import g
+            user_id = getattr(g, 'current_user_id', None)
+            if not user_id:
+                return jsonify({'error': 'Authentication required'}), 401
+            
+            # Get file
+            if 'file' not in request.files:
+                return jsonify({'error': 'No file provided'}), 400
+            
+            file = request.files['file']
+            if not file or file.filename == '':
+                return jsonify({'error': 'No file selected'}), 400
+            
+            # Get form data
+            document_category_id = request.form.get('document_category_id')
+            tax_category_id = request.form.get('tax_category_id')
+            expense_date = request.form.get('expense_date')
+            expense_amount = request.form.get('expense_amount')
+            notes = request.form.get('notes', '')
+            uploaded_by = request.form.get('uploaded_by', 'System')
+            
+            # Validation
+            if not all([document_category_id, tax_category_id, expense_date, expense_amount]):
+                return jsonify({'error': 'Missing required fields'}), 400
+            
+            # Save business document
+            document = DocumentService.save_business_receipt(
+                file=file,
+                user_id=user_id,
+                document_category_id=int(document_category_id),
+                tax_category_id=int(tax_category_id),
+                expense_date=expense_date,
+                expense_amount=float(expense_amount),
+                notes=notes,
+                uploaded_by=uploaded_by
+            )
+            
+            # Audit log
+            create_audit_log(
+                db=db,
+                operation='upload_business_document',
+                entity_type='Document',
+                entity_id=document.id,
+                changes={'filename': document.filename, 'expense_amount': expense_amount},
+                note=f'Uploaded business receipt: {document.filename}'
+            )
+            
+            return jsonify({
+                'message': 'Business document uploaded successfully',
+                'document': document.to_dict()
+            }), 201
+        
+        except ValueError as e:
+            return jsonify({'error': str(e)}), 400
+        
+        except Exception as e:
+            print(f"Error uploading business document: {e}")
+            traceback.print_exc()
+            db.session.rollback()
+            return jsonify({'error': str(e)}), 500
     
-    except Exception as e:
-        print(f"Error uploading business document: {e}")
-        traceback.print_exc()
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    else:  # GET request
+        # Get business/tax documents for current user
+        try:
+            from flask import g
+            user_id = getattr(g, 'current_user_id', None)
+            if not user_id:
+                return jsonify({'error': 'Authentication required'}), 401
+            
+            # Get query parameters
+            tax_year = request.args.get('tax_year', type=int)
+            tax_category_id = request.args.get('tax_category_id', type=int)
+            page = request.args.get('page', 1, type=int)
+            per_page = request.args.get('per_page', 50, type=int)
+            
+            # Query documents
+            query = Document.query.filter_by(
+                user_id=user_id,
+                document_type='business'
+            )
+            
+            # Apply filters
+            if tax_year:
+                from sqlalchemy import extract
+                query = query.filter(extract('year', Document.expense_date) == tax_year)
+            
+            if tax_category_id:
+                query = query.filter_by(tax_category_id=tax_category_id)
+            
+            # Order by expense date descending
+            query = query.order_by(Document.expense_date.desc())
+            
+            # Paginate
+            pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+            
+            return jsonify({
+                'data': [doc.to_dict() for doc in pagination.items],
+                'total': pagination.total,
+                'page': page,
+                'per_page': per_page,
+                'total_pages': pagination.pages
+            }), 200
+        
+        except Exception as e:
+            print(f"Error getting business documents: {e}")
+            traceback.print_exc()
+            return jsonify({'error': str(e)}), 500
 
 
-@api_bp.route('/business/documents', methods=['GET'])
-def get_business_documents():
-    """
-    Get business/tax documents for current user.
-    
-    Query Parameters:
-    - tax_year: Filter by tax year (e.g., 2026)
-    - tax_category_id: Filter by tax category
-    - page: Page number (default 1)
-    - per_page: Items per page (default 50)
-    
-    Returns:
-        List of business documents
-    """
-    try:
-        from flask import g
-        user_id = getattr(g, 'current_user_id', None)
-        if not user_id:
-            return jsonify({'error': 'Authentication required'}), 401
-        
-        # Get query parameters
-        tax_year = request.args.get('tax_year', type=int)
-        tax_category_id = request.args.get('tax_category_id', type=int)
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 50, type=int)
-        
-        # Query documents
-        query = Document.query.filter_by(
-            user_id=user_id,
-            document_type='business'
-        )
-        
-        # Apply filters
-        if tax_year:
-            from sqlalchemy import extract
-            query = query.filter(extract('year', Document.expense_date) == tax_year)
-        
-        if tax_category_id:
-            query = query.filter_by(tax_category_id=tax_category_id)
-        
-        # Order by expense date descending
-        query = query.order_by(Document.expense_date.desc())
-        
-        # Paginate
-        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
-        
-        return jsonify({
-            'data': [doc.to_dict() for doc in pagination.items],
-            'total': pagination.total,
-            'page': page,
-            'per_page': per_page,
-            'total_pages': pagination.pages
-        }), 200
-    
-    except Exception as e:
-        print(f"Error getting business documents: {e}")
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
-
-
-@api_bp.route('/business/tax-summary', methods=['GET'])
+@api_bp.route('/business/tax-summary', methods=['GET', 'OPTIONS'])
 def get_tax_summary():
     """
     Get tax summary grouped by category for a specific year.
@@ -705,6 +691,14 @@ def get_tax_summary():
     Returns:
         Tax summary with totals per category
     """
+    # Handle OPTIONS preflight
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'ok'})
+        response.headers.add('Access-Control-Allow-Origin', request.headers.get('Origin', '*'))
+        response.headers.add('Access-Control-Allow-Methods', 'GET, OPTIONS')
+        response.headers.add('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Operator')
+        return response, 200
+    
     try:
         from flask import g
         from sqlalchemy import extract, func
@@ -723,7 +717,8 @@ def get_tax_summary():
         summary_query = db.session.query(
             TaxCategory.id.label('tax_category_id'),
             TaxCategory.label.label('tax_category_name'),
-            TaxCategory.category_type.label('category_type'),
+            TaxCategory.value.label('category_value'),
+            TaxCategory.category_group.label('category_group'),
             func.count(Document.id).label('receipt_count'),
             func.sum(Document.expense_amount).label('total_amount')
         ).join(
@@ -735,7 +730,8 @@ def get_tax_summary():
         ).group_by(
             TaxCategory.id,
             TaxCategory.label,
-            TaxCategory.category_type
+            TaxCategory.value,
+            TaxCategory.category_group
         ).all()
         
         # Build response
@@ -752,7 +748,8 @@ def get_tax_summary():
                 'tax_category': {
                     'id': row.tax_category_id,
                     'label': row.tax_category_name,
-                    'category_type': row.category_type
+                    'value': row.category_value,
+                    'category_group': row.category_group
                 },
                 'receipt_count': row.receipt_count,
                 'total_amount': amount
@@ -767,5 +764,127 @@ def get_tax_summary():
     
     except Exception as e:
         print(f"Error getting tax summary: {e}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/business/tax-export-data', methods=['GET', 'OPTIONS'])
+def get_tax_export_data():
+    """
+    Get combined data for tax export: budget items + documents.
+    
+    Query Parameters:
+    - tax_year: Year to export (required)
+    
+    Returns:
+        Combined list of budget items and documents for CSV export
+    """
+    # Handle OPTIONS preflight
+    if request.method == 'OPTIONS':
+        response = jsonify({'status': 'ok'})
+        response.headers.add('Access-Control-Allow-Origin', request.headers.get('Origin', '*'))
+        response.headers.add('Access-Control-Allow-Methods', 'GET, OPTIONS')
+        response.headers.add('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Operator')
+        return response, 200
+    
+    try:
+        from flask import g
+        from models import TaxCategory, Budget, BudgetMonth
+        
+        user_id = getattr(g, 'current_user_id', None)
+        if not user_id:
+            return jsonify({'error': 'Authentication required'}), 401
+        
+        tax_year = request.args.get('tax_year', type=int)
+        if not tax_year:
+            return jsonify({'error': 'tax_year parameter required'}), 400
+        
+        # Get all tax deductible budget items for the year
+        budgets = Budget.query.filter_by(
+            user_id=user_id,
+            year=tax_year,
+            is_deductible=True
+        ).all()
+        
+        budget_items = []
+        for budget in budgets:
+            # Get monthly amounts
+            for month_data in budget.monthly_amounts:
+                if month_data.amount > 0:
+                    budget_items.append({
+                        'type': 'budget',
+                        'tax_category_id': budget.tax_category_id,
+                        'tax_category_label': budget.tax_category.label if budget.tax_category else 'Uncategorized',
+                        'tax_category_value': budget.tax_category.value if budget.tax_category else '',
+                        'category_group': budget.tax_category.category_group if budget.tax_category else '',
+                        'date': f'{tax_year}-{month_data.month:02d}-15',  # Use 15th of month
+                        'description': f'{budget.category} - {budget.description or ""}',
+                        'amount': float(month_data.amount),
+                        'notes': month_data.notes or '',
+                        'source': 'Budget Entry'
+                    })
+        
+        # Get all business documents for the year
+        from sqlalchemy import extract
+        documents = Document.query.filter(
+            Document.user_id == user_id,
+            Document.document_type == 'business',
+            extract('year', Document.expense_date) == tax_year
+        ).all()
+        
+        document_items = []
+        for doc in documents:
+            tax_cat = TaxCategory.query.get(doc.tax_category_id) if doc.tax_category_id else None
+            document_items.append({
+                'type': 'document',
+                'tax_category_id': doc.tax_category_id,
+                'tax_category_label': tax_cat.label if tax_cat else 'Uncategorized',
+                'tax_category_value': tax_cat.value if tax_cat else '',
+                'category_group': tax_cat.category_group if tax_cat else '',
+                'date': doc.expense_date.isoformat() if doc.expense_date else '',
+                'description': doc.filename,
+                'amount': float(doc.expense_amount) if doc.expense_amount else 0,
+                'notes': doc.notes or '',
+                'source': 'Receipt/Document'
+            })
+        
+        # Combine and sort by date
+        all_items = budget_items + document_items
+        all_items.sort(key=lambda x: x['date'])
+        
+        # Calculate totals by category
+        category_totals = {}
+        grand_total = 0.0
+        
+        for item in all_items:
+            cat_label = item['tax_category_label']
+            if cat_label not in category_totals:
+                category_totals[cat_label] = {
+                    'label': cat_label,
+                    'value': item['tax_category_value'],
+                    'category_group': item['category_group'],
+                    'budget_count': 0,
+                    'document_count': 0,
+                    'total_amount': 0.0
+                }
+            
+            category_totals[cat_label]['total_amount'] += item['amount']
+            grand_total += item['amount']
+            
+            if item['type'] == 'budget':
+                category_totals[cat_label]['budget_count'] += 1
+            else:
+                category_totals[cat_label]['document_count'] += 1
+        
+        return jsonify({
+            'tax_year': tax_year,
+            'items': all_items,
+            'category_totals': list(category_totals.values()),
+            'grand_total': grand_total,
+            'total_items': len(all_items)
+        }), 200
+    
+    except Exception as e:
+        print(f"Error getting tax export data: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500

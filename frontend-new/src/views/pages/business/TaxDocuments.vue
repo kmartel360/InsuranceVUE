@@ -278,60 +278,91 @@ const getTaxCategoryName = (id) => {
   return category ? category.label : 'Unknown'
 }
 
-const exportToCSV = () => {
-  if (!taxSummary.value || taxSummary.value.categories.length === 0) {
-    showSnackbar('No data to export', 'warning')
-    return
-  }
-
-  // Prepare CSV data
-  const csvRows = []
-  
-  // Header row
-  csvRows.push([
-    'Tax Category',
-    'Receipt Date',
-    'File Name',
-    'Amount',
-    'Notes',
-    'Document Type'
-  ].join(','))
-  
-  // Data rows - group by category
-  taxSummary.value.categories.forEach(category => {
-    const categoryDocs = documents.value.filter(
-      d => d.tax_category_id === category.tax_category.id
-    )
+const exportToCSV = async () => {
+  try {
+    loading.value = true
     
-    categoryDocs.forEach(doc => {
+    // Fetch combined data (budget items + documents)
+    const response = await axios.get('/api/business/tax-export-data', {
+      params: {
+        tax_year: selectedYear.value
+      }
+    })
+    
+    const exportData = response.data
+    
+    if (!exportData.items || exportData.items.length === 0) {
+      showSnackbar('No data to export', 'warning')
+      return
+    }
+
+    // Prepare CSV data
+    const csvRows = []
+    
+    // Header row
+    csvRows.push([
+      'Date',
+      'Tax Category',
+      'Description',
+      'Amount',
+      'Notes',
+      'Source'
+    ].join(','))
+    
+    // Data rows
+    exportData.items.forEach(item => {
       csvRows.push([
-        `"${category.tax_category.label}"`,
-        doc.expense_date || '',
-        `"${doc.filename}"`,
-        doc.expense_amount || 0,
-        `"${(doc.notes || '').replace(/"/g, '""')}"`, // Escape quotes
-        `"${doc.category?.name || ''}"`
+        item.date || '',
+        `"${item.tax_category_label}"`,
+        `"${item.description.replace(/"/g, '""')}"`,
+        item.amount.toFixed(2),
+        `"${(item.notes || '').replace(/"/g, '""')}"`,
+        `"${item.source}"`
       ].join(','))
     })
-  })
-  
-  // Add summary row
-  csvRows.push([]) // Empty row
-  csvRows.push(['TOTAL', '', '', taxSummary.value.grand_total, '', ''].join(','))
-  
-  // Create blob and download
-  const csvContent = csvRows.join('\n')
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.setAttribute('download', `Tax_Summary_${selectedYear.value}.csv`)
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.URL.revokeObjectURL(url)
-  
-  showSnackbar('Tax summary exported successfully', 'success')
+    
+    // Add empty row
+    csvRows.push([])
+    
+    // Add category summary
+    csvRows.push(['CATEGORY SUMMARY', '', '', '', '', ''].join(','))
+    csvRows.push(['Category', 'Budget Items', 'Receipts', 'Total Amount', '', ''].join(','))
+    
+    exportData.category_totals.forEach(cat => {
+      csvRows.push([
+        `"${cat.label}"`,
+        cat.budget_count,
+        cat.document_count,
+        cat.total_amount.toFixed(2),
+        '',
+        ''
+      ].join(','))
+    })
+    
+    // Add grand total
+    csvRows.push([])
+    csvRows.push(['GRAND TOTAL', '', '', exportData.grand_total.toFixed(2), '', ''].join(','))
+    csvRows.push(['Total Items', exportData.total_items, '', '', '', ''].join(','))
+    
+    // Create blob and download
+    const csvContent = csvRows.join('\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `Tax_Export_${selectedYear.value}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(url)
+    
+    showSnackbar('Tax data exported successfully', 'success')
+  } catch (error) {
+    console.error('Error exporting CSV:', error)
+    showSnackbar('Failed to export tax data', 'error')
+  } finally {
+    loading.value = false
+  }
 }
 
 // Lifecycle

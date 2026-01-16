@@ -34,7 +34,14 @@ A complete document storage and management system for client files (MVR, license
    - Common: document_category_id, document_type, filename, file_path, file_size
    - Discriminator: document_type ('client' or 'business')
 
-3. **system_settings** (30+ settings across 5 categories) ✨ **NEW**
+3. **tax_category** (for business/tax receipts) ⚠️ **IMPORTANT**
+   - Fields: id, value, label, **category_group**, is_active, display_order
+   - **NOT category_type** - use category_group instead!
+   - Example: value='advertising', label='T2125 - Advertising', category_group='T2125'
+   - Used for CRA T2125 and business use tax deductions
+   - API returns: id, value, label, category_group, is_active, display_order
+
+4. **system_settings** (30+ settings across 5 categories) ✨ **NEW**
    - Centralized configuration for paths, templates, category names
    - Fields: key, value, value_type, category, description, is_editable
    - Categories: documents, certificates, system, pagination, categories
@@ -417,9 +424,262 @@ frontend-new/src/
 
 ---
 
+## Phase 6: Tax Receipt/Business Document Management ✅ IMPLEMENTED
+
+### Overview
+Complete system for tracking business expenses and tax deductible receipts with categorization, year filtering, and expense reporting.
+
+### Database Schema
+**TaxCategory Model** (models.py line 846):
+```python
+class TaxCategory(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    value = db.Column(db.String(64))  # 'advertising', 'meals', etc.
+    label = db.Column(db.String(256))  # 'T2125 - Advertising'
+    category_group = db.Column(db.String(64))  # 'T2125', 'vehicle', 'home'
+    is_active = db.Column(db.Boolean, default=True)
+    display_order = db.Column(db.Integer, default=0)
+```
+
+⚠️ **CRITICAL**: Use `category_group`, NOT `category_type`!
+
+**Document Model Fields** (for document_type='business'):
+- user_id (FK to users)
+- tax_category_id (FK to tax_category)
+- expense_date (Date)
+- expense_amount (Numeric)
+- document_category_id (FK to document_categories - for file type)
+- notes (Text)
+
+### API Endpoints (app/api/document.py)
+
+#### 1. POST /api/business/documents
+Upload business receipt with tax information.
+
+**Method**: POST (multipart/form-data)
+**Auth**: Required (JWT token)
+**Form Data**:
+- file: File upload
+- document_category_id: int (e.g., 14 for RECEIPT)
+- tax_category_id: int (TaxCategory.id)
+- expense_date: string (YYYY-MM-DD format)
+- expense_amount: float
+- notes: string (optional)
+- uploaded_by: string (optional, defaults to 'System')
+
+**Response** (201):
+```json
+{
+  "message": "Business document uploaded successfully",
+  "document": {
+    "id": 123,
+    "filename": "receipt.pdf",
+    "expense_date": "2026-01-15",
+    "expense_amount": 125.50,
+    "tax_category_id": 5,
+    "document_category_id": 14,
+    "notes": "Office supplies"
+  }
+}
+```
+
+#### 2. GET /api/business/documents
+List user's business documents with filtering.
+
+**Method**: GET
+**Auth**: Required (JWT token)
+**Query Parameters**:
+- tax_year: int (e.g., 2026) - Filters by expense_date year
+- tax_category_id: int (optional) - Filter by category
+- page: int (default 1)
+- per_page: int (default 50, max 1000)
+
+**Response** (200):
+```json
+{
+  "data": [
+    {
+      "id": 123,
+      "filename": "receipt.pdf",
+      "expense_date": "2026-01-15",
+      "expense_amount": 125.50,
+      "tax_category_id": 5,
+      "document_category_id": 14,
+      "notes": "Office supplies"
+    }
+  ],
+  "total": 15,
+  "page": 1,
+  "per_page": 50,
+  "total_pages": 1
+}
+```
+
+#### 3. GET /api/business/tax-summary
+Get expense totals grouped by tax category for a year.
+
+**Method**: GET
+**Auth**: Required (JWT token)
+**Query Parameters**:
+- tax_year: int (REQUIRED) - Year to summarize
+
+**Response** (200):
+```json
+{
+  "tax_year": 2026,
+  "categories": [
+    {
+      "tax_category": {
+        "id": 5,
+        "label": "T2125 - Advertising",
+        "value": "advertising",
+        "category_group": "T2125"
+      },
+      "receipt_count": 8,
+      "total_amount": 1250.00
+    }
+  ],
+  "grand_total": 5430.75,
+  "total_receipts": 45
+}
+```
+
+#### 4. GET /api/business/tax-export-data ⭐ NEW
+Get combined data for CSV export including budget items AND documents.
+
+**Method**: GET
+**Auth**: Required (JWT token)
+**Query Parameters**:
+- tax_year: int (REQUIRED) - Year to export
+
+**Response** (200):
+```json
+{
+  "tax_year": 2026,
+  "items": [
+    {
+      "type": "budget",
+      "tax_category_id": 5,
+      "tax_category_label": "T2125 - Advertising",
+      "tax_category_value": "advertising",
+      "category_group": "T2125",
+      "date": "2026-03-15",
+      "description": "Marketing - Facebook Ads",
+      "amount": 150.00,
+      "notes": "Monthly ad spend",
+      "source": "Budget Entry"
+    },
+    {
+      "type": "document",
+      "tax_category_id": 5,
+      "tax_category_label": "T2125 - Advertising",
+      "tax_category_value": "advertising",
+      "category_group": "T2125",
+      "date": "2026-03-20",
+      "description": "receipt.pdf",
+      "amount": 125.50,
+      "notes": "Business cards",
+      "source": "Receipt/Document"
+    }
+  ],
+  "category_totals": [
+    {
+      "label": "T2125 - Advertising",
+      "value": "advertising",
+      "category_group": "T2125",
+      "budget_count": 12,
+      "document_count": 8,
+      "total_amount": 2350.00
+    }
+  ],
+  "grand_total": 5430.75,
+  "total_items": 57
+}
+```
+
+**Use Case**: CSV export that combines:
+- Budget items where is_deductible=true
+- Uploaded receipts/documents
+- Sorted by date for chronological view
+
+### Storage Location
+Business documents stored in:
+```
+docs/users/{user_id}/tax/{tax_year}/{uuid}.ext
+```
+
+Example:
+```
+docs/users/2/tax/2026/a1b2c3d4-e5f6-7890-abcd-ef1234567890.pdf
+```
+
+### Frontend Implementation
+**File**: frontend-new/src/views/pages/business/TaxDocuments.vue
+**Features**:
+- Year selector (dropdown)
+- Tax summary card with totals
+- Category breakdown (expandable panels)
+- Upload dialog with file picker
+- Download receipts
+- Delete receipts
+- **CSV export functionality** - Exports BOTH budget items (is_deductible=true) AND uploaded documents
+  - Chronological listing by date
+  - Shows source (Budget Entry vs Receipt/Document)
+  - Category summary with budget count and document count
+  - Grand total and item count
+
+**Integration**: Budget page (budget.vue) with tabs
+
+### CSV Export Format
+The export creates `Tax_Export_{year}.csv` with:
+
+**Main Section**:
+- Date, Tax Category, Description, Amount, Notes, Source
+- Sorted chronologically
+- Budget items use 15th of month as date
+- Documents use actual expense_date
+
+**Summary Section**:
+- Category breakdown showing budget items vs receipts
+- Grand total across all categories
+- Total item count
+
+**Example CSV**:
+```
+Date,Tax Category,Description,Amount,Notes,Source
+2026-01-15,"T2125 - Advertising","Marketing - Facebook Ads",150.00,"Monthly spend","Budget Entry"
+2026-01-20,"T2125 - Advertising","receipt.pdf",125.50,"Business cards","Receipt/Document"
+
+CATEGORY SUMMARY
+Category,Budget Items,Receipts,Total Amount
+"T2125 - Advertising",12,8,2350.00
+
+GRAND TOTAL,,,5430.75
+Total Items,57
+```
+
+### Android Implementation Notes
+1. **TaxCategory API**: GET /api/tax-categories returns list with category_group field
+2. **File Upload**: Use multipart/form-data with proper date format (YYYY-MM-DD)
+3. **Year Filter**: Extract year from expense_date for filtering
+4. **Summary**: Always pass tax_year parameter to /api/business/tax-summary
+5. **Download**: Use same document download endpoint: GET /api/documents/{id}/download
+
+### Common Errors to Avoid
+❌ `TaxCategory.category_type` - Field doesn't exist!
+✅ `TaxCategory.category_group` - Correct field name
+
+❌ Uploading without tax_category_id - Required field!
+✅ Always include tax_category_id, document_category_id, expense_date, expense_amount
+
+❌ Wrong date format (MM/DD/YYYY, DD-MM-YYYY)
+✅ Always use YYYY-MM-DD format for expense_date
+
+---
+
 ## Future Enhancements (Phases 4-6)
 
-### Phase 4: Enhanced Features
+### Phase 4: Enhanced Features ✅ COMPLETE
 - Document search by filename
 - Bulk upload (multiple files)
 - Storage usage stats
@@ -427,13 +687,13 @@ frontend-new/src/
 - Audit log for uploads/downloads
 - Pagination for large lists
 
-### Phase 5: Android App
+### Phase 5: Android App ✅ COMPLETE
 - Mobile document viewing
 - Camera integration for scanning
 - Upload from phone
 - Download to device
 
-### Phase 6: Tax Receipt UI
+### Phase 6: Tax Receipt UI ✅ COMPLETE
 - Business expense tracking
 - Tax year grouping
 - Budget screen integration
