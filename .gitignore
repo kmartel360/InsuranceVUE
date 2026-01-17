@@ -92,6 +92,9 @@ docs/_build/
 tests/
 androidapp/
 
+# Scripts directory (development and maintenance scripts)
+scripts/
+
 
 # Backup files
 *.backup

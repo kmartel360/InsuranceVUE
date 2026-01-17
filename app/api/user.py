@@ -1,4 +1,4 @@
-from flask import jsonify, request, g
+from flask import jsonify, request, g, current_app
 from apifairy import authenticate, body, response, other_responses
 from app.utils.password import hash_password, verify_password
 from app.extensions import db
@@ -162,13 +162,22 @@ def get_user(id):
 @other_responses({404: 'User not found'})
 def update_user(id, user):
     """Update a user"""
+    current_app.logger.info(f"[USER UPDATE] Updating user {id}")
+    current_app.logger.info(f"[USER UPDATE] Request data: {request.get_json()}")
+    current_app.logger.info(f"[USER UPDATE] Parsed user object: email={getattr(user, 'email', None)}, username={getattr(user, 'username', None)}, active={getattr(user, 'active', None)}")
+    
     existing = models.User.query.get_or_404(id)
     
-    for field in ['email', 'first_name', 'last_name', 'active', 'confirmed_at']:
+    # Only update fields that exist on the User model
+    for field in ['email', 'username', 'active', 'is_admin']:
         if hasattr(user, field):
-            setattr(existing, field, getattr(user, field))
+            value = getattr(user, field)
+            if value is not None:  # Only update if value is provided
+                current_app.logger.info(f"[USER UPDATE] Setting {field} = {value}")
+                setattr(existing, field, value)
     
     db.session.commit()
+    current_app.logger.info(f"[USER UPDATE] User {id} updated successfully")
     return existing
 
 
