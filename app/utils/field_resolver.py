@@ -1,0 +1,279 @@
+"""
+Field Resolver for Template System
+
+Dynamically resolves database fields for template rendering.
+Maps template variable names to database table fields with support for nested JSON paths.
+"""
+
+from typing import Any, Dict, List, Optional
+from sqlalchemy import inspect
+from sqlalchemy.orm import class_mapper
+
+from app.extensions import db
+from models import (
+    Client, Policy, Contact, InsuranceCompany, 
+    CommercialCoverage, Policy_Type, User
+)
+
+
+class FieldResolver:
+    """Resolves database field values for template variables."""
+    
+    # Map table names to SQLAlchemy models
+    TABLE_MODEL_MAP = {
+        'client': Client,
+        'policy': Policy,
+        'contact': Contact,
+        'insurance_company': InsuranceCompany,
+        'commercial_coverage': CommercialCoverage,
+        'policy_type': Policy_Type,
+        'user': User,
+    }
+    
+    @staticmethod
+    def resolve(table_name: str, 
+                field_path: str, 
+                client_code: Optional[str] = None,
+                policy_id: Optional[int] = None) -> Any:
+        """
+        Resolve a database field value.
+        
+        Args:
+            table_name: Name of the database table/model
+            field_path: Field name or JSON path (e.g., "name" or "liability_data.general_aggregate")
+            client_code: Client customer code for querying
+            policy_id: Policy ID for querying
+            
+        Returns:
+            Field value or empty string if not found
+            
+        Raises:
+            ValueError: If table/field invalid or required params missing
+        """
+        # Validate table exists
+        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+            raise ValueError(f"Unknown table: {table_name}")
+        
+        model = FieldResolver.TABLE_MODEL_MAP[table_name]
+        
+        # Build query based on table
+        query = None
+        
+        if table_name == 'client':
+            if not client_code:
+                raise ValueError("client_code required to resolve client fields")
+            query = model.query.filter_by(customer_code=client_code).first()
+            
+        elif table_name == 'policy':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve policy fields")
+            query = model.query.get(policy_id)
+            
+        elif table_name == 'contact':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve contact fields")
+            # Get contact through policy relationship
+            policy = Policy.query.get(policy_id)
+            if policy and policy.contact_id:
+                query = model.query.get(policy.contact_id)
+                
+        elif table_name == 'insurance_company':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve insurance_company fields")
+            # Get insurance company through policy
+            policy = Policy.query.get(policy_id)
+            if policy and policy.insurance_company_id:
+                query = model.query.get(policy.insurance_company_id)
+                
+        elif table_name == 'commercial_coverage':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve commercial_coverage fields")
+            query = model.query.filter_by(policy_id=policy_id).first()
+            
+        elif table_name == 'policy_type':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve policy_type fields")
+            policy = Policy.query.get(policy_id)
+            if policy and policy.line_of_business_id:
+                query = model.query.get(policy.line_of_business_id)
+        
+        # If no object found, return empty string
+        if not query:
+            return ""
+        
+        # Resolve field (supports nested JSON paths)
+        return FieldResolver._get_nested_value(query, field_path)
+    
+    @staticmethod
+    def _get_nested_value(obj: Any, field_path: str) -> Any:
+        """
+        Get value from object supporting nested paths.
+        
+        Args:
+            obj: Database model instance
+            field_path: Field name or path (e.g., "name" or "liability_data.general_aggregate")
+            
+        Returns:
+            Field value or empty string if not found
+        """
+        import json
+        
+        parts = field_path.split('.')
+        value = obj
+        
+        for part in parts:
+            if value is None:
+                return ""
+            
+            # Try to get as object attribute
+            if hasattr(value, part):
+                value = getattr(value, part)
+            # Try to parse as JSON and navigate
+            elif isinstance(value, str):
+                try:
+                    json_data = json.loads(value)
+                    value = json_data.get(part, "")
+                except (json.JSONDecodeError, AttributeError):
+                    return ""
+            else:
+                return ""
+        
+        # Format return value
+        if value is None:
+            return ""
+        elif isinstance(value, (int, float, str)):
+            return value
+        elif hasattr(value, 'isoformat'):  # Date/datetime
+            return value.isoformat()
+        else:
+            return str(value)
+    
+    @staticmethod
+    def get_available_tables() -> List[Dict[str, str]]:
+        """
+        Get list of available tables for field mapping.
+        
+        Returns:
+            List of dictionaries with table name and description
+        """
+        return [
+            {
+                'name': 'client',
+                'label': 'Client',
+                'description': 'Client information (name, address, contact details)',
+                'requires': ['client_code']
+            },
+            {
+                'name': 'policy',
+                'label': 'Policy',
+                'description': 'Policy details (number, dates, premium)',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'contact',
+                'label': 'Contact',
+                'description': 'Primary contact information',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'insurance_company',
+                'label': 'Insurance Company',
+                'description': 'Insurer details',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'commercial_coverage',
+                'label': 'Commercial Coverage',
+                'description': 'Commercial insurance coverage details',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'policy_type',
+                'label': 'Policy Type / Line of Business',
+                'description': 'Type of insurance policy',
+                'requires': ['policy_id']
+            },
+        ]
+    
+    @staticmethod
+    def get_table_fields(table_name: str) -> List[Dict[str, Any]]:
+        """
+        Get list of fields for a specific table.
+        
+        Args:
+            table_name: Name of the table
+            
+        Returns:
+            List of dictionaries with field information
+            
+        Raises:
+            ValueError: If table not found
+        """
+        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+            raise ValueError(f"Unknown table: {table_name}")
+        
+        model = FieldResolver.TABLE_MODEL_MAP[table_name]
+        mapper = class_mapper(model)
+        
+        fields = []
+        
+        # Get column fields
+        for column in mapper.columns:
+            field_info = {
+                'name': column.name,
+                'label': column.name.replace('_', ' ').title(),
+                'type': str(column.type),
+                'nullable': column.nullable,
+                'is_json': 'JSON' in str(column.type) or 'Text' in str(column.type)
+            }
+            fields.append(field_info)
+        
+        # Add relationship hints
+        for relationship in mapper.relationships:
+            field_info = {
+                'name': relationship.key,
+                'label': f"{relationship.key.replace('_', ' ').title()} (Relationship)",
+                'type': 'Relationship',
+                'nullable': True,
+                'is_json': False
+            }
+            fields.append(field_info)
+        
+        return sorted(fields, key=lambda x: x['name'])
+    
+    @staticmethod
+    def validate_mapping(table_name: str, field_path: str) -> tuple[bool, Optional[str]]:
+        """
+        Validate if a field mapping is valid.
+        
+        Args:
+            table_name: Name of the table
+            field_path: Field path to validate
+            
+        Returns:
+            Tuple of (is_valid, error_message)
+        """
+        # Check table exists
+        if table_name not in FieldResolver.TABLE_MODEL_MAP:
+            return False, f"Unknown table: {table_name}"
+        
+        model = FieldResolver.TABLE_MODEL_MAP[table_name]
+        mapper = class_mapper(model)
+        
+        # Check if simple field exists
+        parts = field_path.split('.')
+        first_part = parts[0]
+        
+        # Check columns
+        column_names = [col.name for col in mapper.columns]
+        relationship_names = [rel.key for rel in mapper.relationships]
+        
+        if first_part not in column_names and first_part not in relationship_names:
+            return False, f"Field '{first_part}' not found in table '{table_name}'"
+        
+        # If nested path, can't validate deeply without sample data
+        if len(parts) > 1:
+            # Just warn that it's a nested path
+            return True, None  # We assume JSON paths are correct
+        
+        return True, None

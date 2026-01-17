@@ -1,0 +1,359 @@
+"""
+Template Service for Document Generation
+
+Handles Word template processing using docxtpl library.
+Provides methods for extracting variables, saving templates, and generating documents.
+"""
+
+import os
+import uuid
+import json
+from datetime import datetime
+from typing import Dict, List, Optional, Any
+from werkzeug.datastructures import FileStorage
+from docxtpl import DocxTemplate
+from docx import Document as DocxDocument
+
+from app.extensions import db
+from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
+
+
+class TemplateService:
+    """Service for managing document templates and generation."""
+    
+    TEMPLATE_STORAGE_PATH = "instance/document_templates"
+    ALLOWED_EXTENSIONS = {'docx'}
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+    
+    @staticmethod
+    def extract_variables(docx_path: str) -> List[str]:
+        """
+        Extract Jinja2 template variables from a .docx file.
+        
+        Args:
+            docx_path: Absolute path to the .docx template file
+            
+        Returns:
+            List of variable names found in the template
+            
+        Raises:
+            FileNotFoundError: If template file doesn't exist
+            ValueError: If file is not a valid .docx
+        """
+        if not os.path.exists(docx_path):
+            raise FileNotFoundError(f"Template file not found: {docx_path}")
+        
+        try:
+            doc = DocxTemplate(docx_path)
+            # Get undeclared template variables (Jinja2 variables used in template)
+            variables = doc.get_undeclared_template_variables()
+            return sorted(list(variables))
+        except Exception as e:
+            raise ValueError(f"Error parsing template: {str(e)}")
+    
+    @staticmethod
+    def validate_file(file: FileStorage) -> tuple[bool, Optional[str]]:
+        """
+        Validate uploaded template file.
+        
+        Args:
+            file: FileStorage object from Flask request
+            
+        Returns:
+            Tuple of (is_valid, error_message)
+        """
+        if not file:
+            return False, "No file provided"
+        
+        if not file.filename:
+            return False, "Empty filename"
+        
+        # Check extension
+        ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+        if ext not in TemplateService.ALLOWED_EXTENSIONS:
+            return False, f"Invalid file type. Allowed: {', '.join(TemplateService.ALLOWED_EXTENSIONS)}"
+        
+        # Check file size (read first bytes to avoid loading entire file)
+        file.seek(0, os.SEEK_END)
+        size = file.tell()
+        file.seek(0)  # Reset to beginning
+        
+        if size > TemplateService.MAX_FILE_SIZE:
+            return False, f"File too large. Maximum size: {TemplateService.MAX_FILE_SIZE / (1024*1024):.1f}MB"
+        
+        if size == 0:
+            return False, "File is empty"
+        
+        return True, None
+    
+    @staticmethod
+    def save_template(file: FileStorage, metadata: Dict[str, Any]) -> DocumentTemplate:
+        """
+        Save uploaded template to disk and database.
+        
+        Args:
+            file: FileStorage object with .docx file
+            metadata: Dictionary with name, description, category, uploaded_by
+            
+        Returns:
+            DocumentTemplate instance
+            
+        Raises:
+            ValueError: If validation fails or template name exists
+        """
+        # Validate file
+        is_valid, error = TemplateService.validate_file(file)
+        if not is_valid:
+            raise ValueError(error)
+        
+        # Check if template name already exists
+        existing = DocumentTemplate.query.filter_by(name=metadata['name']).first()
+        if existing:
+            raise ValueError(f"Template with name '{metadata['name']}' already exists")
+        
+        # Ensure storage directory exists
+        os.makedirs(TemplateService.TEMPLATE_STORAGE_PATH, exist_ok=True)
+        
+        # Generate unique filename
+        file_ext = file.filename.rsplit('.', 1)[-1].lower()
+        stored_filename = f"{uuid.uuid4()}.{file_ext}"
+        file_path = os.path.join(TemplateService.TEMPLATE_STORAGE_PATH, stored_filename)
+        
+        # Save file to disk
+        file.save(file_path)
+        
+        try:
+            # Extract variables from template
+            variables = TemplateService.extract_variables(file_path)
+            
+            # Get file size
+            file_size = os.path.getsize(file_path)
+            
+            # Create database record
+            template = DocumentTemplate(
+                name=metadata['name'],
+                description=metadata.get('description'),
+                category=metadata.get('category'),
+                template_filename=file.filename,
+                template_path=file_path,
+                file_size=file_size,
+                uploaded_at=datetime.utcnow(),
+                uploaded_by=metadata.get('uploaded_by'),
+                field_mappings=json.dumps({"database_fields": [], "extracted_variables": variables}),
+                custom_fields=json.dumps({"fields": []}),
+                is_active=metadata.get('is_active', True),
+                requires_policy=metadata.get('requires_policy', False),
+                version=1
+            )
+            
+            db.session.add(template)
+            db.session.commit()
+            
+            return template
+            
+        except Exception as e:
+            # Clean up file if database operation fails
+            if os.path.exists(file_path):
+                os.remove(file_path)
+            raise ValueError(f"Failed to save template: {str(e)}")
+    
+    @staticmethod
+    def build_context(template: DocumentTemplate, 
+                     client_code: Optional[str],
+                     policy_id: Optional[int],
+                     custom_values: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Build rendering context from field mappings and custom values.
+        
+        Args:
+            template: DocumentTemplate instance with field_mappings
+            client_code: Client customer code (optional)
+            policy_id: Policy ID (optional)
+            custom_values: Dictionary of custom field values from user
+            
+        Returns:
+            Dictionary with all variables for template rendering
+            
+        Raises:
+            ValueError: If required fields are missing or invalid
+        """
+        from app.utils.field_resolver import FieldResolver
+        
+        context = {}
+        
+        # Parse field mappings
+        try:
+            mappings = json.loads(template.field_mappings)
+            database_fields = mappings.get('database_fields', [])
+        except json.JSONDecodeError:
+            raise ValueError("Invalid field mappings JSON")
+        
+        # Resolve database fields
+        for field_mapping in database_fields:
+            var_name = field_mapping.get('variable_name')
+            source_table = field_mapping.get('source_table')
+            source_field = field_mapping.get('source_field')
+            
+            if not all([var_name, source_table, source_field]):
+                continue  # Skip incomplete mappings
+            
+            try:
+                value = FieldResolver.resolve(
+                    source_table, 
+                    source_field, 
+                    client_code, 
+                    policy_id
+                )
+                context[var_name] = value
+            except Exception as e:
+                # Log error but continue (template may have optional fields)
+                print(f"Warning: Failed to resolve {var_name}: {e}")
+                context[var_name] = ""
+        
+        # Add custom field values
+        context.update(custom_values)
+        
+        return context
+    
+    @staticmethod
+    def generate_document(template_id: int,
+                         client_code: Optional[str],
+                         policy_id: Optional[int],
+                         custom_values: Dict[str, Any],
+                         generated_by: Optional[str] = None) -> Document:
+        """
+        Generate a document from template.
+        
+        Args:
+            template_id: ID of DocumentTemplate to use
+            client_code: Client customer code (optional)
+            policy_id: Policy ID (optional)
+            custom_values: Dictionary of custom field values
+            generated_by: Username/email of generator
+            
+        Returns:
+            Document instance with generated file
+            
+        Raises:
+            ValueError: If template not found or generation fails
+        """
+        # Get template
+        template = DocumentTemplate.query.get(template_id)
+        if not template:
+            raise ValueError(f"Template {template_id} not found")
+        
+        if not template.is_active:
+            raise ValueError(f"Template '{template.name}' is inactive")
+        
+        # Check requirements
+        if template.requires_policy and not policy_id:
+            raise ValueError("This template requires a policy_id")
+        
+        generation_log = None
+        try:
+            # Build context
+            context = TemplateService.build_context(
+                template, 
+                client_code, 
+                policy_id, 
+                custom_values
+            )
+            
+            # Load template
+            doc = DocxTemplate(template.template_path)
+            
+            # Render with context
+            doc.render(context)
+            
+            # Determine output path
+            if client_code:
+                if policy_id:
+                    output_dir = f"docs/clientdocuments/{client_code}/{policy_id}"
+                else:
+                    output_dir = f"docs/clientdocuments/{client_code}/general"
+            else:
+                output_dir = "docs/generated"
+            
+            os.makedirs(output_dir, exist_ok=True)
+            
+            # Generate filename
+            filename_pattern = template.default_filename_pattern or "{template_name}_{timestamp}.docx"
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output_filename = filename_pattern.format(
+                template_name=template.name.replace(' ', '_'),
+                timestamp=timestamp,
+                client_code=client_code or 'UNKNOWN',
+                policy_id=policy_id or 'UNKNOWN'
+            )
+            
+            stored_filename = f"{uuid.uuid4()}.docx"
+            output_path = os.path.join(output_dir, stored_filename)
+            
+            # Save generated document
+            doc.save(output_path)
+            
+            # Get document category for generated documents (use "CERTIFICATE" or create one)
+            doc_category = DocumentCategory.query.filter_by(name='CERTIFICATE').first()
+            if not doc_category:
+                doc_category = DocumentCategory.query.filter_by(category_type='client_document').first()
+            
+            # Create Document record
+            document = Document(
+                client_customer_code=client_code,
+                policy_id=policy_id,
+                template_id=template_id,
+                document_category_id=doc_category.id if doc_category else 1,
+                document_type='client',
+                filename=output_filename,
+                stored_filename=stored_filename,
+                file_path=output_path,
+                file_size=os.path.getsize(output_path),
+                mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                uploaded_by=generated_by,
+                uploaded_at=datetime.now().date(),
+                metadata_json=json.dumps({
+                    'generated_from_template': template.name,
+                    'template_version': template.version,
+                    'generation_timestamp': datetime.utcnow().isoformat()
+                })
+            )
+            
+            db.session.add(document)
+            db.session.flush()  # Get document.id
+            
+            # Create generation log (success)
+            generation_log = DocumentGenerationLog(
+                template_id=template_id,
+                document_id=document.id,
+                client_customer_code=client_code,
+                policy_id=policy_id,
+                generated_by=generated_by,
+                generated_at=datetime.utcnow(),
+                field_values_snapshot=json.dumps(context),
+                success=True
+            )
+            
+            db.session.add(generation_log)
+            db.session.commit()
+            
+            return document
+            
+        except Exception as e:
+            db.session.rollback()
+            
+            # Create generation log (failure)
+            generation_log = DocumentGenerationLog(
+                template_id=template_id,
+                client_customer_code=client_code,
+                policy_id=policy_id,
+                generated_by=generated_by,
+                generated_at=datetime.utcnow(),
+                field_values_snapshot=json.dumps(custom_values),
+                success=False,
+                error_message=str(e)
+            )
+            
+            db.session.add(generation_log)
+            db.session.commit()
+            
+            raise ValueError(f"Document generation failed: {str(e)}")

@@ -806,23 +806,32 @@ def get_tax_export_data():
             is_deductible=True
         ).all()
         
-        budget_items = []
+        # Aggregate budget items by category (not by month)
+        budget_aggregates = {}
         for budget in budgets:
-            # Get monthly amounts
-            for month_data in budget.monthly_amounts:
-                if month_data.amount > 0:
-                    budget_items.append({
+            # Calculate total for this budget across all months
+            total_amount = sum(float(m.amount) for m in budget.monthly_amounts if m.amount > 0)
+            
+            if total_amount > 0:
+                key = f"{budget.category}_{budget.tax_category_id}"
+                
+                if key not in budget_aggregates:
+                    budget_aggregates[key] = {
                         'type': 'budget',
                         'tax_category_id': budget.tax_category_id,
                         'tax_category_label': budget.tax_category.label if budget.tax_category else 'Uncategorized',
                         'tax_category_value': budget.tax_category.value if budget.tax_category else '',
                         'category_group': budget.tax_category.category_group if budget.tax_category else '',
-                        'date': f'{tax_year}-{month_data.month:02d}-15',  # Use 15th of month
-                        'description': f'{budget.category} - {budget.description or ""}',
-                        'amount': float(month_data.amount),
-                        'notes': month_data.notes or '',
-                        'source': 'Budget Entry'
-                    })
+                        'date': f'{tax_year}-12-31',  # Use end of year for sorting
+                        'description': f'{budget.category} - {budget.description or "Annual Budget"}',
+                        'amount': 0.0,
+                        'notes': 'Aggregated annual budget',
+                        'source': 'Budget Entry (Annual Total)'
+                    }
+                
+                budget_aggregates[key]['amount'] += total_amount
+        
+        budget_items = list(budget_aggregates.values())
         
         # Get all business documents for the year
         from sqlalchemy import extract

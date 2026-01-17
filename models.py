@@ -1238,6 +1238,67 @@ class DocumentCategory(db.Model):
         return f"<DocumentCategory {self.name}>"
 
 
+class DocumentTemplate(db.Model):
+    """Template for generating documents with custom field mappings."""
+    __tablename__ = "document_templates"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False, unique=True)
+    description = db.Column(db.Text)
+    category = db.Column(db.String(100), index=True)
+    
+    # Storage
+    template_filename = db.Column(db.String(255), nullable=False)
+    template_path = db.Column(db.Text, nullable=False)
+    file_size = db.Column(db.Integer)
+    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    uploaded_by = db.Column(db.String(128))
+    
+    # Configuration (JSON stored as text)
+    field_mappings = db.Column(db.Text, nullable=False)  # JSON
+    custom_fields = db.Column(db.Text)  # JSON
+    
+    # Settings
+    is_active = db.Column(db.Boolean, default=True, nullable=False, index=True)
+    requires_policy = db.Column(db.Boolean, default=False, nullable=False)
+    default_filename_pattern = db.Column(db.String(255))
+    
+    # Metadata
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    version = db.Column(db.Integer, default=1, nullable=False)
+    
+    # Relationships
+    documents = db.relationship('Document', back_populates='template')
+    generation_logs = db.relationship('DocumentGenerationLog', back_populates='template', cascade='all, delete-orphan')
+    
+    def __repr__(self):
+        return f"<DocumentTemplate {self.name}>"
+
+
+class DocumentGenerationLog(db.Model):
+    """Log of all document generation attempts."""
+    __tablename__ = "document_generation_log"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    template_id = db.Column(db.Integer, db.ForeignKey('document_templates.id'), nullable=False, index=True)
+    document_id = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
+    client_customer_code = db.Column(db.String(6))
+    policy_id = db.Column(db.Integer)
+    generated_by = db.Column(db.String(128))
+    generated_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)
+    field_values_snapshot = db.Column(db.Text)  # JSON
+    success = db.Column(db.Boolean, nullable=False)
+    error_message = db.Column(db.Text)
+    
+    # Relationships
+    template = db.relationship('DocumentTemplate', back_populates='generation_logs')
+    document = db.relationship('Document', foreign_keys=[document_id])
+    
+    def __repr__(self):
+        return f"<DocumentGenerationLog {self.id} Template:{self.template_id} Success:{self.success}>"
+
+
 class Document(db.Model):
     """Unified document storage for client documents and business/tax receipts."""
     __tablename__ = "documents"
@@ -1274,6 +1335,14 @@ class Document(db.Model):
     expense_date = db.Column(db.Date, nullable=True, index=True)
     expense_amount = db.Column(db.Numeric(10, 2), nullable=True)
     
+    # Template system
+    template_id = db.Column(
+        db.Integer,
+        db.ForeignKey("document_templates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    
     # Common fields
     document_category_id = db.Column(
         db.Integer,
@@ -1297,6 +1366,7 @@ class Document(db.Model):
     policy = db.relationship('Policy', foreign_keys=[policy_id])
     user = db.relationship('User', foreign_keys=[user_id])
     tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
+    template = db.relationship('DocumentTemplate', back_populates='documents')
     
     def to_dict(self, include_metadata=False):
         """Convert document to dictionary.

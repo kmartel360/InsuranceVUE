@@ -975,7 +975,222 @@ SettingsService.set(
 ✅ **Protection**: Data integrity maintained with protected deletes  
 ✅ **Audit Trail**: Full operation history with operator tracking  
 
-**System is production-ready for comprehensive client document management!**
-✅ **Protection**: Data integrity maintained with protected deletes  
+---
 
-**System is production-ready for client document management!**
+## Template System (Phase 1 Complete - January 16, 2026)
+
+### Overview
+Flexible document template platform allowing users to upload custom Word templates, configure field mappings via UI, and generate documents without code changes. Replaces hardcoded certificate generation functions.
+
+### Phase 1: Database Foundation ✅ COMPLETED
+
+#### New Tables
+
+**1. document_templates**
+```sql
+CREATE TABLE document_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(200) NOT NULL UNIQUE,
+    description TEXT,
+    category VARCHAR(100),
+    
+    -- Storage
+    template_filename VARCHAR(255) NOT NULL,
+    template_path TEXT NOT NULL,
+    file_size INTEGER,
+    uploaded_at DATETIME NOT NULL,
+    uploaded_by VARCHAR(128),
+    
+    -- Configuration (JSON stored as text)
+    field_mappings TEXT NOT NULL,    -- JSON: database field mappings
+    custom_fields TEXT,               -- JSON: user-input field definitions
+    
+    -- Settings
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    requires_policy BOOLEAN DEFAULT FALSE NOT NULL,
+    default_filename_pattern VARCHAR(255),
+    
+    -- Metadata
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    version INTEGER DEFAULT 1 NOT NULL
+);
+
+CREATE INDEX idx_document_templates_is_active ON document_templates(is_active);
+CREATE INDEX idx_document_templates_category ON document_templates(category);
+```
+
+**Purpose**: Store uploaded Word template files with metadata and field configuration
+
+**Key Fields**:
+- `field_mappings`: JSON defining how template variables map to database fields
+  ```json
+  {
+    "database_fields": [
+      {
+        "variable_name": "client_name",
+        "source_table": "client",
+        "source_field": "name"
+      }
+    ]
+  }
+  ```
+- `custom_fields`: JSON defining user-input fields at generation time
+  ```json
+  {
+    "fields": [
+      {
+        "name": "certificate_holder",
+        "type": "text",
+        "label": "Certificate Holder Name",
+        "required": true
+      }
+    ]
+  }
+  ```
+
+**2. document_generation_log**
+```sql
+CREATE TABLE document_generation_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    template_id INTEGER NOT NULL,
+    document_id INTEGER,
+    client_customer_code VARCHAR(6),
+    policy_id INTEGER,
+    generated_by VARCHAR(128),
+    generated_at DATETIME NOT NULL,
+    field_values_snapshot TEXT,   -- JSON: all field values at generation time
+    success BOOLEAN NOT NULL,
+    error_message TEXT,
+    
+    FOREIGN KEY (template_id) REFERENCES document_templates(id),
+    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_document_generation_log_template_id ON document_generation_log(template_id);
+CREATE INDEX idx_document_generation_log_generated_at ON document_generation_log(generated_at);
+```
+
+**Purpose**: Audit trail for all document generation attempts (success and failure)
+
+**Key Fields**:
+- `field_values_snapshot`: JSON capturing all resolved field values for debugging
+- `success`: TRUE if generation succeeded, FALSE if error occurred
+- `error_message`: Error details for troubleshooting failed generations
+
+**3. documents table modification**
+```sql
+ALTER TABLE documents ADD COLUMN template_id INTEGER;
+CREATE INDEX idx_documents_template_id ON documents(template_id);
+```
+
+**Purpose**: Link generated documents back to their source template
+
+#### Models (models.py)
+
+**DocumentTemplate Model** (line 1241+)
+```python
+class DocumentTemplate(db.Model):
+    __tablename__ = "document_templates"
+    
+    # All fields from table schema
+    # ...
+    
+    # Relationships
+    documents = db.relationship('Document', back_populates='template')
+    generation_logs = db.relationship('DocumentGenerationLog', back_populates='template', cascade='all, delete-orphan')
+```
+
+**DocumentGenerationLog Model**
+```python
+class DocumentGenerationLog(db.Model):
+    __tablename__ = "document_generation_log"
+    
+    # All fields from table schema
+    # ...
+    
+    # Relationships
+    template = db.relationship('DocumentTemplate', back_populates='generation_logs')
+    document = db.relationship('Document', foreign_keys=[document_id])
+```
+
+**Document Model Update**
+```python
+class Document(db.Model):
+    # ... existing fields ...
+    
+    # New field
+    template_id = db.Column(db.Integer, db.ForeignKey("document_templates.id", ondelete="SET NULL"), nullable=True, index=True)
+    
+    # New relationship
+    template = db.relationship('DocumentTemplate', back_populates='documents')
+```
+
+#### Entity Relationships
+
+```
+DocumentTemplate (1) ──< (M) Document
+    │
+    └──< (M) DocumentGenerationLog
+              │
+              └──> (1) Document [optional]
+```
+
+**Explanation**:
+- One template can generate many documents
+- One template has many generation log entries (audit trail)
+- Each generation log can optionally link to the final document created
+- Documents can exist without a template (e.g., uploaded client files)
+
+#### Testing Results
+
+✅ **CRUD Operations**: Tested full lifecycle
+```python
+# Create
+template = DocumentTemplate(
+    name='Test Template',
+    template_filename='test.docx',
+    template_path='instance/document_templates/test.docx',
+    field_mappings='{}'
+)
+db.session.add(template)
+db.session.commit()
+
+# Read
+print(f'ID: {template.id}')           # ID: 2
+print(f'Active: {template.is_active}') # Active: True
+print(f'Version: {template.version}')  # Version: 1
+
+# Delete
+db.session.delete(template)
+db.session.commit()
+```
+
+**Result**: All operations successful ✅
+
+#### Migration Notes
+
+- **File**: `migrations/versions/add_document_templates.py`
+- **Revises**: Both `add_system_settings` and `add_category_type_field` (merge migration)
+- **Method**: Used `db.create_all()` due to migration conflicts, then manually added template_id column
+- **Database**: SQLite (development), compatible with PostgreSQL (production)
+
+#### Storage Directory
+
+**Location**: `instance/document_templates/`  
+**Purpose**: Store uploaded .docx template files  
+**Naming**: UUID-based filenames to avoid conflicts  
+**Not Created Yet**: Will be created in Phase 2 when file upload is implemented
+
+#### Next Phase: Phase 2 - Backend Services
+
+**Upcoming Tasks**:
+1. Create `TemplateService` class for template processing
+2. Create `FieldResolver` class for database field resolution
+3. Implement template management API endpoints
+4. Create directory structure for template storage
+5. **Update memory bank after Phase 2 completion** ✅
+
+---
+
+**System is production-ready for client document management with template system foundation in place!**

@@ -92,6 +92,10 @@ export const routes = [
         path: 'admin/user-management',
         component: () => import('@/views/pages/admin/UserManagement.vue'),
       },
+      {
+        path: 'admin/templates',
+        component: () => import('@/views/pages/admin/templates.vue'),
+      },
     ],
   },
   {

@@ -237,3 +237,45 @@ class HomeOfficeExpenseSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
+
+class DocumentTemplateSchema(ma.SQLAlchemySchema):
+    """Schema for DocumentTemplate model"""
+    class Meta:
+        model = models.DocumentTemplate
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True)
+    description = ma.auto_field()
+    category = ma.auto_field()
+    template_filename = ma.auto_field(required=True)
+    template_path = ma.auto_field(required=True)
+    file_size = ma.auto_field()
+    uploaded_at = ma.auto_field(dump_only=True)
+    uploaded_by = ma.auto_field()
+    field_mappings = fields.Raw()  # JSON field
+    custom_fields = fields.Raw()   # JSON field
+    is_active = ma.auto_field()
+    requires_policy = ma.auto_field()
+    default_filename_pattern = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    version = ma.auto_field()
+
+
+class DocumentGenerationLogSchema(ma.SQLAlchemySchema):
+    """Schema for DocumentGenerationLog model"""
+    class Meta:
+        model = models.DocumentGenerationLog
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    template_id = ma.auto_field(required=True)
+    document_id = ma.auto_field()
+    client_customer_code = ma.auto_field()
+    policy_id = ma.auto_field()
+    generated_by = ma.auto_field(required=True)
+    generated_at = ma.auto_field(dump_only=True)
+    field_values_snapshot = fields.Raw()  # JSON field
+    success = ma.auto_field()
+    error_message = ma.auto_field()
