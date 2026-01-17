@@ -7,6 +7,7 @@ Create Date: 2026-01-16
 """
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 
 # revision identifiers, used by Alembic.
@@ -17,12 +18,24 @@ depends_on = None
 
 
 def upgrade():
-    # Add new columns
-    op.add_column('document_categories', sa.Column('category_type', sa.String(50), nullable=False, server_default='client_document'))
-    op.add_column('document_categories', sa.Column('requires_policy', sa.Boolean(), nullable=True, server_default='0'))
+    # Check if columns already exist before adding them
+    conn = op.get_bind()
+    inspector = inspect(conn)
+    columns = [col['name'] for col in inspector.get_columns('document_categories')]
     
-    # Create index on category_type
-    op.create_index('ix_document_categories_category_type', 'document_categories', ['category_type'])
+    # Add new columns only if they don't exist
+    if 'category_type' not in columns:
+        op.add_column('document_categories', sa.Column('category_type', sa.String(50), nullable=False, server_default='client_document'))
+    
+    if 'requires_policy' not in columns:
+        op.add_column('document_categories', sa.Column('requires_policy', sa.Boolean(), nullable=True, server_default='0'))
+    if 'requires_policy' not in columns:
+        op.add_column('document_categories', sa.Column('requires_policy', sa.Boolean(), nullable=True, server_default='0'))
+    
+    # Check if index already exists before creating it
+    indexes = [idx['name'] for idx in inspector.get_indexes('document_categories')]
+    if 'ix_document_categories_category_type' not in indexes:
+        op.create_index('ix_document_categories_category_type', 'document_categories', ['category_type'])
     
     # Update existing categories to proper types
     # Tax-related categories
