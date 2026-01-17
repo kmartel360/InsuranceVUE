@@ -210,8 +210,39 @@ class TemplateService:
                 print(f"Warning: Failed to resolve {var_name}: {e}")
                 context[var_name] = ""
         
-        # Add custom field values
-        context.update(custom_values)
+        # Process custom field values with proper type handling
+        try:
+            custom_fields_data = json.loads(template.custom_fields) if template.custom_fields else {}
+            custom_fields_list = custom_fields_data.get('fields', [])
+            
+            for field_def in custom_fields_list:
+                field_name = field_def.get('name')
+                field_type = field_def.get('field_type', 'text')
+                
+                if field_name in custom_values:
+                    value = custom_values[field_name]
+                    
+                    # Handle checkbox fields - convert to "X" for Word documents
+                    if field_type == 'checkbox':
+                        if value is True or str(value).lower() == 'true':
+                            context[field_name] = 'X'
+                        else:
+                            context[field_name] = ''
+                    else:
+                        context[field_name] = value
+                elif field_def.get('default_value') is not None:
+                    # Use default value if provided
+                    default_value = field_def.get('default_value')
+                    if field_type == 'checkbox':
+                        context[field_name] = 'X' if default_value else ''
+                    else:
+                        context[field_name] = default_value
+                else:
+                    context[field_name] = ''
+        except Exception as e:
+            # If custom fields parsing fails, fall back to direct values
+            print(f"Warning: Failed to process custom fields: {e}")
+            context.update(custom_values)
         
         # Add automatic system fields
         from datetime import datetime
@@ -272,27 +303,56 @@ class TemplateService:
             # Render with context
             doc.render(context)
             
-            # Determine output path
+            # Build meaningful filename components
+            template_name_clean = template.name.replace(' ', '_').replace('/', '_')
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            
+            # Get client name if available
+            client_name = None
             if client_code:
-                if policy_id:
-                    output_dir = f"docs/clientdocuments/{client_code}/{policy_id}"
+                from models import Client
+                client = Client.query.filter_by(customer_code=client_code).first()
+                if client:
+                    if client.company_name:
+                        client_name = client.company_name.replace(' ', '_').replace('/', '_')
+                    else:
+                        client_name = f"{client.first_name}_{client.last_name}".replace(' ', '_')
+            
+            # Get policy number if available
+            policy_number = None
+            if policy_id:
+                from models import Policy
+                policy = Policy.query.get(policy_id)
+                if policy and policy.policy_number:
+                    policy_number = policy.policy_number.replace(' ', '_').replace('/', '_')
+            
+            # Build filename: TemplateName_ClientName_PolicyNumber_Timestamp.docx
+            filename_parts = [template_name_clean]
+            if client_name:
+                filename_parts.append(client_name)
+            if policy_number:
+                filename_parts.append(policy_number)
+            filename_parts.append(timestamp)
+            
+            output_filename = '_'.join(filename_parts) + '.docx'
+            
+            # Determine storage path based on what data is available
+            if client_code:
+                if policy_number:
+                    # Client + Policy: docs/clientdocuments/CLIENTCODE/POLICYNUMBER/
+                    policy_folder = policy_number.replace('/', '_').replace('\\', '_')
+                    output_dir = f"docs/clientdocuments/{client_code}/{policy_folder}"
                 else:
+                    # Client only: docs/clientdocuments/CLIENTCODE/general/
                     output_dir = f"docs/clientdocuments/{client_code}/general"
             else:
-                output_dir = "docs/generated"
+                # No client: docs/templates/TEMPLATENAME/
+                template_folder = template_name_clean[:50]  # Limit length
+                output_dir = f"docs/templates/{template_folder}"
             
             os.makedirs(output_dir, exist_ok=True)
             
-            # Generate filename
-            filename_pattern = template.default_filename_pattern or "{template_name}_{timestamp}.docx"
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            output_filename = filename_pattern.format(
-                template_name=template.name.replace(' ', '_'),
-                timestamp=timestamp,
-                client_code=client_code or 'UNKNOWN',
-                policy_id=policy_id or 'UNKNOWN'
-            )
-            
+            # Use UUID for stored filename to avoid collisions
             stored_filename = f"{uuid.uuid4()}.docx"
             output_path = os.path.join(output_dir, stored_filename)
             

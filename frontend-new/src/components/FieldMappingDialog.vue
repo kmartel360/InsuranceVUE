@@ -167,9 +167,18 @@ const removeDatabaseField = index => {
 
 // Add custom field
 const addCustomField = (variableName = '') => {
+  // Auto-detect field type from name
+  let fieldType = 'text'
+  if (variableName.toLowerCase().startsWith('chk_') || variableName.toLowerCase().includes('checkbox')) {
+    fieldType = 'checkbox'
+  } else if (variableName.toLowerCase().includes('date')) {
+    fieldType = 'date'
+  }
+  
   customFields.value.push({
     name: variableName,
-    default_value: '',
+    field_type: fieldType,
+    default_value: null,
   })
   
   // If we used an unmapped variable, remove it from the list
@@ -641,7 +650,7 @@ onMounted(() => {
                       <VRow>
                         <VCol
                           cols="12"
-                          md="5"
+                          md="4"
                         >
                           <VTextField
                             v-model="field.name"
@@ -652,15 +661,38 @@ onMounted(() => {
                         </VCol>
                         <VCol
                           cols="12"
-                          md="6"
+                          md="3"
+                        >
+                          <VSelect
+                            v-model="field.field_type"
+                            label="Field Type"
+                            :items="[
+                              { value: 'text', title: 'Text' },
+                              { value: 'checkbox', title: 'Checkbox' },
+                              { value: 'date', title: 'Date' },
+                            ]"
+                            density="compact"
+                          />
+                        </VCol>
+                        <VCol
+                          cols="12"
+                          md="4"
                         >
                           <VTextField
+                            v-if="field.field_type !== 'checkbox'"
                             v-model="field.default_value"
-                            label="Default Value"
-                            placeholder="e.g., Martel Insurance or {{ today }}"
+                            label="Default Value (Optional)"
+                            placeholder="Leave blank for user input"
                             density="compact"
-                            hint="Use {{ today }} for current date"
-                            persistent-hint
+                            clearable
+                          />
+                          <VCheckbox
+                            v-else
+                            v-model="field.default_value"
+                            label="Default Checked"
+                            density="compact"
+                            :true-value="true"
+                            :false-value="false"
                           />
                         </VCol>
                         <VCol

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { generateDocument } from '@/services/templateApi'
+import { generateDocument, getTemplate } from '@/services/templateApi'
 import { clientApi, policyApi } from '@/services/api'
 
 const props = defineProps({
@@ -13,9 +13,70 @@ const props = defineProps({
     required: false,
     default: null,
   },
+  preSelectedClient: {
+    type: String,
+    required: false,
+    default: null,
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'generated'])
+
+// Full template data with field mappings
+const fullTemplate = ref(null)
+const loadingTemplate = ref(false)
+
+// Load full template data
+const loadFullTemplate = async (templateId) => {
+  if (!templateId) return
+  
+  loadingTemplate.value = true
+  try {
+    const data = await getTemplate(templateId)
+    fullTemplate.value = data
+    console.log('Loaded full template:', data)
+  } catch (err) {
+    console.error('Failed to load template:', err)
+    error.value = 'Failed to load template details'
+  } finally {
+    loadingTemplate.value = false
+  }
+}
+
+// Debug template prop
+watch(() => props.template, (newVal) => {
+  console.log('=== TEMPLATE PROP CHANGED ===')
+  console.log('Template:', newVal)
+  if (newVal?.id) {
+    loadFullTemplate(newVal.id)
+  }
+}, { immediate: true, deep: true })
+
+// Load pre-selected client
+const loadPreSelectedClient = async (customerCode) => {
+  if (!customerCode) return
+  
+  try {
+    const response = await clientApi.getOne(customerCode)
+    const clientData = response.data || response
+    const personalName = `${clientData.first_name || ''} ${clientData.last_name || ''}`.trim()
+    const displayName = personalName || clientData.company_name || 'Unknown'
+    selectedClient.value = {
+      ...clientData,
+      display_name: `${clientData.customer_code} - ${displayName}`,
+    }
+    console.log('Pre-selected client loaded:', selectedClient.value)
+  } catch (err) {
+    console.error('Failed to load pre-selected client:', err)
+  }
+}
+
+// Watch for pre-selected client
+watch(() => props.preSelectedClient, (newVal) => {
+  if (newVal) {
+    loadPreSelectedClient(newVal)
+  }
+}, { immediate: true })
 
 const show = computed({
   get: () => props.modelValue,
@@ -37,6 +98,7 @@ const selectedClientDetails = ref(null)
 // Step 2: Policy selection (if template requires policy)
 const policies = ref([])
 const loadingPolicies = ref(false)
+const policiesLoaded = ref(false)
 const selectedPolicy = ref(null)
 const selectedPolicyDetails = ref(null)
 
@@ -45,23 +107,101 @@ const customValues = ref({})
 
 // Parse field mappings
 const fieldMappings = computed(() => {
-  if (!props.template || !props.template.field_mappings) return { database_fields: [], custom_fields: [], extracted_variables: [] }
+  const template = fullTemplate.value || props.template
+  if (!template || !template.field_mappings) return { database_fields: [], custom_fields: [], extracted_variables: [] }
   
   try {
-    return typeof props.template.field_mappings === 'string'
-      ? JSON.parse(props.template.field_mappings)
-      : props.template.field_mappings
+    return typeof template.field_mappings === 'string'
+      ? JSON.parse(template.field_mappings)
+      : template.field_mappings
   } catch (e) {
     console.error('Failed to parse field mappings:', e)
     return { database_fields: [], custom_fields: [], extracted_variables: [] }
   }
 })
 
-const customFields = computed(() => fieldMappings.value.custom_fields || [])
-const hasPolicyFields = computed(() => {
-  const dbFields = fieldMappings.value.database_fields || []
-  return dbFields.some(f => f.source_table === 'policy')
+const customFields = computed(() => {
+  const template = fullTemplate.value || props.template
+  
+  // First try from field_mappings
+  let fields = fieldMappings.value.custom_fields
+  
+  // Handle both array and {fields: []} format
+  if (Array.isArray(fields) && fields.length > 0) {
+    console.log('Found custom fields from field_mappings (array):', fields)
+    return fields
+  }
+  if (fields && Array.isArray(fields.fields) && fields.fields.length > 0) {
+    console.log('Found custom fields from field_mappings (object):', fields.fields)
+    return fields.fields
+  }
+  
+  // Fallback to template.custom_fields property
+  if (template?.custom_fields) {
+    try {
+      const customFieldsData = typeof template.custom_fields === 'string'
+        ? JSON.parse(template.custom_fields)
+        : template.custom_fields
+      
+      if (Array.isArray(customFieldsData)) {
+        console.log('Found custom fields from template.custom_fields (array):', customFieldsData)
+        return customFieldsData
+      }
+      if (customFieldsData && Array.isArray(customFieldsData.fields)) {
+        console.log('Found custom fields from template.custom_fields (object):', customFieldsData.fields)
+        return customFieldsData.fields
+      }
+    } catch (e) {
+      console.error('Failed to parse custom_fields:', e)
+    }
+  }
+  
+  console.log('No custom fields found. Template:', template)
+  console.log('Field mappings:', fieldMappings.value)
+  return []
 })
+
+// Check if template needs policy data
+const needsPolicy = computed(() => {
+  const template = fullTemplate.value || props.template
+  return template?.requires_policy || false
+})
+
+// Check if template needs client data
+const needsClient = computed(() => {
+  // If template requires policy, we need client to load policies
+  if (needsPolicy.value) return true
+  
+  // Otherwise check if there are client/policy database fields
+  const dbFields = fieldMappings.value.database_fields || []
+  return dbFields.some(f => f.source_table === 'client' || f.source_table === 'policy')
+})
+
+// Wizard steps configuration
+const wizardSteps = computed(() => {
+  const steps = []
+  let stepNumber = 1
+  
+  // Only show client selection if needed and not pre-selected
+  if (needsClient.value && !props.preSelectedClient) {
+    steps.push({ number: stepNumber++, key: 'client', title: 'Select Client', icon: 'ri-user-line' })
+  }
+  
+  if (needsPolicy.value) {
+    steps.push({ number: stepNumber++, key: 'policy', title: 'Select Policy', icon: 'ri-file-text-line' })
+  }
+  
+  if (customFields.value.length > 0) {
+    steps.push({ number: stepNumber++, key: 'custom', title: 'Custom Fields', icon: 'ri-edit-line' })
+  }
+  
+  steps.push({ number: stepNumber++, key: 'review', title: 'Review & Generate', icon: 'ri-checkbox-multiple-line' })
+  
+  return steps
+})
+
+const totalSteps = computed(() => wizardSteps.value.length)
+const currentStepInfo = computed(() => wizardSteps.value.find(s => s.number === currentStep.value))
 
 // Search clients
 const handleClientSearch = async () => {
@@ -97,16 +237,21 @@ const selectClient = async client => {
   selectedClient.value = client.customer_code
   selectedClientDetails.value = client
   clientSearchResults.value = []
+  clientSearch.value = ''
   
   // Load policies if needed
-  if (hasPolicyFields.value) {
+  if (needsPolicy.value) {
     await loadPolicies(client.customer_code)
   }
+  
+  // Auto-advance to next step
+  nextStep()
 }
 
 // Load policies
 const loadPolicies = async clientCode => {
   loadingPolicies.value = true
+  policiesLoaded.value = false
   try {
     const response = await clientApi.getOne(clientCode, { include: 'policies' })
     const clientPolicies = response.data.policies || []
@@ -114,10 +259,12 @@ const loadPolicies = async clientCode => {
       ...policy,
       policy_display: `${policy.policy_number || 'N/A'} - ${policy.line_of_business || 'Unknown'}`
     }))
+    policiesLoaded.value = true
   }
   catch (err) {
     console.error('Failed to load policies:', err)
     error.value = 'Failed to load policies'
+    policiesLoaded.value = true
   }
   finally {
     loadingPolicies.value = false
@@ -128,33 +275,32 @@ const loadPolicies = async clientCode => {
 const selectPolicy = policy => {
   selectedPolicy.value = policy.id
   selectedPolicyDetails.value = policy
+  
+  // Auto-advance to next step
+  nextStep()
 }
 
 // Navigation
 const canProceed = computed(() => {
-  if (currentStep.value === 1) return selectedClient.value !== null
-  if (currentStep.value === 2) return !hasPolicyFields.value || selectedPolicy.value !== null
-  if (currentStep.value === 3) return true
+  const stepInfo = currentStepInfo.value
+  if (!stepInfo) return false
+  
+  if (stepInfo.key === 'client') return selectedClient.value !== null
+  if (stepInfo.key === 'policy') return selectedPolicy.value !== null
+  if (stepInfo.key === 'custom') return true
+  if (stepInfo.key === 'review') return true
+  
   return false
 })
 
 const nextStep = () => {
-  if (currentStep.value === 1) {
-    // Skip step 2 if no policy fields needed
-    if (!hasPolicyFields.value) {
-      currentStep.value = 3
-    } else {
-      currentStep.value = 2
-    }
-  } else {
+  if (currentStep.value < totalSteps.value) {
     currentStep.value++
   }
 }
 
 const previousStep = () => {
-  if (currentStep.value === 3 && !hasPolicyFields.value) {
-    currentStep.value = 1
-  } else {
+  if (currentStep.value > 1) {
     currentStep.value--
   }
 }
@@ -167,6 +313,8 @@ const resetWizard = () => {
   selectedPolicyDetails.value = null
   clientSearch.value = ''
   clientSearchResults.value = []
+  policies.value = []
+  policiesLoaded.value = false
   customValues.value = {}
   error.value = ''
 }
@@ -180,9 +328,17 @@ const handleGenerate = async () => {
   
   try {
     const params = {
-      client_code: selectedClient.value,
-      policy_id: selectedPolicy.value,
       custom_values: customValues.value,
+    }
+    
+    // Only include client_code if template needs client data
+    if (needsClient.value && selectedClient.value) {
+      params.client_code = selectedClient.value
+    }
+    
+    // Only include policy_id if template needs policy data
+    if (needsPolicy.value && selectedPolicy.value) {
+      params.policy_id = selectedPolicy.value
     }
     
     console.log('Generating document:', params)
@@ -213,6 +369,23 @@ const closeDialog = () => {
   resetWizard()
   show.value = false
 }
+
+// Watch for template changes and reset wizard
+watch(() => props.template, (newTemplate) => {
+  if (newTemplate) {
+    resetWizard()
+    
+    // Initialize custom values with defaults
+    const defaults = {}
+    customFields.value.forEach(field => {
+      if (field.default_value) {
+        defaults[field.name] = field.default_value
+      }
+    })
+    customValues.value = defaults
+  }
+}, { immediate: true })
+
 
 // Initialize custom values when dialog opens
 watch(() => props.modelValue, (isOpen) => {
@@ -311,54 +484,28 @@ watch(() => props.modelValue, (isOpen) => {
           hide-actions
           class="mb-4"
         >
-          <VStepperStepIcon
-            :complete="currentStep > 1"
-            :icon="currentStep > 1 ? 'ri-checkbox-circle-line' : 'ri-user-line'"
-            :step="1"
-          >
-            Select Client
-          </VStepperStepIcon>
-          
-          <VDivider />
-          
-          <VStepperStepIcon
-            v-if="hasPolicyFields"
-            :complete="currentStep > 2"
-            :icon="currentStep > 2 ? 'ri-checkbox-circle-line' : 'ri-file-text-line'"
-            :step="2"
-          >
-            Select Policy
-          </VStepperStepIcon>
-          
-          <VDivider v-if="hasPolicyFields" />
-          
-          <VStepperStepIcon
-            :complete="currentStep > 3"
-            :icon="currentStep > 3 ? 'ri-checkbox-circle-line' : 'ri-edit-line'"
-            :step="hasPolicyFields ? 3 : 2"
-          >
-            Custom Fields
-          </VStepperStepIcon>
-          
-          <VDivider />
-          
-          <VStepperStepIcon
-            :complete="false"
-            icon="ri-checkbox-multiple-line"
-            :step="hasPolicyFields ? 4 : 3"
-          >
-            Review & Generate
-          </VStepperStepIcon>
+          <template v-for="(step, index) in wizardSteps" :key="step.key">
+            <VStepperStepIcon
+              :complete="currentStep > step.number"
+              :icon="currentStep > step.number ? 'ri-checkbox-circle-line' : step.icon"
+              :step="step.number"
+            >
+              {{ step.title }}
+            </VStepperStepIcon>
+            
+            <VDivider v-if="index < wizardSteps.length - 1" />
+          </template>
         </VStepperIcon>
 
         <!-- Context Cards -->
         <VRow
-          v-if="selectedClient"
+          v-if="selectedClient || selectedPolicy"
           class="mb-4"
         >
           <VCol
+            v-if="selectedClient"
             cols="12"
-            md="6"
+            :md="selectedPolicy ? 6 : 12"
           >
             <VCard
               variant="tonal"
@@ -385,7 +532,7 @@ watch(() => props.modelValue, (isOpen) => {
           <VCol
             v-if="selectedPolicy"
             cols="12"
-            md="6"
+            :md="selectedClient ? 6 : 12"
           >
             <VCard
               variant="tonal"
@@ -412,9 +559,14 @@ watch(() => props.modelValue, (isOpen) => {
 
         <!-- Step Content -->
         <VWindow v-model="currentStep">
-          <!-- Step 1: Select Client -->
-          <VWindowItem :value="1">
-            <VCard variant="outlined">
+          <!-- Step: Select Client -->
+          <VWindowItem
+            v-for="step in wizardSteps"
+            :key="step.key"
+            :value="step.number"
+          >
+            <!-- Client Selection -->
+            <VCard v-if="step.key === 'client'" variant="outlined">
               <VCardText>
                 <div class="text-h6 mb-4">
                   Select Client
@@ -423,7 +575,7 @@ watch(() => props.modelValue, (isOpen) => {
                 <VTextField
                   v-model="clientSearch"
                   label="Search Clients"
-                  placeholder="Search by name or code..."
+                  placeholder="Search by name, code, or company..."
                   density="compact"
                   prepend-inner-icon="ri-search-line"
                   clearable
@@ -439,6 +591,7 @@ watch(() => props.modelValue, (isOpen) => {
                   <VListItem
                     v-for="client in clientSearchResults"
                     :key="client.customer_code"
+                    :active="selectedClient === client.customer_code"
                     @click="selectClient(client)"
                   >
                     <template #prepend>
@@ -465,14 +618,9 @@ watch(() => props.modelValue, (isOpen) => {
                 />
               </VCardText>
             </VCard>
-          </VWindowItem>
 
-          <!-- Step 2: Select Policy (if needed) -->
-          <VWindowItem
-            v-if="hasPolicyFields"
-            :value="2"
-          >
-            <VCard variant="outlined">
+            <!-- Policy Selection -->
+            <VCard v-else-if="step.key === 'policy'" variant="outlined">
               <VCardText>
                 <div class="text-h6 mb-4">
                   Select Policy
@@ -484,7 +632,7 @@ watch(() => props.modelValue, (isOpen) => {
                 />
 
                 <VList
-                  v-else-if="policies.length > 0"
+                  v-else-if="policiesLoaded && policies.length > 0"
                   density="compact"
                 >
                   <VListItem
@@ -504,34 +652,65 @@ watch(() => props.modelValue, (isOpen) => {
                 </VList>
 
                 <VAlert
-                  v-else
+                  v-else-if="policiesLoaded && policies.length === 0"
                   type="warning"
                   variant="tonal"
                 >
                   No policies found for this client.
                 </VAlert>
+
+                <VAlert
+                  v-else
+                  type="info"
+                  variant="tonal"
+                >
+                  Please select a client first to load their policies.
+                </VAlert>
               </VCardText>
             </VCard>
-          </VWindowItem>
 
-          <!-- Step 3: Custom Fields -->
-          <VWindowItem :value="hasPolicyFields ? 3 : 2">
-            <VCard variant="outlined">
+            <!-- Custom Fields -->
+            <VCard v-else-if="step.key === 'custom'" variant="outlined">
               <VCardText>
                 <div class="text-h6 mb-4">
                   Custom Field Values
                 </div>
 
                 <div v-if="customFields.length > 0">
-                  <VTextField
-                    v-for="field in customFields"
-                    :key="field.name"
-                    v-model="customValues[field.name]"
-                    :label="field.name"
-                    :placeholder="field.default_value || `Enter ${field.name}`"
-                    density="compact"
-                    class="mb-3"
-                  />
+                  <template v-for="field in customFields" :key="field.name">
+                    <!-- Text Field -->
+                    <VTextField
+                      v-if="!field.field_type || field.field_type === 'text'"
+                      v-model="customValues[field.name]"
+                      :label="field.name"
+                      :placeholder="field.default_value ? `Default: ${field.default_value}` : `Enter ${field.name}`"
+                      density="compact"
+                      clearable
+                      class="mb-3"
+                    />
+                    
+                    <!-- Date Field -->
+                    <VTextField
+                      v-else-if="field.field_type === 'date'"
+                      v-model="customValues[field.name]"
+                      :label="field.name"
+                      type="date"
+                      density="compact"
+                      clearable
+                      class="mb-3"
+                    />
+                    
+                    <!-- Checkbox -->
+                    <VCheckbox
+                      v-else-if="field.field_type === 'checkbox'"
+                      v-model="customValues[field.name]"
+                      :label="field.name"
+                      density="compact"
+                      class="mb-3"
+                      :true-value="true"
+                      :false-value="false"
+                    />
+                  </template>
                 </div>
 
                 <VAlert
@@ -539,15 +718,13 @@ watch(() => props.modelValue, (isOpen) => {
                   type="info"
                   variant="tonal"
                 >
-                  No custom fields configured. All fields will be auto-populated from the database.
+                  No custom fields configured.
                 </VAlert>
               </VCardText>
             </VCard>
-          </VWindowItem>
 
-          <!-- Step 4: Review -->
-          <VWindowItem :value="hasPolicyFields ? 4 : 3">
-            <VCard variant="outlined">
+            <!-- Review -->
+            <VCard v-else-if="step.key === 'review'" variant="outlined">
               <VCardText>
                 <div class="text-h6 mb-4">
                   Review & Generate
@@ -562,7 +739,7 @@ watch(() => props.modelValue, (isOpen) => {
                     <VListItemSubtitle>{{ template?.name }}</VListItemSubtitle>
                   </VListItem>
 
-                  <VListItem>
+                  <VListItem v-if="needsClient && selectedClient">
                     <template #prepend>
                       <VIcon icon="ri-user-line" />
                     </template>
@@ -570,7 +747,7 @@ watch(() => props.modelValue, (isOpen) => {
                     <VListItemSubtitle>{{ selectedClientDetails?.display_name }}</VListItemSubtitle>
                   </VListItem>
 
-                  <VListItem v-if="selectedPolicy">
+                  <VListItem v-if="needsPolicy && selectedPolicy">
                     <template #prepend>
                       <VIcon icon="ri-file-text-line" />
                     </template>
@@ -583,7 +760,11 @@ watch(() => props.modelValue, (isOpen) => {
                       <VIcon icon="ri-edit-line" />
                     </template>
                     <VListItemTitle>Custom Fields</VListItemTitle>
-                    <VListItemSubtitle>{{ customFields.length }} field(s) configured</VListItemSubtitle>
+                    <VListItemSubtitle>
+                      <div v-for="field in customFields" :key="field.name" class="text-caption">
+                        {{ field.name }}: {{ customValues[field.name] || '(empty)' }}
+                      </div>
+                    </VListItemSubtitle>
                   </VListItem>
                 </VList>
               </VCardText>
@@ -614,7 +795,7 @@ watch(() => props.modelValue, (isOpen) => {
           Cancel
         </VBtn>
         <VBtn
-          v-if="currentStep < (hasPolicyFields ? 4 : 3)"
+          v-if="currentStep < totalSteps"
           color="primary"
           :disabled="!canProceed"
           @click="nextStep"

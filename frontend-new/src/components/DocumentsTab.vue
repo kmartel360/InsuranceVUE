@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import documentApi from '@/services/documentApi'
 import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
 import EditDocumentDialog from '@/components/EditDocumentDialog.vue'
+import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 
 const props = defineProps({
   customerCode: {
@@ -23,6 +24,8 @@ const showDeleteDialog = ref(false)
 const documentToDelete = ref(null)
 const showEditDialog = ref(false)
 const documentToEdit = ref(null)
+const showGenerateDialog = ref(false)
+const selectedTemplate = ref(null)
 
 // Filters
 const selectedCategoryFilter = ref(null)
@@ -83,6 +86,18 @@ const handleUpload = async (formData) => {
     console.error('Upload failed:', error)
     showError(error.response?.data?.error || 'Upload failed')
   }
+}
+
+const handleGenerate = (template) => {
+  selectedTemplate.value = template
+  showGenerateDialog.value = true
+}
+
+const onDocumentGenerated = async () => {
+  showGenerateDialog.value = false
+  selectedTemplate.value = null
+  showSuccess('Document generated successfully')
+  await loadDocuments()
 }
 
 const handleDownload = async (document) => {
@@ -253,13 +268,22 @@ onMounted(async () => {
           @update:model-value="loadDocuments"
         />
       </VCol>
-      <VCol cols="12" md="3" class="d-flex justify-end align-center">
+      <VCol cols="12" md="3" class="d-flex justify-end align-center flex-wrap gap-2">
+        <VBtn
+          color="success"
+          prepend-icon="ri-file-text-line"
+          size="default"
+          @click="showGenerateDialog = true"
+        >
+          Generate
+        </VBtn>
         <VBtn
           color="primary"
           prepend-icon="ri-upload-cloud-line"
+          size="default"
           @click="showUploadDialog = true"
         >
-          Upload Document
+          Upload
         </VBtn>
       </VCol>
     </VRow>
@@ -406,6 +430,15 @@ onMounted(async () => {
       :categories="categories"
       :policies="policies"
       @save="handleUpdate"
+    />
+
+    <!-- Generate Document Dialog -->
+    <GenerateDocumentDialog
+      v-if="showGenerateDialog"
+      v-model="showGenerateDialog"
+      :template="selectedTemplate"
+      :pre-selected-client="customerCode"
+      @generated="onDocumentGenerated"
     />
 
     <!-- Delete Confirmation Dialog -->
