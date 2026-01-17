@@ -9,6 +9,19 @@
     "files.exclude": {
       "**/__pycache__": true,
       "**/.venv": true
-    }
+    },
+    "sqltools.connections": [
+      {
+        "ssh": "Disabled",
+        "previewLimit": 50,
+        "server": "192.168.0.19",
+        "port": 6332,
+        "driver": "PostgreSQL",
+        "name": "dev sql",
+        "database": "insurance_db",
+        "username": "insurance_user",
+        "password": "adminadmin"
+      }
+    ]
   }
 }
