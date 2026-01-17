@@ -48,7 +48,7 @@ def upgrade():
     # Policy-specific categories (require policy_id)
     op.execute("""
         UPDATE document_categories 
-        SET requires_policy = 1
+        SET requires_policy = TRUE
         WHERE name IN ('AUTOPLUS', 'MVR', 'LICENSE', 'OWNERSHIP', 'AUTO NB', 'HOME NB', 
                       'CANCELLATION', 'POLICY CHANGE', 'QUOTE', 'UNDERWRITING', 
                       'HOME NB CHECKLIST', 'AUTO NB CHECKLIST', 'CERTIFICATE', 'HOME BINDER')
