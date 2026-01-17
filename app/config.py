@@ -34,4 +34,8 @@ class Config:
     # Match frontend docs expectation (frontend-new/INSURANCE_README.md)
     APIFAIRY_UI_PATH = '/apidocs'
     # Keep explicit for clarity (APIFairy default is '/apispec.json')
-    APIFAIRY_APISPEC_PATH = '/apispec.json'
+    APIFAIRY_APISPEC_PATH = '/apispec.json'    
+    # File upload configuration
+    MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB max file upload
+    UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', 'instance/uploads')
+    TEMPLATE_FOLDER = os.getenv('TEMPLATE_FOLDER', 'instance/document_templates')

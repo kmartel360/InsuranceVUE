@@ -213,6 +213,13 @@ class TemplateService:
         # Add custom field values
         context.update(custom_values)
         
+        # Add automatic system fields
+        from datetime import datetime
+        context['current_date'] = datetime.now().strftime('%Y-%m-%d')
+        context['current_datetime'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        context['current_year'] = datetime.now().year
+        context['today'] = datetime.now().strftime('%Y-%m-%d')  # Alias for current_date
+        
         return context
     
     @staticmethod
@@ -292,10 +299,26 @@ class TemplateService:
             # Save generated document
             doc.save(output_path)
             
-            # Get document category for generated documents (use "CERTIFICATE" or create one)
-            doc_category = DocumentCategory.query.filter_by(name='CERTIFICATE').first()
+            # Find document category based on template's category name
+            doc_category = None
+            if template.category:
+                doc_category = DocumentCategory.query.filter_by(
+                    name=template.category,
+                    is_active=True
+                ).first()
+            
+            # Fallback to CERTIFICATE category or any client_document category
+            if not doc_category:
+                doc_category = DocumentCategory.query.filter_by(name='CERTIFICATE').first()
             if not doc_category:
                 doc_category = DocumentCategory.query.filter_by(category_type='client_document').first()
+            
+            # Last resort: use first active category
+            if not doc_category:
+                doc_category = DocumentCategory.query.filter_by(is_active=True).first()
+            
+            if not doc_category:
+                raise ValueError("No document category found. Please configure document categories.")
             
             # Create Document record
             document = Document(

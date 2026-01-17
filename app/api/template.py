@@ -8,9 +8,11 @@ Endpoints for managing document templates:
 - List and manage templates
 """
 
+import os
 import json
-from flask import Blueprint, request, jsonify, g, send_file
-from werkzeug.exceptions import BadRequest
+import traceback
+from flask import Blueprint, request, jsonify, g, send_file, current_app
+from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document
@@ -19,6 +21,18 @@ from app.utils.field_resolver import FieldResolver
 
 
 template_bp = Blueprint('template', __name__, url_prefix='/api')
+
+
+# Add error handler for file too large
+@template_bp.errorhandler(413)
+@template_bp.errorhandler(RequestEntityTooLarge)
+def handle_file_too_large(e):
+    """Handle file upload size exceeded error"""
+    max_size = current_app.config.get('MAX_CONTENT_LENGTH', 50 * 1024 * 1024)
+    max_size_mb = max_size / (1024 * 1024)
+    return jsonify({
+        'error': f'File too large. Maximum size is {max_size_mb:.0f}MB'
+    }), 413
 
 
 # ============================================================================
@@ -151,16 +165,30 @@ def upload_template():
         return '', 200
     
     try:
+        current_app.logger.info("=== Template Upload Started ===")
+        current_app.logger.info(f"Request files: {list(request.files.keys())}")
+        current_app.logger.info(f"Request form: {dict(request.form)}")
+        
         # Get file
         if 'file' not in request.files:
+            current_app.logger.error("No file in request.files")
             return jsonify({'error': 'No file provided'}), 400
         
         file = request.files['file']
         
+        if not file or not file.filename:
+            current_app.logger.error("File object empty or no filename")
+            return jsonify({'error': 'No file selected'}), 400
+        
+        current_app.logger.info(f"File received: {file.filename}, content_type: {file.content_type}")
+        
         # Get metadata from form
         name = request.form.get('name')
         if not name:
+            current_app.logger.error("Template name missing")
             return jsonify({'error': 'Template name is required'}), 400
+        
+        current_app.logger.info(f"Template name: {name}")
         
         metadata = {
             'name': name,
@@ -170,17 +198,30 @@ def upload_template():
             'uploaded_by': g.current_user.email if hasattr(g, 'current_user') else None
         }
         
+        current_app.logger.info(f"Metadata: {metadata}")
+        
+        # Validate file
+        is_valid, error_msg = TemplateService.validate_file(file)
+        if not is_valid:
+            current_app.logger.error(f"File validation failed: {error_msg}")
+            return jsonify({'error': error_msg}), 400
+        
+        current_app.logger.info("File validation passed, saving template...")
+        
         # Save template
         template = TemplateService.save_template(file, metadata)
+        
+        current_app.logger.info(f"Template saved successfully: ID={template.id}")
         
         # Parse extracted variables
         try:
             mappings = json.loads(template.field_mappings)
             extracted_vars = mappings.get('extracted_variables', [])
-        except:
+        except Exception as e:
+            current_app.logger.warning(f"Failed to parse field mappings: {e}")
             extracted_vars = []
         
-        return jsonify({
+        response_data = {
             'message': 'Template uploaded successfully',
             'template': {
                 'id': template.id,
@@ -196,8 +237,32 @@ def upload_template():
                 'uploaded_at': template.uploaded_at.isoformat(),
                 'uploaded_by': template.uploaded_by
             }
-        }), 201
+        }
         
+        current_app.logger.info("=== Template Upload Completed Successfully ===")
+        return jsonify(response_data), 201
+        
+    except RequestEntityTooLarge as e:
+        current_app.logger.error(f"File too large: {e}")
+        max_size = current_app.config.get('MAX_CONTENT_LENGTH', 50 * 1024 * 1024)
+        max_size_mb = max_size / (1024 * 1024)
+        return jsonify({
+            'error': f'File too large. Maximum size is {max_size_mb:.0f}MB'
+        }), 413
+        
+    except ValueError as e:
+        current_app.logger.error(f"Validation error: {e}")
+        return jsonify({'error': str(e)}), 400
+        
+    except Exception as e:
+        current_app.logger.error(f"Upload failed with exception: {e}")
+        current_app.logger.error(traceback.format_exc())
+        return jsonify({
+            'error': f'Upload failed: {str(e)}',
+            'details': traceback.format_exc() if current_app.debug else None
+        }), 500
+
+
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     except Exception as e:
@@ -320,7 +385,7 @@ def update_template(template_id):
 
 @template_bp.route('/document-templates/<int:template_id>', methods=['DELETE', 'OPTIONS'])
 def delete_template(template_id):
-    """Soft delete template (set is_active=False)."""
+    """Delete template permanently."""
     if request.method == 'OPTIONS':
         return '', 200
     
@@ -329,13 +394,22 @@ def delete_template(template_id):
         if not template:
             return jsonify({'error': 'Template not found'}), 404
         
-        # Soft delete
-        template.is_active = False
+        # Delete the physical file if it exists
+        if template.template_path and os.path.exists(template.template_path):
+            try:
+                os.remove(template.template_path)
+                current_app.logger.info(f"Deleted template file: {template.template_path}")
+            except Exception as e:
+                current_app.logger.warning(f"Failed to delete file {template.template_path}: {e}")
+        
+        # Hard delete from database
+        db.session.delete(template)
         db.session.commit()
         
-        return jsonify({'message': 'Template deactivated successfully'}), 200
+        return jsonify({'message': 'Template deleted successfully'}), 200
         
     except Exception as e:
+        current_app.logger.error(f"Error deleting template: {e}")
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
@@ -359,14 +433,18 @@ def update_field_mappings(template_id):
         return '', 200
     
     try:
+        current_app.logger.info(f"=== UPDATE FIELD MAPPINGS for template {template_id} ===")
+        
         template = DocumentTemplate.query.get(template_id)
         if not template:
             return jsonify({'error': 'Template not found'}), 404
         
         data = request.get_json()
+        current_app.logger.info(f"Received data: {data}")
         
         # Validate field mappings
         if 'database_fields' in data:
+            current_app.logger.info(f"Database fields count: {len(data['database_fields'])}")
             for mapping in data['database_fields']:
                 table = mapping.get('source_table')
                 field = mapping.get('source_field')
@@ -375,27 +453,36 @@ def update_field_mappings(template_id):
                     if not is_valid:
                         return jsonify({'error': error}), 400
         
+        if 'custom_fields' in data:
+            current_app.logger.info(f"Custom fields count: {len(data['custom_fields'])}")
+            current_app.logger.info(f"Custom fields: {data['custom_fields']}")
+        
         # Get existing extracted variables
         try:
             existing_mappings = json.loads(template.field_mappings)
             extracted_vars = existing_mappings.get('extracted_variables', [])
+            current_app.logger.info(f"Existing extracted_vars: {extracted_vars}")
         except:
             extracted_vars = []
         
         # Update field mappings
         new_mappings = {
             'database_fields': data.get('database_fields', []),
+            'custom_fields': data.get('custom_fields', []),
             'extracted_variables': extracted_vars
         }
+        current_app.logger.info(f"New mappings: {new_mappings}")
+        
         template.field_mappings = json.dumps(new_mappings)
         
-        # Update custom fields
+        # Also update custom fields in separate column for backward compatibility
         if 'custom_fields' in data:
             template.custom_fields = json.dumps({'fields': data['custom_fields']})
         
         template.version += 1
         
         db.session.commit()
+        current_app.logger.info(f"Field mappings updated successfully, new version: {template.version}")
         
         return jsonify({
             'message': 'Field mappings updated successfully',
@@ -403,6 +490,8 @@ def update_field_mappings(template_id):
         }), 200
         
     except Exception as e:
+        current_app.logger.error(f"Error updating field mappings: {e}")
+        current_app.logger.error(traceback.format_exc())
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
 

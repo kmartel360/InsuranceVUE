@@ -1,8 +1,9 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { getTemplates, deleteTemplate } from '@/services/templateApi'
+import { getTemplates, deleteTemplate, generateDocument } from '@/services/templateApi'
 import TemplateUploadDialog from '@/components/TemplateUploadDialog.vue'
 import FieldMappingDialog from '@/components/FieldMappingDialog.vue'
+import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 
 const loading = ref(false)
 const templates = ref([])
@@ -11,6 +12,8 @@ const showFieldMappingDialog = ref(false)
 const selectedTemplateId = ref(null)
 const showDeleteDialog = ref(false)
 const templateToDelete = ref(null)
+const showGenerateDialog = ref(false)
+const selectedTemplate = ref(null)
 
 // Snackbar
 const snackbar = ref(false)
@@ -98,6 +101,16 @@ const openFieldMapping = template => {
   showFieldMappingDialog.value = true
 }
 
+const openGenerate = template => {
+  selectedTemplate.value = template
+  selectedTemplateId.value = template.id
+  showGenerateDialog.value = true
+}
+
+const handleDocumentGenerated = document => {
+  showSuccess(`Document "${document.filename}" generated successfully!`)
+}
+
 const confirmDelete = template => {
   templateToDelete.value = template
   showDeleteDialog.value = true
@@ -180,7 +193,7 @@ onMounted(() => {
         </div>
         <VBtn
           color="primary"
-          prepend-icon="mdi-upload"
+          prepend-icon="ri-upload-line"
           @click="showUploadDialog = true"
         >
           Upload Template
@@ -199,7 +212,7 @@ onMounted(() => {
             <VTextField
               v-model="searchQuery"
               label="Search"
-              prepend-inner-icon="mdi-magnify"
+              prepend-inner-icon="ri-search-line"
               placeholder="Search templates..."
               clearable
               density="compact"
@@ -280,9 +293,25 @@ onMounted(() => {
             icon
             size="small"
             variant="text"
+            color="primary"
+            @click="openGenerate(item)"
+          >
+            <VIcon>ri-file-add-line</VIcon>
+            <VTooltip
+              activator="parent"
+              location="top"
+            >
+              Generate Document
+            </VTooltip>
+          </VBtn>
+          
+          <VBtn
+            icon
+            size="small"
+            variant="text"
             @click="openFieldMapping(item)"
           >
-            <VIcon>mdi-cog</VIcon>
+            <VIcon>ri-settings-line</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -298,7 +327,7 @@ onMounted(() => {
             color="error"
             @click="confirmDelete(item)"
           >
-            <VIcon>mdi-delete</VIcon>
+            <VIcon>ri-delete-bin-line</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -316,7 +345,7 @@ onMounted(() => {
               color="grey"
               class="mb-4"
             >
-              mdi-file-document-outline
+              ri-file-text-line
             </VIcon>
             <div class="text-h6 text-medium-emphasis mb-2">
               No templates found
@@ -346,6 +375,13 @@ onMounted(() => {
       v-model="showFieldMappingDialog"
       :template-id="selectedTemplateId"
       @saved="handleFieldMappingSaved"
+    />
+
+    <!-- Generate Document Dialog -->
+    <GenerateDocumentDialog
+      v-model="showGenerateDialog"
+      :template="selectedTemplate"
+      @generated="handleDocumentGenerated"
     />
 
     <!-- Delete Confirmation Dialog -->

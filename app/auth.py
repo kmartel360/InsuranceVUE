@@ -349,12 +349,15 @@ def load_user_from_token():
     
     # For API endpoints, require authentication
     if request.path.startswith('/api/'):
-        print(f"[AUTH] API endpoint: {request.path}")
+        print(f"[AUTH] ========== AUTH CHECK ==========")
+        print(f"[AUTH] Method: {request.method}")
+        print(f"[AUTH] Path: {request.path}")
+        print(f"[AUTH] Content-Type: {request.content_type}")
         print(f"[AUTH] Auth header present: {bool(auth_header)}")
         print(f"[AUTH] Auth header value: {auth_header[:50] if auth_header else 'None'}...")
         
         if not auth_header or not auth_header.startswith('Bearer '):
-            print("[AUTH] No Bearer token found")
+            print("[AUTH] No Bearer token found - returning 401")
             return jsonify({
                 'error': 'Authentication required',
                 'message': 'Please provide a valid authentication token'

@@ -1,6 +1,7 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { uploadTemplate } from '@/services/templateApi'
+import { getCategories } from '@/services/documentApi'
 
 const props = defineProps({
   modelValue: {
@@ -24,16 +25,37 @@ const category = ref('')
 const requiresPolicy = ref(true)
 const dragging = ref(false)
 const uploading = ref(false)
+const loadingCategories = ref(false)
 const error = ref('')
 const extractedVariables = ref([])
 
-// Categories
-const categories = [
-  { value: 'commercial', title: 'Commercial' },
-  { value: 'auto', title: 'Auto' },
-  { value: 'home', title: 'Home' },
-  { value: 'general', title: 'General' },
-]
+// Categories - loaded from database
+const categories = ref([])
+
+// Load categories from database
+onMounted(async () => {
+  await loadCategories()
+})
+
+const loadCategories = async () => {
+  try {
+    loadingCategories.value = true
+    const response = await getCategories() // Get all active categories
+    
+    categories.value = response.data.map(cat => ({
+      value: cat.name,
+      title: cat.name,
+      subtitle: cat.description,
+      type: cat.category_type,
+      requiresPolicy: cat.requires_policy,
+    }))
+  } catch (err) {
+    console.error('Failed to load categories:', err)
+    error.value = 'Failed to load document categories'
+  } finally {
+    loadingCategories.value = false
+  }
+}
 
 // File validation
 const ALLOWED_EXTENSIONS = ['docx']
@@ -315,11 +337,22 @@ const formatFileSize = bytes => {
             v-model="category"
             label="Category"
             :items="categories"
+            item-title="title"
+            item-value="value"
             placeholder="Select a category"
             :rules="[v => !!v || 'Category is required']"
+            :loading="loadingCategories"
+            :disabled="loadingCategories"
             required
             class="mb-4"
-          />
+          >
+            <template #item="{ props: itemProps, item }">
+              <VListItem
+                v-bind="itemProps"
+                :subtitle="item.raw.subtitle"
+              />
+            </template>
+          </VSelect>
 
           <VCheckbox
             v-model="requiresPolicy"

@@ -7,6 +7,10 @@ import click
 def create_app(config_object=Config):
     app = Flask(__name__)
     app.config.from_object(config_object)
+    
+    # Log configuration
+    print(f"[CONFIG] MAX_CONTENT_LENGTH: {app.config.get('MAX_CONTENT_LENGTH')}")
+    print(f"[CONFIG] TEMPLATE_FOLDER: {app.config.get('TEMPLATE_FOLDER')}")
 
     # initialize extensions
     db.init_app(app)

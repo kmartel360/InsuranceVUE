@@ -33,6 +33,7 @@ const error = ref('')
 const template = ref(null)
 const availableTables = ref([])
 const tableFieldsCache = ref({})
+const databaseFieldsTableFields = ref({}) // Store fields for each database field row
 
 // Tabs
 const currentTab = ref('database')
@@ -58,16 +59,65 @@ const loadTemplateData = async () => {
     const tables = await getAvailableTables()
     availableTables.value = tables
 
-    // Parse field mappings
-    const mappings = templateData.field_mappings || { database_fields: [], custom_fields: [] }
-    databaseFields.value = mappings.database_fields || []
-    customFields.value = templateData.custom_fields || mappings.custom_fields || []
+    // Parse field mappings (handle both string and object)
+    let mappings = { database_fields: [], custom_fields: [], extracted_variables: [] }
+    if (templateData.field_mappings) {
+      try {
+        mappings = typeof templateData.field_mappings === 'string' 
+          ? JSON.parse(templateData.field_mappings) 
+          : templateData.field_mappings
+      } catch (e) {
+        console.error('Failed to parse field mappings:', e)
+      }
+    }
+    
+    databaseFields.value = Array.isArray(mappings.database_fields) ? mappings.database_fields : []
+    
+    // Load fields for existing database field mappings
+    for (let i = 0; i < databaseFields.value.length; i++) {
+      const field = databaseFields.value[i]
+      if (field.source_table) {
+        await onTableSelected(i, field.source_table)
+      }
+    }
+    
+    // Ensure customFields is always an array
+    let customFieldsData = templateData.custom_fields || mappings.custom_fields || []
+    if (typeof customFieldsData === 'string') {
+      try {
+        customFieldsData = JSON.parse(customFieldsData)
+      } catch (e) {
+        customFieldsData = []
+      }
+    }
+    // Backend returns {fields: [...]} structure
+    if (customFieldsData && customFieldsData.fields && Array.isArray(customFieldsData.fields)) {
+      customFields.value = customFieldsData.fields
+    } else {
+      customFields.value = Array.isArray(customFieldsData) ? customFieldsData : []
+    }
 
-    // Extract variables from template
-    // For now, we'll just show mapped variables
-    // TODO: Get actual template variables from backend
-    const mappedVars = new Set(databaseFields.value.map(f => f.variable_name))
-    unmappedVariables.value = []
+    // Show extracted variables as unmapped variables
+    // System fields that are automatically available
+    const systemFields = ['current_date', 'today', 'current_datetime', 'current_year']
+    
+    const extractedVars = mappings.extracted_variables || []
+    const mappedVars = new Set([
+      ...databaseFields.value.map(f => f.variable_name),
+      ...customFields.value.map(f => f.name)
+    ])
+    
+    // Filter out system fields and already mapped variables
+    unmappedVariables.value = extractedVars.filter(v => 
+      !systemFields.includes(v) && !mappedVars.has(v)
+    )
+    
+    console.log('Loaded template data:', {
+      databaseFields: databaseFields.value.length,
+      customFields: customFields.value.length,
+      unmappedVariables: unmappedVariables.value.length,
+      extractedVars: extractedVars.length
+    })
   }
   catch (err) {
     error.value = err.response?.data?.message || 'Failed to load template'
@@ -97,12 +147,17 @@ const loadTableFields = async tableName => {
 }
 
 // Add database field mapping
-const addDatabaseField = () => {
+const addDatabaseField = (variableName = '') => {
   databaseFields.value.push({
-    variable_name: '',
+    variable_name: variableName,
     source_table: '',
     source_field: '',
   })
+  
+  // If we used an unmapped variable, remove it from the list
+  if (variableName) {
+    unmappedVariables.value = unmappedVariables.value.filter(v => v !== variableName)
+  }
 }
 
 // Remove database field mapping
@@ -111,11 +166,21 @@ const removeDatabaseField = index => {
 }
 
 // Add custom field
-const addCustomField = () => {
+const addCustomField = (variableName = '') => {
   customFields.value.push({
-    name: '',
+    name: variableName,
     default_value: '',
   })
+  
+  // If we used an unmapped variable, remove it from the list
+  if (variableName) {
+    unmappedVariables.value = unmappedVariables.value.filter(v => v !== variableName)
+  }
+  
+  // Switch to custom fields tab if adding from unmapped
+  if (variableName) {
+    currentTab.value = 'custom'
+  }
 }
 
 // Remove custom field
@@ -123,16 +188,24 @@ const removeCustomField = index => {
   customFields.value.splice(index, 1)
 }
 
-// Get fields for selected table
-const getFieldsForTable = async (index, tableName) => {
-  if (!tableName) return []
+// Load fields for a specific database field row when table is selected
+const onTableSelected = async (index, tableName) => {
+  if (!tableName) {
+    databaseFieldsTableFields.value[index] = []
+    return
+  }
 
+  // Load fields for this table
   const fields = await loadTableFields(tableName)
-
-  return fields.map(f => ({
+  databaseFieldsTableFields.value[index] = fields.map(f => ({
     value: f.name,
     title: f.name,
   }))
+}
+
+// Get fields for selected table (for rendering)
+const getFieldsForTable = index => {
+  return databaseFieldsTableFields.value[index] || []
 }
 
 // Save field mappings
@@ -140,15 +213,20 @@ const handleSave = async () => {
   // Validate
   const errors = []
 
-  databaseFields.value.forEach((field, index) => {
-    if (!field.variable_name) errors.push(`Database field #${index + 1}: Variable name is required`)
-    if (!field.source_table) errors.push(`Database field #${index + 1}: Source table is required`)
-    if (!field.source_field) errors.push(`Database field #${index + 1}: Source field is required`)
-  })
+  // Ensure arrays exist before forEach
+  if (Array.isArray(databaseFields.value)) {
+    databaseFields.value.forEach((field, index) => {
+      if (!field.variable_name) errors.push(`Database field #${index + 1}: Variable name is required`)
+      if (!field.source_table) errors.push(`Database field #${index + 1}: Source table is required`)
+      if (!field.source_field) errors.push(`Database field #${index + 1}: Source field is required`)
+    })
+  }
 
-  customFields.value.forEach((field, index) => {
-    if (!field.name) errors.push(`Custom field #${index + 1}: Name is required`)
-  })
+  if (Array.isArray(customFields.value)) {
+    customFields.value.forEach((field, index) => {
+      if (!field.name) errors.push(`Custom field #${index + 1}: Name is required`)
+    })
+  }
 
   if (errors.length > 0) {
     error.value = errors.join('\n')
@@ -165,12 +243,21 @@ const handleSave = async () => {
       custom_fields: customFields.value,
     }
 
+    console.log('Saving field mappings:', {
+      templateId: props.templateId,
+      databaseFieldsCount: mappings.database_fields.length,
+      customFieldsCount: mappings.custom_fields.length,
+      mappings: JSON.stringify(mappings, null, 2)
+    })
+
     await updateFieldMappings(props.templateId, mappings)
     
+    console.log('Field mappings saved successfully')
     emit('saved', mappings)
     closeDialog()
   }
   catch (err) {
+    console.error('Failed to save field mappings:', err)
     error.value = err.response?.data?.message || 'Failed to save field mappings'
   }
   finally {
@@ -211,7 +298,7 @@ onMounted(() => {
           variant="text"
           @click="closeDialog"
         >
-          <VIcon>mdi-close</VIcon>
+          <VIcon>ri-close-line</VIcon>
         </VBtn>
       </VCardTitle>
 
@@ -256,7 +343,7 @@ onMounted(() => {
                   color="primary"
                   class="me-3"
                 >
-                  mdi-file-document
+                  ri-file-text-line
                 </VIcon>
                 <div>
                   <div class="font-weight-medium text-h6">
@@ -280,14 +367,14 @@ onMounted(() => {
           <VTab value="database">
             <VIcon
               start
-              icon="mdi-database"
+              icon="ri-database-2-line"
             />
             Database Fields ({{ databaseFields.length }})
           </VTab>
           <VTab value="custom">
             <VIcon
               start
-              icon="mdi-pencil"
+              icon="ri-pencil-line"
             />
             Custom Fields ({{ customFields.length }})
           </VTab>
@@ -297,6 +384,53 @@ onMounted(() => {
         <VWindow v-model="currentTab">
           <!-- Database Fields Tab -->
           <VWindowItem value="database">
+            <!-- Unmapped Variables Alert -->
+            <VAlert
+              v-if="unmappedVariables.length > 0"
+              type="info"
+              variant="tonal"
+              class="mb-4"
+              prominent
+            >
+              <div class="d-flex align-center">
+                <div class="flex-grow-1">
+                  <div class="font-weight-medium mb-1">
+                    {{ unmappedVariables.length }} Unmapped Variable{{ unmappedVariables.length > 1 ? 's' : '' }} Found
+                  </div>
+                  <div class="text-caption">
+                    These variables were found in your template but haven't been mapped yet
+                  </div>
+                  <div class="mt-2 d-flex flex-wrap gap-2">
+                    <VChip
+                      v-for="variable in unmappedVariables"
+                      :key="variable"
+                      size="small"
+                      label
+                    >
+                      {{ variable }}
+                      <VBtn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        class="ms-1"
+                        @click="addDatabaseField(variable)"
+                      >
+                        <VIcon size="14">ri-database-2-line</VIcon>
+                      </VBtn>
+                      <VBtn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        @click="addCustomField(variable)"
+                      >
+                        <VIcon size="14">ri-pencil-line</VIcon>
+                      </VBtn>
+                    </VChip>
+                  </div>
+                </div>
+              </div>
+            </VAlert>
+
             <div class="mb-4">
               <div class="d-flex justify-space-between align-center mb-3">
                 <div class="text-subtitle-2">
@@ -304,7 +438,7 @@ onMounted(() => {
                 </div>
                 <VBtn
                   size="small"
-                  prepend-icon="mdi-plus"
+                  prepend-icon="ri-add-line"
                   @click="addDatabaseField"
                 >
                   Add Field
@@ -322,7 +456,7 @@ onMounted(() => {
                   color="grey"
                   class="mb-2"
                 >
-                  mdi-database-off
+                  ri-database-2-line
                 </VIcon>
                 <div class="text-body-1 text-medium-emphasis">
                   No database field mappings configured
@@ -363,20 +497,31 @@ onMounted(() => {
                             label="Source Table"
                             :items="availableTables.map(t => ({ value: t.name, title: t.label }))"
                             density="compact"
+                            attach
+                            @update:model-value="onTableSelected(index, $event)"
                           />
                         </VCol>
                         <VCol
                           cols="12"
                           md="4"
                         >
-                          <VTextField
+                          <VSelect
                             v-model="field.source_field"
                             label="Source Field"
-                            placeholder="e.g., name or liability_data.general_aggregate"
+                            :items="getFieldsForTable(index)"
                             density="compact"
-                            hint="Use dot notation for nested JSON"
+                            hint="Select a field from the table"
                             persistent-hint
-                          />
+                            :disabled="!field.source_table"
+                            clearable
+                            attach
+                          >
+                            <template #no-data>
+                              <div class="pa-2 text-caption text-medium-emphasis">
+                                {{ field.source_table ? 'Loading fields...' : 'Select a table first' }}
+                              </div>
+                            </template>
+                          </VSelect>
                         </VCol>
                         <VCol
                           cols="12"
@@ -390,7 +535,7 @@ onMounted(() => {
                             size="small"
                             @click="removeDatabaseField(index)"
                           >
-                            <VIcon>mdi-delete</VIcon>
+                            <VIcon>ri-delete-bin-line</VIcon>
                           </VBtn>
                         </VCol>
                       </VRow>
@@ -403,6 +548,53 @@ onMounted(() => {
 
           <!-- Custom Fields Tab -->
           <VWindowItem value="custom">
+            <!-- Unmapped Variables Alert -->
+            <VAlert
+              v-if="unmappedVariables.length > 0"
+              type="info"
+              variant="tonal"
+              class="mb-4"
+              prominent
+            >
+              <div class="d-flex align-center">
+                <div class="flex-grow-1">
+                  <div class="font-weight-medium mb-1">
+                    {{ unmappedVariables.length }} Unmapped Variable{{ unmappedVariables.length > 1 ? 's' : '' }} Found
+                  </div>
+                  <div class="text-caption">
+                    These variables were found in your template but haven't been mapped yet
+                  </div>
+                  <div class="mt-2 d-flex flex-wrap gap-2">
+                    <VChip
+                      v-for="variable in unmappedVariables"
+                      :key="variable"
+                      size="small"
+                      label
+                    >
+                      {{ variable }}
+                      <VBtn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        class="ms-1"
+                        @click="addDatabaseField(variable)"
+                      >
+                        <VIcon size="14">ri-database-2-line</VIcon>
+                      </VBtn>
+                      <VBtn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        @click="addCustomField(variable)"
+                      >
+                        <VIcon size="14">ri-pencil-line</VIcon>
+                      </VBtn>
+                    </VChip>
+                  </div>
+                </div>
+              </div>
+            </VAlert>
+
             <div class="mb-4">
               <div class="d-flex justify-space-between align-center mb-3">
                 <div class="text-subtitle-2">
@@ -410,7 +602,7 @@ onMounted(() => {
                 </div>
                 <VBtn
                   size="small"
-                  prepend-icon="mdi-plus"
+                  prepend-icon="ri-add-line"
                   @click="addCustomField"
                 >
                   Add Field
@@ -428,7 +620,7 @@ onMounted(() => {
                   color="grey"
                   class="mb-2"
                 >
-                  mdi-pencil-off
+                  ri-pencil-line
                 </VIcon>
                 <div class="text-body-1 text-medium-emphasis">
                   No custom fields configured
@@ -483,7 +675,7 @@ onMounted(() => {
                             size="small"
                             @click="removeCustomField(index)"
                           >
-                            <VIcon>mdi-delete</VIcon>
+                            <VIcon>ri-delete-bin-line</VIcon>
                           </VBtn>
                         </VCol>
                       </VRow>
