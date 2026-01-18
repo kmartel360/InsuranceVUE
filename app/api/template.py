@@ -135,7 +135,7 @@ def list_templates():
             })
         
         return jsonify({
-            'templates': templates,
+            'data': templates,  # Changed from 'templates' to 'data' for consistency
             'total': pagination.total,
             'page': pagination.page,
             'per_page': pagination.per_page,

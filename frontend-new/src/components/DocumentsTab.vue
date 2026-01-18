@@ -25,7 +25,6 @@ const documentToDelete = ref(null)
 const showEditDialog = ref(false)
 const documentToEdit = ref(null)
 const showGenerateDialog = ref(false)
-const selectedTemplate = ref(null)
 
 // Filters
 const selectedCategoryFilter = ref(null)
@@ -88,14 +87,8 @@ const handleUpload = async (formData) => {
   }
 }
 
-const handleGenerate = (template) => {
-  selectedTemplate.value = template
-  showGenerateDialog.value = true
-}
-
 const onDocumentGenerated = async () => {
   showGenerateDialog.value = false
-  selectedTemplate.value = null
   showSuccess('Document generated successfully')
   await loadDocuments()
 }
@@ -227,8 +220,7 @@ const filteredDocuments = computed(() => {
 })
 
 onMounted(async () => {
-  await loadCategories()
-  await loadDocuments()
+  await Promise.all([loadCategories(), loadDocuments()])
 })
 </script>
 
@@ -436,7 +428,6 @@ onMounted(async () => {
     <GenerateDocumentDialog
       v-if="showGenerateDialog"
       v-model="showGenerateDialog"
-      :template="selectedTemplate"
       :pre-selected-client="customerCode"
       @generated="onDocumentGenerated"
     />
@@ -508,3 +499,9 @@ const getFileIcon = (filename) => {
 
 export { getFileIcon }
 </script>
+
+<style scoped>
+.cursor-pointer {
+  cursor: pointer;
+}
+</style>

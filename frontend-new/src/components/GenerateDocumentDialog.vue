@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { generateDocument, getTemplate } from '@/services/templateApi'
+import { generateDocument, getTemplate, getTemplates } from '@/services/templateApi'
 import { clientApi, policyApi } from '@/services/api'
+import documentApi from '@/services/documentApi'
 
 const props = defineProps({
   modelValue: {
@@ -22,9 +23,49 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'generated'])
 
+// Template and category selection
+const categories = ref([])
+const templates = ref([])
+const selectedCategory = ref(null)
+const selectedTemplateId = ref(null)
+const loadingCategories = ref(false)
+const loadingTemplates = ref(false)
+
 // Full template data with field mappings
 const fullTemplate = ref(null)
 const loadingTemplate = ref(false)
+
+// Load categories
+const loadCategories = async () => {
+  loadingCategories.value = true
+  try {
+    const response = await documentApi.getCategories()
+    categories.value = response.data || []
+  } catch (err) {
+    console.error('Failed to load categories:', err)
+    error.value = 'Failed to load categories'
+  } finally {
+    loadingCategories.value = false
+  }
+}
+
+// Load templates (optionally filtered by category)
+const loadTemplates = async () => {
+  loadingTemplates.value = true
+  try {
+    const params = { is_active: true }
+    if (selectedCategory.value) {
+      params.category = selectedCategory.value
+    }
+    const response = await getTemplates(params)
+    templates.value = response.data || []
+  } catch (err) {
+    console.error('Failed to load templates:', err)
+    error.value = 'Failed to load templates'
+  } finally {
+    loadingTemplates.value = false
+  }
+}
 
 // Load full template data
 const loadFullTemplate = async (templateId) => {
@@ -43,11 +84,25 @@ const loadFullTemplate = async (templateId) => {
   }
 }
 
-// Debug template prop
+// Watch category selection to reload templates
+watch(selectedCategory, () => {
+  loadTemplates()
+})
+
+// Watch template selection to load full template data
+watch(selectedTemplateId, (newId) => {
+  if (newId) {
+    loadFullTemplate(newId)
+  }
+})
+
+// Debug template prop (for backward compatibility)
 watch(() => props.template, (newVal) => {
   console.log('=== TEMPLATE PROP CHANGED ===')
   console.log('Template:', newVal)
   if (newVal?.id) {
+    selectedTemplateId.value = newVal.id
+    selectedCategory.value = newVal.category
     loadFullTemplate(newVal.id)
   }
 }, { immediate: true, deep: true })
@@ -61,11 +116,16 @@ const loadPreSelectedClient = async (customerCode) => {
     const clientData = response.data || response
     const personalName = `${clientData.first_name || ''} ${clientData.last_name || ''}`.trim()
     const displayName = personalName || clientData.company_name || 'Unknown'
-    selectedClient.value = {
+    
+    selectedClient.value = customerCode
+    selectedClientDetails.value = {
       ...clientData,
       display_name: `${clientData.customer_code} - ${displayName}`,
     }
-    console.log('Pre-selected client loaded:', selectedClient.value)
+    console.log('Pre-selected client loaded:', selectedClientDetails.value)
+    
+    // Always load policies when client is pre-selected (we'll need them if template requires policy)
+    await loadPolicies(customerCode)
   } catch (err) {
     console.error('Failed to load pre-selected client:', err)
   }
@@ -182,6 +242,11 @@ const wizardSteps = computed(() => {
   const steps = []
   let stepNumber = 1
   
+  // Always start with template selection (unless template is pre-selected via prop)
+  if (!props.template) {
+    steps.push({ number: stepNumber++, key: 'template', title: 'Select Template', icon: 'ri-file-list-line' })
+  }
+  
   // Only show client selection if needed and not pre-selected
   if (needsClient.value && !props.preSelectedClient) {
     steps.push({ number: stepNumber++, key: 'client', title: 'Select Client', icon: 'ri-user-line' })
@@ -285,8 +350,9 @@ const canProceed = computed(() => {
   const stepInfo = currentStepInfo.value
   if (!stepInfo) return false
   
-  if (stepInfo.key === 'client') return selectedClient.value !== null
-  if (stepInfo.key === 'policy') return selectedPolicy.value !== null
+  if (stepInfo.key === 'template') return !!selectedTemplateId.value
+  if (stepInfo.key === 'client') return !!selectedClient.value
+  if (stepInfo.key === 'policy') return !!selectedPolicy.value
   if (stepInfo.key === 'custom') return true
   if (stepInfo.key === 'review') return true
   
@@ -321,7 +387,8 @@ const resetWizard = () => {
 
 // Generate document
 const handleGenerate = async () => {
-  if (!props.template) return
+  const templateId = selectedTemplateId.value || props.template?.id
+  if (!templateId) return
   
   loading.value = true
   error.value = ''
@@ -331,8 +398,8 @@ const handleGenerate = async () => {
       custom_values: customValues.value,
     }
     
-    // Only include client_code if template needs client data
-    if (needsClient.value && selectedClient.value) {
+    // Always include client_code if available (needed for proper storage path)
+    if (selectedClient.value) {
       params.client_code = selectedClient.value
     }
     
@@ -343,14 +410,28 @@ const handleGenerate = async () => {
     
     console.log('Generating document:', params)
     
-    const response = await generateDocument(props.template.id, params)
+    const response = await generateDocument(templateId, params)
     
     console.log('Document generated:', response)
     
-    // Trigger download
-    if (response.document && response.document.download_url) {
-      const downloadUrl = `http://localhost:5000${response.document.download_url}`
-      window.open(downloadUrl, '_blank')
+    // Trigger download using authenticated method
+    if (response.document && response.document.id) {
+      try {
+        const blob = await documentApi.downloadDocument(response.document.id)
+        
+        // Create download link
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = response.document.filename || 'document.docx'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+      } catch (downloadErr) {
+        console.error('Download failed:', downloadErr)
+        error.value = 'Document generated but download failed'
+      }
     }
     
     emit('generated', response.document)
@@ -395,6 +476,22 @@ watch(() => props.modelValue, (isOpen) => {
     customFields.value.forEach(field => {
       customValues.value[field.name] = field.default_value || ''
     })
+  }
+})
+
+// Initialize on mount
+onMounted(async () => {
+  console.log('GenerateDocumentDialog mounted')
+  console.log('Initial template:', props.template)
+  console.log('Pre-selected client:', props.preSelectedClient)
+  
+  // Load categories and templates
+  await loadCategories()
+  await loadTemplates()
+  
+  // If pre-selected client, load it
+  if (props.preSelectedClient) {
+    await loadPreSelectedClient(props.preSelectedClient)
   }
 })
 </script>
@@ -565,6 +662,85 @@ watch(() => props.modelValue, (isOpen) => {
             :key="step.key"
             :value="step.number"
           >
+            <!-- Template Selection -->
+            <VCard v-if="step.key === 'template'" variant="outlined">
+              <VCardText>
+                <div class="text-h6 mb-4">
+                  Select Document Template
+                </div>
+                
+                <VRow>
+                  <VCol cols="12" md="6">
+                    <VSelect
+                      v-model="selectedCategory"
+                      label="Document Category"
+                      :items="categories"
+                      item-title="name"
+                      item-value="name"
+                      density="compact"
+                      clearable
+                      :loading="loadingCategories"
+                      prepend-inner-icon="ri-folder-line"
+                    >
+                      <template #item="{ props: itemProps, item }">
+                        <VListItem v-bind="itemProps">
+                          <VListItemSubtitle class="text-caption">
+                            {{ item.raw.description }}
+                          </VListItemSubtitle>
+                        </VListItem>
+                      </template>
+                    </VSelect>
+                  </VCol>
+                  
+                  <VCol cols="12" md="6">
+                    <VSelect
+                      v-model="selectedTemplateId"
+                      label="Template"
+                      :items="templates"
+                      item-title="name"
+                      item-value="id"
+                      density="compact"
+                      :loading="loadingTemplates"
+                      :disabled="!selectedCategory"
+                      prepend-inner-icon="ri-file-text-line"
+                    >
+                      <template #item="{ props: itemProps, item }">
+                        <VListItem v-bind="itemProps">
+                          <template #append>
+                            <VChip
+                              v-if="item.raw.requires_policy"
+                              size="x-small"
+                              color="info"
+                            >
+                              Requires Policy
+                            </VChip>
+                          </template>
+                        </VListItem>
+                      </template>
+                    </VSelect>
+                  </VCol>
+                </VRow>
+                
+                <VAlert
+                  v-if="selectedCategory && templates.length === 0 && !loadingTemplates"
+                  type="info"
+                  variant="tonal"
+                  class="mt-4"
+                >
+                  No templates available for this category.
+                </VAlert>
+                
+                <VAlert
+                  v-if="!selectedCategory"
+                  type="info"
+                  variant="tonal"
+                  class="mt-4"
+                >
+                  Please select a document category to see available templates.
+                </VAlert>
+              </VCardText>
+            </VCard>
+            
             <!-- Client Selection -->
             <VCard v-if="step.key === 'client'" variant="outlined">
               <VCardText>
