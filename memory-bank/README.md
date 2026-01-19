@@ -21,3 +21,7 @@ This folder is the project’s **source of truth** for how the system behaves ac
 - Integration specs: [integrations/README.md](integrations/README.md)
 - Feature deep-dives: [features/README.md](features/README.md)
 - Maintenance: [maintenance/README.md](maintenance/README.md)
+
+## Quick Reference Guides
+- 📄 **[TEMPLATE_SYSTEM_SUMMARY.md](TEMPLATE_SYSTEM_SUMMARY.md)** - Complete template & document generation system overview
+- 📱 **[android/document-generation.md](android/document-generation.md)** - Android app document generation implementation ✨ **NEW**

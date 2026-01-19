@@ -63,3 +63,4 @@ See: [memory-bank/models/model-rules.md](../models/model-rules.md)
 - [data-integrity.md](data-integrity.md)
 - [vehicle-expenses.md](vehicle-expenses.md)
 - [home-office-expenses.md](home-office-expenses.md)
+- [templates.md](templates.md) ✨ **NEW**

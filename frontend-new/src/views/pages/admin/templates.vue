@@ -71,7 +71,7 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates({ is_active: showInactive.value ? undefined : true })
-    templates.value = response.templates || []
+    templates.value = response.data || []
   }
   catch (error) {
     console.error('Failed to load templates:', error)
