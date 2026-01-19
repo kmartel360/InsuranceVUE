@@ -17,6 +17,7 @@ const emit = defineEmits(['update:modelValue', 'success', 'error'])
 
 const loading = ref(false)
 const formData = ref({
+  policy_number: '',
   start_date: '',
   expiry_date: '',
   premium: null,
@@ -29,6 +30,7 @@ watch(() => [props.modelValue, props.event], () => {
   if (props.modelValue && props.event) {
     // Pre-fill with event data
     formData.value = {
+      policy_number: props.event.policy_number || '',
       start_date: props.event.start_date ? props.event.start_date.split('T')[0] : '',
       expiry_date: props.event.expiry_date ? props.event.expiry_date.split('T')[0] : '',
       premium: props.event.premium || null,
@@ -43,6 +45,9 @@ const closeDialog = () => {
 }
 
 const validateForm = () => {
+  if (!formData.value.policy_number) {
+    return 'Policy number is required'
+  }
   if (!formData.value.start_date) {
     return 'Start date is required'
   }
@@ -104,6 +109,16 @@ const submitEvent = async () => {
 
       <VCardText v-if="event">
         <VAlert
+          color="info"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
+        >
+          <strong>Policy Number Update:</strong> Updating the policy number here will update it for all events in this policy.
+          Use this when an insurance company issues the final policy number after initially using a binder number.
+        </VAlert>
+        
+        <VAlert
           color="warning"
           variant="tonal"
           density="compact"
@@ -115,6 +130,18 @@ const submitEvent = async () => {
 
         <VForm @submit.prevent="submitEvent">
           <VRow>
+            <!-- Policy Number -->
+            <VCol cols="12">
+              <VTextField
+                v-model="formData.policy_number"
+                label="Policy Number *"
+                :disabled="loading"
+                required
+                hint="This will update the policy number for all events in this policy"
+                persistent-hint
+              />
+            </VCol>
+            
             <!-- Start Date -->
             <VCol cols="12" md="6">
               <VTextField

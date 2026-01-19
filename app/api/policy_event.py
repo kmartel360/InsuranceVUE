@@ -284,7 +284,7 @@ def update_policy_event(id):
     try:
         # Update event fields (exclude transaction_type for safety)
         updateable_fields = ['start_date', 'expiry_date', 'transaction_date', 
-                           'premium', 'commission_rate', 'statement_month']
+                           'premium', 'commission_rate', 'statement_month', 'policy_number']
         
         for field in updateable_fields:
             if field in data:
@@ -321,6 +321,12 @@ def update_policy_event(id):
                 # Recalculate actual_commission: premium × rate × agent_share (65%)
                 event.actual_commission = Decimal(str(event.premium)) * Decimal(str(event.commission_rate)) * handler.AGENT_SHARE
         
+        # If policy_number was updated, also update it on the parent Policy record
+        if 'policy_number' in data:
+            policy = models.Policy.query.get(event.policy_id)
+            if policy:
+                policy.policy_number = data['policy_number']
+        
         db.session.flush()
         
         # Rebuild policy state
@@ -336,6 +342,7 @@ def update_policy_event(id):
             'message': 'Event updated successfully',
             'event': {
                 'id': event.id,
+                'policy_number': event.policy_number,
                 'transaction_type': event.transaction_type,
                 'start_date': event.start_date.isoformat() if event.start_date else None,
                 'expiry_date': event.expiry_date.isoformat() if event.expiry_date else None,

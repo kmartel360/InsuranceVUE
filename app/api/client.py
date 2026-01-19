@@ -570,8 +570,10 @@ def _serialize_client(client, include_policies=False, include_todos=False, inclu
                 policy_data['events'] = [
                     {
                         'id': e.id,
+                        'policy_number': e.policy_number,
                         'transaction_type': e.transaction_type,
                         'start_date': e.start_date.isoformat() if e.start_date else None,
+                        'expiry_date': e.expiry_date.isoformat() if e.expiry_date else None,
                         'transaction_date': e.transaction_date.isoformat() if e.transaction_date else None,
                         'premium': float(e.premium or 0),
                         'commission_rate': float(e.commission_rate or 0),
