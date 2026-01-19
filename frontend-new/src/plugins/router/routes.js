@@ -17,6 +17,10 @@ export const routes = [
         component: () => import('@/views/pages/clients/[customerCode].vue'),
       },
       {
+        path: 'clients/:clientCode/commercial-applications/:id',
+        component: () => import('@/views/commercial-applications/ApplicationWizard.vue'),
+      },
+      {
         path: 'policies/:policyId/commercial-coverage',
         component: () => import('@/views/pages/policies/[policyId]/commercial-coverage.vue'),
       },

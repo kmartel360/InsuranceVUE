@@ -607,6 +607,13 @@ const saveClient = async () => {
   }
 }
 
+const createCommercialApplication = (applicationType) => {
+  router.push({
+    path: `/clients/${route.params.customerCode}/commercial-applications/new`,
+    query: { type: applicationType }
+  })
+}
+
 onMounted(() => {
   loadClient()
   loadPolicies()
@@ -649,6 +656,36 @@ onMounted(() => {
           />
           New Policy
         </VBtn>
+        <VMenu>
+          <template #activator="{ props }">
+            <VBtn
+              color="info"
+              class="me-2"
+              v-bind="props"
+            >
+              <VIcon
+                start
+                icon="ri-file-list-3-line"
+              />
+              Commercial Application
+              <VIcon
+                end
+                icon="ri-arrow-down-s-line"
+              />
+            </VBtn>
+          </template>
+          <VList>
+            <VListItem @click="createCommercialApplication('contractor_no_location')">
+              <VListItemTitle>Contractors (No Business Location)</VListItemTitle>
+            </VListItem>
+            <VListItem @click="createCommercialApplication('contractor_with_location')">
+              <VListItemTitle>Contractors (With Business Location)</VListItemTitle>
+            </VListItem>
+            <VListItem @click="createCommercialApplication('business_services')">
+              <VListItemTitle>Business Services</VListItemTitle>
+            </VListItem>
+          </VList>
+        </VMenu>
         <VBtn
           color="primary"
           @click="showMergeDialog = true"

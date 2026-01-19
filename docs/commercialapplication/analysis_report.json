@@ -1,0 +1,5324 @@
+{
+  "docs/commercialapplication/APPLICATION - Contractors (No Business Location).docx": {
+    "filename": "APPLICATION - Contractors (No Business Location).docx",
+    "paragraphs": [
+      {
+        "index": 1,
+        "text": "COMMERCIAL INSURANCE APPLICATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 2,
+        "text": "February 2024",
+        "style": "Heading 2"
+      },
+      {
+        "index": 4,
+        "text": "CONTRACTORS",
+        "style": "Normal"
+      },
+      {
+        "index": 5,
+        "text": "(NO BUSINESS LOCATION)",
+        "style": "Normal"
+      },
+      {
+        "index": 9,
+        "text": "BROKERAGE INFORMATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 12,
+        "text": "BROKER DECLARATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 15,
+        "text": "CUSTOMER NUMBER IN SIG",
+        "style": "Normal"
+      },
+      {
+        "index": 18,
+        "text": "NAME OF INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 21,
+        "text": "POSTAL ADDRESS",
+        "style": "Heading 2"
+      },
+      {
+        "index": 25,
+        "text": "VOLUNTARY CONSENT TO CHECK PERSONAL CREDIT SCORE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 29,
+        "text": "REQUIRED POLICY TERM",
+        "style": "Heading 2"
+      },
+      {
+        "index": 32,
+        "text": "WEBSITE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 35,
+        "text": "OPERATIONS & REVENUE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 38,
+        "text": "WORK SUB-CONTRACTED TO OTHERS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 41,
+        "text": "EXPERIENCE",
+        "style": "Normal"
+      },
+      {
+        "index": 44,
+        "text": "CURRENT OR MOST RECENT POLICY FOR THIS PARTICULAR RISK",
+        "style": "Heading 2"
+      },
+      {
+        "index": 48,
+        "text": "LIST OTHER POLICIES HELD BY INSURED (COMMERCIAL LINES AND/OR PERSONAL LINES)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 51,
+        "text": "COMMERCIAL INSURANCE HISTORY",
+        "style": "Normal"
+      },
+      {
+        "index": 54,
+        "text": "CLAIMS INFORMATION (5 YEARS)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 57,
+        "text": "LEASE AGREEMENTS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 60,
+        "text": "LOSS PAYEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 63,
+        "text": "ADDITIONAL INSUREDS (LIABILITY)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 66,
+        "text": "EMPLOYEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 67,
+        "text": "Number of Employees (other than Insured):     ",
+        "style": "Normal"
+      },
+      {
+        "index": 75,
+        "text": "HIGH HAZARD OPERATIONS",
+        "style": "Normal"
+      },
+      {
+        "index": 77,
+        "text": "ARE ANY OF THE ABOVE LISTED HIGH HAZARD OPERATIONS PERFORMED BY OTHERS ON BEHALF OF THE INSURED?     Yes         No           If yes, provide details:  \u2002\u2002\u2002\u2002\u2002",
+        "style": "Normal"
+      },
+      {
+        "index": 80,
+        "text": "DESIGN EXPOSURE",
+        "style": "Normal"
+      },
+      {
+        "index": 85,
+        "text": "XCU (EXPLOSION, COLLAPSE, UNDERGROUND)",
+        "style": "Normal"
+      },
+      {
+        "index": 88,
+        "text": "OPERATIONS IN USA",
+        "style": "Normal"
+      },
+      {
+        "index": 91,
+        "text": "OPERATIONS IN FOREIGN COUNTRIES OTHER THAN USA",
+        "style": "Normal"
+      },
+      {
+        "index": 94,
+        "text": "SCHEDULE OF COVERAGE",
+        "style": "Normal"
+      },
+      {
+        "index": 113,
+        "text": "DECLARATION BY INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 114,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 116,
+        "text": "I certify that all statements made in this Commercial Insurance Application are complete and accurate and I apply for a contract of insurance based upon the truth of the statements.  Furthermore, I un...",
+        "style": "Normal"
+      },
+      {
+        "index": 119,
+        "text": "   Signature of Insured or Authorized Representative",
+        "style": "Normal"
+      },
+      {
+        "index": 122,
+        "text": "   Print Name and Title",
+        "style": "Normal"
+      },
+      {
+        "index": 125,
+        "text": "   Date",
+        "style": "Normal"
+      },
+      {
+        "index": 130,
+        "text": "DECLARATION BY BROKER",
+        "style": "Normal"
+      },
+      {
+        "index": 131,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 133,
+        "text": "Do you recommend this risk in every respect?\u00a0\u00a0\u00a0  Yes    No        ",
+        "style": "Normal"
+      },
+      {
+        "index": 136,
+        "text": "   Signature of Broker",
+        "style": "Normal"
+      },
+      {
+        "index": 139,
+        "text": "   Print Name",
+        "style": "Normal"
+      }
+    ],
+    "tables": [
+      {
+        "index": 0,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Date:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "All-Risks Branch:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Broker:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone Number:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "rows": 2,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "I have known this Applicant since",
+              "(month)",
+              "(year)"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "This business is new to my office:  Y/N"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "rows": 1,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ARIB"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 4,
+        "rows": 4,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Address:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "City:",
+              "Province:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Country:",
+              "Canada",
+              "Postal Code:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone:",
+              "Fax:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Select insurers offer a premium discount (up to 25%) to financially responsible business owners base..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "rows": 1,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Effective Date:",
+              "Expiry Date:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Website Address"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Have you reviewed the website?",
+              "Yes       No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "rows": 8,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Breakdown of Operations Performed by the Insured",
+              "Estimated Annual Gross Revenue for Coming Year Including Sub-Let Work"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Are there any other business operations or property ownership under the insured name listed above?\nI...",
+              "Yes    No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are sub-contractors hired by the Insured?",
+              "Are sub-contractors hired by the Insured?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, what amount of the Annual Gross Revenue (above) is derived from work performed by sub-contra...",
+              "If yes, what amount of the Annual Gross Revenue (above) is derived from work performed by sub-contra..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Are sub-contractors required to provide proof of liability insurance coverage to the Insured?",
+              "Are sub-contractors required to provide proof of liability insurance coverage to the Insured?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "If yes, for what minimum limit?",
+              "If yes, for what minimum limit?"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Type of work performed by sub-contractors?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 10,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "How long has the Insured been in business under the insured name listed above?"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "How many years of experience in the type of operations undertaken does the Insured have?"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Has the Insured ever operated under a different name?\nIf yes, provide details:",
+              "Yes           No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 11,
+        "rows": 2,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Expiring \nPremium",
+              "Target\nPremium",
+              "Renewal Offered?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 12,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "N/A \u2013 New Venture               Insured Is Currently Without Insurance\n  Other Explanation -"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 13,
+        "rows": 4,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Are you marketing this policy as well?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 14,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Has any insurer cancelled, declined or refused to renew commercial insurance to the Insured within t..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, please explain:",
+              "If yes, please explain:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 15,
+        "rows": 8,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Loss Date",
+              "Type of Loss",
+              "Description of Loss",
+              "Amount Paid",
+              "Open or Closed",
+              "Reserve\n(if open)"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 16,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is the Insured a tenant?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, has the Insured\u2019s lease agreement been reviewed to determine required coverage?",
+              "Yes         No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 17,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Name & Mailing Address",
+              "Specify Interest in This Policy"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 18,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Additional Insured (Including Address):",
+              "With Respect to:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 19,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Full Time:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Part Time:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Annual Payroll:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 20,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Most Ontario businesses that have employees (including family members) MUST register with WSIB.\u00a0 Cer..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 21,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are all employees covered by WSIB (Worker\u2019s Compensation)?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor...",
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 22,
+        "rows": 27,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Do the Insured\u2019s operations currently include or is the Insured contemplating any of the following o...",
+              "Do the Insured\u2019s operations currently include or is the Insured contemplating any of the following o..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Check All That Apply"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Airport (work at)"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Alarm System Installation or Repair"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Asbestos Removal"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Blasting"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Bridge or Dam Work"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Caisson Work"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Cranes (use of)"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Demolition or Wrecking"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 23,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is the Insured or any employee (other than professional engineers or architects) qualified as a Regi...",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Is the Insured or any employee (other than professional engineers or architects) qualified as a Regi...",
+              "Yes         No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 24,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Most CGL wordings contain an XCU EXCLUSION, meaning PROPERTY DAMAGE arising out of the following is ...",
+              "Most CGL wordings contain an XCU EXCLUSION, meaning PROPERTY DAMAGE arising out of the following is ..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details of the work, revenue derived, and complete an XCU Supplement."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 25,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are there any operations in the USA (i.e. physical work, installations, repairs, trade shows, etc.)?",
+              "Are there any operations in the USA (i.e. physical work, installations, repairs, trade shows, etc.)?"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 26,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are there any operations in foreign countries other than USA (i.e. physical work, installations, rep...",
+              "Are there any operations in foreign countries other than USA (i.e. physical work, installations, rep..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 27,
+        "rows": 10,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CRIME COVERAGE",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Comprehensive 3D - Includes:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Section #1 - Employee Dishonesty\nProvides indemnity if Employee(s) of the Insured commit fraudulent ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Form A - One limit applies per loss, regardless of number of employees involved.\n Form B \u2013 Limit is ..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Section #2 - Loss Inside the Premises\nCovers loss of money & securities from within the premises and...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Section #3 - Loss Outside the Premises\nCovers loss of money & securities outside the premises or whi...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Section #4 - Money Orders & Counterfeit Paper Currency\nCovers loss due to the acceptance of money or...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Section #5 - Depositor\u2019s Forgery\nCovers loss sustained through forgery or alteration of cheques, dra...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Social Engineering Fraud\nSocial Engineering Fraud is an attack by a fraudster who deliberately decei...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 28,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CYBER/PRIVACY BREACH"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "What is Cyber/Privacy Breach?  It is loss, theft, unauthorized access to, or accidental release of p..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 29,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LEGAL ADVICE & LEGAL EXPENSE"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Some Insurers can include this coverage as an extension under their commercial policies.  If NOT ava..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 30,
+        "rows": 7,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "MULTI-PERIL COVERAGE",
+              "Deductible",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Contractor\u2019s Equipment Floater\n\n Schedule Required if Binding",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "RC (Typically available on items 5 years old & newer).\n\n         Rented/Borrowed Equipment Extension..."
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Rental Charge Re-Imbursement for Substitutes $\u2002\u2002\u2002\u2002\u2002\n              In the event of loss/damage to a p..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Contractors Loss of Income $\u2002\u2002\u2002\u2002\u2002\n              In the event of loss/damage to a piece of equipment ..."
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Tool Floater"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Check wordings\u2026some are subject to a Locked Vehicle Warranty, some are not.   \n    \n      Tools & Eq...",
+              "$\u2002\u2002\u2002\u2002\u2002\n$",
+              "$\u2002\u2002\u2002\u2002\u2002\n$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 31,
+        "rows": 6,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Installation Floater"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Any One Project Site",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Transit",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Any Other Location",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 32,
+        "rows": 12,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LIABILITY COVERAGE",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Commercial General Liability (Occurrence Form)",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Covers in the event the Insured\u2019s negligence causes bodily injury a/o property damage to a third par...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Broad Form Completed Operations\n           (In the event of property damage resulting from a portion...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Non-Owned Automobile Liability (SPF 6)\n       Covers liability arising out of the negligent operatio...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "SEF #94 \u2013 All Perils \u2013 Damage to Hired Autos\n           Provides physical damage coverage on hired a...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Contractor\u2019s Pollution Liability (CPL) \u2013 Separate Application Required\n       Some markets offer Occ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Umbrella Liability \u2013 Separate Application Required. \n       Provides excess limits when underlying p...",
+              "$\u2002\u2002\u2002\u2002\u2002\n(SIR)",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 33,
+        "rows": 1,
+        "columns": 4,
+        "cells": []
+      },
+      {
+        "index": 34,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ONLY THE FOLLOWING SIGNATURES ARE ACCEPTED\n\nLIVE/WET SIGNATURE\n\nELECTRONIC SIGNATURE USING SIGNATURE..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 35,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 36,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 37,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 38,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 39,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 40,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      }
+    ],
+    "potential_fields": [
+      "Number of Employees (other than Insured):",
+      "ARE ANY OF THE ABOVE LISTED HIGH HAZARD OPERATIONS PERFORMED BY OTHERS ON BEHALF OF THE INSURED?     Yes         No           If yes, provide details:"
+    ]
+  },
+  "docs/commercialapplication/APPLICATION - Contractors (With Business Location).docx": {
+    "filename": "APPLICATION - Contractors (With Business Location).docx",
+    "paragraphs": [
+      {
+        "index": 1,
+        "text": "COMMERCIAL INSURANCE APPLICATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 2,
+        "text": "February 2024",
+        "style": "Heading 2"
+      },
+      {
+        "index": 4,
+        "text": "CONTRACTORS",
+        "style": "Normal"
+      },
+      {
+        "index": 5,
+        "text": "(WITH BUSINESS LOCATION)",
+        "style": "Normal"
+      },
+      {
+        "index": 8,
+        "text": "BROKERAGE INFORMATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 11,
+        "text": "BROKER DECLARATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 14,
+        "text": "CUSTOMER NUMBER IN SIG",
+        "style": "Normal"
+      },
+      {
+        "index": 17,
+        "text": "NAME OF INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 20,
+        "text": "POSTAL ADDRESS",
+        "style": "Heading 2"
+      },
+      {
+        "index": 23,
+        "text": "VOLUNTARY CONSENT TO CHECK PERSONAL CREDIT SCORE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 27,
+        "text": "REQUIRED POLICY TERM",
+        "style": "Heading 2"
+      },
+      {
+        "index": 30,
+        "text": "WEBSITE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 33,
+        "text": "OPERATIONS & REVENUE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 36,
+        "text": "WORK SUB-CONTRACTED TO OTHERS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 39,
+        "text": "EXPERIENCE",
+        "style": "Normal"
+      },
+      {
+        "index": 42,
+        "text": "CURRENT OR MOST RECENT POLICY FOR THIS PARTICULAR RISK",
+        "style": "Heading 2"
+      },
+      {
+        "index": 46,
+        "text": "LIST OTHER POLICIES HELD BY INSURED (COMMERCIAL LINES AND/OR PERSONAL LINES)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 50,
+        "text": "COMMERCIAL INSURANCE HISTORY",
+        "style": "Normal"
+      },
+      {
+        "index": 52,
+        "text": "CLAIMS INFORMATION (5 YEARS)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 55,
+        "text": "LEASE AGREEMENTS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 58,
+        "text": "MORTGAGEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 61,
+        "text": "LOSS PAYEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 64,
+        "text": "ADDITIONAL INSUREDS (LIABILITY)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 67,
+        "text": "EMPLOYEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 68,
+        "text": "Number of Employees (other than Insured):     ",
+        "style": "Normal"
+      },
+      {
+        "index": 78,
+        "text": "HIGH HAZARD OPERATIONS",
+        "style": "Normal"
+      },
+      {
+        "index": 80,
+        "text": "ARE ANY OF THE ABOVE LISTED HIGH HAZARD OPERATIONS PERFORMED BY OTHERS ON BEHALF OF THE INSURED?     Yes         No           If yes, provide details:  \u2002\u2002\u2002\u2002\u2002",
+        "style": "Normal"
+      },
+      {
+        "index": 83,
+        "text": "DESIGN EXPOSURE",
+        "style": "Normal"
+      },
+      {
+        "index": 87,
+        "text": "XCU (EXPLOSION, COLLAPSE, UNDERGROUND)",
+        "style": "Normal"
+      },
+      {
+        "index": 90,
+        "text": "OPERATIONS IN USA",
+        "style": "Normal"
+      },
+      {
+        "index": 93,
+        "text": "OPERATIONS IN FOREIGN COUNTRIES OTHER THAN USA",
+        "style": "Normal"
+      },
+      {
+        "index": 96,
+        "text": "LOCATION INFORMATION - LOCATION # 1 \u2013 BUILDING #1",
+        "style": "Normal"
+      },
+      {
+        "index": 98,
+        "text": "IF THERE ARE ADDITIONAL LOCATIONS OR BUILDINGS, USE THE AR ADDITIONAL LOCATION OR BUILDING SUPPLEMENT",
+        "style": "Pa0"
+      },
+      {
+        "index": 100,
+        "text": "PHYSICAL ADDRESS",
+        "style": "Normal"
+      },
+      {
+        "index": 103,
+        "text": "HAS THE BROKER VISITED THIS BUILDING?",
+        "style": "Normal"
+      },
+      {
+        "index": 106,
+        "text": "WILL THE INSURED BE OPERATIONAL IN THIS BUILDING ON THE EFFECTIVE DATE?",
+        "style": "Normal"
+      },
+      {
+        "index": 115,
+        "text": "WILL ANY RENOVATIONS BE UNDERTAKEN?",
+        "style": "Normal"
+      },
+      {
+        "index": 118,
+        "text": "CONSTRUCTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 124,
+        "text": "UPDATES     ",
+        "style": "Heading 3"
+      },
+      {
+        "index": 125,
+        "text": "None Known  or",
+        "style": "Heading 3"
+      },
+      {
+        "index": 130,
+        "text": "FIRE PROTECTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 132,
+        "text": "Portable Extinguishers:      Yes         No                       ",
+        "style": "Normal"
+      },
+      {
+        "index": 135,
+        "text": "If sprinklered, was the sprinkler system designed for this current occupancy, or was it designed for a previous occupancy?",
+        "style": "Normal"
+      },
+      {
+        "index": 137,
+        "text": "Standpipe & Hose:      Yes         No   ",
+        "style": "Normal"
+      },
+      {
+        "index": 139,
+        "text": "CRIME PROTECTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 144,
+        "text": "OCCUPANCY OF BUILDING",
+        "style": "Heading 3"
+      },
+      {
+        "index": 147,
+        "text": "EXPOSURES (NOT IN THE SAME BUILDING, BUT RATHER IN SURROUNDING BUILDINGS)",
+        "style": "Heading 3"
+      },
+      {
+        "index": 151,
+        "text": "SCHEDULE OF COVERAGE",
+        "style": "Normal"
+      },
+      {
+        "index": 179,
+        "text": "DECLARATION BY INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 180,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 182,
+        "text": "I certify that all statements made in this Commercial Insurance Application are complete and accurate and I apply for a contract of insurance based upon the truth of the statements.  Furthermore, I un...",
+        "style": "Normal"
+      },
+      {
+        "index": 185,
+        "text": "   Signature of Insured or Authorized Representative",
+        "style": "Normal"
+      },
+      {
+        "index": 188,
+        "text": "   Print Name and Title",
+        "style": "Normal"
+      },
+      {
+        "index": 191,
+        "text": "   Date",
+        "style": "Normal"
+      },
+      {
+        "index": 196,
+        "text": "DECLARATION BY BROKER",
+        "style": "Normal"
+      },
+      {
+        "index": 197,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 199,
+        "text": "Do you recommend this risk in every respect?\u00a0\u00a0\u00a0  Yes    No        ",
+        "style": "Normal"
+      },
+      {
+        "index": 202,
+        "text": "   Signature of Broker",
+        "style": "Normal"
+      },
+      {
+        "index": 205,
+        "text": "   Print Name",
+        "style": "Normal"
+      }
+    ],
+    "tables": [
+      {
+        "index": 0,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Date:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "All-Risks Branch:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Broker:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone Number:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "rows": 2,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "I have known this Applicant since",
+              "(month)",
+              "(year)"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "This business is new to my office:  Y/N"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "rows": 1,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ARIB"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 4,
+        "rows": 4,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Address:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "City:",
+              "Province:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Country:",
+              "Canada",
+              "Postal Code:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone:",
+              "Fax:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Select insurers offer a premium discount (up to 25%) to financially responsible business owners base..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "rows": 1,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Effective Date:",
+              "Expiry Date:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Website Address"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Have you reviewed the website?",
+              "Yes       No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "rows": 8,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Breakdown of Operations Performed by the Insured",
+              "Estimated Annual Gross Revenue for Coming Year Including Sub-Let Work"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Are there any other business operations or property ownership under the insured name listed above?\nI...",
+              "Yes    No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are sub-contractors hired by the Insured?",
+              "Are sub-contractors hired by the Insured?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, what amount of the Annual Gross Revenue (above) is derived from work performed by sub-contra...",
+              "If yes, what amount of the Annual Gross Revenue (above) is derived from work performed by sub-contra..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Are sub-contractors required to provide proof of liability insurance coverage to the Insured?",
+              "Are sub-contractors required to provide proof of liability insurance coverage to the Insured?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "If yes, for what minimum limit?",
+              "If yes, for what minimum limit?"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Type of work performed by sub-contractors?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 10,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "How long has the Insured been in business under the insured name listed above?"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "How many years of experience in the type of operations undertaken does the Insured have?"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Has the Insured ever operated under a different name?\nIf yes, provide details:",
+              "Yes           No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 11,
+        "rows": 2,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Expiring \nPremium",
+              "Target\nPremium",
+              "Renewal Offered?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 12,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "N/A \u2013 New Venture               Insured Is Currently Without Insurance\n  Other Explanation -"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 13,
+        "rows": 4,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Are you marketing this policy as well?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 14,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Has any insurer cancelled, declined or refused to renew commercial insurance to the Insured within t..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, please explain:",
+              "If yes, please explain:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 15,
+        "rows": 1,
+        "columns": 3,
+        "cells": []
+      },
+      {
+        "index": 16,
+        "rows": 8,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Loss Date",
+              "Type of Loss",
+              "Description of Loss",
+              "Amount Paid",
+              "Open or Closed",
+              "Reserve\n(if open)"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 17,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is the Insured a tenant?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, has the Insured\u2019s lease agreement been reviewed to determine required coverage?",
+              "Yes         No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 18,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Name & Mailing Address",
+              "Specify Interest In This Policy"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 19,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Name & Mailing Address",
+              "Specify Interest in This Policy"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 20,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Additional Insured (Including Address):",
+              "With Respect to:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 21,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Full Time:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Part Time:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Annual Payroll:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 22,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Most Ontario businesses that have employees (including family members) MUST register with WSIB.\u00a0 Cer..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 23,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are all employees covered by WSIB (Worker\u2019s Compensation)?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor...",
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 24,
+        "rows": 27,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Do the Insured\u2019s operations currently include or is the Insured contemplating any of the following o...",
+              "Do the Insured\u2019s operations currently include or is the Insured contemplating any of the following o..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Check All That Apply"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Airport (work at)"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Alarm System Installation or Repair"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Asbestos Removal"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Blasting"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Bridge or Dam Work"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Caisson Work"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Cranes (use of)"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Demolition or Wrecking"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 25,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is the Insured or any employee (other than professional engineers or architects) qualified as a Regi...",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Is the Insured or any employee (other than professional engineers or architects) qualified as a Regi...",
+              "Yes         No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 26,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Most CGL wordings contain an XCU EXCLUSION, meaning PROPERTY DAMAGE arising out of the following is ...",
+              "Most CGL wordings contain an XCU EXCLUSION, meaning PROPERTY DAMAGE arising out of the following is ..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details of the work, revenue derived, and complete an XCU Supplement."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 27,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are there any operations in the USA (i.e. physical work, installations, repairs, trade shows, etc.)?",
+              "Are there any operations in the USA (i.e. physical work, installations, repairs, trade shows, etc.)?"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 28,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are there any operations in foreign countries other than USA (i.e. physical work, installations, rep...",
+              "Are there any operations in foreign countries other than USA (i.e. physical work, installations, rep..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, provide details"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 29,
+        "rows": 3,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Address:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "City:",
+              "Province:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Country:",
+              "Canada",
+              "Postal Code:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 30,
+        "rows": 3,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes       No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, specify:         Inside           Outside          Date:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Broker\u2019s Assessment of Risk: \u2002\u2002\u2002\u2002\u2002                           \nPossible Types:  Excellent / Very Good..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 31,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes        No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If no, explain:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 32,
+        "rows": 9,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes        No           If yes, answer the questions below."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Start Date:  \u2002\u2002\u2002\u2002\u2002                                   Completion Date:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "What specific renovations will be undertaken?"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Will there be any structural work?     Yes      No     If yes, details:"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Value of the renovation?    $"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Will the premises be occupied during the renovation period?      Yes        No     \nIf yes, explain:"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Who is performing the renovations?      Insured        Contractors"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "If the Insured is performing the renovations, advise experience:"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "If contractors are performing the renovations, do the contractors have CGL in force?     Yes        ..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 33,
+        "rows": 1,
+        "columns": 6,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Stories:",
+              "Year Built:",
+              "Sq Ft of Entire Bldg (not just Insured\u2019s portion):"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 34,
+        "rows": 12,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Exterior Walls:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Poured Concrete \tHCB \u2013 Hollow Concrete Block\nFrame and all other\tFrame w/ brick veneer\nFrame metal c...",
+              "Poured Concrete \tHCB \u2013 Hollow Concrete Block\nFrame and all other\tFrame w/ brick veneer\nFrame metal c...",
+              "Poured Concrete \tHCB \u2013 Hollow Concrete Block\nFrame and all other\tFrame w/ brick veneer\nFrame metal c..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Floors:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Possible Types:",
+              "Poured concrete or fire resistive material\tFrame and all other \nMasonry\tConcrete panels on steel str...",
+              "Poured concrete or fire resistive material\tFrame and all other \nMasonry\tConcrete panels on steel str...",
+              "Poured concrete or fire resistive material\tFrame and all other \nMasonry\tConcrete panels on steel str..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Basement:"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Possible Types:",
+              "Poured concrete\tHCB \u2013 Hollow concrete block\nNo basement\tFire resistive\nNon-combustible with masonry\t...",
+              "Poured concrete\tHCB \u2013 Hollow concrete block\nNo basement\tFire resistive\nNon-combustible with masonry\t...",
+              "Poured concrete\tHCB \u2013 Hollow concrete block\nNo basement\tFire resistive\nNon-combustible with masonry\t..."
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Roof Const.:"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Possible Types:",
+              "Frame on steel joists\tFrame on wood joists                                         Heavy beam or \u201cmi...",
+              "Frame on steel joists\tFrame on wood joists                                         Heavy beam or \u201cmi...",
+              "Frame on steel joists\tFrame on wood joists                                         Heavy beam or \u201cmi..."
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Roof Covering:"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Possible Types:",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha...",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha...",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 35,
+        "rows": 6,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Plumbing:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Copper\tLead\tPlastic (PVS or CVS) \nGalvanized\tStainless Steel\tSteel\nCopper/plastic PVC mix",
+              "Copper\tLead\tPlastic (PVS or CVS) \nGalvanized\tStainless Steel\tSteel\nCopper/plastic PVC mix"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Heating:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Possible Types:",
+              "None\tBoiler\nRadiant\tElectric\nHeat pump\tCombined primary outside risk unit & inside auxiliary\nWood bu...",
+              "None\tBoiler\nRadiant\tElectric\nHeat pump\tCombined primary outside risk unit & inside auxiliary\nWood bu..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Fuel for Heating:"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Possible Types:",
+              "Butane\tCoal\tElectric\nElectric/Oil\tElectric/Wood\tKerosene\nLiquefied Petroleum Gas\tNaptha Gas\tNatural ...",
+              "Butane\tCoal\tElectric\nElectric/Oil\tElectric/Wood\tKerosene\nLiquefied Petroleum Gas\tNaptha Gas\tNatural ..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 36,
+        "rows": 4,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Electrical:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Plumbing:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Heating:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Roof:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 37,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Hydrants:",
+              "Possible Types:  Unprotected / Within 150m / Within 300m / Over 300m"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Fire Department:",
+              "Possible Types:  Within 5k / Within 8k / Within 13k / Over 13k"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 38,
+        "rows": 3,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Extinguishing Agent Type:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Sprinkler System:    Yes         No                       Coverage %",
+              "Sprinkler System:    Yes         No                       Coverage %"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 39,
+        "rows": 1,
+        "columns": 1,
+        "cells": []
+      },
+      {
+        "index": 40,
+        "rows": 2,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Fire Alarm:",
+              "Fire Alarm:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "None              Local              Central Station\n***Central Station is an alarm system that is m...",
+              "None              Local              Central Station\n***Central Station is an alarm system that is m...",
+              "None              Local              Central Station\n***Central Station is an alarm system that is m..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 41,
+        "rows": 4,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Burglar Alarm:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 42,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Safe Type:",
+              "Possible Types: Fire / Burglary / Vault / None"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Safe Class:",
+              "Possible Types: 1 / 2 / 3 (See Descriptions Below)"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 43,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Class 1",
+              "This refers to any fire-resistive safe or steel container with a combination lock."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Class 2",
+              "Minimum requirements are 1\" steel body and a 1.5\" steel door with a combination lock. A ULC safe lis..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Class 3",
+              "This refers to a burglar-resistant safe suitable for average cash risks, providing a limited or mode..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 44,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Other Protection:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types",
+              "Doors \u2013 deadbolt\tBreakage resistant glass\nWindows \u2013 barred\tWindows \u2013 wire mesh\nSteel bars on opening..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 45,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Square Footage Occupied by the Insured: \u2002\u2002\u2002\u2002\u2002\nOccupied by the Insured as:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Square Footage Occupied by Other Occupants: \u2002\u2002\u2002\u2002\u2002\nList all other occupants in the building:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "IF THE INSURED OWNS THIS BUILDING, ANSWER THE QUESTIONS BELOW\nIs any portion of this building curren...",
+              "IF THE INSURED OWNS THIS BUILDING, ANSWER THE QUESTIONS BELOW\nIs any portion of this building curren..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 46,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Distance in Meters",
+              "Occupancy"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Left of Insured:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Right of Insured:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Behind Insured:"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Front of Insured:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 47,
+        "rows": 1,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Clear all directions:",
+              "Exposures unknown:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 48,
+        "rows": 8,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "PROPERTY",
+              "Deductible",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Building, Equipment and Stock - Broad Form/All Risk\n Building, Equipment and Stock - Named Perils/Fi...",
+              "Enter Below\nEnter Below\n\n\n\n\n\n\n\nVaries by Insurer\nVaries by Insurer\nVaries by Insurer",
+              "See Below\nSee Below",
+              "Enter Below\nEnter Below\n\n\n\n\n\n\n\nVaries by Insurer\nVaries by Insurer\nPolicy Limit"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Building------------------------------------------------------------------------------\n             ...",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$",
+              "90%\n\n\n\n90%",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Commercial Condominium Unit Owners\nCoverage A \u2013 Contingent Condominium Unit \nCoverage for the origin...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Coverage B \u2013 Loss Assessments\nCovers assessments levied against unit owners by the Condo Corporation...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Coverage C \u2013 Betterments & Improvements\nCovers betterment & improvements (made or acquired by the In...",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "NB:  CONTENTS (EQUIPMENT & STOCK/MOVEABLE PROPERTY) ARE TO BE INSURED UNDER THE BUILDING, EQUIPMENT,..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 49,
+        "rows": 5,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Electronic Data Processing Systems (Including Breakdown Coverage)",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Coverage Required For Off Premises Laptops\n           Number of Laptops   \u2002\u2002\u2002\n           Value of La..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Sign Floater",
+              "$",
+              "100%",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 50,
+        "rows": 13,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "MULTI-PERIL COVERAGE",
+              "MULTI-PERIL COVERAGE",
+              "Deductible",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Contractor\u2019s Equipment Floater\n\n Schedule Required if Binding",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "RC (Typically available on items 5 years old & newer).\n\n         Rented/Borrowed Equipment Extension..."
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Rental Charge Re-Imbursement for Substitutes $\u2002\u2002\u2002\u2002\u2002\n              In the event of loss/damage to a p..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Contractors Loss of Income $\u2002\u2002\u2002\u2002\u2002\n              In the event of loss/damage to a piece of equipment ..."
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Tool Floater"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Check wordings\u2026some are subject to a Locked Vehicle Warranty, some are not.   \n    \n      Tools & Eq...",
+              "$\u2002\u2002\u2002\u2002\u2002\n$",
+              "$\u2002\u2002\u2002\u2002\u2002\n$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Installation Floater"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Any One Project Site",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Transit",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 51,
+        "rows": 17,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "BUSINESS INTERRUPTION",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Profits - Actual Loss Sustained\n       Indemnifies the Insured following an insured property loss th...",
+              "Profits - Actual Loss Sustained\n       Indemnifies the Insured following an insured property loss th...",
+              "N/A",
+              "Actual Loss Sustained",
+              "Actual Loss Sustained"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Include Ordinary Payroll: \n             90 Days ----------------------------------------------------...",
+              "Include Ordinary Payroll: \n             90 Days ----------------------------------------------------...",
+              "N/A\nN/A",
+              "Actual Loss Sustained\nActual Loss Sustained",
+              "Actual Loss Sustained\nActual Loss Sustained"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Off Premises Services/Utilities Interruption Extension\n            Covers loss resulting from the ne...",
+              "Off Premises Services/Utilities Interruption Extension\n            Covers loss resulting from the ne...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Contingent Loss of Income - Recipient Properties\n            Limit is typically $25,000 or $50,000, ...",
+              "Contingent Loss of Income - Recipient Properties\n            Limit is typically $25,000 or $50,000, ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Contingent Loss of Income \u2013 Contributing Properties\n             Limit is typically $25,000 or $50,0...",
+              "Contingent Loss of Income \u2013 Contributing Properties\n             Limit is typically $25,000 or $50,0...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Profits \u2013 Specified Limit",
+              "Profits \u2013 Specified Limit",
+              "100%",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Indemnifies the Insured following an insured property loss that forces a suspension of operations fo...",
+              "Indemnifies the Insured following an insured property loss that forces a suspension of operations fo..."
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "90 Days -------------------------------------------------------------------------------------------",
+              "90 Days -------------------------------------------------------------------------------------------",
+              "80%",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "180 Days  -----------------------------------------------------------------------------------------",
+              "180 Days  -----------------------------------------------------------------------------------------",
+              "80%",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 52,
+        "rows": 3,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "EQUIPMENT BREAKDOWN (Also referred to as Boiler & Machinery)",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Equipment Breakdown \u2013 Quote Broadest Coverage",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Covers damage to equipment by perils (accidents) that are excluded under the property wordings (i.e...."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 53,
+        "rows": 10,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CRIME COVERAGE",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Comprehensive 3D - Includes:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Section #1 - Employee Dishonesty\nProvides indemnity if Employee(s) of the Insured commit fraudulent ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Form A - One limit applies per loss, regardless of number of employees involved.\n Form B \u2013 Limit is ..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Section #2 - Loss Inside the Premises\nCovers loss of money & securities from within the premises and...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Section #3 - Loss Outside the Premises\nCovers loss of money & securities outside the premises or whi...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Section #4 - Money Orders & Counterfeit Paper Currency\nCovers loss due to the acceptance of money or...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Section #5 - Depositor\u2019s Forgery\nCovers loss sustained through forgery or alteration of cheques, dra...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Social Engineering Fraud\nSocial Engineering Fraud is an attack by a fraudster who deliberately decei...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 54,
+        "rows": 12,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LIABILITY COVERAGE",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Commercial General Liability (Occurrence Form)",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Covers in the event the Insured\u2019s negligence causes bodily injury a/o property damage to a third par...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Broad Form Completed Operations\n           (In the event of property damage resulting from a portion...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Non-Owned Automobile Liability (SPF 6)\n       Covers liability arising out of the negligent operatio...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "SEF #94 \u2013 All Perils \u2013 Damage to Hired Autos\n           Provides physical damage coverage on hired a...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Contractor\u2019s Pollution Liability (CPL) \u2013 Separate Application Required\n       Some markets offer Occ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Umbrella Liability \u2013 Separate Application Required. \n       Provides excess limits when underlying p...",
+              "$\u2002\u2002\u2002\u2002\u2002\n(SIR)",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 55,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CYBER/PRIVACY BREACH"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "What is Cyber/Privacy Breach?  It is loss, theft, unauthorized access to, or accidental release of p..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 56,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LEGAL ADVICE & LEGAL EXPENSE"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Some Insurers can include this coverage as an extension under their commercial policies.  If NOT ava..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 57,
+        "rows": 1,
+        "columns": 4,
+        "cells": []
+      },
+      {
+        "index": 58,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ONLY THE FOLLOWING SIGNATURES ARE ACCEPTED\n\nLIVE/WET SIGNATURE\n\nELECTRONIC SIGNATURE USING SIGNATURE..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 59,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 60,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 61,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 62,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 63,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 64,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      }
+    ],
+    "potential_fields": [
+      "Number of Employees (other than Insured):",
+      "ARE ANY OF THE ABOVE LISTED HIGH HAZARD OPERATIONS PERFORMED BY OTHERS ON BEHALF OF THE INSURED?     Yes         No           If yes, provide details:",
+      "Portable Extinguishers:      Yes         No",
+      "Standpipe & Hose:      Yes         No"
+    ]
+  },
+  "docs/commercialapplication/APPLICATION - Business & Professional Services.docx": {
+    "filename": "APPLICATION - Business & Professional Services.docx",
+    "paragraphs": [
+      {
+        "index": 1,
+        "text": "COMMERCIAL INSURANCE APPLICATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 2,
+        "text": "February 2024",
+        "style": "Heading 2"
+      },
+      {
+        "index": 4,
+        "text": "BUSINESS & PROFESSIONAL SERVICES",
+        "style": "Normal"
+      },
+      {
+        "index": 5,
+        "text": "Examples",
+        "style": "Normal"
+      },
+      {
+        "index": 6,
+        "text": "Janitorial, Dry Cleaners, Travel Agents, Photographers, Hairdressers, Pet Services, Appliance Repair, Tailor, etc.",
+        "style": "Normal"
+      },
+      {
+        "index": 11,
+        "text": "BROKERAGE INFORMATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 14,
+        "text": "BROKER DECLARATION",
+        "style": "Heading 2"
+      },
+      {
+        "index": 17,
+        "text": "CUSTOMER NUMBER IN SIG",
+        "style": "Normal"
+      },
+      {
+        "index": 20,
+        "text": "NAME OF INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 23,
+        "text": "POSTAL ADDRESS",
+        "style": "Heading 2"
+      },
+      {
+        "index": 26,
+        "text": "VOLUNTARY CONSENT TO CHECK PERSONAL CREDIT SCORE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 27,
+        "text": "REQUIRED POLICY TERM",
+        "style": "Heading 2"
+      },
+      {
+        "index": 30,
+        "text": "OPERATIONS OF INSURED",
+        "style": "Heading 2"
+      },
+      {
+        "index": 33,
+        "text": "PROFESSIONAL LIABILITY EXPOSURE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 34,
+        "text": "(CAN ALSO BE REFERRED TO AS MEDICAL MALPRACTICE OR ERRORS & OMISSIONS)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 37,
+        "text": "WEBSITE",
+        "style": "Heading 2"
+      },
+      {
+        "index": 40,
+        "text": "EXPERIENCE",
+        "style": "Normal"
+      },
+      {
+        "index": 43,
+        "text": "CURRENT OR MOST RECENT POLICY FOR THIS PARTICULAR RISK",
+        "style": "Heading 2"
+      },
+      {
+        "index": 47,
+        "text": "LIST OTHER POLICIES HELD BY INSURED (COMMERCIAL LINES AND/OR PERSONAL LINES)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 49,
+        "text": "COMMERCIAL INSURANCE HISTORY",
+        "style": "Normal"
+      },
+      {
+        "index": 50,
+        "text": "CLAIMS INFORMATION (5 YEARS)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 53,
+        "text": "LEASE AGREEMENTS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 56,
+        "text": "MORTGAGEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 59,
+        "text": "LOSS PAYEES",
+        "style": "Heading 2"
+      },
+      {
+        "index": 62,
+        "text": "ADDITIONAL INSUREDS (LIABILITY)",
+        "style": "Heading 2"
+      },
+      {
+        "index": 65,
+        "text": "EMPLOYEES",
+        "style": "Normal"
+      },
+      {
+        "index": 66,
+        "text": "Number of Employees (other than Insured):     ",
+        "style": "Normal"
+      },
+      {
+        "index": 71,
+        "text": "REVENUE",
+        "style": "Normal"
+      },
+      {
+        "index": 73,
+        "text": "Split in Annual Gross Revenue:",
+        "style": "Normal"
+      },
+      {
+        "index": 75,
+        "text": "If revenue is derived from foreign countries (other than USA), list countries and percentage for each: ",
+        "style": "Normal"
+      },
+      {
+        "index": 77,
+        "text": "INTERNET SALES",
+        "style": "Normal"
+      },
+      {
+        "index": 80,
+        "text": "WORK SUB-CONTRACTED TO OTHERS",
+        "style": "Heading 3"
+      },
+      {
+        "index": 84,
+        "text": "LOCATION INFORMATION - LOCATION # 1 \u2013 BUILDING #1",
+        "style": "Normal"
+      },
+      {
+        "index": 86,
+        "text": "IF THERE ARE ADDITIONAL LOCATIONS OR BUILDINGS, USE THE AR ADDITIONAL LOCATION OR BUILDING SUPPLEMENT",
+        "style": "Pa0"
+      },
+      {
+        "index": 89,
+        "text": "PHYSICAL ADDRESS",
+        "style": "Normal"
+      },
+      {
+        "index": 92,
+        "text": "HAS THE BROKER VISITED THIS BUILDING?",
+        "style": "Normal"
+      },
+      {
+        "index": 95,
+        "text": "WILL THE INSURED BE OPERATIONAL IN THIS BUILDING ON THE EFFECTIVE DATE?",
+        "style": "Normal"
+      },
+      {
+        "index": 98,
+        "text": "WILL ANY RENOVATIONS BE UNDERTAKEN?",
+        "style": "Normal"
+      },
+      {
+        "index": 99,
+        "text": "CONSTRUCTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 104,
+        "text": "Possible Types:     Breakers/Fuses/Breakers & Fuses",
+        "style": "Normal"
+      },
+      {
+        "index": 112,
+        "text": "UPDATES    ",
+        "style": "Heading 3"
+      },
+      {
+        "index": 113,
+        "text": "None Known  or",
+        "style": "Heading 3"
+      },
+      {
+        "index": 117,
+        "text": "FIRE PROTECTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 119,
+        "text": "Portable Extinguishers:      Yes         No                       ",
+        "style": "Normal"
+      },
+      {
+        "index": 122,
+        "text": "If sprinklered, was the sprinkler system designed for this current occupancy, or was it designed for a previous occupancy?",
+        "style": "Normal"
+      },
+      {
+        "index": 124,
+        "text": "Standpipe & Hose:      Yes         No   ",
+        "style": "Normal"
+      },
+      {
+        "index": 127,
+        "text": "CRIME PROTECTION",
+        "style": "Heading 3"
+      },
+      {
+        "index": 131,
+        "text": "OCCUPANCY OF BUILDING",
+        "style": "Heading 3"
+      },
+      {
+        "index": 134,
+        "text": "EXPOSURES (NOT IN SAME BUILDING, BUT RATHER IN SURROUNDING BUILDINGS)",
+        "style": "Heading 3"
+      },
+      {
+        "index": 137,
+        "text": "SCHEDULE OF COVERAGE",
+        "style": "Normal"
+      },
+      {
+        "index": 186,
+        "text": "DECLARATION BY INSURED",
+        "style": "Normal"
+      },
+      {
+        "index": 187,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 189,
+        "text": "I certify that all statements made in this Commercial Insurance Application are complete and accurate and I apply for a contract of insurance based upon the truth of the statements.  Furthermore, I un...",
+        "style": "Normal"
+      },
+      {
+        "index": 192,
+        "text": "   Signature of Insured or Authorized Representative",
+        "style": "Normal"
+      },
+      {
+        "index": 195,
+        "text": "   Print Name and Title",
+        "style": "Normal"
+      },
+      {
+        "index": 198,
+        "text": "   Date",
+        "style": "Normal"
+      },
+      {
+        "index": 203,
+        "text": "DECLARATION BY BROKER",
+        "style": "Normal"
+      },
+      {
+        "index": 204,
+        "text": "(ONLY REQUIRED IF BINDING)",
+        "style": "Normal"
+      },
+      {
+        "index": 206,
+        "text": "Do you recommend this risk in every respect?\u00a0\u00a0\u00a0  Yes    No        ",
+        "style": "Normal"
+      },
+      {
+        "index": 209,
+        "text": "   Signature of Broker",
+        "style": "Normal"
+      },
+      {
+        "index": 212,
+        "text": "   Print Name",
+        "style": "Normal"
+      }
+    ],
+    "tables": [
+      {
+        "index": 0,
+        "rows": 4,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Date:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "All-Risks Branch:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Broker:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone Number:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "rows": 2,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "I have known this Applicant since",
+              "(month)",
+              "(year)"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "This business is new to my office:  Y/N"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "rows": 1,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ARIB"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 4,
+        "rows": 4,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Address:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "City:",
+              "Province:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Country:",
+              "Canada",
+              "Postal Code:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Phone:",
+              "Fax:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Select insurers offer a premium discount (up to 25%) to financially responsible business owners base..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "rows": 1,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Effective Date:",
+              "Expiry Date:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 1,
+            "data": [
+              "Are there any other business operations or property ownership under the insured name listed above?  ..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 8,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Does the Insured have a Professional Liability exposure?       Yes       No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, check one:\n The Insured has Professional Liability coverage in place elsewhere.\n The Insured..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Website Address"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Have you reviewed the website?",
+              "Yes           No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 10,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "What is the Insured\u2019s related business experience?",
+              "What is the Insured\u2019s related business experience?"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "How long has the Insured been in business under the insured name listed above?"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Has the Insured ever operated under a different name?\nIf yes, provide details:",
+              "Yes           No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 11,
+        "rows": 2,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Expiring \nPremium",
+              "Target\nPremium",
+              "Renewal Offered?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 12,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "N/A \u2013 New Venture               Insured Is Currently Without Insurance\n  Other Explanation -"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 13,
+        "rows": 4,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Policy Type",
+              "Broker",
+              "Insurer",
+              "Expiry Date",
+              "Are you marketing this policy as well?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 14,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Has any insurer cancelled, declined or refused to renew commercial insurance to the Insured within t..."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, please explain:",
+              "If yes, please explain:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 15,
+        "rows": 6,
+        "columns": 7,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Loss Date",
+              "Type of Loss",
+              "Description of Loss",
+              "Amount Paid",
+              "Open or Closed",
+              "Reserve\n(if open)"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes",
+              "N/A \u2013 New Venture             No losses or claims in the last 5 years\n\nAdditional Claims Notes"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 16,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is the Insured a tenant?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, has the Insured\u2019s lease agreement been reviewed to determine required coverage?",
+              "Yes         No"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 17,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Name & Mailing Address",
+              "Specify Interest In This Policy"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 18,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Name & Mailing Address",
+              "Specify Interest in This Policy"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 19,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Additional Insured (Including Address):",
+              "With Respect to:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 20,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Full Time:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Part Time:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Annual Payroll:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 21,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Most Ontario businesses that have employees (including family members) MUST register with WSIB.\u00a0 Cer..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 22,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Are all employees covered by WSIB (Worker\u2019s Compensation)?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor...",
+              "If no, provide details of all employees NOT covered, including number of employees and duties perfor..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 23,
+        "rows": 1,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Annual Gross Revenue (Including work sub-contracted to others)",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 24,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Revenue Derived from Canada",
+              "%"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Revenue Derived from USA",
+              "%"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Revenue Derived from Foreign Countries (other than USA)",
+              "%"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 25,
+        "rows": 1,
+        "columns": 1,
+        "cells": []
+      },
+      {
+        "index": 26,
+        "rows": 1,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Percentage of Annual Gross Revenue (above) derived from internet sales?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 27,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Is work sub-contracted by the Insured to independent contractors?",
+              "Is work sub-contracted by the Insured to independent contractors?",
+              "Yes         No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, percentage of the Insured\u2019s Annual Gross Revenue (above) that is paid to independent contrac...",
+              "If yes, percentage of the Insured\u2019s Annual Gross Revenue (above) that is paid to independent contrac..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Are Certificates of Insurance obtained from all independent contractors?",
+              "Are Certificates of Insurance obtained from all independent contractors?"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "If yes, for what minimum limit?",
+              "If yes, for what minimum limit?"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Type of work performed by independent contractors?"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 28,
+        "rows": 3,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Address:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "City:",
+              "Province:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Country:",
+              "Canada",
+              "Postal Code:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 29,
+        "rows": 3,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes       No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If yes, specify:         Inside           Outside          Date:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Broker\u2019s Assessment of Risk: \u2002\u2002\u2002\u2002\u2002                           \nPossible Types:  Excellent / Very Good..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 30,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes        No"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "If no, explain:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 31,
+        "rows": 9,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Yes        No           If yes, answer the questions below."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Start Date:  \u2002\u2002\u2002\u2002\u2002                                   Completion Date:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "What specific renovations will be undertaken?"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Will there be any structural work?     Yes      No     If yes, details:"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Value of the renovation?    $"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Will the premises be occupied during the renovation period?      Yes        No     \nIf yes, explain:"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Who is performing the renovations?      Insured        Contractors"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "If Insured is performing the renovations, advise experience:"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "If contractors are performing the renovations, do the contractors have CGL in force?     Yes        ..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 32,
+        "rows": 1,
+        "columns": 6,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Stories:",
+              "Year Built:",
+              "Sq Ft of Entire Bldg (not just Insured\u2019s portion):"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 33,
+        "rows": 4,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Exterior Walls:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Poured Concrete \tHCB \u2013 Hollow Concrete Block\nFrame and all other\tFrame w/ brick veneer\nFrame metal c...",
+              "Poured Concrete \tHCB \u2013 Hollow Concrete Block\nFrame and all other\tFrame w/ brick veneer\nFrame metal c..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Floors:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Possible Types:",
+              "Poured concrete or fire resistive material\tFrame and all other \nMasonry\tConcrete panels on steel str...",
+              "Poured concrete or fire resistive material\tFrame and all other \nMasonry\tConcrete panels on steel str..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 34,
+        "rows": 4,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Basement:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Poured concrete\tHCB \u2013 Hollow concrete block\nNo basement\tFire resistive\nNon-combustible with masonry\t...",
+              "Poured concrete\tHCB \u2013 Hollow concrete block\nNo basement\tFire resistive\nNon-combustible with masonry\t..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Roof Const.:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Possible Types:",
+              "Frame on steel joists\tFrame on wood joists                                         Heavy beam or \u201cmi...",
+              "Frame on steel joists\tFrame on wood joists                                         Heavy beam or \u201cmi..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 35,
+        "rows": 3,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Roof Covering:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha...",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha...",
+              "Asphalt shingles\tSteel Deck\tTar and gravel\nConcrete on steel structure\tConcrete Tiles\tMetal\nWood sha..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Electrical:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 36,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Plumbing:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Copper\tLead\tPlastic (PVS or CVS) \nGalvanized\tStainless Steel\tSteel\nCopper/plastic PVC mix",
+              "Copper\tLead\tPlastic (PVS or CVS) \nGalvanized\tStainless Steel\tSteel\nCopper/plastic PVC mix"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 37,
+        "rows": 7,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Heating:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Possible Types:",
+              "None\tBoiler\nRadiant\tElectric\nHeat pump\tCombined primary outside risk unit & inside auxiliary\nWood bu..."
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Fuel for Heating:"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Possible Types:",
+              "Butane\tCoal\tElectric\nElectric/Oil\tElectric/Wood\tKerosene\nLiquefied Petroleum Gas\tNaptha Gas\tNatural ..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 38,
+        "rows": 4,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Electrical:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Plumbing:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Heating:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Roof:",
+              "Year:",
+              "Complete/Partial:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 39,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Hydrants:",
+              "Possible Types:  Unprotected / Within 150m / Within 300m / Over 300m"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Fire Department:",
+              "Possible Types:  Within 5k / Within 8k / Within 13k / Over 13k"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 40,
+        "rows": 3,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Extinguishing Agent Type:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical",
+              "Wet Chemical / Carbon Dioxide / Foam / Halon / Dry Chemical"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Sprinkler System:    Yes         No                       Coverage %",
+              "Sprinkler System:    Yes         No                       Coverage %"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 41,
+        "rows": 1,
+        "columns": 1,
+        "cells": []
+      },
+      {
+        "index": 42,
+        "rows": 2,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Fire Alarm:",
+              "Fire Alarm:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "None              Local              Central Station\n***Central Station is an alarm system that is m...",
+              "None              Local              Central Station\n***Central Station is an alarm system that is m..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 43,
+        "rows": 4,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Burglar Alarm:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "None              Local              Central Station              Other (Describe)\n***Central Statio..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 44,
+        "rows": 2,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Safe Type:",
+              "Possible Types: Fire / Burglary / Vault / None"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Safe Class:",
+              "Possible Types: 1 / 2 / 3 (See Descriptions Below)"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 45,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Class 1",
+              "This refers to any fire-resistive safe or steel container with a combination lock."
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Class 2",
+              "Minimum requirements are 1\" steel body and a 1.5\" steel door with a combination lock. A ULC safe lis..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Class 3",
+              "This refers to a burglar-resistant safe suitable for average cash risks, providing a limited or mode..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 46,
+        "rows": 2,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Other Protection:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Possible Types:",
+              "Doors \u2013 deadbolt\tBreakage resistant glass\nWindows \u2013 barred\tWindows \u2013 wire mesh\nSteel bars on opening..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 47,
+        "rows": 3,
+        "columns": 2,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Square Footage Occupied by the Insured: \u2002\u2002\u2002\u2002\u2002\nOccupied by the Insured as:"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Square Footage Occupied by Other Occupants: \u2002\u2002\u2002\u2002\u2002\nList all other occupants in the building:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "IF THE INSURED OWNS THIS BUILDING, ANSWER THE QUESTIONS BELOW\nIs any portion of this building curren...",
+              "IF THE INSURED OWNS THIS BUILDING, ANSWER THE QUESTIONS BELOW\nIs any portion of this building curren..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 48,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Distance in Meters",
+              "Occupancy"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Left of Insured:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Right of Insured:"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Behind Insured:"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Front of Insured:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 49,
+        "rows": 1,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Clear all directions:",
+              "Exposures unknown:"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 50,
+        "rows": 9,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "PROPERTY",
+              "Deductible",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Building, Equipment and Stock - Broad Form/All Risk\n Building, Equipment and Stock - Named Perils/Fi...",
+              "Enter Below\nEnter Below\n\n\n\n\n\n\n\nVaries by Insurer\nVaries by Insurer\nVaries by Insurer",
+              "See Below\nSee Below",
+              "Enter Below\nEnter Below\n\n\n\n\n\n\n\nVaries by Insurer\nVaries by Insurer\nPolicy Limit"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Building------------------------------------------------------------------------------\n             ...",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$",
+              "90%\n\n\n\n90%",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Other -",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Commercial Condominium Unit Owners\nCoverage A \u2013 Contingent Condominium Unit \nCoverage for the origin...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Coverage B \u2013 Loss Assessments\nCovers assessments levied against unit owners by the Condo Corporation...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Coverage C \u2013 Betterments & Improvements\nCovers betterment & improvements (made or acquired by the In...",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "NB:  CONTENTS (EQUIPMENT & STOCK/MOVEABLE PROPERTY) ARE TO BE INSURED UNDER THE BUILDING, EQUIPMENT,..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 51,
+        "rows": 7,
+        "columns": 4,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Electronic Data Processing Systems (Including Breakdown Coverage)",
+              "$",
+              "90%",
+              "$"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Coverage Required For Off Premises Laptops\n           Number of Laptops   \u2002\u2002\u2002\n           Value of La..."
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Sign Floater",
+              "$",
+              "100%",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Miscellaneous Property Floater \u2013 Schedule of Items Required",
+              "$",
+              "100%",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Motor Truck Cargo \u2013 Attach Schedule of Vehicles\n       Owner\u2019s Form (Property of Insured, being tran...",
+              "$",
+              "100%",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 52,
+        "rows": 17,
+        "columns": 5,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "BUSINESS INTERRUPTION",
+              "Co-Ins",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Profits - Actual Loss Sustained\n       Indemnifies the Insured following an insured property loss th...",
+              "Profits - Actual Loss Sustained\n       Indemnifies the Insured following an insured property loss th...",
+              "N/A",
+              "Actual Loss Sustained",
+              "Actual Loss Sustained"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Include Ordinary Payroll: \n             90 Days ----------------------------------------------------...",
+              "Include Ordinary Payroll: \n             90 Days ----------------------------------------------------...",
+              "N/A\nN/A",
+              "Actual Loss Sustained\nActual Loss Sustained",
+              "Actual Loss Sustained\nActual Loss Sustained"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Off Premises Services/Utilities Interruption Extension\n            Covers loss resulting from the ne...",
+              "Off Premises Services/Utilities Interruption Extension\n            Covers loss resulting from the ne...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Contingent Loss of Income - Recipient Properties\n            Limit is typically $25,000 or $50,000, ...",
+              "Contingent Loss of Income - Recipient Properties\n            Limit is typically $25,000 or $50,000, ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Contingent Loss of Income \u2013 Contributing Properties\n             Limit is typically $25,000 or $50,0...",
+              "Contingent Loss of Income \u2013 Contributing Properties\n             Limit is typically $25,000 or $50,0...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Profits \u2013 Specified Limit",
+              "Profits \u2013 Specified Limit",
+              "100%",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Indemnifies the Insured following an insured property loss that forces a suspension of operations fo...",
+              "Indemnifies the Insured following an insured property loss that forces a suspension of operations fo..."
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "90 Days -------------------------------------------------------------------------------------------",
+              "90 Days -------------------------------------------------------------------------------------------",
+              "80%",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "180 Days  -----------------------------------------------------------------------------------------",
+              "180 Days  -----------------------------------------------------------------------------------------",
+              "80%",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 53,
+        "rows": 3,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "EQUIPMENT BREAKDOWN (Also referred to as Boiler & Machinery)",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Equipment Breakdown \u2013 Quote Broadest Coverage",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Covers damage to equipment by perils (accidents) that are excluded under the property wordings (i.e...."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 54,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CYBER/PRIVACY BREACH"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "What is Cyber/Privacy Breach?  It is loss, theft, unauthorized access to, or accidental release of p..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 55,
+        "rows": 2,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LEGAL ADVICE & LEGAL EXPENSE"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Some Insurers can include this coverage as an extension under their commercial policies.  If NOT ava..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 56,
+        "rows": 10,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "CRIME",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Comprehensive 3D - Includes:"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Section #1 - Employee Dishonesty\nProvides indemnity if Employee(s) of the Insured commit fraudulent ...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Form A - One limit applies per loss, regardless of number of employees involved.\n Form B \u2013 Limit is ..."
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Section #2 - Loss Inside the Premises\nCovers loss of money & securities from within the premises and...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Section #3 - Loss Outside the Premises\nCovers loss of money & securities outside the premises or whi...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 6,
+            "data": [
+              "Section #4 - Money Orders & Counterfeit Paper Currency\nCovers loss due to the acceptance of money or...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 7,
+            "data": [
+              "Section #5 - Depositor\u2019s Forgery\nCovers loss sustained through forgery or alteration of cheques, dra...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 8,
+            "data": [
+              "Social Engineering Fraud\nSocial Engineering Fraud is an attack by a fraudster who deliberately decei...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 9,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 57,
+        "rows": 5,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "LIABILITY",
+              "Deductible",
+              "Limit"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "Commercial General Liability (Occurrence Form)",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Deductible:         Property Damage Only         Combined Property Damage & Bodily Injury       \n\nSt..."
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "*********************************************\n          Tenant\u2019s Legal Liability - Square Footage Oc...",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$\u2002\u2002\u2002\u2002\u2002\n\n\n$",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$\u2002\u2002\u2002\u2002\u2002\n\n\n$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Other -"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 58,
+        "rows": 6,
+        "columns": 3,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "Non-Owned Automobile Liability (SPF 6)\n       Covers liability arising out of the negligent operatio...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 1,
+            "data": [
+              "SEF #94 \u2013 All Perils \u2013 Damage to Hired Autos\n           Provides physical damage coverage on hired a...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 2,
+            "data": [
+              "Owners\u2019, Landlords\u2019, and Tenants\u2019 Liability (In Lieu of Commercial General Liability)\n      Less bro...",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$",
+              "$\u2002\u2002\u2002\u2002\u2002\n\n\n\n$"
+            ]
+          },
+          {
+            "row": 3,
+            "data": [
+              "Professional Liability - Separate Application Required\n       Can also be referred to as Medical Mal...",
+              "$",
+              "$"
+            ]
+          },
+          {
+            "row": 4,
+            "data": [
+              "Umbrella Liability \u2013 Separate Application Required\n       Provides excess limits when underlying pol...",
+              "$\u2002\u2002\u2002\u2002\u2002\n(SIR)",
+              "$"
+            ]
+          },
+          {
+            "row": 5,
+            "data": [
+              "Other -",
+              "$",
+              "$"
+            ]
+          }
+        ]
+      },
+      {
+        "index": 59,
+        "rows": 1,
+        "columns": 4,
+        "cells": []
+      },
+      {
+        "index": 60,
+        "rows": 1,
+        "columns": 1,
+        "cells": [
+          {
+            "row": 0,
+            "data": [
+              "ONLY THE FOLLOWING SIGNATURES ARE ACCEPTED\n\nLIVE/WET SIGNATURE\n\nELECTRONIC SIGNATURE USING SIGNATURE..."
+            ]
+          }
+        ]
+      },
+      {
+        "index": 61,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 62,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 63,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 64,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 65,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      },
+      {
+        "index": 66,
+        "rows": 1,
+        "columns": 2,
+        "cells": []
+      }
+    ],
+    "potential_fields": [
+      "Number of Employees (other than Insured):",
+      "Split in Annual Gross Revenue:",
+      "If revenue is derived from foreign countries (other than USA), list countries and percentage for each:",
+      "Possible Types:     Breakers/Fuses/Breakers & Fuses",
+      "Portable Extinguishers:      Yes         No",
+      "Standpipe & Hose:      Yes         No"
+    ]
+  }
+}

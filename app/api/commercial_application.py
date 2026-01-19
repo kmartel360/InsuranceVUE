@@ -1,0 +1,246 @@
+"""
+Commercial Application API endpoints
+"""
+from flask import jsonify, request
+from app.extensions import db
+from . import api_bp
+from datetime import datetime
+import models
+
+
+@api_bp.route('/commercial-applications', methods=['GET'])
+def get_commercial_applications():
+    """
+    Get all commercial applications with optional filters.
+    
+    Query Parameters:
+    - client_code: Filter by client customer code
+    - status: Filter by status (draft, completed, submitted, bound)
+    - application_type: Filter by type
+    - limit: Number of results (default 50)
+    - offset: Pagination offset
+    """
+    client_code = request.args.get('client_code')
+    status = request.args.get('status')
+    application_type = request.args.get('application_type')
+    limit = request.args.get('limit', 50, type=int)
+    offset = request.args.get('offset', 0, type=int)
+    
+    query = models.CommercialApplication.query
+    
+    if client_code:
+        query = query.filter_by(client_customer_code=client_code)
+    if status:
+        query = query.filter_by(status=status)
+    if application_type:
+        query = query.filter_by(application_type=application_type)
+    
+    # Order by most recent first
+    query = query.order_by(models.CommercialApplication.updated_at.desc())
+    
+    total = query.count()
+    applications = query.limit(limit).offset(offset).all()
+    
+    return jsonify({
+        'data': [app.to_dict(include_form_data=False) for app in applications],
+        'total': total,
+        'limit': limit,
+        'offset': offset
+    })
+
+
+@api_bp.route('/commercial-applications/<int:id>', methods=['GET'])
+def get_commercial_application(id):
+    """Get a single commercial application by ID."""
+    application = models.CommercialApplication.query.get_or_404(id)
+    return jsonify(application.to_dict(include_form_data=True))
+
+
+@api_bp.route('/commercial-applications', methods=['POST'])
+def create_commercial_application():
+    """
+    Create a new commercial application.
+    
+    Required fields:
+    - client_customer_code: Client code
+    - application_type: Type of application
+    
+    Optional fields:
+    - form_data: Initial form data (default: {})
+    - created_by: User who created it
+    """
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    if 'client_customer_code' not in data:
+        return jsonify({'error': 'client_customer_code is required'}), 400
+    
+    if 'application_type' not in data:
+        return jsonify({'error': 'application_type is required'}), 400
+    
+    # Verify client exists
+    client = models.Client.query.get(data['client_customer_code'])
+    if not client:
+        return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
+    
+    # Create application
+    application = models.CommercialApplication(
+        client_customer_code=data['client_customer_code'],
+        application_type=data['application_type'],
+        form_data=data.get('form_data', {}),
+        created_by=data.get('created_by'),
+        status='draft'
+    )
+    
+    db.session.add(application)
+    db.session.commit()
+    
+    return jsonify(application.to_dict(include_form_data=True)), 201
+
+
+@api_bp.route('/commercial-applications/<int:id>', methods=['PUT'])
+def update_commercial_application(id):
+    """
+    Update a commercial application.
+    
+    Updateable fields:
+    - form_data: Form data (merged with existing)
+    - status: Application status
+    """
+    application = models.CommercialApplication.query.get_or_404(id)
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Update form_data (merge with existing)
+    if 'form_data' in data:
+        existing_data = application.form_data or {}
+        # Deep merge - update nested dictionaries
+        for key, value in data['form_data'].items():
+            if isinstance(value, dict) and key in existing_data and isinstance(existing_data[key], dict):
+                existing_data[key].update(value)
+            else:
+                existing_data[key] = value
+        application.form_data = existing_data
+    
+    # Update status
+    if 'status' in data:
+        valid_statuses = ['draft', 'completed', 'submitted', 'bound']
+        if data['status'] not in valid_statuses:
+            return jsonify({'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
+        application.status = data['status']
+        
+        # Set submitted_at when status changes to submitted
+        if data['status'] == 'submitted' and not application.submitted_at:
+            application.submitted_at = datetime.utcnow()
+    
+    application.updated_at = datetime.utcnow()
+    db.session.commit()
+    
+    return jsonify(application.to_dict(include_form_data=True))
+
+
+@api_bp.route('/commercial-applications/<int:id>', methods=['DELETE'])
+def delete_commercial_application(id):
+    """Delete a commercial application."""
+    application = models.CommercialApplication.query.get_or_404(id)
+    
+    # Only allow deleting draft applications
+    if application.status != 'draft':
+        return jsonify({'error': 'Can only delete draft applications'}), 400
+    
+    db.session.delete(application)
+    db.session.commit()
+    
+    return '', 204
+
+
+@api_bp.route('/commercial-applications/<int:id>/generate', methods=['POST'])
+def generate_commercial_application_document(id):
+    """
+    Generate Word document from commercial application.
+    
+    This will be implemented in Phase 5.
+    For now, returns a placeholder response.
+    """
+    application = models.CommercialApplication.query.get_or_404(id)
+    
+    # TODO: Implement document generation using docxtpl
+    # 1. Load appropriate template based on application_type
+    # 2. Map form_data to template fields
+    # 3. Generate document
+    # 4. Save to documents table
+    # 5. Update application.generated_document_id
+    
+    return jsonify({
+        'message': 'Document generation not yet implemented',
+        'application_id': application.id,
+        'application_type': application.application_type
+    }), 501
+
+
+@api_bp.route('/commercial-applications/<int:id>/duplicate', methods=['POST'])
+def duplicate_commercial_application(id):
+    """Create a copy of an existing application."""
+    original = models.CommercialApplication.query.get_or_404(id)
+    
+    # Create new application with copied data
+    duplicate = models.CommercialApplication(
+        client_customer_code=original.client_customer_code,
+        application_type=original.application_type,
+        form_data=original.form_data.copy() if original.form_data else {},
+        created_by=request.get_json().get('created_by') if request.get_json() else None,
+        status='draft'
+    )
+    
+    db.session.add(duplicate)
+    db.session.commit()
+    
+    return jsonify(duplicate.to_dict(include_form_data=True)), 201
+
+
+@api_bp.route('/commercial-applications/<int:app_id>/generate', methods=['POST'])
+def generate_commercial_application_document(app_id):
+    """Generate a filled Word document from the application data."""
+    from app.services.document_generator import CommercialApplicationGenerator
+    
+    application = models.CommercialApplication.query.get_or_404(app_id)
+    
+    try:
+        generator = CommercialApplicationGenerator()
+        output_path = generator.generate(application)
+        
+        # Update the application with the generated document ID/path
+        application.generated_document_id = output_path
+        application.updated_at = datetime.utcnow()
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'document_path': output_path,
+            'message': 'Document generated successfully'
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@api_bp.route('/clients/<customer_code>/commercial-applications', methods=['GET'])
+def get_client_commercial_applications(customer_code):
+    """Get all commercial applications for a specific client."""
+    # Verify client exists
+    client = models.Client.query.get_or_404(customer_code)
+    
+    applications = models.CommercialApplication.query.filter_by(
+        client_customer_code=customer_code
+    ).order_by(models.CommercialApplication.updated_at.desc()).all()
+    
+    return jsonify({
+        'data': [app.to_dict(include_form_data=False) for app in applications],
+        'total': len(applications)
+    })

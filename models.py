@@ -1488,6 +1488,68 @@ class SystemSettings(db.Model):
         return f"<SystemSettings {self.key}={self.get_typed_value()}>"
 
 
+class CommercialApplication(db.Model):
+    """Commercial insurance application with wizard-based data entry."""
+    __tablename__ = "commercial_applications"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    client_customer_code = db.Column(
+        db.String(6), 
+        db.ForeignKey("client.customer_code"), 
+        nullable=False,
+        index=True
+    )
+    
+    # Application metadata
+    application_type = db.Column(db.String(50), nullable=False, index=True)
+    # Types: 'contractor_no_location', 'contractor_with_location', 'business_services'
+    
+    status = db.Column(db.String(20), default='draft', index=True)
+    # Status: 'draft', 'completed', 'submitted', 'bound'
+    
+    # All form data stored as JSON for flexibility (150-200 fields)
+    form_data = db.Column(db.JSON, nullable=False, default=dict)
+    
+    # Generated document reference
+    generated_document_id = db.Column(
+        db.Integer, 
+        db.ForeignKey("documents.id"), 
+        nullable=True
+    )
+    
+    # Audit fields
+    created_by = db.Column(db.String(100))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    submitted_at = db.Column(db.DateTime, nullable=True)
+    
+    # Relationships
+    client = db.relationship("Client", backref="commercial_applications")
+    document = db.relationship("Document", foreign_keys=[generated_document_id])
+    
+    def __repr__(self):
+        return f"<CommercialApplication {self.id} {self.client_customer_code} {self.application_type} {self.status}>"
+    
+    def to_dict(self, include_form_data=True):
+        """Serialize to dictionary."""
+        data = {
+            'id': self.id,
+            'client_customer_code': self.client_customer_code,
+            'application_type': self.application_type,
+            'status': self.status,
+            'generated_document_id': self.generated_document_id,
+            'created_by': self.created_by,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'submitted_at': self.submitted_at.isoformat() if self.submitted_at else None,
+        }
+        
+        if include_form_data:
+            data['form_data'] = self.form_data or {}
+        
+        return data
+
+
 # =============================================================================
 # SEED DATA
 # =============================================================================
