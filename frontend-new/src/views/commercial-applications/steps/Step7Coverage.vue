@@ -17,118 +17,117 @@
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
-                <!-- Building, Equipment and Stock -->
+                <!-- Coverage Options Checkboxes -->
                 <v-col cols="12">
-                  <h5 class="text-subtitle-1 mb-3">Building, Equipment and Stock</h5>
+                  <h5 class="text-subtitle-1 mb-3">Coverage Options</h5>
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-select
-                    v-model="localFormData.coverage.property.coverage_type"
-                    label="Coverage Type"
-                    variant="outlined"
-                    density="comfortable"
-                    :items="['Broad Form/All Risk', 'Named Perils/Fire & EC']"
-                    hint="Named Perils excludes burglary/theft and water damage"
-                    persistent-hint
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.broad_form_all_risk"
+                    label="Building, Equipment and Stock - Broad Form/All Risk"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <!-- Basis of Loss Settlement -->
-                <v-col cols="12">
-                  <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Basis of Loss Settlement</h6>
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.named_perils"
+                    label="Building, Equipment and Stock - Named Perils/Fire & EC"
+                    density="compact"
+                    hide-details
+                  />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="6">
                   <v-checkbox
                     v-model="localFormData.coverage.property.actual_cash_value"
                     label="Actual Cash Value (Replacement Cost Less Depreciation)"
                     density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="6">
                   <v-checkbox
                     v-model="localFormData.coverage.property.replacement_cost"
                     label="Replacement Cost (Excluding Stock)"
                     density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="6">
                   <v-checkbox
                     v-model="localFormData.coverage.property.delete_same_site_clause"
                     label="Delete Same Site/Adjacent Site Clause (Building)"
                     density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <!-- Additional Property Options -->
-                <v-col cols="12">
-                  <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Additional Property Options</h6>
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.sewer_backup_limit"
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.sewer_backup"
                     label="Sewer Back-Up"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.flood_limit"
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.flood"
                     label="Flood"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.earthquake_limit"
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.earthquake"
                     label="Earthquake"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="3">
+                <v-col cols="12" md="6">
                   <v-checkbox
                     v-model="localFormData.coverage.property.blanket_coverage"
                     label="Blanket Coverage Required"
-                    density="comfortable"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="6">
                   <v-checkbox
                     v-model="localFormData.coverage.property.stated_amount_waiver"
                     label="Stated Amount/Waiver of Co-Insurance"
                     density="compact"
-                    hint="Deletes co-insurance clause. Sign Statement of Values yearly."
+                    hint="Deletes the co-insurance clause. Insured must insure to value and sign a Statement of Values every year."
                     persistent-hint
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.bylaws_limit"
-                    label="By-Laws (Building) Extension"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.bylaws"
+                    label="By-Laws (Building)"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.extension_endorsement"
+                    label="Extension Endorsement – Include Broadest Extensions"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
@@ -136,134 +135,113 @@
                 <v-col cols="12">
                   <v-divider class="my-4" />
                   <h6 class="text-subtitle-2 mb-3">Building</h6>
-                  <p class="text-caption text-grey mb-3">
-                    Building Valuation required. Limit must include Debris Removal and By-Laws exposure.
-                  </p>
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.building_coverage"
+                    label="Building"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.building_deductible"
+                    v-model="localFormData.coverage.property.building_deductible"
                     label="Building Deductible"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.building_coinsurance"
-                    label="Co-Insurance %"
+                    v-model="localFormData.coverage.property.building_coinsurance"
+                    label="Building Co-Insurance"
                     variant="outlined"
-                    density="comfortable"
-                    suffix="%"
-                    type="number"
-                    placeholder="90"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.building_limit"
+                    v-model="localFormData.coverage.property.building_limit"
                     label="Building Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
                 <!-- Contents Coverage -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Contents (On Premises)</h6>
+                  <h6 class="text-subtitle-2 mb-3">Contents</h6>
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.contents_deductible"
-                    label="Contents Deductible"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.contents_coverage"
+                    label="Contents"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.contents_coinsurance"
-                    label="Co-Insurance %"
-                    variant="outlined"
-                    density="comfortable"
-                    suffix="%"
-                    type="number"
-                    placeholder="90"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="4">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.contents_limit"
-                    label="Total Contents Limit"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
-                  />
-                </v-col>
-
-                <v-col cols="12">
-                  <p class="text-caption mb-2">Split of Contents Limit:</p>
+                <v-col cols="12" md="9">
+                  <p class="text-caption text-grey">Split of Content Limit:</p>
                 </v-col>
 
                 <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.equipment_limit"
+                    v-model="localFormData.coverage.property.equipment_limit"
                     label="Equipment"
                     variant="outlined"
                     density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.tenants_improvements_limit"
-                    label="Tenant's Improvements"
+                    v-model="localFormData.coverage.property.tenants_improvements_limit"
+                    label="Tenants Improvements"
                     variant="outlined"
                     density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="3">
+                <v-col cols="12" md="2">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.stock_acv_limit"
-                    label="Stock (ACV)"
+                    v-model="localFormData.coverage.property.stock_acv_limit"
+                    label="Stock ACV"
                     variant="outlined"
                     density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="3">
+                <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.customers_goods_limit"
-                    label="Customers' Goods/Bailees"
+                    v-model="localFormData.coverage.property.customers_goods_limit"
+                    label="Customer's Goods Bailies"
                     variant="outlined"
                     density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <!-- Commercial Condo -->
+                <!-- Commercial Condominium Unit Owners -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
                   <h6 class="text-subtitle-2 mb-3">Commercial Condominium Unit Owners</h6>
@@ -271,105 +249,184 @@
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.condo_a"
-                    label="Coverage A - Contingent Condo Unit"
+                    v-model="localFormData.coverage.property.condo_a_deductible"
+                    label="Coverage A – Contingent Condominium Unit - Deductible"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
-                    hint="Coverage for original unit (Condo Corp primary)"
-                    persistent-hint
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.condo_b"
-                    label="Coverage B - Loss Assessments"
+                    v-model="localFormData.coverage.property.condo_a_limit"
+                    label="Coverage A – Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
-                    hint="Minimum $25,000 per Unit"
-                    persistent-hint
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.condo_b_deductible"
+                    label="Coverage B – Loss Assessments - Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.condo_c"
-                    label="Coverage C - Betterments & Improvements"
+                    v-model="localFormData.coverage.property.condo_b_limit"
+                    label="Coverage B – Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
-                    hint="Upgrades beyond standard unit"
-                    persistent-hint
+                    hide-details
                   />
                 </v-col>
 
-                <!-- EDP Systems -->
+                <v-col cols="12" md="4">
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.condo_c_deductible"
+                    label="Coverage C – Betterments & Improvements - Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.condo_c_limit"
+                    label="Coverage C – Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <!-- Electronic Data Processing Systems -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
                   <h6 class="text-subtitle-2 mb-3">Electronic Data Processing Systems</h6>
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.edp_limit"
-                    label="EDP Limit (Including Breakdown)"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.edp_coverage"
+                    label="Electronic Data Processing Systems (Including Breakdown Coverage)"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.edp_deductible"
+                    label="EDP Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.edp_limit"
+                    label="EDP Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12" md="3">
                   <v-checkbox
                     v-model="localFormData.coverage.property.off_premises_laptops"
-                    label="Coverage for Off Premises Laptops"
-                    density="comfortable"
+                    label="Coverage Required For Off Premises Laptops"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="2" v-if="localFormData.coverage.property.off_premises_laptops">
+                <v-col cols="12" md="3">
                   <v-text-field
                     v-model.number="localFormData.coverage.property.number_of_laptops"
                     label="Number of Laptops"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="2" v-if="localFormData.coverage.property.off_premises_laptops">
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.property.laptop_value"
-                    label="Value of Laptops"
+                    v-model="localFormData.coverage.property.laptop_value"
+                    label="Value of Laptop(s) – Included in above Equipment Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <!-- Floaters -->
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <!-- Sign Floater -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Floaters</h6>
+                  <h6 class="text-subtitle-2 mb-3">Sign Floater</h6>
                 </v-col>
 
-                <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.property.sign_floater_limit"
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.sign_floater"
                     label="Sign Floater"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.sign_floater_deductible"
+                    label="Sign Floater Deductible"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
-                    hint="100% Co-Insurance"
-                    persistent-hint
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.sign_floater_limit"
+                    label="Sign Floater Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
                   />
                 </v-col>
               </v-row>

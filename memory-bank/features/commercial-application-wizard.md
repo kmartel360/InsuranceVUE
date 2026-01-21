@@ -1,6 +1,6 @@
 # Commercial Application Wizard System
 
-**Status**: Active Development | Step 5 (Premises) Recently Completed  
+**Status**: Active Development | Step 6 (Additional Parties) Recently Completed  
 **Last Updated**: January 21, 2026
 
 ---
@@ -16,7 +16,7 @@ A comprehensive 8-step wizard for collecting commercial insurance application da
 - **Table-Based Multi-Row Data**: Operations, claims, occupants with fixed row counts
 - **Conditional Field Display**: Show/hide fields based on prior answers
 - **Save as Draft**: Persistent storage with edit capability
-- **Word Document Export**: 220+ field mappings to template placeholders
+- **Word Document Export**: 242+ field mappings to template placeholders
 - **Address Prefill**: Copy business address to premises with checkbox
 
 ---
@@ -366,7 +366,61 @@ A comprehensive 8-step wizard for collecting commercial insurance application da
 
 **File**: `Step6AdditionalParties.vue`
 
-**Status**: To be documented
+**Status**: ✅ Completed - Updated to match Step 3 structure with inline editing
+
+**Sections**:
+
+#### 1. Lease Agreements
+- Is the Insured a tenant? (Yes/No radio)
+- Conditional: Has lease agreement been reviewed? (Yes/No radio)
+- Placeholders: `{{chk_is_tenant_yes}}`, `{{chk_is_tenant_no}}`, `{{chk_lease_reviewed_yes}}`, `{{chk_lease_reviewed_no}}`
+
+#### 2. Mortgagees (3 rows)
+- Fixed 3-row table with inline editing
+- Fields per row:
+  - Name & Mailing Address (textarea, 2 rows)
+  - Specify Interest In This Policy (text field)
+- Placeholders: `{{mortgagee_name_address_1}}` to `{{mortgagee_name_address_3}}`, `{{mortgagee_interest_1}}` to `{{mortgagee_interest_3}}`
+
+#### 3. Loss Payees (3 rows)
+- Fixed 3-row table with inline editing
+- Fields per row:
+  - Name & Mailing Address (textarea, 2 rows)
+  - Specify Interest in This Policy (text field)
+- Placeholders: `{{loss_payee_name_address_1}}` to `{{loss_payee_name_address_3}}`, `{{loss_payee_interest_1}}` to `{{loss_payee_interest_3}}`
+
+#### 4. Additional Insureds (Liability) (3 rows)
+- Fixed 3-row table with inline editing
+- Fields per row:
+  - Additional Insured (Including Address) (textarea, 2 rows)
+  - With Respect to: (text field)
+- Placeholders: `{{additional_insured_name_address_1}}` to `{{additional_insured_name_address_3}}`, `{{additional_insured_with_respect_to_1}}` to `{{additional_insured_with_respect_to_3}}`
+
+**Total Placeholders for Step 6**: 22 fields (4 checkboxes + 18 table fields)
+
+**Key Features**:
+- Matches Step 3 Insurance History UI structure
+- Fixed 3-row tables (no add/delete functionality)
+- Inline editing with v-text-field and v-textarea in plain variant
+- Conditional display: Lease reviewed question only shows if tenant = Yes
+- Clean, compact table layout
+
+**Data Structure**:
+```javascript
+additional_parties: {
+  is_tenant: 'Yes' | 'No',
+  lease_reviewed: 'Yes' | 'No',
+  mortgagees: [ // 3 rows
+    { name_address: '', interest: '' }
+  ],
+  loss_payees: [ // 3 rows
+    { name_address: '', interest: '' }
+  ],
+  additional_insureds: [ // 3 rows
+    { name_address: '', with_respect_to: '' }
+  ]
+}
+```
 
 ---
 
@@ -549,7 +603,21 @@ formData = {
     }
   },
   
-  // Steps 6-8
+  // Step 6
+  additional_parties: {
+    is_tenant, lease_reviewed,
+    mortgagees: [ // 3 rows
+      { name_address, interest }
+    ],
+    loss_payees: [ // 3 rows
+      { name_address, interest }
+    ],
+    additional_insureds: [ // 3 rows
+      { name_address, with_respect_to }
+    ]
+  },
+  
+  // Steps 7-8
   // ... (to be documented)
 }
 ```
@@ -1443,6 +1511,39 @@ const prefillBusinessAddress = (checked) => {
 
 ## Recent Changes Log
 
+### January 21, 2026 - Step 6 Additional Parties Implementation
+
+**UI Structure Update**:
+- Redesigned to match Step 3 Insurance History structure
+- Replaced dialog-based editing with inline table editing
+- Changed from dynamic add/delete to fixed 3-row tables
+
+**Lease Agreements Section**:
+- Added "Is the Insured a tenant?" Yes/No radio group
+- Added conditional "Has lease agreement been reviewed?" question
+- Implemented checkbox placeholders: `{{chk_is_tenant_yes}}`, `{{chk_is_tenant_no}}`, `{{chk_lease_reviewed_yes}}`, `{{chk_lease_reviewed_no}}`
+
+**Fixed 3-Row Tables** (replacing dynamic lists):
+- **Mortgagees**: name_address (textarea) + interest (text field)
+- **Loss Payees**: name_address (textarea) + interest (text field)
+- **Additional Insureds**: name_address (textarea) + with_respect_to (text field)
+
+**Backend Mappings Added**:
+- Added Step 6 section to document_generator.py
+- Implemented 3-row loops for each table type
+- Added checkbox formatting for lease agreement questions
+- Total 22 placeholders mapped (4 checkboxes + 18 table fields)
+
+**Data Structure**:
+- Changed from flat arrays to nested `additional_parties` object
+- Field naming: Combined name+address into single `name_address` field to match Word template layout
+- Frontend stores data at `formData.additional_parties.*`
+
+**Documentation Updates**:
+- Updated Commercial Application Placeholders.md with Step 6 fields
+- Added comprehensive Step 6 section to wizard documentation
+- Updated status from "To be documented" to "Completed"
+
 ### January 21, 2026 - Step 5 Comprehensive Updates
 
 **Address Prefill Feature**:
@@ -1557,6 +1658,9 @@ docs/
 - [ ] Claims table (6 rows) exports correctly
 - [ ] Occupants table (5 rows) exports correctly
 - [ ] Other policies table (3 rows) exports correctly
+- [ ] Mortgagees table (3 rows) exports correctly
+- [ ] Loss Payees table (3 rows) exports correctly
+- [ ] Additional Insureds table (3 rows) exports correctly
 
 ### Special Feature Testing
 - [ ] Address prefill checkbox works

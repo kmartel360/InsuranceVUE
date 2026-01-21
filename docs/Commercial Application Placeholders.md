@@ -339,26 +339,109 @@ This document organizes all available placeholders by the wizard steps they corr
 
 ## Step 6: Additional Parties
 
-(To be documented)
+### Lease Agreements
+```
+{{chk_is_tenant_yes}}
+{{chk_is_tenant_no}}
+{{chk_lease_reviewed_yes}}
+{{chk_lease_reviewed_no}}
+```
+
+### Mortgagees (3 rows)
+```
+{{mortgagee_name_address_1}}
+{{mortgagee_interest_1}}
+{{mortgagee_name_address_2}}
+{{mortgagee_interest_2}}
+{{mortgagee_name_address_3}}
+{{mortgagee_interest_3}}
+```
+
+### Loss Payees (3 rows)
+```
+{{loss_payee_name_address_1}}
+{{loss_payee_interest_1}}
+{{loss_payee_name_address_2}}
+{{loss_payee_interest_2}}
+{{loss_payee_name_address_3}}
+{{loss_payee_interest_3}}
+```
+
+### Additional Insureds (Liability) (3 rows)
+```
+{{additional_insured_name_address_1}}
+{{additional_insured_with_respect_to_1}}
+{{additional_insured_name_address_2}}
+{{additional_insured_with_respect_to_2}}
+{{additional_insured_name_address_3}}
+{{additional_insured_with_respect_to_3}}
+```
 
 ---
 
 ## Step 7: Coverage Schedule
 
-### Property Coverage
+### Section 7.1: Property Coverage - Coverage Options (Checkboxes)
 ```
+{{chk_broad_form_all_risk}}
+{{chk_named_perils}}
+{{chk_actual_cash_value}}
+{{chk_replacement_cost}}
+{{chk_delete_same_site_clause}}
+{{chk_sewer_backup}}
+{{chk_flood}}
+{{chk_earthquake}}
+{{chk_blanket_coverage}}
+{{chk_stated_amount_waiver}}
+{{chk_bylaws}}
+{{chk_extension_endorsement}}
+```
+
+### Section 7.1: Property Coverage - Building
+```
+{{chk_building_coverage}}
 {{building_deductible}}
 {{building_coinsurance}}
 {{building_limit}}
-{{contents_deductible}}
-{{contents_coinsurance}}
-{{contents_limit}}
+```
+
+### Section 7.1: Property Coverage - Contents
+```
+{{chk_contents_coverage}}
+{{equipment_limit}}
+{{tenants_improvements_limit}}
+{{stock_acv_limit}}
+{{customers_goods_limit}}
+```
+
+### Section 7.1: Property Coverage - Commercial Condominium Unit Owners
+```
+{{condo_a_deductible}}
+{{condo_a_limit}}
+{{condo_b_deductible}}
+{{condo_b_limit}}
+{{condo_c_deductible}}
+{{condo_c_limit}}
+```
+
+### Section 7.1: Property Coverage - Electronic Data Processing Systems
+```
+{{chk_edp_coverage}}
 {{edp_deductible}}
 {{edp_limit}}
+{{chk_off_premises_laptops}}
+{{number_of_laptops}}
+{{laptop_value}}
+```
+
+### Section 7.1: Property Coverage - Sign Floater
+```
+{{chk_sign_floater}}
+{{sign_floater_deductible}}
 {{sign_floater_limit}}
 ```
 
-### Multi-Peril Coverage
+### Section 7.2: Multi-Peril Coverage
 ```
 {{cef_deductible}}
 {{cef_limit}}
@@ -368,13 +451,13 @@ This document organizes all available placeholders by the wizard steps they corr
 {{installation_other_limit}}
 ```
 
-### Equipment Breakdown
+### Section 7.3: Equipment Breakdown
 ```
 {{equipment_breakdown_deductible}}
 {{equipment_breakdown_limit}}
 ```
 
-### Crime Coverage
+### Section 7.4: Crime Coverage
 ```
 {{crime_section1_deductible}}
 {{crime_section1_limit}}
@@ -390,7 +473,7 @@ This document organizes all available placeholders by the wizard steps they corr
 {{social_engineering_limit}}
 ```
 
-### Liability Coverage
+### Section 7.5: Liability Coverage
 ```
 {{cgl_deductible}}
 {{cgl_limit}}

@@ -24,9 +24,9 @@ class CommercialApplicationGenerator:
     def _format_checkbox(self, value):
         """Convert boolean to checkbox symbol"""
         if isinstance(value, bool):
-            return '\u2611' if value else '\u2610'  # ☑ or ☐
+            return '\u2612' if value else '\u2610'  # ☑ or ☐
         if isinstance(value, str):
-            return '\u2611' if value.lower() in ['true', 'yes', '1'] else '\u2610'
+            return '\u2612' if value.lower() in ['true', 'yes', '1'] else '\u2610'
         return '\u2610'  # Default to unchecked
     
     def generate(self, application):
@@ -501,14 +501,53 @@ class CommercialApplicationGenerator:
         
         # Property Coverage
         property_cov = coverage.get('property', {})
+        
+        # Property Coverage Options - Checkboxes
+        replacements['{{chk_broad_form_all_risk}}'] = self._format_checkbox(property_cov.get('broad_form_all_risk', False))
+        replacements['{{chk_named_perils}}'] = self._format_checkbox(property_cov.get('named_perils', False))
+        replacements['{{chk_actual_cash_value}}'] = self._format_checkbox(property_cov.get('actual_cash_value', False))
+        replacements['{{chk_replacement_cost}}'] = self._format_checkbox(property_cov.get('replacement_cost', False))
+        replacements['{{chk_delete_same_site_clause}}'] = self._format_checkbox(property_cov.get('delete_same_site_clause', False))
+        replacements['{{chk_sewer_backup}}'] = self._format_checkbox(property_cov.get('sewer_backup', False))
+        replacements['{{chk_flood}}'] = self._format_checkbox(property_cov.get('flood', False))
+        replacements['{{chk_earthquake}}'] = self._format_checkbox(property_cov.get('earthquake', False))
+        replacements['{{chk_blanket_coverage}}'] = self._format_checkbox(property_cov.get('blanket_coverage', False))
+        replacements['{{chk_stated_amount_waiver}}'] = self._format_checkbox(property_cov.get('stated_amount_waiver', False))
+        replacements['{{chk_bylaws}}'] = self._format_checkbox(property_cov.get('bylaws', False))
+        replacements['{{chk_extension_endorsement}}'] = self._format_checkbox(property_cov.get('extension_endorsement', False))
+        
+        # Building Coverage
+        replacements['{{chk_building_coverage}}'] = self._format_checkbox(property_cov.get('building_coverage', False))
         replacements['{{building_deductible}}'] = str(property_cov.get('building_deductible', '') or '')
         replacements['{{building_coinsurance}}'] = str(property_cov.get('building_coinsurance', '') or '')
         replacements['{{building_limit}}'] = str(property_cov.get('building_limit', '') or '')
-        replacements['{{contents_deductible}}'] = str(property_cov.get('contents_deductible', '') or '')
-        replacements['{{contents_coinsurance}}'] = str(property_cov.get('contents_coinsurance', '') or '')
-        replacements['{{contents_limit}}'] = str(property_cov.get('contents_limit', '') or '')
+        
+        # Contents Coverage
+        replacements['{{chk_contents_coverage}}'] = self._format_checkbox(property_cov.get('contents_coverage', False))
+        replacements['{{equipment_limit}}'] = str(property_cov.get('equipment_limit', '') or '')
+        replacements['{{tenants_improvements_limit}}'] = str(property_cov.get('tenants_improvements_limit', '') or '')
+        replacements['{{stock_acv_limit}}'] = str(property_cov.get('stock_acv_limit', '') or '')
+        replacements['{{customers_goods_limit}}'] = str(property_cov.get('customers_goods_limit', '') or '')
+        
+        # Commercial Condominium Unit Owners
+        replacements['{{condo_a_deductible}}'] = str(property_cov.get('condo_a_deductible', '') or '')
+        replacements['{{condo_a_limit}}'] = str(property_cov.get('condo_a_limit', '') or '')
+        replacements['{{condo_b_deductible}}'] = str(property_cov.get('condo_b_deductible', '') or '')
+        replacements['{{condo_b_limit}}'] = str(property_cov.get('condo_b_limit', '') or '')
+        replacements['{{condo_c_deductible}}'] = str(property_cov.get('condo_c_deductible', '') or '')
+        replacements['{{condo_c_limit}}'] = str(property_cov.get('condo_c_limit', '') or '')
+        
+        # Electronic Data Processing Systems
+        replacements['{{chk_edp_coverage}}'] = self._format_checkbox(property_cov.get('edp_coverage', False))
         replacements['{{edp_deductible}}'] = str(property_cov.get('edp_deductible', '') or '')
         replacements['{{edp_limit}}'] = str(property_cov.get('edp_limit', '') or '')
+        replacements['{{chk_off_premises_laptops}}'] = self._format_checkbox(property_cov.get('off_premises_laptops', False))
+        replacements['{{number_of_laptops}}'] = str(property_cov.get('number_of_laptops', '') or '')
+        replacements['{{laptop_value}}'] = str(property_cov.get('laptop_value', '') or '')
+        
+        # Sign Floater
+        replacements['{{chk_sign_floater}}'] = self._format_checkbox(property_cov.get('sign_floater', False))
+        replacements['{{sign_floater_deductible}}'] = str(property_cov.get('sign_floater_deductible', '') or '')
         replacements['{{sign_floater_limit}}'] = str(property_cov.get('sign_floater_limit', '') or '')
         
         # Multi-Peril Coverage
@@ -550,6 +589,51 @@ class CommercialApplicationGenerator:
         replacements['{{cpl_limit}}'] = str(liability.get('cpl_limit', '') or '')
         replacements['{{umbrella_sir}}'] = str(liability.get('umbrella_sir', '') or '')
         replacements['{{umbrella_limit}}'] = str(liability.get('umbrella_limit', '') or '')
+        
+        # Step 6: Additional Parties
+        additional_parties = form_data.get('additional_parties', {})
+        
+        # Lease Agreements - using checkboxes for Yes/No
+        is_tenant = additional_parties.get('is_tenant', 'No')
+        replacements['{{chk_is_tenant_yes}}'] = self._format_checkbox(is_tenant == 'Yes')
+        replacements['{{chk_is_tenant_no}}'] = self._format_checkbox(is_tenant == 'No')
+        
+        lease_reviewed = additional_parties.get('lease_reviewed', 'No')
+        replacements['{{chk_lease_reviewed_yes}}'] = self._format_checkbox(lease_reviewed == 'Yes')
+        replacements['{{chk_lease_reviewed_no}}'] = self._format_checkbox(lease_reviewed == 'No')
+        
+        # Mortgagees (3 rows)
+        mortgagees = additional_parties.get('mortgagees', [])
+        for i in range(3):
+            if i < len(mortgagees):
+                item = mortgagees[i]
+                replacements[f'{{{{mortgagee_name_address_{i+1}}}}}'] = str(item.get('name_address', ''))
+                replacements[f'{{{{mortgagee_interest_{i+1}}}}}'] = str(item.get('interest', ''))
+            else:
+                replacements[f'{{{{mortgagee_name_address_{i+1}}}}}'] = ''
+                replacements[f'{{{{mortgagee_interest_{i+1}}}}}'] = ''
+        
+        # Loss Payees (3 rows)
+        loss_payees = additional_parties.get('loss_payees', [])
+        for i in range(3):
+            if i < len(loss_payees):
+                item = loss_payees[i]
+                replacements[f'{{{{loss_payee_name_address_{i+1}}}}}'] = str(item.get('name_address', ''))
+                replacements[f'{{{{loss_payee_interest_{i+1}}}}}'] = str(item.get('interest', ''))
+            else:
+                replacements[f'{{{{loss_payee_name_address_{i+1}}}}}'] = ''
+                replacements[f'{{{{loss_payee_interest_{i+1}}}}}'] = ''
+        
+        # Additional Insureds (Liability) (3 rows)
+        additional_insureds = additional_parties.get('additional_insureds', [])
+        for i in range(3):
+            if i < len(additional_insureds):
+                item = additional_insureds[i]
+                replacements[f'{{{{additional_insured_name_address_{i+1}}}}}'] = str(item.get('name_address', ''))
+                replacements[f'{{{{additional_insured_with_respect_to_{i+1}}}}}'] = str(item.get('with_respect_to', ''))
+            else:
+                replacements[f'{{{{additional_insured_name_address_{i+1}}}}}'] = ''
+                replacements[f'{{{{additional_insured_with_respect_to_{i+1}}}}}'] = ''
         
         # Replace text in document using run-level replacement to preserve formatting
         print(f"\nDEBUG - Starting replacements. Total placeholders: {len(replacements)}")

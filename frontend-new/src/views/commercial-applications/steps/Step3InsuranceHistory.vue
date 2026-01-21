@@ -270,10 +270,11 @@
               <template v-slot:item.status="{ item }">
                 <v-select
                   v-model="item.status"
-                  :items="['Open', 'Closed', 'Pending']"
+                  :items="['', 'Open', 'Closed', 'Pending']"
                   variant="plain"
                   density="compact"
                   hide-details
+                  clearable
                 />
               </template>
             </v-data-table>
@@ -363,12 +364,12 @@ watch(() => props.modelValue, (newVal) => {
     
     if (!localFormData.value.insurance_history.claims || localFormData.value.insurance_history.claims.length === 0) {
       localFormData.value.insurance_history.claims = [
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' },
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' },
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' },
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' },
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' },
-        { date: '', type: '', description: '', amount_paid: null, status: 'Closed' }
+        { date: '', type: '', description: '', amount_paid: null, status: '' },
+        { date: '', type: '', description: '', amount_paid: null, status: '' },
+        { date: '', type: '', description: '', amount_paid: null, status: '' },
+        { date: '', type: '', description: '', amount_paid: null, status: '' },
+        { date: '', type: '', description: '', amount_paid: null, status: '' },
+        { date: '', type: '', description: '', amount_paid: null, status: '' }
       ]
     }
   }
