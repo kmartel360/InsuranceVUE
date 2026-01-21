@@ -1,0 +1,449 @@
+# Commercial Application Placeholders
+
+This document organizes all available placeholders by the wizard steps they correspond to.
+
+---
+
+## Step 1: Business Information
+
+### Broker Information
+```
+{{broker_name}}
+{{broker_branch}}
+{{broker_phone}}
+{{broker_email}}
+{{known_since_month}}
+{{known_since_year}}
+{{new_to_office}}
+{{chk_website_yes}}
+{{chk_website_no}}
+```
+
+### Insured/Customer Information
+```
+{{arib_number}}
+{{insured_name}}
+{{operating_name}}
+{{mailing_address}}
+{{city}}
+{{province}}
+{{postal_code}}
+{{phone}}
+{{fax}}
+{{email}}
+{{website}}
+{{years_in_business}}
+```
+
+### Policy Information
+```
+{{effective_date}}
+{{expiry_date}}
+```
+
+---
+
+## Step 2: Operations & Revenue
+
+### Revenue Breakdown (up to 10 rows)
+```
+{{operation_1}} {{revenue_1}}
+{{operation_2}} {{revenue_2}}
+{{operation_3}} {{revenue_3}}
+{{operation_4}} {{revenue_4}}
+{{operation_5}} {{revenue_5}}
+{{operation_6}} {{revenue_6}}
+{{operation_7}} {{revenue_7}}
+{{operation_8}} {{revenue_8}}
+{{operation_9}} {{revenue_9}}
+{{operation_10}} {{revenue_10}}
+```
+
+### Other Business Operations
+```
+{{has_other_business_operations}}
+{{other_business_details}}
+```
+
+### Subcontractor Information
+```
+{{subcontractors_hired}}
+{{percentage_subcontracted}}
+{{subcontractor_insurance_required}}
+{{subcontractor_minimum_limit}}
+{{subcontractor_work_type}}
+```
+
+### Experience
+```
+{{years_in_business_under_current_name}}
+{{years_experience_in_operations}}
+{{operated_under_different_name}}
+{{previous_business_names}}
+```
+
+### Employees
+```
+{{full_time}}
+{{part_time}}
+```
+
+---
+
+## Step 3: Insurance History
+
+### Current/Most Recent Policy
+```
+{{policy_type}}
+{{policy_broker}}
+{{policy_insurer}}
+{{policy_expiry_date}}
+{{expiring_premium}}
+{{target_premium}}
+{{renewal_offered}}
+```
+
+### Insurance Status
+```
+{{chk_new_venture}}
+{{chk_without_insurance}}
+{{chk_other_explanation}}
+{{other_explanation}}
+```
+
+### Insurance Cancellation
+```
+{{insurance_cancelled}}
+{{insurance_cancelled_explanation}}
+```
+
+### Other Policies (3 rows)
+```
+{{coverage_type_1}} {{other_insurer_1}} {{policy_number_1}} {{other_expiry_date_1}}
+{{coverage_type_2}} {{other_insurer_2}} {{policy_number_2}} {{other_expiry_date_2}}
+{{coverage_type_3}} {{other_insurer_3}} {{policy_number_3}} {{other_expiry_date_3}}
+```
+
+### Claims History (6 rows)
+```
+{{claim_date_1}} {{claim_type_1}} {{claim_description_1}} {{claim_amount_1}} {{claim_status_1}}
+{{claim_date_2}} {{claim_type_2}} {{claim_description_2}} {{claim_amount_2}} {{claim_status_2}}
+{{claim_date_3}} {{claim_type_3}} {{claim_description_3}} {{claim_amount_3}} {{claim_status_3}}
+{{claim_date_4}} {{claim_type_4}} {{claim_description_4}} {{claim_amount_4}} {{claim_status_4}}
+{{claim_date_5}} {{claim_type_5}} {{claim_description_5}} {{claim_amount_5}} {{claim_status_5}}
+{{claim_date_6}} {{claim_type_6}} {{claim_description_6}} {{claim_amount_6}} {{claim_status_6}}
+```
+
+---
+
+## Step 4: Other Exposures
+
+### High Hazard Operations (Checkboxes)
+```
+{{chk_hazard_airport}}
+{{chk_hazard_alarm_system}}
+{{chk_hazard_asbestos}}
+{{chk_hazard_blasting}}
+{{chk_hazard_bridge_dam}}
+{{chk_hazard_caisson}}
+{{chk_hazard_cranes}}
+{{chk_hazard_demolition}}
+{{chk_hazard_dock}}
+{{chk_hazard_excavation}}
+{{chk_hazard_explosives}}
+{{chk_hazard_fire_restoration}}
+{{chk_hazard_gas_oil}}
+{{chk_hazard_hot_tarring}}
+{{chk_hazard_land_clearing}}
+{{chk_hazard_mould}}
+{{chk_hazard_pesticides}}
+{{chk_hazard_pile_driving}}
+{{chk_hazard_raising_moving}}
+{{chk_hazard_shoring}}
+{{chk_hazard_snow_removal}}
+{{chk_hazard_sprinkler_system}}
+{{chk_hazard_tunneling}}
+{{chk_hazard_underpinning}}
+{{chk_hazard_welding}}
+```
+
+### Operations in USA
+```
+{{has_usa_work}}
+{{usa_work_description}}
+```
+
+### Operations in Foreign Countries (Other Than USA)
+```
+{{has_foreign_work}}
+{{foreign_work_descript}}
+```
+
+### Design Exposure
+```
+{{chk_designer_yes}}
+{{chk_designer_no}}
+{{chk_code_agent_yes}}
+{{chk_code_agent_no}}
+```
+
+### Performed by Others
+```
+{{chk_performed_others_yes}}
+{{chk_performed_others_no}}
+{{performed_by_others}}
+{{performed_by_others_details}}
+```
+
+---
+
+## Step 5: Location & Premises
+
+### Physical Address
+```
+{{premises_address}}
+{{premises_city}}
+{{premises_province}}
+{{premises_postal}}
+```
+
+### Broker Site Visit
+```
+{{broker_visited}}
+{{chk_broker_visited_yes}}
+{{chk_broker_visited_no}}
+{{chk_broker_inside}}
+{{chk_broker_outside}}
+{{broker_visit_date}}
+{{broker_assessment}}
+```
+
+### Operational Status
+```
+{{chk_operational_yes}}
+{{chk_operational_no}}
+{{not_operational_reason}}
+```
+
+### Renovations
+```
+{{chk_renovations_yes}}
+{{chk_renovations_no}}
+{{renovation_start_date}}
+{{renovation_completion_date}}
+{{renovation_description}}
+{{chk_structural_work_yes}}
+{{chk_structural_work_no}}
+{{structural_details}}
+{{renovation_value}}
+{{chk_occupied_during_yes}}
+{{chk_occupied_during_no}}
+{{occupied_explain}}
+{{chk_renovations_insured}}
+{{chk_renovations_contractors}}
+{{insured_experience}}
+{{chk_contractors_cgl_yes}}
+{{chk_contractors_cgl_no}}
+```
+
+### Building Information
+```
+{{ownership}}
+{{building_type}}
+{{year_built}}
+{{square_footage}}
+```
+
+### Construction Details
+```
+{{construction_walls}}
+{{construction_floors}}
+{{construction_basement}}
+{{construction_roof}}
+{{roof_covering}}
+{{stories}}
+{{electrical_type}}
+{{plumbing_type}}
+{{heating_type}}
+{{heating_fuel}}
+```
+
+### Building Updates
+```
+{{electrical_year}}
+{{electrical_extent}}
+{{plumbing_year}}
+{{plumbing_extent}}
+{{heating_year}}
+{{heating_extent}}
+{{roof_year}}
+{{roof_extent}}
+```
+
+### Fire Protection
+```
+{{distance_to_hydrant}}
+{{distance_to_fire_hall}}
+{{chk_portable_extinguishers_yes}}
+{{chk_portable_extinguishers_no}}
+{{extinguishing_agent}}
+{{chk_sprinkler_yes}}
+{{chk_sprinkler_no}}
+{{sprinkler_percentage}}
+{{sprinkler_design_occupancy}}
+{{chk_standpipe_yes}}
+{{chk_standpipe_no}}
+{{fire_alarm_type}}
+```
+
+### Crime Protection
+```
+{{burglar_alarm_type}}
+{{safe_type}}
+{{safe_class}}
+{{other_protection}}
+```
+
+### Occupancy of Building
+```
+{{sq_ft_by_insured}}
+{{occupied_as}}
+{{sq_ft_by_others}}
+{{occupant_1}}
+{{occupant_2}}
+{{occupant_3}}
+{{occupant_4}}
+{{occupant_5}}
+{{chk_portion_vacant_yes}}
+{{chk_portion_vacant_no}}
+{{vacant_sq_ft}}
+{{vacancy_reason}}
+{{vacancy_duration}}
+```
+
+### Exposures (Surrounding Buildings)
+```
+{{left_distance}}
+{{left_occupancy}}
+{{right_distance}}
+{{right_occupancy}}
+{{behind_distance}}
+{{behind_occupancy}}
+{{front_distance}}
+{{front_occupancy}}
+{{chk_clear_all_directions}}
+{{chk_exposures_unknown}}
+```
+
+---
+
+## Step 6: Additional Parties
+
+(To be documented)
+
+---
+
+## Step 7: Coverage Schedule
+
+### Property Coverage
+```
+{{building_deductible}}
+{{building_coinsurance}}
+{{building_limit}}
+{{contents_deductible}}
+{{contents_coinsurance}}
+{{contents_limit}}
+{{edp_deductible}}
+{{edp_limit}}
+{{sign_floater_limit}}
+```
+
+### Multi-Peril Coverage
+```
+{{cef_deductible}}
+{{cef_limit}}
+{{installation_project_deductible}}
+{{installation_project_limit}}
+{{installation_transit_limit}}
+{{installation_other_limit}}
+```
+
+### Equipment Breakdown
+```
+{{equipment_breakdown_deductible}}
+{{equipment_breakdown_limit}}
+```
+
+### Crime Coverage
+```
+{{crime_section1_deductible}}
+{{crime_section1_limit}}
+{{crime_section2_deductible}}
+{{crime_section2_limit}}
+{{crime_section3_deductible}}
+{{crime_section3_limit}}
+{{crime_section4_deductible}}
+{{crime_section4_limit}}
+{{crime_section5_deductible}}
+{{crime_section5_limit}}
+{{social_engineering_deductible}}
+{{social_engineering_limit}}
+```
+
+### Liability Coverage
+```
+{{cgl_deductible}}
+{{cgl_limit}}
+{{noa_limit}}
+{{sef94_limit}}
+{{cpl_deductible}}
+{{cpl_limit}}
+{{umbrella_sir}}
+{{umbrella_limit}}
+```
+
+---
+
+## Step 8: Review & Declarations
+
+### Declaration/Signature
+```
+{{applicant_name}}
+{{applicant_title}}
+{{signature_date}}
+```
+
+---
+
+## Additional Sections (Not in current wizard steps)
+
+### Design Services
+```
+{{provides_design_services}}
+```
+
+### XCU Information
+```
+{{xcu_exposure}}
+{{xcu_details}}
+```
+
+---
+
+## Notes
+
+- **Checkbox placeholders** (starting with `chk_`) will display as ☑ (checked) or ☐ (unchecked)
+- **Revenue breakdown** supports up to 10 operation rows
+- **Other policies** supports 3 rows
+- **Claims history** supports 6 rows
+- **High hazard operations** has 25 different checkboxes
+- **Design exposure** includes checkboxes for Registered Designer (Yes/No) and Registered Code Agent (Yes/No)
+- **Performed by others** includes checkboxes for Yes/No responses
+- **Broker site visit** includes checkboxes for Yes/No, Inside, Outside
+- **Operational status** includes checkboxes for Yes/No
+- **Renovations** includes multiple Yes/No checkbox pairs for various renovation questions
+- All dollar amount fields are automatically formatted without currency symbols in the data, add $ in the template where needed
+- Empty/unused rows in tables will display as blank fields
+
+**Total Placeholders: 220+**
+

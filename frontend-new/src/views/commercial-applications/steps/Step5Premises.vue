@@ -11,6 +11,15 @@
       </v-col>
 
       <v-col cols="12">
+        <v-checkbox
+          v-model="sameAsBusinessAddress"
+          label="Same as business address"
+          density="compact"
+          @update:modelValue="prefillBusinessAddress"
+        />
+      </v-col>
+
+      <v-col cols="12">
         <v-text-field
           v-model="localFormData.location.physical_address"
           label="Street Address *"
@@ -54,55 +63,63 @@
       </v-col>
 
       <v-col cols="12">
-        <v-radio-group
-          v-model="localFormData.location.broker_visited"
-          inline
-        >
-          <template #label>
-            <span class="text-body-2 font-weight-medium">Has the broker visited this location?</span>
-          </template>
-          <v-radio label="Yes" value="Yes" />
-          <v-radio label="No" value="No" />
-        </v-radio-group>
+        <v-card variant="outlined">
+          <v-card-text>
+            <v-row>
+              <v-col cols="12">
+                <v-radio-group
+                  v-model="localFormData.location.broker_visited"
+                  inline
+                >
+                  <template #label>
+                    <span class="text-body-2 font-weight-medium">Has the broker visited this building?</span>
+                  </template>
+                  <v-radio label="Yes" value="Yes" />
+                  <v-radio label="No" value="No" />
+                </v-radio-group>
+              </v-col>
+
+              <template v-if="localFormData.location.broker_visited === 'Yes'">
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.location.broker_inside"
+                    label="Inside"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.location.broker_outside"
+                    label="Outside"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="localFormData.location.broker_visit_date"
+                    label="Date of Visit"
+                    type="date"
+                    variant="outlined"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12">
+                  <v-select
+                    v-model="localFormData.location.broker_assessment"
+                    label="Broker's Assessment of Risk"
+                    variant="outlined"
+                    density="compact"
+                    :items="['Excellent', 'Very Good', 'Good', 'Average', 'Fair', 'Poor']"
+                  />
+                </v-col>
+              </template>
+            </v-row>
+          </v-card-text>
+        </v-card>
       </v-col>
-
-      <template v-if="localFormData.location.broker_visited === 'Yes'">
-        <v-col cols="12" md="4">
-          <v-checkbox
-            v-model="localFormData.location.broker_inside"
-            label="Inside"
-            density="compact"
-          />
-        </v-col>
-
-        <v-col cols="12" md="4">
-          <v-checkbox
-            v-model="localFormData.location.broker_outside"
-            label="Outside Only"
-            density="compact"
-          />
-        </v-col>
-
-        <v-col cols="12" md="4">
-          <v-text-field
-            v-model="localFormData.location.broker_visit_date"
-            label="Date of Visit"
-            type="date"
-            variant="outlined"
-            density="compact"
-          />
-        </v-col>
-
-        <v-col cols="12">
-          <v-textarea
-            v-model="localFormData.location.broker_assessment"
-            label="Broker's Assessment"
-            variant="outlined"
-            rows="2"
-            placeholder="Broker's notes and observations..."
-          />
-        </v-col>
-      </template>
 
       <!-- OPERATIONAL STATUS -->
       <v-col cols="12">
@@ -111,25 +128,34 @@
       </v-col>
 
       <v-col cols="12">
-        <v-radio-group
-          v-model="localFormData.location.is_operational"
-          inline
-        >
-          <template #label>
-            <span class="text-body-2 font-weight-medium">Is this location operational?</span>
-          </template>
-          <v-radio label="Yes" value="Yes" />
-          <v-radio label="No" value="No" />
-        </v-radio-group>
-      </v-col>
+        <v-card variant="outlined">
+          <v-card-text>
+            <v-row>
+              <v-col cols="12">
+                <v-radio-group
+                  v-model="localFormData.location.is_operational"
+                  inline
+                >
+                  <template #label>
+                    <span class="text-body-2 font-weight-medium">Will the insured be operational in this building on the effective date?</span>
+                  </template>
+                  <v-radio label="Yes" value="Yes" />
+                  <v-radio label="No" value="No" />
+                </v-radio-group>
+              </v-col>
 
-      <v-col cols="12" v-if="localFormData.location.is_operational === 'No'">
-        <v-textarea
-          v-model="localFormData.location.not_operational_reason"
-          label="If no, explain"
-          variant="outlined"
-          rows="2"
-        />
+              <v-col cols="12" v-if="localFormData.location.is_operational === 'No'">
+                <v-textarea
+                  v-model="localFormData.location.not_operational_reason"
+                  label="If no, explain *"
+                  variant="outlined"
+                  rows="3"
+                  :rules="[rules.required]"
+                />
+              </v-col>
+            </v-row>
+          </v-card-text>
+        </v-card>
       </v-col>
 
       <!-- RENOVATIONS -->
@@ -142,93 +168,147 @@
         <v-card variant="outlined">
           <v-card-text>
             <v-row>
-              <v-col cols="12" md="6">
-                <v-radio-group
-                  v-model="localFormData.location.renovations.planned"
-                  inline
-                  density="compact"
-                >
-                  <template #label>
-                    <span class="text-body-2">Are there any renovations planned?</span>
-                  </template>
-                  <v-radio label="Yes" value="Yes" />
-                  <v-radio label="No" value="No" />
-                </v-radio-group>
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-radio-group
-                  v-model="localFormData.location.renovations.in_progress"
-                  inline
-                  density="compact"
-                >
-                  <template #label>
-                    <span class="text-body-2">Are renovations currently in progress?</span>
-                  </template>
-                  <v-radio label="Yes" value="Yes" />
-                  <v-radio label="No" value="No" />
-                </v-radio-group>
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-radio-group
-                  v-model="localFormData.location.renovations.affects_structure"
-                  inline
-                  density="compact"
-                >
-                  <template #label>
-                    <span class="text-body-2">Will/Do renovations affect structure?</span>
-                  </template>
-                  <v-radio label="Yes" value="Yes" />
-                  <v-radio label="No" value="No" />
-                </v-radio-group>
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-radio-group
-                  v-model="localFormData.location.renovations.affects_occupancy"
-                  inline
-                  density="compact"
-                >
-                  <template #label>
-                    <span class="text-body-2">Will/Do renovations affect occupancy?</span>
-                  </template>
-                  <v-radio label="Yes" value="Yes" />
-                  <v-radio label="No" value="No" />
-                </v-radio-group>
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-text-field
-                  v-model="localFormData.location.renovations.estimated_cost"
-                  label="Estimated Cost"
-                  variant="outlined"
-                  density="compact"
-                  prefix="$"
-                  type="number"
-                  min="0"
-                />
-              </v-col>
-
-              <v-col cols="12" md="6">
-                <v-text-field
-                  v-model="localFormData.location.renovations.completion_date"
-                  label="Expected Completion Date"
-                  type="date"
-                  variant="outlined"
-                  density="compact"
-                />
-              </v-col>
-
               <v-col cols="12">
-                <v-textarea
-                  v-model="localFormData.location.renovations.description"
-                  label="Description of Renovations"
-                  variant="outlined"
-                  rows="2"
-                  density="compact"
-                />
+                <v-radio-group
+                  v-model="localFormData.location.renovations.will_renovate"
+                  inline
+                >
+                  <template #label>
+                    <span class="text-body-2 font-weight-medium">Will any renovations be undertaken?</span>
+                  </template>
+                  <v-radio label="Yes" value="Yes" />
+                  <v-radio label="No" value="No" />
+                </v-radio-group>
               </v-col>
+
+              <template v-if="localFormData.location.renovations.will_renovate === 'Yes'">
+                <v-col cols="12" md="6">
+                  <v-text-field
+                    v-model="localFormData.location.renovations.start_date"
+                    label="Start Date"
+                    type="date"
+                    variant="outlined"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-text-field
+                    v-model="localFormData.location.renovations.completion_date"
+                    label="Completion Date"
+                    type="date"
+                    variant="outlined"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12">
+                  <v-textarea
+                    v-model="localFormData.location.renovations.description"
+                    label="What specific renovations will be undertaken? *"
+                    variant="outlined"
+                    rows="3"
+                    density="compact"
+                    :rules="[rules.required]"
+                  />
+                </v-col>
+
+                <v-col cols="12">
+                  <v-radio-group
+                    v-model="localFormData.location.renovations.structural_work"
+                    inline
+                  >
+                    <template #label>
+                      <span class="text-body-2 font-weight-medium">Will there be any structural work?</span>
+                    </template>
+                    <v-radio label="Yes" value="Yes" />
+                    <v-radio label="No" value="No" />
+                  </v-radio-group>
+                </v-col>
+
+                <v-col cols="12" v-if="localFormData.location.renovations.structural_work === 'Yes'">
+                  <v-textarea
+                    v-model="localFormData.location.renovations.structural_details"
+                    label="If yes, details *"
+                    variant="outlined"
+                    rows="2"
+                    density="compact"
+                    :rules="[rules.required]"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-text-field
+                    v-model="localFormData.location.renovations.renovation_value"
+                    label="Value of the renovation"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    min="0"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-radio-group
+                    v-model="localFormData.location.renovations.occupied_during"
+                    inline
+                  >
+                    <template #label>
+                      <span class="text-body-2 font-weight-medium">Premises occupied during renovation?</span>
+                    </template>
+                    <v-radio label="Yes" value="Yes" />
+                    <v-radio label="No" value="No" />
+                  </v-radio-group>
+                </v-col>
+
+                <v-col cols="12" v-if="localFormData.location.renovations.occupied_during === 'Yes'">
+                  <v-textarea
+                    v-model="localFormData.location.renovations.occupied_explain"
+                    label="If yes, explain *"
+                    variant="outlined"
+                    rows="2"
+                    density="compact"
+                    :rules="[rules.required]"
+                  />
+                </v-col>
+
+                <v-col cols="12">
+                  <v-radio-group
+                    v-model="localFormData.location.renovations.performed_by"
+                    inline
+                  >
+                    <template #label>
+                      <span class="text-body-2 font-weight-medium">Who is performing the renovations?</span>
+                    </template>
+                    <v-radio label="Insured" value="Insured" />
+                    <v-radio label="Contractors" value="Contractors" />
+                  </v-radio-group>
+                </v-col>
+
+                <v-col cols="12" v-if="localFormData.location.renovations.performed_by === 'Insured'">
+                  <v-textarea
+                    v-model="localFormData.location.renovations.insured_experience"
+                    label="Advise insured's experience performing renovations"
+                    variant="outlined"
+                    rows="2"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12" v-if="localFormData.location.renovations.performed_by === 'Contractors'">
+                  <v-radio-group
+                    v-model="localFormData.location.renovations.contractors_have_cgl"
+                    inline
+                  >
+                    <template #label>
+                      <span class="text-body-2 font-weight-medium">Do contractors have CGL in force?</span>
+                    </template>
+                    <v-radio label="Yes" value="Yes" />
+                    <v-radio label="No" value="No" />
+                  </v-radio-group>
+                </v-col>
+              </template>
             </v-row>
           </v-card-text>
         </v-card>
@@ -287,7 +367,23 @@
                   label="Exterior Walls *"
                   variant="outlined"
                   density="compact"
-                  :items="['Brick', 'Concrete Block', 'Wood Frame', 'Metal', 'Stone', 'Stucco', 'Other']"
+                  :items="[
+                    'Poured Concrete',
+                    'HCB Hollow Concrete Block',
+                    'Frame and all other',
+                    'Frame w/ brick veneer',
+                    'Frame metal clad',
+                    'Solid Brick',
+                    'Concrete panels on steel structure',
+                    'Steel on steel',
+                    'Metallic panels on steel structure',
+                    'Wood',
+                    'Fire resistive',
+                    'Non-combustible with masonry walls',
+                    'Non-combustible with non-masonry walls',
+                    'Masonry Masonry veneer',
+                    'Masonry'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -298,7 +394,19 @@
                   label="Floors *"
                   variant="outlined"
                   density="compact"
-                  :items="['Concrete', 'Wood', 'Tile', 'Other']"
+                  :items="[
+                    'Poured concrete or fire resistive material',
+                    'Frame and all other',
+                    'Masonry',
+                    'Concrete panels on steel structure',
+                    'Masonry on wood structure or other combustible material',
+                    'Heavy Beam or Mill',
+                    'Non-combustible with masonry',
+                    'Non-combustible without masonry',
+                    'Wood',
+                    'Steel',
+                    'Brick or stone'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -309,7 +417,18 @@
                   label="Basement *"
                   variant="outlined"
                   density="compact"
-                  :items="['Full', 'Partial', 'None']"
+                  :items="[
+                    'Poured concrete',
+                    'HCB Hollow concrete block',
+                    'No basement',
+                    'Fire resistive',
+                    'Non-combustible with masonry',
+                    'Non-combustible without masonry',
+                    'Masonry with combustible ceiling',
+                    'Masonry veneer',
+                    'Frame and all other',
+                    'Unfinished crawl space'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -320,7 +439,14 @@
                   label="Roof Construction *"
                   variant="outlined"
                   density="compact"
-                  :items="['Wood Truss', 'Steel Truss', 'Concrete', 'Wood Joist', 'Steel Joist']"
+                  :items="[
+                    'Frame on steel joists',
+                    'Frame on wood joists',
+                    'Heavy beam or mill',
+                    'Poured Concrete',
+                    'Steel Beam',
+                    'Steel Deck'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -331,7 +457,23 @@
                   label="Roof Covering *"
                   variant="outlined"
                   density="compact"
-                  :items="['Asphalt Shingles', 'Metal', 'Tar & Gravel', 'Membrane', 'Tile', 'Other']"
+                  :items="[
+                    'Asphalt shingles',
+                    'Steel Deck',
+                    'Tar and gravel',
+                    'Concrete on steel structure',
+                    'Concrete Tiles',
+                    'Metal',
+                    'Wood shakes',
+                    'Tile',
+                    'Slate',
+                    'Rubber/Polymer',
+                    'Tar Paper',
+                    'Plastic',
+                    'Glass dome/skylight',
+                    'Wood Shingles',
+                    'Glass/poly on metal'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -342,7 +484,7 @@
                   label="Plumbing Type *"
                   variant="outlined"
                   density="compact"
-                  :items="['Copper', 'PVC', 'Galvanized', 'Mixed']"
+                  :items="['Copper', 'Lead', 'Plastic (PVS or CVS)', 'Galvanized', 'Stainless Steel', 'Steel', 'Copper/plastic PVC mix']"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -353,7 +495,42 @@
                   label="Heating Type *"
                   variant="outlined"
                   density="compact"
-                  :items="['Forced Air Gas', 'Electric', 'Hot Water', 'Steam', 'Heat Pump', 'Other']"
+                  :items="[
+                    'None',
+                    'Boiler',
+                    'Radiant',
+                    'Electric',
+                    'Heat pump',
+                    'Combined primary outside risk unit & inside auxiliary',
+                    'Wood burning kitchen stove',
+                    'Woodstove, not airtight',
+                    'Slow wood burning/air tight stove',
+                    'Pellet stove ACORN stove, Franklin or Potbelly Stove (loose fitting or no doors)',
+                    'Furnace (central) with add-on wood burning unit',
+                    'Wood furnace',
+                    'Wood furnace add on',
+                    'Fireplace insert',
+                    'Masonry fireplace',
+                    'Furnace (central)',
+                    'Bi-energy/combination',
+                    'Wood/oil combination',
+                    'Stove',
+                    'Cookstove',
+                    'Solid fuel heating unit-indoor',
+                    'Solid fuel heating unit-outdoor',
+                    '220 Watt electric furnace (ie: Kalor)',
+                    'Floor furnace',
+                    'Wood burning unit-indoor',
+                    'Wall furnace',
+                    'Space heater',
+                    'Magazine type coal burning stove',
+                    'Recessed heater',
+                    'Water heaters',
+                    'Pipeless warm air furnace',
+                    'Suspended heaters',
+                    'Roof mounted HVAC',
+                    'Geothermal'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -364,7 +541,26 @@
                   label="Fuel *"
                   variant="outlined"
                   density="compact"
-                  :items="['Natural Gas', 'Propane', 'Oil', 'Electric', 'Other']"
+                  :items="[
+                    'Butane',
+                    'Coal',
+                    'Electric',
+                    'Electric/Oil',
+                    'Electric/Wood',
+                    'Kerosene',
+                    'Liquefied Petroleum Gas',
+                    'Naptha Gas',
+                    'Natural Gas',
+                    'Oil',
+                    'Oil/Wood',
+                    'Other Solid Fuel',
+                    'Pellet',
+                    'Propane',
+                    'Solar',
+                    'Steam',
+                    'Wood',
+                    'Combination'
+                  ]"
                   :rules="[rules.required]"
                 />
               </v-col>
@@ -508,22 +704,22 @@
           <v-card-text>
             <v-row>
               <v-col cols="12" md="4">
-                <v-text-field
+                <v-select
                   v-model="localFormData.location.fire_protection.hydrants_distance"
                   label="Distance to Hydrants"
                   variant="outlined"
                   density="compact"
-                  suffix="feet"
+                  :items="['Unprotected', 'Within 150m', 'Within 300m', 'Over 300m']"
                 />
               </v-col>
 
               <v-col cols="12" md="4">
-                <v-text-field
+                <v-select
                   v-model="localFormData.location.fire_protection.fire_dept_distance"
                   label="Distance to Fire Department"
                   variant="outlined"
                   density="compact"
-                  suffix="km"
+                  :items="['Within 5k', 'Within 8k', 'Within 13k', 'Over 13k']"
                 />
               </v-col>
 
@@ -541,17 +737,31 @@
                 </v-radio-group>
               </v-col>
 
-              <v-col cols="12" md="4">
+              <v-col cols="12" md="4" v-if="localFormData.location.fire_protection.portable_extinguishers === 'Yes'">
                 <v-select
                   v-model="localFormData.location.fire_protection.extinguishing_agent"
                   label="Extinguishing Agent Type"
                   variant="outlined"
                   density="compact"
-                  :items="['ABC Dry Chemical', 'CO2', 'Foam', 'Water', 'Other', 'N/A']"
+                  :items="['Wet Chemical', 'Carbon Dioxide', 'Foam', 'Halon', 'Dry Chemical']"
                 />
               </v-col>
 
               <v-col cols="12" md="4">
+                <v-radio-group
+                  v-model="localFormData.location.fire_protection.has_sprinkler"
+                  inline
+                  density="compact"
+                >
+                  <template #label>
+                    <span class="text-body-2">Sprinkler System?</span>
+                  </template>
+                  <v-radio label="Yes" value="Yes" />
+                  <v-radio label="No" value="No" />
+                </v-radio-group>
+              </v-col>
+
+              <v-col cols="12" md="4" v-if="localFormData.location.fire_protection.has_sprinkler === 'Yes'">
                 <v-text-field
                   v-model.number="localFormData.location.fire_protection.sprinkler_percentage"
                   label="% Sprinklered"
@@ -564,18 +774,14 @@
                 />
               </v-col>
 
-              <v-col cols="12" md="4">
-                <v-radio-group
-                  v-model="localFormData.location.fire_protection.sprinkler_design_question"
-                  inline
+              <v-col cols="12" v-if="localFormData.location.fire_protection.has_sprinkler === 'Yes'">
+                <v-textarea
+                  v-model="localFormData.location.fire_protection.sprinkler_design_occupancy"
+                  label="Was the sprinkler system designed for this current occupancy, or was it designed for a previous occupancy?"
+                  variant="outlined"
+                  rows="2"
                   density="compact"
-                >
-                  <template #label>
-                    <span class="text-body-2">Sprinkler Design Question?</span>
-                  </template>
-                  <v-radio label="Yes" value="Yes" />
-                  <v-radio label="No" value="No" />
-                </v-radio-group>
+                />
               </v-col>
 
               <v-col cols="12" md="6">
@@ -673,7 +879,7 @@
               <v-col cols="12" md="6">
                 <v-text-field
                   v-model.number="localFormData.location.occupancy.sq_ft_by_insured"
-                  label="Square Feet Occupied by Insured"
+                  label="Square Footage Occupied by the Insured"
                   type="number"
                   variant="outlined"
                   density="compact"
@@ -684,7 +890,7 @@
               <v-col cols="12" md="6">
                 <v-select
                   v-model="localFormData.location.occupancy.occupied_as"
-                  label="Occupied As"
+                  label="Occupied by the Insured as"
                   variant="outlined"
                   density="compact"
                   :items="['Owner', 'Tenant']"
@@ -694,7 +900,7 @@
               <v-col cols="12" md="6">
                 <v-text-field
                   v-model.number="localFormData.location.occupancy.sq_ft_by_others"
-                  label="Square Feet Occupied by Others"
+                  label="Square Footage Occupied by Other Occupants"
                   type="number"
                   variant="outlined"
                   density="compact"
@@ -702,29 +908,86 @@
                 />
               </v-col>
 
-              <v-col cols="12" md="6">
-                <v-textarea
-                  v-model="localFormData.location.occupancy.other_occupants"
-                  label="List Other Occupants"
-                  variant="outlined"
-                  rows="2"
-                  density="compact"
-                />
+              <!-- Other Occupants Table -->
+              <v-col cols="12">
+                <v-card variant="outlined">
+                  <v-card-title class="bg-grey-lighten-4">
+                    List all other occupants in the building
+                  </v-card-title>
+                  <v-card-text>
+                    <v-data-table
+                      :headers="occupantHeaders"
+                      :items="localFormData.location.occupancy.other_occupants"
+                      class="elevation-0"
+                      density="comfortable"
+                      hide-default-footer
+                    >
+                      <template v-slot:item.occupant="{ item }">
+                        <v-text-field
+                          v-model="item.occupant"
+                          variant="plain"
+                          density="compact"
+                          hide-details
+                          placeholder="Business/Tenant Name and Type"
+                        />
+                      </template>
+                    </v-data-table>
+                  </v-card-text>
+                </v-card>
               </v-col>
 
-              <v-col cols="12">
+              <!-- Building Owner Section -->
+              <v-col cols="12" v-if="localFormData.location.occupancy.occupied_as === 'Owner'">
+                <v-divider class="my-2" />
+                <h5 class="text-subtitle-2 mb-3 font-weight-bold">If the Insured owns this building</h5>
+              </v-col>
+
+              <v-col cols="12" v-if="localFormData.location.occupancy.occupied_as === 'Owner'">
                 <v-radio-group
                   v-model="localFormData.location.occupancy.portion_vacant"
                   inline
                   density="compact"
                 >
                   <template #label>
-                    <span class="text-body-2">Is any portion of the building vacant?</span>
+                    <span class="text-body-2">Is any portion of this building currently vacant/unoccupied?</span>
                   </template>
                   <v-radio label="Yes" value="Yes" />
                   <v-radio label="No" value="No" />
                 </v-radio-group>
               </v-col>
+
+              <template v-if="localFormData.location.occupancy.occupied_as === 'Owner' && localFormData.location.occupancy.portion_vacant === 'Yes'">
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.location.occupancy.vacant_sq_ft"
+                    label="Square footage vacant/unoccupied"
+                    type="number"
+                    variant="outlined"
+                    density="compact"
+                    min="0"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-textarea
+                    v-model="localFormData.location.occupancy.vacancy_reason"
+                    label="Reason for vacancy/unoccupancy"
+                    variant="outlined"
+                    rows="2"
+                    density="compact"
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-textarea
+                    v-model="localFormData.location.occupancy.vacancy_duration"
+                    label="Expected duration of vacancy/unoccupancy"
+                    variant="outlined"
+                    rows="2"
+                    density="compact"
+                  />
+                </v-col>
+              </template>
             </v-row>
           </v-card-text>
         </v-card>
@@ -857,6 +1120,10 @@ const emit = defineEmits(['update:modelValue'])
 
 const form = ref(null)
 
+const occupantHeaders = [
+  { title: 'Other Occupant', key: 'occupant', sortable: false }
+]
+
 const currentYear = new Date().getFullYear()
 
 const provinces = [
@@ -877,13 +1144,18 @@ const localFormData = ref({
     is_operational: 'Yes',
     not_operational_reason: '',
     renovations: {
-      planned: 'No',
-      in_progress: 'No',
-      affects_structure: 'No',
-      affects_occupancy: 'No',
-      estimated_cost: '',
+      will_renovate: 'No',
+      start_date: '',
       completion_date: '',
-      description: ''
+      description: '',
+      structural_work: 'No',
+      structural_details: '',
+      renovation_value: '',
+      occupied_during: 'No',
+      occupied_explain: '',
+      performed_by: '',
+      insured_experience: '',
+      contractors_have_cgl: 'No'
     },
     construction: {
       stories: 1,
@@ -914,9 +1186,10 @@ const localFormData = ref({
       hydrants_distance: '',
       fire_dept_distance: '',
       portable_extinguishers: 'No',
-      extinguishing_agent: 'N/A',
+      extinguishing_agent: '',
+      has_sprinkler: 'No',
       sprinkler_percentage: 0,
-      sprinkler_design_question: 'No',
+      sprinkler_design_occupancy: '',
       standpipe_and_hose: 'No',
       fire_alarm_type: 'None'
     },
@@ -930,8 +1203,17 @@ const localFormData = ref({
       sq_ft_by_insured: 0,
       occupied_as: 'Owner',
       sq_ft_by_others: 0,
-      other_occupants: '',
-      portion_vacant: 'No'
+      other_occupants: [
+        { occupant: '' },
+        { occupant: '' },
+        { occupant: '' },
+        { occupant: '' },
+        { occupant: '' }
+      ],
+      portion_vacant: 'No',
+      vacant_sq_ft: 0,
+      vacancy_reason: '',
+      vacancy_duration: ''
     },
     exposures: {
       left_distance: '',
@@ -976,7 +1258,8 @@ watch(() => props.modelValue, (newVal) => {
       },
       occupancy: {
         ...localFormData.value.location.occupancy,
-        ...(newVal.location.occupancy || {})
+        ...(newVal.location.occupancy || {}),
+        other_occupants: newVal.location.occupancy?.other_occupants || localFormData.value.location.occupancy.other_occupants
       },
       exposures: {
         ...localFormData.value.location.exposures,
@@ -990,6 +1273,17 @@ watch(() => props.modelValue, (newVal) => {
 watch(localFormData, (newVal) => {
   emit('update:modelValue', newVal)
 }, { deep: true })
+
+const sameAsBusinessAddress = ref(false)
+
+const prefillBusinessAddress = (checked) => {
+  if (checked && props.modelValue.insured_info) {
+    localFormData.value.location.physical_address = props.modelValue.insured_info.mailing_address || ''
+    localFormData.value.location.city = props.modelValue.insured_info.city || ''
+    localFormData.value.location.province = props.modelValue.insured_info.province || ''
+    localFormData.value.location.postal_code = props.modelValue.insured_info.postal_code || ''
+  }
+}
 
 const rules = {
   required: (v) => !!v || 'This field is required'

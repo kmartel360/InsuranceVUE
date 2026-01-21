@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { clientApi, policyApi, todoApi } from '@/services/api'
+import api from '@/services/api'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
 import EditEventDialog from '@/components/EditEventDialog.vue'
@@ -19,6 +20,9 @@ const loadingPolicies = ref(false)
 
 const todos = ref([])
 const loadingTodos = ref(false)
+
+const commercialApplications = ref([])
+const loadingApplications = ref(false)
 
 const inactivePoliciesExpanded = ref(false)
 
@@ -614,10 +618,50 @@ const createCommercialApplication = (applicationType) => {
   })
 }
 
+const loadCommercialApplications = async () => {
+  loadingApplications.value = true
+  try {
+    console.log('Loading commercial applications for client:', route.params.customerCode)
+    const response = await api.get(`/commercial-applications?client_code=${route.params.customerCode}`)
+    console.log('Commercial applications response:', response.data)
+    commercialApplications.value = response.data.data || []
+    console.log('Loaded applications:', commercialApplications.value)
+  } catch (error) {
+    console.error('Failed to load commercial applications:', error)
+    console.error('Error details:', error.response?.data)
+  } finally {
+    loadingApplications.value = false
+  }
+}
+
+const openCommercialApplication = (app) => {
+  router.push(`/clients/${route.params.customerCode}/commercial-applications/${app.id}`)
+}
+
+const applicationStatusColor = (status) => {
+  const colors = {
+    draft: 'grey',
+    completed: 'blue',
+    submitted: 'orange',
+    bound: 'success'
+  }
+  return colors[status] || 'grey'
+}
+
+const applicationTypeLabel = (type) => {
+  const labels = {
+    contractor_no_location: 'Contractors (No Business Location)',
+    contractor_with_location: 'Contractors (With Business Location)',
+    business_services: 'Business Services'
+  }
+  return labels[type] || type
+}
+
 onMounted(() => {
   loadClient()
   loadPolicies()
   loadTodos()
+  loadCommercialApplications()
 })
 </script>
 
@@ -803,6 +847,9 @@ onMounted(() => {
         >
           <VTab value="policies">
             Policies
+          </VTab>
+          <VTab value="commercial-apps">
+            Commercial Applications
           </VTab>
           <VTab value="todos">
             Todos
@@ -1354,6 +1401,67 @@ onMounted(() => {
                     </div>
                   </template>
                 </VDataTable>
+              </VCardText>
+            </VCard>
+          </VWindowItem>
+
+          <VWindowItem value="commercial-apps">
+            <VCard flat>
+              <VCardTitle class="text-h6 d-flex align-center">
+                <VIcon icon="ri-file-list-3-line" class="me-2" />
+                Commercial Applications
+                <VChip size="small" class="ms-2">{{ commercialApplications.length }}</VChip>
+              </VCardTitle>
+              <VCardText>
+                <VDataTable
+                  v-if="commercialApplications.length > 0"
+                  :headers="[
+                    { title: 'Application Type', key: 'application_type' },
+                    { title: 'Status', key: 'status' },
+                    { title: 'Created', key: 'created_at' },
+                    { title: 'Updated', key: 'updated_at' },
+                    { title: 'Actions', key: 'actions', sortable: false }
+                  ]"
+                  :items="commercialApplications"
+                  :loading="loadingApplications"
+                  density="comfortable"
+                  :items-per-page="-1"
+                  hide-default-footer
+                >
+                  <template #item.application_type="{ item }">
+                    {{ applicationTypeLabel(item.application_type) }}
+                  </template>
+                  <template #item.status="{ item }">
+                    <VChip
+                      :color="applicationStatusColor(item.status)"
+                      size="small"
+                    >
+                      {{ item.status?.toUpperCase() || 'DRAFT' }}
+                    </VChip>
+                  </template>
+                  <template #item.created_at="{ item }">
+                    {{ new Date(item.created_at).toLocaleDateString() }}
+                  </template>
+                  <template #item.updated_at="{ item }">
+                    {{ new Date(item.updated_at).toLocaleDateString() }}
+                  </template>
+                  <template #item.actions="{ item }">
+                    <VBtn
+                      size="small"
+                      color="primary"
+                      variant="text"
+                      @click="openCommercialApplication(item)"
+                    >
+                      <VIcon icon="ri-eye-line" />
+                      Open
+                    </VBtn>
+                  </template>
+                </VDataTable>
+                <div v-else class="text-center py-8 text-disabled">
+                  <VIcon icon="ri-file-list-3-line" size="48" class="mb-4" />
+                  <p>No commercial applications yet.</p>
+                  <p class="text-body-2">Create one using the button above.</p>
+                </div>
               </VCardText>
             </VCard>
           </VWindowItem>

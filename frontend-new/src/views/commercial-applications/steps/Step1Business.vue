@@ -89,21 +89,10 @@
         </v-radio-group>
       </v-col>
 
-      <!-- CUSTOMER NUMBER IN SIG -->
+      <!-- CUSTOMER INFORMATION -->
       <v-col cols="12">
         <v-divider class="my-4" />
         <h3 class="text-h6 mb-4">Customer Information</h3>
-      </v-col>
-
-      <v-col cols="12" md="6">
-        <v-text-field
-          v-model="localFormData.insured_info.customer_number_in_sig"
-          label="Customer Number in SIG"
-          variant="outlined"
-          density="comfortable"
-          hint="Leave blank if new customer"
-          persistent-hint
-        />
       </v-col>
 
       <v-col cols="12" md="6">
@@ -276,7 +265,6 @@
           variant="outlined"
           density="comfortable"
           placeholder="https://www.example.com"
-          :rules="[rules.url]"
         />
       </v-col>
 
@@ -324,8 +312,53 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-// Local form data
-const localFormData = ref(props.modelValue)
+// Local form data with defensive initialization
+const localFormData = ref({
+  broker_info: {
+    date: new Date().toISOString().split('T')[0],
+    all_risks_branch: '',
+    name: 'Kevin Martel',
+    phone: '',
+    email: '',
+    known_since_month: '',
+    known_since_year: '',
+    new_to_office: 'No',
+    reviewed_website: 'No'
+  },
+  insured_info: {
+    customer_number_in_sig: '',
+    arib_number: '',
+    name: '',
+    operating_name: '',
+    mailing_address: '',
+    city: '',
+    province: 'ON',
+    postal_code: '',
+    phone: '',
+    fax: '',
+    email: '',
+    country: 'Canada',
+    website: '',
+    credit_score_consent: false
+  },
+  policy_info: {
+    effective_date: '',
+    expiry_date: ''
+  }
+})
+
+// Merge with props.modelValue if it exists, preserving default structure
+if (props.modelValue) {
+  if (props.modelValue.broker_info) {
+    localFormData.value.broker_info = { ...localFormData.value.broker_info, ...props.modelValue.broker_info }
+  }
+  if (props.modelValue.insured_info) {
+    localFormData.value.insured_info = { ...localFormData.value.insured_info, ...props.modelValue.insured_info }
+  }
+  if (props.modelValue.policy_info) {
+    localFormData.value.policy_info = { ...localFormData.value.policy_info, ...props.modelValue.policy_info }
+  }
+}
 
 // Form reference
 const form = ref(null)
@@ -361,7 +394,7 @@ const prefillFromClient = () => {
     localFormData.value.broker_info = {}
   }
   if (!localFormData.value.broker_info.name) {
-    localFormData.value.broker_info.name = 'All-Risks Insurance Inc.'
+    localFormData.value.broker_info.name = 'Kevin Martel'
   }
   if (!localFormData.value.broker_info.date) {
     localFormData.value.broker_info.date = new Date().toISOString().split('T')[0]
@@ -425,15 +458,31 @@ watch(
   { deep: true }
 )
 
-// Watch for external changes
+// Watch for external changes - only update when values actually change
 watch(
   () => props.modelValue,
   (newValue) => {
-    isUpdatingFromParent = true
-    localFormData.value = newValue
-    setTimeout(() => {
-      isUpdatingFromParent = false
-    }, 0)
+    if (newValue && !isUpdatingFromParent) {
+      isUpdatingFromParent = true
+      
+      // Only update if the values are different to prevent infinite loops
+      if (JSON.stringify(newValue) !== JSON.stringify(localFormData.value)) {
+        // Deep merge to preserve default structure
+        if (newValue.broker_info) {
+          Object.assign(localFormData.value.broker_info, newValue.broker_info)
+        }
+        if (newValue.insured_info) {
+          Object.assign(localFormData.value.insured_info, newValue.insured_info)
+        }
+        if (newValue.policy_info) {
+          Object.assign(localFormData.value.policy_info, newValue.policy_info)
+        }
+      }
+      
+      setTimeout(() => {
+        isUpdatingFromParent = false
+      }, 0)
+    }
   },
   { deep: true }
 )

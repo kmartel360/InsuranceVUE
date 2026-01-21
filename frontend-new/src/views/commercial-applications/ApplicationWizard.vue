@@ -43,7 +43,7 @@
           <v-stepper-item
             :complete="currentStep > 3"
             :value="3"
-            title="Employees & Payroll"
+            title="Insurance History"
           />
         </template>
 
@@ -51,7 +51,7 @@
           <v-stepper-item
             :complete="currentStep > 4"
             :value="4"
-            title="Insurance History"
+            title="Other Exposures"
           />
         </template>
 
@@ -59,7 +59,7 @@
           <v-stepper-item
             :complete="currentStep > 5"
             :value="5"
-            title="High Hazard Operations"
+            title="Location & Premises"
           />
         </template>
 
@@ -67,7 +67,7 @@
           <v-stepper-item
             :complete="currentStep > 6"
             :value="6"
-            title="Special Exposures"
+            title="Additional Parties"
           />
         </template>
 
@@ -75,32 +75,18 @@
           <v-stepper-item
             :complete="currentStep > 7"
             :value="7"
-            title="Location & Premises"
-          />
-        </template>
-        <template v-slot:item.8>
-          <v-stepper-item
-            :complete="currentStep > 8"
-            :value="8"
-            title="Additional Parties"
-          />
-        </template>
-
-        <template v-slot:item.9>
-          <v-stepper-item
-            :complete="currentStep > 9"
-            :value="9"
             title="Coverage Schedule"
           />
         </template>
 
-        <template v-slot:item.10>
+        <template v-slot:item.8>
           <v-stepper-item
-            :complete="currentStep > 10"
-            :value="10"
+            :complete="currentStep > 8"
+            :value="8"
             title="Review & Declarations"
           />
-        </template>      </v-stepper>
+        </template>
+      </v-stepper>
 
       <v-divider />
 
@@ -108,53 +94,43 @@
       <v-card-text class="pa-6">
         <v-window v-model="currentStep">
           <!-- Step 1: Business Information -->
-          <v-window-item :value="1">
+          <v-window-item :value="1" :key="1">
             <Step1Business v-model="formData" :client="client" />
           </v-window-item>
 
-          <!-- Step 2: Operations & Revenue -->
-          <v-window-item :value="2">
+          <!-- Step 2: Operations, Revenue & Employees -->
+          <v-window-item :value="2" :key="2">
             <Step2Operations v-model="formData" />
           </v-window-item>
 
-          <!-- Step 3: Employees & Payroll -->
-          <v-window-item :value="3">
-            <Step5Employees v-model="formData" />
+          <!-- Step 3: Insurance History -->
+          <v-window-item :value="3" :key="3">
+            <Step3InsuranceHistory v-model="formData" />
           </v-window-item>
 
-          <!-- Step 4: Insurance History -->
-          <v-window-item :value="4">
-            <Step6Additional v-model="formData" />
+          <!-- Step 4: Other Exposures -->
+          <v-window-item :value="4" :key="4">
+            <Step4OtherExposures v-model="formData" />
           </v-window-item>
 
-          <!-- Step 5: High Hazard Operations -->
-          <v-window-item :value="5">
-            <Step8HighHazard v-model="formData" />
+          <!-- Step 5: Location & Premises -->
+          <v-window-item :value="5" :key="5">
+            <Step5Premises v-model="formData" />
           </v-window-item>
 
-          <!-- Step 6: Special Exposures (XCU, USA, Foreign) -->
-          <v-window-item :value="6">
-            <Step9XCU v-model="formData" />
+          <!-- Step 6: Additional Parties -->
+          <v-window-item :value="6" :key="6">
+            <Step6AdditionalParties v-model="formData" />
           </v-window-item>
 
-          <!-- Step 7: Location & Premises -->
-          <v-window-item :value="7">
-            <Step3Premises v-model="formData" />
+          <!-- Step 7: Coverage Schedule -->
+          <v-window-item :value="7" :key="7">
+            <Step7Coverage v-model="formData" />
           </v-window-item>
 
-          <!-- Step 8: Additional Parties (Loss Payees, Additional Insureds) -->
-          <v-window-item :value="8">
-            <Step8AdditionalParties v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 9: Coverage Schedule -->
-          <v-window-item :value="9">
-            <Step4Coverage v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 10: Review & Declarations -->
-          <v-window-item :value="10">
-            <Step7Review :formData="formData" :client="client" />
+          <!-- Step 8: Review & Declarations -->
+          <v-window-item :value="8" :key="8">
+            <Step8Review :formData="formData" :client="client" />
           </v-window-item>
         </v-window>
       </v-card-text>
@@ -185,7 +161,19 @@
         </v-btn>
 
         <v-btn
-          v-if="currentStep < 10"
+          v-if="applicationId"
+          color="info"
+          variant="outlined"
+          @click="generateDocument"
+          :loading="generating"
+          class="ml-2"
+        >
+          <v-icon start>mdi-file-download</v-icon>
+          Generate Document
+        </v-btn>
+
+        <v-btn
+          v-if="currentStep < 8"
           color="primary"
           @click="nextStep"
         >
@@ -194,7 +182,7 @@
         </v-btn>
 
         <v-btn
-          v-if="currentStep === 10"
+          v-if="currentStep === 8"
           color="success"
           @click="submitApplication"
           :loading="submitting"
@@ -236,14 +224,12 @@ import api from '@/services/api'
 // Step components
 import Step1Business from './steps/Step1Business.vue'
 import Step2Operations from './steps/Step2Operations.vue'
-import Step3Premises from './steps/Step3Premises.vue'
-import Step4Coverage from './steps/Step4Coverage.vue'
-import Step5Employees from './steps/Step5Employees.vue'
-import Step6Additional from './steps/Step6Additional.vue'
-import Step7Review from './steps/Step7Review.vue'
-import Step8HighHazard from './steps/Step8HighHazard.vue'
-import Step8AdditionalParties from './steps/Step8AdditionalParties.vue'
-import Step9XCU from './steps/Step9XCU.vue'
+import Step3InsuranceHistory from './steps/Step3InsuranceHistory.vue'
+import Step4OtherExposures from './steps/Step4OtherExposures.vue'
+import Step5Premises from './steps/Step5Premises.vue'
+import Step6AdditionalParties from './steps/Step6AdditionalParties.vue'
+import Step7Coverage from './steps/Step7Coverage.vue'
+import Step8Review from './steps/Step8Review.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -255,45 +241,89 @@ const snackbarColor = ref('success')
 
 // State
 const currentStep = ref(1)
+const applicationType = ref(null) // Store the application type
+
 const formData = ref({
   status: 'draft',
   broker_info: {
-    name: 'All-Risks Insurance Inc.',
-    contact_person: '',
+    name: 'Kevin Martel',
+    date: new Date().toISOString().split('T')[0],
+    all_risks_branch: '',
     phone: '',
-    email: ''
+    email: '',
+    known_since_month: '',
+    known_since_year: '',
+    new_to_office: 'No',
+    reviewed_website: 'No',
+    contact_person: ''
   },
   insured_info: {
+    arib_number: '',
     name: '',
+    operating_name: '',
     mailing_address: '',
     city: '',
     province: 'ON',
     postal_code: '',
     phone: '',
+    fax: '',
     email: '',
-    business_type: '',
+    country: 'Canada',
     years_in_business: null,
-    gst_hst_number: '',
-    wsib_number: '',
-    website: ''
+    website: '',
+    credit_score_consent: false
   },
   policy_info: {
     effective_date: '',
     expiry_date: ''
   },
   operations: {
-    description: '',
-    percentage_new_work: null,
-    percentage_repair: null,
-    percentage_subcontracted: null,
-    subcontractors_certificates: 'No',
     revenue_breakdown: [],
-    total_revenue: null,
-    loss_history: [],
-    work_over_two_stories: 'No',
-    use_explosives: 'No',
-    hazardous_materials: 'No',
-    work_below_ground: 'No'
+    has_other_business_operations: 'No',
+    other_business_details: '',
+    subcontractors_hired: 'No',
+    percentage_subcontracted: '',
+    subcontractor_insurance_required: 'No',
+    subcontractor_minimum_limit: '',
+    subcontractor_work_type: '',
+    years_in_business_under_current_name: '',
+    years_experience_in_operations: '',
+    operated_under_different_name: 'No',
+    previous_business_names: ''
+  },
+  employees: {
+    full_time: 0,
+    part_time: 0
+  },
+  insurance_history: {
+    is_new_venture: false,
+    currently_without_insurance: false,
+    has_other_explanation: false,
+    other_explanation: '',
+    insurance_cancelled: 'No',
+    insurance_cancelled_explanation: '',
+    policy: {
+      policy_type: '',
+      broker: '',
+      insurer: '',
+      expiry_date: '',
+      expiring_premium: null,
+      target_premium: null,
+      renewal_offered: 'N/A'
+    },
+    other_policies: [
+      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' },
+      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' },
+      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' }
+    ],
+    claims: [
+      { date: '', type: '', description: '', amount_paid: null, status: '' },
+      { date: '', type: '', description: '', amount_paid: null, status: '' },
+      { date: '', type: '', description: '', amount_paid: null, status: '' },
+      { date: '', type: '', description: '', amount_paid: null, status: '' },
+      { date: '', type: '', description: '', amount_paid: null, status: '' },
+      { date: '', type: '', description: '', amount_paid: null, status: '' }
+    ]
   },
   premises: {
     has_business_location: 'no',
@@ -374,17 +404,7 @@ const formData = ref({
     performed_by_others: 'No',
     performed_by_others_details: '',
     maximum_height_feet: null,
-    maximum_excavation_depth_feet: null,
-    crane_capacity_tons: null,
-    roofing_pitch: '',
-    safety: {
-      fall_protection: false,
-      confined_space_procedures: false,
-      trench_shoring: false,
-      hot_work_permits: false,
-      competent_person_on_site: false,
-      daily_toolbox_talks: false
-    }
+    maximum_excavation_depth_feet: null
   },
   design_exposure: {
     provides_design_services: 'No',
@@ -408,21 +428,7 @@ const formData = ref({
       competent_person_on_site: false
     }
   },
-  usa_operations: {
-    has_usa_work: 'No',
-    percentage_of_revenue: null,
-    annual_usa_revenue: null,
-    states: [],
-    coverage_preference: '',
-    work_description: ''
-  },
-  foreign_operations: {
-    has_foreign_work: 'No',
-    percentage_of_revenue: null,
-    annual_foreign_revenue: null,
-    countries: [],
-    work_description: ''
-  },
+  // USA and Foreign operations removed - not needed
   loss_payees: [],
   additional_insureds: [],
   waivers: {},
@@ -432,13 +438,14 @@ const client = ref(null)
 const applicationId = ref(null)
 const saving = ref(false)
 const submitting = ref(false)
+const generating = ref(false)
 const showSaveNotification = ref(false)
 const lastSaveTime = ref('')
 let autoSaveInterval = null
 
 // Computed
 const applicationTypeName = computed(() => {
-  const type = route.query.type || 'contractor_no_location'
+  const type = applicationType.value || route.query.type || 'contractor_with_location'
   const names = {
     contractor_no_location: 'Contractors (No Business Location)',
     contractor_with_location: 'Contractors (With Business Location)',
@@ -459,15 +466,13 @@ const statusColor = computed(() => {
 
 const steps = computed(() => [
   { value: 1, title: 'Business Information' },
-  { value: 2, title: 'Operations & Revenue' },
-  { value: 3, title: 'Employees & Payroll' },
-  { value: 4, title: 'Insurance History' },
-  { value: 5, title: 'High Hazard Operations' },
-  { value: 6, title: 'Special Exposures' },
-  { value: 7, title: 'Location & Premises' },
-  { value: 8, title: 'Additional Parties' },
-  { value: 9, title: 'Coverage Schedule' },
-  { value: 10, title: 'Review & Declarations' }
+  { value: 2, title: 'Operations & Employees' },
+  { value: 3, title: 'Insurance History' },
+  { value: 4, title: 'Other Exposures' },
+  { value: 5, title: 'Location & Premises' },
+  { value: 6, title: 'Additional Parties' },
+  { value: 7, title: 'Coverage Schedule' },
+  { value: 8, title: 'Review & Declarations' }
 ])
 
 // Methods
@@ -491,7 +496,20 @@ const loadApplication = async () => {
   try {
     const response = await api.get(`/commercial-applications/${appId}`)
     applicationId.value = response.data.id
-    formData.value = response.data.form_data
+    
+    // Store the application type from the loaded application
+    applicationType.value = response.data.application_type
+    
+    // Merge loaded data with default structure to ensure all required fields exist
+    const loadedData = response.data.form_data || {}
+    formData.value = {
+      ...formData.value,
+      ...loadedData,
+      broker_info: {
+        ...formData.value.broker_info,
+        ...(loadedData.broker_info || {})
+      }
+    }
   } catch (error) {
     showSnackbar('Failed to load application', 'error')
     console.error('Error loading application:', error)
@@ -502,12 +520,26 @@ const saveApplication = async (silent = false) => {
   saving.value = true
 
   try {
+    // Use stored applicationType if available (for existing apps), otherwise use route.query.type (for new apps)
+    const appType = applicationType.value || route.query.type || 'contractor_with_location'
+    
+    console.log('Saving application with type:', appType, {
+      stored: applicationType.value,
+      query: route.query.type,
+      final: appType
+    })
+    
+    console.log('DEBUG - formData before save:', JSON.stringify(formData.value, null, 2))
+    
     const payload = {
       client_customer_code: route.params.clientCode,
-      application_type: route.query.type || 'contractor_no_location',
+      application_type: appType,
       status: formData.value.status,
       form_data: formData.value
     }
+    
+    // Store the application type for future saves
+    applicationType.value = appType
 
     let response
     if (applicationId.value) {
@@ -565,8 +597,38 @@ const submitApplication = async () => {
   }
 }
 
+const generateDocument = async () => {
+  generating.value = true
+
+  try {
+    // First save the current state
+    await saveApplication(true)
+    
+    // Then generate the document
+    const response = await api.post(`/commercial-applications/${applicationId.value}/generate`)
+    
+    if (response.data.success) {
+      showSnackbar('Document generated successfully!', 'success')
+      
+      // Open the document in a new window or trigger download
+      // For now, just show success message with path
+      console.log('Generated document path:', response.data.document_path)
+      
+      // TODO: Add download endpoint to serve the file
+      showSnackbar(`Document saved to: ${response.data.document_path}`, 'info')
+    } else {
+      showSnackbar('Document generation failed', 'error')
+    }
+  } catch (error) {
+    console.error('Error generating document:', error)
+    showSnackbar(error.response?.data?.error || 'Failed to generate document', 'error')
+  } finally {
+    generating.value = false
+  }
+}
+
 const nextStep = () => {
-  if (currentStep.value < 10) {
+  if (currentStep.value < 8) {
     currentStep.value++
   }
 }

@@ -118,12 +118,13 @@
               <template v-if="localFormData.operations.subcontractors_hired === 'Yes'">
                 <v-col cols="12">
                   <v-text-field
-                    v-model="localFormData.operations.subcontractor_revenue_amount"
-                    label="Amount of Annual Gross Revenue derived from work performed by sub-contractors"
+                    v-model="localFormData.operations.percentage_subcontracted"
+                    label="% of work sub-contracted"
                     variant="outlined"
-                    prefix="$"
+                    suffix="%"
                     type="number"
                     min="0"
+                    max="100"
                   />
                 </v-col>
 
@@ -213,6 +214,32 @@
           rows="2"
         />
       </v-col>
+
+      <!-- EMPLOYEES -->
+      <v-col cols="12">
+        <v-divider class="my-4" />
+        <h3 class="text-h6 mb-4">Employees</h3>
+      </v-col>
+
+      <v-col cols="12" md="6">
+        <v-text-field
+          v-model.number="localFormData.employees.full_time"
+          label="Full Time"
+          variant="outlined"
+          type="number"
+          min="0"
+        />
+      </v-col>
+
+      <v-col cols="12" md="6">
+        <v-text-field
+          v-model.number="localFormData.employees.part_time"
+          label="Part Time"
+          variant="outlined"
+          type="number"
+          min="0"
+        />
+      </v-col>
     </v-row>
   </v-form>
 </template>
@@ -231,13 +258,17 @@ const emit = defineEmits(['update:modelValue'])
 
 const form = ref(null)
 
+// Store the full formData object, not just operations
 const localFormData = ref({
+  broker_info: {},
+  insured_info: {},
+  policy_info: {},
   operations: {
     revenue_breakdown: [],
     has_other_business_operations: 'No',
     other_business_details: '',
     subcontractors_hired: 'No',
-    subcontractor_revenue_amount: '',
+    percentage_subcontracted: '',
     subcontractor_insurance_required: 'No',
     subcontractor_minimum_limit: '',
     subcontractor_work_type: '',
@@ -245,6 +276,10 @@ const localFormData = ref({
     years_experience_in_operations: '',
     operated_under_different_name: 'No',
     previous_business_names: ''
+  },
+  employees: {
+    full_time: 0,
+    part_time: 0
   }
 })
 
@@ -253,10 +288,15 @@ let isUpdatingFromParent = false
 // Initialize from parent
 watch(() => props.modelValue, (newVal) => {
   isUpdatingFromParent = true
-  if (newVal?.operations) {
-    localFormData.value.operations = {
-      ...localFormData.value.operations,
-      ...newVal.operations
+  if (newVal) {
+    // Copy the entire formData object
+    localFormData.value = {
+      ...localFormData.value,
+      ...newVal,
+      operations: {
+        ...localFormData.value.operations,
+        ...(newVal.operations || {})
+      }
     }
     // Initialize revenue_breakdown with 6 default rows if empty
     if (!localFormData.value.operations.revenue_breakdown || localFormData.value.operations.revenue_breakdown.length === 0) {
@@ -273,7 +313,7 @@ watch(() => props.modelValue, (newVal) => {
   setTimeout(() => {
     isUpdatingFromParent = false
   }, 0)
-}, { immediate: true })
+}, { immediate: true, deep: true })
 
 // Emit changes to parent
 watch(localFormData, (newVal) => {

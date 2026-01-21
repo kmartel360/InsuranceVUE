@@ -108,6 +108,7 @@ def update_commercial_application(id):
     Updateable fields:
     - form_data: Form data (merged with existing)
     - status: Application status
+    - application_type: Application type (contractor_with_location or contractor_no_location)
     """
     application = models.CommercialApplication.query.get_or_404(id)
     data = request.get_json()
@@ -118,13 +119,30 @@ def update_commercial_application(id):
     # Update form_data (merge with existing)
     if 'form_data' in data:
         existing_data = application.form_data or {}
+        print(f"DEBUG - Existing form_data keys: {list(existing_data.keys())}")
+        print(f"DEBUG - Incoming form_data keys: {list(data['form_data'].keys())}")
+        
         # Deep merge - update nested dictionaries
         for key, value in data['form_data'].items():
             if isinstance(value, dict) and key in existing_data and isinstance(existing_data[key], dict):
                 existing_data[key].update(value)
+                print(f"DEBUG - Updated existing dict key: {key}")
             else:
                 existing_data[key] = value
+                print(f"DEBUG - Set key: {key} (new or non-dict)")
+        
+        print(f"DEBUG - Final form_data keys: {list(existing_data.keys())}")
+        # Flag as modified for SQLAlchemy to detect the change
+        from sqlalchemy.orm.attributes import flag_modified
         application.form_data = existing_data
+        flag_modified(application, 'form_data')
+    
+    # Update application_type if provided
+    if 'application_type' in data:
+        valid_types = ['contractor_with_location', 'contractor_no_location']
+        if data['application_type'] not in valid_types:
+            return jsonify({'error': f'Invalid application_type. Must be one of: {", ".join(valid_types)}'}), 400
+        application.application_type = data['application_type']
     
     # Update status
     if 'status' in data:
@@ -158,30 +176,6 @@ def delete_commercial_application(id):
     return '', 204
 
 
-@api_bp.route('/commercial-applications/<int:id>/generate', methods=['POST'])
-def generate_commercial_application_document(id):
-    """
-    Generate Word document from commercial application.
-    
-    This will be implemented in Phase 5.
-    For now, returns a placeholder response.
-    """
-    application = models.CommercialApplication.query.get_or_404(id)
-    
-    # TODO: Implement document generation using docxtpl
-    # 1. Load appropriate template based on application_type
-    # 2. Map form_data to template fields
-    # 3. Generate document
-    # 4. Save to documents table
-    # 5. Update application.generated_document_id
-    
-    return jsonify({
-        'message': 'Document generation not yet implemented',
-        'application_id': application.id,
-        'application_type': application.application_type
-    }), 501
-
-
 @api_bp.route('/commercial-applications/<int:id>/duplicate', methods=['POST'])
 def duplicate_commercial_application(id):
     """Create a copy of an existing application."""
@@ -202,12 +196,12 @@ def duplicate_commercial_application(id):
     return jsonify(duplicate.to_dict(include_form_data=True)), 201
 
 
-@api_bp.route('/commercial-applications/<int:app_id>/generate', methods=['POST'])
-def generate_commercial_application_document(app_id):
+@api_bp.route('/commercial-applications/<int:id>/generate', methods=['POST'])
+def generate_commercial_application_document(id):
     """Generate a filled Word document from the application data."""
     from app.services.document_generator import CommercialApplicationGenerator
     
-    application = models.CommercialApplication.query.get_or_404(app_id)
+    application = models.CommercialApplication.query.get_or_404(id)
     
     try:
         generator = CommercialApplicationGenerator()
