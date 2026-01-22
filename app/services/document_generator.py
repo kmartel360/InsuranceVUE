@@ -524,12 +524,15 @@ class CommercialApplicationGenerator:
         
         # Contents Coverage
         replacements['{{chk_contents_coverage}}'] = self._format_checkbox(property_cov.get('contents_coverage', False))
+        replacements['{{contents_deductible}}'] = str(property_cov.get('contents_deductible', '') or '')
         replacements['{{equipment_limit}}'] = str(property_cov.get('equipment_limit', '') or '')
         replacements['{{tenants_improvements_limit}}'] = str(property_cov.get('tenants_improvements_limit', '') or '')
         replacements['{{stock_acv_limit}}'] = str(property_cov.get('stock_acv_limit', '') or '')
         replacements['{{customers_goods_limit}}'] = str(property_cov.get('customers_goods_limit', '') or '')
+        replacements['{{contents_total}}'] = str(property_cov.get('contents_total', '') or '')
         
         # Commercial Condominium Unit Owners
+        replacements['{{chk_condo_coverage}}'] = self._format_checkbox(property_cov.get('condo_coverage', False))
         replacements['{{condo_a_deductible}}'] = str(property_cov.get('condo_a_deductible', '') or '')
         replacements['{{condo_a_limit}}'] = str(property_cov.get('condo_a_limit', '') or '')
         replacements['{{condo_b_deductible}}'] = str(property_cov.get('condo_b_deductible', '') or '')
@@ -552,20 +555,88 @@ class CommercialApplicationGenerator:
         
         # Multi-Peril Coverage
         multi_peril = coverage.get('multi_peril', {})
+        
+        # Contractor's Equipment Floater
+        replacements['{{chk_cef_coverage}}'] = self._format_checkbox(multi_peril.get('cef_coverage', False))
+        replacements['{{chk_cef_rc}}'] = self._format_checkbox(multi_peril.get('cef_rc', False))
         replacements['{{cef_deductible}}'] = str(multi_peril.get('cef_deductible', '') or '')
         replacements['{{cef_limit}}'] = str(multi_peril.get('cef_limit', '') or '')
-        replacements['{{installation_project_deductible}}'] = str(multi_peril.get('installation_floater_project_deductible', '') or '')
-        replacements['{{installation_project_limit}}'] = str(multi_peril.get('installation_floater_project_limit', '') or '')
-        replacements['{{installation_transit_limit}}'] = str(multi_peril.get('installation_floater_transit_limit', '') or '')
-        replacements['{{installation_other_limit}}'] = str(multi_peril.get('installation_floater_other_limit', '') or '')
+        
+        # CEF Extensions
+        replacements['{{chk_rented_borrowed_equipment}}'] = self._format_checkbox(multi_peril.get('rented_borrowed_equipment', False))
+        replacements['{{rented_borrowed_equipment_limit}}'] = str(multi_peril.get('rented_borrowed_equipment_limit', '') or '')
+        replacements['{{chk_rental_charge_reimbursement}}'] = self._format_checkbox(multi_peril.get('rental_charge_reimbursement', False))
+        replacements['{{rental_charge_reimbursement_limit}}'] = str(multi_peril.get('rental_charge_reimbursement_limit', '') or '')
+        replacements['{{chk_contractors_loss_income}}'] = self._format_checkbox(multi_peril.get('contractors_loss_income', False))
+        replacements['{{contractors_loss_income_limit}}'] = str(multi_peril.get('contractors_loss_income_limit', '') or '')
+        replacements['{{chk_permission_rent_loan}}'] = self._format_checkbox(multi_peril.get('permission_rent_loan', False))
+        
+        # Tool Floater
+        replacements['{{chk_tool_floater}}'] = self._format_checkbox(multi_peril.get('tool_floater', False))
+        replacements['{{tool_floater_under_1000_deductible}}'] = str(multi_peril.get('tool_floater_under_1000_deductible', '') or '')
+        replacements['{{tool_floater_under_1000_limit}}'] = str(multi_peril.get('tool_floater_under_1000_limit', '') or '')
+        replacements['{{tool_floater_over_1000_deductible}}'] = str(multi_peril.get('tool_floater_over_1000_deductible', '') or '')
+        replacements['{{tool_floater_over_1000_limit}}'] = str(multi_peril.get('tool_floater_over_1000_limit', '') or '')
+        
+        # Installation Floater
+        replacements['{{chk_installation_floater}}'] = self._format_checkbox(multi_peril.get('installation_floater', False))
+        replacements['{{installation_project_deductible}}'] = str(multi_peril.get('installation_project_deductible', '') or '')
+        replacements['{{installation_project_limit}}'] = str(multi_peril.get('installation_project_limit', '') or '')
+        replacements['{{installation_transit_limit}}'] = str(multi_peril.get('installation_transit_limit', '') or '')
+        replacements['{{installation_other_limit}}'] = str(multi_peril.get('installation_other_limit', '') or '')
+        
+        # Business Interruption
+        business_interruption = coverage.get('business_interruption', {})
+        
+        # ALS (Actual Loss Sustained)
+        replacements['{{chk_als_profits}}'] = self._format_checkbox(business_interruption.get('als_profits', False))
+        replacements['{{chk_als_12_months}}'] = self._format_checkbox(business_interruption.get('als_12_months', False))
+        replacements['{{chk_als_18_months}}'] = self._format_checkbox(business_interruption.get('als_18_months', False))
+        replacements['{{chk_als_24_months}}'] = self._format_checkbox(business_interruption.get('als_24_months', False))
+        replacements['{{chk_als_include_ordinary_payroll}}'] = self._format_checkbox(business_interruption.get('als_include_ordinary_payroll', False))
+        replacements['{{chk_als_payroll_90_days}}'] = self._format_checkbox(business_interruption.get('als_payroll_90_days', False))
+        replacements['{{chk_als_payroll_180_days}}'] = self._format_checkbox(business_interruption.get('als_payroll_180_days', False))
+        replacements['{{chk_als_off_premises_utilities}}'] = self._format_checkbox(business_interruption.get('als_off_premises_utilities', False))
+        replacements['{{als_off_premises_utilities_limit}}'] = str(business_interruption.get('als_off_premises_utilities_limit', '') or '')
+        replacements['{{chk_als_contingent_recipient}}'] = self._format_checkbox(business_interruption.get('als_contingent_recipient', False))
+        replacements['{{als_contingent_recipient_limit}}'] = str(business_interruption.get('als_contingent_recipient_limit', '') or '')
+        replacements['{{chk_als_contingent_contributing}}'] = self._format_checkbox(business_interruption.get('als_contingent_contributing', False))
+        replacements['{{als_contingent_contributing_limit}}'] = str(business_interruption.get('als_contingent_contributing_limit', '') or '')
+        
+        # Profits - Specified Limit
+        replacements['{{chk_specified_profits}}'] = self._format_checkbox(business_interruption.get('specified_profits', False))
+        replacements['{{chk_specified_12_months}}'] = self._format_checkbox(business_interruption.get('specified_12_months', False))
+        replacements['{{chk_specified_18_months}}'] = self._format_checkbox(business_interruption.get('specified_18_months', False))
+        replacements['{{chk_specified_24_months}}'] = self._format_checkbox(business_interruption.get('specified_24_months', False))
+        replacements['{{specified_limit}}'] = str(business_interruption.get('specified_limit', '') or '')
+        replacements['{{chk_specified_include_ordinary_payroll}}'] = self._format_checkbox(business_interruption.get('specified_include_ordinary_payroll', False))
+        replacements['{{chk_specified_payroll_90_days}}'] = self._format_checkbox(business_interruption.get('specified_payroll_90_days', False))
+        replacements['{{specified_payroll_90_days_limit}}'] = str(business_interruption.get('specified_payroll_90_days_limit', '') or '')
+        replacements['{{chk_specified_payroll_180_days}}'] = self._format_checkbox(business_interruption.get('specified_payroll_180_days', False))
+        replacements['{{specified_payroll_180_days_limit}}'] = str(business_interruption.get('specified_payroll_180_days_limit', '') or '')
+        replacements['{{chk_specified_off_premises_utilities}}'] = self._format_checkbox(business_interruption.get('specified_off_premises_utilities', False))
+        replacements['{{specified_off_premises_utilities_limit}}'] = str(business_interruption.get('specified_off_premises_utilities_limit', '') or '')
+        replacements['{{chk_specified_contingent_contributing}}'] = self._format_checkbox(business_interruption.get('specified_contingent_contributing', False))
+        replacements['{{specified_contingent_contributing_limit}}'] = str(business_interruption.get('specified_contingent_contributing_limit', '') or '')
+        replacements['{{chk_specified_gross_rent}}'] = self._format_checkbox(business_interruption.get('specified_gross_rent', False))
+        replacements['{{specified_gross_rent_limit}}'] = str(business_interruption.get('specified_gross_rent_limit', '') or '')
+        replacements['{{chk_specified_extra_expense}}'] = self._format_checkbox(business_interruption.get('specified_extra_expense', False))
+        replacements['{{specified_extra_expense_limit}}'] = str(business_interruption.get('specified_extra_expense_limit', '') or '')
         
         # Equipment Breakdown
         equip_breakdown = coverage.get('equipment_breakdown', {})
+        replacements['{{chk_equipment_breakdown_quote_broadest}}'] = self._format_checkbox(equip_breakdown.get('quote_broadest_coverage', False))
+        replacements['{{chk_equipment_breakdown_production_machinery}}'] = self._format_checkbox(equip_breakdown.get('include_production_machinery', False))
+        replacements['{{chk_equipment_breakdown_bi_follow_forms}}'] = self._format_checkbox(equip_breakdown.get('bi_follow_forms', False))
         replacements['{{equipment_breakdown_deductible}}'] = str(equip_breakdown.get('deductible', '') or '')
         replacements['{{equipment_breakdown_limit}}'] = str(equip_breakdown.get('limit', '') or '')
         
         # Crime Coverage
         crime = coverage.get('crime', {})
+        replacements['{{chk_crime_comprehensive_3d}}'] = self._format_checkbox(crime.get('comprehensive_3d', False))
+        replacements['{{chk_crime_form_a}}'] = self._format_checkbox(crime.get('form_a', False))
+        replacements['{{chk_crime_form_b}}'] = self._format_checkbox(crime.get('form_b', False))
+        replacements['{{chk_crime_third_party_client}}'] = self._format_checkbox(crime.get('third_party_client_extension', False))
         replacements['{{crime_section1_deductible}}'] = str(crime.get('section1_deductible', '') or '')
         replacements['{{crime_section1_limit}}'] = str(crime.get('section1_limit', '') or '')
         replacements['{{crime_section2_deductible}}'] = str(crime.get('section2_deductible', '') or '')

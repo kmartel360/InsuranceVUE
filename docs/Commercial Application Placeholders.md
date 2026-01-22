@@ -408,14 +408,17 @@ This document organizes all available placeholders by the wizard steps they corr
 ### Section 7.1: Property Coverage - Contents
 ```
 {{chk_contents_coverage}}
+{{contents_deductible}}
 {{equipment_limit}}
 {{tenants_improvements_limit}}
 {{stock_acv_limit}}
 {{customers_goods_limit}}
+{{contents_total}}
 ```
 
 ### Section 7.1: Property Coverage - Commercial Condominium Unit Owners
 ```
+{{chk_condo_coverage}}
 {{condo_a_deductible}}
 {{condo_a_limit}}
 {{condo_b_deductible}}
@@ -443,22 +446,85 @@ This document organizes all available placeholders by the wizard steps they corr
 
 ### Section 7.2: Multi-Peril Coverage
 ```
+{{chk_cef_coverage}}
+{{chk_cef_rc}}
 {{cef_deductible}}
 {{cef_limit}}
+{{chk_rented_borrowed_equipment}}
+{{rented_borrowed_equipment_limit}}
+{{chk_rental_charge_reimbursement}}
+{{rental_charge_reimbursement_limit}}
+{{chk_contractors_loss_income}}
+{{contractors_loss_income_limit}}
+{{chk_permission_rent_loan}}
+{{chk_tool_floater}}
+{{tool_floater_under_1000_deductible}}
+{{tool_floater_under_1000_limit}}
+{{tool_floater_over_1000_deductible}}
+{{tool_floater_over_1000_limit}}
+{{chk_installation_floater}}
 {{installation_project_deductible}}
 {{installation_project_limit}}
 {{installation_transit_limit}}
 {{installation_other_limit}}
 ```
 
-### Section 7.3: Equipment Breakdown
+### Section 7.3: Business Interruption
+
+#### ALS (Actual Loss Sustained)
 ```
+{{chk_als_profits}}
+{{chk_als_12_months}}
+{{chk_als_18_months}}
+{{chk_als_24_months}}
+{{chk_als_include_ordinary_payroll}}
+{{chk_als_payroll_90_days}}
+{{chk_als_payroll_180_days}}
+{{chk_als_off_premises_utilities}}
+{{als_off_premises_utilities_limit}}
+{{chk_als_contingent_recipient}}
+{{als_contingent_recipient_limit}}
+{{chk_als_contingent_contributing}}
+{{als_contingent_contributing_limit}}
+```
+
+#### Profits - Specified Limit
+```
+{{chk_specified_profits}}
+{{chk_specified_12_months}}
+{{chk_specified_18_months}}
+{{chk_specified_24_months}}
+{{specified_limit}}
+{{chk_specified_include_ordinary_payroll}}
+{{chk_specified_payroll_90_days}}
+{{specified_payroll_90_days_limit}}
+{{chk_specified_payroll_180_days}}
+{{specified_payroll_180_days_limit}}
+{{chk_specified_off_premises_utilities}}
+{{specified_off_premises_utilities_limit}}
+{{chk_specified_contingent_contributing}}
+{{specified_contingent_contributing_limit}}
+{{chk_specified_gross_rent}}
+{{specified_gross_rent_limit}}
+{{chk_specified_extra_expense}}
+{{specified_extra_expense_limit}}
+```
+
+### Section 7.4: Equipment Breakdown
+```
+{{chk_equipment_breakdown_quote_broadest}}
+{{chk_equipment_breakdown_production_machinery}}
+{{chk_equipment_breakdown_bi_follow_forms}}
 {{equipment_breakdown_deductible}}
 {{equipment_breakdown_limit}}
 ```
 
-### Section 7.4: Crime Coverage
+### Section 7.5: Crime Coverage
 ```
+{{chk_crime_comprehensive_3d}}
+{{chk_crime_form_a}}
+{{chk_crime_form_b}}
+{{chk_crime_third_party_client}}
 {{crime_section1_deductible}}
 {{crime_section1_limit}}
 {{crime_section2_deductible}}

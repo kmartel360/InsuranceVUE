@@ -193,8 +193,33 @@
                   />
                 </v-col>
 
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.contents_deductible"
+                    label="Contents Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
                 <v-col cols="12" md="9">
                   <p class="text-caption text-grey">Split of Content Limit:</p>
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.property.contents_total"
+                    label="Total"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
                 </v-col>
 
                 <v-col cols="12" md="3">
@@ -245,6 +270,18 @@
                 <v-col cols="12">
                   <v-divider class="my-4" />
                   <h6 class="text-subtitle-2 mb-3">Commercial Condominium Unit Owners</h6>
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.property.condo_coverage"
+                    label="Commercial Condominium Unit Owners"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="9">
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -449,83 +486,136 @@
                 </v-col>
 
                 <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_deductible"
-                    label="CEF Deductible"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_coinsurance"
-                    label="Co-Insurance %"
-                    variant="outlined"
-                    density="comfortable"
-                    suffix="%"
-                    type="number"
-                    placeholder="90"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_limit"
-                    label="CEF Limit"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
-                  />
-                </v-col>
-
-                <v-col cols="12">
-                  <p class="text-caption mb-2">CEF Extensions:</p>
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_rented"
-                    label="Rented/Borrowed Equipment"
-                    variant="outlined"
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.cef_coverage"
+                    label="Contractor's Equipment Floater"
                     density="compact"
-                    prefix="$"
-                    type="number"
-                    hint="Max 30 Days"
-                    persistent-hint
-                  />
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_rental_charge"
-                    label="Rental Charge Reimbursement"
-                    variant="outlined"
-                    density="compact"
-                    prefix="$"
-                    type="number"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.cef_loss_of_income"
-                    label="Contractors Loss of Income"
-                    variant="outlined"
-                    density="compact"
-                    prefix="$"
-                    type="number"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="3">
                   <v-checkbox
-                    v-model="localFormData.coverage.multi_peril.permission_to_rent_loan"
-                    label="Permission to Rent/Loan Equipment"
+                    v-model="localFormData.coverage.multi_peril.cef_rc"
+                    label="RC (Items 5 years old & newer)"
                     density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.cef_deductible"
+                    label="CEF Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.cef_limit"
+                    label="CEF Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <!-- CEF Extensions -->
+                <v-col cols="12">
+                  <p class="text-caption mt-4 mb-2">CEF Extensions:</p>
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.rented_borrowed_equipment"
+                    label="Rented/Borrowed Equipment Extension"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.rented_borrowed_equipment_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.rental_charge_reimbursement"
+                    label="Rental Charge Re-Imbursement for Substitutes"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.rental_charge_reimbursement_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.contractors_loss_income"
+                    label="Contractors Loss of Income"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.contractors_loss_income_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.permission_rent_loan"
+                    label="Permission to Rent/Loan Insured's Equipment to Other Contractors"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
@@ -539,25 +629,69 @@
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_under_1000"
-                    label="Tools ≤ $1,000 Any One Item (No Schedule)"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.tool_floater"
+                    label="Tool Floater"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_over_1000"
-                    label="Tools > $1,000 Any One Item (Schedule Required)"
+                    v-model.number="localFormData.coverage.multi_peril.tool_floater_under_1000_deductible"
+                    label="Tools ≤ $1,000 - Deductible"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.tool_floater_under_1000_limit"
+                    label="Tools ≤ $1,000 - Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.tool_floater_over_1000_deductible"
+                    label="Tools > $1,000 - Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.tool_floater_over_1000_limit"
+                    label="Tools > $1,000 - Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
                 </v-col>
 
                 <!-- Installation Floater -->
@@ -566,36 +700,63 @@
                   <h6 class="text-subtitle-2 mb-3">Installation Floater</h6>
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.multi_peril.installation_floater"
+                    label="Installation Floater"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="9">
+                </v-col>
+
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.installation_any_one_project"
+                    v-model.number="localFormData.coverage.multi_peril.installation_project_deductible"
+                    label="Project Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.multi_peril.installation_project_limit"
                     label="Any One Project Site"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.installation_in_transit"
+                    v-model.number="localFormData.coverage.multi_peril.installation_transit_limit"
                     label="Transit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
+                <v-col cols="12" md="3">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.installation_any_other_location"
+                    v-model.number="localFormData.coverage.multi_peril.installation_other_limit"
                     label="Any Other Location"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
               </v-row>
@@ -609,134 +770,374 @@
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
+                <!-- ALS (Actual Loss Sustained) Section -->
                 <v-col cols="12">
-                  <v-radio-group
-                    v-model="localFormData.coverage.business_interruption.coverage_type"
-                    inline
-                  >
-                    <template #label>
-                      <div class="font-weight-medium mb-2">Select Coverage Type</div>
-                    </template>
-                    <v-radio label="Profits - Actual Loss Sustained" value="ALS" />
-                    <v-radio label="Profits - Specified Limit" value="Specified" />
-                    <v-radio label="None" value="None" />
-                  </v-radio-group>
+                  <h5 class="text-subtitle-1 mb-3">ALS (Actual Loss Sustained)</h5>
+                  <p class="text-caption text-grey mb-3">
+                    Covers Standing Charges (fixed expenses) and Lost Profit. Not subject to Limit or Co-Insurance. 
+                    Available on preferred classes with stable annual sales.
+                  </p>
                 </v-col>
 
-                <!-- Actual Loss Sustained -->
-                <template v-if="localFormData.coverage.business_interruption.coverage_type === 'ALS'">
-                  <v-col cols="12">
-                    <v-card variant="outlined" color="info-lighten-5">
-                      <v-card-text>
-                        <h6 class="text-subtitle-2 mb-2">Profits - Actual Loss Sustained (ALS)</h6>
-                        <p class="text-caption">
-                          Covers Standing Charges (fixed expenses) and Lost Profit. Not subject to Limit or Co-Insurance. 
-                          Available on preferred classes with stable annual sales.
-                        </p>
-                      </v-card-text>
-                    </v-card>
-                  </v-col>
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_profits"
+                    label="Profits - Actual Loss Sustained"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="localFormData.coverage.business_interruption.als_period_of_indemnity"
-                      label="Period of Indemnity"
-                      variant="outlined"
-                      density="comfortable"
-                      :items="['12 Months', '18 Months', '24 Months']"
-                    />
-                  </v-col>
+                <v-col cols="12" md="6">
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="localFormData.coverage.business_interruption.als_ordinary_payroll"
-                      label="Include Ordinary Payroll"
-                      variant="outlined"
-                      density="comfortable"
-                      :items="['Not Included', '90 Days', '180 Days']"
-                      hint="For non-key personnel"
-                      persistent-hint
-                    />
-                  </v-col>
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_12_months"
+                    label="12 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-text-field
-                      v-model.number="localFormData.coverage.business_interruption.als_off_premises_utilities"
-                      label="Off Premises Utilities Interruption"
-                      variant="outlined"
-                      density="comfortable"
-                      prefix="$"
-                      type="number"
-                      placeholder="25000 or 50000"
-                    />
-                  </v-col>
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_18_months"
+                    label="18 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="localFormData.coverage.business_interruption.als_contingent_recipient"
-                      label="Contingent - Recipient Properties"
-                      variant="outlined"
-                      density="comfortable"
-                      prefix="$"
-                      type="number"
-                      placeholder="25000 or 50000"
-                    />
-                  </v-col>
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_24_months"
+                    label="24 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="localFormData.coverage.business_interruption.als_contingent_contributing"
-                      label="Contingent - Contributing Properties"
-                      variant="outlined"
-                      density="comfortable"
-                      prefix="$"
-                      type="number"
-                      placeholder="25000 or 50000"
-                    />
-                  </v-col>
-                </template>
+                <v-col cols="12" md="6">
+                </v-col>
 
-                <!-- Specified Limit -->
-                <template v-if="localFormData.coverage.business_interruption.coverage_type === 'Specified'">
-                  <v-col cols="12">
-                    <v-card variant="outlined" color="warning-lighten-5">
-                      <v-card-text>
-                        <h6 class="text-subtitle-2 mb-2">Profits - Specified Limit</h6>
-                        <p class="text-caption">
-                          Covers Standing Charges and Lost Profit. Profits Worksheet required. 
-                          Limit = Standing Charges + Net Profit. Subject to 100% Co-Insurance.
-                        </p>
-                      </v-card-text>
-                    </v-card>
-                  </v-col>
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_include_ordinary_payroll"
+                    label="Include Ordinary Payroll"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-text-field
-                      v-model.number="localFormData.coverage.business_interruption.specified_limit"
-                      label="Specified Limit"
-                      variant="outlined"
-                      density="comfortable"
-                      prefix="$"
-                      type="number"
-                      hint="Standing Charges + Net Profit"
-                      persistent-hint
-                    />
-                  </v-col>
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_payroll_90_days"
+                    label="90 Days"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="localFormData.coverage.business_interruption.specified_period_of_indemnity"
-                      label="Period of Indemnity"
-                      variant="outlined"
-                      density="comfortable"
-                      :items="['12 Months', '18 Months', '24 Months']"
-                    />
-                  </v-col>
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_payroll_180_days"
+                    label="180 Days"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
 
-                  <v-col cols="12" md="4">
-                    <v-select
-                      v-model="localFormData.coverage.business_interruption.specified_ordinary_payroll"
-                      label="Include Ordinary Payroll"
+                <v-col cols="12" md="5">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_off_premises_utilities"
+                    label="Off Premises Services/Utilities Interruption Extension"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.als_off_premises_utilities_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12">
+                  <p class="text-caption text-grey">Covers loss resulting from the necessary interruption of business caused by damage to off premises utilities. Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_contingent_recipient"
+                    label="Contingent Loss of Income - Recipient Properties"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.als_contingent_recipient_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12">
+                  <p class="text-caption text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.als_contingent_contributing"
+                    label="Contingent Loss of Income - Contributing Properties"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.als_contingent_contributing_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12">
+                  <p class="text-caption text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                </v-col>
+
+                <!-- Profits - Specified Limit Section -->
+                <v-col cols="12">
+                  <v-divider class="my-4" />
+                  <h5 class="text-subtitle-1 mb-3">Profits - Specified Limit</h5>
+                  <p class="text-caption text-grey mb-3">
+                    Covers Standing Charges and Lost Profit. Profits Worksheet required. 
+                    Limit = Standing Charges + Net Profit. Subject to 100% Co-Insurance.
+                  </p>
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_profits"
+                    label="Profits - Specified Limit"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_12_months"
+                    label="12 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_18_months"
+                    label="18 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_24_months"
+                    label="24 Months"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_include_ordinary_payroll"
+                    label="Include Ordinary Payroll"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_payroll_90_days"
+                    label="90 Days"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_payroll_90_days_limit"
+                    label="90 Days Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_payroll_180_days"
+                    label="180 Days"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="2">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_payroll_180_days_limit"
+                    label="180 Days Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="1">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_off_premises_utilities"
+                    label="Off Premises Services/Utilities Interruption Extension"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_off_premises_utilities_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_contingent_contributing"
+                    label="Contingent Loss of Income - Contributing Properties"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_contingent_contributing_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_gross_rent"
+                    label="Gross Rent or Rental Value"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_gross_rent_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.business_interruption.specified_extra_expense"
+                    label="Extra Expense - 100% Payable in 1st Month"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="localFormData.coverage.business_interruption.specified_extra_expense_limit"
+                    label="Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                </v-col>
                       variant="outlined"
                       density="comfortable"
                       :items="['Not Included', '90 Days', '180 Days', '365 Days']"
@@ -833,13 +1234,41 @@
                 </v-col>
 
                 <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.equipment_breakdown.quote_broadest_coverage"
+                    label="Equipment Breakdown - Quote Broadest Coverage"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.equipment_breakdown.include_production_machinery"
+                    label="Include Production Machinery"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.equipment_breakdown.bi_follow_forms"
+                    label="Business Interruption Follow Forms"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
                   <v-text-field
                     v-model.number="localFormData.coverage.equipment_breakdown.deductible"
                     label="Deductible"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
@@ -848,28 +1277,14 @@
                     v-model.number="localFormData.coverage.equipment_breakdown.limit"
                     label="Limit (Must match property limits)"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="4">
-                  <v-checkbox
-                    v-model="localFormData.coverage.equipment_breakdown.include_production_machinery"
-                    label="Include Production Machinery"
-                    density="comfortable"
-                    hint="Machines that shape, cut, process, grind, convey or mould"
-                    persistent-hint
-                  />
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-checkbox
-                    v-model="localFormData.coverage.equipment_breakdown.bi_follow_forms"
-                    label="Business Interruption Follow Forms"
-                    density="comfortable"
-                  />
                 </v-col>
               </v-row>
             </v-expansion-panel-text>
@@ -882,6 +1297,53 @@
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
+                <!-- Comprehensive 3D Header -->
+                <v-col cols="12">
+                  <h6 class="text-subtitle-2 mb-3">Comprehensive 3D</h6>
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.crime.comprehensive_3d"
+                    label="Comprehensive 3D - Includes:"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="8">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.crime.form_a"
+                    label="Form A - One limit applies per loss, regardless of number of employees involved"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.crime.form_b"
+                    label="Form B - Limit is per Employee"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.crime.third_party_client_extension"
+                    label="Third Party/Client Extension"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
                 <!-- Section 1: Employee Dishonesty -->
                 <v-col cols="12">
                   <h6 class="text-subtitle-2 mb-3">Section #1 - Employee Dishonesty</h6>
