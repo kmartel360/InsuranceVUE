@@ -14,6 +14,7 @@ from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
 from docx import Document as DocxDocument
+from docx2pdf import convert
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
@@ -351,7 +352,7 @@ class TemplateService:
                 if policy and policy.policy_number:
                     policy_number = policy.policy_number.replace(' ', '_').replace('/', '_')
             
-            # Build filename: TemplateName_ClientName_PolicyNumber_Timestamp.docx
+            # Build filename: TemplateName_ClientName_PolicyNumber_Timestamp.pdf
             filename_parts = [template_name_clean]
             if client_name:
                 filename_parts.append(client_name)
@@ -359,7 +360,7 @@ class TemplateService:
                 filename_parts.append(policy_number)
             filename_parts.append(timestamp)
             
-            output_filename = '_'.join(filename_parts) + '.docx'
+            output_filename = '_'.join(filename_parts) + '.pdf'
             
             # Determine storage path based on what data is available
             if client_code:
@@ -379,13 +380,29 @@ class TemplateService:
             
             # Add short UUID suffix to prevent collisions while keeping name recognizable
             name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename
-            file_ext = output_filename.rsplit('.', 1)[-1] if '.' in output_filename else 'docx'
+            file_ext = output_filename.rsplit('.', 1)[-1] if '.' in output_filename else 'pdf'
             unique_suffix = str(uuid.uuid4())[:8]
             stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
             output_path = os.path.join(output_dir, stored_filename)
             
-            # Save generated document
-            doc.save(output_path)
+            # Save as temporary .docx first
+            temp_docx_path = output_path.replace('.pdf', '.docx')
+            doc.save(temp_docx_path)
+            
+            # Convert to PDF
+            try:
+                convert(temp_docx_path, output_path)
+                # Delete temporary .docx file after successful conversion
+                if os.path.exists(temp_docx_path):
+                    os.remove(temp_docx_path)
+            except Exception as convert_error:
+                # If PDF conversion fails, fall back to keeping the .docx
+                print(f"Warning: PDF conversion failed: {convert_error}")
+                print("Falling back to .docx format")
+                output_path = temp_docx_path
+                stored_filename = stored_filename.replace('.pdf', '.docx')
+                output_filename = output_filename.replace('.pdf', '.docx')
+                file_ext = 'docx'
             
             # Find document category based on template's category name
             doc_category = None
@@ -409,6 +426,12 @@ class TemplateService:
                 raise ValueError("No document category found. Please configure document categories.")
             
             # Create Document record
+            # Determine MIME type based on file extension
+            if file_ext == 'pdf':
+                mime_type = 'application/pdf'
+            else:
+                mime_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            
             document = Document(
                 client_customer_code=client_code,
                 policy_id=policy_id,
@@ -419,13 +442,14 @@ class TemplateService:
                 stored_filename=stored_filename,
                 file_path=output_path,
                 file_size=os.path.getsize(output_path),
-                mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                mime_type=mime_type,
                 uploaded_by=generated_by,
                 uploaded_at=datetime.now().date(),
                 metadata_json=json.dumps({
                     'generated_from_template': template.name,
                     'template_version': template.version,
-                    'generation_timestamp': datetime.utcnow().isoformat()
+                    'generation_timestamp': datetime.utcnow().isoformat(),
+                    'output_format': file_ext
                 })
             )
             
