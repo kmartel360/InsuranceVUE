@@ -217,7 +217,13 @@ class TemplateService:
                     certificate_holder_id=certificate_holder_id,
                     named_insured_id=named_insured_id
                 )
-                context[var_name] = value
+                
+                # Handle checkbox fields (naming convention: starts with 'chk_')
+                # Convert boolean to checkbox symbols: ☒ (checked) or ☐ (unchecked)
+                if var_name.startswith('chk_') and isinstance(value, bool):
+                    context[var_name] = '\u2612' if value else '\u2610'
+                else:
+                    context[var_name] = value
             except Exception as e:
                 # Log error but continue (template may have optional fields)
                 print(f"Warning: Failed to resolve {var_name}: {e}")
@@ -235,19 +241,19 @@ class TemplateService:
                 if field_name in custom_values:
                     value = custom_values[field_name]
                     
-                    # Handle checkbox fields - convert to "X" for Word documents
+                    # Handle checkbox fields - convert to checkbox symbols: ☒ (checked) or ☐ (unchecked)
                     if field_type == 'checkbox':
                         if value is True or str(value).lower() == 'true':
-                            context[field_name] = 'X'
+                            context[field_name] = '\u2612'
                         else:
-                            context[field_name] = ''
+                            context[field_name] = '\u2610'
                     else:
                         context[field_name] = value
                 elif field_def.get('default_value') is not None:
                     # Use default value if provided
                     default_value = field_def.get('default_value')
                     if field_type == 'checkbox':
-                        context[field_name] = 'X' if default_value else ''
+                        context[field_name] = '\u2612' if default_value else '\u2610'
                     else:
                         context[field_name] = default_value
                 else:

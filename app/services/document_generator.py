@@ -47,7 +47,7 @@ class CommercialApplicationGenerator:
     def _format_checkbox(self, value):
         """Convert boolean to checkbox symbol"""
         if isinstance(value, bool):
-            return '\u2612' if value else '\u2610'  # ☑ or ☐
+            return '\u2612' if value else '\u2610'  
         if isinstance(value, str):
             return '\u2612' if value.lower() in ['true', 'yes', '1'] else '\u2610'
         return '\u2610'  # Default to unchecked

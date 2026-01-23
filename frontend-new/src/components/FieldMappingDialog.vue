@@ -247,8 +247,18 @@ const handleSave = async () => {
   error.value = ''
 
   try {
+    // Normalize database fields to ensure source_field is a string
+    const normalizedDatabaseFields = databaseFields.value.map(field => ({
+      variable_name: field.variable_name,
+      source_table: field.source_table,
+      // Extract value if source_field is an object, otherwise use as-is
+      source_field: typeof field.source_field === 'object' && field.source_field?.value 
+        ? field.source_field.value 
+        : field.source_field
+    }))
+    
     const mappings = {
-      database_fields: databaseFields.value,
+      database_fields: normalizedDatabaseFields,
       custom_fields: customFields.value,
     }
 
