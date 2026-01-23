@@ -642,7 +642,7 @@
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_under_1000_deductible"
+                    v-model.number="localFormData.coverage.multi_peril.tf_under_deductible"
                     label="Tools ≤ $1,000 - Deductible"
                     variant="outlined"
                     density="compact"
@@ -654,7 +654,7 @@
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_under_1000_limit"
+                    v-model.number="localFormData.coverage.multi_peril.tf_under_limit"
                     label="Tools ≤ $1,000 - Limit"
                     variant="outlined"
                     density="compact"
@@ -669,7 +669,7 @@
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_over_1000_deductible"
+                    v-model.number="localFormData.coverage.multi_peril.tf_over_deductible"
                     label="Tools > $1,000 - Deductible"
                     variant="outlined"
                     density="compact"
@@ -681,7 +681,7 @@
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.multi_peril.tool_floater_over_1000_limit"
+                    v-model.number="localFormData.coverage.multi_peril.tf_over_limit"
                     label="Tools > $1,000 - Limit"
                     variant="outlined"
                     density="compact"
@@ -1138,13 +1138,6 @@
 
                 <v-col cols="12" md="3">
                 </v-col>
-                      variant="outlined"
-                      density="comfortable"
-                      :items="['Not Included', '90 Days', '180 Days', '365 Days']"
-                      hint="Entire payroll for all non-key personnel. 80% Co-Ins"
-                      persistent-hint
-                    />
-                  </v-col>
 
                   <v-col cols="12" md="4">
                     <v-text-field
@@ -1181,7 +1174,7 @@
                       placeholder="25000 or 50000"
                     />
                   </v-col>
-                </template>
+               
 
                 <!-- Additional BI Coverages -->
                 <v-col cols="12">
@@ -1573,62 +1566,83 @@
                   </p>
                 </v-col>
 
-                <v-col cols="12" md="3">
-                  <v-select
-                    v-model="localFormData.coverage.liability.cgl_deductible_type"
-                    label="Deductible Type"
-                    variant="outlined"
-                    density="comfortable"
-                    :items="['Property Damage Only', 'Combined PD & BI']"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="3">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.liability.cgl_deductible_amount"
-                    label="CGL Deductible"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.cgl_occurrence_form"
+                    label="Commercial General Liability (Occurrence Form)"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.property_damage_only"
+                    label="Property Damage Only"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.combined_pd_bi"
+                    label="Combined Property Damage & Bodily Injury"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.cgl_deductible"
+                    label="CGL Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
                   <v-text-field
                     v-model.number="localFormData.coverage.liability.cgl_limit"
                     label="CGL Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
                     type="number"
+                    hide-details
                   />
                 </v-col>
 
                 <!-- Standard Extensions Info -->
                 <v-col cols="12">
-                  <v-card variant="outlined" color="info-lighten-5">
+                  <v-card variant="outlined" color="info-lighten-5" class="mt-4">
                     <v-card-text>
                       <h6 class="text-subtitle-2 mb-2">Standard CGL Extensions (Typically Included)</h6>
-                      <v-row dense>
+                      <p class="text-caption text-grey">(Company wordings vary, however, typical standard/included extensions are as follows):</p>
+                      <v-row dense class="mt-2">
                         <v-col cols="12" md="6">
                           <ul class="text-caption">
-                            <li>15 Days Notice of Cancellation</li>
-                            <li>Personal Injury (libel, slander, false arrest)</li>
-                            <li>Advertising Injury (copyright infringement)</li>
+                            <li>15 Days Notice of Cancellation by Insurer</li>
+                            <li>Personal Injury (ie libel, slander, false arrest of a third party)</li>
+                            <li>Advertising Injury (ie copyright infringement, misappropriation of advertising ideas)</li>
                             <li>Medical Payments</li>
-                            <li>Employees & Volunteers as Insureds</li>
-                            <li>Tenant's Legal Liability</li>
+                            <li>Employees & Volunteers as Insureds Tenant's Legal Liability</li>
                             <li>Broad Form Property Damage</li>
-                            <li>Broad Form Automobile</li>
+                            <li>Broad Form Automobile (Covers attached machinery, unlicensed vehicles)</li>
+                            <li>Occurrence Basis Property Damage Host Liquor Liability</li>
                           </ul>
                         </v-col>
                         <v-col cols="12" md="6">
                           <ul class="text-caption">
-                            <li>Occurrence Basis Property Damage</li>
-                            <li>Host Liquor Liability</li>
                             <li>Blanket Written Contractual</li>
-                            <li>Non Owned Watercraft (< 8 Metres)</li>
+                            <li>Non Owned Watercraft (Less than 8 Metres)</li>
                             <li>Contingent Employer's Liability</li>
                             <li>Cross Liability, Severability of Insureds</li>
                             <li>Owner and Contractor Protective</li>
@@ -1643,65 +1657,410 @@
                 <v-col cols="12">
                   <v-divider class="my-4" />
                   <h6 class="text-subtitle-2 mb-3">Tenant's Legal Liability</h6>
+                  <p class="text-caption text-grey mb-2">
+                    Covers legal liability for damage to space the Insured is occupying as a tenant. 
+                    Negligence of the Insured must be established. Limit must reflect the same value that 
+                    it would cost to rebuild the space the Insured is occupying.
+                  </p>
                 </v-col>
 
                 <v-col cols="12" md="6">
                   <v-text-field
                     v-model.number="localFormData.coverage.liability.tenants_legal_sq_footage"
-                    label="Square Footage Occupied as Tenant"
+                    label="Square Footage Occupied by Insured as Tenant"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     type="number"
                     suffix="sq ft"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="4">
                   <v-text-field
-                    v-model.number="localFormData.coverage.liability.tenants_legal_liability"
+                    v-model="localFormData.coverage.liability.tenants_legal_deductible"
+                    label="Tenant's Legal Liability Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model="localFormData.coverage.liability.tenants_legal_limit"
                     label="Tenant's Legal Liability Limit"
                     variant="outlined"
-                    density="comfortable"
+                    density="compact"
                     prefix="$"
-                    type="number"
-                    hint="Must reflect rebuild cost of occupied space"
-                    persistent-hint
+                    hide-details
                   />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                </v-col>
+
+                <!-- Non-Owned Automobile Section -->
+                <v-col cols="12">
+                  <v-divider class="my-4" />
+                  <h6 class="text-subtitle-2 mb-3">Non-Owned Automobile (SPF 6) - Must be specifically requested below</h6>
                 </v-col>
 
                 <!-- Extensions to Request -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Extensions to Request</h6>
+                  <h6 class="text-subtitle-2 mb-3">Extensions that must be specifically requested:</h6>
                 </v-col>
 
                 <v-col cols="12" md="4">
-                  <v-select
-                    v-model="localFormData.coverage.liability.notice_of_cancellation"
-                    label="Notice of Cancellation"
-                    variant="outlined"
-                    density="comfortable"
-                    :items="['15 Days (Standard)', '30 Days', '60 Days']"
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.notice_30_days"
+                    label="30 Days Notice of Cancellation by Insurer"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.notice_60_days"
+                    label="60 Days Notice of Cancellation by Insurer"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.hold_harmless_clause"
+                    label="Hold Harmless Clause - In favour of"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
                   <v-text-field
                     v-model="localFormData.coverage.liability.hold_harmless_in_favour_of"
-                    label="Hold Harmless Clause - In Favour Of"
+                    label="Entity Name"
                     variant="outlined"
-                    density="comfortable"
-                    placeholder="Entity name"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.waiver_of_subrogation"
+                    label="Waiver of Subrogation - In favour of"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-text-field
+                    v-model="localFormData.coverage.liability.waiver_subrogation_in_favour_of"
+                    label="Entity Name"
+                    variant="outlined"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.employers_bodily_injury"
+                    label="Employers' Bodily Injury"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.voluntary_compensation"
+                    label="Voluntary Compensation for Employees"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.employee_benefits_eo"
+                    label="Employee Benefits E&O"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <!-- Crane/Hoist Operators Liability -->
+                <v-col cols="12">
+                  <v-divider class="my-4" />
+                  <h6 class="text-subtitle-2 mb-3">Crane/Hoist Operators Liability (Also referred to as Rigger's/Hook Liability)</h6>
+                  <p class="text-caption text-grey mb-3">
+                    Removes the CCC exclusion and protects a contractor for liability for damage to property of others, 
+                    while such property is being moved/lifted with a crane, hoist, or other similar equipment.
+                  </p>
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.crane_hoist_liability"
+                    label="Crane/Hoist Operators Liability"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.crane_expected_jobs"
+                    label="Number of Expected Jobs per Year"
+                    variant="outlined"
+                    density="compact"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.crane_average_lift"
+                    label="Average Amount of Lift $"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.crane_maximum_lift"
+                    label="Maximum Amount of Lift $"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.crane_required_limit"
+                    label="Required Limit $"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <!-- Additional Extensions -->
+                <v-col cols="12">
+                  <v-divider class="my-4" />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.xcu_removal"
+                    label="Removal of XCU Exclusion (Explosion, Collapse, Underground)"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.rip_and_tear"
+                    label="Rip & Tear"
+                    density="compact"
+                    hint="Covers labour costs to remove/replace building materials installed and deemed defective"
+                    persistent-hint
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.broad_form_completed_ops"
+                    label="Broad Form Completed Operations"
+                    density="compact"
+                    hint="Only the faulty portion of the Insured's work is excluded, not all of the work"
+                    persistent-hint
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.limited_pollution"
+                    label="Limited Pollution Liability/Sudden & Accidental"
+                    density="compact"
+                    hint="Covers unexpected/unintentional discharge detected and reported within 120 hours"
+                    persistent-hint
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                </v-col>
+
+                <!-- Non-Owned Automobile -->
+                <v-col cols="12">
+                  <v-divider class="my-4" />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.non_owned_auto"
+                    label="Non-Owned Automobile Liability (SPF 6)"
+                    density="compact"
+                    hide-details
                   />
                 </v-col>
 
                 <v-col cols="12" md="4">
                   <v-text-field
-                    v-model="localFormData.coverage.liability.waiver_of_subrogation_in_favour_of"
-                    label="Waiver of Subrogation - In Favour Of"
+                    v-model.number="localFormData.coverage.liability.noa_deductible"
+                    label="NOA Deductible"
                     variant="outlined"
-                    density="comfortable"
-                    placeholder="Entity name"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.noa_limit"
+                    label="NOA Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.sef94"
+                    label="SEF #94 - All Perils - Damage to Hired Autos"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.sef94_deductible"
+                    label="SEF94 Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="4">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.sef94_limit"
+                    label="SEF94 Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.contractors_pollution"
+                    label="Contractor's Pollution Liability (CPL) - Separate Application Required"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.cpl_deductible"
+                    label="CPL Deductible"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.cpl_limit"
+                    label="CPL Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <v-checkbox
+                    v-model="localFormData.coverage.liability.umbrella_liability"
+                    label="Umbrella Liability - Separate Application Required"
+                    density="compact"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.umbrella_sir"
+                    label="Umbrella SIR"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
+                  />
+                </v-col>
+
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model.number="localFormData.coverage.liability.umbrella_limit"
+                    label="Umbrella Limit"
+                    variant="outlined"
+                    density="compact"
+                    prefix="$"
+                    type="number"
+                    hide-details
                   />
                 </v-col>
 
@@ -1813,68 +2172,6 @@
                   />
                 </v-col>
 
-                <v-col cols="12" md="4">
-                  <v-checkbox
-                    v-model="localFormData.coverage.liability.rip_and_tear"
-                    label="Rip & Tear"
-                    density="comfortable"
-                    hint="Labour costs for defective materials"
-                    persistent-hint
-                  />
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-checkbox
-                    v-model="localFormData.coverage.liability.broad_form_completed_ops"
-                    label="Broad Form Completed Operations"
-                    density="compact"
-                    hint="Excludes only faulty portion, not all work"
-                    persistent-hint
-                  />
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-checkbox
-                    v-model="localFormData.coverage.liability.limited_pollution"
-                    label="Limited Pollution Liability/Sudden & Accidental"
-                    density="compact"
-                    hint="Unexpected discharge detected within 120 hours"
-                    persistent-hint
-                  />
-                </v-col>
-
-                <!-- Non-Owned Automobile -->
-                <v-col cols="12">
-                  <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Non-Owned Automobile Liability (SPF 6)</h6>
-                  <p class="text-caption text-grey mb-3">
-                    Covers liability from non-owned vehicles in business use. Employee's insurance is primary.
-                  </p>
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.liability.non_owned_auto_limit"
-                    label="NOA Limit"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
-                  />
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="localFormData.coverage.liability.sef_94_limit"
-                    label="SEF #94 All Perils - Hired Autos"
-                    variant="outlined"
-                    density="comfortable"
-                    prefix="$"
-                    type="number"
-                    hint="Physical damage on short-term rentals"
-                    persistent-hint
-                  />
-                </v-col>
 
                 <v-col cols="12">
                   <v-card variant="outlined" color="grey-lighten-4">

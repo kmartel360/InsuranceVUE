@@ -52,8 +52,9 @@ def get_commercial_applications():
 @api_bp.route('/commercial-applications/<int:id>', methods=['GET'])
 def get_commercial_application(id):
     """Get a single commercial application by ID."""
+    include_document = request.args.get('include_document', 'false').lower() == 'true'
     application = models.CommercialApplication.query.get_or_404(id)
-    return jsonify(application.to_dict(include_form_data=True))
+    return jsonify(application.to_dict(include_form_data=True, include_document=include_document))
 
 
 @api_bp.route('/commercial-applications', methods=['POST'])
@@ -204,20 +205,25 @@ def generate_commercial_application_document(id):
     application = models.CommercialApplication.query.get_or_404(id)
     
     try:
-        generator = CommercialApplicationGenerator()
-        output_path = generator.generate(application)
+        # Get username from request if provided
+        data = request.get_json() or {}
+        uploaded_by = data.get('uploaded_by', 'system')
         
-        # Update the application with the generated document ID/path
-        application.generated_document_id = output_path
+        generator = CommercialApplicationGenerator()
+        output_path, document = generator.generate(application, uploaded_by=uploaded_by)
+        
+        # Update the application updated timestamp
         application.updated_at = datetime.utcnow()
         db.session.commit()
         
         return jsonify({
             'success': True,
             'document_path': output_path,
+            'document': document.to_dict(include_metadata=True),
             'message': 'Document generated successfully'
         })
     except Exception as e:
+        db.session.rollback()
         return jsonify({
             'success': False,
             'error': str(e)
@@ -238,3 +244,35 @@ def get_client_commercial_applications(customer_code):
         'data': [app.to_dict(include_form_data=False) for app in applications],
         'total': len(applications)
     })
+
+
+@api_bp.route('/commercial-applications/<int:id>/download', methods=['GET'])
+def download_commercial_application_document(id):
+    """Download the generated document for a commercial application."""
+    from flask import send_file
+    from pathlib import Path
+    
+    application = models.CommercialApplication.query.get_or_404(id)
+    
+    if not application.generated_document_id:
+        return jsonify({'error': 'No document has been generated for this application'}), 404
+    
+    # Get the document record
+    document = models.Document.query.get(application.generated_document_id)
+    if not document:
+        return jsonify({'error': 'Document record not found'}), 404
+    
+    # Construct full path to file
+    base_dir = Path(__file__).parent.parent.parent
+    file_path = base_dir / document.file_path
+    
+    if not file_path.exists():
+        return jsonify({'error': 'Document file not found on disk'}), 404
+    
+    # Send file
+    return send_file(
+        str(file_path),
+        as_attachment=True,
+        download_name=document.filename,
+        mimetype=document.mime_type
+    )

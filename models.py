@@ -1530,7 +1530,7 @@ class CommercialApplication(db.Model):
     def __repr__(self):
         return f"<CommercialApplication {self.id} {self.client_customer_code} {self.application_type} {self.status}>"
     
-    def to_dict(self, include_form_data=True):
+    def to_dict(self, include_form_data=True, include_document=False):
         """Serialize to dictionary."""
         data = {
             'id': self.id,
@@ -1546,6 +1546,9 @@ class CommercialApplication(db.Model):
         
         if include_form_data:
             data['form_data'] = self.form_data or {}
+        
+        if include_document and self.document:
+            data['document'] = self.document.to_dict(include_metadata=True)
         
         return data
 

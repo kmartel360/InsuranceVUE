@@ -3,13 +3,15 @@ Commercial Application Document Generator
 
 Creates filled commercial application documents from wizard data
 """
-from docx import Document
+from docx import Document as DocxDocument
 from docx.text.paragraph import Paragraph
 from docx.shared import Pt, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from datetime import datetime
+from datetime import datetime, date
 import os
 from pathlib import Path
+from models import db, Document, DocumentCategory
+import json
 
 
 class CommercialApplicationGenerator:
@@ -21,6 +23,26 @@ class CommercialApplicationGenerator:
         self.output_dir = self.base_dir / 'instance' / 'generated_documents'
         self.output_dir.mkdir(parents=True, exist_ok=True)
     
+    def _get_or_create_document_category(self):
+        """Get or create the Commercial Application document category"""
+        category = DocumentCategory.query.filter_by(
+            name='Commercial Application'
+        ).first()
+        
+        if not category:
+            category = DocumentCategory(
+                name='Commercial Application',
+                description='Generated commercial insurance application documents',
+                category_type='client_document',
+                requires_policy=False,
+                sort_order=10,
+                is_active=True
+            )
+            db.session.add(category)
+            db.session.commit()
+        
+        return category
+    
     def _format_checkbox(self, value):
         """Convert boolean to checkbox symbol"""
         if isinstance(value, bool):
@@ -29,15 +51,16 @@ class CommercialApplicationGenerator:
             return '\u2612' if value.lower() in ['true', 'yes', '1'] else '\u2610'
         return '\u2610'  # Default to unchecked
     
-    def generate(self, application):
+    def generate(self, application, uploaded_by='system'):
         """
         Generate a filled Word document from application data by filling template
         
         Args:
             application: CommercialApplication model instance
+            uploaded_by: Username of person generating the document
             
         Returns:
-            str: Path to the generated document
+            tuple: (output_path: str, document: Document) - Path to file and Document record
         """
         # Get form data
         form_data = application.form_data or {}
@@ -45,10 +68,13 @@ class CommercialApplicationGenerator:
         # Determine which template to use based on application type
         if application.application_type == 'contractor_with_location':
             template_name = 'APPLICATION - Contractors (With Business Location) TEMPLATE.docx'
+            readable_type = 'Contractor with Location'
         elif application.application_type == 'contractor_no_location':
             template_name = 'APPLICATION - Contractors (No Business Location).docx'
+            readable_type = 'Contractor without Location'
         else:
             template_name = 'APPLICATION - Business & Professional Services.docx'
+            readable_type = 'Business & Professional Services'
         
         template_path = self.template_dir / template_name
         
@@ -56,7 +82,7 @@ class CommercialApplicationGenerator:
             raise FileNotFoundError(f"Template not found: {template_path}")
         
         # Open the template document
-        doc = Document(str(template_path))
+        doc = DocxDocument(str(template_path))
         
         # Fill the document based on application type
         if application.application_type == 'contractor_with_location':
@@ -70,12 +96,57 @@ class CommercialApplicationGenerator:
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         client_code = application.client_customer_code
         output_filename = f"CommercialApp_{client_code}_{timestamp}.docx"
+        stored_filename = f"comm_app_{application.id}_{timestamp}.docx"
         output_path = self.output_dir / output_filename
         
-        # Save document
+        # Save document to filesystem
         doc.save(str(output_path))
         
-        return str(output_path)
+        # Get file size
+        file_size = os.path.getsize(str(output_path))
+        
+        # Get or create document category
+        category = self._get_or_create_document_category()
+        
+        # Create relative path from project root
+        relative_path = output_path.relative_to(self.base_dir)
+        
+        # Get insured name from form data for filename
+        insured_name = form_data.get('insured_info', {}).get('name', client_code)
+        
+        # Create metadata
+        metadata = {
+            'application_id': application.id,
+            'application_type': readable_type,
+            'generated_from': 'commercial_application_wizard',
+            'template_used': template_name
+        }
+        
+        # Create Document record
+        document = Document(
+            document_type='client',
+            client_customer_code=application.client_customer_code,
+            policy_id=None,  # No policy yet, this is an application
+            document_category_id=category.id,
+            filename=output_filename,
+            stored_filename=stored_filename,
+            file_path=str(relative_path),
+            file_size=file_size,
+            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            uploaded_by=uploaded_by,
+            uploaded_at=date.today(),
+            notes=f'Generated from {readable_type} application',
+            metadata_json=json.dumps(metadata)
+        )
+        
+        db.session.add(document)
+        db.session.commit()
+        
+        # Update application with generated document ID
+        application.generated_document_id = document.id
+        db.session.commit()
+        
+        return str(output_path), document
     
     
     def _fill_contractor_with_location_template(self, doc, form_data, application):
@@ -573,10 +644,10 @@ class CommercialApplicationGenerator:
         
         # Tool Floater
         replacements['{{chk_tool_floater}}'] = self._format_checkbox(multi_peril.get('tool_floater', False))
-        replacements['{{tool_floater_under_1000_deductible}}'] = str(multi_peril.get('tool_floater_under_1000_deductible', '') or '')
-        replacements['{{tool_floater_under_1000_limit}}'] = str(multi_peril.get('tool_floater_under_1000_limit', '') or '')
-        replacements['{{tool_floater_over_1000_deductible}}'] = str(multi_peril.get('tool_floater_over_1000_deductible', '') or '')
-        replacements['{{tool_floater_over_1000_limit}}'] = str(multi_peril.get('tool_floater_over_1000_limit', '') or '')
+        replacements['{{tf_under_deductible}}'] = str(multi_peril.get('tf_under_deductible', '') or '')
+        replacements['{{tf_under_limit}}'] = str(multi_peril.get('tf_under_limit', '') or '')
+        replacements['{{tf_over_deductible}}'] = str(multi_peril.get('tf_over_deductible', '') or '')
+        replacements['{{tf_over_limit}}'] = str(multi_peril.get('tf_over_limit', '') or '')
         
         # Installation Floater
         replacements['{{chk_installation_floater}}'] = self._format_checkbox(multi_peril.get('installation_floater', False))
@@ -652,12 +723,42 @@ class CommercialApplicationGenerator:
         
         # Liability Coverage
         liability = coverage.get('liability', {})
+        replacements['{{chk_cgl_occurrence_form}}'] = self._format_checkbox(liability.get('cgl_occurrence_form', False))
+        replacements['{{chk_property_damage_only}}'] = self._format_checkbox(liability.get('property_damage_only', False))
+        replacements['{{chk_combined_pd_bi}}'] = self._format_checkbox(liability.get('combined_pd_bi', False))
         replacements['{{cgl_deductible}}'] = str(liability.get('cgl_deductible', '') or '')
-        replacements['{{cgl_limit}}'] = str(liability.get('cgl_aggregate', '') or '')
+        replacements['{{cgl_limit}}'] = str(liability.get('cgl_limit', '') or '')
+        replacements['{{tenants_legal_sq_footage}}'] = str(liability.get('tenants_legal_sq_footage', '') or '')
+        replacements['{{tenants_legal_deductible}}'] = str(liability.get('tenants_legal_deductible', '') or '')
+        replacements['{{tenants_legal_limit}}'] = str(liability.get('tenants_legal_limit', '') or '')
+        replacements['{{chk_notice_30_days}}'] = self._format_checkbox(liability.get('notice_30_days', False))
+        replacements['{{chk_notice_60_days}}'] = self._format_checkbox(liability.get('notice_60_days', False))
+        replacements['{{chk_hold_harmless_clause}}'] = self._format_checkbox(liability.get('hold_harmless_clause', False))
+        replacements['{{hold_harmless_in_favour_of}}'] = str(liability.get('hold_harmless_in_favour_of', '') or '')
+        replacements['{{chk_waiver_of_subrogation}}'] = self._format_checkbox(liability.get('waiver_of_subrogation', False))
+        replacements['{{waiver_subrogation_in_favour_of}}'] = str(liability.get('waiver_subrogation_in_favour_of', '') or '')
+        replacements['{{chk_employers_bodily_injury}}'] = self._format_checkbox(liability.get('employers_bodily_injury', False))
+        replacements['{{chk_voluntary_compensation}}'] = self._format_checkbox(liability.get('voluntary_compensation', False))
+        replacements['{{chk_employee_benefits_eo}}'] = self._format_checkbox(liability.get('employee_benefits_eo', False))
+        replacements['{{chk_crane_hoist_liability}}'] = self._format_checkbox(liability.get('crane_hoist_liability', False))
+        replacements['{{crane_expected_jobs}}'] = str(liability.get('crane_expected_jobs', '') or '')
+        replacements['{{crane_average_lift}}'] = str(liability.get('crane_average_lift', '') or '')
+        replacements['{{crane_maximum_lift}}'] = str(liability.get('crane_maximum_lift', '') or '')
+        replacements['{{crane_required_limit}}'] = str(liability.get('crane_required_limit', '') or '')
+        replacements['{{chk_xcu_removal}}'] = self._format_checkbox(liability.get('xcu_removal', False))
+        replacements['{{chk_rip_and_tear}}'] = self._format_checkbox(liability.get('rip_and_tear', False))
+        replacements['{{chk_broad_form_completed_ops}}'] = self._format_checkbox(liability.get('broad_form_completed_ops', False))
+        replacements['{{chk_limited_pollution}}'] = self._format_checkbox(liability.get('limited_pollution', False))
+        replacements['{{chk_non_owned_auto}}'] = self._format_checkbox(liability.get('non_owned_auto', False))
+        replacements['{{noa_deductible}}'] = str(liability.get('noa_deductible', '') or '')
         replacements['{{noa_limit}}'] = str(liability.get('noa_limit', '') or '')
+        replacements['{{chk_sef94}}'] = self._format_checkbox(liability.get('sef94', False))
+        replacements['{{sef94_deductible}}'] = str(liability.get('sef94_deductible', '') or '')
         replacements['{{sef94_limit}}'] = str(liability.get('sef94_limit', '') or '')
+        replacements['{{chk_contractors_pollution}}'] = self._format_checkbox(liability.get('contractors_pollution', False))
         replacements['{{cpl_deductible}}'] = str(liability.get('cpl_deductible', '') or '')
         replacements['{{cpl_limit}}'] = str(liability.get('cpl_limit', '') or '')
+        replacements['{{chk_umbrella_liability}}'] = self._format_checkbox(liability.get('umbrella_liability', False))
         replacements['{{umbrella_sir}}'] = str(liability.get('umbrella_sir', '') or '')
         replacements['{{umbrella_limit}}'] = str(liability.get('umbrella_limit', '') or '')
         
