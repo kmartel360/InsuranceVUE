@@ -34,7 +34,9 @@ class FieldResolver:
     def resolve(table_name: str, 
                 field_path: str, 
                 client_code: Optional[str] = None,
-                policy_id: Optional[int] = None) -> Any:
+                policy_id: Optional[int] = None,
+                certificate_holder_id: Optional[int] = None,
+                named_insured_id: Optional[int] = None) -> Any:
         """
         Resolve a database field value.
         
@@ -43,6 +45,8 @@ class FieldResolver:
             field_path: Field name or JSON path (e.g., "name" or "liability_data.general_aggregate")
             client_code: Client customer code for querying
             policy_id: Policy ID for querying
+            certificate_holder_id: Contact ID for certificate holder (optional)
+            named_insured_id: Contact ID for named insured (optional)
             
         Returns:
             Field value or empty string if not found
@@ -70,12 +74,16 @@ class FieldResolver:
             query = model.query.get(policy_id)
             
         elif table_name == 'contact':
-            if not policy_id:
-                raise ValueError("policy_id required to resolve contact fields")
-            # Get contact through policy relationship
-            policy = Policy.query.get(policy_id)
-            if policy and policy.contact_id:
-                query = model.query.get(policy.contact_id)
+            # Use certificate_holder_id if provided, otherwise fall back to policy contact
+            if certificate_holder_id:
+                query = model.query.get(certificate_holder_id)
+            elif policy_id:
+                # Get contact through policy relationship
+                policy = Policy.query.get(policy_id)
+                if policy and policy.contact_id:
+                    query = model.query.get(policy.contact_id)
+            else:
+                raise ValueError("Either certificate_holder_id or policy_id required to resolve contact fields")
                 
         elif table_name == 'insurance_company':
             if not policy_id:
@@ -128,7 +136,10 @@ class FieldResolver:
             # Try to get as object attribute
             if hasattr(value, part):
                 value = getattr(value, part)
-            # Try to parse as JSON and navigate
+            # Try to navigate dict (for JSON columns returned as dicts)
+            elif isinstance(value, dict):
+                value = value.get(part, "")
+            # Try to parse as JSON string and navigate
             elif isinstance(value, str):
                 try:
                     json_data = json.loads(value)

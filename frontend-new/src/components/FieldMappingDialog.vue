@@ -514,23 +514,22 @@ onMounted(() => {
                           cols="12"
                           md="4"
                         >
-                          <VSelect
+                          <VCombobox
                             v-model="field.source_field"
                             label="Source Field"
                             :items="getFieldsForTable(index)"
                             density="compact"
-                            hint="Select a field from the table"
+                            hint="Select field or type JSON path (e.g., liability_data.general_aggregate)"
                             persistent-hint
                             :disabled="!field.source_table"
                             clearable
-                            attach
                           >
                             <template #no-data>
                               <div class="pa-2 text-caption text-medium-emphasis">
-                                {{ field.source_table ? 'Loading fields...' : 'Select a table first' }}
+                                {{ field.source_table ? 'Type a custom path or select from list' : 'Select a table first' }}
                               </div>
                             </template>
-                          </VSelect>
+                          </VCombobox>
                         </VCol>
                         <VCol
                           cols="12"

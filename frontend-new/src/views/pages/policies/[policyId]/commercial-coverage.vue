@@ -207,6 +207,14 @@ const insuranceCompanyName = computed(() => {
 })
 
 onMounted(async () => {
+  // Ensure policyId is available before loading data
+  if (!route.params.policyId) {
+    console.error('Policy ID is undefined in route params:', route.params)
+    alert('Invalid policy ID. Please navigate to this page from the client or policy list.')
+    router.back()
+    return
+  }
+  
   await loadPolicy()
   await loadInsuranceCompanies()
   await loadCoverage()

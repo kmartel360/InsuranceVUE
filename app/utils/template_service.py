@@ -147,6 +147,9 @@ class TemplateService:
                 custom_fields=json.dumps({"fields": []}),
                 is_active=metadata.get('is_active', True),
                 requires_policy=metadata.get('requires_policy', False),
+                show_coverages=metadata.get('show_coverages', False),
+                show_certificate_holder=metadata.get('show_certificate_holder', False),
+                show_named_insured=metadata.get('show_named_insured', False),
                 version=1
             )
             
@@ -165,7 +168,9 @@ class TemplateService:
     def build_context(template: DocumentTemplate, 
                      client_code: Optional[str],
                      policy_id: Optional[int],
-                     custom_values: Dict[str, Any]) -> Dict[str, Any]:
+                     custom_values: Dict[str, Any],
+                     certificate_holder_id: Optional[int] = None,
+                     named_insured_id: Optional[int] = None) -> Dict[str, Any]:
         """
         Build rendering context from field mappings and custom values.
         
@@ -174,6 +179,8 @@ class TemplateService:
             client_code: Client customer code (optional)
             policy_id: Policy ID (optional)
             custom_values: Dictionary of custom field values from user
+            certificate_holder_id: Contact ID for certificate holder (optional)
+            named_insured_id: Contact ID for named insured (optional)
             
         Returns:
             Dictionary with all variables for template rendering
@@ -206,7 +213,9 @@ class TemplateService:
                     source_table, 
                     source_field, 
                     client_code, 
-                    policy_id
+                    policy_id,
+                    certificate_holder_id=certificate_holder_id,
+                    named_insured_id=named_insured_id
                 )
                 context[var_name] = value
             except Exception as e:
@@ -262,6 +271,8 @@ class TemplateService:
                          client_code: Optional[str],
                          policy_id: Optional[int],
                          custom_values: Dict[str, Any],
+                         certificate_holder_id: Optional[int] = None,
+                         named_insured_id: Optional[int] = None,
                          generated_by: Optional[str] = None) -> Document:
         """
         Generate a document from template.
@@ -271,6 +282,8 @@ class TemplateService:
             client_code: Client customer code (optional)
             policy_id: Policy ID (optional)
             custom_values: Dictionary of custom field values
+            certificate_holder_id: Contact ID for certificate holder (optional)
+            named_insured_id: Contact ID for named insured (optional)
             generated_by: Username/email of generator
             
         Returns:
@@ -298,7 +311,9 @@ class TemplateService:
                 template, 
                 client_code, 
                 policy_id, 
-                custom_values
+                custom_values,
+                certificate_holder_id,
+                named_insured_id
             )
             
             # Load template

@@ -14,6 +14,18 @@ const showDeleteDialog = ref(false)
 const templateToDelete = ref(null)
 const showGenerateDialog = ref(false)
 const selectedTemplate = ref(null)
+const showEditDialog = ref(false)
+const editingTemplate = ref(null)
+const editForm = ref({
+  name: '',
+  description: '',
+  category: '',
+  requires_policy: false,
+  show_coverages: false,
+  show_certificate_holder: false,
+  show_named_insured: false,
+  is_active: true
+})
 
 // Snackbar
 const snackbar = ref(false)
@@ -109,6 +121,40 @@ const openGenerate = template => {
 
 const handleDocumentGenerated = document => {
   showSuccess(`Document "${document.filename}" generated successfully!`)
+}
+
+const openEdit = template => {
+  editingTemplate.value = template
+  editForm.value = {
+    name: template.name,
+    description: template.description || '',
+    category: template.category,
+    requires_policy: template.requires_policy || false,
+    show_coverages: template.show_coverages || false,
+    show_certificate_holder: template.show_certificate_holder || false,
+    show_named_insured: template.show_named_insured || false,
+    is_active: template.is_active !== false
+  }
+  showEditDialog.value = true
+}
+
+const handleSaveEdit = async () => {
+  if (!editingTemplate.value) return
+  
+  loading.value = true
+  try {
+    const { updateTemplate } = await import('@/services/templateApi')
+    await updateTemplate(editingTemplate.value.id, editForm.value)
+    showSuccess(`Template "${editForm.value.name}" updated successfully`)
+    await loadTemplates()
+    showEditDialog.value = false
+    editingTemplate.value = null
+  } catch (error) {
+    console.error('Update failed:', error)
+    showError(error.response?.data?.message || 'Failed to update template')
+  } finally {
+    loading.value = false
+  }
 }
 
 const confirmDelete = template => {
@@ -324,6 +370,21 @@ onMounted(() => {
             icon
             size="small"
             variant="text"
+            @click="openEdit(item)"
+          >
+            <VIcon>ri-edit-line</VIcon>
+            <VTooltip
+              activator="parent"
+              location="top"
+            >
+              Edit Template
+            </VTooltip>
+          </VBtn>
+          
+          <VBtn
+            icon
+            size="small"
+            variant="text"
             color="error"
             @click="confirmDelete(item)"
           >
@@ -383,6 +444,116 @@ onMounted(() => {
       :template="selectedTemplate"
       @generated="handleDocumentGenerated"
     />
+
+    <!-- Edit Template Dialog -->
+    <VDialog
+      v-model="showEditDialog"
+      max-width="600"
+    >
+      <VCard>
+        <VCardTitle class="d-flex justify-space-between align-center">
+          <span>Edit Template</span>
+          <VBtn
+            icon
+            variant="text"
+            @click="showEditDialog = false"
+          >
+            <VIcon>ri-close-line</VIcon>
+          </VBtn>
+        </VCardTitle>
+        <VCardText>
+          <VTextField
+            v-model="editForm.name"
+            label="Template Name"
+            required
+            class="mb-4"
+          />
+
+          <VTextarea
+            v-model="editForm.description"
+            label="Description"
+            rows="2"
+            class="mb-4"
+          />
+
+          <VSelect
+            v-model="editForm.category"
+            label="Category"
+            :items="categories"
+            required
+            class="mb-4"
+          />
+
+          <VCheckbox
+            v-model="editForm.requires_policy"
+            label="Requires Policy"
+            hint="Enable if this template needs a policy to generate documents"
+            persistent-hint
+            class="mb-2"
+          />
+
+          <VDivider class="my-4" />
+
+          <div class="text-subtitle-2 mb-3">
+            <VIcon icon="ri-file-shield-line" class="me-2" size="20" />
+            Certificate Options
+            <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>
+          </div>
+
+          <VCheckbox
+            v-model="editForm.show_certificate_holder"
+            label="Show Certificate Holder"
+            hint="Display certificate holder search field during generation"
+            persistent-hint
+            density="compact"
+            class="mb-2"
+          />
+
+          <VCheckbox
+            v-model="editForm.show_named_insured"
+            label="Show Named Insured"
+            hint="Display named insured search field during generation"
+            persistent-hint
+            density="compact"
+            class="mb-2"
+          />
+
+          <VCheckbox
+            v-model="editForm.show_coverages"
+            label="Show Commercial Coverages"
+            hint="Display commercial coverage details during generation (requires policy)"
+            persistent-hint
+            density="compact"
+            class="mb-4"
+          />
+
+          <VDivider class="my-4" />
+
+          <VCheckbox
+            v-model="editForm.is_active"
+            label="Active"
+            hint="Inactive templates won't appear in document generation"
+            persistent-hint
+          />
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showEditDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            :loading="loading"
+            @click="handleSaveEdit"
+          >
+            Save Changes
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
 
     <!-- Delete Confirmation Dialog -->
     <VDialog

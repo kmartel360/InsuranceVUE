@@ -1263,6 +1263,11 @@ class DocumentTemplate(db.Model):
     requires_policy = db.Column(db.Boolean, default=False, nullable=False)
     default_filename_pattern = db.Column(db.String(255))
     
+    # Certificate-specific settings (controls what's shown during generation)
+    show_coverages = db.Column(db.Boolean, default=False, nullable=False)  # Show commercial coverage display
+    show_certificate_holder = db.Column(db.Boolean, default=False, nullable=False)  # Show certificate holder search
+    show_named_insured = db.Column(db.Boolean, default=False, nullable=False)  # Show named insured search
+    
     # Metadata
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

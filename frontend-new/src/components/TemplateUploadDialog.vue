@@ -23,6 +23,9 @@ const templateName = ref('')
 const description = ref('')
 const category = ref('')
 const requiresPolicy = ref(true)
+const showCoverages = ref(false)
+const showCertificateHolder = ref(false)
+const showNamedInsured = ref(false)
 const dragging = ref(false)
 const uploading = ref(false)
 const loadingCategories = ref(false)
@@ -149,6 +152,9 @@ const handleUpload = async () => {
       description: description.value,
       category: category.value,
       requires_policy: requiresPolicy.value,
+      show_coverages: showCoverages.value,
+      show_certificate_holder: showCertificateHolder.value,
+      show_named_insured: showNamedInsured.value,
     }
 
     const response = await uploadTemplate(selectedFile.value, metadata)
@@ -176,6 +182,9 @@ const closeDialog = () => {
   description.value = ''
   category.value = ''
   requiresPolicy.value = true
+  showCoverages.value = false
+  showCertificateHolder.value = false
+  showNamedInsured.value = false
   error.value = ''
   extractedVariables.value = []
   show.value = false
@@ -359,6 +368,41 @@ const formatFileSize = bytes => {
             label="Requires Policy"
             hint="Enable if this template needs a policy to generate documents"
             persistent-hint
+            class="mb-2"
+          />
+
+          <VDivider class="my-4" />
+
+          <div class="text-subtitle-2 mb-3">
+            <VIcon icon="ri-file-shield-line" class="me-2" size="20" />
+            Certificate Options
+            <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>
+          </div>
+
+          <VCheckbox
+            v-model="showCertificateHolder"
+            label="Show Certificate Holder"
+            hint="Display certificate holder search field during generation"
+            persistent-hint
+            density="compact"
+            class="mb-2"
+          />
+
+          <VCheckbox
+            v-model="showNamedInsured"
+            label="Show Named Insured"
+            hint="Display named insured search field during generation"
+            persistent-hint
+            density="compact"
+            class="mb-2"
+          />
+
+          <VCheckbox
+            v-model="showCoverages"
+            label="Show Commercial Coverages"
+            hint="Display commercial coverage details during generation (requires policy)"
+            persistent-hint
+            density="compact"
           />
         </div>
       </VCardText>

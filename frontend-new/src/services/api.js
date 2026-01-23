@@ -132,6 +132,10 @@ export const policyApi = {
 
   updateEvent(eventId, eventData) {
     return api.put(`/policy-events/${eventId}`, eventData)
+  },
+
+  getCoverage(policyId) {
+    return api.get(`/policies/${policyId}/commercial-coverage`)
   }
 }
 
@@ -240,6 +244,11 @@ export const contactApi = {
   
   getOne(id) {
     return api.get(`/contacts/${id}`)
+  },
+  
+  getByClientCode(clientCode) {
+    // Contacts are global, not client-specific - just return all contacts
+    return api.get('/contacts')
   },
   
   create(data) {

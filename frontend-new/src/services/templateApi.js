@@ -46,6 +46,15 @@ export const uploadTemplate = async (file, metadata) => {
   if (metadata.requires_policy !== undefined) {
     formData.append('requires_policy', metadata.requires_policy)
   }
+  if (metadata.show_coverages !== undefined) {
+    formData.append('show_coverages', metadata.show_coverages)
+  }
+  if (metadata.show_certificate_holder !== undefined) {
+    formData.append('show_certificate_holder', metadata.show_certificate_holder)
+  }
+  if (metadata.show_named_insured !== undefined) {
+    formData.append('show_named_insured', metadata.show_named_insured)
+  }
 
   const response = await apiClient.post('/api/document-templates/upload', formData, {
     headers: {

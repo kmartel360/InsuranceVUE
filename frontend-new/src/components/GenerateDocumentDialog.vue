@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { generateDocument, getTemplate, getTemplates } from '@/services/templateApi'
-import { clientApi, policyApi } from '@/services/api'
+import { clientApi, policyApi, contactApi } from '@/services/api'
 import documentApi from '@/services/documentApi'
 
 const props = defineProps({
@@ -165,6 +165,15 @@ const selectedPolicyDetails = ref(null)
 // Step 3: Custom fields
 const customValues = ref({})
 
+// Certificate-specific fields
+const contacts = ref([])
+const loadingContacts = ref(false)
+const selectedCertificateHolder = ref(null)
+const selectedNamedInsured = ref(null)
+const sameAsHolder = ref(false)
+const commercialCoverage = ref(null)
+const loadingCoverage = ref(false)
+
 // Parse field mappings
 const fieldMappings = computed(() => {
   const template = fullTemplate.value || props.template
@@ -232,9 +241,44 @@ const needsClient = computed(() => {
   // If template requires policy, we need client to load policies
   if (needsPolicy.value) return true
   
+  // If template needs certificate holder or named insured, we need client
+  const template = fullTemplate.value || props.template
+  if (template?.show_certificate_holder || template?.show_named_insured) return true
+  
   // Otherwise check if there are client/policy database fields
   const dbFields = fieldMappings.value.database_fields || []
   return dbFields.some(f => f.source_table === 'client' || f.source_table === 'policy')
+})
+
+// Check if template needs certificate holder
+const needsCertificateHolder = computed(() => {
+  const template = fullTemplate.value || props.template
+  return template?.show_certificate_holder || false
+})
+
+// Check if template needs named insured
+const needsNamedInsured = computed(() => {
+  const template = fullTemplate.value || props.template
+  return template?.show_named_insured || false
+})
+
+// Check if template needs commercial coverages
+const needsCoverages = computed(() => {
+  const template = fullTemplate.value || props.template
+  return template?.show_coverages || false
+})
+
+// Get certificate holder details
+const certificateHolderDetails = computed(() => {
+  if (!selectedCertificateHolder.value) return null
+  return contacts.value.find(c => c.id === selectedCertificateHolder.value) || null
+})
+
+// Get named insured details
+const namedInsuredDetails = computed(() => {
+  if (sameAsHolder.value) return certificateHolderDetails.value
+  if (!selectedNamedInsured.value) return null
+  return contacts.value.find(c => c.id === selectedNamedInsured.value) || null
 })
 
 // Wizard steps configuration
@@ -254,6 +298,11 @@ const wizardSteps = computed(() => {
   
   if (needsPolicy.value) {
     steps.push({ number: stepNumber++, key: 'policy', title: 'Select Policy', icon: 'ri-file-text-line' })
+  }
+  
+  // Add certificate step if any certificate fields are needed
+  if (needsCertificateHolder.value || needsNamedInsured.value || needsCoverages.value) {
+    steps.push({ number: stepNumber++, key: 'certificate', title: 'Certificate Details', icon: 'ri-file-shield-line' })
   }
   
   if (customFields.value.length > 0) {
@@ -337,12 +386,54 @@ const loadPolicies = async clientCode => {
 }
 
 // Select policy
-const selectPolicy = policy => {
+const selectPolicy = async policy => {
   selectedPolicy.value = policy.id
   selectedPolicyDetails.value = policy
   
+  // Load contacts if certificate holder is needed
+  if (needsCertificateHolder.value || needsNamedInsured.value) {
+    await loadContacts(selectedClient.value)
+  }
+  
+  // Load commercial coverage if needed
+  if (needsCoverages.value && policy.id) {
+    await loadCommercialCoverage(policy.id)
+  }
+  
   // Auto-advance to next step
   nextStep()
+}
+
+// Load contacts for certificate holder/named insured
+const loadContacts = async clientCode => {
+  loadingContacts.value = true
+  try {
+    const response = await contactApi.getByClientCode(clientCode)
+    // API returns { data: [...], pagination: {...} }
+    const contactData = response.data.data || []
+    contacts.value = contactData.map(contact => ({
+      ...contact,
+      full_name: contact.name || `${contact.first_name || ''} ${contact.last_name || ''}`.trim()
+    }))
+  } catch (err) {
+    console.error('Failed to load contacts:', err)
+  } finally {
+    loadingContacts.value = false
+  }
+}
+
+// Load commercial coverage
+const loadCommercialCoverage = async policyId => {
+  loadingCoverage.value = true
+  try {
+    const response = await policyApi.getCoverage(policyId)
+    commercialCoverage.value = response.data
+  } catch (err) {
+    console.error('Failed to load commercial coverage:', err)
+    commercialCoverage.value = null
+  } finally {
+    loadingCoverage.value = false
+  }
 }
 
 // Navigation
@@ -353,6 +444,7 @@ const canProceed = computed(() => {
   if (stepInfo.key === 'template') return !!selectedTemplateId.value
   if (stepInfo.key === 'client') return !!selectedClient.value
   if (stepInfo.key === 'policy') return !!selectedPolicy.value
+  if (stepInfo.key === 'certificate') return true // Certificate fields are optional
   if (stepInfo.key === 'custom') return true
   if (stepInfo.key === 'review') return true
   
@@ -383,6 +475,11 @@ const resetWizard = () => {
   policiesLoaded.value = false
   customValues.value = {}
   error.value = ''
+  contacts.value = []
+  selectedCertificateHolder.value = null
+  selectedNamedInsured.value = null
+  sameAsHolder.value = false
+  commercialCoverage.value = null
 }
 
 // Generate document
@@ -406,6 +503,16 @@ const handleGenerate = async () => {
     // Only include policy_id if template needs policy data
     if (needsPolicy.value && selectedPolicy.value) {
       params.policy_id = selectedPolicy.value
+    }
+    
+    // Include certificate holder if selected
+    if (needsCertificateHolder.value && certificateHolderDetails.value) {
+      params.certificate_holder = certificateHolderDetails.value
+    }
+    
+    // Include named insured if needed
+    if (needsNamedInsured.value && namedInsuredDetails.value) {
+      params.named_insured = namedInsuredDetails.value
     }
     
     console.log('Generating document:', params)
@@ -841,6 +948,183 @@ onMounted(async () => {
                   variant="tonal"
                 >
                   Please select a client first to load their policies.
+                </VAlert>
+              </VCardText>
+            </VCard>
+
+            <!-- Certificate Details -->
+            <VCard v-else-if="step.key === 'certificate'" variant="outlined">
+              <VCardText>
+                <div class="text-h6 mb-4">
+                  Certificate Details
+                </div>
+
+                <!-- Certificate Holder -->
+                <VCard v-if="needsCertificateHolder" variant="outlined" class="mb-4">
+                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                    <VIcon icon="ri-briefcase-line" class="me-2" />
+                    Certificate Holder
+                    <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
+                  </VCardTitle>
+                  <VCardText>
+                    <VAutocomplete
+                      v-model="selectedCertificateHolder"
+                      :items="contacts"
+                      item-title="full_name"
+                      item-value="id"
+                      label="Select Certificate Holder"
+                      prepend-inner-icon="ri-briefcase-line"
+                      :loading="loadingContacts"
+                      clearable
+                      variant="outlined"
+                      density="compact"
+                    />
+                    
+                    <VCard v-if="certificateHolderDetails" variant="tonal" class="mt-3">
+                      <VCardText>
+                        <strong>{{ certificateHolderDetails.name }}</strong>
+                        <div v-if="certificateHolderDetails.address1" class="text-sm">
+                          {{ certificateHolderDetails.address1 }}
+                          <span v-if="certificateHolderDetails.address2"><br>{{ certificateHolderDetails.address2 }}</span>
+                          <br v-if="certificateHolderDetails.city || certificateHolderDetails.province">
+                          {{ certificateHolderDetails.city }}{{ certificateHolderDetails.city && certificateHolderDetails.province ? ', ' : '' }}{{ certificateHolderDetails.province }} {{ certificateHolderDetails.postal_code }}
+                        </div>
+                      </VCardText>
+                    </VCard>
+                  </VCardText>
+                </VCard>
+
+                <!-- Named Insured -->
+                <VCard v-if="needsNamedInsured" variant="outlined" class="mb-4">
+                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                    <VIcon icon="ri-user-star-line" class="me-2" />
+                    Named Insured
+                    <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
+                  </VCardTitle>
+                  <VCardText>
+                    <VCheckbox
+                      v-if="needsCertificateHolder && selectedCertificateHolder"
+                      v-model="sameAsHolder"
+                      label="Named Insured same as Certificate Holder"
+                      density="compact"
+                      class="mb-3"
+                    />
+                    
+                    <VAutocomplete
+                      v-if="!sameAsHolder"
+                      v-model="selectedNamedInsured"
+                      :items="contacts"
+                      item-title="full_name"
+                      item-value="id"
+                      label="Select Named Insured"
+                      prepend-inner-icon="ri-user-star-line"
+                      :loading="loadingContacts"
+                      clearable
+                      variant="outlined"
+                      density="compact"
+                    />
+                    
+                    <VCard v-if="namedInsuredDetails && !sameAsHolder" variant="tonal" class="mt-3">
+                      <VCardText>
+                        <strong>{{ namedInsuredDetails.name }}</strong>
+                        <div v-if="namedInsuredDetails.address1" class="text-sm">
+                          {{ namedInsuredDetails.address1 }}
+                          <span v-if="namedInsuredDetails.address2"><br>{{ namedInsuredDetails.address2 }}</span>
+                          <br v-if="namedInsuredDetails.city || namedInsuredDetails.province">
+                          {{ namedInsuredDetails.city }}{{ namedInsuredDetails.city && namedInsuredDetails.province ? ', ' : '' }}{{ namedInsuredDetails.province }} {{ namedInsuredDetails.postal_code }}
+                        </div>
+                      </VCardText>
+                    </VCard>
+                    
+                    <VAlert v-if="sameAsHolder && certificateHolderDetails" type="info" variant="tonal" class="mt-3">
+                      <div class="d-flex align-center">
+                        <VIcon icon="ri-information-line" class="me-2" />
+                        <div>
+                          <strong>{{ certificateHolderDetails.name }}</strong> will be used as the Named Insured.
+                        </div>
+                      </div>
+                    </VAlert>
+                  </VCardText>
+                </VCard>
+
+                <!-- Commercial Coverage Display -->
+                <VCard v-if="needsCoverages" variant="outlined" class="mb-4">
+                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                    <VIcon icon="ri-shield-check-line" class="me-2" />
+                    Commercial Coverages
+                  </VCardTitle>
+                  <VCardText>
+                    <VAlert v-if="loadingCoverage" type="info" variant="tonal" class="mb-4">
+                      <VProgressCircular indeterminate size="20" class="me-2" />
+                      Loading coverage details...
+                    </VAlert>
+                    
+                    <VAlert v-else-if="!commercialCoverage" type="warning" variant="tonal">
+                      No commercial coverage data found for this policy.
+                    </VAlert>
+                    
+                    <div v-else>
+                      <!-- Liability Coverage -->
+                      <div v-if="commercialCoverage.liability_data" class="mb-4">
+                        <div class="text-subtitle-2 font-weight-bold mb-2">
+                          <VIcon icon="ri-shield-line" class="me-1" size="18" />
+                          Liability Coverage
+                        </div>
+                        <VList density="compact" class="bg-grey-lighten-5 rounded">
+                          <VListItem v-if="commercialCoverage.liability_data.general_aggregate">
+                            <VListItemTitle>General Aggregate</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.liability_data.general_aggregate).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                          <VListItem v-if="commercialCoverage.liability_data.each_occurrence">
+                            <VListItemTitle>Each Occurrence</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.liability_data.each_occurrence).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                          <VListItem v-if="commercialCoverage.liability_data.products_and_completed_operations_aggregate">
+                            <VListItemTitle>Products & Completed Operations</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.liability_data.products_and_completed_operations_aggregate).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                          <VListItem v-if="commercialCoverage.liability_data.personal_and_advertising_injury_liability">
+                            <VListItemTitle>Personal & Advertising Injury</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.liability_data.personal_and_advertising_injury_liability).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                        </VList>
+                      </div>
+                      
+                      <!-- Property Coverage -->
+                      <div v-if="commercialCoverage.property_data" class="mb-4">
+                        <div class="text-subtitle-2 font-weight-bold mb-2">
+                          <VIcon icon="ri-building-line" class="me-1" size="18" />
+                          Property Coverage
+                        </div>
+                        <VList density="compact" class="bg-grey-lighten-5 rounded">
+                          <VListItem v-if="commercialCoverage.property_data.building_limit">
+                            <VListItemTitle>Building Limit</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.property_data.building_limit).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                          <VListItem v-if="commercialCoverage.property_data.contents_limit">
+                            <VListItemTitle>Contents Limit</VListItemTitle>
+                            <template #append>
+                              <span class="font-weight-medium">${{ Number(commercialCoverage.property_data.contents_limit).toLocaleString() }}</span>
+                            </template>
+                          </VListItem>
+                        </VList>
+                      </div>
+                    </div>
+                  </VCardText>
+                </VCard>
+
+                <VAlert v-if="!needsCertificateHolder && !needsNamedInsured && !needsCoverages" type="info" variant="tonal">
+                  No certificate details required for this template.
                 </VAlert>
               </VCardText>
             </VCard>

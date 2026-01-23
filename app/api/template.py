@@ -125,6 +125,9 @@ def list_templates():
                 'uploaded_by': template.uploaded_by,
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
+                'show_coverages': template.show_coverages,
+                'show_certificate_holder': template.show_certificate_holder,
+                'show_named_insured': template.show_named_insured,
                 'version': template.version,
                 'field_count': field_count,
                 'extracted_variables': extracted_vars,
@@ -195,6 +198,9 @@ def upload_template():
             'description': request.form.get('description'),
             'category': request.form.get('category', 'general'),
             'requires_policy': request.form.get('requires_policy', 'false').lower() == 'true',
+            'show_coverages': request.form.get('show_coverages', 'false').lower() == 'true',
+            'show_certificate_holder': request.form.get('show_certificate_holder', 'false').lower() == 'true',
+            'show_named_insured': request.form.get('show_named_insured', 'false').lower() == 'true',
             'uploaded_by': g.current_user.email if hasattr(g, 'current_user') else None
         }
         
@@ -303,6 +309,9 @@ def get_template(template_id):
             'is_active': template.is_active,
             'requires_policy': template.requires_policy,
             'default_filename_pattern': template.default_filename_pattern,
+            'show_coverages': template.show_coverages,
+            'show_certificate_holder': template.show_certificate_holder,
+            'show_named_insured': template.show_named_insured,
             'version': template.version,
             'created_at': template.created_at.isoformat() if template.created_at else None,
             'updated_at': template.updated_at.isoformat() if template.updated_at else None,
@@ -360,6 +369,15 @@ def update_template(template_id):
         
         if 'default_filename_pattern' in data:
             template.default_filename_pattern = data['default_filename_pattern']
+        
+        if 'show_coverages' in data:
+            template.show_coverages = data['show_coverages']
+        
+        if 'show_certificate_holder' in data:
+            template.show_certificate_holder = data['show_certificate_holder']
+        
+        if 'show_named_insured' in data:
+            template.show_named_insured = data['show_named_insured']
         
         template.version += 1
         
@@ -537,6 +555,8 @@ def generate_document(template_id):
         - client_code: Client customer code (optional)
         - policy_id: Policy ID (optional)
         - custom_values: Dictionary of custom field values (optional)
+        - certificate_holder: Certificate holder contact data with 'id' field (optional)
+        - named_insured: Named insured contact data with 'id' field (optional)
     
     Returns:
         JSON with generated document details and download link
@@ -550,6 +570,12 @@ def generate_document(template_id):
         client_code = data.get('client_code')
         policy_id = data.get('policy_id')
         custom_values = data.get('custom_values', {})
+        certificate_holder = data.get('certificate_holder')
+        named_insured = data.get('named_insured')
+        
+        # Extract contact IDs if provided
+        certificate_holder_id = certificate_holder.get('id') if isinstance(certificate_holder, dict) else None
+        named_insured_id = named_insured.get('id') if isinstance(named_insured, dict) else None
         
         generated_by = g.current_user.email if hasattr(g, 'current_user') else None
         
@@ -559,6 +585,8 @@ def generate_document(template_id):
             client_code=client_code,
             policy_id=policy_id,
             custom_values=custom_values,
+            certificate_holder_id=certificate_holder_id,
+            named_insured_id=named_insured_id,
             generated_by=generated_by
         )
         
