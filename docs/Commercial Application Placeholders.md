@@ -587,9 +587,11 @@ This document organizes all available placeholders by the wizard steps they corr
 
 ### Declaration/Signature
 ```
-{{applicant_name}}
-{{applicant_title}}
-{{signature_date}}
+{{broker_name}}
+{{applicant_name_position}}
+{{chk_recommend_risk_yes}}
+{{chk_recommend_risk_no}}
+{{date}}
 ```
 
 ---
@@ -623,6 +625,7 @@ This document organizes all available placeholders by the wizard steps they corr
 - **Renovations** includes multiple Yes/No checkbox pairs for various renovation questions
 - All dollar amount fields are automatically formatted without currency symbols in the data, add $ in the template where needed
 - Empty/unused rows in tables will display as blank fields
+- **{{date}}** will automatically be replaced with the current date in "Month Day, Year" format (e.g., "January 23, 2026")
 
-**Total Placeholders: 220+**
+**Total Placeholders: 225+**
 

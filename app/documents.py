@@ -1075,7 +1075,7 @@ def api_client_document_pdf(customer_code, doc_id):
             return jsonify({
                 "error": "PDF conversion failed",
                 "details": str(e),
-                "help": "Install LibreOffice (soffice) or python-docx and reportlab for PDF conversion"
+                "help": "For best results: 1) Ensure Microsoft Word is installed (Windows), or 2) Install LibreOffice from https://www.libreoffice.org/"
             }), 500
 
         pdf_name = (

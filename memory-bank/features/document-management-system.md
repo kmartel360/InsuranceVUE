@@ -68,8 +68,8 @@ docs/clientdocuments/CLI001/12345/c3d4e5f6-...-9012.docx  (commercial certificat
 
 **Note**: Certificates are stored in the same folder structure as regular client documents, organized by policy ID.
 
-### Categories (18 Seeded)
-**Client Documents (13)**:
+### Categories (19 Seeded)
+**Client Documents (14)**:
 1. MVR - Motor Vehicle Records
 2. AUTOPLUS - AutoPlus Reports
 3. LICENSE - Driver Licenses
@@ -83,13 +83,16 @@ docs/clientdocuments/CLI001/12345/c3d4e5f6-...-9012.docx  (commercial certificat
 11. HOME NB CHECKLIST - Home New Business Checklist
 12. AUTO NB CHECKLIST - Auto New Business Checklist
 13. CERTIFICATE - Generated Insurance Certificates
+14. **Commercial Application** - Generated Commercial Insurance Application Documents ✨ **NEW** (ID: 25)
 
 **Business/Tax Documents (5)**:
-14. RECEIPT - Business Expense Receipt
-15. INVOICE - Business Invoice
-16. BANK STATEMENT - Bank Statement
-17. TAX FORM - Tax Forms T4 T5 etc
-18. MILEAGE LOG - Vehicle Mileage Log
+15. RECEIPT - Business Expense Receipt
+16. INVOICE - Business Invoice
+17. BANK STATEMENT - Bank Statement
+18. TAX FORM - Tax Forms T4 T5 etc
+19. MILEAGE LOG - Vehicle Mileage Log
+
+**Note**: Commercial Application category (ID: 25) created January 23, 2026 for integration with Commercial Application Wizard. Documents generated from wizard are automatically categorized here.
 
 ---
 
@@ -1190,6 +1193,129 @@ db.session.commit()
 3. Implement template management API endpoints
 4. Create directory structure for template storage
 5. **Update memory bank after Phase 2 completion** ✅
+
+---
+
+## Integration with Other Systems
+
+### Commercial Application Wizard Integration ✨ **NEW - January 23, 2026**
+
+**Overview**: Commercial application document generation is fully integrated with the document management system. Generated Word documents are automatically stored as Document records with proper categorization.
+
+**Document Category**:
+- **Name**: Commercial Application
+- **ID**: 25
+- **Category Type**: client_document
+- **Requires Policy**: No (applications are pre-policy)
+- **Description**: Generated commercial insurance application documents
+- **Created**: via `scripts/database/ensure_commercial_app_category.py`
+
+**Integration Architecture**:
+```
+Commercial Application Wizard (Vue)
+            ↓
+POST /api/commercial-applications/:id/generate
+            ↓
+CommercialApplicationGenerator.generate()
+            ↓
+    ┌───────────────────────┐
+    │ 1. Generate .docx     │
+    │ 2. Save to disk       │
+    │ 3. Create Document    │ ← Integrated with Document Management
+    │ 4. Link to app        │
+    └───────────────────────┘
+            ↓
+Document record in documents table
+    • document_type: 'client'
+    • document_category_id: 25
+    • client_customer_code: linked
+    • metadata_json: {application_id, type, template}
+```
+
+**Generator Service Changes**:
+```python
+# app/services/document_generator.py
+from docx import Document as DocxDocument  # Aliased
+from models import db, Document, DocumentCategory
+
+class CommercialApplicationGenerator:
+    def generate(self, application, uploaded_by='system'):
+        # 1. Generate filled Word document (existing)
+        # ... 350+ placeholder replacements ...
+        
+        # 2. Get/create category
+        category = self._get_or_create_document_category()
+        
+        # 3. Create Document record (NEW)
+        document = Document(
+            document_type='client',
+            client_customer_code=application.client_customer_code,
+            document_category_id=category.id,
+            filename=f'CommercialApp_{client_code}_{timestamp}.docx',
+            file_path='instance/generated_documents/...',
+            file_size=file_size,
+            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            uploaded_by=uploaded_by,
+            notes=f'Generated from {type} application',
+            metadata_json=json.dumps({
+                'application_id': application.id,
+                'application_type': application.application_type,
+                'template_used': 'APPLICATION - Contractors (With Business Location) TEMPLATE.docx'
+            })
+        )
+        db.session.add(document)
+        db.session.commit()
+        
+        # 4. Link to application
+        application.generated_document_id = document.id
+        db.session.commit()
+        
+        return str(output_path), document
+```
+
+**API Enhancements**:
+- **POST /api/commercial-applications/:id/generate**: Returns full Document object with metadata
+- **GET /api/commercial-applications/:id/download**: Direct download endpoint via Document.file_path
+- **GET /api/commercial-applications/:id?include_document=true**: Includes document details in response
+
+**Benefits**:
+- Generated applications appear in unified document list UI
+- Full audit trail: who generated, when, file size
+- Accessible via multiple routes: client documents, application detail, download endpoint
+- Proper categorization for filtering (category_id=25)
+- Rich metadata for tracking application context
+
+**Document Metadata Example**:
+```json
+{
+  "application_id": 123,
+  "application_type": "contractor_with_location",
+  "template_used": "APPLICATION - Contractors (With Business Location) TEMPLATE.docx",
+  "generated_at": "2026-01-23T10:30:45"
+}
+```
+
+**Usage in Document List**:
+```javascript
+// Fetch client documents (includes generated applications)
+const documents = await documentApi.getClientDocuments('C00001', {
+  category_id: 25  // Filter to Commercial Application category
+})
+
+// Documents include:
+documents.forEach(doc => {
+  console.log(doc.filename)       // CommercialApp_C00001_20260123_103045.docx
+  console.log(doc.category_name)  // Commercial Application
+  console.log(doc.metadata)       // { application_id: 123, ... }
+})
+```
+
+**Related Documentation**:
+- [Commercial Application Wizard](commercial-application-wizard.md) - Full wizard documentation
+- [Commercial Application Document Integration](../../docs/COMMERCIAL_APPLICATION_DOCUMENT_INTEGRATION.md) - Integration guide
+- [Commercial Application Placeholders](../../docs/Commercial%20Application%20Placeholders.md) - 350+ placeholders
+
+**Future Enhancement**: Frontend UI to display generated applications in client document tab with filter by Commercial Application category.
 
 ---
 

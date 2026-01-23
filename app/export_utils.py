@@ -199,11 +199,12 @@ def _public_base_url():
 
 def convert_docx_to_pdf(docx_path):
     """
-    Attempt to convert a DOCX file to PDF.
+    Attempt to convert a DOCX file to PDF with formatting preservation.
     
-    Strategy:
-    1. Try LibreOffice (`soffice --headless --convert-to pdf`) if available.
-    2. Fallback: generate a simple PDF stub using ReportLab if installed.
+    Strategy (in order of preference):
+    1. Try docx2pdf (Windows with Word installed) - best formatting preservation
+    2. Try LibreOffice headless conversion - good cross-platform option
+    3. Fallback: generate a simple PDF stub using ReportLab if installed
     
     Args:
         docx_path: Path to DOCX file
@@ -214,7 +215,40 @@ def convert_docx_to_pdf(docx_path):
     Raises:
         Exception: If conversion fails
     """
-    # 1) Try LibreOffice conversion (best fidelity)
+    # 1) Try docx2pdf (Windows with MS Word) - best formatting preservation
+    try:
+        from docx2pdf import convert
+        
+        # Generate output path
+        pdf_path = docx_path.rsplit('.', 1)[0] + '.pdf'
+        
+        # Convert with docx2pdf (uses Word COM automation)
+        convert(docx_path, pdf_path)
+        
+        if os.path.exists(pdf_path):
+            with open(pdf_path, 'rb') as f:
+                data = f.read()
+            try:
+                os.remove(pdf_path)
+            except Exception:
+                pass
+            try:
+                current_app.logger.info(f"Successfully converted {docx_path} to PDF using docx2pdf")
+            except Exception:
+                pass
+            return data
+    except ImportError:
+        try:
+            current_app.logger.debug("docx2pdf not available")
+        except Exception:
+            pass
+    except Exception as e:
+        try:
+            current_app.logger.debug(f"docx2pdf conversion failed: {e}")
+        except Exception:
+            pass
+    
+    # 2) Try LibreOffice conversion (good cross-platform option)
     try:
         tmp_dir = os.path.dirname(docx_path)
         cmd = [
@@ -237,14 +271,18 @@ def convert_docx_to_pdf(docx_path):
                     os.remove(pdf_path)
                 except Exception:
                     pass
+                try:
+                    current_app.logger.info(f"Successfully converted {docx_path} to PDF using LibreOffice")
+                except Exception:
+                    pass
                 return data
-    except Exception:
+    except Exception as e:
         try:
-            current_app.logger.debug("LibreOffice conversion not available or failed", exc_info=True)
+            current_app.logger.debug(f"LibreOffice conversion not available or failed: {e}")
         except Exception:
             pass
 
-    # 2) Try python-docx -> ReportLab platypus to render text-based PDF
+    # 3) Try python-docx -> ReportLab platypus to render text-based PDF
     try:
         try:
             from docx import Document as DocxDocument
@@ -361,4 +399,9 @@ def convert_docx_to_pdf(docx_path):
             except Exception:
                 pass
 
-    raise Exception("Unable to convert DOCX to PDF on this server")
+    raise Exception(
+        "Unable to convert DOCX to PDF. Please ensure one of the following is available:\n"
+        "1. Microsoft Word (for docx2pdf on Windows)\n"
+        "2. LibreOffice (install from https://www.libreoffice.org/)\n"
+        "3. ReportLab (pip install reportlab) - fallback with limited formatting"
+    )

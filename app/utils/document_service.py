@@ -88,8 +88,11 @@ class DocumentService:
         # Validate file
         original_filename, extension = cls.validate_file(file)
         
-        # Generate unique filename
-        stored_filename = f"{uuid.uuid4()}.{extension}"
+        # Add short UUID suffix to prevent collisions while keeping name recognizable
+        # Example: document.pdf -> document_a3f2d9e1.pdf
+        name_without_ext = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
+        unique_suffix = str(uuid.uuid4())[:8]
+        stored_filename = f"{name_without_ext}_{unique_suffix}.{extension}"
         
         # Determine folder: docs/clientdocuments/{customer_code}/{policy_id or 'general'}/
         if policy_id:
@@ -349,9 +352,11 @@ class DocumentService:
         except ValueError:
             raise ValueError("expense_date must be in YYYY-MM-DD format")
         
-        # Generate unique filename
+        # Add short UUID suffix to prevent collisions while keeping name recognizable
         file_ext = Path(original_filename).suffix
-        stored_filename = f"{uuid.uuid4()}{file_ext}"
+        name_without_ext = Path(original_filename).stem
+        unique_suffix = str(uuid.uuid4())[:8]
+        stored_filename = f"{name_without_ext}_{unique_suffix}{file_ext}"
         
         # Build file path: docs/users/{user_id}/tax/{tax_year}/{filename}
         tax_year = expense_date_obj.year

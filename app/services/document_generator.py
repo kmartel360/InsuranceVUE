@@ -9,6 +9,7 @@ from docx.shared import Pt, RGBColor, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from datetime import datetime, date
 import os
+import uuid
 from pathlib import Path
 from models import db, Document, DocumentCategory
 import json
@@ -20,8 +21,8 @@ class CommercialApplicationGenerator:
     def __init__(self):
         self.base_dir = Path(__file__).parent.parent.parent
         self.template_dir = self.base_dir / 'docs' / 'commercialapplication'
-        self.output_dir = self.base_dir / 'instance' / 'generated_documents'
-        self.output_dir.mkdir(parents=True, exist_ok=True)
+        # Documents are saved to client-specific folders, not a global generated_documents folder
+        self.client_docs_base = self.base_dir / 'docs' / 'clientdocuments'
     
     def _get_or_create_document_category(self):
         """Get or create the Commercial Application document category"""
@@ -95,9 +96,16 @@ class CommercialApplicationGenerator:
         # Generate output filename
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         client_code = application.client_customer_code
-        output_filename = f"CommercialApp_{client_code}_{timestamp}.docx"
-        stored_filename = f"comm_app_{application.id}_{timestamp}.docx"
-        output_path = self.output_dir / output_filename
+        # Add short UUID suffix to prevent collisions
+        unique_suffix = str(uuid.uuid4())[:8]
+        output_filename = f"CommercialApp_{client_code}_{timestamp}_{unique_suffix}.docx"
+        # Use same filename for both - makes file recognizable in filesystem
+        stored_filename = output_filename
+        
+        # Save to client-specific folder: docs/clientdocuments/{client_code}/general/
+        output_dir = self.client_docs_base / client_code / 'general'
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / stored_filename
         
         # Save document to filesystem
         doc.save(str(output_path))
@@ -806,6 +814,18 @@ class CommercialApplicationGenerator:
             else:
                 replacements[f'{{{{additional_insured_name_address_{i+1}}}}}'] = ''
                 replacements[f'{{{{additional_insured_with_respect_to_{i+1}}}}}'] = ''
+        
+        # Step 8: Declarations
+        declarations = form_data.get('declarations', {})
+        replacements['{{applicant_name_position}}'] = str(declarations.get('applicant_name_position', ''))
+        
+        recommend = declarations.get('recommend_risk', 'No')
+        replacements['{{chk_recommend_risk_yes}}'] = self._format_checkbox(recommend == 'Yes')
+        replacements['{{chk_recommend_risk_no}}'] = self._format_checkbox(recommend == 'No')
+        
+        # Current date for application signature
+        from datetime import datetime
+        replacements['{{date}}'] = datetime.now().strftime('%B %d, %Y')
         
         # Replace text in document using run-level replacement to preserve formatting
         print(f"\nDEBUG - Starting replacements. Total placeholders: {len(replacements)}")

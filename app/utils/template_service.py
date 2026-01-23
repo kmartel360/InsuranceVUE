@@ -11,6 +11,7 @@ import json
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from werkzeug.datastructures import FileStorage
+from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
 from docx import Document as DocxDocument
 
@@ -114,9 +115,12 @@ class TemplateService:
         # Ensure storage directory exists
         os.makedirs(TemplateService.TEMPLATE_STORAGE_PATH, exist_ok=True)
         
-        # Generate unique filename
+        # Use original filename with short UUID suffix to prevent collisions
         file_ext = file.filename.rsplit('.', 1)[-1].lower()
-        stored_filename = f"{uuid.uuid4()}.{file_ext}"
+        original_filename = secure_filename(file.filename)
+        name_without_ext = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
+        unique_suffix = str(uuid.uuid4())[:8]
+        stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
         file_path = os.path.join(TemplateService.TEMPLATE_STORAGE_PATH, stored_filename)
         
         # Save file to disk
@@ -352,8 +356,11 @@ class TemplateService:
             
             os.makedirs(output_dir, exist_ok=True)
             
-            # Use UUID for stored filename to avoid collisions
-            stored_filename = f"{uuid.uuid4()}.docx"
+            # Add short UUID suffix to prevent collisions while keeping name recognizable
+            name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename
+            file_ext = output_filename.rsplit('.', 1)[-1] if '.' in output_filename else 'docx'
+            unique_suffix = str(uuid.uuid4())[:8]
+            stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
             output_path = os.path.join(output_dir, stored_filename)
             
             # Save generated document

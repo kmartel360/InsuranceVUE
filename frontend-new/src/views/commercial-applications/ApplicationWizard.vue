@@ -19,73 +19,65 @@
       <!-- Stepper -->
       <v-stepper
         v-model="currentStep"
-        :items="steps"
         alt-labels
-        hide-actions
       >
-        <template v-slot:item.1>
+        <v-stepper-header>
           <v-stepper-item
             :complete="currentStep > 1"
             :value="1"
             title="Business Information"
+            editable
           />
-        </template>
-
-        <template v-slot:item.2>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 2"
             :value="2"
             title="Operations & Revenue"
+            editable
           />
-        </template>
-
-        <template v-slot:item.3>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 3"
             :value="3"
             title="Insurance History"
+            editable
           />
-        </template>
-
-        <template v-slot:item.4>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 4"
             :value="4"
             title="Other Exposures"
+            editable
           />
-        </template>
-
-        <template v-slot:item.5>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 5"
             :value="5"
             title="Location & Premises"
+            editable
           />
-        </template>
-
-        <template v-slot:item.6>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 6"
             :value="6"
             title="Additional Parties"
+            editable
           />
-        </template>
-
-        <template v-slot:item.7>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 7"
             :value="7"
             title="Coverage Schedule"
+            editable
           />
-        </template>
-
-        <template v-slot:item.8>
+          <v-divider />
           <v-stepper-item
             :complete="currentStep > 8"
             :value="8"
             title="Review & Declarations"
+            editable
           />
-        </template>
+        </v-stepper-header>
       </v-stepper>
 
       <v-divider />
@@ -130,7 +122,7 @@
 
           <!-- Step 8: Review & Declarations -->
           <v-window-item :value="8" :key="8">
-            <Step8Review :formData="formData" :client="client" />
+            <Step8Review v-model="formData" />
           </v-window-item>
         </v-window>
       </v-card-text>
@@ -146,6 +138,15 @@
         >
           <v-icon start>mdi-chevron-left</v-icon>
           Previous
+        </v-btn>
+
+        <v-btn
+          variant="text"
+          color="secondary"
+          @click="returnToClient"
+        >
+          <v-icon start>mdi-arrow-left</v-icon>
+          Return to Client
         </v-btn>
 
         <v-spacer />
@@ -604,8 +605,8 @@ const generateDocument = async () => {
     // First save the current state
     await saveApplication(true)
     
-    // Then generate the document
-    const response = await api.post(`/commercial-applications/${applicationId.value}/generate`)
+    // Then generate the document - send empty JSON object to ensure proper Content-Type
+    const response = await api.post(`/commercial-applications/${applicationId.value}/generate`, {})
     
     if (response.data.success) {
       showSnackbar('Document generated successfully!', 'success')
@@ -636,6 +637,15 @@ const nextStep = () => {
 const previousStep = () => {
   if (currentStep.value > 1) {
     currentStep.value--
+  }
+}
+
+const returnToClient = () => {
+  const clientCode = route.params.clientCode
+  if (clientCode) {
+    router.push(`/clients/${clientCode}`)
+  } else {
+    router.push('/clients')
   }
 }
 
