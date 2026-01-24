@@ -36,10 +36,10 @@ export const routes = [
         path: 'contacts',
         component: () => import('@/views/pages/contacts.vue'),
       },
-      {
-        path: 'certificates',
-        component: () => import('@/views/pages/certificates.vue'),
-      },
+      // {
+      //   path: 'certificates',
+      //   component: () => import('@/views/pages/certificates.vue'),
+      // },  // ARCHIVED: Old certificate page - use Templates page instead
       {
         path: 'insurance-companies',
         component: () => import('@/views/pages/insurance-companies.vue'),
