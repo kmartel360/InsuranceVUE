@@ -6,15 +6,17 @@ Provides methods for extracting variables, saving templates, and generating docu
 """
 
 import os
+import sys
 import uuid
 import json
+import subprocess
+import platform
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
 from docx import Document as DocxDocument
-from docx2pdf import convert
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
@@ -26,6 +28,75 @@ class TemplateService:
     TEMPLATE_STORAGE_PATH = "instance/document_templates"
     ALLOWED_EXTENSIONS = {'docx'}
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+    
+    @staticmethod
+    def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
+        """
+        Convert DOCX to PDF using platform-appropriate method.
+        
+        Args:
+            docx_path: Path to source .docx file
+            pdf_path: Path to output .pdf file
+            
+        Returns:
+            True if conversion succeeded, False otherwise
+        """
+        try:
+            # Detect platform
+            is_windows = platform.system() == 'Windows'
+            
+            if is_windows:
+                # Windows: Use docx2pdf (requires Microsoft Word)
+                try:
+                    from docx2pdf import convert
+                    convert(docx_path, pdf_path)
+                    return True
+                except Exception as e:
+                    print(f"docx2pdf conversion failed: {e}")
+                    return False
+            else:
+                # Linux/Docker: Use LibreOffice
+                try:
+                    # Try soffice command (LibreOffice)
+                    # --headless: run without GUI
+                    # --convert-to pdf: output format
+                    # --outdir: output directory
+                    output_dir = os.path.dirname(pdf_path)
+                    result = subprocess.run(
+                        [
+                            'soffice',
+                            '--headless',
+                            '--convert-to', 'pdf',
+                            '--outdir', output_dir,
+                            docx_path
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=60
+                    )
+                    
+                    if result.returncode == 0:
+                        # LibreOffice outputs with same basename, need to rename
+                        base_name = os.path.basename(docx_path).replace('.docx', '.pdf')
+                        temp_pdf = os.path.join(output_dir, base_name)
+                        if os.path.exists(temp_pdf) and temp_pdf != pdf_path:
+                            os.rename(temp_pdf, pdf_path)
+                        return os.path.exists(pdf_path)
+                    else:
+                        print(f"LibreOffice conversion failed: {result.stderr}")
+                        return False
+                except FileNotFoundError:
+                    print("LibreOffice not found. Install with: apt-get install libreoffice-writer")
+                    return False
+                except subprocess.TimeoutExpired:
+                    print("PDF conversion timed out")
+                    return False
+                except Exception as e:
+                    print(f"LibreOffice conversion error: {e}")
+                    return False
+        except Exception as e:
+            print(f"PDF conversion error: {e}")
+            return False
     
     @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
@@ -389,16 +460,19 @@ class TemplateService:
             temp_docx_path = output_path.replace('.pdf', '.docx')
             doc.save(temp_docx_path)
             
-            # Convert to PDF
-            try:
-                convert(temp_docx_path, output_path)
+            # Convert to PDF using platform-appropriate method
+            conversion_success = TemplateService.convert_docx_to_pdf(temp_docx_path, output_path)
+            
+            if conversion_success:
                 # Delete temporary .docx file after successful conversion
                 if os.path.exists(temp_docx_path):
-                    os.remove(temp_docx_path)
-            except Exception as convert_error:
+                    try:
+                        os.remove(temp_docx_path)
+                    except:
+                        pass  # Ignore cleanup errors
+            else:
                 # If PDF conversion fails, fall back to keeping the .docx
-                print(f"Warning: PDF conversion failed: {convert_error}")
-                print("Falling back to .docx format")
+                print(f"Warning: PDF conversion failed. Using .docx format instead.")
                 output_path = temp_docx_path
                 stored_filename = stored_filename.replace('.pdf', '.docx')
                 output_filename = output_filename.replace('.pdf', '.docx')
