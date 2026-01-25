@@ -204,6 +204,15 @@ const isCommercialPolicy = (policy) => {
   return policy.line_of_business_id && [1, 2, 3].includes(lobId)
 }
 
+// Format date string to local date (handles timezone issues)
+const formatDate = (dateStr) => {
+  if (!dateStr) return ''
+  // Parse as local date to avoid timezone shifts
+  const [year, month, day] = dateStr.split('T')[0].split('-')
+  const date = new Date(year, month - 1, day)
+  return date.toLocaleDateString()
+}
+
 const navigateToCommercialCoverage = (policy) => {
   router.push(`/policies/${policy.id}/commercial-coverage`)
 }
@@ -918,12 +927,12 @@ onMounted(() => {
                     </template>
                     <template #item.start_date="{ item }">
                       <span v-if="item.start_date">
-                        {{ new Date(item.start_date).toLocaleDateString() }}
+                        {{ formatDate(item.start_date) }}
                       </span>
                     </template>
                     <template #item.expiry_date="{ item }">
                       <span v-if="item.expiry_date">
-                        {{ new Date(item.expiry_date).toLocaleDateString() }}
+                        {{ formatDate(item.expiry_date) }}
                       </span>
                     </template>
                     
@@ -1147,12 +1156,12 @@ onMounted(() => {
                     </template>
                     <template #item.start_date="{ item }">
                       <span v-if="item.start_date">
-                        {{ new Date(item.start_date).toLocaleDateString() }}
+                        {{ formatDate(item.start_date) }}
                       </span>
                     </template>
                     <template #item.expiry_date="{ item }">
                       <span v-if="item.expiry_date">
-                        {{ new Date(item.expiry_date).toLocaleDateString() }}
+                        {{ formatDate(item.expiry_date) }}
                       </span>
                     </template>
                     
