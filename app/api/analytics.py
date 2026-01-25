@@ -12,9 +12,11 @@ def get_book_of_business():
     """
     Get book of business grouped by insurance company.
     
+    Uses 12-month rolling window from today.
+    Always excludes cancelled policies (is_active=False).
+    
     Query Parameters:
-    - year: Filter by year (default: current year)
-    - active_only: Show only active policies (default: true)
+    - active_only: Show only non-expired policies (default: true)
     - include_unassigned: Include policies without insurance company (default: true)
     
     Returns summary by insurance company with:
@@ -23,9 +25,17 @@ def get_book_of_business():
     - Total commission
     - Breakdown by line of business
     """
-    year = request.args.get('year', type=int, default=datetime.now().year)
     active_only = request.args.get('active_only', 'true').lower() == 'true'
     include_unassigned = request.args.get('include_unassigned', 'true').lower() == 'true'
+    
+    # 12-month rolling window
+    today = datetime.now().date()
+    # Calculate 12 months ago (same day, previous year)
+    if today.month > 1:
+        twelve_months_ago = today.replace(year=today.year - 1)
+    else:
+        # Handle January - go back to previous year's January
+        twelve_months_ago = today.replace(year=today.year - 1, month=1)
     
     # First, get company-level totals
     company_query = db.session.query(
@@ -42,15 +52,26 @@ def get_book_of_business():
         models.InsuranceCompany.id == models.Policy.insurance_company_id
     )
     
-    # Apply filters to company query
-    if active_only:
-        company_query = company_query.filter(models.Policy.is_active == True)
+    # ALWAYS exclude cancelled policies (is_active=False)
+    company_query = company_query.filter(models.Policy.is_active == True)
     
-    # Filter by year
+    # Apply active_only filter (non-expired only)
+    if active_only:
+        company_query = company_query.filter(
+            db.or_(
+                models.Policy.expiry_date >= today,
+                models.Policy.expiry_date.is_(None)
+            )
+        )
+    
+    
+    # Filter: policy must have been active during last 12 months
+    # Started on or before today AND (expired after 12 months ago OR still active)
     company_query = company_query.filter(
+        models.Policy.start_date <= today
+    ).filter(
         db.or_(
-            extract('year', models.Policy.start_date) <= year,
-            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date >= twelve_months_ago,
             models.Policy.expiry_date.is_(None)
         )
     )
@@ -89,14 +110,24 @@ def get_book_of_business():
         models.Policy.insurance_company_id.isnot(None)
     )
     
-    # Apply same filters
-    if active_only:
-        lob_query = lob_query.filter(models.Policy.is_active == True)
+    # ALWAYS exclude cancelled policies
+    lob_query = lob_query.filter(models.Policy.is_active == True)
     
+    # Apply active_only filter (non-expired only)
+    if active_only:
+        lob_query = lob_query.filter(
+            db.or_(
+                models.Policy.expiry_date >= today,
+                models.Policy.expiry_date.is_(None)
+            )
+        )
+    
+    # Filter: policy must have been active during last 12 months
     lob_query = lob_query.filter(
+        models.Policy.start_date <= today
+    ).filter(
         db.or_(
-            extract('year', models.Policy.start_date) <= year,
-            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date >= twelve_months_ago,
             models.Policy.expiry_date.is_(None)
         )
     )
@@ -133,8 +164,27 @@ def get_book_of_business():
             models.Policy.insurance_company_id.is_(None)
         )
         
+        # ALWAYS exclude cancelled policies
+        unassigned_query = unassigned_query.filter(models.Policy.is_active == True)
+        
+        # Apply active_only filter (non-expired only)
         if active_only:
-            unassigned_query = unassigned_query.filter(models.Policy.is_active == True)
+            unassigned_query = unassigned_query.filter(
+                db.or_(
+                    models.Policy.expiry_date >= today,
+                    models.Policy.expiry_date.is_(None)
+                )
+            )
+        
+        # Filter: policy must have been active during last 12 months
+        unassigned_query = unassigned_query.filter(
+            models.Policy.start_date <= today
+        ).filter(
+            db.or_(
+                models.Policy.expiry_date >= twelve_months_ago,
+                models.Policy.expiry_date.is_(None)
+            )
+        )
         
         unassigned = unassigned_query.first()
         
@@ -167,14 +217,24 @@ def get_book_of_business():
         models.Policy.client_customer_code == models.Client.customer_code
     )
     
-    # Apply same filters
-    if active_only:
-        personal_commercial_query = personal_commercial_query.filter(models.Policy.is_active == True)
+    # ALWAYS exclude cancelled policies
+    personal_commercial_query = personal_commercial_query.filter(models.Policy.is_active == True)
     
+    # Apply active_only filter (non-expired only)
+    if active_only:
+        personal_commercial_query = personal_commercial_query.filter(
+            db.or_(
+                models.Policy.expiry_date >= today,
+                models.Policy.expiry_date.is_(None)
+            )
+        )
+    
+    # Filter: policy must have been active during last 12 months
     personal_commercial_query = personal_commercial_query.filter(
+        models.Policy.start_date <= today
+    ).filter(
         db.or_(
-            extract('year', models.Policy.start_date) <= year,
-            extract('year', models.Policy.expiry_date) >= year,
+            models.Policy.expiry_date >= twelve_months_ago,
             models.Policy.expiry_date.is_(None)
         )
     )
@@ -212,7 +272,10 @@ def get_book_of_business():
             }
     
     return jsonify({
-        'year': year,
+        'date_range': {
+            'from': twelve_months_ago.isoformat(),
+            'to': today.isoformat()
+        },
         'summary': {
             'total_policies': total_policies,
             'total_premium': total_premium,

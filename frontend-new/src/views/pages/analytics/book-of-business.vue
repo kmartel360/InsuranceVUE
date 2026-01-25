@@ -3,11 +3,14 @@ import { ref, onMounted, computed } from 'vue'
 import axios from 'axios'
 
 const loading = ref(false)
-const year = ref(new Date().getFullYear())
 const activeOnly = ref(true)
 const includeUnassigned = ref(true)
 
 const data = ref({
+  date_range: {
+    from: '',
+    to: ''
+  },
   summary: {
     total_policies: 0,
     total_premium: 0,
@@ -27,17 +30,11 @@ const data = ref({
   companies: [],
 })
 
-const years = computed(() => {
-  const currentYear = new Date().getFullYear()
-  return Array.from({ length: 10 }, (_, i) => currentYear - i)
-})
-
 const loadData = async () => {
   loading.value = true
   try {
     const response = await axios.get('/api/analytics/book-of-business', {
       params: {
-        year: year.value,
         active_only: activeOnly.value,
         include_unassigned: includeUnassigned.value,
       },
@@ -76,7 +73,7 @@ onMounted(() => {
           Book of Business
         </h1>
         <p class="text-body-1 text-medium-emphasis">
-          Policy distribution and premium breakdown by insurance company
+          12-month rolling window • Policy distribution and premium breakdown by insurance company
         </p>
       </div>
 
@@ -93,24 +90,17 @@ onMounted(() => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VSelect
-              v-model="year"
-              :items="years"
-              label="Year"
-              density="compact"
-              @update:model-value="loadData"
-            />
-          </VCol>
-          <VCol cols="12" md="4">
+          <VCol cols="12" md="6">
             <VSwitch
               v-model="activeOnly"
-              label="Active Policies Only"
+              label="Non-Expired Only"
               color="primary"
+              hint="Cancelled policies always excluded"
+              persistent-hint
               @update:model-value="loadData"
             />
           </VCol>
-          <VCol cols="12" md="4">
+          <VCol cols="12" md="6">
             <VSwitch
               v-model="includeUnassigned"
               label="Include Unassigned"
@@ -293,7 +283,7 @@ onMounted(() => {
         <div v-if="!loading && data.companies.length === 0" class="text-center py-8">
           <VIcon icon="ri-inbox-line" size="64" color="grey" class="mb-4" />
           <p class="text-body-1 text-medium-emphasis">
-            No data available for {{ year }}
+            No policies found in the last 12 months
           </p>
         </div>
 
