@@ -221,7 +221,7 @@ onMounted(() => {
           <VCol cols="12">
             <VDivider class="my-4" />
             <div class="text-caption text-medium-emphasis">
-              Created: {{ company.created_at ? new Date(company.created_at).toLocaleDateString() : '—' }}
+              Created: {{ company.created_at ? formatDate(company.created_at) : '—' }}
             </div>
           </VCol>
         </VRow>

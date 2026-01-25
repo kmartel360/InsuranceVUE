@@ -7,6 +7,7 @@ import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
 import EditEventDialog from '@/components/EditEventDialog.vue'
 import DocumentsTab from '@/components/DocumentsTab.vue'
+import { formatDate } from '@/utils/dateFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -202,15 +203,6 @@ const isCommercialPolicy = (policy) => {
   // Convert to number since API may return as string
   const lobId = Number(policy.line_of_business_id)
   return policy.line_of_business_id && [1, 2, 3].includes(lobId)
-}
-
-// Format date string to local date (handles timezone issues)
-const formatDate = (dateStr) => {
-  if (!dateStr) return ''
-  // Parse as local date to avoid timezone shifts
-  const [year, month, day] = dateStr.split('T')[0].split('-')
-  const date = new Date(year, month - 1, day)
-  return date.toLocaleDateString()
 }
 
 const navigateToCommercialCoverage = (policy) => {
@@ -1036,7 +1028,7 @@ onMounted(() => {
                               </template>
                               <template #item.start_date="{ item: event }">
                                 <span v-if="event.start_date">
-                                  {{ new Date(event.start_date).toLocaleDateString() }}
+                                  {{ formatDate(event.start_date) }}
                                 </span>
                                 <span v-else class="text-disabled">—</span>
                               </template>
@@ -1264,7 +1256,7 @@ onMounted(() => {
                               </template>
                               <template #item.start_date="{ item: event }">
                                 <span v-if="event.start_date">
-                                  {{ new Date(event.start_date).toLocaleDateString() }}
+                                  {{ formatDate(event.start_date) }}
                                 </span>
                                 <span v-else class="text-disabled">—</span>
                               </template>
@@ -1377,7 +1369,7 @@ onMounted(() => {
                   </template>
                   <template #item.follow_up_date="{ item }">
                     <span v-if="item.follow_up_date">
-                      {{ new Date(item.follow_up_date).toLocaleDateString() }}
+                      {{ formatDate(item.follow_up_date) }}
                     </span>
                     <span v-else class="text-disabled">—</span>
                   </template>
@@ -1449,10 +1441,10 @@ onMounted(() => {
                     </VChip>
                   </template>
                   <template #item.created_at="{ item }">
-                    {{ new Date(item.created_at).toLocaleDateString() }}
+                    {{ formatDate(item.created_at) }}
                   </template>
                   <template #item.updated_at="{ item }">
-                    {{ new Date(item.updated_at).toLocaleDateString() }}
+                    {{ formatDate(item.updated_at) }}
                   </template>
                   <template #item.actions="{ item }">
                     <VBtn

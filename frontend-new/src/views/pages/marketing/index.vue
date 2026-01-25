@@ -561,7 +561,7 @@ onMounted(async () => {
                 density="comfortable"
               >
                 <template #item.created_at="{ item }">
-                  {{ item.created_at ? new Date(item.created_at).toLocaleDateString() : '—' }}
+                  {{ item.created_at ? formatDate(item.created_at) : '—' }}
                 </template>
                 
                 <template #item.status="{ item }">

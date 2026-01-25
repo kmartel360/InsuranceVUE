@@ -472,7 +472,7 @@ const formatCurrency = value => {
                   {{ todo.client_customer_code }}
                   <span v-if="todo.follow_up_date">
                     • <VIcon icon="ri-calendar-line" size="14" class="me-1" />
-                    {{ new Date(todo.follow_up_date).toLocaleDateString() }}
+                    {{ formatDate(todo.follow_up_date) }}
                   </span>
                 </VListItemSubtitle>
                 <template #append>

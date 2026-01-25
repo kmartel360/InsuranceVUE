@@ -317,7 +317,7 @@ const showSnackbar = (message, color = 'success') => {
 
 const formatDate = (dateString) => {
   if (!dateString) return 'N/A'
-  return new Date(dateString).toLocaleDateString()
+  return formatDateUtil(dateString)
 }
 
 const getRoleNames = (userRoles) => {

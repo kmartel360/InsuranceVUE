@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { clientApi, policyApi, todoApi } from '@/services/api'
+import { formatDate } from '@/utils/dateFormat'
 
 const loading = ref(true)
 
@@ -304,7 +305,7 @@ const priorityColor = priority => {
                 <VListItemSubtitle>
                   Client: {{ todo.customer_code }}
                   <span v-if="todo.follow_up_date">
-                    • Due: {{ new Date(todo.follow_up_date).toLocaleDateString() }}
+                    • Due: {{ formatDate(todo.follow_up_date) }}
                   </span>
                 </VListItemSubtitle>
                 <template #append>

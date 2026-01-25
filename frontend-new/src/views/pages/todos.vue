@@ -331,7 +331,7 @@ onMounted(() => {
 
         <template #item.follow_up_date="{ item }">
           <span v-if="item.follow_up_date">
-            {{ new Date(item.follow_up_date).toLocaleDateString() }}
+            {{ formatDate(item.follow_up_date) }}
           </span>
           <span v-else class="text-disabled">
             —

@@ -243,6 +243,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 
 const router = useRouter()
 
@@ -290,7 +291,7 @@ const isFormValid = computed(() => {
 // Methods
 const formatDate = (dateStr) => {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString()
+  return formatDateUtil(dateStr)
 }
 
 const formatCurrency = (amount) => {
