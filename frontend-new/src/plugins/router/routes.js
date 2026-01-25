@@ -74,7 +74,13 @@ export const routes = [
       },
       {
         path: 'analytics/earnings',
+        name: 'earnings',
         component: () => import('@/views/pages/analytics/earnings.vue'),
+      },
+      {
+        path: 'analytics/earnings/:month',
+        name: 'earnings-month-detail',
+        component: () => import('@/views/pages/analytics/earnings-month-detail.vue'),
       },
       {
         path: 'tax-estimator',

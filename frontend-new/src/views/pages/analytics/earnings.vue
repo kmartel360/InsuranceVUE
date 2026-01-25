@@ -1,9 +1,11 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useTheme } from 'vuetify'
 
 const theme = useTheme()
+const router = useRouter()
 
 const loading = ref(false)
 const fiscalYear = ref(new Date().getMonth() === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear())
@@ -161,6 +163,14 @@ const formatPercent = (part, total) => {
   return ((part / total) * 100).toFixed(1) + '%'
 }
 
+const viewMonthDetails = (month) => {
+  router.push({
+    name: 'earnings-month-detail',
+    params: { month: month.month },
+    query: { fiscal_year: fiscalYear.value }
+  })
+}
+
 onMounted(() => {
   loadData()
 })
@@ -290,7 +300,12 @@ onMounted(() => {
     <VRow class="mb-6">
       <VCol cols="12" lg="7">
         <VCard>
-          <VCardTitle>Monthly Earnings</VCardTitle>
+          <VCardTitle class="d-flex justify-space-between align-center">
+            <span>Monthly Earnings</span>
+            <VChip color="primary" variant="tonal">
+              Total: {{ formatCurrency(data.summary.total) }}
+            </VChip>
+          </VCardTitle>
           <VCardText>
             <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" />
             <div v-else style="height: 400px;">
@@ -351,11 +366,19 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="month in data.monthly" :key="month.month">
-              <td>
-                <span class="font-weight-medium">
-                  {{ new Date(month.month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }}
-                </span>
+            <tr 
+              v-for="month in data.monthly" 
+              :key="month.month"
+              class="month-row"
+              @click="viewMonthDetails(month)"
+            >
+              <td style="cursor: pointer;">
+                <div class="d-flex align-center">
+                  <VIcon icon="ri-calendar-line" size="small" class="me-2" color="primary" />
+                  <span class="font-weight-medium text-primary">
+                    {{ new Date(month.month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }}
+                  </span>
+                </div>
               </td>
               <td class="text-end">
                 <VChip size="small" color="success" variant="tonal">
@@ -436,3 +459,14 @@ onMounted(() => {
     </VCard>
   </div>
 </template>
+
+<style scoped>
+.month-row {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.month-row:hover {
+  background-color: rgba(var(--v-theme-primary), 0.05);
+}
+</style>

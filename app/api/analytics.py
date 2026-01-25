@@ -498,3 +498,113 @@ def get_earnings():
         'by_line_of_business': lob_list,
         'by_company': company_list
     })
+
+
+@api_bp.route('/analytics/earnings/month-details', methods=['GET'])
+def get_month_earnings_details():
+    """
+    Get detailed transaction breakdown for a specific month.
+    
+    Query Parameters:
+    - month: Month in YYYY-MM format
+    - fiscal_year: Fiscal year (for context)
+    
+    Returns:
+    - List of all transactions/events for that payment month
+    """
+    month = request.args.get('month')  # Payment month in YYYY-MM format
+    
+    if not month:
+        return jsonify({'error': 'Month parameter is required'}), 400
+    
+    # Calculate statement month (payment month - 1)
+    try:
+        year, payment_month_num = map(int, month.split('-'))
+    except:
+        return jsonify({'error': 'Invalid month format. Use YYYY-MM'}), 400
+    
+    # Statement month is payment month - 1
+    if payment_month_num == 1:
+        statement_year = year - 1
+        statement_month = 12
+    else:
+        statement_year = year
+        statement_month = payment_month_num - 1
+    
+    statement_month_str = f"{statement_year}-{statement_month:02d}"
+    
+    # Query PolicyEvents for this statement month
+    PolicyLOB = db.aliased(models.Policy_Type)
+    
+    query = db.session.query(
+        models.PolicyEvent.id,
+        models.PolicyEvent.policy_number,
+        models.PolicyEvent.client_customer_code,
+        models.PolicyEvent.transaction_type,
+        models.PolicyEvent.statement_month,
+        models.PolicyEvent.premium,
+        models.PolicyEvent.commission_rate,
+        models.PolicyEvent.actual_commission,
+        models.Policy.is_renewal,
+        models.Policy_Type.name.label('event_lob_name'),
+        PolicyLOB.name.label('policy_lob_name'),
+        models.InsuranceCompany.name.label('company_name'),
+        models.Client.name.label('client_name')
+    ).join(
+        models.Policy,
+        models.PolicyEvent.policy_id == models.Policy.id
+    ).outerjoin(
+        models.Client,
+        models.Policy.client_customer_code == models.Client.customer_code
+    ).outerjoin(
+        models.Policy_Type,
+        models.PolicyEvent.line_of_business_id == models.Policy_Type.id
+    ).outerjoin(
+        PolicyLOB,
+        models.Policy.line_of_business_id == PolicyLOB.id
+    ).outerjoin(
+        models.InsuranceCompany,
+        models.Policy.insurance_company_id == models.InsuranceCompany.id
+    ).filter(
+        models.PolicyEvent.deleted_at.is_(None),
+        models.PolicyEvent.statement_month.like(f"{statement_month_str}%")
+    ).order_by(
+        models.PolicyEvent.policy_number
+    )
+    
+    events = query.all()
+    
+    # Build transaction list
+    transactions = []
+    for event in events:
+        # Calculate commission
+        premium = event.premium or Decimal('0')
+        commission_rate = event.commission_rate or Decimal('0')
+        commission = event.actual_commission or (premium * commission_rate)
+        
+        # Determine if renewal
+        is_renewal = event.is_renewal
+        if event.transaction_type and event.transaction_type.upper() in ['RWL', 'RENEWAL']:
+            is_renewal = True
+        elif event.transaction_type and event.transaction_type.upper() in ['NBS', 'NEW BUSINESS']:
+            is_renewal = False
+        
+        transactions.append({
+            'id': event.id,
+            'policy_number': event.policy_number,
+            'client_customer_code': event.client_customer_code,
+            'client_name': event.client_name,
+            'company_name': event.company_name,
+            'lob_name': event.event_lob_name or event.policy_lob_name,
+            'transaction_type': event.transaction_type,
+            'is_renewal': is_renewal,
+            'premium': float(premium),
+            'commission_rate': float(commission_rate) if commission_rate else None,
+            'commission': float(commission),
+        })
+    
+    return jsonify({
+        'month': month,
+        'statement_month': statement_month_str,
+        'transactions': transactions
+    })
