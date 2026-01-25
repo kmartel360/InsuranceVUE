@@ -9,7 +9,6 @@ const itemsPerPage = ref(10)
 const currentPage = ref(1)
 
 const headers = [
-  { title: 'ID', key: 'id', sortable: true },
   { title: 'Name', key: 'name', sortable: true },
   { title: 'City', key: 'city', sortable: true },
   { title: 'Province', key: 'province', sortable: true },
@@ -45,11 +44,19 @@ const loadContacts = async () => {
     const response = await axios.get('/api/contacts')
     // Handle both array and paginated response formats
     if (Array.isArray(response.data)) {
-      contacts.value = response.data
-      totalItems.value = response.data.length
+      contacts.value = response.data.sort((a, b) => {
+        const nameA = (a.name || '').toLowerCase()
+        const nameB = (b.name || '').toLowerCase()
+        return nameA.localeCompare(nameB)
+      })
+      totalItems.value = contacts.value.length
     } else if (response.data.data) {
-      contacts.value = response.data.data
-      totalItems.value = response.data.total || response.data.data.length
+      contacts.value = response.data.data.sort((a, b) => {
+        const nameA = (a.name || '').toLowerCase()
+        const nameB = (b.name || '').toLowerCase()
+        return nameA.localeCompare(nameB)
+      })
+      totalItems.value = response.data.total || contacts.value.length
     }
   } catch (error) {
     console.error('Error loading contacts:', error)
@@ -131,6 +138,7 @@ onMounted(() => {
         :items="contacts"
         :loading="loading"
         :items-per-page="itemsPerPage"
+        :sort-by="[{ key: 'name', order: 'asc' }]"
         @update:items-per-page="itemsPerPage = $event"
       >
         <template #item.actions="{ item }">

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { clientApi, insuranceCompanyApi } from '@/services/api'
+import axios from 'axios'
 
 const props = defineProps({
   modelValue: {
@@ -60,18 +61,18 @@ const loadLookupData = async () => {
   try {
     const [companiesRes, lobRes] = await Promise.all([
       insuranceCompanyApi.getAll(),
-      fetch('/api/policy-types').then(r => r.json())
+      axios.get('/api/policy-types')
     ])
     
     insuranceCompanies.value = companiesRes.data?.data || companiesRes.data || []
     
     // Handle both array and paginated response, and guard against error objects
-    if (Array.isArray(lobRes)) {
-      linesOfBusiness.value = lobRes
-    } else if (lobRes?.data && Array.isArray(lobRes.data)) {
+    if (Array.isArray(lobRes.data)) {
       linesOfBusiness.value = lobRes.data
-    } else if (lobRes?.error) {
-      console.error('Error loading policy types:', lobRes.error)
+    } else if (lobRes.data?.data && Array.isArray(lobRes.data.data)) {
+      linesOfBusiness.value = lobRes.data.data
+    } else if (lobRes.data?.error) {
+      console.error('Error loading policy types:', lobRes.data.error)
       linesOfBusiness.value = []
     } else {
       linesOfBusiness.value = []

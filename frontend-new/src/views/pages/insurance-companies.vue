@@ -10,7 +10,6 @@ const totalItems = ref(0)
 const itemsPerPage = ref(10)
 
 const headers = [
-  { title: 'ID', key: 'id', sortable: true },
   { title: 'Name', key: 'name', sortable: true },
   { title: 'City', key: 'city', sortable: true },
   { title: 'Province', key: 'province', sortable: true },
@@ -50,8 +49,13 @@ const loadCompanies = async () => {
   loading.value = true
   try {
     const response = await axios.get('/api/insurance-companies')
-    companies.value = response.data
-    totalItems.value = response.data.length
+    // Sort alphabetically by name
+    companies.value = response.data.sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase()
+      const nameB = (b.name || '').toLowerCase()
+      return nameA.localeCompare(nameB)
+    })
+    totalItems.value = companies.value.length
   } catch (error) {
     console.error('Error loading insurance companies:', error)
   } finally {
@@ -148,6 +152,7 @@ onMounted(() => {
         :items="companies"
         :loading="loading"
         :items-per-page="itemsPerPage"
+        :sort-by="[{ key: 'name', order: 'asc' }]"
         @update:items-per-page="itemsPerPage = $event"
       >
         <template #item.name="{ item }">
