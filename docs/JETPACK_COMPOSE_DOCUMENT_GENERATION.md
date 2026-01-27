@@ -32,21 +32,73 @@ GenerateDocumentDialog(
 1. Dialog Opens (Triggered from ClientDetailScreen)
    Pre-selected client: "CLI001"
    
-   API Call #1: GET /api/templates/categories
+   API Call #1: GET /api/document-categories?category_type=client_document
    Response:
-   [
-     {"id": 1, "name": "Certificates", "description": "Certificate documents"},
-     {"id": 2, "name": "Letters", "description": "Client correspondence"},
-     {"id": 3, "name": "Forms", "description": "Standard forms"}
-   ]
+   {
+     "data": [
+       {
+         "id": 1,
+         "name": "Certificates",
+         "description": "Certificate documents",
+         "category_type": "client_document",
+         "requires_policy": true,
+         "sort_order": 1,
+         "is_active": true,
+         "document_count": 45,
+         "created_at": "2025-10-01",
+         "updated_at": "2026-01-15"
+       },
+       {
+         "id": 2,
+         "name": "Letters",
+         "description": "Client correspondence",
+         "category_type": "client_document",
+         "requires_policy": false,
+         "sort_order": 2,
+         "is_active": true,
+         "document_count": 23,
+         "created_at": "2025-10-01",
+         "updated_at": "2026-01-10"
+       },
+       {
+         "id": 3,
+         "name": "Forms",
+         "description": "Standard forms",
+         "category_type": "client_document",
+         "requires_policy": false,
+         "sort_order": 3,
+         "is_active": true,
+         "document_count": 12,
+         "created_at": "2025-10-01",
+         "updated_at": "2025-12-20"
+       }
+     ]
+   }
    
    API Call #2: GET /api/clients/CLI001
    Response:
    {
      "customer_code": "CLI001",
-     "display_name": "John Smith",
+     "customer_type": "personal",
+     "name": "John Smith",
+     "first_name": "John",
+     "last_name": "Smith",
+     "first_name_2": null,
+     "last_name_2": null,
      "company_name": "Smith Enterprises",
-     "email": "john@smithent.com"
+     "contact": null,
+     "phone": "416-555-1234",
+     "email": "john@smithent.com",
+     "address": "123 Main Street, Toronto, ON M5V 1A1",
+     "address1": "123 Main Street",
+     "address2": null,
+     "city": "Toronto",
+     "province": "ON",
+     "postal_code": "M5V 1A1",
+     "active": true,
+     "created_at": "2024-05-10",
+     "updated_at": "2026-01-15",
+     "version": 3
    }
    
    State Updated:
@@ -57,35 +109,53 @@ GenerateDocumentDialog(
 2. Template Selection - STEP 1
    User selects "Letters" category (id: 2)
    
-   API Call #3: GET /api/templates?category_id=2
+   API Call #3: GET /api/document-templates?category=Letters&is_active=true
    Response:
    {
      "data": [
        {
          "id": 5,
          "name": "Client Letter",
-         "category_id": 2,
+         "description": "Standard client letter template",
+         "category": "Letters",
+         "template_filename": "client_letter_template.docx",
+         "file_size": 15000,
+         "uploaded_at": "2025-11-15T10:30:00Z",
+         "uploaded_by": "admin@example.com",
+         "is_active": true,
          "requires_policy": false,
          "show_certificate_holder": false,
          "show_named_insured": false,
          "show_coverages": false,
-         "file_size": 15000,
+         "version": 1,
          "field_count": 8,
          "extracted_variables": ["client_name", "client_address", "today_date"],
-         "generation_count": 45
+         "generation_count": 45,
+         "last_generated_at": "2026-01-26T15:30:00Z",
+         "created_at": "2025-11-15T10:30:00Z",
+         "updated_at": "2026-01-20T14:22:00Z"
        },
        {
          "id": 6,
          "name": "Renewal Notice",
-         "category_id": 2,
+         "description": "Policy renewal notification letter",
+         "category": "Letters",
+         "template_filename": "renewal_notice_template.docx",
+         "file_size": 18000,
+         "uploaded_at": "2025-11-20T09:15:00Z",
+         "uploaded_by": "admin@example.com",
+         "is_active": true,
          "requires_policy": true,
          "show_certificate_holder": false,
          "show_named_insured": false,
          "show_coverages": false,
-         "file_size": 18000,
+         "version": 1,
          "field_count": 12,
-         "extracted_variables": ["client_name", "policy_number"],
-         "generation_count": 23
+         "extracted_variables": ["client_name", "policy_number", "expiry_date"],
+         "generation_count": 23,
+         "last_generated_at": "2026-01-25T11:20:00Z",
+         "created_at": "2025-11-20T09:15:00Z",
+         "updated_at": "2026-01-18T16:10:00Z"
        }
      ],
      "total": 2,
@@ -100,21 +170,24 @@ GenerateDocumentDialog(
    
    User selects "Client Letter" template (id: 5)
    
-   API Call #4: GET /api/templates/5
+   API Call #4: GET /api/document-templates/5
    Response:
    {
      "id": 5,
      "name": "Client Letter",
-     "category_id": 2,
-     "category_name": "Letters",
      "description": "Standard client letter template",
-     "filename": "client_letter_template.docx",
+     "category": "Letters",
+     "template_filename": "client_letter_template.docx",
+     "template_path": "/path/to/templates/client_letter_template.docx",
      "file_size": 15000,
-     "requires_policy": false,
-     "show_certificate_holder": false,
-     "show_named_insured": false,
-     "show_coverages": false,
-     "custom_fields": [
+     "uploaded_at": "2025-11-15T10:30:00Z",
+     "uploaded_by": "admin@example.com",
+     "field_mappings": {
+       "database_fields": [],
+       "extracted_variables": ["client_name", "client_address", "today_date", "Subject", "Letter Date", "Include Footer"]
+     },
+     "custom_fields": {
+       "fields": [
        {
          "name": "Subject",
          "field_type": "text",
@@ -186,34 +259,33 @@ GenerateDocumentDialog(
    User clicks "Generate Document"
 
 5. Generation & Download
-   API Call #5: POST /api/documents/generate
+   API Call #5: POST /api/document-templates/5/generate
    Request Body:
    {
-     "template_id": 5,
-     "customer_code": "CLI001",
+     "client_code": "CLI001",
      "policy_id": null,
-     "certificate_holder_id": null,
-     "named_insured_id": null,
      "custom_values": {
        "Subject": "RE: Policy Renewal Information",
        "Letter Date": "2026-01-27",
        "Include Footer": true
-     }
+     },
+     "certificate_holder": null,
+     "named_insured": null
    }
    
    Response:
    {
-     "document_id": 842,
-     "filename": "Client_Letter_CLI001_20260127_143022.docx",
-     "customer_code": "CLI001",
-     "policy_id": null,
-     "category_id": 2,
-     "category_name": "Letters",
-     "template_id": 5,
-     "template_name": "Client Letter",
-     "file_size": 24576,
-     "notes": null,
-     "created_at": "2026-01-27T14:30:22Z"
+     "message": "Document generated successfully",
+     "document": {
+       "id": 842,
+       "filename": "Client_Letter_CLI001_20260127_143022.docx",
+       "file_path": "/path/to/generated/Client_Letter_CLI001_20260127_143022.docx",
+       "file_size": 24576,
+       "download_url": "/api/documents/842/download",
+       "client_customer_code": "CLI001",
+       "policy_id": null,
+       "uploaded_at": "2026-01-27T14:30:22Z"
+     }
    }
    
    State Updated:
@@ -340,29 +412,47 @@ GenerateDocumentDialog(
    [
      {
        "id": 123,
-       "customer_code": "CLI001",
+       "version": 1,
+       "client_customer_code": "CLI001",
        "policy_number": "CGL-2026-001234",
-       "policy_type_id": 1,
-       "policy_type_name": "Commercial General Liability",
-       "insurance_company_id": 5,
-       "insurance_company_name": "ABC Insurance Company",
-       "effective_date": "2026-01-01",
+       "line_of_business_id": 1,
+       "line_of_business": "Commercial General Liability",
+       "start_date": "2026-01-01",
        "expiry_date": "2027-01-01",
-       "premium": 5500.00,
-       "status": "active"
+       "is_renewal": false,
+       "premium": "5500.00",
+       "latest_premium": "5500.00",
+       "is_active": true,
+       "commission_rate": "0.1500",
+       "statement_month": null,
+       "insurance_company_id": 5,
+       "insurance_company": "ABC Insurance Company",
+       "actual_commission": null,
+       "has_commercial_coverage": true,
+       "created_at": "2025-12-15",
+       "updated_at": "2026-01-05"
      },
      {
        "id": 124,
-       "customer_code": "CLI001",
+       "version": 1,
+       "client_customer_code": "CLI001",
        "policy_number": "PROP-2026-005678",
-       "policy_type_id": 3,
-       "policy_type_name": "Commercial Property",
-       "insurance_company_id": 8,
-       "insurance_company_name": "XYZ Insurance Group",
-       "effective_date": "2026-01-01",
+       "line_of_business_id": 3,
+       "line_of_business": "Commercial Property",
+       "start_date": "2026-01-01",
        "expiry_date": "2027-01-01",
-       "premium": 3200.00,
-       "status": "active"
+       "is_renewal": false,
+       "premium": "3200.00",
+       "latest_premium": "3200.00",
+       "is_active": true,
+       "commission_rate": "0.1200",
+       "statement_month": null,
+       "insurance_company_id": 8,
+       "insurance_company": "XYZ Insurance Group",
+       "actual_commission": null,
+       "has_commercial_coverage": false,
+       "created_at": "2025-12-15",
+       "updated_at": "2026-01-05"
      }
    ]
    
@@ -372,49 +462,48 @@ GenerateDocumentDialog(
    
    Since show_certificate_holder = true, system also loads contacts:
    
-   API Call #6: GET /api/contacts?customer_code=CLI001
+   API Call #6: GET /api/contacts
    Response:
-   [
-     {
-       "id": 42,
-       "customer_code": "CLI001",
-       "full_name": "ABC Construction Ltd",
-       "name": "ABC Construction Ltd",
-       "address1": "123 Main Street",
-       "address2": "Suite 200",
-       "city": "Toronto",
-       "province": "ON",
-       "postal_code": "M5V 1A1",
-       "email": "contact@abcconstruction.com",
-       "phone": "416-555-0100"
-     },
-     {
-       "id": 43,
-       "customer_code": "CLI001",
-       "full_name": "XYZ Contractors Inc",
-       "name": "XYZ Contractors Inc",
-       "address1": "456 Oak Avenue",
-       "address2": null,
-       "city": "Toronto",
-       "province": "ON",
-       "postal_code": "M4B 2C3",
-       "email": "info@xyzcontractors.com",
-       "phone": "416-555-0200"
-     },
-     {
-       "id": 44,
-       "customer_code": "CLI001",
-       "full_name": "Building Management Corp",
-       "name": "Building Management Corp",
-       "address1": "789 King St West",
-       "address2": "Floor 10",
-       "city": "Toronto",
-       "province": "ON",
-       "postal_code": "M5H 1A1",
-       "email": "admin@buildingmgmt.com",
-       "phone": "416-555-0300"
+   {
+     "data": [
+       {
+         "id": 42,
+         "name": "ABC Construction Ltd",
+         "address1": "123 Main Street",
+         "address2": "Suite 200",
+         "city": "Toronto",
+         "province": "ON",
+         "postal_code": "M5V 1A1",
+         "created_at": "2025-08-15"
+       },
+       {
+         "id": 43,
+         "name": "XYZ Contractors Inc",
+         "address1": "456 Oak Avenue",
+         "address2": null,
+         "city": "Toronto",
+         "province": "ON",
+         "postal_code": "M4B 2C3",
+         "created_at": "2025-09-20"
+       },
+       {
+         "id": 44,
+         "name": "Building Management Corp",
+         "address1": "789 King St West",
+         "address2": "Floor 10",
+         "city": "Toronto",
+         "province": "ON",
+         "postal_code": "M5H 1A1",
+         "created_at": "2025-10-05"
+       }
+     ],
+     "pagination": {
+       "page": 1,
+       "per_page": 50,
+       "total": 3,
+       "pages": 1
      }
-   ]
+   }
    
    State Updated:
    - contacts = [ABC Construction, XYZ Contractors, Building Management]
@@ -436,7 +525,11 @@ GenerateDocumentDialog(
    API Call #7: GET /api/policies/123/commercial-coverage
    Response:
    {
+     "id": 42,
      "policy_id": 123,
+     "description_of_operations": "General contracting services",
+     "insurance_company_id": 5,
+     "insurance_company_name": "ABC Insurance Company",
      "liability_data": {
        "general_aggregate": 2000000.00,
        "each_occurrence": 1000000.00,
@@ -446,7 +539,10 @@ GenerateDocumentDialog(
        "products_and_completed_operations_aggregate": 2000000.00
      },
      "property_data": null,
-     "auto_data": null
+     "additional_coverages": null,
+     "custom_coverages": null,
+     "created_at": "2025-12-15",
+     "updated_at": "2026-01-05"
    }
    
    State Updated:
@@ -858,7 +954,20 @@ Commercial coverage is **display-only** - shown to user but not editable. Data f
 
 **Android Implementation:**
 ```kotlin
-// Data class
+// ContactDTO
+@JsonClass(generateAdapter = true)
+data class ContactDTO(
+    @Json(name = "id") val id: Int,
+    @Json(name = "name") val name: String,
+    @Json(name = "address1") val address1: String?,
+    @Json(name = "address2") val address2: String?,
+    @Json(name = "city") val city: String?,
+    @Json(name = "province") val province: String?,
+    @Json(name = "postal_code") val postalCode: String?,
+    @Json(name = "created_at") val createdAt: String?
+)
+
+// CommercialCoverageDTO
 @JsonClass(generateAdapter = true)
 data class CommercialCoverageDTO(
     @Json(name = "liability_data") val liabilityData: LiabilityDataDTO?,
@@ -887,11 +996,13 @@ Both are **optional** contact selections, only shown if template requires them:
 - `show_named_insured: Boolean?` - Show named insured dropdown
 
 **Flow:**
-1. User selects client → `loadContacts(customerCode)` called if needed
-2. API request: `GET /api/contacts?customer_code={customerCode}`
+1. Template requires contacts → `loadContacts()` called if needed
+2. API request: `GET /api/contacts` (loads all contacts from database)
 3. Response stored: `contacts: List<ContactDTO>`
-4. Dropdowns populate with contact names
+4. Dropdowns populate with all available contact names
 5. When selected, full contact details displayed below dropdown
+
+**Important:** Contacts are NOT filtered by client. All contacts in the database are available for selection on any certificate, allowing flexibility in designating certificate holders and named insureds.
 
 **Special Case - "Same as Holder":**
 ```kotlin
@@ -912,15 +1023,17 @@ if (sameAsHolder) {
 ```json
 {
   "id": 42,
-  "full_name": "ABC Construction Ltd",
   "name": "ABC Construction Ltd",
   "address1": "123 Main Street",
   "address2": "Suite 200",
   "city": "Toronto",
   "province": "ON",
-  "postal_code": "M5V 1A1"
+  "postal_code": "M5V 1A1",
+  "created_at": "2025-08-15"
 }
 ```
+
+**Note:** Contacts are NOT tied to clients. They are loaded from the global contacts database, allowing any contact to be used as a certificate holder or named insured for any client's documents.
 
 **Android Implementation:**
 ```kotlin
@@ -1325,7 +1438,7 @@ class DocumentGenerationViewModel(
         
         // Load contacts if needed
         if (needsContacts()) {
-            loadContacts(client.customerCode)
+            loadContacts()
         }
     }
     
@@ -1378,11 +1491,11 @@ class DocumentGenerationViewModel(
     
     // === Certificate Details ===
     
-    private fun loadContacts(customerCode: String) {
+    private fun loadContacts() {
         viewModelScope.launch {
             _state.update { it.copy(loadingContacts = true, error = null) }
             try {
-                val response = contactApi.listContacts(customerCode)
+                val response = contactApi.listContacts()
                 if (response.isSuccessful && response.body() != null) {
                     _state.update { 
                         it.copy(

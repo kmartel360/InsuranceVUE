@@ -22,6 +22,7 @@ def get_policies():
     Get all policies with optional pagination, filtering, sorting, and includes.
     
     Query Parameters:
+    - customer_code: Filter by client customer code (simple format)
     - page: Page number for pagination
     - limit: Items per page (max 500, default 50)
     - sort: Sort field (policy_number, start_date, expiry_date, created_at)
@@ -30,6 +31,7 @@ def get_policies():
     - filter[field_operator]=value: Advanced filtering
     
     Examples:
+    - /policies?customer_code=123456
     - /policies?filter[client_customer_code_eq]=123456
     - /policies?filter[is_active_eq]=true&sort=expiry_date&order=asc
     - /policies?include=client,events&page=1&limit=20
@@ -51,6 +53,11 @@ def get_policies():
     # Build query with optimization
     policies_q = models.Policy.query
     policies_q = optimize_policy_query(policies_q, include_events=include_events, include_client=include_client)
+    
+    # Support simple customer_code parameter for backward compatibility
+    customer_code = request.args.get('customer_code')
+    if customer_code:
+        policies_q = policies_q.filter(models.Policy.client_customer_code == customer_code)
     
     # Apply filters
     policies_q = apply_filters(
