@@ -175,13 +175,13 @@ def upload_template():
         # Get file
         if 'file' not in request.files:
             current_app.logger.error("No file in request.files")
-            return jsonify({'error': 'No file provided'}), 400
+            return jsonify({'error': 'No file provided', 'message': 'No file provided'}), 400
         
         file = request.files['file']
         
         if not file or not file.filename:
             current_app.logger.error("File object empty or no filename")
-            return jsonify({'error': 'No file selected'}), 400
+            return jsonify({'error': 'No file selected', 'message': 'No file selected'}), 400
         
         current_app.logger.info(f"File received: {file.filename}, content_type: {file.content_type}")
         
@@ -189,7 +189,7 @@ def upload_template():
         name = request.form.get('name')
         if not name:
             current_app.logger.error("Template name missing")
-            return jsonify({'error': 'Template name is required'}), 400
+            return jsonify({'error': 'Template name is required', 'message': 'Template name is required'}), 400
         
         current_app.logger.info(f"Template name: {name}")
         
@@ -210,7 +210,7 @@ def upload_template():
         is_valid, error_msg = TemplateService.validate_file(file)
         if not is_valid:
             current_app.logger.error(f"File validation failed: {error_msg}")
-            return jsonify({'error': error_msg}), 400
+            return jsonify({'error': error_msg, 'message': error_msg}), 400
         
         current_app.logger.info("File validation passed, saving template...")
         
@@ -252,27 +252,25 @@ def upload_template():
         current_app.logger.error(f"File too large: {e}")
         max_size = current_app.config.get('MAX_CONTENT_LENGTH', 50 * 1024 * 1024)
         max_size_mb = max_size / (1024 * 1024)
+        error_msg = f'File too large. Maximum size is {max_size_mb:.0f}MB'
         return jsonify({
-            'error': f'File too large. Maximum size is {max_size_mb:.0f}MB'
+            'error': error_msg,
+            'message': error_msg
         }), 413
         
     except ValueError as e:
         current_app.logger.error(f"Validation error: {e}")
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': str(e), 'message': str(e)}), 400
         
     except Exception as e:
         current_app.logger.error(f"Upload failed with exception: {e}")
         current_app.logger.error(traceback.format_exc())
+        error_msg = f'Upload failed: {str(e)}'
         return jsonify({
-            'error': f'Upload failed: {str(e)}',
+            'error': error_msg,
+            'message': error_msg,
             'details': traceback.format_exc() if current_app.debug else None
         }), 500
-
-
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
-    except Exception as e:
-        return jsonify({'error': f'Upload failed: {str(e)}'}), 500
 
 
 @template_bp.route('/document-templates/<int:template_id>', methods=['GET', 'OPTIONS'])

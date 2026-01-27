@@ -88,6 +88,19 @@ const totalBudget = computed(() => {
   }, 0)
 })
 
+const currentMonthBudget = computed(() => {
+  const currentMonth = new Date().getMonth() + 1 // 1-12
+  return filteredBudgets.value.reduce((sum, budget) => {
+    const month = budget.monthly?.find(m => m.month === currentMonth)
+    return sum + parseFloat(month?.amount || 0)
+  }, 0)
+})
+
+const currentMonthName = computed(() => {
+  const currentMonth = new Date().getMonth()
+  return monthNames[currentMonth]
+})
+
 const getAnnualTotal = (budget) => {
   return budget.monthly?.reduce((sum, month) => sum + parseFloat(month.amount || 0), 0) || 0
 }
@@ -265,23 +278,36 @@ onMounted(() => {
         <VCard class="mb-4">
           <VCardText>
             <VRow>
-              <VCol cols="12" md="3">
+              <VCol cols="12" md="4">
                 <VCard color="primary" variant="tonal">
                   <VCardText>
-                <div class="text-h6">Total Budget</div>
+                <div class="text-h6">Total Annual Budget</div>
                 <div class="text-h4">{{ formatCurrency(totalBudget) }}</div>
+                    <div class="text-caption mt-1">{{ selectedYear }}</div>
               </VCardText>
             </VCard>
           </VCol>
-          <VCol cols="12" md="3">
+              <VCol cols="12" md="4">
+                <VCard color="info" variant="tonal">
+                  <VCardText>
+                    <div class="text-h6">{{ currentMonthName }} Budget</div>
+                    <div class="text-h4">{{ formatCurrency(currentMonthBudget) }}</div>
+                    <div class="text-caption mt-1">Current Month</div>
+                  </VCardText>
+                </VCard>
+              </VCol>
+          <VCol cols="12" md="4">
             <VCard color="success" variant="tonal">
               <VCardText>
                 <div class="text-h6">Budget Items</div>
                 <div class="text-h4">{{ filteredBudgets.length }}</div>
+                <div class="text-caption mt-1">Active Categories</div>
               </VCardText>
             </VCard>
           </VCol>
-          <VCol cols="12" md="6">
+        </VRow>
+            <VRow class="mt-2">
+              <VCol cols="12">
             <VSelect
               v-model="selectedYear"
               :items="yearOptions"
