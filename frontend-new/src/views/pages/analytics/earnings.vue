@@ -64,8 +64,23 @@ const monthlyChartOptions = computed(() => ({
   },
   fill: { opacity: 1 },
   tooltip: {
+    shared: true,
+    intersect: false,
     y: {
       formatter: val => formatCurrency(val),
+    },
+    custom: function({ series, seriesIndex, dataPointIndex, w }) {
+      const monthData = data.value.monthly[dataPointIndex]
+      const newBusiness = series[0][dataPointIndex]
+      const renewal = series[1][dataPointIndex]
+      const total = newBusiness + renewal
+      
+      return `<div class="apexcharts-tooltip-custom" style="padding: 8px 12px; background: white; border: 1px solid #e0e0e0; border-radius: 4px;">
+        <div style="font-weight: 600; margin-bottom: 4px;">${w.globals.labels[dataPointIndex]}</div>
+        <div style="color: #4CAF50; margin-bottom: 2px;">New Business: ${formatCurrency(newBusiness)}</div>
+        <div style="color: #2196F3; margin-bottom: 4px;">Renewal: ${formatCurrency(renewal)}</div>
+        <div style="font-weight: 600; border-top: 1px solid #e0e0e0; padding-top: 4px; margin-top: 4px;">Total: ${formatCurrency(total)}</div>
+      </div>`
     },
   },
   legend: {
@@ -300,12 +315,7 @@ onMounted(() => {
     <VRow class="mb-6">
       <VCol cols="12" lg="7">
         <VCard>
-          <VCardTitle class="d-flex justify-space-between align-center">
-            <span>Monthly Earnings</span>
-            <VChip color="primary" variant="tonal">
-              Total: {{ formatCurrency(data.summary.total) }}
-            </VChip>
-          </VCardTitle>
+          <VCardTitle>Monthly Earnings</VCardTitle>
           <VCardText>
             <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" />
             <div v-else style="height: 400px;">

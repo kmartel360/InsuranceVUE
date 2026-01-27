@@ -42,6 +42,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     client_customer_code = ma.auto_field(required=True)
     policy_number = ma.auto_field(required=True)
     line_of_business_id = ma.auto_field()
+    line_of_business = fields.Method('get_line_of_business', dump_only=True)
     start_date = ma.auto_field(required=True)
     expiry_date = ma.auto_field()
     is_renewal = ma.auto_field()
@@ -51,9 +52,27 @@ class PolicySchema(ma.SQLAlchemySchema):
     commission_rate = ma.auto_field()
     statement_month = ma.auto_field()
     insurance_company_id = ma.auto_field()
+    insurance_company = fields.Method('get_insurance_company', dump_only=True)
     actual_commission = ma.auto_field()
+    has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+    
+    def get_line_of_business(self, obj):
+        """Get line of business name from relationship"""
+        if obj.line_of_business_rel:
+            return obj.line_of_business_rel.name
+        return None
+    
+    def get_insurance_company(self, obj):
+        """Get insurance company name from relationship"""
+        if obj.insurance_company_rel:
+            return obj.insurance_company_rel.name
+        return None
+    
+    def get_has_commercial_coverage(self, obj):
+        """Check if policy has commercial coverage"""
+        return obj.has_commercial_coverage
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):

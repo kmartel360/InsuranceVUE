@@ -23,10 +23,7 @@ const show = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
-const selectedFiles = ref([])
-const selectedCategory = ref(null)
-const selectedPolicy = ref(null)
-const notes = ref('')
+const fileEntries = ref([])
 const dragging = ref(false)
 const uploading = ref(false)
 const uploadProgress = ref(0)
@@ -59,11 +56,16 @@ const handleFileSelect = (event) => {
       if (validationError) {
         errors.push(`${file.name}: ${validationError}`)
       } else {
-        validFiles.push(file)
+        validFiles.push({
+          file: file,
+          category: null,
+          policy: null,
+          notes: '',
+        })
       }
     })
     
-    selectedFiles.value = validFiles
+    fileEntries.value = [...fileEntries.value, ...validFiles]
     error.value = errors.length > 0 ? errors.join('\n') : ''
   }
 }
@@ -80,11 +82,16 @@ const handleDrop = (event) => {
       if (validationError) {
         errors.push(`${file.name}: ${validationError}`)
       } else {
-        validFiles.push(file)
+        validFiles.push({
+          file: file,
+          category: null,
+          policy: null,
+          notes: '',
+        })
       }
     })
     
-    selectedFiles.value = validFiles
+    fileEntries.value = [...fileEntries.value, ...validFiles]
     error.value = errors.length > 0 ? errors.join('\n') : ''
   }
 }
@@ -98,33 +105,40 @@ const handleDragLeave = () => {
   dragging.value = false
 }
 
+const removeFile = (index) => {
+  fileEntries.value.splice(index, 1)
+}
+
 const handleUpload = async () => {
-  if (selectedFiles.value.length === 0) {
+  if (fileEntries.value.length === 0) {
     error.value = 'Please select at least one file'
     return
   }
-  if (!selectedCategory.value) {
-    error.value = 'Please select a category'
+  
+  // Validate that all files have a category
+  const missingCategories = fileEntries.value.filter(entry => !entry.category)
+  if (missingCategories.length > 0) {
+    error.value = `Please select a category for all files (${missingCategories.length} missing)`
     return
   }
 
   uploading.value = true
   uploadProgress.value = 0
-  uploadTotal.value = selectedFiles.value.length
+  uploadTotal.value = fileEntries.value.length
   error.value = ''
 
   try {
     // Upload files sequentially
-    for (let i = 0; i < selectedFiles.value.length; i++) {
-      const file = selectedFiles.value[i]
+    for (let i = 0; i < fileEntries.value.length; i++) {
+      const entry = fileEntries.value[i]
       const formData = new FormData()
-      formData.append('file', file)
-      formData.append('document_category_id', selectedCategory.value)
-      if (selectedPolicy.value) {
-        formData.append('policy_id', selectedPolicy.value)
+      formData.append('file', entry.file)
+      formData.append('document_category_id', entry.category)
+      if (entry.policy) {
+        formData.append('policy_id', entry.policy)
       }
-      if (notes.value) {
-        formData.append('notes', notes.value)
+      if (entry.notes) {
+        formData.append('notes', entry.notes)
       }
 
       await emit('upload', formData)
@@ -142,10 +156,7 @@ const handleUpload = async () => {
 }
 
 const closeDialog = () => {
-  selectedFiles.value = []
-  selectedCategory.value = null
-  selectedPolicy.value = null
-  notes.value = ''
+  fileEntries.value = []
   error.value = ''
   uploading.value = false
   uploadProgress.value = 0
@@ -170,6 +181,10 @@ const categoryOptions = computed(() => {
       title: c.name,
       value: c.id,
     }))
+})
+
+const allHaveCategories = computed(() => {
+  return fileEntries.value.length > 0 && fileEntries.value.every(entry => entry.category)
 })
 </script>
 
@@ -204,7 +219,7 @@ const categoryOptions = computed(() => {
                 :color="dragging ? 'primary' : 'grey'"
               />
               <div class="text-h6 mb-1">
-                {{ selectedFiles.length > 0 ? `${selectedFiles.length} file${selectedFiles.length > 1 ? 's' : ''} selected` : 'Drop files here or click to browse' }}
+                {{ fileEntries.length > 0 ? `${fileEntries.length} file${fileEntries.length > 1 ? 's' : ''} selected` : 'Drop files here or click to browse' }}
               </div>
               <div class="text-caption text-disabled">
                 Max 10MB per file - PDF, Images, Office docs, Text
@@ -219,35 +234,88 @@ const categoryOptions = computed(() => {
             </div>
           </VCol>
 
-          <!-- Selected Files List -->
-          <VCol v-if="selectedFiles.length > 0" cols="12">
-            <VCard variant="outlined">
-              <VCardText>
-                <div class="text-caption text-disabled mb-2">Selected Files:</div>
-                <VList density="compact">
-                  <VListItem
-                    v-for="(file, index) in selectedFiles"
-                    :key="index"
-                    :title="file.name"
-                    :subtitle="`${(file.size / 1024).toFixed(1)} KB`"
-                  >
-                    <template #prepend>
-                      <VIcon icon="ri-file-line" size="20" />
-                    </template>
-                    <template #append>
-                      <VBtn
-                        icon
-                        size="x-small"
-                        variant="text"
-                        @click="selectedFiles.splice(index, 1)"
-                      >
-                        <VIcon icon="ri-close-line" size="16" />
-                      </VBtn>
-                    </template>
-                  </VListItem>
-                </VList>
-              </VCardText>
-            </VCard>
+          <!-- Selected Files List with Individual Settings -->
+          <VCol v-if="fileEntries.length > 0" cols="12">
+            <div class="text-subtitle-2 font-weight-medium mb-3">
+              Files to Upload ({{ fileEntries.length }})
+            </div>
+            
+            <VExpansionPanels variant="accordion" multiple>
+              <VExpansionPanel
+                v-for="(entry, index) in fileEntries"
+                :key="index"
+              >
+                <VExpansionPanelTitle>
+                  <div class="d-flex align-center" style="width: 100%;">
+                    <VIcon 
+                      icon="ri-file-line" 
+                      size="20" 
+                      class="me-2"
+                      :color="entry.category ? 'success' : 'grey'"
+                    />
+                    <div class="flex-grow-1">
+                      <div class="font-weight-medium">{{ entry.file.name }}</div>
+                      <div class="text-caption text-disabled">
+                        {{ (entry.file.size / 1024).toFixed(1) }} KB
+                        <template v-if="entry.category">
+                          • {{ categoryOptions.find(c => c.value === entry.category)?.title }}
+                        </template>
+                        <template v-else>
+                          <span class="text-error"> • Category required</span>
+                        </template>
+                      </div>
+                    </div>
+                    <VBtn
+                      icon
+                      size="x-small"
+                      variant="text"
+                      color="error"
+                      @click.stop="removeFile(index)"
+                    >
+                      <VIcon icon="ri-close-line" size="16" />
+                    </VBtn>
+                  </div>
+                </VExpansionPanelTitle>
+                
+                <VExpansionPanelText>
+                  <VRow dense>
+                    <VCol cols="12">
+                      <VSelect
+                        v-model="entry.category"
+                        label="Category *"
+                        :items="categoryOptions"
+                        item-title="title"
+                        item-value="value"
+                        density="compact"
+                        :error="!entry.category"
+                        required
+                      />
+                    </VCol>
+                    <VCol cols="12">
+                      <VSelect
+                        v-model="entry.policy"
+                        label="Associated Policy"
+                        :items="policyOptions"
+                        item-title="title"
+                        item-value="value"
+                        density="compact"
+                        hint="Leave as 'General' if not policy-specific"
+                        persistent-hint
+                      />
+                    </VCol>
+                    <VCol cols="12">
+                      <VTextarea
+                        v-model="entry.notes"
+                        label="Notes (Optional)"
+                        placeholder="Add notes for this file..."
+                        rows="2"
+                        density="compact"
+                      />
+                    </VCol>
+                  </VRow>
+                </VExpansionPanelText>
+              </VExpansionPanel>
+            </VExpansionPanels>
           </VCol>
 
           <!-- Upload Progress -->
@@ -274,41 +342,6 @@ const categoryOptions = computed(() => {
               {{ error }}
             </VAlert>
           </VCol>
-
-          <!-- Category Selector -->
-          <VCol cols="12">
-            <VSelect
-              v-model="selectedCategory"
-              label="Category *"
-              :items="categoryOptions"
-              item-title="title"
-              item-value="value"
-              required
-            />
-          </VCol>
-
-          <!-- Policy Selector -->
-          <VCol cols="12">
-            <VSelect
-              v-model="selectedPolicy"
-              label="Associated Policy"
-              :items="policyOptions"
-              item-title="title"
-              item-value="value"
-              hint="Leave as 'General' if document applies to all policies or none specifically"
-              persistent-hint
-            />
-          </VCol>
-
-          <!-- Notes -->
-          <VCol cols="12">
-            <VTextarea
-              v-model="notes"
-              label="Notes (Optional)"
-              placeholder="Add any notes about this document..."
-              rows="3"
-            />
-          </VCol>
         </VRow>
       </VCardText>
 
@@ -325,9 +358,9 @@ const categoryOptions = computed(() => {
           color="primary"
           @click="handleUpload"
           :loading="uploading"
-          :disabled="selectedFiles.length === 0 || !selectedCategory"
+          :disabled="fileEntries.length === 0 || !allHaveCategories"
         >
-          Upload {{ selectedFiles.length > 1 ? `${selectedFiles.length} Files` : '' }}
+          Upload {{ fileEntries.length > 1 ? `${fileEntries.length} Files` : '' }}
         </VBtn>
       </VCardActions>
     </VCard>

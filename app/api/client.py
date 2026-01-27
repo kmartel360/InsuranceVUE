@@ -519,8 +519,13 @@ def _serialize_client(client, include_policies=False, include_todos=False, inclu
     
     # Include policies if requested
     if include_policies:
+        from sqlalchemy.orm import joinedload
         policies = (
             models.Policy.query
+            .options(
+                joinedload(models.Policy.line_of_business_rel),
+                joinedload(models.Policy.insurance_company_rel)
+            )
             .filter_by(client_customer_code=client.customer_code)
             .order_by(models.Policy.policy_number.asc(), models.Policy.start_date.desc())
             .all()
