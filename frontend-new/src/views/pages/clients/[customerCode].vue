@@ -568,38 +568,63 @@ const saveClient = async () => {
     return
 
   try {
-    // Build update data with all fields
-    const updateData = {
-      customer_code: clientForm.value.customer_code,
-      customer_type: clientForm.value.customer_type,
-      name: displayName.value || clientForm.value.name,
-      first_name: clientForm.value.first_name || null,
-      last_name: clientForm.value.last_name || null,
-      first_name_2: clientForm.value.first_name_2 || null,
-      last_name_2: clientForm.value.last_name_2 || null,
-      company_name: clientForm.value.company_name || null,
-      contact: clientForm.value.contact || null,
-      email: clientForm.value.email || null,
-      phone: clientForm.value.phone || null,
-      address: clientForm.value.address1 || clientForm.value.address || null,
-      address1: clientForm.value.address1 || null,
-      address2: clientForm.value.address2 || null,
-      city: clientForm.value.city || null,
-      province: clientForm.value.province || null,
-      postal_code: clientForm.value.postal_code || null,
-      active: clientForm.value.active,
-    }
+    const oldCustomerCode = client.value.customer_code
+    const newCustomerCode = clientForm.value.customer_code
     
-    await clientApi.update(clientForm.value.customer_code, updateData)
-    closeEditClientDialog()
-    await loadClient()
-    actionSuccess.value = true
-    actionError.value = false
-    actionMessage.value = 'Client updated successfully'
-    setTimeout(() => {
-      actionSuccess.value = false
-      actionMessage.value = ''
-    }, 3000)
+    // Check if customer code has changed
+    if (oldCustomerCode !== newCustomerCode) {
+      // Call the special change-code endpoint
+      await clientApi.changeCustomerCode(oldCustomerCode, newCustomerCode)
+      
+      closeEditClientDialog()
+      
+      // Navigate to the new customer code URL
+      await router.push(`/clients/${newCustomerCode}`)
+      
+      // Show success message
+      actionSuccess.value = true
+      actionError.value = false
+      actionMessage.value = `Customer code changed from ${oldCustomerCode} to ${newCustomerCode}`
+      
+      setTimeout(() => {
+        actionSuccess.value = false
+        actionMessage.value = ''
+      }, 3000)
+    } else {
+      // Normal update (no customer code change)
+      // Build update data with all fields
+      const updateData = {
+        customer_code: clientForm.value.customer_code,
+        customer_type: clientForm.value.customer_type,
+        name: displayName.value || clientForm.value.name,
+        first_name: clientForm.value.first_name || null,
+        last_name: clientForm.value.last_name || null,
+        first_name_2: clientForm.value.first_name_2 || null,
+        last_name_2: clientForm.value.last_name_2 || null,
+        company_name: clientForm.value.company_name || null,
+        contact: clientForm.value.contact || null,
+        email: clientForm.value.email || null,
+        phone: clientForm.value.phone || null,
+        address: clientForm.value.address1 || clientForm.value.address || null,
+        address1: clientForm.value.address1 || null,
+        address2: clientForm.value.address2 || null,
+        city: clientForm.value.city || null,
+        province: clientForm.value.province || null,
+        postal_code: clientForm.value.postal_code || null,
+        active: clientForm.value.active,
+      }
+      
+      await clientApi.update(clientForm.value.customer_code, updateData)
+      closeEditClientDialog()
+      await loadClient()
+      actionSuccess.value = true
+      actionError.value = false
+      actionMessage.value = 'Client updated successfully'
+      setTimeout(() => {
+        actionSuccess.value = false
+        actionMessage.value = ''
+      }, 3000)
+    }
   } catch (error) {
     console.error('Error saving client:', error)
     actionSuccess.value = false
@@ -1580,10 +1605,23 @@ onMounted(() => {
                   v-model="clientForm.customer_code"
                   label="Customer Code *"
                   :rules="[rules.required, rules.customerCode]"
-                  disabled
                   hint="Exactly 6 digits"
                   persistent-hint
                 />
+                <VAlert
+                  v-if="clientForm.customer_code !== client.customer_code"
+                  type="warning"
+                  variant="tonal"
+                  class="mt-2"
+                  density="compact"
+                >
+                  <template #text>
+                    <div class="text-caption">
+                      <strong>Warning:</strong> Changing the customer code will update all related records (policies, documents, todos).
+                      The page will refresh with the new code.
+                    </div>
+                  </template>
+                </VAlert>
               </VCol>
               <VCol cols="12" md="6">
                 <VSelect

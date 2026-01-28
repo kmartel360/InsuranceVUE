@@ -11,6 +11,7 @@ from .schemas import ClientSchema, TodoItemSchema
 import models
 import traceback
 import json
+from datetime import date
 
 client_schema = ClientSchema()
 clients_schema = ClientSchema(many=True)
@@ -629,3 +630,158 @@ def _serialize_client(client, include_policies=False, include_todos=False, inclu
         ]
     
     return data
+
+
+@api_bp.route('/clients/<old_customer_code>/change-code', methods=['POST'])
+@other_responses({404: 'Client not found', 400: 'Invalid request', 409: 'Customer code already exists'})
+def change_customer_code(old_customer_code):
+    """
+    Change a client's customer code (primary key).
+    
+    This is a special operation that:
+    1. Validates the new customer code doesn't already exist
+    2. Updates all foreign key references in related tables (Policy, Document, Todo, ClientDocument)
+    3. Updates the client's primary key
+    4. Creates an audit log entry
+    
+    POST to /clients/<old_code>/change-code
+    
+    Request Body:
+    {
+        "new_customer_code": "654321"
+    }
+    
+    Returns:
+    {
+        "message": "Customer code changed successfully",
+        "old_code": "123456",
+        "new_code": "654321",
+        "affected_records": {
+            "policies": 5,
+            "documents": 10,
+            "todos": 3,
+            "client_documents": 8
+        }
+    }
+    """
+    # Get the existing client
+    client = models.Client.query.get_or_404(old_customer_code)
+    
+    # Get request data
+    data = request.get_json() or {}
+    new_customer_code = data.get('new_customer_code')
+    
+    if not new_customer_code:
+        return jsonify({'error': 'new_customer_code is required'}), 400
+    
+    # Validate new customer code format
+    if not isinstance(new_customer_code, str) or not new_customer_code.isdigit() or len(new_customer_code) != 6:
+        return jsonify({'error': 'new_customer_code must be exactly 6 digits'}), 400
+    
+    # Check if new code already exists
+    if models.Client.query.get(new_customer_code):
+        return jsonify({'error': f'Customer code {new_customer_code} already exists'}), 409
+    
+    # Can't change to the same code
+    if old_customer_code == new_customer_code:
+        return jsonify({'error': 'New customer code must be different from the old one'}), 400
+    
+    try:
+        affected_records = {
+            'policies': 0,
+            'documents': 0,
+            'todos': 0,
+            'client_documents': 0
+        }
+        
+        # Update Policy foreign keys
+        policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
+        for policy in policies:
+            policy.client_customer_code = new_customer_code
+            affected_records['policies'] += 1
+        
+        # Update Document foreign keys
+        documents = models.Document.query.filter_by(client_customer_code=old_customer_code).all()
+        for document in documents:
+            document.client_customer_code = new_customer_code
+            affected_records['documents'] += 1
+        
+        # Update TodoItem foreign keys
+        todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
+        for todo in todos:
+            todo.client_customer_code = new_customer_code
+            affected_records['todos'] += 1
+        
+        # Update ClientDocument foreign keys
+        client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()
+        for client_doc in client_documents:
+            client_doc.client_customer_code = new_customer_code
+            affected_records['client_documents'] += 1
+        
+        # Now update the client's primary key by creating a new record and deleting the old one
+        # This is the safest way to change a primary key in SQLAlchemy
+        
+        # Create a new client with the new customer code
+        new_client = models.Client(
+            customer_code=new_customer_code,
+            customer_type=client.customer_type,
+            name=client.name,
+            first_name=client.first_name,
+            last_name=client.last_name,
+            first_name_2=client.first_name_2,
+            last_name_2=client.last_name_2,
+            company_name=client.company_name,
+            contact=client.contact,
+            phone=client.phone,
+            email=client.email,
+            address=client.address,
+            address1=client.address1,
+            address2=client.address2,
+            city=client.city,
+            province=client.province,
+            postal_code=client.postal_code,
+            active=client.active,
+            created_at=client.created_at,
+            updated_at=date.today(),
+            _version=client._version + 1
+        )
+        
+        # Add the new client
+        db.session.add(new_client)
+        
+        # Delete the old client record (foreign keys already updated)
+        db.session.delete(client)
+        
+        # Commit all changes
+        db.session.commit()
+        
+        # Log the change
+        create_audit_log(
+            db,
+            operation='customer_code_change',
+            entity_type='client',
+            entity_id=new_customer_code,
+            changes={
+                'old_customer_code': old_customer_code,
+                'new_customer_code': new_customer_code,
+                'affected_records': affected_records
+            },
+            note=f"Changed customer code from {old_customer_code} to {new_customer_code}"
+        )
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Customer code changed successfully',
+            'old_code': old_customer_code,
+            'new_code': new_customer_code,
+            'affected_records': affected_records
+        }), 200
+        
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error changing customer code: {str(e)}")
+        traceback.print_exc()
+        return jsonify({
+            'error': 'Failed to change customer code',
+            'message': str(e)
+        }), 500

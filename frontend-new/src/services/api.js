@@ -96,6 +96,10 @@ export const clientApi = {
 
   createPolicy(customerCode, policyData) {
     return api.post(`/clients/${customerCode}/policies`, policyData)
+  },
+
+  changeCustomerCode(oldCode, newCode) {
+    return api.post(`/clients/${oldCode}/change-code`, { new_customer_code: newCode })
   }
 }
 
