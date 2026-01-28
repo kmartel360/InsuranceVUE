@@ -17,6 +17,7 @@ declare module 'vue' {
     ErrorHeader: typeof import('./src/components/ErrorHeader.vue')['default']
     FieldMappingDialog: typeof import('./src/components/FieldMappingDialog.vue')['default']
     GenerateDocumentDialog: typeof import('./src/components/GenerateDocumentDialog.vue')['default']
+    GlobalClientSearch: typeof import('./src/components/GlobalClientSearch.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']
     NewPolicyDialog: typeof import('./src/components/NewPolicyDialog.vue')['default']
     PolicyActionDialog: typeof import('./src/components/PolicyActionDialog.vue')['default']

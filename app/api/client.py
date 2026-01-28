@@ -172,6 +172,67 @@ def get_clients():
         return jsonify({'data': result, 'total': len(result)})
 
 
+@api_bp.route('/clients/search', methods=['GET'])
+def search_clients():
+    """
+    Quick search for clients by name, policy number, or phone.
+    
+    Query Parameters:
+    - q: Search query string
+    - limit: Maximum results to return (default 10, max 50)
+    
+    Examples:
+    - /clients/search?q=john
+    - /clients/search?q=555-1234&limit=5
+    """
+    query = request.args.get('q', '').strip()
+    limit = min(int(request.args.get('limit', 10)), 50)
+    
+    if not query or len(query) < 2:
+        return jsonify([])
+    
+    search_term = f"%{query}%"
+    
+    # Search by client name, customer code, phone, or email
+    clients_q = models.Client.query.filter(
+        db.or_(
+            models.Client.name.ilike(search_term),
+            models.Client.customer_code.ilike(search_term),
+            models.Client.phone.ilike(search_term),
+            models.Client.email.ilike(search_term)
+        )
+    )
+    
+    # Also search by policy number
+    policy_clients = db.session.query(models.Client).join(models.Policy).filter(
+        models.Policy.policy_number.ilike(search_term)
+    ).distinct()
+    
+    # Combine results
+    all_clients = clients_q.union(policy_clients).limit(limit).all()
+    
+    results = []
+    for client in all_clients:
+        # Find matching policy if search matched a policy number
+        matching_policy = None
+        if client.policies:
+            for policy in client.policies:
+                if policy.policy_number and query.lower() in policy.policy_number.lower():
+                    matching_policy = policy.policy_number
+                    break
+        
+        results.append({
+            'customer_code': client.customer_code,
+            'name': client.name,
+            'phone': client.phone,
+            'city': client.city,
+            'province': client.province,
+            'matching_policy': matching_policy
+        })
+    
+    return jsonify(results)
+
+
 @api_bp.route('/clients/<customer_code>', methods=['GET'])
 @other_responses({404: 'Client not found'})
 def get_client(customer_code):
