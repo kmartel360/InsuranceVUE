@@ -69,6 +69,8 @@ const clientForm = ref({
   contact: '',
   email: '',
   phone: '',
+  phones: [],
+  emails: [],
   address: '',
   address1: '',
   address2: '',
@@ -87,6 +89,22 @@ const rules = {
 const provinces = [
   'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
 ]
+
+const addPhone = () => {
+  clientForm.value.phones.push({ type: 'mobile', number: '' })
+}
+
+const removePhone = (index) => {
+  clientForm.value.phones.splice(index, 1)
+}
+
+const addEmail = () => {
+  clientForm.value.emails.push({ type: 'personal', email: '' })
+}
+
+const removeEmail = (index) => {
+  clientForm.value.emails.splice(index, 1)
+}
 
 // Computed property for auto-generated display name
 const displayName = computed(() => {
@@ -616,6 +634,8 @@ const editClient = () => {
     contact: client.value.contact || '',
     email: client.value.email || '',
     phone: client.value.phone || '',
+    phones: client.value.phones || [],
+    emails: client.value.emails || [],
     address: client.value.address || '',
     address1: client.value.address1 || '',
     address2: client.value.address2 || '',
@@ -1795,19 +1815,115 @@ onMounted(() => {
               <VCol cols="12">
                 <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Contact Information</div>
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="clientForm.phone"
-                  label="Phone"
-                />
+              <!-- Phone Numbers Management -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Phone Numbers</div>
+                <div class="d-flex align-center mb-2">
+                  <VSpacer />
+                  <VBtn
+                    size="small"
+                    variant="tonal"
+                    color="primary"
+                    @click="addPhone"
+                  >
+                    <VIcon start icon="ri-add-line" />
+                    Add Phone
+                  </VBtn>
+                </div>
+                
+                <VCard
+                  v-for="(phoneObj, idx) in clientForm.phones"
+                  :key="idx"
+                  variant="outlined"
+                  class="mb-2 pa-3"
+                >
+                  <VRow>
+                    <VCol cols="12" sm="6">
+                      <VTextField
+                        v-model="phoneObj.number"
+                        label="Phone Number"
+                        density="compact"
+                        hide-details
+                      />
+                    </VCol>
+                    <VCol cols="12" sm="5">
+                      <VTextField
+                        v-model="phoneObj.type"
+                        label="Type"
+                        placeholder="e.g. mobile, home, work"
+                        density="compact"
+                        hide-details
+                      />
+                    </VCol>
+                    <VCol cols="12" sm="1" class="d-flex align-center">
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="error"
+                        @click="removePhone(idx)"
+                      >
+                        <VIcon icon="ri-delete-bin-line" />
+                      </VBtn>
+                    </VCol>
+                  </VRow>
+                </VCard>
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="clientForm.email"
-                  label="Email"
-                  :rules="[rules.email]"
-                  type="email"
-                />
+
+              <!-- Email Addresses Management -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Email Addresses</div>
+                <div class="d-flex align-center mb-2">
+                  <VSpacer />
+                  <VBtn
+                    size="small"
+                    variant="tonal"
+                    color="primary"
+                    @click="addEmail"
+                  >
+                    <VIcon start icon="ri-add-line" />
+                    Add Email
+                  </VBtn>
+                </div>
+                
+                <VCard
+                  v-for="(emailObj, idx) in clientForm.emails"
+                  :key="idx"
+                  variant="outlined"
+                  class="mb-2 pa-3"
+                >
+                  <VRow>
+                    <VCol cols="12" sm="6">
+                      <VTextField
+                        v-model="emailObj.email"
+                        label="Email"
+                        type="email"
+                        density="compact"
+                        hide-details
+                      />
+                    </VCol>
+                    <VCol cols="12" sm="5">
+                      <VTextField
+                        v-model="emailObj.type"
+                        label="Type"
+                        placeholder="e.g. personal, work"
+                        density="compact"
+                        hide-details
+                      />
+                    </VCol>
+                    <VCol cols="12" sm="1" class="d-flex align-center">
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="error"
+                        @click="removeEmail(idx)"
+                      >
+                        <VIcon icon="ri-delete-bin-line" />
+                      </VBtn>
+                    </VCol>
+                  </VRow>
+                </VCard>
               </VCol>
 
               <!-- Address -->

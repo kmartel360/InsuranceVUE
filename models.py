@@ -461,8 +461,10 @@ class Client(db.Model):
     last_name_2 = db.Column(db.String(64))
     company_name = db.Column(db.String(128))
     contact = db.Column(db.String(128))
-    phone = db.Column(db.String(64))
-    email = db.Column(db.String(256))
+    phone = db.Column(db.String(64))  # Legacy single phone field (deprecated, use phones JSON)
+    email = db.Column(db.String(256))  # Legacy single email field (deprecated, use emails JSON)
+    phones = db.Column(db.JSON, default=list)  # e.g. [{"type":"mobile","number":"555-1234"}, ...]
+    emails = db.Column(db.JSON, default=list)  # e.g. [{"type":"personal","email":"addr@co"}, ...]
     # Expanded address fields
     address = db.Column(db.String(512))
     address1 = db.Column(db.String(256))
