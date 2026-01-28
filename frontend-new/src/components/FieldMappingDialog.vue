@@ -458,7 +458,7 @@ onMounted(() => {
                 <VBtn
                   size="small"
                   prepend-icon="ri-add-line"
-                  @click="addDatabaseField"
+                  @click.stop="addDatabaseField('')"
                 >
                   Add Field
                 </VBtn>
@@ -621,7 +621,7 @@ onMounted(() => {
                 <VBtn
                   size="small"
                   prepend-icon="ri-add-line"
-                  @click="addCustomField"
+                  @click.stop="addCustomField('')"
                 >
                   Add Field
                 </VBtn>

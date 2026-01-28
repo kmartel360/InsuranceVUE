@@ -9,6 +9,10 @@ const editingCategory = ref(null)
 const showDeleteDialog = ref(false)
 const categoryToDelete = ref(null)
 
+// Drag and drop state
+const draggedIndex = ref(null)
+const dragOverIndex = ref(null)
+
 // Form
 const categoryForm = ref({
   name: '',
@@ -32,16 +36,6 @@ const snackbarColor = ref('success')
 
 // Filter
 const showInactive = ref(false)
-
-const headers = [
-  { title: 'Sort Order', key: 'sort_order', sortable: true, width: '120px' },
-  { title: 'Name', key: 'name', sortable: true },
-  { title: 'Type', key: 'category_type', sortable: true, width: '150px' },
-  { title: 'Description', key: 'description', sortable: false },
-  { title: 'Document Count', key: 'document_count', sortable: true, width: '150px' },
-  { title: 'Status', key: 'is_active', sortable: true, width: '120px' },
-  { title: 'Actions', key: 'actions', sortable: false, width: '200px', align: 'end' },
-]
 
 const filteredCategories = computed(() => {
   if (showInactive.value) {
@@ -176,6 +170,65 @@ const showError = (message) => {
   snackbar.value = true
 }
 
+// Drag and drop handlers
+const handleDragStart = (index) => {
+  draggedIndex.value = index
+}
+
+const handleDragOver = (index) => {
+  if (draggedIndex.value === null) return
+  dragOverIndex.value = index
+}
+
+const handleDragEnd = async () => {
+  if (draggedIndex.value === null || dragOverIndex.value === null) {
+    draggedIndex.value = null
+    dragOverIndex.value = null
+    return
+  }
+
+  if (draggedIndex.value === dragOverIndex.value) {
+    draggedIndex.value = null
+    dragOverIndex.value = null
+    return
+  }
+
+  // Reorder the array
+  const items = [...filteredCategories.value]
+  const [movedItem] = items.splice(draggedIndex.value, 1)
+  items.splice(dragOverIndex.value, 0, movedItem)
+
+  // Update sort_order for all items
+  const updates = items.map((item, index) => ({
+    id: item.id,
+    sort_order: index + 1
+  }))
+
+  try {
+    // Update all categories with new sort order
+    loading.value = true
+    await Promise.all(
+      updates.map(update => 
+        documentApi.updateCategory(update.id, { sort_order: update.sort_order })
+      )
+    )
+    
+    showSuccess('Category order updated successfully')
+    await loadCategories()
+  } catch (error) {
+    console.error('Failed to update sort order:', error)
+    showError('Failed to update category order')
+  } finally {
+    loading.value = false
+    draggedIndex.value = null
+    dragOverIndex.value = null
+  }
+}
+
+const handleDragLeave = () => {
+  dragOverIndex.value = null
+}
+
 onMounted(async () => {
   await loadCategories()
 })
@@ -215,105 +268,135 @@ onMounted(async () => {
       </VCol>
     </VRow>
 
-    <!-- Categories Table -->
+    <!-- Categories List (Draggable) -->
     <VCard>
       <VCardText>
-        <VDataTable
-          :headers="headers"
-          :items="filteredCategories"
-          :loading="loading"
-          density="comfortable"
-          :items-per-page="20"
+        <VAlert
+          v-if="filteredCategories.length > 0"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mb-4"
         >
-          <template #item.name="{ item }">
-            <div class="font-weight-medium">{{ item.name }}</div>
-          </template>
+          <VIcon icon="ri-drag-move-line" class="me-2" />
+          Drag and drop categories to reorder them
+        </VAlert>
 
-          <template #item.category_type="{ item }">
-            <VChip
-              size="small"
-              :color="item.category_type === 'client_document' ? 'primary' : item.category_type === 'tax_document' ? 'warning' : 'default'"
-            >
-              {{ item.category_type === 'client_document' ? 'Client' : item.category_type === 'tax_document' ? 'Tax' : 'General' }}
-            </VChip>
-          </template>
+        <VProgressLinear
+          v-if="loading"
+          indeterminate
+          color="primary"
+          class="mb-4"
+        />
 
-          <template #item.description="{ item }">
-            <span class="text-medium-emphasis">{{ item.description || '—' }}</span>
-          </template>
+        <div v-if="filteredCategories.length === 0" class="text-center pa-8 text-medium-emphasis">
+          <VIcon icon="ri-folder-line" size="48" class="mb-2" />
+          <div class="text-h6">No categories found</div>
+          <div class="text-body-2">Create a category to get started</div>
+        </div>
 
-          <template #item.document_count="{ item }">
-            <VChip
-              size="small"
-              variant="tonal"
-              :color="item.document_count > 0 ? 'primary' : 'default'"
-            >
-              {{ item.document_count || 0 }} documents
-            </VChip>
-          </template>
+        <VList v-else class="pa-0">
+          <VListItem
+            v-for="(item, index) in filteredCategories"
+            :key="item.id"
+            draggable="true"
+            @dragstart="handleDragStart(index)"
+            @dragover.prevent="handleDragOver(index)"
+            @dragend="handleDragEnd"
+            @dragleave="handleDragLeave"
+            :class="{
+              'drag-over': dragOverIndex === index && draggedIndex !== index,
+              'dragging': draggedIndex === index
+            }"
+            class="category-item mb-2 pa-4"
+          >
+            <template #prepend>
+              <VIcon icon="ri-drag-move-line" class="drag-handle me-3" size="20" />
+            </template>
 
-          <template #item.is_active="{ item }">
-            <VChip
-              :color="item.is_active ? 'success' : 'default'"
-              size="small"
-            >
-              {{ item.is_active ? 'Active' : 'Inactive' }}
-            </VChip>
-          </template>
+            <VListItemTitle class="d-flex align-center gap-2">
+              <span class="font-weight-medium">{{ item.name }}</span>
+              <VChip
+                size="x-small"
+                :color="item.category_type === 'client_document' ? 'primary' : item.category_type === 'tax_document' ? 'warning' : 'default'"
+              >
+                {{ item.category_type === 'client_document' ? 'Client' : item.category_type === 'tax_document' ? 'Tax' : 'General' }}
+              </VChip>
+              <VChip
+                :color="item.is_active ? 'success' : 'default'"
+                size="x-small"
+              >
+                {{ item.is_active ? 'Active' : 'Inactive' }}
+              </VChip>
+            </VListItemTitle>
 
-          <template #item.actions="{ item }">
-            <div class="d-flex gap-1">
-              <VTooltip location="top">
-                <template #activator="{ props }">
-                  <VBtn
-                    v-bind="props"
-                    icon
-                    size="small"
-                    variant="text"
-                    color="primary"
-                    @click="openEditDialog(item)"
-                  >
-                    <VIcon icon="ri-edit-line" size="20" />
-                  </VBtn>
-                </template>
-                <span>Edit Category</span>
-              </VTooltip>
+            <VListItemSubtitle class="mt-1">
+              <div class="d-flex align-center gap-4">
+                <span class="text-caption">{{ item.description || 'No description' }}</span>
+                <VChip
+                  size="x-small"
+                  variant="tonal"
+                  :color="item.document_count > 0 ? 'primary' : 'default'"
+                >
+                  {{ item.document_count || 0 }} docs
+                </VChip>
+              </div>
+            </VListItemSubtitle>
 
-              <VTooltip location="top">
-                <template #activator="{ props }">
-                  <VBtn
-                    v-bind="props"
-                    icon
-                    size="small"
-                    variant="text"
-                    :color="item.is_active ? 'warning' : 'success'"
-                    @click="toggleActive(item)"
-                  >
-                    <VIcon :icon="item.is_active ? 'ri-eye-off-line' : 'ri-eye-line'" size="20" />
-                  </VBtn>
-                </template>
-                <span>{{ item.is_active ? 'Deactivate' : 'Activate' }}</span>
-              </VTooltip>
+            <template #append>
+              <div class="d-flex gap-1">
+                <VTooltip location="top">
+                  <template #activator="{ props }">
+                    <VBtn
+                      v-bind="props"
+                      icon
+                      size="small"
+                      variant="text"
+                      color="primary"
+                      @click.stop="openEditDialog(item)"
+                    >
+                      <VIcon icon="ri-edit-line" size="18" />
+                    </VBtn>
+                  </template>
+                  <span>Edit</span>
+                </VTooltip>
 
-              <VTooltip location="top">
-                <template #activator="{ props }">
-                  <VBtn
-                    v-bind="props"
-                    icon
-                    size="small"
-                    variant="text"
-                    color="error"
-                    @click="confirmDelete(item)"
-                    :disabled="item.document_count > 0"
-                  >
-                    <VIcon icon="ri-delete-bin-line" size="20" />
-                  </VBtn>
-                </template>
-                <span>{{ item.document_count > 0 ? 'Cannot delete - has documents' : 'Delete Category' }}</span>
-              </VTooltip>
-            </div>
-          </template>
-        </VDataTable>
+                <VTooltip location="top">
+                  <template #activator="{ props }">
+                    <VBtn
+                      v-bind="props"
+                      icon
+                      size="small"
+                      variant="text"
+                      :color="item.is_active ? 'warning' : 'success'"
+                      @click.stop="toggleActive(item)"
+                    >
+                      <VIcon :icon="item.is_active ? 'ri-eye-off-line' : 'ri-eye-line'" size="18" />
+                    </VBtn>
+                  </template>
+                  <span>{{ item.is_active ? 'Deactivate' : 'Activate' }}</span>
+                </VTooltip>
+
+                <VTooltip location="top">
+                  <template #activator="{ props }">
+                    <VBtn
+                      v-bind="props"
+                      icon
+                      size="small"
+                      variant="text"
+                      color="error"
+                      @click.stop="confirmDelete(item)"
+                      :disabled="item.document_count > 0"
+                    >
+                      <VIcon icon="ri-delete-bin-line" size="18" />
+                    </VBtn>
+                  </template>
+                  <span>{{ item.document_count > 0 ? 'Cannot delete - has documents' : 'Delete' }}</span>
+                </VTooltip>
+              </div>
+            </template>
+          </VListItem>
+        </VList>
       </VCardText>
     </VCard>
 
@@ -475,3 +558,37 @@ onMounted(async () => {
     </VSnackbar>
   </div>
 </template>
+<style scoped>
+.category-item {
+  cursor: move;
+  transition: all 0.3s ease;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-color: rgb(var(--v-theme-surface));
+}
+
+.category-item:hover {
+  background-color: rgb(var(--v-theme-surface-variant));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.category-item.dragging {
+  opacity: 0.5;
+  transform: scale(0.98);
+}
+
+.category-item.drag-over {
+  border-color: rgb(var(--v-theme-primary));
+  background-color: rgba(var(--v-theme-primary), 0.08);
+  transform: scale(1.02);
+}
+
+.drag-handle {
+  cursor: grab;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+</style>

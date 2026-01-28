@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { getTemplates, deleteTemplate, generateDocument } from '@/services/templateApi'
+import { getCategories } from '@/services/documentApi'
 import TemplateUploadDialog from '@/components/TemplateUploadDialog.vue'
 import FieldMappingDialog from '@/components/FieldMappingDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
@@ -27,6 +28,10 @@ const editForm = ref({
   is_active: true
 })
 
+// Document categories from API
+const categories = ref([])
+const loadingCategories = ref(false)
+
 // Snackbar
 const snackbar = ref(false)
 const snackbarMessage = ref('')
@@ -47,12 +52,27 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, width: '200px', align: 'end' },
 ]
 
-const categories = [
-  { value: 'commercial', title: 'Commercial' },
-  { value: 'auto', title: 'Auto' },
-  { value: 'home', title: 'Home' },
-  { value: 'general', title: 'General' },
-]
+// Computed property to format categories for v-select
+const categoryOptions = computed(() => {
+  const options = categories.value.map(cat => ({
+    value: cat.name,
+    title: cat.name
+  }))
+  
+  // When editing, ensure the current template's category is in the list
+  if (editingTemplate.value && editingTemplate.value.category) {
+    const hasCategory = options.some(opt => opt.value === editingTemplate.value.category)
+    if (!hasCategory) {
+      // Add the template's current category as an option (legacy/orphaned category)
+      options.push({
+        value: editingTemplate.value.category,
+        title: `${editingTemplate.value.category} (legacy)`
+      })
+    }
+  }
+  
+  return options
+})
 
 const filteredTemplates = computed(() => {
   let result = templates.value
@@ -91,6 +111,21 @@ const loadTemplates = async () => {
   }
   finally {
     loading.value = false
+  }
+}
+
+const loadCategories = async () => {
+  loadingCategories.value = true
+  try {
+    const response = await getCategories()
+    categories.value = response.data || []
+  }
+  catch (error) {
+    console.error('Failed to load categories:', error)
+    showError('Failed to load document categories')
+  }
+  finally {
+    loadingCategories.value = false
   }
 }
 
@@ -222,6 +257,7 @@ const getFieldCount = template => {
 
 onMounted(() => {
   loadTemplates()
+  loadCategories()
 })
 </script>
 
@@ -271,7 +307,7 @@ onMounted(() => {
             <VSelect
               v-model="categoryFilter"
               label="Category"
-              :items="categories"
+              :items="categoryOptions"
               placeholder="All categories"
               clearable
               density="compact"
@@ -479,7 +515,8 @@ onMounted(() => {
           <VSelect
             v-model="editForm.category"
             label="Category"
-            :items="categories"
+            :items="categoryOptions"
+            :loading="loadingCategories"
             required
             class="mb-4"
           />
