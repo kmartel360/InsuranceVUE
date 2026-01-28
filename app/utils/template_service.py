@@ -125,9 +125,9 @@ class TemplateService:
             error_msg = str(e)
             # Provide more helpful error messages for common Jinja2 syntax errors
             if "expected token" in error_msg:
-                raise ValueError(f"Invalid Jinja2 syntax in template. {error_msg}. Check your template for malformed variables like {{{{{ or incomplete {% %} tags.")
+                raise ValueError(f"Invalid Jinja2 syntax in template. {error_msg}. Check your template for malformed variables like {{{{ {{{{ or incomplete {{% %}} tags.")
             elif "unexpected" in error_msg:
-                raise ValueError(f"Jinja2 syntax error in template. {error_msg}. Verify all {{ }} and {% %} tags are properly closed.")
+                raise ValueError(f"Jinja2 syntax error in template. {error_msg}. Verify all {{{{ }}}} and {{% %}} tags are properly closed.")
             else:
                 raise ValueError(f"Error parsing template: {error_msg}")
     
