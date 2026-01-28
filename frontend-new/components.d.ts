@@ -25,6 +25,7 @@ declare module 'vue' {
     TemplateUploadDialog: typeof import('./src/components/TemplateUploadDialog.vue')['default']
     ThemeSwitcher: typeof import('./src/@core/components/ThemeSwitcher.vue')['default']
     UpgradeToPro: typeof import('./src/components/UpgradeToPro.vue')['default']
+    VariableReference: typeof import('./src/components/VariableReference.vue')['default']
     VStepperIcon: typeof import('./src/components/VStepperIcon.vue')['default']
     VStepperStepIcon: typeof import('./src/components/VStepperStepIcon.vue')['default']
     VueApexCharts: typeof import('vue3-apexcharts')['default']

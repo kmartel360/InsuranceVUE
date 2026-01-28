@@ -39,3 +39,7 @@ class Config:
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB max file upload
     UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', 'instance/uploads')
     TEMPLATE_FOLDER = os.getenv('TEMPLATE_FOLDER', 'instance/document_templates')
+    # Email template broker information
+    BROKER_NAME = os.getenv('BROKER_NAME', 'Your Insurance Broker')
+    BROKER_EMAIL = os.getenv('BROKER_EMAIL', 'broker@example.com')
+    BROKER_PHONE = os.getenv('BROKER_PHONE', '(555) 123-4567')

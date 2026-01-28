@@ -1,13 +1,17 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { emailTemplateApi } from '@/services/api'
+import VariableReference from '@/components/VariableReference.vue'
 
 const loading = ref(false)
 const activeTemplate = ref('renewal')
 const showPreview = ref(false)
 const showNewTemplateDialog = ref(false)
+const showVariableReference = ref(false)
 const newTemplateName = ref('')
 const newTemplateKey = ref('')
+const subjectFieldRef = ref(null)
+const bodyFieldRef = ref(null)
 
 // Default templates
 const defaultTemplates = {
@@ -184,13 +188,24 @@ const getTemplateIcon = (key) => {
   return iconMap[key] || { icon: 'ri-mail-line', color: 'secondary' }
 }
 
-const availableVariables = [
-  { variable: '{client_name}', description: 'Client full name' },
-  { variable: '{first_name}', description: 'Client first name' },
-  { variable: '{company_name}', description: 'Company name (for commercial clients)' },
-  { variable: '{email}', description: 'Client email' },
-  { variable: '{phone}', description: 'Client phone' }
-]
+const insertVariable = (variable) => {
+  // Insert variable at cursor position in the body textarea
+  const textarea = bodyFieldRef.value?.$el?.querySelector('textarea')
+  if (textarea) {
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const template = templates.value[activeTemplate.value]
+    const text = template.body
+    
+    template.body = text.substring(0, start) + variable + text.substring(end)
+    
+    // Set cursor position after inserted variable
+    setTimeout(() => {
+      textarea.focus()
+      textarea.setSelectionRange(start + variable.length, start + variable.length)
+    }, 0)
+  }
+}
 
 const loadTemplates = async () => {
   loading.value = true
@@ -355,26 +370,25 @@ const deleteTemplate = async () => {
   }
 }
 
-const copyVariable = (variable) => {
-  navigator.clipboard.writeText(variable)
-  // Could show a toast notification here
-}
-
 const previewSampleText = ref('')
+const previewSubjectText = ref('')
 
-const generatePreview = () => {
-  const template = templates.value[activeTemplate.value]
-  let preview = template.body
-  
-  // Replace variables with sample data
-  preview = preview.replace(/{client_name}/g, 'John Smith')
-  preview = preview.replace(/{first_name}/g, 'John')
-  preview = preview.replace(/{company_name}/g, 'ABC Corporation')
-  preview = preview.replace(/{email}/g, 'john.smith@example.com')
-  preview = preview.replace(/{phone}/g, '(555) 123-4567')
-  
-  previewSampleText.value = preview
-  showPreview.value = true
+const generatePreview = async () => {
+  loading.value = true
+  try {
+    const response = await emailTemplateApi.preview(activeTemplate.value, {
+      use_sample_data: true
+    })
+    
+    previewSubjectText.value = response.data.subject
+    previewSampleText.value = response.data.body
+    showPreview.value = true
+  } catch (error) {
+    console.error('Error generating preview:', error)
+    alert('Error generating preview: ' + (error.response?.data?.error || error.message))
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
@@ -437,32 +451,23 @@ onMounted(() => {
             
             <VDivider class="my-4" />
             
-            <div class="text-subtitle-2 mb-3">Available Variables</div>
-            <VList density="compact">
-              <VListItem
-                v-for="variable in availableVariables"
-                :key="variable.variable"
-                density="compact"
-              >
-                <VListItemTitle>
-                  <code class="text-caption">{{ variable.variable }}</code>
-                </VListItemTitle>
-                <VListItemSubtitle class="text-caption">
-                  {{ variable.description }}
-                </VListItemSubtitle>
-                <template #append>
-                  <VBtn
-                    icon
-                    size="x-small"
-                    variant="text"
-                    @click="copyVariable(variable.variable)"
-                  >
-                    <VIcon icon="ri-file-copy-line" size="small" />
-                    <VTooltip activator="parent" location="top">Copy</VTooltip>
-                  </VBtn>
-                </template>
-              </VListItem>
-            </VList>
+            <div class="d-flex align-center justify-space-between mb-3">
+              <div class="text-subtitle-2">Available Variables</div>
+            </div>
+            
+            <VBtn
+              block
+              color="primary"
+              variant="outlined"
+              prepend-icon="ri-code-s-slash-line"
+              @click="showVariableReference = true"
+            >
+              View All Variables
+            </VBtn>
+            
+            <div class="text-caption text-medium-emphasis mt-3">
+              Click to see all available variables from Client, Policy, and Insurance Company models.
+            </div>
           </VCol>
           
           <!-- Template Editor -->
@@ -511,18 +516,31 @@ onMounted(() => {
               
               <VCardText>
                 <VTextField
+                  ref="subjectFieldRef"
                   v-model="templates[activeTemplate].subject"
                   label="Email Subject"
                   variant="outlined"
                   class="mb-4"
                 />
                 
+                <div class="d-flex align-center justify-space-between mb-2">
+                  <label class="text-body-2 text-medium-emphasis">Email Body</label>
+                  <VBtn
+                    size="small"
+                    variant="outlined"
+                    prepend-icon="ri-code-s-slash-line"
+                    @click="showVariableReference = true"
+                  >
+                    Insert Variable
+                  </VBtn>
+                </div>
+                
                 <VTextarea
+                  ref="bodyFieldRef"
                   v-model="templates[activeTemplate].body"
-                  label="Email Body"
                   variant="outlined"
                   rows="20"
-                  hint="Use variables like {client_name}, {first_name}, etc. to personalize emails"
+                  hint="Use variables like {client_name}, {first_name}, etc. to personalize emails. Click 'Insert Variable' to see all available options."
                   persistent-hint
                 />
               </VCardText>
@@ -553,7 +571,7 @@ onMounted(() => {
           <div class="mb-4">
             <div class="text-subtitle-2 mb-2">Subject:</div>
             <div class="pa-3 bg-surface-variant rounded">
-              {{ templates[activeTemplate]?.subject.replace(/{client_name}/g, 'John Smith') }}
+              {{ previewSubjectText }}
             </div>
           </div>
           
@@ -622,5 +640,11 @@ onMounted(() => {
         </VCardActions>
       </VCard>
     </VDialog>
+    
+    <!-- Variable Reference Dialog -->
+    <VariableReference
+      v-model="showVariableReference"
+      @insert="insertVariable"
+    />
   </div>
 </template>

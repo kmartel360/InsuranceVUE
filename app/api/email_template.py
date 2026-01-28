@@ -3,7 +3,9 @@ Email template API endpoints.
 """
 from flask import Blueprint, request, jsonify
 from app.extensions import db
-from models import EmailTemplate
+from models import EmailTemplate, Client, Policy, InsuranceCompany
+from sqlalchemy import inspect
+from app.utils.email_renderer import render_email_template, get_preview_context
 
 bp = Blueprint("email_template", __name__, url_prefix="/api/email-templates")
 
@@ -119,6 +121,152 @@ def reset_template(key):
     db.session.commit()
     
     return jsonify(template.to_dict())
+
+
+@bp.route("/available-variables", methods=["GET"])
+def get_available_variables():
+    """Get all available variables for email templates from Client, Policy, and InsuranceCompany models."""
+    
+    def get_model_fields(model, model_name):
+        """Extract field information from a SQLAlchemy model."""
+        inspector = inspect(model)
+        fields = []
+        
+        # Define human-readable labels and descriptions for fields
+        field_descriptions = {
+            # Client fields
+            'customer_code': 'Client customer code (6 digits)',
+            'customer_type': 'Client type (personal or commercial)',
+            'name': 'Full name',
+            'first_name': 'First name',
+            'last_name': 'Last name',
+            'first_name_2': 'Second person first name (spouse)',
+            'last_name_2': 'Second person last name (spouse)',
+            'company_name': 'Company name (for commercial clients)',
+            'contact': 'Contact person',
+            'phone': 'Phone number',
+            'email': 'Email address',
+            'address': 'Full address',
+            'address1': 'Address line 1',
+            'address2': 'Address line 2',
+            'city': 'City',
+            'province': 'Province/State',
+            'postal_code': 'Postal/ZIP code',
+            'active': 'Active status',
+            'created_at': 'Date created',
+            'updated_at': 'Date updated',
+            
+            # Policy fields
+            'policy_number': 'Policy number',
+            'line_of_business_id': 'Line of business ID',
+            'start_date': 'Policy start date',
+            'expiry_date': 'Policy expiry date',
+            'is_renewal': 'Is renewal policy',
+            'premium': 'Original premium amount',
+            'latest_premium': 'Current premium amount',
+            'is_active': 'Policy active status',
+            'commission_rate': 'Commission rate',
+            'statement_month': 'Statement month',
+            'actual_commission': 'Actual commission amount',
+            
+            # Insurance Company fields
+            'insurance_company_name': 'Insurance company name',
+            'insurance_company_phone': 'Insurance company phone',
+            'insurance_company_address1': 'Insurance company address line 1',
+            'insurance_company_address2': 'Insurance company address line 2',
+            'insurance_company_city': 'Insurance company city',
+            'insurance_company_province': 'Insurance company province',
+            'insurance_company_postal_code': 'Insurance company postal code',
+        }
+        
+        # Get column names, excluding internal fields
+        excluded_fields = ['id', '_version', 'version', 'events_json', 'emails', 'client_customer_code', 'insurance_company_id']
+        
+        for column in inspector.columns:
+            if column.name not in excluded_fields:
+                field_name = column.name
+                # For insurance company, prefix field names
+                if model_name == 'InsuranceCompany':
+                    field_name = f'insurance_company_{column.name}'
+                
+                variable = f'{{{field_name}}}'
+                description = field_descriptions.get(field_name, f'{field_name.replace("_", " ").title()}')
+                
+                fields.append({
+                    'variable': variable,
+                    'field_name': field_name,
+                    'description': description,
+                    'type': str(column.type)
+                })
+        
+        return fields
+    
+    # Get fields from all three models
+    client_fields = get_model_fields(Client, 'Client')
+    policy_fields = get_model_fields(Policy, 'Policy')
+    insurance_company_fields = get_model_fields(InsuranceCompany, 'InsuranceCompany')
+    
+    return jsonify({
+        'data': {
+            'Client': client_fields,
+            'Policy': policy_fields,
+            'InsuranceCompany': insurance_company_fields
+        }
+    })
+
+
+@bp.route("/<string:key>/preview", methods=["POST"])
+def preview_template(key):
+    """
+    Preview an email template with actual or sample data.
+    
+    Request body (optional):
+    {
+        "customer_code": "123456",  // Optional: use specific client
+        "policy_id": 1,              // Optional: use specific policy
+        "use_sample_data": true      // Optional: use sample data (default if no IDs provided)
+    }
+    """
+    template = EmailTemplate.query.filter_by(key=key).first()
+    if not template:
+        return jsonify({"error": "Template not found"}), 404
+    
+    data = request.get_json() or {}
+    
+    # Determine data source
+    customer_code = data.get('customer_code')
+    policy_id = data.get('policy_id')
+    use_sample = data.get('use_sample_data', True)
+    
+    client = None
+    policy = None
+    insurance_company = None
+    
+    # Try to load actual data if IDs provided
+    if customer_code:
+        client = Client.query.filter_by(customer_code=customer_code).first()
+    
+    if policy_id:
+        policy = Policy.query.get(policy_id)
+        if policy and policy.insurance_company_rel:
+            insurance_company = policy.insurance_company_rel
+    
+    # Fall back to sample data if needed
+    if use_sample and not (client or policy or insurance_company):
+        preview_context = get_preview_context()
+        client = preview_context['client']
+        policy = preview_context['policy']
+        insurance_company = preview_context['insurance_company']
+    
+    # Render template
+    rendered_subject = render_email_template(template.subject, client, policy, insurance_company)
+    rendered_body = render_email_template(template.body, client, policy, insurance_company)
+    
+    return jsonify({
+        'subject': rendered_subject,
+        'body': rendered_body,
+        'using_sample_data': use_sample and not (customer_code or policy_id)
+    })
 
 
 def get_default_templates():

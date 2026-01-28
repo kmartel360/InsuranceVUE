@@ -384,6 +384,14 @@ export const emailTemplateApi = {
   
   reset(key) {
     return api.post(`/email-templates/${key}/reset`)
+  },
+  
+  getAvailableVariables() {
+    return api.get('/email-templates/available-variables')
+  },
+  
+  preview(key, data = {}) {
+    return api.post(`/email-templates/${key}/preview`, data)
   }
 }
 
