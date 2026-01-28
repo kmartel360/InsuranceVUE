@@ -168,6 +168,7 @@ export default {
   updateCategory,
   deleteCategory,
   toggleCategoryActive,
+  reorderCategories,
   getAllCategories,
   getClientDocuments,
   uploadDocument,
