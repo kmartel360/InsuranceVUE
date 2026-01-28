@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import draggable from 'vuedraggable'
+import { VueDraggable } from 'vue-draggable-plus'
 import documentApi from '@/services/documentApi'
 
 const loading = ref(false)
@@ -82,7 +82,7 @@ const loadCategories = async () => {
 
 const handleDragEnd = async () => {
   // Update sort_order based on new positions
-  const updates = categories.value.map((cat, index) => ({
+  const updates = filteredCategories.value.map((cat, index) => ({
     id: cat.id,
     sort_order: index + 1
   }))
@@ -91,7 +91,7 @@ const handleDragEnd = async () => {
   try {
     await documentApi.reorderCategories(updates)
     // Update local sort_order values
-    categories.value.forEach((cat, index) => {
+    filteredCategories.value.forEach((cat, index) => {
       cat.sort_order = index + 1
     })
     showSuccess('Category order updated')
@@ -291,20 +291,20 @@ onMounted(async () => {
           <div class="text-h6 text-medium-emphasis">No categories found</div>
         </div>
         
-        <draggable
+        <VueDraggable
           v-else
           v-model="filteredCategories"
-          item-key="id"
           handle=".drag-handle"
           @end="handleDragEnd"
           class="category-list"
         >
-          <template #item="{ element: item }">
-            <VCard
-              variant="outlined"
-              class="mb-3 category-item"
-              :class="{ 'opacity-50': !item.is_active }"
-            >
+          <VCard
+            v-for="item in filteredCategories"
+            :key="item.id"
+            variant="outlined"
+            class="mb-3 category-item"
+            :class="{ 'opacity-50': !item.is_active }"
+          >
               <VCardText class="pa-4">
                 <VRow align="center">
                   <!-- Drag Handle -->
@@ -418,8 +418,7 @@ onMounted(async () => {
                 </VRow>
               </VCardText>
             </VCard>
-          </template>
-        </draggable>
+        </VueDraggable>
       </VCardText>
     </VCard>
 
