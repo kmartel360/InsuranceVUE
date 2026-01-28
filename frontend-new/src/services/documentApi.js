@@ -70,6 +70,15 @@ export const toggleCategoryActive = async (categoryId) => {
 }
 
 /**
+ * Batch update category sort orders
+ * @param {Array} categories - Array of {id, sort_order} objects
+ */
+export const reorderCategories = async (categories) => {
+  const response = await apiClient.post('/api/document-categories/reorder', { categories })
+  return response.data
+}
+
+/**
  * Get all document categories including inactive ones
  */
 export const getAllCategories = async () => {

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import draggable from 'vuedraggable'
 import documentApi from '@/services/documentApi'
 
 const loading = ref(false)
@@ -8,10 +9,7 @@ const showDialog = ref(false)
 const editingCategory = ref(null)
 const showDeleteDialog = ref(false)
 const categoryToDelete = ref(null)
-
-// Drag and drop state
-const draggedIndex = ref(null)
-const dragOverIndex = ref(null)
+const reordering = ref(false)
 
 // Form
 const categoryForm = ref({
@@ -37,23 +35,73 @@ const snackbarColor = ref('success')
 // Filter
 const showInactive = ref(false)
 
-const filteredCategories = computed(() => {
-  if (showInactive.value) {
-    return categories.value
+const headers = [
+  { title: 'Sort Order', key: 'sort_order', sortable: true, width: '120px' },
+  { title: 'Name', key: 'name', sortable: true },
+  { title: 'Type', key: 'category_type', sortable: true, width: '150px' },
+  { title: 'Description', key: 'description', sortable: false },
+  { title: 'Document Count', key: 'document_count', sortable: true, width: '150px' },
+  { title: 'Status', key: 'is_active', sortable: true, width: '120px' },
+  { title: 'Actions', key: 'actions', sortable: false, width: '200px', align: 'end' },
+]
+
+// Use a writable computed that works with draggable
+const filteredCategories = computed({
+  get: () => {
+    if (showInactive.value) {
+      return categories.value
+    }
+    return categories.value.filter(c => c.is_active)
+  },
+  set: (value) => {
+    // When dragging, update the main categories array
+    // Need to preserve inactive items if they exist
+    if (showInactive.value) {
+      categories.value = value
+    } else {
+      // Merge the reordered active items back with inactive items
+      const inactiveItems = categories.value.filter(c => !c.is_active)
+      categories.value = [...value, ...inactiveItems]
+    }
   }
-  return categories.value.filter(c => c.is_active)
 })
 
 const loadCategories = async () => {
   loading.value = true
   try {
     const data = await documentApi.getAllCategories()
-    categories.value = data.data || []
+    // Sort by sort_order to ensure proper display
+    categories.value = (data.data || []).sort((a, b) => a.sort_order - b.sort_order)
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')
   } finally {
     loading.value = false
+  }
+}
+
+const handleDragEnd = async () => {
+  // Update sort_order based on new positions
+  const updates = categories.value.map((cat, index) => ({
+    id: cat.id,
+    sort_order: index + 1
+  }))
+  
+  reordering.value = true
+  try {
+    await documentApi.reorderCategories(updates)
+    // Update local sort_order values
+    categories.value.forEach((cat, index) => {
+      cat.sort_order = index + 1
+    })
+    showSuccess('Category order updated')
+  } catch (error) {
+    console.error('Failed to reorder categories:', error)
+    showError('Failed to update category order')
+    // Reload to get correct order
+    await loadCategories()
+  } finally {
+    reordering.value = false
   }
 }
 
@@ -170,65 +218,6 @@ const showError = (message) => {
   snackbar.value = true
 }
 
-// Drag and drop handlers
-const handleDragStart = (index) => {
-  draggedIndex.value = index
-}
-
-const handleDragOver = (index) => {
-  if (draggedIndex.value === null) return
-  dragOverIndex.value = index
-}
-
-const handleDragEnd = async () => {
-  if (draggedIndex.value === null || dragOverIndex.value === null) {
-    draggedIndex.value = null
-    dragOverIndex.value = null
-    return
-  }
-
-  if (draggedIndex.value === dragOverIndex.value) {
-    draggedIndex.value = null
-    dragOverIndex.value = null
-    return
-  }
-
-  // Reorder the array
-  const items = [...filteredCategories.value]
-  const [movedItem] = items.splice(draggedIndex.value, 1)
-  items.splice(dragOverIndex.value, 0, movedItem)
-
-  // Update sort_order for all items
-  const updates = items.map((item, index) => ({
-    id: item.id,
-    sort_order: index + 1
-  }))
-
-  try {
-    // Update all categories with new sort order
-    loading.value = true
-    await Promise.all(
-      updates.map(update => 
-        documentApi.updateCategory(update.id, { sort_order: update.sort_order })
-      )
-    )
-    
-    showSuccess('Category order updated successfully')
-    await loadCategories()
-  } catch (error) {
-    console.error('Failed to update sort order:', error)
-    showError('Failed to update category order')
-  } finally {
-    loading.value = false
-    draggedIndex.value = null
-    dragOverIndex.value = null
-  }
-}
-
-const handleDragLeave = () => {
-  dragOverIndex.value = null
-}
-
 onMounted(async () => {
   await loadCategories()
 })
@@ -259,144 +248,178 @@ onMounted(async () => {
 
     <!-- Filters -->
     <VRow class="mb-4">
-      <VCol cols="12" md="3">
+      <VCol cols="12" md="auto">
         <VCheckbox
           v-model="showInactive"
           label="Show inactive categories"
           density="compact"
         />
       </VCol>
+      <VCol cols="12" md="auto">
+        <VAlert
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mb-0"
+        >
+          <VIcon icon="ri-draggable" size="16" class="me-2" />
+          Drag categories to reorder
+        </VAlert>
+      </VCol>
     </VRow>
 
-    <!-- Categories List (Draggable) -->
+    <!-- Categories List -->
     <VCard>
       <VCardText>
         <VAlert
-          v-if="filteredCategories.length > 0"
+          v-if="reordering"
           type="info"
           variant="tonal"
           density="compact"
           class="mb-4"
         >
-          <VIcon icon="ri-drag-move-line" class="me-2" />
-          Drag and drop categories to reorder them
+          <VIcon icon="ri-loader-4-line" class="animate-spin me-2" />
+          Saving new order...
         </VAlert>
-
-        <VProgressLinear
-          v-if="loading"
-          indeterminate
-          color="primary"
-          class="mb-4"
-        />
-
-        <div v-if="filteredCategories.length === 0" class="text-center pa-8 text-medium-emphasis">
-          <VIcon icon="ri-folder-line" size="48" class="mb-2" />
-          <div class="text-h6">No categories found</div>
-          <div class="text-body-2">Create a category to get started</div>
+        
+        <div v-if="loading" class="text-center pa-8">
+          <VProgressCircular indeterminate color="primary" />
         </div>
-
-        <VList v-else class="pa-0">
-          <VListItem
-            v-for="(item, index) in filteredCategories"
-            :key="item.id"
-            draggable="true"
-            @dragstart="handleDragStart(index)"
-            @dragover.prevent="handleDragOver(index)"
-            @dragend="handleDragEnd"
-            @dragleave="handleDragLeave"
-            :class="{
-              'drag-over': dragOverIndex === index && draggedIndex !== index,
-              'dragging': draggedIndex === index
-            }"
-            class="category-item mb-2 pa-4"
-          >
-            <template #prepend>
-              <VIcon icon="ri-drag-move-line" class="drag-handle me-3" size="20" />
-            </template>
-
-            <VListItemTitle class="d-flex align-center gap-2">
-              <span class="font-weight-medium">{{ item.name }}</span>
-              <VChip
-                size="x-small"
-                :color="item.category_type === 'client_document' ? 'primary' : item.category_type === 'tax_document' ? 'warning' : 'default'"
-              >
-                {{ item.category_type === 'client_document' ? 'Client' : item.category_type === 'tax_document' ? 'Tax' : 'General' }}
-              </VChip>
-              <VChip
-                :color="item.is_active ? 'success' : 'default'"
-                size="x-small"
-              >
-                {{ item.is_active ? 'Active' : 'Inactive' }}
-              </VChip>
-            </VListItemTitle>
-
-            <VListItemSubtitle class="mt-1">
-              <div class="d-flex align-center gap-4">
-                <span class="text-caption">{{ item.description || 'No description' }}</span>
-                <VChip
-                  size="x-small"
-                  variant="tonal"
-                  :color="item.document_count > 0 ? 'primary' : 'default'"
-                >
-                  {{ item.document_count || 0 }} docs
-                </VChip>
-              </div>
-            </VListItemSubtitle>
-
-            <template #append>
-              <div class="d-flex gap-1">
-                <VTooltip location="top">
-                  <template #activator="{ props }">
-                    <VBtn
-                      v-bind="props"
-                      icon
+        
+        <div v-else-if="filteredCategories.length === 0" class="text-center pa-8">
+          <VIcon icon="ri-folder-line" size="64" color="grey" class="mb-4" />
+          <div class="text-h6 text-medium-emphasis">No categories found</div>
+        </div>
+        
+        <draggable
+          v-else
+          v-model="filteredCategories"
+          item-key="id"
+          handle=".drag-handle"
+          @end="handleDragEnd"
+          class="category-list"
+        >
+          <template #item="{ element: item }">
+            <VCard
+              variant="outlined"
+              class="mb-3 category-item"
+              :class="{ 'opacity-50': !item.is_active }"
+            >
+              <VCardText class="pa-4">
+                <VRow align="center">
+                  <!-- Drag Handle -->
+                  <VCol cols="auto">
+                    <VIcon
+                      icon="ri-draggable"
+                      size="20"
+                      class="drag-handle cursor-move text-medium-emphasis"
+                    />
+                  </VCol>
+                  
+                  <!-- Sort Order -->
+                  <VCol cols="auto">
+                    <VChip size="small" variant="tonal">
+                      {{ item.sort_order }}
+                    </VChip>
+                  </VCol>
+                  
+                  <!-- Name & Description -->
+                  <VCol>
+                    <div class="font-weight-medium">{{ item.name }}</div>
+                    <div v-if="item.description" class="text-caption text-medium-emphasis">
+                      {{ item.description }}
+                    </div>
+                  </VCol>
+                  
+                  <!-- Type -->
+                  <VCol cols="auto">
+                    <VChip
                       size="small"
-                      variant="text"
-                      color="primary"
-                      @click.stop="openEditDialog(item)"
+                      :color="item.category_type === 'client_document' ? 'primary' : item.category_type === 'tax_document' ? 'warning' : 'default'"
                     >
-                      <VIcon icon="ri-edit-line" size="18" />
-                    </VBtn>
-                  </template>
-                  <span>Edit</span>
-                </VTooltip>
-
-                <VTooltip location="top">
-                  <template #activator="{ props }">
-                    <VBtn
-                      v-bind="props"
-                      icon
+                      {{ item.category_type === 'client_document' ? 'Client' : item.category_type === 'tax_document' ? 'Tax' : 'General' }}
+                    </VChip>
+                  </VCol>
+                  
+                  <!-- Document Count -->
+                  <VCol cols="auto">
+                    <VChip
                       size="small"
-                      variant="text"
-                      :color="item.is_active ? 'warning' : 'success'"
-                      @click.stop="toggleActive(item)"
+                      variant="tonal"
+                      :color="item.document_count > 0 ? 'primary' : 'default'"
                     >
-                      <VIcon :icon="item.is_active ? 'ri-eye-off-line' : 'ri-eye-line'" size="18" />
-                    </VBtn>
-                  </template>
-                  <span>{{ item.is_active ? 'Deactivate' : 'Activate' }}</span>
-                </VTooltip>
-
-                <VTooltip location="top">
-                  <template #activator="{ props }">
-                    <VBtn
-                      v-bind="props"
-                      icon
+                      {{ item.document_count || 0 }} docs
+                    </VChip>
+                  </VCol>
+                  
+                  <!-- Status -->
+                  <VCol cols="auto">
+                    <VChip
+                      :color="item.is_active ? 'success' : 'default'"
                       size="small"
-                      variant="text"
-                      color="error"
-                      @click.stop="confirmDelete(item)"
-                      :disabled="item.document_count > 0"
                     >
-                      <VIcon icon="ri-delete-bin-line" size="18" />
-                    </VBtn>
-                  </template>
-                  <span>{{ item.document_count > 0 ? 'Cannot delete - has documents' : 'Delete' }}</span>
-                </VTooltip>
-              </div>
-            </template>
-          </VListItem>
-        </VList>
+                      {{ item.is_active ? 'Active' : 'Inactive' }}
+                    </VChip>
+                  </VCol>
+                  
+                  <!-- Actions -->
+                  <VCol cols="auto">
+                    <div class="d-flex gap-1">
+                      <VTooltip location="top">
+                        <template #activator="{ props }">
+                          <VBtn
+                            v-bind="props"
+                            icon
+                            size="small"
+                            variant="text"
+                            color="primary"
+                            @click="openEditDialog(item)"
+                          >
+                            <VIcon icon="ri-edit-line" size="20" />
+                          </VBtn>
+                        </template>
+                        <span>Edit Category</span>
+                      </VTooltip>
+
+                      <VTooltip location="top">
+                        <template #activator="{ props }">
+                          <VBtn
+                            v-bind="props"
+                            icon
+                            size="small"
+                            variant="text"
+                            :color="item.is_active ? 'warning' : 'success'"
+                            @click="toggleActive(item)"
+                          >
+                            <VIcon :icon="item.is_active ? 'ri-eye-off-line' : 'ri-eye-line'" size="20" />
+                          </VBtn>
+                        </template>
+                        <span>{{ item.is_active ? 'Deactivate' : 'Activate' }}</span>
+                      </VTooltip>
+
+                      <VTooltip location="top">
+                        <template #activator="{ props }">
+                          <VBtn
+                            v-bind="props"
+                            icon
+                            size="small"
+                            variant="text"
+                            color="error"
+                            @click="confirmDelete(item)"
+                            :disabled="item.document_count > 0"
+                          >
+                            <VIcon icon="ri-delete-bin-line" size="20" />
+                          </VBtn>
+                        </template>
+                        <span>{{ item.document_count > 0 ? 'Cannot delete - has documents' : 'Delete Category' }}</span>
+                      </VTooltip>
+                    </div>
+                  </VCol>
+                </VRow>
+              </VCardText>
+            </VCard>
+          </template>
+        </draggable>
       </VCardText>
     </VCard>
 
@@ -457,16 +480,6 @@ onMounted(async () => {
                   v-model="categoryForm.requires_policy"
                   label="Requires Policy"
                   hint="Policy selection mandatory when uploading"
-                  persistent-hint
-                />
-              </VCol>
-
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model.number="categoryForm.sort_order"
-                  label="Sort Order"
-                  type="number"
-                  hint="Lower numbers appear first"
                   persistent-hint
                 />
               </VCol>
@@ -559,36 +572,37 @@ onMounted(async () => {
   </div>
 </template>
 <style scoped>
-.category-item {
+.drag-handle {
   cursor: move;
+  transition: color 0.2s;
+}
+
+.drag-handle:hover {
+  color: rgb(var(--v-theme-primary)) !important;
+}
+
+.category-item {
   transition: all 0.3s ease;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  background-color: rgb(var(--v-theme-surface));
 }
 
 .category-item:hover {
-  background-color: rgb(var(--v-theme-surface-variant));
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.category-item.dragging {
-  opacity: 0.5;
-  transform: scale(0.98);
+.cursor-move {
+  cursor: move;
 }
 
-.category-item.drag-over {
-  border-color: rgb(var(--v-theme-primary));
-  background-color: rgba(var(--v-theme-primary), 0.08);
-  transform: scale(1.02);
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
 
-.drag-handle {
-  cursor: grab;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.drag-handle:active {
-  cursor: grabbing;
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

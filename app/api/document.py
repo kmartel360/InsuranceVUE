@@ -191,6 +191,58 @@ def delete_document_category(category_id):
         return jsonify({'error': str(e)}), 500
 
 
+@api_bp.route('/document-categories/reorder', methods=['POST'])
+def reorder_categories():
+    """
+    Batch update sort order for categories.
+    
+    JSON Body:
+    {
+        "categories": [
+            {"id": 1, "sort_order": 1},
+            {"id": 2, "sort_order": 2},
+            ...
+        ]
+    }
+    
+    Returns:
+        Success message
+    """
+    try:
+        data = request.get_json()
+        if not data or 'categories' not in data:
+            return jsonify({'error': 'categories array is required'}), 400
+        
+        categories_data = data['categories']
+        if not isinstance(categories_data, list):
+            return jsonify({'error': 'categories must be an array'}), 400
+        
+        # Update each category's sort order
+        for item in categories_data:
+            category_id = item.get('id')
+            sort_order = item.get('sort_order')
+            
+            if category_id is None or sort_order is None:
+                continue
+            
+            category = DocumentCategory.query.get(category_id)
+            if category:
+                category.sort_order = sort_order
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Updated sort order for {len(categories_data)} categories',
+            'updated_count': len(categories_data)
+        }), 200
+    
+    except Exception as e:
+        print(f"Error reordering categories: {e}")
+        traceback.print_exc()
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+
 @api_bp.route('/document-categories/<int:category_id>/toggle-active', methods=['POST'])
 def toggle_category_active(category_id):
     """
