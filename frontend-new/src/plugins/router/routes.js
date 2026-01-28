@@ -91,8 +91,8 @@ export const routes = [
         component: () => import('@/views/pages/account-settings/account-settings.vue'),
       },
       {
-        path: 'admin/document-categories',
-        component: () => import('@/views/pages/admin/document-categories.vue'),
+        path: 'admin/templates',
+        component: () => import('@/views/pages/admin/templates-unified.vue'),
       },
       {
         path: 'admin/system-settings',
@@ -101,10 +101,6 @@ export const routes = [
       {
         path: 'admin/user-management',
         component: () => import('@/views/pages/admin/UserManagement.vue'),
-      },
-      {
-        path: 'admin/templates',
-        component: () => import('@/views/pages/admin/templates.vue'),
       },
     ],
   },

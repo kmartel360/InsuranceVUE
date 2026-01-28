@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { clientApi, policyApi, todoApi } from '@/services/api'
+import { clientApi, policyApi, todoApi, emailTemplateApi } from '@/services/api'
 import api from '@/services/api'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
@@ -47,6 +47,12 @@ const showNewPolicyDialog = ref(false)
 // Edit event dialog
 const showEditEventDialog = ref(false)
 const selectedEvent = ref(null)
+
+// Email dialog
+const showEmailDialog = ref(false)
+const emailTemplates = ref({})
+const selectedEmailTemplate = ref('renewal')
+const loadingEmailTemplates = ref(false)
 
 // Edit client dialog
 const showEditClientDialog = ref(false)
@@ -363,6 +369,88 @@ const activePolicies = computed(() => {
 const inactivePolicies = computed(() => {
   return policies.value.filter(p => !p.is_active)
 })
+
+const loadEmailTemplates = async () => {
+  loadingEmailTemplates.value = true
+  try {
+    const response = await emailTemplateApi.getAll()
+    emailTemplates.value = {}
+    response.data.data.forEach(template => {
+      emailTemplates.value[template.key] = template
+    })
+    // Set default to renewal if available, otherwise first template
+    const keys = Object.keys(emailTemplates.value)
+    if (keys.length > 0) {
+      selectedEmailTemplate.value = emailTemplates.value['renewal'] ? 'renewal' : keys[0]
+    }
+  } catch (error) {
+    console.error('Error loading email templates:', error)
+  } finally {
+    loadingEmailTemplates.value = false
+  }
+}
+
+const openEmailDialog = () => {
+  if (!client.value.email) {
+    actionError.value = true
+    actionMessage.value = 'This client does not have an email address on file.'
+    return
+  }
+  showEmailDialog.value = true
+}
+
+const sendEmail = async (templateKey = null) => {
+  if (!client.value.email) {
+    actionError.value = true
+    actionMessage.value = 'This client does not have an email address on file.'
+    return
+  }
+  
+  let subject = ''
+  let body = ''
+  
+  if (templateKey && emailTemplates.value[templateKey]) {
+    // Use template with variable substitution
+    const template = emailTemplates.value[templateKey]
+    subject = template.subject
+    body = template.body
+    
+    // Simple variable replacement (can be enhanced to use backend rendering)
+    const replacements = {
+      client_name: client.value.name || '',
+      name: client.value.name || '',
+      first_name: client.value.first_name || '',
+      last_name: client.value.last_name || '',
+      company_name: client.value.company_name || '',
+      contact: client.value.contact || '',
+      phone: client.value.phone || '',
+      email: client.value.email || '',
+      customer_code: client.value.customer_code || '',
+      address: client.value.address || '',
+      address1: client.value.address1 || '',
+      address2: client.value.address2 || '',
+      city: client.value.city || '',
+      province: client.value.province || '',
+      postal_code: client.value.postal_code || ''
+    }
+    
+    Object.keys(replacements).forEach(key => {
+      const regex = new RegExp(`\\{${key}\\}`, 'g')
+      subject = subject.replace(regex, replacements[key])
+      body = body.replace(regex, replacements[key])
+    })
+  }
+  
+  // Encode for mailto URL
+  const encodedSubject = encodeURIComponent(subject)
+  const encodedBody = encodeURIComponent(body)
+  
+  // Open default email client
+  window.location.href = `mailto:${client.value.email}?subject=${encodedSubject}&body=${encodedBody}`
+  
+  // Close dialog
+  showEmailDialog.value = false
+}
 
 const loadClient = async () => {
   loading.value = true
@@ -688,6 +776,7 @@ onMounted(() => {
   loadPolicies()
   loadTodos()
   loadCommercialApplications()
+  loadEmailTemplates()
 })
 </script>
 
@@ -704,6 +793,18 @@ onMounted(() => {
         </VBtn>
         Client Details
         <VSpacer />
+        <VBtn
+          color="info"
+          class="me-2"
+          @click="openEmailDialog"
+          :disabled="!client?.email"
+        >
+          <VIcon
+            start
+            icon="ri-mail-send-line"
+          />
+          Send Email
+        </VBtn>
         <VBtn
           color="warning"
           class="me-2"
@@ -1790,6 +1891,83 @@ onMounted(() => {
     >
       {{ actionMessage }}
     </VSnackbar>
+
+    <!-- Email Dialog -->
+    <VDialog
+      v-model="showEmailDialog"
+      max-width="600"
+    >
+      <VCard>
+        <VCardTitle>
+          <VIcon icon="ri-mail-send-line" class="me-2" />
+          Send Email to {{ client?.name }}
+        </VCardTitle>
+        <VCardText>
+          <VRow>
+            <VCol cols="12">
+              <VAlert
+                type="info"
+                variant="tonal"
+                class="mb-4"
+              >
+                <div class="d-flex align-center">
+                  <VIcon icon="ri-information-line" class="me-2" />
+                  <div>
+                    <div class="font-weight-medium">Email Address: {{ client?.email }}</div>
+                    <div class="text-caption">This will open your default email client</div>
+                  </div>
+                </div>
+              </VAlert>
+            </VCol>
+            
+            <VCol cols="12">
+              <div class="text-subtitle-2 mb-2">Choose Email Type:</div>
+            </VCol>
+            
+            <VCol cols="12">
+              <VRadioGroup v-model="selectedEmailTemplate">
+                <VRadio
+                  v-for="(template, key) in emailTemplates"
+                  :key="key"
+                  :value="key"
+                >
+                  <template #label>
+                    <div>
+                      <div class="font-weight-medium">{{ template.name }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ template.subject }}</div>
+                    </div>
+                  </template>
+                </VRadio>
+                <VRadio value="blank">
+                  <template #label>
+                    <div>
+                      <div class="font-weight-medium">Blank Email</div>
+                      <div class="text-caption text-medium-emphasis">Start with an empty email</div>
+                    </div>
+                  </template>
+                </VRadio>
+              </VRadioGroup>
+            </VCol>
+          </VRow>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="showEmailDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="sendEmail(selectedEmailTemplate === 'blank' ? null : selectedEmailTemplate)"
+          >
+            <VIcon start icon="ri-mail-send-line" />
+            Open Email Client
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
 
     <!-- Todo Dialog -->
     <VDialog

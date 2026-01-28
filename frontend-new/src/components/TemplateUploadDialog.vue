@@ -10,7 +10,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['update:modelValue', 'uploaded'])
+const emit = defineEmits(['update:modelValue', 'upload-complete'])
 
 const show = computed({
   get: () => props.modelValue,
@@ -161,12 +161,9 @@ const handleUpload = async () => {
     
     extractedVariables.value = response.extracted_variables || []
     
-    emit('uploaded', response.template)
-    
-    // Show success and redirect to field mapping
-    setTimeout(() => {
-      closeDialog()
-    }, 2000)
+    // Close dialog and emit event to open field mapping
+    closeDialog()
+    emit('upload-complete', response.template)
   }
   catch (err) {
     error.value = err.response?.data?.message || err.message || 'Upload failed'

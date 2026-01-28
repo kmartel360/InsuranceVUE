@@ -185,16 +185,8 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
   
   <VerticalNavLink
     :item="{
-      title: 'Document Categories',
-      icon: 'ri-folder-settings-line',
-      to: '/admin/document-categories',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Document Templates',
-      icon: 'ri-file-text-line',
+      title: 'Templates & Categories',
+      icon: 'ri-file-list-3-line',
       to: '/admin/templates',
     }"
   />

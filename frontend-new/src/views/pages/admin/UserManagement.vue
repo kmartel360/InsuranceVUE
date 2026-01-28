@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import userManagementApi from '@/services/userManagementApi'
+import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 
 // State
 const users = ref([])
