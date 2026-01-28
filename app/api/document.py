@@ -191,7 +191,7 @@ def delete_document_category(category_id):
         return jsonify({'error': str(e)}), 500
 
 
-@api_bp.route('/document-categories/reorder', methods=['POST'])
+@api_bp.route('/document-categories/reorder', methods=['POST', 'OPTIONS'])
 def reorder_categories():
     """
     Batch update sort order for categories.
@@ -208,6 +208,10 @@ def reorder_categories():
     Returns:
         Success message
     """
+    # Handle preflight OPTIONS request
+    if request.method == 'OPTIONS':
+        return '', 204
+    
     try:
         data = request.get_json()
         if not data or 'categories' not in data:
