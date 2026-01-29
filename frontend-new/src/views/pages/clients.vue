@@ -41,8 +41,10 @@ const clientForm = ref({
   last_name_2: '',
   company_name: '',
   contact: '',
-  phone: '',
-  email: '',
+  phone: '',  // Legacy field
+  email: '',  // Legacy field
+  phones: [],  // JSON array: [{"type":"mobile","number":"555-1234"}, ...]
+  emails: [],  // JSON array: [{"type":"personal","email":"addr@co"}, ...]
   address: '',
   address1: '',
   address2: '',
@@ -51,6 +53,41 @@ const clientForm = ref({
   postal_code: '',
   active: true,
 })
+
+// Temp fields for adding phones/emails
+const newPhone = ref({ type: 'mobile', number: '' })
+const newEmail = ref({ type: 'personal', email: '' })
+
+const phoneTypes = ['mobile', 'home', 'work', 'fax', 'other']
+const emailTypes = ['personal', 'work', 'other']
+
+const addPhone = () => {
+  if (newPhone.value.number) {
+    if (!clientForm.value.phones) {
+      clientForm.value.phones = []
+    }
+    clientForm.value.phones.push({ ...newPhone.value })
+    newPhone.value = { type: 'mobile', number: '' }
+  }
+}
+
+const removePhone = (index) => {
+  clientForm.value.phones.splice(index, 1)
+}
+
+const addEmail = () => {
+  if (newEmail.value.email) {
+    if (!clientForm.value.emails) {
+      clientForm.value.emails = []
+    }
+    clientForm.value.emails.push({ ...newEmail.value })
+    newEmail.value = { type: 'personal', email: '' }
+  }
+}
+
+const removeEmail = (index) => {
+  clientForm.value.emails.splice(index, 1)
+}
 
 const rules = {
   required: v => !!v || 'Required',
@@ -178,7 +215,11 @@ const viewClient = customerCode => {
 
 const editClient = client => {
   editingClient.value = client
-  clientForm.value = { ...client }
+  clientForm.value = { 
+    ...client,
+    phones: client.phones ? JSON.parse(JSON.stringify(client.phones)) : [],
+    emails: client.emails ? JSON.parse(JSON.stringify(client.emails)) : [],
+  }
   showCreateDialog.value = true
 }
 
@@ -197,6 +238,8 @@ const closeDialog = () => {
     contact: '',
     phone: '',
     email: '',
+    phones: [],
+    emails: [],
     address: '',
     address1: '',
     address2: '',
@@ -205,6 +248,8 @@ const closeDialog = () => {
     postal_code: '',
     active: true,
   }
+  newPhone.value = { type: 'mobile', number: '' }
+  newEmail.value = { type: 'personal', email: '' }
 }
 
 const saveClient = async () => {
@@ -306,6 +351,24 @@ onMounted(() => {
         @click:row="(event, { item }) => viewClient(item.customer_code)"
         hover
       >
+        <template #item.email="{ item }">
+          <span v-if="item.emails && item.emails.length > 0">
+            {{ item.emails[0].email }}
+            <VChip v-if="item.emails.length > 1" size="x-small" class="ml-1">+{{ item.emails.length - 1 }}</VChip>
+          </span>
+          <span v-else-if="item.email" class="text-medium-emphasis">{{ item.email }}</span>
+          <span v-else class="text-disabled">—</span>
+        </template>
+
+        <template #item.phone="{ item }">
+          <span v-if="item.phones && item.phones.length > 0">
+            {{ item.phones[0].number }}
+            <VChip v-if="item.phones.length > 1" size="x-small" class="ml-1">+{{ item.phones.length - 1 }}</VChip>
+          </span>
+          <span v-else-if="item.phone" class="text-medium-emphasis">{{ item.phone }}</span>
+          <span v-else class="text-disabled">—</span>
+        </template>
+
         <template #item.active="{ item }">
           <VChip
             :color="item.active ? 'success' : 'error'"
@@ -443,19 +506,111 @@ onMounted(() => {
               <VCol cols="12">
                 <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Contact Information</div>
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="clientForm.phone"
-                  label="Phone"
-                />
+              
+              <!-- Phones Section -->
+              <VCol cols="12">
+                <div class="text-body-2 font-weight-medium mb-2">Phone Numbers</div>
+                
+                <!-- Existing phones -->
+                <div v-if="clientForm.phones && clientForm.phones.length > 0" class="mb-3">
+                  <VChip
+                    v-for="(phone, index) in clientForm.phones"
+                    :key="index"
+                    closable
+                    @click:close="removePhone(index)"
+                    class="ma-1"
+                  >
+                    <VIcon start :icon="`ri-phone-${phone.type === 'mobile' ? 'line' : phone.type === 'fax' ? 'line' : 'line'}`" size="18" />
+                    {{ phone.type }}: {{ phone.number }}
+                  </VChip>
+                </div>
+                
+                <!-- Add new phone -->
+                <VRow dense>
+                  <VCol cols="12" md="4">
+                    <VSelect
+                      v-model="newPhone.type"
+                      label="Type"
+                      :items="phoneTypes"
+                      density="compact"
+                    />
+                  </VCol>
+                  <VCol cols="12" md="6">
+                    <VTextField
+                      v-model="newPhone.number"
+                      label="Phone Number"
+                      density="compact"
+                      @keyup.enter="addPhone"
+                    />
+                  </VCol>
+                  <VCol cols="12" md="2">
+                    <VBtn
+                      color="primary"
+                      variant="tonal"
+                      size="small"
+                      @click="addPhone"
+                      :disabled="!newPhone.number"
+                      block
+                    >
+                      <VIcon icon="ri-add-line" />
+                      Add
+                    </VBtn>
+                  </VCol>
+                </VRow>
               </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="clientForm.email"
-                  label="Email"
-                  :rules="[rules.email]"
-                  type="email"
-                />
+
+              <!-- Emails Section -->
+              <VCol cols="12">
+                <div class="text-body-2 font-weight-medium mb-2 mt-3">Email Addresses</div>
+                
+                <!-- Existing emails -->
+                <div v-if="clientForm.emails && clientForm.emails.length > 0" class="mb-3">
+                  <VChip
+                    v-for="(email, index) in clientForm.emails"
+                    :key="index"
+                    closable
+                    @click:close="removeEmail(index)"
+                    class="ma-1"
+                  >
+                    <VIcon start icon="ri-mail-line" size="18" />
+                    {{ email.type }}: {{ email.email }}
+                  </VChip>
+                </div>
+                
+                <!-- Add new email -->
+                <VRow dense>
+                  <VCol cols="12" md="4">
+                    <VSelect
+                      v-model="newEmail.type"
+                      label="Type"
+                      :items="emailTypes"
+                      density="compact"
+                    />
+                  </VCol>
+                  <VCol cols="12" md="6">
+                    <VTextField
+                      v-model="newEmail.email"
+                      label="Email Address"
+                      type="email"
+                      :rules="[rules.email]"
+                      density="compact"
+                      @keyup.enter="addEmail"
+                    />
+                  </VCol>
+                  <VCol cols="12" md="2">
+                    <VBtn
+                      color="primary"
+                      variant="tonal"
+                      size="small"
+                      @click="addEmail"
+                      :disabled="!newEmail.email"
+                      block
+                    >
+                      <VIcon icon="ri-add-line" />
+                      Add
+                    </VBtn>
+                  </VCol>
+                </VRow>
               </VCol>
 
               <!-- Address -->
