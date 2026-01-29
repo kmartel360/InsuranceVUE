@@ -1,9 +1,8 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { clientApi, policyApi, todoApi } from '@/services/api'
+import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
-import axios from 'axios'
 
 const loading = ref(true)
 const showCardSelector = ref(false)
@@ -121,63 +120,24 @@ onMounted(async () => {
   loadDashboardConfig()
   loading.value = true
   try {
-    // Load stats
-    const [clientsRes, policiesRes, todosRes] = await Promise.all([
-      clientApi.getAll({ page: 1, per_page: 5 }),
-      policyApi.getAll({ page: 1, per_page: 5 }),
-      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false }),
+    console.log('Loading dashboard stats...')
+    console.log('Auth token:', localStorage.getItem('auth_token') ? 'exists' : 'missing')
+    
+    // Load card stats from new endpoint
+    const statsRes = await api.get('/dashboard/card-stats')
+    console.log('Stats response:', statsRes.data)
+    stats.value = statsRes.data
+
+    console.log('Loading recent data...')
+    // Load recent data
+    const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
+      clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),
+      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
+      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent' }),
     ])
 
-    // Calculate stats
-    if (clientsRes.data.meta) {
-      stats.value.totalClients = clientsRes.data.meta.total || 0
-    }
-    
-    if (policiesRes.data.meta) {
-      stats.value.totalPolicies = policiesRes.data.meta.total || 0
-    }
-    
-    if (todosRes.data.meta) {
-      stats.value.pendingTodos = todosRes.data.meta.total || 0
-    }
-
-    // Get recent data
     recentClients.value = clientsRes.data.data || []
     recentTodos.value = todosRes.data.data || []
-
-    // Count active clients
-    const activeClientsRes = await clientApi.getAll({ 
-      page: 1, 
-      per_page: 1,
-      'filter[active_eq]': true 
-    })
-
-    if (activeClientsRes.data.meta) {
-      stats.value.activeClients = activeClientsRes.data.meta.total || 0
-    }
-
-    // Count active policies
-    const activePoliciesRes = await policyApi.getAll({ 
-      page: 1, 
-      per_page: 1,
-      'filter[is_active_eq]': true 
-    })
-
-    if (activePoliciesRes.data.meta) {
-      stats.value.activePolicies = activePoliciesRes.data.meta.total || 0
-    }
-
-    // Count urgent todos
-    const urgentTodosRes = await todoApi.getAll({ 
-      page: 1, 
-      per_page: 10,
-      'filter[completed_eq]': false,
-      'filter[priority_eq]': 'urgent'
-    })
-
-    if (urgentTodosRes.data.meta) {
-      stats.value.urgentTodos = urgentTodosRes.data.meta.total || 0
-    }
     urgentTodos.value = urgentTodosRes.data.data || []
 
     // Load monthly earnings
@@ -200,6 +160,7 @@ onMounted(async () => {
 
   } catch (error) {
     console.error('Error loading dashboard:', error)
+    console.error('Error details:', error.response || error.message)
   } finally {
     loading.value = false
   }
@@ -209,7 +170,7 @@ const loadMonthlyEarnings = async () => {
   try {
     const today = new Date()
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
-    const response = await axios.get('/api/dashboard/stats', { params: { month } })
+    const response = await api.get('/dashboard/stats', { params: { month } })
     monthlyEarnings.value = response.data
   } catch (error) {
     console.error('Error loading monthly earnings:', error)
@@ -288,7 +249,7 @@ const loadTopCompanies = async () => {
 
 const loadCommercialApps = async () => {
   try {
-    const response = await axios.get('/api/commercial-applications', {
+    const response = await api.get('/commercial-applications', {
       params: { page: 1, per_page: 5 }
     })
     commercialApps.value = response.data.data || []
@@ -299,7 +260,7 @@ const loadCommercialApps = async () => {
 
 const loadDataIssues = async () => {
   try {
-    const response = await axios.get('/api/data-integrity/policies')
+    const response = await api.get('/data-integrity/policies')
     const issues = response.data || []
     dataIssues.value = issues.slice(0, 5)
   } catch (error) {

@@ -81,3 +81,148 @@ def get_dashboard_stats():
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/dashboard/card-stats', methods=['GET'])
+def get_card_stats():
+    """
+    Get statistics for dashboard stat cards.
+    
+    Returns:
+    - totalClients: Total number of clients
+    - activeClients: Number of active clients
+    - totalPolicies: Total number of policies
+    - activePolicies: Number of active policies
+    - pendingTodos: Number of incomplete todos
+    - urgentTodos: Number of urgent priority todos
+    """
+    try:
+        # Client counts
+        total_clients = db.session.query(models.Client).count()
+        active_clients = db.session.query(models.Client).filter_by(active=True).count()
+        
+        # Policy counts
+        total_policies = db.session.query(models.Policy).count()
+        active_policies = db.session.query(models.Policy).filter_by(is_active=True).count()
+        
+        # Todo counts
+        pending_todos = db.session.query(models.TodoItem).filter_by(completed=False).count()
+        urgent_todos = db.session.query(models.TodoItem).filter(
+            models.TodoItem.completed == False,
+            models.TodoItem.priority == 'urgent'
+        ).count()
+        
+        print(f"Stats - Clients: {total_clients}/{active_clients}, Policies: {total_policies}/{active_policies}, Todos: {pending_todos}/{urgent_todos}")
+        
+        return jsonify({
+            'totalClients': total_clients,
+            'activeClients': active_clients,
+            'totalPolicies': total_policies,
+            'activePolicies': active_policies,
+            'pendingTodos': pending_todos,
+            'urgentTodos': urgent_todos
+        })
+        
+    except Exception as e:
+        print(f"Error in get_card_stats: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/dashboard/cross-sell-opportunities', methods=['GET'])
+def get_cross_sell_opportunities():
+    """
+    Get clients with only 1 policy (cross-sell opportunities).
+    Efficiently queries by joining clients and policies.
+    
+    Returns list of clients with exactly 1 active policy.
+    """
+    try:
+        # Use a subquery to count policies per client
+        policy_counts = (
+            db.session.query(
+                models.Policy.client_customer_code,
+                func.count(models.Policy.id).label('policy_count')
+            )
+            .filter(models.Policy.is_active == True)
+            .group_by(models.Policy.client_customer_code)
+            .having(func.count(models.Policy.id) == 1)
+            .subquery()
+        )
+        
+        # Join with clients to get full client details
+        clients = (
+            db.session.query(models.Client)
+            .join(policy_counts, models.Client.customer_code == policy_counts.c.client_customer_code)
+            .limit(10)
+            .all()
+        )
+        
+        result = []
+        for client in clients:
+            result.append({
+                'customer_code': client.customer_code,
+                'name': client.name,
+                'email': client.email,
+                'phone': client.phone,
+                'province': client.province,
+                'policyCount': 1
+            })
+        
+        return jsonify(result)
+        
+    except Exception as e:
+        print(f"Error in get_cross_sell_opportunities: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/dashboard/vip-clients', methods=['GET'])
+def get_vip_clients():
+    """
+    Get clients with over $15,000 in total premium.
+    Efficiently aggregates premiums using SQL.
+    
+    Returns list of VIP clients with their total premium.
+    """
+    try:
+        # Aggregate premiums by client_customer_code, filter for over $15,000
+        vip_clients = (
+            db.session.query(
+                models.Policy.client_customer_code,
+                func.sum(func.cast(models.Policy.premium, db.Numeric)).label('total_premium')
+            )
+            .filter(
+                models.Policy.is_active == True,
+                models.Policy.premium != None,
+                models.Policy.premium != ''
+            )
+            .group_by(models.Policy.client_customer_code)
+            .having(func.sum(func.cast(models.Policy.premium, db.Numeric)) > 15000)
+            .order_by(func.sum(func.cast(models.Policy.premium, db.Numeric)).desc())
+            .all()
+        )
+        
+        result = []
+        for client_customer_code, premium in vip_clients:
+            # Get client details
+            client = models.Client.query.filter_by(customer_code=client_customer_code).first()
+            if client:
+                result.append({
+                    'customer_code': client.customer_code,
+                    'name': client.name,
+                    'email': client.email,
+                    'phone': client.phone,
+                    'province': client.province,
+                    'totalPremium': float(premium) if premium else 0
+                })
+        
+        return jsonify(result)
+        
+    except Exception as e:
+        print(f"Error in get_vip_clients: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500

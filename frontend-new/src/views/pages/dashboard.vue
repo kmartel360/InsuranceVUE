@@ -1,9 +1,8 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { clientApi, policyApi, todoApi } from '@/services/api'
+import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
-import axios from 'axios'
 
 // Import card components
 import StatsCards from '@/views/dashboard/cards/StatsCards.vue'
@@ -53,18 +52,12 @@ const clientAcquisition = ref(null)
 const quotesInProgress = ref([])
 
 // Client-Focused card data
-const birthdaysThisMonth = ref([])
-const policyAnniversaries = ref([])
-const crossSellOpportunities = ref([])
 const inactiveClients = ref([])
 const vipClients = ref([])
 
 // Operational card data
-const expiringCertificates = ref([])
-const missingDocuments = ref([])
-const complianceChecklist = ref([])
-const activityLog = ref([])
-const unreadMessages = ref(0)
+const recentDocuments = ref([])
+const policyTransactions = ref([])
 
 // Comparative/Analytics card data
 const monthOverMonth = ref(null)
@@ -127,18 +120,12 @@ const availableCards = [
   { id: 'quotes-progress', title: 'Active Quotes', icon: 'ri-file-list-2-line', cols: 12, md: 6 },
   
   // Client-Focused Cards
-  { id: 'birthdays-month', title: 'Birthdays This Month', icon: 'ri-cake-3-line', cols: 12, md: 6 },
-  { id: 'policy-anniversaries', title: 'Policy Anniversaries', icon: 'ri-calendar-event-line', cols: 12, md: 6 },
-  { id: 'cross-sell-opportunities', title: 'Cross-Sell Opportunities', icon: 'ri-arrow-left-right-line', cols: 12, md: 6 },
   { id: 'inactive-clients', title: 'Inactive Clients', icon: 'ri-user-unfollow-line', cols: 12, md: 6 },
   { id: 'vip-clients', title: 'VIP Clients', icon: 'ri-vip-crown-line', cols: 12, md: 6 },
   
   // Operational Cards
-  { id: 'expiring-certificates', title: 'Expiring Certificates', icon: 'ri-file-warning-line', cols: 12, md: 6 },
-  { id: 'missing-documents', title: 'Missing Documents', icon: 'ri-file-damage-line', cols: 12, md: 4 },
-  { id: 'compliance-checklist', title: 'Compliance', icon: 'ri-shield-check-line', cols: 12, md: 4 },
-  { id: 'activity-log', title: 'Recent Activity', icon: 'ri-history-line', cols: 12, md: 6 },
-  { id: 'unread-messages', title: 'Messages', icon: 'ri-message-3-line', cols: 12, sm: 6, md: 4 },
+  { id: 'recent-documents', title: 'Recent Documents', icon: 'ri-file-text-line', cols: 12, md: 6 },
+  { id: 'policy-transactions', title: 'Recent Policy Transactions', icon: 'ri-history-line', cols: 12, md: 6 },
   
   // Comparative/Analytics Cards
   { id: 'month-over-month', title: 'Month over Month', icon: 'ri-contrast-2-line', cols: 12, md: 6 },
@@ -193,8 +180,8 @@ const getCardComponent = (cardId) => {
   const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'budget-tracker', 'commission-pipeline', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition', 'quotes-progress']
-  const clientCards = ['recent-clients', 'birthdays-month', 'policy-anniversaries', 'cross-sell-opportunities', 'inactive-clients', 'vip-clients']
-  const operationalCards = ['pending-todos', 'urgent-todos', 'commercial-apps', 'data-integrity', 'expiring-certificates', 'missing-documents', 'compliance-checklist', 'activity-log', 'unread-messages']
+  const clientCards = ['recent-clients', 'inactive-clients', 'vip-clients']
+  const operationalCards = ['pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions']
   const analyticsCards = ['upcoming-renewals', 'lob-breakdown', 'top-companies', 'month-over-month', 'year-over-year', 'loss-ratio', 'referral-sources', 'marketing-performance']
   
   if (statsCards.includes(cardId)) return StatsCards
@@ -222,63 +209,24 @@ onMounted(async () => {
   loadDashboardConfig()
   loading.value = true
   try {
-    // Load stats
-    const [clientsRes, policiesRes, todosRes] = await Promise.all([
-      clientApi.getAll({ page: 1, per_page: 5 }),
-      policyApi.getAll({ page: 1, per_page: 5 }),
-      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false }),
+    console.log('Loading dashboard stats...')
+    console.log('Auth token:', localStorage.getItem('auth_token') ? 'exists' : 'missing')
+    
+    // Load card stats from new endpoint
+    const statsRes = await api.get('/dashboard/card-stats')
+    console.log('Stats response:', statsRes.data)
+    stats.value = statsRes.data
+
+    console.log('Loading recent data...')
+    // Load recent data
+    const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
+      clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),
+      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
+      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent' }),
     ])
 
-    // Calculate stats
-    if (clientsRes.data.meta) {
-      stats.value.totalClients = clientsRes.data.meta.total || 0
-    }
-    
-    if (policiesRes.data.meta) {
-      stats.value.totalPolicies = policiesRes.data.meta.total || 0
-    }
-    
-    if (todosRes.data.meta) {
-      stats.value.pendingTodos = todosRes.data.meta.total || 0
-    }
-
-    // Get recent data
     recentClients.value = clientsRes.data.data || []
     recentTodos.value = todosRes.data.data || []
-
-    // Count active clients
-    const activeClientsRes = await clientApi.getAll({ 
-      page: 1, 
-      per_page: 1,
-      'filter[active_eq]': true 
-    })
-
-    if (activeClientsRes.data.meta) {
-      stats.value.activeClients = activeClientsRes.data.meta.total || 0
-    }
-
-    // Count active policies
-    const activePoliciesRes = await policyApi.getAll({ 
-      page: 1, 
-      per_page: 1,
-      'filter[is_active_eq]': true 
-    })
-
-    if (activePoliciesRes.data.meta) {
-      stats.value.activePolicies = activePoliciesRes.data.meta.total || 0
-    }
-
-    // Count urgent todos
-    const urgentTodosRes = await todoApi.getAll({ 
-      page: 1, 
-      per_page: 10,
-      'filter[completed_eq]': false,
-      'filter[priority_eq]': 'urgent'
-    })
-
-    if (urgentTodosRes.data.meta) {
-      stats.value.urgentTodos = urgentTodosRes.data.meta.total || 0
-    }
     urgentTodos.value = urgentTodosRes.data.data || []
 
     // Load monthly earnings
@@ -312,16 +260,10 @@ onMounted(async () => {
       loadAvgPolicyValue(),
       loadClientAcquisition(),
       loadQuotesInProgress(),
-      loadBirthdaysThisMonth(),
-      loadPolicyAnniversaries(),
-      loadCrossSellOpportunities(),
       loadInactiveClients(),
       loadVIPClients(),
-      loadExpiringCertificates(),
-      loadMissingDocuments(),
-      loadComplianceChecklist(),
-      loadActivityLog(),
-      loadUnreadMessages(),
+      loadRecentDocuments(),
+      loadPolicyTransactions(),
       loadMonthOverMonth(),
       loadYearOverYear(),
       loadLossRatio(),
@@ -340,7 +282,7 @@ const loadMonthlyEarnings = async () => {
   try {
     const today = new Date()
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
-    const response = await axios.get('/api/dashboard/stats', { params: { month } })
+    const response = await api.get('/dashboard/stats', { params: { month } })
     monthlyEarnings.value = response.data
   } catch (error) {
     console.error('Error loading monthly earnings:', error)
@@ -350,21 +292,22 @@ const loadMonthlyEarnings = async () => {
 const loadUpcomingRenewals = async () => {
   try {
     const today = new Date()
-    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-    const monthStr = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
+    const fiveDaysFromNow = new Date(today)
+    fiveDaysFromNow.setDate(today.getDate() + 5)
     
     const response = await policyApi.getAll({
       page: 1,
-      per_page: 5,
+      per_page: 100,
       'filter[is_active_eq]': true,
       sort: 'expiry_date',
       order: 'asc'
     })
     
+    // Filter for policies expiring in the next 5 days
     upcomingRenewals.value = (response.data.data || []).filter(p => {
       if (!p.expiry_date) return false
       const expiry = new Date(p.expiry_date)
-      return expiry >= today && expiry <= new Date(today.getFullYear(), today.getMonth() + 2, 0)
+      return expiry >= today && expiry <= fiveDaysFromNow
     }).slice(0, 5)
   } catch (error) {
     console.error('Error loading renewals:', error)
@@ -419,7 +362,7 @@ const loadTopCompanies = async () => {
 
 const loadCommercialApps = async () => {
   try {
-    const response = await axios.get('/api/commercial-applications', {
+    const response = await api.get('commercial-applications', {
       params: { page: 1, per_page: 5 }
     })
     commercialApps.value = response.data.data || []
@@ -430,7 +373,7 @@ const loadCommercialApps = async () => {
 
 const loadDataIssues = async () => {
   try {
-    const response = await axios.get('/api/data-integrity/policies')
+    const response = await api.get('data-integrity/policies')
     const issues = Array.isArray(response.data) ? response.data : (response.data?.data || [])
     dataIssues.value = issues.slice(0, 5)
   } catch (error) {
@@ -443,7 +386,7 @@ const loadDataIssues = async () => {
 const loadYTDEarnings = async () => {
   try {
     const currentYear = new Date().getFullYear()
-    const response = await axios.get('/api/dashboard/stats', {
+    const response = await api.get('dashboard/stats', {
       params: { year: currentYear }
     })
     ytdEarnings.value = response.data
@@ -454,7 +397,7 @@ const loadYTDEarnings = async () => {
 
 const loadBudgetData = async () => {
   try {
-    const response = await axios.get('/api/budgets')
+    const response = await api.get('budgets')
     budgetData.value = response.data.data?.[0] || null
   } catch (error) {
     console.error('Error loading budget:', error)
@@ -508,7 +451,7 @@ const loadPremiumVolume = async () => {
     
     const volumeData = await Promise.all(months.map(async ({ month, label }) => {
       try {
-        const response = await axios.get('/api/dashboard/stats', { params: { month } })
+        const response = await api.get('dashboard/stats', { params: { month } })
         return { label, premium: response.data?.totalpremium || 0 }
       } catch {
         return { label, premium: 0 }
@@ -636,64 +579,6 @@ const loadQuotesInProgress = async () => {
 }
 
 // Client-Focused loading functions
-const loadBirthdaysThisMonth = async () => {
-  try {
-    const response = await clientApi.getAll({ page: 1, per_page: 1000 })
-    const currentMonth = new Date().getMonth()
-    
-    birthdaysThisMonth.value = (response.data.data || []).filter(c => {
-      if (!c.date_of_birth) return false
-      const birthMonth = new Date(c.date_of_birth).getMonth()
-      return birthMonth === currentMonth
-    }).slice(0, 10)
-  } catch (error) {
-    console.error('Error loading birthdays:', error)
-  }
-}
-
-const loadPolicyAnniversaries = async () => {
-  try {
-    const response = await policyApi.getAll({ page: 1, per_page: 1000 })
-    const currentMonth = new Date().getMonth()
-    
-    policyAnniversaries.value = (response.data.data || []).filter(p => {
-      if (!p.effective_date) return false
-      const effectiveMonth = new Date(p.effective_date).getMonth()
-      return effectiveMonth === currentMonth
-    }).slice(0, 10)
-  } catch (error) {
-    console.error('Error loading anniversaries:', error)
-  }
-}
-
-const loadCrossSellOpportunities = async () => {
-  try {
-    const response = await clientApi.getAll({ page: 1, per_page: 1000 })
-    const clientsWithPolicies = response.data.data || []
-    
-    const opportunities = []
-    for (const client of clientsWithPolicies.slice(0, 100)) {
-      try {
-        const policiesRes = await policyApi.getAll({
-          page: 1,
-          per_page: 100,
-          'filter[customer_code_eq]': client.customer_code
-        })
-        const policyCount = policiesRes.data.meta?.total || 0
-        if (policyCount === 1) {
-          opportunities.push({ ...client, policyCount })
-        }
-      } catch (err) {
-        // Skip on error
-      }
-    }
-    
-    crossSellOpportunities.value = opportunities.slice(0, 10)
-  } catch (error) {
-    console.error('Error loading cross-sell opportunities:', error)
-  }
-}
-
 const loadInactiveClients = async () => {
   try {
     const response = await clientApi.getAll({
@@ -709,109 +594,35 @@ const loadInactiveClients = async () => {
 
 const loadVIPClients = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 1000,
-      'filter[is_active_eq]': true
-    })
-    
-    const clientRevenue = {}
-    ;(response.data.data || []).forEach(policy => {
-      const code = policy.customer_code
-      if (!code) return
-      clientRevenue[code] = (clientRevenue[code] || 0) + (parseFloat(policy.commission) || 0)
-    })
-    
-    const topClients = Object.entries(clientRevenue)
-      .map(([code, revenue]) => ({ customer_code: code, revenue }))
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 10)
-    
-    // Get client details
-    const clientDetails = await Promise.all(
-      topClients.map(async ({ customer_code, revenue }) => {
-        try {
-          const clientRes = await clientApi.getAll({
-            page: 1,
-            per_page: 1,
-            'filter[customer_code_eq]': customer_code
-          })
-          return { ...(clientRes.data.data?.[0] || {}), revenue }
-        } catch {
-          return { customer_code, revenue }
-        }
-      })
-    )
-    
-    vipClients.value = clientDetails
+    const response = await api.get('/dashboard/vip-clients')
+    vipClients.value = response.data || []
   } catch (error) {
     console.error('Error loading VIP clients:', error)
   }
 }
 
 // Operational loading functions
-const loadExpiringCertificates = async () => {
+const loadRecentDocuments = async () => {
   try {
-    // Mock data - replace with actual certificate tracking when available
-    expiringCertificates.value = []
-  } catch (error) {
-    console.error('Error loading expiring certificates:', error)
-  }
-}
-
-const loadMissingDocuments = async () => {
-  try {
-    // This would query policies without required documents
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 10,
-      'filter[is_active_eq]': true
+    const response = await api.get('documents', {
+      params: { page: 1, per_page: 5, sort: 'upload_date', order: 'desc' }
     })
-    missingDocuments.value = (response.data.data || []).filter(p => !p.document_path).slice(0, 5)
+    recentDocuments.value = response.data.data || []
   } catch (error) {
-    console.error('Error loading missing documents:', error)
+    console.error('Error loading recent documents:', error)
+    recentDocuments.value = []
   }
 }
 
-const loadComplianceChecklist = async () => {
+const loadPolicyTransactions = async () => {
   try {
-    // Mock compliance items - replace with actual compliance tracking
-    complianceChecklist.value = [
-      { task: 'Review E&O coverage', status: 'completed' },
-      { task: 'Update producer licenses', status: 'pending' },
-      { task: 'Annual privacy notice', status: 'pending' }
-    ]
+    const response = await api.get('policy-events', {
+      params: { page: 1, per_page: 5, sort: 'event_date', order: 'desc' }
+    })
+    policyTransactions.value = response.data.data || []
   } catch (error) {
-    console.error('Error loading compliance:', error)
-  }
-}
-
-const loadActivityLog = async () => {
-  try {
-    const [clients, policies, todos] = await Promise.all([
-      clientApi.getAll({ page: 1, per_page: 3, sort: 'created_at', order: 'desc' }),
-      policyApi.getAll({ page: 1, per_page: 3, sort: 'created_at', order: 'desc' }),
-      todoApi.getAll({ page: 1, per_page: 3, sort: 'created_at', order: 'desc' })
-    ])
-    
-    const activities = [
-      ...(clients.data.data || []).map(c => ({ type: 'client', action: 'created', data: c, time: c.created_at })),
-      ...(policies.data.data || []).map(p => ({ type: 'policy', action: 'created', data: p, time: p.created_at })),
-      ...(todos.data.data || []).map(t => ({ type: 'todo', action: 'created', data: t, time: t.created_at }))
-    ].sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 10)
-    
-    activityLog.value = activities
-  } catch (error) {
-    console.error('Error loading activity log:', error)
-  }
-}
-
-const loadUnreadMessages = async () => {
-  try {
-    // Mock data - replace with actual message system
-    unreadMessages.value = 0
-  } catch (error) {
-    console.error('Error loading messages:', error)
+    console.error('Error loading policy transactions:', error)
+    policyTransactions.value = []
   }
 }
 
@@ -823,8 +634,8 @@ const loadMonthOverMonth = async () => {
     const lastMonth = `${now.getFullYear()}-${String(now.getMonth()).padStart(2, '0')}`
     
     const [thisMo, lastMo] = await Promise.all([
-      axios.get('/api/dashboard/stats', { params: { month: thisMonth } }),
-      axios.get('/api/dashboard/stats', { params: { month: lastMonth } })
+      api.get('dashboard/stats', { params: { month: thisMonth } }),
+      api.get('dashboard/stats', { params: { month: lastMonth } })
     ])
     
     monthOverMonth.value = {
@@ -846,8 +657,8 @@ const loadYearOverYear = async () => {
     const lastYear = thisYear - 1
     
     const [thisYr, lastYr] = await Promise.all([
-      axios.get('/api/dashboard/stats', { params: { year: thisYear } }),
-      axios.get('/api/dashboard/stats', { params: { year: lastYear } })
+      api.get('dashboard/stats', { params: { year: thisYear } }),
+      api.get('dashboard/stats', { params: { year: lastYear } })
     ])
     
     yearOverYear.value = {
@@ -1009,9 +820,6 @@ const formatCurrency = (value) => {
             :client-acquisition="clientAcquisition"
             :quotes-in-progress="quotesInProgress"
             :recent-clients="recentClients"
-            :birthdays-this-month="birthdaysThisMonth"
-            :policy-anniversaries="policyAnniversaries"
-            :cross-sell-opportunities="crossSellOpportunities"
             :inactive-clients="inactiveClients"
             :vip-clients="vipClients"
             :recent-todos="recentTodos"

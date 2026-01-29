@@ -1,7 +1,11 @@
 <script setup>
+import { useRouter } from 'vue-router'
+
 defineOptions({
   inheritAttrs: false
 })
+
+const router = useRouter()
 
 const props = defineProps({
   cardId: String,
@@ -16,6 +20,10 @@ const props = defineProps({
   formatDate: Function,
   formatCurrency: Function
 })
+
+const navigateToClient = (customerCode) => {
+  router.push(`/clients/${customerCode}`)
+}
 </script>
 
 <template>
@@ -26,12 +34,15 @@ const props = defineProps({
       <span>Upcoming Renewals</span>
       <VBtn size="small" variant="text" to="/renewals">View All</VBtn>
     </VCardTitle>
+    <VCardSubtitle class="text-body-2">Expiring in next 5 days</VCardSubtitle>
     <VDivider />
     <VCardText>
       <VList v-if="upcomingRenewals.length" lines="two">
         <VListItem
           v-for="policy in upcomingRenewals"
           :key="policy.id"
+          class="cursor-pointer"
+          @click="navigateToClient(policy.client_customer_code)"
         >
           <VListItemTitle>{{ policy.policy_number }}</VListItemTitle>
           <VListItemSubtitle>

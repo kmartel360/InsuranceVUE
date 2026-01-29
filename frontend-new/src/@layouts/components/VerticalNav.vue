@@ -82,7 +82,7 @@ const handleNavScroll = evt => {
       <PerfectScrollbar
         tag="ul"
         class="nav-items"
-        :options="{ wheelPropagation: false }"
+        :options="{ suppressScrollX: true }"
         @ps-scroll-y="handleNavScroll"
       >
         <slot />
