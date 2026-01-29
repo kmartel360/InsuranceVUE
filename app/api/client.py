@@ -755,29 +755,32 @@ def change_customer_code(old_customer_code):
             'client_documents': 0
         }
         
-        # Update Policy foreign keys
-        policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
-        for policy in policies:
-            policy.client_customer_code = new_customer_code
-            affected_records['policies'] += 1
-        
-        # Update Document foreign keys
-        documents = models.Document.query.filter_by(client_customer_code=old_customer_code).all()
-        for document in documents:
-            document.client_customer_code = new_customer_code
-            affected_records['documents'] += 1
-        
-        # Update TodoItem foreign keys
-        todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
-        for todo in todos:
-            todo.client_customer_code = new_customer_code
-            affected_records['todos'] += 1
-        
-        # Update ClientDocument foreign keys
-        client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()
-        for client_doc in client_documents:
-            client_doc.client_customer_code = new_customer_code
-            affected_records['client_documents'] += 1
+        # Use no_autoflush to prevent SQLAlchemy from flushing changes prematurely
+        # This prevents foreign key constraint violations when updating references before creating the new client
+        with db.session.no_autoflush:
+            # Update Policy foreign keys
+            policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
+            for policy in policies:
+                policy.client_customer_code = new_customer_code
+                affected_records['policies'] += 1
+            
+            # Update Document foreign keys
+            documents = models.Document.query.filter_by(client_customer_code=old_customer_code).all()
+            for document in documents:
+                document.client_customer_code = new_customer_code
+                affected_records['documents'] += 1
+            
+            # Update TodoItem foreign keys
+            todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
+            for todo in todos:
+                todo.client_customer_code = new_customer_code
+                affected_records['todos'] += 1
+            
+            # Update ClientDocument foreign keys
+            client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()
+            for client_doc in client_documents:
+                client_doc.client_customer_code = new_customer_code
+                affected_records['client_documents'] += 1
         
         # Now update the client's primary key by creating a new record and deleting the old one
         # This is the safest way to change a primary key in SQLAlchemy
