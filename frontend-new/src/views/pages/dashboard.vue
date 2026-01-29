@@ -125,25 +125,142 @@ const availableCards = [
 // Active cards configuration
 const activeCards = ref([])
 
+// Dashboard sections
+const sections = ref([
+  { id: 'stats', title: 'Quick Stats', collapsed: false, cardIds: [] },
+  { id: 'financial', title: 'Financial Overview', collapsed: false, cardIds: [] },
+  { id: 'performance', title: 'Performance Metrics', collapsed: false, cardIds: [] },
+  { id: 'operations', title: 'Operations', collapsed: false, cardIds: [] }
+])
+
+// Card size configurations (cols out of 12)
+const cardSizes = ref({})
+const sizeOptions = [
+  { value: 3, label: 'Small', icon: 'ri-layout-column-line' },
+  { value: 4, label: 'Medium', icon: 'ri-layout-3-line' },
+  { value: 6, label: 'Large', icon: 'ri-layout-2-line' },
+  { value: 12, label: 'Full', icon: 'ri-layout-line' }
+]
+
 // Load dashboard configuration from localStorage
 const loadDashboardConfig = () => {
+  // Load active cards
   const saved = localStorage.getItem('dashboardConfig')
   if (saved) {
     try {
       activeCards.value = JSON.parse(saved)
     } catch (e) {
-      // If parse fails, use default
       activeCards.value = availableCards.map(card => card.id)
     }
   } else {
-    // Default: all cards
     activeCards.value = availableCards.map(card => card.id)
   }
+  
+  // Load sections
+  const savedSections = localStorage.getItem('dashboardSections')
+  if (savedSections) {
+    try {
+      sections.value = JSON.parse(savedSections)
+    } catch (e) {
+      initializeDefaultSections()
+    }
+  } else {
+    initializeDefaultSections()
+  }
+  
+  // Load card sizes
+  const savedSizes = localStorage.getItem('dashboardCardSizes')
+  if (savedSizes) {
+    try {
+      cardSizes.value = JSON.parse(savedSizes)
+    } catch (e) {
+      cardSizes.value = {}
+    }
+  }
+}
+
+// Initialize default sections with card assignments
+const initializeDefaultSections = () => {
+  const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
+  const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
+  const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
+  const operationsCards = ['recent-clients', 'pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions', 'upcoming-renewals', 'lob-breakdown', 'top-companies', 'inactive-clients', 'vip-clients', 'month-over-month', 'year-over-year', 'quick-actions']
+  
+  sections.value = [
+    { id: 'stats', title: 'Quick Stats', collapsed: false, cardIds: statsCards.filter(id => activeCards.value.includes(id)) },
+    { id: 'financial', title: 'Financial Overview', collapsed: false, cardIds: financialCards.filter(id => activeCards.value.includes(id)) },
+    { id: 'performance', title: 'Performance Metrics', collapsed: false, cardIds: performanceCards.filter(id => activeCards.value.includes(id)) },
+    { id: 'operations', title: 'Operations', collapsed: false, cardIds: operationsCards.filter(id => activeCards.value.includes(id)) }
+  ]
 }
 
 // Save dashboard configuration to localStorage
 const saveDashboardConfig = () => {
   localStorage.setItem('dashboardConfig', JSON.stringify(activeCards.value))
+  localStorage.setItem('dashboardSections', JSON.stringify(sections.value))
+  localStorage.setItem('dashboardCardSizes', JSON.stringify(cardSizes.value))
+}
+
+// Section management
+const addSection = () => {
+  const newSection = {
+    id: `section-${Date.now()}`,
+    title: 'New Section',
+    collapsed: false,
+    cardIds: []
+  }
+  sections.value.push(newSection)
+  saveDashboardConfig()
+}
+
+const renameSection = (sectionId, newTitle) => {
+  const section = sections.value.find(s => s.id === sectionId)
+  if (section) {
+    section.title = newTitle
+    saveDashboardConfig()
+  }
+}
+
+const deleteSection = (sectionId) => {
+  const sectionIndex = sections.value.findIndex(s => s.id === sectionId)
+  if (sectionIndex >= 0) {
+    // Move cards to first section
+    const cardsToMove = sections.value[sectionIndex].cardIds
+    if (sections.value.length > 1 && cardsToMove.length > 0) {
+      const targetSection = sections.value.find((s, idx) => idx !== sectionIndex)
+      if (targetSection) {
+        targetSection.cardIds.push(...cardsToMove)
+      }
+    }
+    sections.value.splice(sectionIndex, 1)
+    saveDashboardConfig()
+  }
+}
+
+const toggleSectionCollapse = (sectionId) => {
+  const section = sections.value.find(s => s.id === sectionId)
+  if (section) {
+    section.collapsed = !section.collapsed
+    saveDashboardConfig()
+  }
+}
+
+// Card resizing
+const getCardSize = (cardId) => {
+  const config = getCardConfig(cardId)
+  return cardSizes.value[cardId] || config?.md || 6
+}
+
+const setCardSize = (cardId, size) => {
+  cardSizes.value[cardId] = size
+  saveDashboardConfig()
+}
+
+const cycleCardSize = (cardId) => {
+  const currentSize = getCardSize(cardId)
+  const currentIndex = sizeOptions.findIndex(opt => opt.value === currentSize)
+  const nextIndex = (currentIndex + 1) % sizeOptions.length
+  setCardSize(cardId, sizeOptions[nextIndex].value)
 }
 
 // Toggle card visibility
@@ -582,42 +699,105 @@ const formatCurrency = (value) => {
               />
               Add Card
             </VBtn>
+            <VBtn
+              v-if="editMode"
+              variant="tonal"
+              @click="addSection"
+            >
+              <VIcon
+                start
+                icon="ri-layout-grid-line"
+              />
+              Add Section
+            </VBtn>
           </div>
         </div>
       </VCol>
     </VRow>
 
-    <!-- Draggable Cards Grid -->
-    <VRow>
-      <VueDraggable
-        v-model="activeCards"
-        :disabled="!editMode"
-        @end="saveDashboardConfig"
-        class="d-flex flex-wrap w-100"
-        handle=".drag-handle"
-      >
-        <VCol
-          v-for="cardId in activeCards"
-          :key="cardId"
-          :cols="getCardConfig(cardId)?.cols"
-          :sm="getCardConfig(cardId)?.sm"
-          :md="getCardConfig(cardId)?.md"
+    <!-- Dashboard Sections -->
+    <div v-for="section in sections" :key="section.id" class="mb-6">
+      <!-- Section Header -->
+      <VRow class="mb-2">
+        <VCol cols="12">
+          <div class="d-flex align-center gap-2">
+            <VBtn
+              v-if="!editMode"
+              icon
+              size="small"
+              variant="text"
+              @click="toggleSectionCollapse(section.id)"
+            >
+              <VIcon :icon="section.collapsed ? 'ri-arrow-right-s-line' : 'ri-arrow-down-s-line'" />
+            </VBtn>
+            
+            <VTextField
+              v-if="editMode"
+              v-model="section.title"
+              density="compact"
+              variant="outlined"
+              hide-details
+              class="section-title-edit"
+              @blur="saveDashboardConfig"
+            />
+            <h3 v-else class="text-h5 mb-0">{{ section.title }}</h3>
+            
+            <VSpacer />
+            
+            <VBtn
+              v-if="editMode && sections.length > 1"
+              icon
+              size="small"
+              variant="text"
+              color="error"
+              @click="deleteSection(section.id)"
+            >
+              <VIcon icon="ri-delete-bin-line" />
+            </VBtn>
+          </div>
+        </VCol>
+      </VRow>
+
+      <!-- Section Cards -->
+      <VRow v-show="!section.collapsed">
+        <VueDraggable
+          v-model="section.cardIds"
+          :disabled="!editMode"
+          @end="saveDashboardConfig"
+          class="d-flex flex-wrap w-100"
+          handle=".drag-handle"
+          group="dashboard-cards"
         >
-          <VCard :class="{ 'dashboard-card-edit': editMode }">
-            <!-- Edit Mode Header -->
-            <div v-if="editMode" class="edit-mode-controls">
-              <VIcon class="drag-handle" icon="ri-draggable" size="20" />
-              <VSpacer />
-              <VBtn
-                icon
-                size="small"
-                variant="text"
-                color="error"
-                @click="toggleCard(cardId)"
-              >
-                <VIcon icon="ri-close-line" size="20" />
-              </VBtn>
-            </div>
+          <VCol
+            v-for="cardId in section.cardIds"
+            :key="cardId"
+            :cols="12"
+            :md="getCardSize(cardId)"
+          >
+            <VCard :class="{ 'dashboard-card-edit': editMode }" class="h-100">
+              <!-- Edit Mode Controls -->
+              <div v-if="editMode" class="edit-mode-controls pa-2">
+                <VIcon class="drag-handle cursor-move" icon="ri-draggable" size="20" />
+                <VSpacer />
+                <VBtn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  @click="cycleCardSize(cardId)"
+                  class="me-1"
+                >
+                  <VIcon icon="ri-aspect-ratio-line" size="18" />
+                </VBtn>
+                <VBtn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  color="error"
+                  @click="toggleCard(cardId)"
+                >
+                  <VIcon icon="ri-close-line" size="18" />
+                </VBtn>
+              </div>
 
           <!-- Card Content -->
           <component
@@ -654,6 +834,7 @@ const formatCurrency = (value) => {
       </VCol>
       </VueDraggable>
     </VRow>
+    </div>
 
     <!-- Card Selector Dialog -->
     <VDialog
@@ -722,6 +903,10 @@ const formatCurrency = (value) => {
 
 .drag-handle:hover {
   color: rgba(var(--v-theme-on-surface), 1);
+}
+
+.section-title-edit {
+  max-width: 300px;
 }
 </style>
  
