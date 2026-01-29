@@ -12,6 +12,7 @@ APIFairy
 Flask-Session
 psycopg2-binary
 python-dotenv
+python-dateutil
 alembic
 gunicorn
 pytest
