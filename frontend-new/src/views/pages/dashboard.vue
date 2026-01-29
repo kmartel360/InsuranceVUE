@@ -37,8 +37,6 @@ const urgentTodos = ref([])
 
 // Financial/Revenue card data
 const ytdEarnings = ref(null)
-const budgetData = ref(null)
-const commissionPipeline = ref(null)
 const bookValue = ref(null)
 const premiumVolume = ref([])
 const revenueByLOB = ref([])
@@ -105,8 +103,6 @@ const availableCards = [
   
   // Financial/Revenue Cards
   { id: 'ytd-earnings', title: 'YTD Earnings', icon: 'ri-funds-line', cols: 12, md: 6 },
-  { id: 'budget-tracker', title: 'Budget Tracker', icon: 'ri-pie-chart-2-line', cols: 12, md: 6 },
-  { id: 'commission-pipeline', title: 'Commission Pipeline', icon: 'ri-money-dollar-box-line', cols: 12, md: 4 },
   { id: 'book-value', title: 'Book Value', icon: 'ri-book-2-line', cols: 12, sm: 6, md: 4 },
   { id: 'premium-volume-trend', title: 'Premium Trend', icon: 'ri-bar-chart-line', cols: 12, md: 6 },
   { id: 'revenue-by-lob-chart', title: 'Revenue by LOB', icon: 'ri-donut-chart-line', cols: 12, md: 6 },
@@ -177,7 +173,7 @@ const isCardActive = (cardId) => {
 // Get component for card type
 const getCardComponent = (cardId) => {
   const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
-  const financialCards = ['monthly-earnings', 'ytd-earnings', 'budget-tracker', 'commission-pipeline', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
+  const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition', 'quotes-progress']
   const clientCards = ['recent-clients', 'inactive-clients', 'vip-clients']
   const operationalCards = ['pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions']
@@ -243,8 +239,6 @@ onMounted(async () => {
     // Load all additional cards (async to not block initial render)
     Promise.all([
       loadYTDEarnings(),
-      loadBudgetData(),
-      loadCommissionPipeline(),
       loadBookValue(),
       loadPremiumVolume(),
       loadRevenueByLOB(),
@@ -356,52 +350,36 @@ const loadTopCompanies = async () => {
 // Financial/Revenue loading functions
 const loadYTDEarnings = async () => {
   try {
-    const currentYear = new Date().getFullYear()
-    const response = await api.get('dashboard/stats', {
-      params: { year: currentYear }
+    // Determine current fiscal year (December-November)
+    const today = new Date()
+    const currentFY = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
+    
+    const response = await api.get('analytics/earnings', {
+      params: { fiscal_year: currentFY }
     })
-    ytdEarnings.value = response.data
+    ytdEarnings.value = {
+      totalcommission: response.data.summary.total,
+      newbusinesscommission: response.data.summary.new_business,
+      renewalcommission: response.data.summary.renewal
+    }
   } catch (error) {
     console.error('Error loading YTD earnings:', error)
   }
 }
 
-const loadBudgetData = async () => {
-  try {
-    const response = await api.get('budgets')
-    budgetData.value = response.data.data?.[0] || null
-  } catch (error) {
-    console.error('Error loading budget:', error)
-  }
-}
-
-const loadCommissionPipeline = async () => {
-  try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 100,
-      'filter[status_eq]': 'quoted'
-    })
-    const totalExpected = (response.data.data || []).reduce((sum, p) => sum + (parseFloat(p.commission) || 0), 0)
-    commissionPipeline.value = {
-      count: response.data.meta?.total || 0,
-      totalExpected
-    }
-  } catch (error) {
-    console.error('Error loading commission pipeline:', error)
-  }
-}
-
 const loadBookValue = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 1000,
-      'filter[is_active_eq]': true
+    const response = await api.get('analytics/book-of-business', {
+      params: {
+        active_only: true,
+        include_unassigned: true
+      }
     })
-    const totalPremium = (response.data.data || []).reduce((sum, p) => sum + (parseFloat(p.premium) || 0), 0)
-    const totalCommission = (response.data.data || []).reduce((sum, p) => sum + (parseFloat(p.commission) || 0), 0)
-    bookValue.value = { totalPremium, totalCommission, count: response.data.meta?.total || 0 }
+    bookValue.value = {
+      totalPremium: response.data.summary.total_premium,
+      totalCommission: response.data.summary.total_commission,
+      count: response.data.summary.total_policies
+    }
   } catch (error) {
     console.error('Error loading book value:', error)
   }
@@ -409,10 +387,10 @@ const loadBookValue = async () => {
 
 const loadPremiumVolume = async () => {
   try {
-    // Get last 6 months of data
+    // Get last 12 months of data
     const months = []
     const now = new Date()
-    for (let i = 5; i >= 0; i--) {
+    for (let i = 11; i >= 0; i--) {
       const date = new Date(now.getFullYear(), now.getMonth() - i, 1)
       months.push({
         month: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
@@ -437,21 +415,16 @@ const loadPremiumVolume = async () => {
 
 const loadRevenueByLOB = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 1000,
-      'filter[is_active_eq]': true
+    // Determine current fiscal year
+    const today = new Date()
+    const currentFY = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
+    
+    const response = await api.get('analytics/earnings', {
+      params: { fiscal_year: currentFY }
     })
     
-    const lobRevenue = {}
-    ;(response.data.data || []).forEach(policy => {
-      const lob = policy.line_of_business || 'Other'
-      lobRevenue[lob] = (lobRevenue[lob] || 0) + (parseFloat(policy.commission) || 0)
-    })
-    
-    revenueByLOB.value = Object.entries(lobRevenue)
-      .map(([name, revenue]) => ({ name, revenue }))
-      .sort((a, b) => b.revenue - a.revenue)
+    revenueByLOB.value = (response.data.by_line_of_business || [])
+      .map(lob => ({ name: lob.name, revenue: lob.total }))
       .slice(0, 5)
   } catch (error) {
     console.error('Error loading revenue by LOB:', error)
@@ -780,8 +753,6 @@ const formatCurrency = (value) => {
             :stats="stats"
             :monthly-earnings="monthlyEarnings"
             :ytd-earnings="ytdEarnings"
-            :budget-data="budgetData"
-            :commission-pipeline="commissionPipeline"
             :book-value="bookValue"
             :premium-volume="premiumVolume"
             :revenue-by-l-o-b="revenueByLOB"

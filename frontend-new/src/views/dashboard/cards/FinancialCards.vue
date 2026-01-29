@@ -7,8 +7,6 @@ const props = defineProps({
   cardId: String,
   monthlyEarnings: Object,
   ytdEarnings: Object,
-  budgetData: Object,
-  commissionPipeline: Object,
   bookValue: Object,
   premiumVolume: Array,
   revenueByLOB: Array,
@@ -70,50 +68,6 @@ const props = defineProps({
     </VCardText>
   </template>
 
-  <!-- Budget Tracker -->
-  <template v-else-if="cardId === 'budget-tracker'">
-    <VCardTitle>Budget Tracker</VCardTitle>
-    <VDivider />
-    <VCardText v-if="budgetData">
-      <div class="mb-2">
-        <div class="d-flex justify-space-between mb-1">
-          <span class="text-body-2">Current:</span>
-          <span class="font-weight-medium">${{ formatCurrency(budgetData.actual_monthly_revenue) }}</span>
-        </div>
-        <div class="d-flex justify-space-between mb-2">
-          <span class="text-body-2">Target:</span>
-          <span class="font-weight-medium">${{ formatCurrency(budgetData.target_monthly_revenue) }}</span>
-        </div>
-        <VProgressLinear
-          :model-value="(budgetData.actual_monthly_revenue / budgetData.target_monthly_revenue) * 100"
-          :color="(budgetData.actual_monthly_revenue / budgetData.target_monthly_revenue) >= 1 ? 'success' : 'primary'"
-          height="8"
-          rounded
-        />
-      </div>
-    </VCardText>
-    <VCardText v-else class="text-center text-medium-emphasis">
-      No budget set
-    </VCardText>
-  </template>
-
-  <!-- Commission Pipeline -->
-  <template v-else-if="cardId === 'commission-pipeline'">
-    <VCardTitle>Commission Pipeline</VCardTitle>
-    <VDivider />
-    <VCardText v-if="commissionPipeline">
-      <div class="text-h4 text-success mb-2">
-        ${{ formatCurrency(commissionPipeline.totalExpected) }}
-      </div>
-      <div class="text-caption text-medium-emphasis">
-        From {{ commissionPipeline.count }} quoted policies
-      </div>
-    </VCardText>
-    <VCardText v-else class="text-center text-medium-emphasis">
-      No quotes pending
-    </VCardText>
-  </template>
-
   <!-- Book Value -->
   <template v-else-if="cardId === 'book-value'">
     <VCardTitle>Book Value</VCardTitle>
@@ -136,22 +90,41 @@ const props = defineProps({
     </VCardText>
   </template>
 
-  <!-- Premium Volume Trend -->
+  <!-- Premium Volume Trend (Line Chart) -->
   <template v-else-if="cardId === 'premium-volume-trend'">
-    <VCardTitle>Premium Volume Trend</VCardTitle>
+    <VCardTitle>Premium Volume Trend (12 Months)</VCardTitle>
     <VDivider />
     <VCardText>
-      <div v-if="premiumVolume.length">
-        <div v-for="(month, idx) in premiumVolume" :key="idx" class="mb-2">
-          <div class="d-flex justify-space-between mb-1">
-            <span class="text-caption">{{ month.label }}</span>
-            <span class="text-caption font-weight-medium">${{ formatCurrency(month.premium) }}</span>
-          </div>
-          <VProgressLinear
-            :model-value="(month.premium / Math.max(...premiumVolume.map(m => m.premium))) * 100"
-            color="primary"
-            height="4"
+      <div v-if="premiumVolume.length" style="height: 200px; position: relative;">
+        <svg viewBox="0 0 400 150" style="width: 100%; height: 100%;">
+          <!-- Grid lines -->
+          <line v-for="i in 5" :key="'grid-' + i" 
+            :x1="0" :y1="i * 30" :x2="400" :y2="i * 30" 
+            stroke="#e0e0e0" stroke-width="1" />
+          
+          <!-- Line path -->
+          <polyline
+            :points="premiumVolume.map((m, i) => `${(i / (premiumVolume.length - 1)) * 380 + 10},${150 - ((m.premium / Math.max(...premiumVolume.map(p => p.premium))) * 130 + 10)}`).join(' ')"
+            fill="none"
+            stroke="rgb(var(--v-theme-primary))"
+            stroke-width="2"
           />
+          
+          <!-- Data points -->
+          <circle
+            v-for="(month, idx) in premiumVolume"
+            :key="idx"
+            :cx="(idx / (premiumVolume.length - 1)) * 380 + 10"
+            :cy="150 - ((month.premium / Math.max(...premiumVolume.map(m => m.premium))) * 130 + 10)"
+            r="3"
+            fill="rgb(var(--v-theme-primary))"
+          />
+        </svg>
+        
+        <!-- Labels -->
+        <div class="d-flex justify-space-between mt-2">
+          <span class="text-caption">{{ premiumVolume[0]?.label }}</span>
+          <span class="text-caption">{{ premiumVolume[premiumVolume.length - 1]?.label }}</span>
         </div>
       </div>
       <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
