@@ -9,7 +9,6 @@ const props = defineProps({
   policyGrowth: Object,
   avgPolicyValue: Object,
   clientAcquisition: Object,
-  quotesInProgress: Array,
   formatCurrency: Function
 })
 </script>
@@ -25,7 +24,7 @@ const props = defineProps({
       <h3 class="text-h3">{{ retentionRate?.rate || 0 }}%</h3>
       <p class="text-body-2 mb-0">Retention Rate</p>
       <div class="text-caption text-medium-emphasis mt-1">
-        {{ retentionRate?.renewed || 0 }} renewed / {{ (retentionRate?.renewed + retentionRate?.expired) || 0 }} total
+        {{ retentionRate?.renewed || 0 }} renewed / {{ retentionRate?.total || 0 }} up for renewal (12 mo)
       </div>
     </VCardText>
   </template>
@@ -52,10 +51,19 @@ const props = defineProps({
       <div class="d-flex align-center justify-space-between mb-2">
         <VIcon icon="ri-calculator-line" size="40" color="warning" />
       </div>
-      <h3 class="text-h3">${{ formatCurrency(avgPolicyValue?.average || 0) }}</h3>
-      <p class="text-body-2 mb-0">Avg Policy Value</p>
-      <div class="text-caption text-medium-emphasis mt-1">
-        Based on {{ avgPolicyValue?.count || 0 }} policies
+      <div class="d-flex align-center justify-space-between">
+        <div>
+          <h3 class="text-h4">${{ formatCurrency(avgPolicyValue?.avg_premium || 0) }}</h3>
+          <p class="text-caption mb-0">Avg Premium</p>
+        </div>
+        <VDivider vertical class="mx-3" />
+        <div>
+          <h3 class="text-h4">${{ formatCurrency(avgPolicyValue?.avg_commission || 0) }}</h3>
+          <p class="text-caption mb-0">Avg Commission</p>
+        </div>
+      </div>
+      <div class="text-caption text-medium-emphasis mt-3">
+        Based on {{ avgPolicyValue?.count || 0 }} active policies
       </div>
     </VCardText>
   </template>
@@ -71,23 +79,6 @@ const props = defineProps({
       <div class="text-caption text-medium-emphasis mt-1">
         {{ clientAcquisition?.total || 0 }} total clients
       </div>
-    </VCardText>
-  </template>
-
-  <!-- Quotes in Progress -->
-  <template v-else-if="cardId === 'quotes-progress'">
-    <VCardTitle>Active Quotes</VCardTitle>
-    <VDivider />
-    <VCardText>
-      <VList v-if="quotesInProgress.length" density="compact">
-        <VListItem v-for="quote in quotesInProgress" :key="quote.id">
-          <VListItemTitle class="text-body-2">{{ quote.policy_number }}</VListItemTitle>
-          <VListItemSubtitle class="text-caption">
-            {{ quote.customer_code }} • ${{ formatCurrency(quote.commission) }}
-          </VListItemSubtitle>
-        </VListItem>
-      </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No active quotes</p>
     </VCardText>
   </template>
   </div>

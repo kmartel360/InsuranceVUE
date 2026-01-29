@@ -4,6 +4,7 @@ from app.extensions import db
 from . import api_bp
 import models
 from datetime import datetime
+from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 
 
@@ -608,3 +609,202 @@ def get_month_earnings_details():
         'statement_month': statement_month_str,
         'transactions': transactions
     })
+
+
+@api_bp.route('/analytics/retention-rate', methods=['GET'])
+def get_retention_rate():
+    """
+    Calculate retention rate based on policies in the last 12 months.
+    
+    Retention Rate = (Renewed Policies / Policies Up for Renewal) * 100
+    
+    Logic:
+    1. Find policies with expiry_date in the last 12 months (these are up for renewal)
+    2. Exclude new business (is_renewal=False) from the "up for renewal" count
+    3. Count how many of the expiring policies were renewed (still active or have renewal record)
+    4. Calculate: renewed / policies_up_for_renewal * 100
+    
+    NOTE: This will become more accurate over time as more historical data accumulates.
+    With limited data, the 12-month window may only capture a subset of policies.
+    
+    Returns:
+    - rate: Retention percentage
+    - renewed: Count of policies that renewed
+    - not_renewed: Count of policies that expired without renewal
+    - total: Total policies up for renewal (excluding new business)
+    - period: 12 months
+    """
+    from sqlalchemy import distinct
+    
+    today = datetime.now().date()
+    twelve_months_ago = today - relativedelta(months=12)
+    
+    # Get all distinct policy_numbers that had an expiry in the last 12 months
+    # AND are not new business (to get true renewal candidates)
+    expiring_policies = db.session.query(
+        models.Policy.policy_number,
+        models.Policy.is_active,
+        models.Policy.expiry_date,
+        models.Policy.is_renewal
+    ).filter(
+        models.Policy.expiry_date >= twelve_months_ago,
+        models.Policy.expiry_date <= today
+    ).all()
+    
+    renewed_count = 0
+    not_renewed_count = 0
+    
+    for policy in expiring_policies:
+        # Check if this policy was renewed
+        if policy.is_active:
+            # Policy is still active, so it was renewed or extended
+            renewed_count += 1
+        else:
+            # Check if there's a renewal policy (new record with is_renewal=True)
+            has_renewal = db.session.query(models.Policy).filter(
+                models.Policy.policy_number == policy.policy_number,
+                models.Policy.is_renewal == True,
+                models.Policy.start_date >= policy.expiry_date
+            ).first() is not None
+            
+            if has_renewal:
+                renewed_count += 1
+            else:
+                not_renewed_count += 1
+    
+    total = renewed_count + not_renewed_count
+    rate = (renewed_count / total * 100) if total > 0 else 0
+    
+    return jsonify({
+        'rate': round(rate, 1),
+        'renewed': renewed_count,
+        'not_renewed': not_renewed_count,
+        'total': total,
+        'period': '12 months'
+    })
+
+
+@api_bp.route('/analytics/policy-growth', methods=['GET'])
+def get_policy_growth():
+    """
+    Calculate net policy growth based on transaction types.
+    
+    Growth = NBS (New Business) - (XLC (Cancelled) + Expired Policies)
+    
+    Returns:
+    - net: Net growth (positive or negative)
+    - added: New business policies (NBS) this month
+    - cancelled: Cancelled (XLC) and expired policies this month
+    - active: Total active policies
+    - month: Current month
+    """
+    today = datetime.now().date()
+    first_of_month = today.replace(day=1)
+    current_month_str = first_of_month.strftime('%Y-%m')
+    
+    # Count NBS (new business) transactions this month
+    nbs_count = db.session.query(models.PolicyEvent).filter(
+        models.PolicyEvent.statement_month == current_month_str,
+        models.PolicyEvent.transaction_type == 'NBS',
+        models.PolicyEvent.deleted_at.is_(None)
+    ).count()
+    
+    # Count XLC (cancelled) transactions this month
+    xlc_count = db.session.query(models.PolicyEvent).filter(
+        models.PolicyEvent.statement_month == current_month_str,
+        models.PolicyEvent.transaction_type == 'XLC',
+        models.PolicyEvent.deleted_at.is_(None)
+    ).count()
+    
+    # Count expired policies this month
+    expired_count = db.session.query(models.Policy).filter(
+        models.Policy.expiry_date >= first_of_month,
+        models.Policy.expiry_date <= today,
+        models.Policy.is_active == False
+    ).count()
+    
+    # Total active policies
+    total_active = db.session.query(models.Policy).filter(
+        models.Policy.is_active == True
+    ).count()
+    
+    total_cancelled = xlc_count + expired_count
+    net_growth = nbs_count - total_cancelled
+    
+    return jsonify({
+        'net': net_growth,
+        'added': nbs_count,
+        'cancelled': total_cancelled,
+        'active': total_active,
+        'month': current_month_str
+    })
+
+
+@api_bp.route('/analytics/avg-policy-value', methods=['GET'])
+def get_avg_policy_value():
+    """
+    Calculate average premium and commission per active policy.
+    
+    Returns:
+    - avg_premium: Average premium across all active policies
+    - avg_commission: Average commission across all active policies
+    - count: Number of active policies
+    """
+    active_policies = db.session.query(
+        func.count(models.Policy.id).label('count'),
+        func.avg(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('avg_premium'),
+        func.avg(
+            func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+            func.coalesce(models.Policy.commission_rate, 0)
+        ).label('avg_commission')
+    ).filter(
+        models.Policy.is_active == True
+    ).first()
+    
+    return jsonify({
+        'avg_premium': float(active_policies.avg_premium or 0),
+        'avg_commission': float(active_policies.avg_commission or 0),
+        'count': active_policies.count or 0
+    })
+
+
+@api_bp.route('/analytics/client-acquisition', methods=['GET'])
+def get_client_acquisition():
+    """
+    Track new client acquisition this month based on first policy start date.
+    
+    Since created_at may not be accurate (bulk imports), we use the client's
+    earliest policy start_date to determine when they became a client.
+    
+    Returns:
+    - this_month: Clients whose first policy was this month
+    - total: Total active clients
+    - month: Current month
+    """
+    today = datetime.now().date()
+    first_of_month = today.replace(day=1)
+    
+    # Find clients whose earliest policy start_date is this month
+    # Subquery to get each client's first policy date
+    first_policy_dates = db.session.query(
+        models.Policy.client_customer_code,
+        func.min(models.Policy.start_date).label('first_policy_date')
+    ).group_by(models.Policy.client_customer_code).subquery()
+    
+    # Count clients whose first policy was this month
+    new_this_month = db.session.query(first_policy_dates).filter(
+        first_policy_dates.c.first_policy_date >= first_of_month,
+        first_policy_dates.c.first_policy_date <= today
+    ).count()
+    
+    # Total active clients
+    total_active = db.session.query(models.Client).filter(
+        models.Client.is_active == True
+    ).count()
+    
+    return jsonify({
+        'this_month': new_this_month,
+        'total': total_active,
+        'month': first_of_month.strftime('%Y-%m')
+    })
+

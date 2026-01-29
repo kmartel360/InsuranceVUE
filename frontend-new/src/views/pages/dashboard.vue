@@ -46,7 +46,6 @@ const retentionRate = ref(null)
 const policyGrowth = ref(null)
 const avgPolicyValue = ref(null)
 const clientAcquisition = ref(null)
-const quotesInProgress = ref([])
 
 // Client-Focused card data
 const inactiveClients = ref([])
@@ -112,7 +111,6 @@ const availableCards = [
   { id: 'policy-growth', title: 'Policy Growth', icon: 'ri-stock-line', cols: 12, sm: 6, md: 3 },
   { id: 'avg-policy-value', title: 'Avg Policy Value', icon: 'ri-calculator-line', cols: 12, sm: 6, md: 3 },
   { id: 'client-acquisition', title: 'New Clients', icon: 'ri-user-follow-line', cols: 12, sm: 6, md: 3 },
-  { id: 'quotes-progress', title: 'Active Quotes', icon: 'ri-file-list-2-line', cols: 12, md: 6 },
   
   // Client-Focused Cards
   { id: 'inactive-clients', title: 'Inactive Clients', icon: 'ri-user-unfollow-line', cols: 12, md: 6 },
@@ -174,7 +172,7 @@ const isCardActive = (cardId) => {
 const getCardComponent = (cardId) => {
   const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
-  const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition', 'quotes-progress']
+  const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
   const clientCards = ['recent-clients', 'inactive-clients', 'vip-clients']
   const operationalCards = ['pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions']
   const analyticsCards = ['upcoming-renewals', 'lob-breakdown', 'top-companies', 'month-over-month', 'year-over-year', 'loss-ratio', 'referral-sources', 'marketing-performance']
@@ -246,7 +244,6 @@ onMounted(async () => {
       loadPolicyGrowth(),
       loadAvgPolicyValue(),
       loadClientAcquisition(),
-      loadQuotesInProgress(),
       loadInactiveClients(),
       loadVIPClients(),
       loadRecentDocuments(),
@@ -434,24 +431,8 @@ const loadRevenueByLOB = async () => {
 // Performance/Activity loading functions
 const loadRetentionRate = async () => {
   try {
-    const today = new Date()
-    const monthAgo = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-    const monthStr = `${monthAgo.getFullYear()}-${String(monthAgo.getMonth() + 1).padStart(2, '0')}`
-    
-    const [renewed, expired] = await Promise.all([
-      policyApi.getAll({ page: 1, per_page: 1, 'filter[status_eq]': 'renewed' }),
-      policyApi.getAll({ page: 1, per_page: 1, 'filter[status_eq]': 'expired' })
-    ])
-    
-    const renewedCount = renewed.data.meta?.total || 0
-    const expiredCount = expired.data.meta?.total || 0
-    const total = renewedCount + expiredCount
-    
-    retentionRate.value = {
-      rate: total > 0 ? ((renewedCount / total) * 100).toFixed(1) : 0,
-      renewed: renewedCount,
-      expired: expiredCount
-    }
+    const response = await api.get('analytics/retention-rate')
+    retentionRate.value = response.data
   } catch (error) {
     console.error('Error loading retention rate:', error)
   }
@@ -459,16 +440,8 @@ const loadRetentionRate = async () => {
 
 const loadPolicyGrowth = async () => {
   try {
-    const [active, cancelled] = await Promise.all([
-      policyApi.getAll({ page: 1, per_page: 1, 'filter[is_active_eq]': true }),
-      policyApi.getAll({ page: 1, per_page: 1, 'filter[status_eq]': 'cancelled' })
-    ])
-    
-    policyGrowth.value = {
-      active: active.data.meta?.total || 0,
-      cancelled: cancelled.data.meta?.total || 0,
-      net: (active.data.meta?.total || 0) - (cancelled.data.meta?.total || 0)
-    }
+    const response = await api.get('analytics/policy-growth')
+    policyGrowth.value = response.data
   } catch (error) {
     console.error('Error loading policy growth:', error)
   }
@@ -476,17 +449,8 @@ const loadPolicyGrowth = async () => {
 
 const loadAvgPolicyValue = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 1000,
-      'filter[is_active_eq]': true
-    })
-    
-    const policies = response.data.data || []
-    const totalPremium = policies.reduce((sum, p) => sum + (parseFloat(p.premium) || 0), 0)
-    const avgPremium = policies.length > 0 ? totalPremium / policies.length : 0
-    
-    avgPolicyValue.value = { average: avgPremium, count: policies.length }
+    const response = await api.get('analytics/avg-policy-value')
+    avgPolicyValue.value = response.data
   } catch (error) {
     console.error('Error loading avg policy value:', error)
   }
@@ -494,31 +458,10 @@ const loadAvgPolicyValue = async () => {
 
 const loadClientAcquisition = async () => {
   try {
-    const today = new Date()
-    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
-    
-    const response = await clientApi.getAll({ page: 1, per_page: 1000 })
-    const newThisMonth = (response.data.data || []).filter(c => {
-      if (!c.created_at) return false
-      return new Date(c.created_at) >= monthStart
-    }).length
-    
-    clientAcquisition.value = { thisMonth: newThisMonth, total: response.data.meta?.total || 0 }
+    const response = await api.get('analytics/client-acquisition')
+    clientAcquisition.value = response.data
   } catch (error) {
     console.error('Error loading client acquisition:', error)
-  }
-}
-
-const loadQuotesInProgress = async () => {
-  try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 5,
-      'filter[status_eq]': 'quoted'
-    })
-    quotesInProgress.value = response.data.data || []
-  } catch (error) {
-    console.error('Error loading quotes:', error)
   }
 }
 
@@ -760,7 +703,6 @@ const formatCurrency = (value) => {
             :policy-growth="policyGrowth"
             :avg-policy-value="avgPolicyValue"
             :client-acquisition="clientAcquisition"
-            :quotes-in-progress="quotesInProgress"
             :recent-clients="recentClients"
             :inactive-clients="inactiveClients"
             :vip-clients="vipClients"
