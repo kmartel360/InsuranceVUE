@@ -127,11 +127,20 @@ const categoryOptions = computed(() => {
     }))
 })
 
+// Computed: visible categories (filtered by active status)
+const visibleCategories = computed(() => {
+  if (showInactive.value) {
+    return categories.value
+  }
+  return categories.value.filter(cat => cat.is_active)
+})
+
 const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates({ is_active: showInactive.value ? undefined : true })
     templates.value = response.data || []
+    console.log('Templates loaded:', templates.value.length, templates.value)
   } catch (error) {
     console.error('Failed to load templates:', error)
     showError('Failed to load templates')
@@ -145,6 +154,9 @@ const loadCategories = async () => {
   try {
     const data = await documentApi.getAllCategories()
     categories.value = (data.data || []).sort((a, b) => a.sort_order - b.sort_order)
+    console.log('Categories loaded:', categories.value.length, categories.value)
+    console.log('Sample category:', categories.value[0])
+    console.log('Active categories:', categories.value.filter(c => c.is_active).length)
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')
@@ -170,6 +182,42 @@ const handleDragEnd = async () => {
     console.error('Failed to reorder categories:', error)
     showError('Failed to update category order')
     await loadCategories()
+  }
+}
+
+// Helper function to get templates for a specific category
+const getTemplatesForCategory = (categoryName) => {
+  let templateList = templates.value
+  
+  // Filter by active status
+  if (!showInactive.value) {
+    templateList = templateList.filter(t => t.is_active)
+  }
+  
+  // Filter by search
+  if (searchQuery.value) {
+    const query = searchQuery.value.toLowerCase()
+    templateList = templateList.filter(t =>
+      t.name.toLowerCase().includes(query) ||
+      (t.description && t.description.toLowerCase().includes(query))
+    )
+  }
+  
+  // Filter by category
+  if (categoryName === 'UNCATEGORIZED') {
+    return templateList.filter(t => !t.category || t.category === '')
+  } else {
+    return templateList.filter(t => t.category === categoryName)
+  }
+}
+
+// Toggle category expand/collapse
+const toggleCategory = (categoryId) => {
+  const index = expandedCategories.value.indexOf(categoryId)
+  if (index > -1) {
+    expandedCategories.value.splice(index, 1)
+  } else {
+    expandedCategories.value.push(categoryId)
   }
 }
 
@@ -471,78 +519,89 @@ onMounted(() => {
 
       <!-- Categories with drag-drop reorder -->
       <VCardText>
+        <VAlert v-if="categories.length === 0 && !loading" type="warning" class="mb-4">
+          No categories found. Click "New Category" to create one.
+        </VAlert>
+        <VAlert v-if="loading" type="info" class="mb-4">
+          Loading...
+        </VAlert>
+        
         <VueDraggable
           v-model="categories"
+          :animation="200"
           handle=".drag-handle"
           @end="handleDragEnd"
-          :animation="200"
+          item-key="id"
         >
-          <VExpansionPanels
-            v-model="expandedCategories"
-            multiple
+          <VCard
+            v-for="category in categories"
+            :key="category.id"
+            variant="outlined"
+            class="category-card mb-2"
           >
-            <VExpansionPanel
-              v-for="(group, categoryName) in templatesByCategory"
-              :key="categoryName"
-              :value="categoryName"
-            >
-              <VExpansionPanelTitle>
-                <div class="d-flex align-center w-100">
-                  <VIcon
-                    v-if="categoryName !== 'UNCATEGORIZED'"
-                    icon="ri-draggable"
-                    class="drag-handle me-3 cursor-move"
-                    size="small"
-                  />
-                  <VIcon
-                    :icon="getCategoryIcon(categoryName)"
-                    :color="getCategoryColor(categoryName)"
-                    class="me-3"
-                  />
-                  <div class="flex-grow-1">
-                    <div class="font-weight-medium">
-                      {{ categoryName }}
-                      <VChip
-                        v-if="!group.category.is_active"
-                        size="x-small"
-                        color="error"
-                        class="ms-2"
-                      >
-                        Inactive
-                      </VChip>
-                    </div>
-                    <div class="text-caption text-medium-emphasis">
-                      {{ group.category.description || 'No description' }} • {{ group.templates.length }} template(s)
-                    </div>
+              <VCardTitle class="d-flex align-center py-3">
+                <VIcon
+                  icon="ri-draggable"
+                  class="drag-handle me-3 cursor-move"
+                  size="small"
+                />
+                <VIcon
+                  :icon="getCategoryIcon(category.name)"
+                  :color="getCategoryColor(category.name)"
+                  class="me-3"
+                />
+                <div class="flex-grow-1">
+                  <div class="font-weight-medium">
+                    {{ category.name }}
+                    <VChip
+                      v-if="!category.is_active"
+                      size="x-small"
+                      color="error"
+                      class="ms-2"
+                    >
+                      Inactive
+                    </VChip>
                   </div>
-                  <VBtn
-                    v-if="categoryName !== 'UNCATEGORIZED'"
-                    icon
-                    size="small"
-                    variant="text"
-                    @click.stop="openEditCategory(group.category)"
-                  >
-                    <VIcon icon="ri-edit-line" />
-                    <VTooltip activator="parent">Edit Category</VTooltip>
-                  </VBtn>
-                  <VBtn
-                    v-if="categoryName !== 'UNCATEGORIZED' && group.templates.length === 0"
-                    icon
-                    size="small"
-                    variant="text"
-                    color="error"
-                    @click.stop="confirmDeleteCategory(group.category)"
-                  >
-                    <VIcon icon="ri-delete-bin-line" />
-                    <VTooltip activator="parent">Delete Category</VTooltip>
-                  </VBtn>
+                  <div class="text-caption text-medium-emphasis">
+                    {{ category.description || 'No description' }} • {{ getTemplatesForCategory(category.name).length }} template(s)
+                  </div>
                 </div>
-              </VExpansionPanelTitle>
+                <VBtn
+                  icon
+                  size="small"
+                  variant="text"
+                  @click.stop="toggleCategory(category.id)"
+                >
+                  <VIcon :icon="expandedCategories.includes(category.id) ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" />
+                </VBtn>
+                <VBtn
+                  icon
+                  size="small"
+                  variant="text"
+                  @click.stop="openEditCategory(category)"
+                >
+                  <VIcon icon="ri-edit-line" />
+                  <VTooltip activator="parent">Edit Category</VTooltip>
+                </VBtn>
+                <VBtn
+                  v-if="getTemplatesForCategory(category.name).length === 0"
+                  icon
+                  size="small"
+                  variant="text"
+                  color="error"
+                  @click.stop="confirmDeleteCategory(category)"
+                >
+                  <VIcon icon="ri-delete-bin-line" />
+                  <VTooltip activator="parent">Delete Category</VTooltip>
+                </VBtn>
+              </VCardTitle>
 
-              <VExpansionPanelText>
-                <VList v-if="group.templates.length > 0" density="compact">
+              <VDivider v-if="expandedCategories.includes(category.id)" />
+
+              <VCardText v-show="expandedCategories.includes(category.id)">
+                <VList v-if="getTemplatesForCategory(category.name).length > 0" density="compact">
                   <VListItem
-                    v-for="template in group.templates"
+                    v-for="template in getTemplatesForCategory(category.name)"
                     :key="template.id"
                     :class="{ 'bg-surface-variant': !template.is_active }"
                   >
@@ -626,10 +685,120 @@ onMounted(() => {
                 >
                   No templates in this category. Upload a template with this category to populate it.
                 </VAlert>
-              </VExpansionPanelText>
-            </VExpansionPanel>
-          </VExpansionPanels>
+              </VCardText>
+            </VCard>
         </VueDraggable>
+
+        <!-- Uncategorized (not draggable) -->
+        <VCard
+          v-if="getTemplatesForCategory('UNCATEGORIZED').length > 0"
+          variant="outlined"
+          class="mt-2"
+        >
+          <VCardTitle class="d-flex align-center py-3">
+            <VIcon
+              icon="ri-folder-unknow-line"
+              color="grey"
+              class="me-3 ms-8"
+            />
+            <div class="flex-grow-1">
+              <div class="font-weight-medium">UNCATEGORIZED</div>
+              <div class="text-caption text-medium-emphasis">
+                Templates without a category • {{ getTemplatesForCategory('UNCATEGORIZED').length }} template(s)
+              </div>
+            </div>
+            <VBtn
+              icon
+              size="small"
+              variant="text"
+              @click.stop="toggleCategory('UNCATEGORIZED')"
+            >
+              <VIcon :icon="expandedCategories.includes('UNCATEGORIZED') ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" />
+            </VBtn>
+          </VCardTitle>
+
+          <VDivider v-if="expandedCategories.includes('UNCATEGORIZED')" />
+
+          <VCardText v-show="expandedCategories.includes('UNCATEGORIZED')">
+              <VList density="compact">
+                <VListItem
+                  v-for="template in getTemplatesForCategory('UNCATEGORIZED')"
+                  :key="template.id"
+                  :class="{ 'bg-surface-variant': !template.is_active }"
+                >
+                  <template #prepend>
+                    <VIcon
+                      :icon="template.is_active ? 'ri-file-text-line' : 'ri-file-forbid-line'"
+                      :color="template.is_active ? 'primary' : 'grey'"
+                    />
+                  </template>
+
+                  <VListItemTitle>
+                    {{ template.name }}
+                    <VChip
+                      v-if="!template.is_active"
+                      size="x-small"
+                      color="error"
+                      class="ms-2"
+                    >
+                      Inactive
+                    </VChip>
+                  </VListItemTitle>
+                  <VListItemSubtitle>
+                    {{ template.description || 'No description' }} •
+                    {{ getFieldCount(template) }} field(s) mapped •
+                    Version {{ template.version }} •
+                    Uploaded {{ formatDate(template.created_at) }}
+                  </VListItemSubtitle>
+
+                  <template #append>
+                    <div class="d-flex gap-1">
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="success"
+                        @click="openGenerate(template)"
+                      >
+                        <VIcon icon="ri-file-add-line" />
+                        <VTooltip activator="parent">Generate Document</VTooltip>
+                      </VBtn>
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="info"
+                        @click="openFieldMapping(template)"
+                      >
+                        <VIcon icon="ri-settings-3-line" />
+                        <VTooltip activator="parent">Field Mappings</VTooltip>
+                      </VBtn>
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="warning"
+                        @click="openEditTemplate(template)"
+                      >
+                        <VIcon icon="ri-edit-line" />
+                        <VTooltip activator="parent">Edit Template</VTooltip>
+                      </VBtn>
+                      <VBtn
+                        icon
+                        size="small"
+                        variant="text"
+                        color="error"
+                        @click="confirmDeleteTemplate(template)"
+                      >
+                        <VIcon icon="ri-delete-bin-line" />
+                        <VTooltip activator="parent">Delete Template</VTooltip>
+                      </VBtn>
+                    </div>
+                  </template>
+                </VListItem>
+              </VList>
+            </VCardText>
+          </VCard>
       </VCardText>
     </VCard>
 
