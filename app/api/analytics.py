@@ -799,7 +799,7 @@ def get_client_acquisition():
     
     # Total active clients
     total_active = db.session.query(models.Client).filter(
-        models.Client.is_active == True
+        models.Client.active == True
     ).count()
     
     return jsonify({
@@ -807,4 +807,125 @@ def get_client_acquisition():
         'total': total_active,
         'month': first_of_month.strftime('%Y-%m')
     })
+
+
+@api_bp.route('/analytics/customer-type-breakdown', methods=['GET'])
+def get_customer_type_breakdown():
+    """
+    Get breakdown of policies by customer type (personal vs commercial).
+    
+    Returns:
+    - personal: count, premium, commission for personal clients
+    - commercial: count, premium, commission for commercial clients
+    - total: overall totals
+    """
+    try:
+        # Query active policies grouped by client customer_type
+        results = db.session.query(
+            models.Client.customer_type,
+            func.count(models.Policy.id).label('count'),
+            func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+            func.sum(
+                func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+                func.coalesce(models.Policy.commission_rate, 0)
+            ).label('total_commission')
+        ).join(
+            models.Policy,
+            models.Client.customer_code == models.Policy.client_customer_code
+        ).filter(
+            models.Policy.is_active == True
+        ).group_by(
+            models.Client.customer_type
+        ).all()
+        
+        # Initialize data
+        personal = {'count': 0, 'premium': 0, 'commission': 0}
+        commercial = {'count': 0, 'premium': 0, 'commission': 0}
+        
+        # Process results
+        for row in results:
+            data = {
+                'count': row.count,
+                'premium': float(row.total_premium or 0),
+                'commission': float(row.total_commission or 0)
+            }
+            
+            if row.customer_type == 'personal':
+                personal = data
+            elif row.customer_type == 'commercial':
+                commercial = data
+        
+        # Calculate totals
+        total = {
+            'count': personal['count'] + commercial['count'],
+            'premium': personal['premium'] + commercial['premium'],
+            'commission': personal['commission'] + commercial['commission']
+        }
+        
+        return jsonify({
+            'personal': personal,
+            'commercial': commercial,
+            'total': total
+        })
+        
+    except Exception as e:
+        print(f"Error in get_customer_type_breakdown: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/analytics/top-insurance-companies', methods=['GET'])
+def get_top_insurance_companies():
+    """
+    Get top insurance companies by policy count.
+    
+    Query Parameters:
+    - limit: Number of companies to return (default: 5)
+    
+    Returns:
+    - List of companies with name, count, premium, commission
+    """
+    try:
+        limit = int(request.args.get('limit', 5))
+        
+        # Query active policies grouped by insurance company
+        results = db.session.query(
+            models.InsuranceCompany.name,
+            func.count(models.Policy.id).label('count'),
+            func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
+            func.sum(
+                func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+                func.coalesce(models.Policy.commission_rate, 0)
+            ).label('total_commission')
+        ).join(
+            models.Policy,
+            models.InsuranceCompany.id == models.Policy.insurance_company_id
+        ).filter(
+            models.Policy.is_active == True
+        ).group_by(
+            models.InsuranceCompany.name
+        ).order_by(
+            func.count(models.Policy.id).desc()
+        ).limit(limit).all()
+        
+        companies = []
+        for row in results:
+            companies.append({
+                'name': row.name,
+                'count': row.count,
+                'premium': float(row.total_premium or 0),
+                'commission': float(row.total_commission or 0)
+            })
+        
+        return jsonify({
+            'companies': companies,
+            'limit': limit
+        })
+        
+    except Exception as e:
+        print(f"Error in get_top_insurance_companies: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
 

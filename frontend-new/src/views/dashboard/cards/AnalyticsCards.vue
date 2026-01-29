@@ -10,13 +10,10 @@ const router = useRouter()
 const props = defineProps({
   cardId: String,
   upcomingRenewals: Array,
-  lobData: Array,
+  customerTypeBreakdown: Object,
   topCompanies: Array,
   monthOverMonth: Object,
   yearOverYear: Object,
-  lossRatio: Object,
-  referralSources: Array,
-  marketingPerformance: Array,
   formatDate: Function,
   formatCurrency: Function
 })
@@ -59,21 +56,36 @@ const navigateToClient = (customerCode) => {
 
   <!-- Line of Business Breakdown -->
   <template v-else-if="cardId === 'lob-breakdown'">
-    <VCardTitle>Line of Business</VCardTitle>
+    <VCardTitle>Customer Type</VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="lobData.length">
-        <VListItem
-          v-for="(lob, idx) in lobData"
-          :key="idx"
-        >
-          <VListItemTitle>{{ lob.name }}</VListItemTitle>
+      <VList v-if="customerTypeBreakdown">
+        <VListItem>
+          <template #prepend>
+            <VIcon icon="ri-user-line" color="primary" />
+          </template>
+          <VListItemTitle>Personal</VListItemTitle>
+          <VListItemSubtitle>
+            {{ formatCurrency(customerTypeBreakdown.personal?.commission || 0) }} commission
+          </VListItemSubtitle>
           <template #append>
-            <VChip size="small">{{ lob.count }}</VChip>
+            <VChip size="small">{{ customerTypeBreakdown.personal?.count || 0 }}</VChip>
+          </template>
+        </VListItem>
+        <VListItem>
+          <template #prepend>
+            <VIcon icon="ri-building-line" color="success" />
+          </template>
+          <VListItemTitle>Commercial</VListItemTitle>
+          <VListItemSubtitle>
+            {{ formatCurrency(customerTypeBreakdown.commercial?.commission || 0) }} commission
+          </VListItemSubtitle>
+          <template #append>
+            <VChip size="small">{{ customerTypeBreakdown.commercial?.count || 0 }}</VChip>
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+      <p v-else class="text-body-2 text-medium-emphasis">Loading...</p>
     </VCardText>
   </template>
 
@@ -82,7 +94,7 @@ const navigateToClient = (customerCode) => {
     <VCardTitle>Top Insurance Companies</VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="topCompanies.length">
+      <VList v-if="topCompanies && topCompanies.length">
         <VListItem
           v-for="(company, idx) in topCompanies"
           :key="idx"
@@ -93,12 +105,15 @@ const navigateToClient = (customerCode) => {
             </VAvatar>
           </template>
           <VListItemTitle>{{ company.name }}</VListItemTitle>
+          <VListItemSubtitle>
+            {{ formatCurrency(company.premium) }} premium
+          </VListItemSubtitle>
           <template #append>
-            <VChip size="small">{{ company.count }} policies</VChip>
+            <VChip size="small">{{ company.count }}</VChip>
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+      <p v-else class="text-body-2 text-medium-emphasis">Loading...</p>
     </VCardText>
   </template>
 
@@ -149,51 +164,6 @@ const navigateToClient = (customerCode) => {
     </VCardText>
     <VCardText v-else class="text-center text-medium-emphasis">
       Loading...
-    </VCardText>
-  </template>
-
-  <!-- Loss Ratio -->
-  <template v-else-if="cardId === 'loss-ratio'">
-    <VCardText>
-      <div class="d-flex align-center justify-space-between mb-2">
-        <VIcon icon="ri-percent-line" size="40" color="error" />
-      </div>
-      <h3 class="text-h3">{{ lossRatio?.ratio || 0 }}%</h3>
-      <p class="text-body-2 mb-0">Loss Ratio</p>
-      <div class="text-caption text-medium-emphasis mt-1">
-        Claims tracking coming soon
-      </div>
-    </VCardText>
-  </template>
-
-  <!-- Referral Sources -->
-  <template v-else-if="cardId === 'referral-sources'">
-    <VCardTitle>Referral Sources</VCardTitle>
-    <VDivider />
-    <VCardText>
-      <VList v-if="referralSources.length">
-        <VListItem v-for="(source, idx) in referralSources" :key="idx">
-          <VListItemTitle>{{ source.name }}</VListItemTitle>
-          <template #append>
-            <VChip size="small">{{ source.count }}</VChip>
-          </template>
-        </VListItem>
-      </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No referral data</p>
-    </VCardText>
-  </template>
-
-  <!-- Marketing Performance -->
-  <template v-else-if="cardId === 'marketing-performance'">
-    <VCardTitle>Marketing ROI</VCardTitle>
-    <VDivider />
-    <VCardText>
-      <div class="text-center py-4">
-        <VIcon icon="ri-advertisement-line" size="48" class="text-medium-emphasis mb-2" />
-        <div class="text-caption text-medium-emphasis">
-          Marketing tracking coming soon
-        </div>
-      </div>
     </VCardText>
   </template>
   </div>

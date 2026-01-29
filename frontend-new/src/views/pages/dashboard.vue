@@ -31,7 +31,7 @@ const recentClients = ref([])
 const recentTodos = ref([])
 const upcomingRenewals = ref([])
 const monthlyEarnings = ref(null)
-const lobData = ref([])
+const customerTypeBreakdown = ref(null)
 const topCompanies = ref([])
 const urgentTodos = ref([])
 
@@ -58,9 +58,6 @@ const policyTransactions = ref([])
 // Comparative/Analytics card data
 const monthOverMonth = ref(null)
 const yearOverYear = ref(null)
-const lossRatio = ref(null)
-const referralSources = ref([])
-const marketingPerformance = ref([])
 
 // Available card types
 const availableCards = [
@@ -123,9 +120,6 @@ const availableCards = [
   // Comparative/Analytics Cards
   { id: 'month-over-month', title: 'Month over Month', icon: 'ri-contrast-2-line', cols: 12, md: 6 },
   { id: 'year-over-year', title: 'Year over Year', icon: 'ri-calendar-2-line', cols: 12, md: 6 },
-  { id: 'loss-ratio', title: 'Loss Ratio', icon: 'ri-percent-line', cols: 12, sm: 6, md: 4 },
-  { id: 'referral-sources', title: 'Referral Sources', icon: 'ri-links-line', cols: 12, md: 6 },
-  { id: 'marketing-performance', title: 'Marketing ROI', icon: 'ri-advertisement-line', cols: 12, md: 6 },
 ]
 
 // Active cards configuration
@@ -175,7 +169,7 @@ const getCardComponent = (cardId) => {
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
   const clientCards = ['recent-clients', 'inactive-clients', 'vip-clients']
   const operationalCards = ['pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions']
-  const analyticsCards = ['upcoming-renewals', 'lob-breakdown', 'top-companies', 'month-over-month', 'year-over-year', 'loss-ratio', 'referral-sources', 'marketing-performance']
+  const analyticsCards = ['upcoming-renewals', 'lob-breakdown', 'top-companies', 'month-over-month', 'year-over-year']
   
   if (statsCards.includes(cardId)) return StatsCards
   if (financialCards.includes(cardId)) return FinancialCards
@@ -228,8 +222,8 @@ onMounted(async () => {
     // Load upcoming renewals
     await loadUpcomingRenewals()
     
-    // Load LOB data
-    await loadLOBData()
+    // Load customer type breakdown
+    await loadCustomerTypeBreakdown()
     
     // Load top companies
     await loadTopCompanies()
@@ -249,10 +243,7 @@ onMounted(async () => {
       loadRecentDocuments(),
       loadPolicyTransactions(),
       loadMonthOverMonth(),
-      loadYearOverYear(),
-      loadLossRatio(),
-      loadReferralSources(),
-      loadMarketingPerformance()
+      loadYearOverYear()
     ]).catch(err => console.error('Error loading additional cards:', err))
 
   } catch (error) {
@@ -298,47 +289,21 @@ const loadUpcomingRenewals = async () => {
   }
 }
 
-const loadLOBData = async () => {
+const loadCustomerTypeBreakdown = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 100,
-      'filter[is_active_eq]': true
-    })
-    
-    const lobCounts = {}
-    ;(response.data.data || []).forEach(policy => {
-      const lob = policy.line_of_business || 'Other'
-      lobCounts[lob] = (lobCounts[lob] || 0) + 1
-    })
-    
-    lobData.value = Object.entries(lobCounts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
+    const response = await api.get('analytics/customer-type-breakdown')
+    customerTypeBreakdown.value = response.data
   } catch (error) {
-    console.error('Error loading LOB data:', error)
+    console.error('Error loading customer type breakdown:', error)
   }
 }
 
 const loadTopCompanies = async () => {
   try {
-    const response = await policyApi.getAll({
-      page: 1,
-      per_page: 100,
-      'filter[is_active_eq]': true
+    const response = await api.get('analytics/top-insurance-companies', {
+      params: { limit: 5 }
     })
-    
-    const companyCounts = {}
-    ;(response.data.data || []).forEach(policy => {
-      const company = policy.insurance_company || 'Unknown'
-      companyCounts[company] = (companyCounts[company] || 0) + 1
-    })
-    
-    topCompanies.value = Object.entries(companyCounts)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
+    topCompanies.value = response.data.companies || []
   } catch (error) {
     console.error('Error loading top companies:', error)
   }
@@ -560,42 +525,7 @@ const loadYearOverYear = async () => {
   }
 }
 
-const loadLossRatio = async () => {
-  try {
-    // Mock data - replace when claims tracking is available
-    lossRatio.value = { ratio: 65, claims: 0, premiums: 0 }
-  } catch (error) {
-    console.error('Error loading loss ratio:', error)
-  }
-}
 
-const loadReferralSources = async () => {
-  try {
-    const response = await clientApi.getAll({ page: 1, per_page: 1000 })
-    const sources = {}
-    
-    ;(response.data.data || []).forEach(client => {
-      const source = client.referral_source || 'Unknown'
-      sources[source] = (sources[source] || 0) + 1
-    })
-    
-    referralSources.value = Object.entries(sources)
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
-  } catch (error) {
-    console.error('Error loading referral sources:', error)
-  }
-}
-
-const loadMarketingPerformance = async () => {
-  try {
-    // Mock data - replace with actual marketing tracking
-    marketingPerformance.value = []
-  } catch (error) {
-    console.error('Error loading marketing performance:', error)
-  }
-}
 
 const priorityColor = priority => {
   const colors = {
@@ -711,13 +641,10 @@ const formatCurrency = (value) => {
             :recent-documents="recentDocuments"
             :policy-transactions="policyTransactions"
             :upcoming-renewals="upcomingRenewals"
-            :lob-data="lobData"
+            :customer-type-breakdown="customerTypeBreakdown"
             :top-companies="topCompanies"
             :month-over-month="monthOverMonth"
             :year-over-year="yearOverYear"
-            :loss-ratio="lossRatio"
-            :referral-sources="referralSources"
-            :marketing-performance="marketingPerformance"
             :format-currency="formatCurrency"
             :format-date="formatDate"
             :priority-color="priorityColor"

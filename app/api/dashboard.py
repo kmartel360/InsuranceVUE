@@ -13,10 +13,13 @@ from . import api_bp
 @api_bp.route('/dashboard/stats', methods=['GET'])
 def get_dashboard_stats():
     """
-    Get dashboard statistics by month.
+    Get dashboard statistics by month or year.
     
     Query params:
     - month: YYYY-MM format (optional, defaults to current month)
+    - year: YYYY format (optional, sums all months in the year)
+    
+    Note: If both month and year are provided, month takes precedence.
     
     Returns:
     - newbusinesscommission: Total commission from NBS events
@@ -27,12 +30,21 @@ def get_dashboard_stats():
     - totalcommission: Total of all commissions
     """
     month_str = request.args.get('month')
+    year_str = request.args.get('year')
     
     if month_str:
+        # Month query
         try:
             year, month = map(int, month_str.split('-'))
         except ValueError:
             return jsonify({'error': 'Invalid month format. Use YYYY-MM'}), 400
+    elif year_str:
+        # Year query - we'll sum all 12 months
+        try:
+            year = int(year_str)
+        except ValueError:
+            return jsonify({'error': 'Invalid year format. Use YYYY'}), 400
+        month_str = None  # Signal to query all months in the year
     else:
         # Default to current month
         today = date.today()
@@ -41,11 +53,17 @@ def get_dashboard_stats():
         month_str = f"{year:04d}-{month:02d}"
     
     try:
-        # Query PolicyEvent table for the specified month
-        # statement_month is stored as YYYY-MM string format (VARCHAR(7))
-        events = models.PolicyEvent.query.filter(
-            models.PolicyEvent.statement_month == month_str
-        ).all()
+        # Query PolicyEvent table
+        if month_str:
+            # Single month query
+            events = models.PolicyEvent.query.filter(
+                models.PolicyEvent.statement_month == month_str
+            ).all()
+        else:
+            # Year query - get all months in the year
+            events = models.PolicyEvent.query.filter(
+                models.PolicyEvent.statement_month.like(f"{year}-%")
+            ).all()
         
         # Initialize counters
         nbs_premium = Decimal('0')
@@ -69,8 +87,11 @@ def get_dashboard_stats():
         total_premium = nbs_premium + rwl_premium
         total_commission = nbs_commission + rwl_commission
         
+        # Return period info
+        period_key = month_str if month_str else f"year-{year}"
+        
         return jsonify({
-            'month': month_str,
+            'period': period_key,
             'newbusinesspremium': float(nbs_premium),
             'newbusinesscommission': float(nbs_commission),
             'renewalpremium': float(rwl_premium),
