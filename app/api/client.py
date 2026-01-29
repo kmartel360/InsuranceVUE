@@ -755,37 +755,10 @@ def change_customer_code(old_customer_code):
             'client_documents': 0
         }
         
-        # Use no_autoflush to prevent SQLAlchemy from flushing changes prematurely
-        # This prevents foreign key constraint violations when updating references before creating the new client
-        with db.session.no_autoflush:
-            # Update Policy foreign keys
-            policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
-            for policy in policies:
-                policy.client_customer_code = new_customer_code
-                affected_records['policies'] += 1
-            
-            # Update Document foreign keys
-            documents = models.Document.query.filter_by(client_customer_code=old_customer_code).all()
-            for document in documents:
-                document.client_customer_code = new_customer_code
-                affected_records['documents'] += 1
-            
-            # Update TodoItem foreign keys
-            todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
-            for todo in todos:
-                todo.client_customer_code = new_customer_code
-                affected_records['todos'] += 1
-            
-            # Update ClientDocument foreign keys
-            client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()
-            for client_doc in client_documents:
-                client_doc.client_customer_code = new_customer_code
-                affected_records['client_documents'] += 1
-        
-        # Now update the client's primary key by creating a new record and deleting the old one
-        # This is the safest way to change a primary key in SQLAlchemy
-        
-        # Create a new client with the new customer code
+        # Step 1: Create a new client with the new customer code FIRST
+        # This must happen before we can update foreign keys
+        # Step 1: Create a new client with the new customer code FIRST
+        # This must happen before we can update foreign keys
         new_client = models.Client(
             customer_code=new_customer_code,
             customer_type=client.customer_type,
@@ -798,8 +771,8 @@ def change_customer_code(old_customer_code):
             contact=client.contact,
             phone=client.phone,
             email=client.email,
-            phones=client.phones,  # JSON field - added
-            emails=client.emails,  # JSON field - added
+            phones=client.phones,
+            emails=client.emails,
             address=client.address,
             address1=client.address1,
             address2=client.address2,
@@ -812,10 +785,36 @@ def change_customer_code(old_customer_code):
             _version=client._version + 1
         )
         
-        # Add the new client
+        # Add and flush the new client to database (but don't commit yet)
         db.session.add(new_client)
+        db.session.flush()  # This makes the new client available for FK references
         
-        # Delete the old client record (foreign keys already updated)
+        # Step 2: Now update all foreign keys to point to the new client
+        # Update Policy foreign keys
+        policies = models.Policy.query.filter_by(client_customer_code=old_customer_code).all()
+        for policy in policies:
+            policy.client_customer_code = new_customer_code
+            affected_records['policies'] += 1
+        
+        # Update Document foreign keys
+        documents = models.Document.query.filter_by(client_customer_code=old_customer_code).all()
+        for document in documents:
+            document.client_customer_code = new_customer_code
+            affected_records['documents'] += 1
+        
+        # Update TodoItem foreign keys
+        todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
+        for todo in todos:
+            todo.client_customer_code = new_customer_code
+            affected_records['todos'] += 1
+        
+        # Update ClientDocument foreign keys
+        client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()
+        for client_doc in client_documents:
+            client_doc.client_customer_code = new_customer_code
+            affected_records['client_documents'] += 1
+        
+        # Step 3: Delete the old client record (all FKs already point to new client)
         db.session.delete(client)
         
         # Commit all changes
