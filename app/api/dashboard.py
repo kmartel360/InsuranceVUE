@@ -210,19 +210,18 @@ def get_vip_clients():
     """
     try:
         # Aggregate premiums by client_customer_code, filter for over $15,000
+        # Use latest_premium if available, fallback to premium
         vip_clients = (
             db.session.query(
                 models.Policy.client_customer_code,
-                func.sum(func.cast(models.Policy.premium, db.Numeric)).label('total_premium')
+                func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium')
             )
             .filter(
-                models.Policy.is_active == True,
-                models.Policy.premium != None,
-                models.Policy.premium != ''
+                models.Policy.is_active == True
             )
             .group_by(models.Policy.client_customer_code)
-            .having(func.sum(func.cast(models.Policy.premium, db.Numeric)) > 15000)
-            .order_by(func.sum(func.cast(models.Policy.premium, db.Numeric)).desc())
+            .having(func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)) > 15000)
+            .order_by(func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).desc())
             .all()
         )
         

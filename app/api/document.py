@@ -10,6 +10,72 @@ import traceback
 
 
 # =============================================================================
+# DOCUMENTS LIST
+# =============================================================================
+
+@api_bp.route('/documents', methods=['GET'])
+def list_all_documents():
+    """
+    Get all documents across all clients (for dashboard recent documents).
+    
+    Query Parameters:
+    - page: Page number (default: 1)
+    - per_page: Items per page (default: 10)
+    - sort: Sort field (default: upload_date)
+    - order: Sort order (asc/desc, default: desc)
+    
+    Returns:
+        Paginated list of documents
+    """
+    try:
+        page = int(request.args.get('page', 1))
+        per_page = int(request.args.get('per_page', 10))
+        sort_field = request.args.get('sort', 'upload_date')
+        sort_order = request.args.get('order', 'desc')
+        
+        # Build query
+        query = Document.query
+        
+        # Apply sorting
+        if sort_field == 'upload_date':
+            order_by = Document.upload_date.desc() if sort_order == 'desc' else Document.upload_date.asc()
+        elif sort_field == 'filename':
+            order_by = Document.filename.desc() if sort_order == 'desc' else Document.filename.asc()
+        else:
+            order_by = Document.id.desc()
+        
+        query = query.order_by(order_by)
+        
+        # Paginate
+        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+        
+        documents = []
+        for doc in pagination.items:
+            doc_dict = {
+                'id': doc.id,
+                'filename': doc.filename,
+                'file_type': doc.file_type,
+                'upload_date': doc.upload_date.isoformat() if doc.upload_date else None,
+                'client_customer_code': doc.client_customer_code,
+                'category_id': doc.category_id
+            }
+            documents.append(doc_dict)
+        
+        return jsonify({
+            'data': documents,
+            'total': pagination.total,
+            'page': page,
+            'per_page': per_page,
+            'pages': pagination.pages
+        }), 200
+    
+    except Exception as e:
+        print(f"Error listing documents: {e}")
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
 # DOCUMENT CATEGORIES
 # =============================================================================
 
