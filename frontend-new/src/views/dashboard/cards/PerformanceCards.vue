@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   retentionRate: Object,
@@ -11,6 +15,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <!-- Retention Rate -->
   <template v-if="cardId === 'retention-rate'">
     <VCardText>
@@ -85,4 +90,5 @@ const props = defineProps({
       <p v-else class="text-body-2 text-medium-emphasis">No active quotes</p>
     </VCardText>
   </template>
+  </div>
 </template>

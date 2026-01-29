@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   monthlyEarnings: Object,
@@ -13,6 +17,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <!-- Monthly Earnings -->
   <template v-if="cardId === 'monthly-earnings'">
     <VCardTitle>This Month Earnings</VCardTitle>
@@ -169,4 +174,5 @@ const props = defineProps({
       <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
     </VCardText>
   </template>
+  </div>
 </template>

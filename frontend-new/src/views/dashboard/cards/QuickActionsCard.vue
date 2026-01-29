@@ -1,7 +1,11 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <VCardTitle>Quick Actions</VCardTitle>
   <VDivider />
   <VCardText>
@@ -76,4 +80,5 @@
       </VCol>
     </VRow>
   </VCardText>
+  </div>
 </template>

@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   recentTodos: Array,
@@ -16,6 +20,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <!-- Pending Todos -->
   <template v-if="cardId === 'pending-todos'">
     <VCardTitle class="d-flex align-center justify-space-between">
@@ -217,4 +222,5 @@ const props = defineProps({
       <div class="text-body-2 text-medium-emphasis">Unread Messages</div>
     </VCardText>
   </template>
+  </div>
 </template>

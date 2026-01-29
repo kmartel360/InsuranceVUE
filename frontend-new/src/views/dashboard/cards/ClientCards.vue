@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   recentClients: Array,
@@ -13,6 +17,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <!-- Recent Clients -->
   <template v-if="cardId === 'recent-clients'">
     <VCardTitle class="d-flex align-center justify-space-between">
@@ -127,4 +132,5 @@ const props = defineProps({
       <p v-else class="text-body-2 text-medium-emphasis">Loading...</p>
     </VCardText>
   </template>
+  </div>
 </template>

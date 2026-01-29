@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   upcomingRenewals: Array,
@@ -15,6 +19,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <!-- Upcoming Renewals -->
   <template v-if="cardId === 'upcoming-renewals'">
     <VCardTitle class="d-flex align-center justify-space-between">
@@ -180,4 +185,5 @@ const props = defineProps({
       </div>
     </VCardText>
   </template>
+  </div>
 </template>

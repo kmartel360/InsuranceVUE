@@ -1,4 +1,8 @@
 <script setup>
+defineOptions({
+  inheritAttrs: false
+})
+
 const props = defineProps({
   cardId: String,
   stats: Object
@@ -6,6 +10,7 @@ const props = defineProps({
 </script>
 
 <template>
+  <div v-bind="$attrs">
   <VCardText>
     <div class="d-flex align-center justify-space-between mb-2">
       <VIcon
@@ -70,4 +75,5 @@ const props = defineProps({
       </template>
     </div>
   </VCardText>
+  </div>
 </template>
