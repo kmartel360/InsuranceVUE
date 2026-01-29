@@ -194,7 +194,30 @@ def search_clients():
     search_term = f"%{query}%"
     
     # Search by client name, customer code, phone, or email
-    clients_q = models.Client.query.filter(
+    # Note: We select specific columns (excluding JSON fields) to avoid PostgreSQL UNION issues with JSON types
+    clients_q = db.session.query(
+        models.Client.customer_code,
+        models.Client.customer_type,
+        models.Client.name,
+        models.Client.first_name,
+        models.Client.last_name,
+        models.Client.first_name_2,
+        models.Client.last_name_2,
+        models.Client.company_name,
+        models.Client.contact,
+        models.Client.phone,
+        models.Client.email,
+        models.Client.address,
+        models.Client.address1,
+        models.Client.address2,
+        models.Client.city,
+        models.Client.province,
+        models.Client.postal_code,
+        models.Client.active,
+        models.Client.created_at,
+        models.Client.updated_at,
+        models.Client._version
+    ).filter(
         db.or_(
             models.Client.name.ilike(search_term),
             models.Client.customer_code.ilike(search_term),
@@ -204,12 +227,41 @@ def search_clients():
     )
     
     # Also search by policy number
-    policy_clients = db.session.query(models.Client).join(models.Policy).filter(
+    policy_clients = db.session.query(
+        models.Client.customer_code,
+        models.Client.customer_type,
+        models.Client.name,
+        models.Client.first_name,
+        models.Client.last_name,
+        models.Client.first_name_2,
+        models.Client.last_name_2,
+        models.Client.company_name,
+        models.Client.contact,
+        models.Client.phone,
+        models.Client.email,
+        models.Client.address,
+        models.Client.address1,
+        models.Client.address2,
+        models.Client.city,
+        models.Client.province,
+        models.Client.postal_code,
+        models.Client.active,
+        models.Client.created_at,
+        models.Client.updated_at,
+        models.Client._version
+    ).join(models.Policy).filter(
         models.Policy.policy_number.ilike(search_term)
     ).distinct()
     
-    # Combine results
-    all_clients = clients_q.union(policy_clients).limit(limit).all()
+    # Combine results - get customer codes from union, then fetch full client objects
+    combined_query = clients_q.union(policy_clients).limit(limit)
+    
+    # Extract customer codes from the result tuples
+    result_tuples = combined_query.all()
+    customer_codes = [row[0] for row in result_tuples]  # First column is customer_code
+    
+    # Now fetch full client objects (including JSON fields) using the customer codes
+    all_clients = models.Client.query.filter(models.Client.customer_code.in_(customer_codes)).all()
     
     results = []
     for client in all_clients:
