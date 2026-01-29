@@ -795,6 +795,8 @@ def change_customer_code(old_customer_code):
             contact=client.contact,
             phone=client.phone,
             email=client.email,
+            phones=client.phones,  # JSON field - added
+            emails=client.emails,  # JSON field - added
             address=client.address,
             address1=client.address1,
             address2=client.address2,
