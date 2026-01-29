@@ -752,7 +752,8 @@ def change_customer_code(old_customer_code):
             'policies': 0,
             'documents': 0,
             'todos': 0,
-            'client_documents': 0
+            'client_documents': 0,
+            'policy_events': 0
         }
         
         # Step 1: Create a new client with the new customer code FIRST
@@ -813,6 +814,12 @@ def change_customer_code(old_customer_code):
         for client_doc in client_documents:
             client_doc.client_customer_code = new_customer_code
             affected_records['client_documents'] += 1
+        
+        # Update PolicyEvent foreign keys
+        policy_events = models.PolicyEvent.query.filter_by(client_customer_code=old_customer_code).all()
+        for policy_event in policy_events:
+            policy_event.client_customer_code = new_customer_code
+            affected_records['policy_events'] += 1
         
         # Step 3: Delete the old client record (all FKs already point to new client)
         db.session.delete(client)
