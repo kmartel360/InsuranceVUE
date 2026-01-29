@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { todoApi, clientApi } from '@/services/api'
+import { formatDate } from '@/utils/dateFormat'
 
 const router = useRouter()
 

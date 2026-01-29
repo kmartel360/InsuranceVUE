@@ -37,11 +37,11 @@ const navigateToClient = (customerCode) => {
           v-for="todo in recentTodos"
           :key="todo.id"
           class="cursor-pointer"
-          @click="navigateToClient(todo.customer_code)"
+          @click="navigateToClient(todo.client_customer_code)"
         >
-          <VListItemTitle>{{ todo.task }}</VListItemTitle>
+          <VListItemTitle>{{ todo.note }}</VListItemTitle>
           <VListItemSubtitle>
-            {{ todo.customer_code }}
+            {{ todo.client_customer_code }}
           </VListItemSubtitle>
           <template #append>
             <VChip
@@ -75,11 +75,11 @@ const navigateToClient = (customerCode) => {
           v-for="todo in urgentTodos"
           :key="todo.id"
           class="cursor-pointer"
-          @click="navigateToClient(todo.customer_code)"
+          @click="navigateToClient(todo.client_customer_code)"
         >
-          <VListItemTitle class="text-body-2">{{ todo.task }}</VListItemTitle>
+          <VListItemTitle class="text-body-2">{{ todo.note }}</VListItemTitle>
           <VListItemSubtitle class="text-caption">
-            {{ todo.customer_code }}
+            {{ todo.client_customer_code }}
           </VListItemSubtitle>
         </VListItem>
       </VList>

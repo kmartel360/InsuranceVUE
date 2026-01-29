@@ -4,6 +4,7 @@ import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
 
+// this is the correct dashboard file
 // Import card components
 import StatsCards from '@/views/dashboard/cards/StatsCards.vue'
 import FinancialCards from '@/views/dashboard/cards/FinancialCards.vue'
@@ -33,8 +34,6 @@ const monthlyEarnings = ref(null)
 const lobData = ref([])
 const topCompanies = ref([])
 const urgentTodos = ref([])
-const commercialApps = ref([])
-const dataIssues = ref([])
 
 // Financial/Revenue card data
 const ytdEarnings = ref(null)
@@ -221,8 +220,8 @@ onMounted(async () => {
     // Load recent data
     const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
       clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),
-      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
-      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent' }),
+      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
+      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent', sort: 'follow_up_date', order: 'asc' }),
     ])
 
     recentClients.value = clientsRes.data.data || []
@@ -240,12 +239,6 @@ onMounted(async () => {
     
     // Load top companies
     await loadTopCompanies()
-    
-    // Load commercial applications
-    await loadCommercialApps()
-    
-    // Load data integrity issues
-    await loadDataIssues()
     
     // Load all additional cards (async to not block initial render)
     Promise.all([
@@ -357,28 +350,6 @@ const loadTopCompanies = async () => {
       .slice(0, 5)
   } catch (error) {
     console.error('Error loading top companies:', error)
-  }
-}
-
-const loadCommercialApps = async () => {
-  try {
-    const response = await api.get('commercial-applications', {
-      params: { page: 1, per_page: 5 }
-    })
-    commercialApps.value = response.data.data || []
-  } catch (error) {
-    console.error('Error loading commercial applications:', error)
-  }
-}
-
-const loadDataIssues = async () => {
-  try {
-    const response = await api.get('data-integrity/policies')
-    const issues = Array.isArray(response.data) ? response.data : (response.data?.data || [])
-    dataIssues.value = issues.slice(0, 5)
-  } catch (error) {
-    console.error('Error loading data issues:', error)
-    dataIssues.value = []
   }
 }
 
@@ -824,13 +795,8 @@ const formatCurrency = (value) => {
             :vip-clients="vipClients"
             :recent-todos="recentTodos"
             :urgent-todos="urgentTodos"
-            :commercial-apps="commercialApps"
-            :data-issues="dataIssues"
-            :expiring-certificates="expiringCertificates"
-            :missing-documents="missingDocuments"
-            :compliance-checklist="complianceChecklist"
-            :activity-log="activityLog"
-            :unread-messages="unreadMessages"
+            :recent-documents="recentDocuments"
+            :policy-transactions="policyTransactions"
             :upcoming-renewals="upcomingRenewals"
             :lob-data="lobData"
             :top-companies="topCompanies"
