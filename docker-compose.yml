@@ -47,8 +47,7 @@ services:
         echo 'Waiting for database...' &&
         sleep 5 &&
         if [ \"$$SKIP_MIGRATIONS\" != \"true\" ]; then
-          echo 'Running database migrations...' &&
-          flask db upgrade
+          python run_migrations.py || exit 1
         else
           echo 'Skipping migrations (SKIP_MIGRATIONS=true)'
         fi &&
