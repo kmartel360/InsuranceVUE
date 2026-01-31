@@ -70,7 +70,6 @@ def list_all_documents():
         }), 200
     
     except Exception as e:
-        print(f"Error listing documents: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -106,7 +105,6 @@ def get_document_categories():
         }), 200
     
     except Exception as e:
-        print(f"Error getting document categories: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -163,7 +161,6 @@ def create_document_category():
         }), 201
     
     except Exception as e:
-        print(f"Error creating category: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -214,7 +211,6 @@ def update_document_category(category_id):
         }), 200
     
     except Exception as e:
-        print(f"Error updating category: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -251,7 +247,6 @@ def delete_document_category(category_id):
         }), 200
     
     except Exception as e:
-        print(f"Error deleting category: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -307,7 +302,6 @@ def reorder_categories():
         }), 200
     
     except Exception as e:
-        print(f"Error reordering categories: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -338,7 +332,6 @@ def toggle_category_active(category_id):
         }), 200
     
     except Exception as e:
-        print(f"Error toggling category: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -384,7 +377,6 @@ def get_client_documents(customer_code):
         }), 200
     
     except Exception as e:
-        print(f"Error getting client documents: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -466,7 +458,6 @@ def upload_client_document(customer_code):
         return jsonify({'error': str(e)}), 400
     
     except Exception as e:
-        print(f"Error uploading document: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -492,7 +483,6 @@ def get_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        print(f"Error getting document: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -528,7 +518,6 @@ def download_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        print(f"Error downloading document: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -579,7 +568,6 @@ def update_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        print(f"Error updating document: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -623,7 +611,6 @@ def delete_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        print(f"Error deleting document: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -667,7 +654,6 @@ def reassign_document_to_policy(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        print(f"Error reassigning document: {e}")
         traceback.print_exc()
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
@@ -749,7 +735,6 @@ def business_documents():
             return jsonify({'error': str(e)}), 400
         
         except Exception as e:
-            print(f"Error uploading business document: {e}")
             traceback.print_exc()
             db.session.rollback()
             return jsonify({'error': str(e)}), 500
@@ -797,7 +782,6 @@ def business_documents():
             }), 200
         
         except Exception as e:
-            print(f"Error getting business documents: {e}")
             traceback.print_exc()
             return jsonify({'error': str(e)}), 500
 
@@ -885,7 +869,6 @@ def get_tax_summary():
         }), 200
     
     except Exception as e:
-        print(f"Error getting tax summary: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -1016,6 +999,5 @@ def get_tax_export_data():
         }), 200
     
     except Exception as e:
-        print(f"Error getting tax export data: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500

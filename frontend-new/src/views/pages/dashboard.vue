@@ -313,15 +313,11 @@ onMounted(async () => {
   loadDashboardConfig()
   loading.value = true
   try {
-    console.log('Loading dashboard stats...')
-    console.log('Auth token:', localStorage.getItem('auth_token') ? 'exists' : 'missing')
     
     // Load card stats from new endpoint
     const statsRes = await api.get('/dashboard/card-stats')
-    console.log('Stats response:', statsRes.data)
     stats.value = statsRes.data
 
-    console.log('Loading recent data...')
     // Load recent data
     const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
       clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),

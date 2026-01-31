@@ -140,7 +140,6 @@ const loadTemplates = async () => {
   try {
     const response = await getTemplates({ is_active: showInactive.value ? undefined : true })
     templates.value = response.data || []
-    console.log('Templates loaded:', templates.value.length, templates.value)
   } catch (error) {
     console.error('Failed to load templates:', error)
     showError('Failed to load templates')
@@ -154,9 +153,6 @@ const loadCategories = async () => {
   try {
     const data = await documentApi.getAllCategories()
     categories.value = (data.data || []).sort((a, b) => a.sort_order - b.sort_order)
-    console.log('Categories loaded:', categories.value.length, categories.value)
-    console.log('Sample category:', categories.value[0])
-    console.log('Active categories:', categories.value.filter(c => c.is_active).length)
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')

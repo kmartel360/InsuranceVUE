@@ -257,7 +257,6 @@ def perform_policy_action(id):
                             statement_month_date = datetime.strptime(statement_month + '-18', '%Y-%m-%d').date()
                     except ValueError as e:
                         # Log and skip invalid statement_month
-                        print(f"Warning: Invalid statement_month format: {statement_month}")
                         statement_month_date = None
             
             # Get commission rate from line_of_business if not provided

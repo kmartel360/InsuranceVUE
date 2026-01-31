@@ -524,14 +524,6 @@ const saveApplication = async (silent = false) => {
     // Use stored applicationType if available (for existing apps), otherwise use route.query.type (for new apps)
     const appType = applicationType.value || route.query.type || 'contractor_with_location'
     
-    console.log('Saving application with type:', appType, {
-      stored: applicationType.value,
-      query: route.query.type,
-      final: appType
-    })
-    
-    console.log('DEBUG - formData before save:', JSON.stringify(formData.value, null, 2))
-    
     const payload = {
       client_customer_code: route.params.clientCode,
       application_type: appType,
@@ -613,7 +605,6 @@ const generateDocument = async () => {
       
       // Open the document in a new window or trigger download
       // For now, just show success message with path
-      console.log('Generated document path:', response.data.document_path)
       
       // TODO: Add download endpoint to serve the file
       showSnackbar(`Document saved to: ${response.data.document_path}`, 'info')

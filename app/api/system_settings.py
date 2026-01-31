@@ -106,7 +106,6 @@ def get_system_settings():
             }), 200
     
     except Exception as e:
-        print(f"Error getting system settings: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -132,7 +131,6 @@ def get_system_setting(setting_id):
         }), 200
     
     except Exception as e:
-        print(f"Error getting system setting: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -225,7 +223,7 @@ def update_system_setting(setting_id):
                 )
             except Exception as audit_error:
                 # Don't fail the request if audit logging fails
-                print(f"Audit log error: {audit_error}")
+                pass
         
         return jsonify({
             'message': 'Setting updated successfully',
@@ -234,7 +232,6 @@ def update_system_setting(setting_id):
     
     except Exception as e:
         db.session.rollback()
-        print(f"Error updating system setting: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -268,14 +265,13 @@ def clear_settings_cache():
                     changes={'action': 'settings_cache_cleared'}
                 )
             except Exception as audit_error:
-                print(f"Audit log error: {audit_error}")
+                pass
         
         return jsonify({
             'message': 'Settings cache cleared successfully'
         }), 200
     
     except Exception as e:
-        print(f"Error clearing settings cache: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
@@ -314,6 +310,5 @@ def get_settings_categories():
         }), 200
     
     except Exception as e:
-        print(f"Error getting settings categories: {e}")
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500

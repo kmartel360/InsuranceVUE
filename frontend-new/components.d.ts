@@ -20,6 +20,8 @@ declare module 'vue' {
     GlobalClientSearch: typeof import('./src/components/GlobalClientSearch.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']
     NewPolicyDialog: typeof import('./src/components/NewPolicyDialog.vue')['default']
+    PhoneEmailDisplay: typeof import('./src/components/PhoneEmailDisplay.vue')['default']
+    PhoneEmailEditor: typeof import('./src/components/PhoneEmailEditor.vue')['default']
     PolicyActionDialog: typeof import('./src/components/PolicyActionDialog.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

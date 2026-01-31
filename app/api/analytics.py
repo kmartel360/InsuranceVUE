@@ -869,7 +869,6 @@ def get_customer_type_breakdown():
         })
         
     except Exception as e:
-        print(f"Error in get_customer_type_breakdown: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
@@ -924,7 +923,6 @@ def get_top_insurance_companies():
         })
         
     except Exception as e:
-        print(f"Error in get_top_insurance_companies: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500

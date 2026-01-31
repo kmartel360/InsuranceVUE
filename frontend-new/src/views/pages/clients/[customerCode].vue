@@ -67,8 +67,6 @@ const clientForm = ref({
   last_name_2: '',
   company_name: '',
   contact: '',
-  email: '',
-  phone: '',
   phones: [],
   emails: [],
   address: '',
@@ -409,7 +407,7 @@ const loadEmailTemplates = async () => {
 }
 
 const openEmailDialog = () => {
-  if (!client.value.email) {
+  if (!client.value.emails || client.value.emails.length === 0) {
     actionError.value = true
     actionMessage.value = 'This client does not have an email address on file.'
     return
@@ -418,7 +416,10 @@ const openEmailDialog = () => {
 }
 
 const sendEmail = async (templateKey = null) => {
-  if (!client.value.email) {
+  // Get primary email or first email
+  const primaryEmail = client.value.emails?.find(e => e.type === 'primary')?.email || client.value.emails?.[0]?.email
+  
+  if (!primaryEmail) {
     actionError.value = true
     actionMessage.value = 'This client does not have an email address on file.'
     return
@@ -441,8 +442,8 @@ const sendEmail = async (templateKey = null) => {
       last_name: client.value.last_name || '',
       company_name: client.value.company_name || '',
       contact: client.value.contact || '',
-      phone: client.value.phone || '',
-      email: client.value.email || '',
+      phone: client.value.phones?.[0]?.number || '',
+      email: primaryEmail,
       customer_code: client.value.customer_code || '',
       address: client.value.address || '',
       address1: client.value.address1 || '',
@@ -621,6 +622,22 @@ const performMerge = async () => {
 }
 
 const editClient = () => {
+  // Initialize phones array - use JSON array if exists, otherwise migrate from legacy
+  let phonesArray = []
+  if (client.value.phones && client.value.phones.length > 0) {
+    phonesArray = JSON.parse(JSON.stringify(client.value.phones))
+  } else if (client.value.phone && client.value.phone.trim()) {
+    phonesArray = [{ type: 'primary', number: client.value.phone.trim() }]
+  }
+
+  // Initialize emails array - use JSON array if exists, otherwise migrate from legacy
+  let emailsArray = []
+  if (client.value.emails && client.value.emails.length > 0) {
+    emailsArray = JSON.parse(JSON.stringify(client.value.emails))
+  } else if (client.value.email && client.value.email.trim()) {
+    emailsArray = [{ type: 'primary', email: client.value.email.trim() }]
+  }
+
   // Copy all editable fields from the client
   clientForm.value = {
     customer_code: client.value.customer_code,
@@ -632,10 +649,8 @@ const editClient = () => {
     last_name_2: client.value.last_name_2 || '',
     company_name: client.value.company_name || '',
     contact: client.value.contact || '',
-    email: client.value.email || '',
-    phone: client.value.phone || '',
-    phones: client.value.phones || [],
-    emails: client.value.emails || [],
+    phones: phonesArray,
+    emails: emailsArray,
     address: client.value.address || '',
     address1: client.value.address1 || '',
     address2: client.value.address2 || '',
@@ -659,8 +674,8 @@ const closeEditClientDialog = () => {
     last_name_2: '',
     company_name: '',
     contact: '',
-    email: '',
-    phone: '',
+    phones: [],
+    emails: [],
     address: '',
     address1: '',
     address2: '',
@@ -711,8 +726,8 @@ const saveClient = async () => {
         last_name_2: clientForm.value.last_name_2 || null,
         company_name: clientForm.value.company_name || null,
         contact: clientForm.value.contact || null,
-        email: clientForm.value.email || null,
-        phone: clientForm.value.phone || null,
+        phones: clientForm.value.phones || [],
+        emails: clientForm.value.emails || [],
         address: clientForm.value.address1 || clientForm.value.address || null,
         address1: clientForm.value.address1 || null,
         address2: clientForm.value.address2 || null,
@@ -755,11 +770,8 @@ const createCommercialApplication = (applicationType) => {
 const loadCommercialApplications = async () => {
   loadingApplications.value = true
   try {
-    console.log('Loading commercial applications for client:', route.params.customerCode)
     const response = await api.get(`/commercial-applications?client_code=${route.params.customerCode}`)
-    console.log('Commercial applications response:', response.data)
     commercialApplications.value = response.data.data || []
-    console.log('Loaded applications:', commercialApplications.value)
   } catch (error) {
     console.error('Failed to load commercial applications:', error)
     console.error('Error details:', error.response?.data)
@@ -922,13 +934,31 @@ onMounted(() => {
                 <VListItemTitle class="font-weight-medium">
                   Email
                 </VListItemTitle>
-                <VListItemSubtitle>{{ client.email || '—' }}</VListItemSubtitle>
+                <VListItemSubtitle>
+                  <div v-if="client.emails && client.emails.length > 0">
+                    <div v-for="(email, idx) in client.emails" :key="idx" class="mb-1">
+                      <a :href="`mailto:${email.email}`" class="text-decoration-none">
+                        {{ email.email }}
+                      </a>
+                      <VChip v-if="email.type" size="x-small" class="ml-1" variant="tonal">{{ email.type }}</VChip>
+                    </div>
+                  </div>
+                  <div v-else class="text-disabled">No email addresses</div>
+                </VListItemSubtitle>
               </VListItem>
               <VListItem>
                 <VListItemTitle class="font-weight-medium">
                   Phone
                 </VListItemTitle>
-                <VListItemSubtitle>{{ client.phone || '—' }}</VListItemSubtitle>
+                <VListItemSubtitle>
+                  <div v-if="client.phones && client.phones.length > 0">
+                    <div v-for="(phone, idx) in client.phones" :key="idx" class="mb-1">
+                      {{ phone.number }}
+                      <VChip v-if="phone.type" size="x-small" class="ml-1" variant="tonal">{{ phone.type }}</VChip>
+                    </div>
+                  </div>
+                  <div v-else class="text-disabled">No phone numbers</div>
+                </VListItemSubtitle>
               </VListItem>
             </VList>
           </VCol>

@@ -377,7 +377,6 @@ const loadBudgetData = async () => {
     isProjection.value = projectionResponse.data.is_projection || false
     const budgetItems = projectionResponse.data.budgets || []
     
-    console.log('Budget data loaded:', budgetItems.length, 'Projection:', isProjection.value)
     
     // Save manual vehicle expenses before resetting
     const manualVehicleExpenses = {
@@ -413,7 +412,6 @@ const loadBudgetData = async () => {
       categoryTotals[taxCat] += annualAmount
     })
     
-    console.log('Category totals:', categoryTotals)
     
     // Map to expense fields (including individual vehicle and home categories)
     // but skip manual vehicle expenses
@@ -425,13 +423,10 @@ const loadBudgetData = async () => {
             expenseField !== 'vehicleLicense' && 
             expenseField !== 'vehicleMaintenance') {
           expenses.value[expenseField] = Math.round(categoryTotals[taxCat])
-          console.log(`Mapped ${taxCat} -> ${expenseField}: ${Math.round(categoryTotals[taxCat])}`)
         }
       }
     })
     
-    console.log('Total vehicle expenses from budget:', totalVehicleExpenses.value)
-    console.log('Total home expenses from budget:', totalHomeOfficeExpenses.value)
     
     // Load tax profile for business percentages and operating expenses
     await loadTaxProfile()
@@ -465,7 +460,6 @@ const loadTaxProfile = async () => {
       params: { year: taxYear.value }
     })
     
-    console.log('Tax profile loaded:', response.data)
     
     if (response.data && response.data.id) {
       profileId.value = response.data.id
@@ -509,12 +503,10 @@ const loadTaxProfile = async () => {
 const saveTaxProfile = async () => {
   // Don't save during initial load
   if (isLoading.value) {
-    console.log('Skipping save during load')
     return
   }
   
   saveStatus.value = 'saving'
-  console.log('Saving tax profile...')
   try {
     const profileData = {
       year: taxYear.value,
@@ -550,11 +542,9 @@ const saveTaxProfile = async () => {
       vehicle_maintenance: expenses.value.vehicleMaintenance
     }
     
-    console.log('Profile data to save:', profileData)
     
     const response = await axios.post('/api/tax-profiles', profileData)
     
-    console.log('Save response:', response.data)
     
     if (response.data) {
       profileId.value = response.data.id

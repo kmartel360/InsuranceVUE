@@ -120,19 +120,14 @@ def update_commercial_application(id):
     # Update form_data (merge with existing)
     if 'form_data' in data:
         existing_data = application.form_data or {}
-        print(f"DEBUG - Existing form_data keys: {list(existing_data.keys())}")
-        print(f"DEBUG - Incoming form_data keys: {list(data['form_data'].keys())}")
         
         # Deep merge - update nested dictionaries
         for key, value in data['form_data'].items():
             if isinstance(value, dict) and key in existing_data and isinstance(existing_data[key], dict):
                 existing_data[key].update(value)
-                print(f"DEBUG - Updated existing dict key: {key}")
             else:
                 existing_data[key] = value
-                print(f"DEBUG - Set key: {key} (new or non-dict)")
         
-        print(f"DEBUG - Final form_data keys: {list(existing_data.keys())}")
         # Flag as modified for SQLAlchemy to detect the change
         from sqlalchemy.orm.attributes import flag_modified
         application.form_data = existing_data

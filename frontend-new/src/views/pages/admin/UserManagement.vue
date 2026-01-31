@@ -95,10 +95,6 @@ const loadUsers = async () => {
     }
     
     const response = await userManagementApi.getUsers(params)
-    console.log('[USER_MGMT] API Response:', response)
-    console.log('[USER_MGMT] Response type:', typeof response)
-    console.log('[USER_MGMT] Is array:', Array.isArray(response))
-    console.log('[USER_MGMT] Response keys:', response ? Object.keys(response) : 'null')
     
     // Handle response structure - backend sends {data: [...], total: X, page: Y}
     if (Array.isArray(response)) {

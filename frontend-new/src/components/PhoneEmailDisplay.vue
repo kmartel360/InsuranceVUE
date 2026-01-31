@@ -1,0 +1,103 @@
+<template>
+  <div class="phone-email-display">
+    <!-- Phones -->
+    <div v-if="phones && phones.length > 0" class="mb-2">
+      <div 
+        v-for="(phone, index) in phones" 
+        :key="`phone-${index}`"
+        class="d-flex align-center mb-1"
+      >
+        <VIcon icon="ri-phone-line" size="18" class="me-2" />
+        <span class="text-body-2">{{ phone.number }}</span>
+        <VChip
+          v-if="phone.type"
+          size="x-small"
+          class="ml-2"
+          color="primary"
+          variant="tonal"
+        >
+          {{ phone.type }}
+        </VChip>
+      </div>
+    </div>
+    <div v-else-if="fallbackPhone" class="d-flex align-center mb-2">
+      <VIcon icon="ri-phone-line" size="18" class="me-2" />
+      <span class="text-body-2">{{ fallbackPhone }}</span>
+    </div>
+
+    <!-- Emails -->
+    <div v-if="emails && emails.length > 0">
+      <div 
+        v-for="(email, index) in emails" 
+        :key="`email-${index}`"
+        class="d-flex align-center mb-1"
+      >
+        <VIcon icon="ri-mail-line" size="18" class="me-2" />
+        <a :href="`mailto:${email.email}`" class="text-body-2 text-decoration-none">
+          {{ email.email }}
+        </a>
+        <VChip
+          v-if="email.type"
+          size="x-small"
+          class="ml-2"
+          color="secondary"
+          variant="tonal"
+        >
+          {{ email.type }}
+        </VChip>
+      </div>
+    </div>
+    <div v-else-if="fallbackEmail" class="d-flex align-center">
+      <VIcon icon="ri-mail-line" size="18" class="me-2" />
+      <a :href="`mailto:${fallbackEmail}`" class="text-body-2 text-decoration-none">
+        {{ fallbackEmail }}
+      </a>
+    </div>
+
+    <!-- Empty state -->
+    <div v-if="!hasAnyContact" class="text-caption text-disabled">
+      No contact information
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+  phones: {
+    type: Array,
+    default: () => []
+  },
+  emails: {
+    type: Array,
+    default: () => []
+  },
+  // Fallback to legacy single fields
+  fallbackPhone: {
+    type: String,
+    default: null
+  },
+  fallbackEmail: {
+    type: String,
+    default: null
+  }
+})
+
+const hasAnyContact = computed(() => {
+  return (props.phones && props.phones.length > 0) ||
+         (props.emails && props.emails.length > 0) ||
+         props.fallbackPhone ||
+         props.fallbackEmail
+})
+</script>
+
+<style scoped>
+.phone-email-display a {
+  color: inherit;
+}
+
+.phone-email-display a:hover {
+  color: rgb(var(--v-theme-primary));
+}
+</style>

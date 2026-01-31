@@ -292,18 +292,8 @@ export const referralApi = {
   }
 }
 
-// Certificate API - ARCHIVED: Old certificate system (generate function removed)
-// Use documentTemplateApi.generate() instead
+// Certificate API - Use documentTemplateApi.generate() for document generation
 export const certificateApi = {
-  // generate(termId, type, payload = {}) {  // ARCHIVED
-  //   const endpoint = `/terms/${termId}/export/${type}`
-  //   return api.post(endpoint, payload, {
-  //     headers: {
-  //       'Accept': 'application/json'
-  //     }
-  //   })
-  // },
-  
   getClientDocuments(customerCode) {
     return api.get(`/clients/${customerCode}/documents`)
   },

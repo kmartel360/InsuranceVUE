@@ -1,24 +1,45 @@
-Flask
-Flask-SQLAlchemy
-flask-marshmallow
-marshmallow
-marshmallow-sqlalchemy
-Flask-WTF
-Flask-Migrate
-Flask-CORS
-Flask-Admin
-flasgger
-APIFairy
-Flask-Session
-psycopg2-binary
-python-dotenv
-python-dateutil
-alembic
-gunicorn
-pytest
-argon2-cffi
-PyJWT
-docxtpl
-python-docx
-reportlab
-docx2pdf
+# Core Flask
+Flask==3.1.2
+Flask-SQLAlchemy==3.1.1
+flask-marshmallow==1.3.0
+marshmallow==4.2.0
+marshmallow-sqlalchemy==1.4.2
+Flask-WTF==1.2.2
+Flask-Migrate==4.1.0
+Flask-CORS==6.0.2
+Flask-Admin==2.0.2
+flasgger==0.9.7.1
+APIFairy==1.5.1
+Flask-Session==0.8.0
+Werkzeug==3.1.4
+
+# Database
+psycopg2-binary==2.9.11
+SQLAlchemy==2.0.45
+alembic==1.17.2
+
+# Security & Auth
+argon2-cffi==25.1.0
+PyJWT==2.10.1
+Flask-HTTPAuth==4.8.0
+Flask-Login==0.6.3
+Flask-Security-Too==5.7.1
+
+# Utilities
+python-dotenv==1.2.1
+python-dateutil==2.9.0.post0
+click==8.3.1
+
+# Document Processing
+docxtpl==0.20.2
+python-docx==1.2.0
+reportlab==4.4.7
+docx2pdf==0.1.8
+lxml==6.0.2
+pillow==12.1.0
+
+# Server
+gunicorn==23.0.0
+
+# Testing
+pytest==9.0.2

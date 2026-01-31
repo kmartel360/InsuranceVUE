@@ -498,6 +498,33 @@ class Client(db.Model):
     def terms(self):
         return self.policies
 
+    # Helper properties for backward compatibility with legacy phone/email access
+    @property
+    def primary_phone(self):
+        """Get the primary phone number from phones JSON array"""
+        if self.phones and isinstance(self.phones, list) and len(self.phones) > 0:
+            # Find primary type first, otherwise return first phone
+            primary = next((p.get('number') for p in self.phones if p.get('type') == 'primary'), None)
+            if primary:
+                return primary
+            # Fallback to first phone
+            return self.phones[0].get('number')
+        # Fallback to legacy field if JSON is empty
+        return self.phone
+    
+    @property
+    def primary_email(self):
+        """Get the primary email from emails JSON array"""
+        if self.emails and isinstance(self.emails, list) and len(self.emails) > 0:
+            # Find primary type first, otherwise return first email
+            primary = next((e.get('email') for e in self.emails if e.get('type') == 'primary'), None)
+            if primary:
+                return primary
+            # Fallback to first email
+            return self.emails[0].get('email')
+        # Fallback to legacy field if JSON is empty
+        return self.email
+
     @staticmethod
     def generate_customer_code():
         """Generate a unique 6-digit customer code"""

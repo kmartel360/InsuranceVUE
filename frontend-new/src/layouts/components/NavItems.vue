@@ -35,15 +35,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     }"
   />
   
-  <!-- <VerticalNavLink
-    :item="{
-      title: 'Certificates',
-      to: '/certificates',
-      icon: 'ri-award-line',
-    }"
-  /> -->
-  <!-- ARCHIVED: Old certificate page - use Templates page instead -->
-  
   <VerticalNavLink
     :item="{
       title: 'Renewals',

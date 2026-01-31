@@ -133,8 +133,6 @@ def get_card_stats():
             models.TodoItem.priority == 'urgent'
         ).count()
         
-        print(f"Stats - Clients: {total_clients}/{active_clients}, Policies: {total_policies}/{active_policies}, Todos: {pending_todos}/{urgent_todos}")
-        
         return jsonify({
             'totalClients': total_clients,
             'activeClients': active_clients,
@@ -145,7 +143,6 @@ def get_card_stats():
         })
         
     except Exception as e:
-        print(f"Error in get_card_stats: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
@@ -194,7 +191,6 @@ def get_cross_sell_opportunities():
         return jsonify(result)
         
     except Exception as e:
-        print(f"Error in get_cross_sell_opportunities: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
@@ -242,7 +238,6 @@ def get_vip_clients():
         return jsonify(result)
         
     except Exception as e:
-        print(f"Error in get_vip_clients: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500

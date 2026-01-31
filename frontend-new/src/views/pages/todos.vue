@@ -103,7 +103,6 @@ const loadTodos = async () => {
       limit: itemsPerPage.value,
     }
     
-    console.log('Loading todos with params:', params)
 
     if (sortBy.value.length > 0) {
       params.sort = sortBy.value[0].key
@@ -124,16 +123,13 @@ const loadTodos = async () => {
     }
 
     const response = await todoApi.getAll(params)
-    console.log('API response:', response.data)
 
     if (response.data.pagination) {
       todos.value = response.data.data
       totalItems.value = response.data.pagination.total
-      console.log('Loaded todos (paginated):', todos.value.length, 'of', totalItems.value)
     } else {
       todos.value = response.data
       totalItems.value = response.data.length
-      console.log('Loaded todos:', todos.value.length)
     }
   } catch (error) {
     console.error('Error loading todos:', error)

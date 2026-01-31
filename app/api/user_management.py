@@ -68,8 +68,6 @@ def list_users():
     """
     # Debug logging
     from flask import request
-    print(f"[USER_MGMT] Headers: {dict(request.headers)}")
-    print(f"[USER_MGMT] g.current_user_id: {getattr(g, 'current_user_id', 'NOT SET')}")
     
     is_admin, error = require_admin()
     if not is_admin:
@@ -118,9 +116,6 @@ def list_users():
         'total_pages': pagination.pages
     }
     
-    print(f"[USER_API] Returning: {result.keys()}")
-    print(f"[USER_API] Data length: {len(result['data'])}")
-    print(f"[USER_API] Total: {result['total']}")
     
     return jsonify(result), 200
 

@@ -357,12 +357,18 @@ def update_client(customer_code):
     # Update fields
     for field in ['customer_type', 'name', 'first_name', 'last_name', 'first_name_2', 
                   'last_name_2', 'company_name', 'contact', 'phone', 'email', 
+                  'phones', 'emails',
                   'address', 'address1', 'address2', 'city', 'province', 
                   'postal_code', 'active']:
         if field in request_data:
             old_value = getattr(existing_client, field)
             new_value = request_data[field]
-            if old_value != new_value:
+            
+            # Special handling for JSON fields - always update them
+            if field in ['phones', 'emails']:
+                changes[field] = {'old': old_value, 'new': new_value}
+                setattr(existing_client, field, new_value)
+            elif old_value != new_value:
                 changes[field] = {'old': old_value, 'new': new_value}
                 setattr(existing_client, field, new_value)
     
@@ -617,6 +623,8 @@ def _serialize_client(client, include_policies=False, include_todos=False, inclu
         'contact': client.contact,
         'phone': client.phone,
         'email': client.email,
+        'phones': client.phones,
+        'emails': client.emails,
         'address': client.address,
         'address1': client.address1,
         'address2': client.address2,
@@ -903,7 +911,6 @@ def change_customer_code(old_customer_code):
         
     except Exception as e:
         db.session.rollback()
-        print(f"Error changing customer code: {str(e)}")
         traceback.print_exc()
         return jsonify({
             'error': 'Failed to change customer code',

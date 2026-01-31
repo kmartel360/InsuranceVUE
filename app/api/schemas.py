@@ -19,8 +19,19 @@ class ClientSchema(ma.SQLAlchemySchema):
     last_name_2 = ma.auto_field()
     company_name = ma.auto_field()
     contact = ma.auto_field()
+    
+    # New JSON fields (preferred)
+    phones = fields.Raw()  # JSON array: [{"type":"primary","number":"555-1234"}]
+    emails = fields.Raw()  # JSON array: [{"type":"primary","email":"test@example.com"}]
+    
+    # Helper properties for easy access
+    primary_phone = fields.String(dump_only=True)
+    primary_email = fields.String(dump_only=True)
+    
+    # Legacy fields (deprecated - keep for backward compatibility during transition)
     phone = ma.auto_field()
     email = ma.auto_field()
+    
     address = ma.auto_field()
     address1 = ma.auto_field()
     address2 = ma.auto_field()
@@ -298,3 +309,8 @@ class DocumentGenerationLogSchema(ma.SQLAlchemySchema):
     field_values_snapshot = fields.Raw()  # JSON field
     success = ma.auto_field()
     error_message = ma.auto_field()
+
+
+# Note: Additional schemas should be created as needed based on actual model fields
+# Refer to models.py for accurate field names before creating new schemas
+

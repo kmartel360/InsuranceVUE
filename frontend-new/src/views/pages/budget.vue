@@ -152,8 +152,6 @@ const editBudget = (budget) => {
 }
 
 const editMonth = (budget, monthNum) => {
-  console.log('editMonth called', { budget, monthNum })
-  console.log('showMonthEditDialog before:', showMonthEditDialog.value)
   
   if (!budget || !budget.id) {
     console.error('Invalid budget object:', budget)
@@ -170,9 +168,7 @@ const editMonth = (budget, monthNum) => {
     rollover: false,
   }
   
-  console.log('Opening dialog with:', editedMonth.value)
   showMonthEditDialog.value = true
-  console.log('showMonthEditDialog after:', showMonthEditDialog.value)
 }
 
 const saveMonth = async () => {
@@ -200,7 +196,6 @@ const deleteBudget = (budget) => {
 
 const saveBudget = async () => {
   try {
-    console.log('Saving budget data:', editedBudget.value)
     
     // Prepare data with correct field names
     const budgetData = {
