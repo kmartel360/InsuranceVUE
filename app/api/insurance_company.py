@@ -10,10 +10,22 @@ companies_schema = InsuranceCompanySchema(many=True)
 
 @api_bp.route('/insurance-companies', methods=['GET'])
 def get_insurance_companies():
-    """Get all insurance companies"""
+    """Get all insurance companies with pagination"""
     try:
-        companies = models.InsuranceCompany.query.all()
-        return jsonify(companies_schema.dump(companies)), 200
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 25, type=int)
+        
+        query = models.InsuranceCompany.query.order_by(models.InsuranceCompany.name)
+        
+        total = query.count()
+        companies = query.limit(per_page).offset((page - 1) * per_page).all()
+        
+        return jsonify({
+            'data': companies_schema.dump(companies),
+            'total': total,
+            'page': page,
+            'per_page': per_page
+        }), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

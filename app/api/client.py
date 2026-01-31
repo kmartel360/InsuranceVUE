@@ -6,6 +6,7 @@ from app.utils.filters import apply_filters
 from app.utils.query_optimization import optimize_client_query
 from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError, add_version_to_dict
 from app.utils.audit import create_audit_log, log_merge
+from app.auth import token_auth
 from . import api_bp
 from .schemas import ClientSchema, TodoItemSchema
 import models
@@ -20,6 +21,7 @@ todos_schema = TodoItemSchema(many=True)
 
 
 @api_bp.route('/clients', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_clients():
     """
     Get all clients with optional pagination, filtering, sorting, and includes.
@@ -286,7 +288,8 @@ def search_clients():
 
 
 @api_bp.route('/clients/<customer_code>', methods=['GET'])
-@other_responses({404: 'Client not found'})
+@response(client_schema)
+@other_responses({404: 'Client not found', 500: 'Internal server error'})
 def get_client(customer_code):
     """
     Get a client by customer code with optional includes.
@@ -316,6 +319,7 @@ def get_client(customer_code):
 @api_bp.route('/clients', methods=['POST'])
 @body(client_schema)
 @response(client_schema, 201)
+@other_responses({400: 'Invalid request data', 409: 'Client already exists', 500: 'Internal server error'})
 def create_client(client):
     """Create a new client"""
     db.session.add(client)
@@ -324,8 +328,10 @@ def create_client(client):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['PUT'])
-@other_responses({404: 'Client not found', 409: 'Version conflict', 400: 'Invalid request data'})
-def update_client(customer_code):
+@body(client_schema)
+@response(client_schema)
+@other_responses({400: 'Invalid request data', 404: 'Client not found', 409: 'Version conflict', 500: 'Internal server error'})
+def update_client(customer_code, args):
     """
     Update a client with optimistic locking support.
     
@@ -334,8 +340,8 @@ def update_client(customer_code):
     """
     existing_client = models.Client.query.get_or_404(customer_code)
     
-    # Get request data
-    request_data = request.get_json() or {}
+    # args is the validated data from @body decorator
+    request_data = args if args else {}
     if not request_data:
         return {'error': 'No data provided'}, 400
     
@@ -393,7 +399,8 @@ def update_client(customer_code):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['DELETE'])
-@other_responses({404: 'Client not found'})
+@response(None, 204)
+@other_responses({404: 'Client not found', 500: 'Internal server error'})
 def delete_client(customer_code):
     """Delete a client"""
     client = models.Client.query.get_or_404(customer_code)
@@ -543,17 +550,30 @@ def merge_clients(customer_code, other_code):
     
     # Execute the merge
     try:
-        # Reassign policies
-        for p in policies:
-            p.client_customer_code = target.customer_code
+        # Use bulk SQL UPDATE for better performance
+        # Update policies
+        if policy_ids:
+            db.session.execute(
+                db.update(models.Policy).
+                where(models.Policy.id.in_(policy_ids)).
+                values(client_customer_code=target.customer_code)
+            )
         
-        # Reassign events
-        for e in events:
-            e.client_customer_code = target.customer_code
+        # Update events
+        if event_ids:
+            db.session.execute(
+                db.update(models.PolicyEvent).
+                where(models.PolicyEvent.id.in_(event_ids)).
+                values(client_customer_code=target.customer_code)
+            )
         
-        # Reassign todos
-        for t in todos:
-            t.client_customer_code = target.customer_code
+        # Update todos
+        if todo_ids:
+            db.session.execute(
+                db.update(models.TodoItem).
+                where(models.TodoItem.id.in_(todo_ids)).
+                values(client_customer_code=target.customer_code)
+            )
         
         db.session.commit()
         

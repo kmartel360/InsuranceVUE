@@ -12,10 +12,20 @@ bp = Blueprint("email_template", __name__, url_prefix="/api/email-templates")
 
 @bp.route("", methods=["GET"])
 def get_templates():
-    """Get all email templates."""
-    templates = EmailTemplate.query.order_by(EmailTemplate.is_system.desc(), EmailTemplate.name).all()
+    """Get all email templates with pagination."""
+    page = request.args.get("page", 1, type=int)
+    per_page = request.args.get("per_page", 25, type=int)
+    
+    query = EmailTemplate.query.order_by(EmailTemplate.is_system.desc(), EmailTemplate.name)
+    
+    total = query.count()
+    templates = query.limit(per_page).offset((page - 1) * per_page).all()
+    
     return jsonify({
-        "data": [template.to_dict() for template in templates]
+        "data": [template.to_dict() for template in templates],
+        "total": total,
+        "page": page,
+        "per_page": per_page
     })
 
 

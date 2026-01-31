@@ -314,3 +314,251 @@ class DocumentGenerationLogSchema(ma.SQLAlchemySchema):
 # Note: Additional schemas should be created as needed based on actual model fields
 # Refer to models.py for accurate field names before creating new schemas
 
+
+class ReferralSchema(ma.SQLAlchemySchema):
+    """Schema for Referral model - tracks client referrals"""
+    class Meta:
+        model = models.Referral
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    referrer_customer_code = ma.auto_field()
+    referrer_name = fields.String(dump_only=True)  # From relationship
+    prospect_name = ma.auto_field(required=True)
+    prospect_phone = ma.auto_field()
+    prospect_email = ma.auto_field()
+    status = ma.auto_field()  # new, contacted, scheduled, quoted, converted, lost
+    notes = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    converted_customer_code = ma.auto_field()
+
+
+class EmailTemplateSchema(ma.SQLAlchemySchema):
+    """Schema for EmailTemplate model"""
+    class Meta:
+        model = models.EmailTemplate
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    key = ma.auto_field(required=True)
+    name = ma.auto_field(required=True)
+    subject = ma.auto_field(required=True)
+    body = ma.auto_field(required=True)
+    is_system = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class TaxCategorySchema(ma.SQLAlchemySchema):
+    """Schema for TaxCategory model - CRA T2125 expense categories"""
+    class Meta:
+        model = models.TaxCategory
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    value = ma.auto_field(required=True)
+    label = ma.auto_field(required=True)
+    category_group = ma.auto_field()  # T2125, vehicle, home
+    is_active = ma.auto_field()
+    display_order = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class TaxProfileSchema(ma.SQLAlchemySchema):
+    """Schema for TaxProfile model - tax profile per user per year"""
+    class Meta:
+        model = models.TaxProfile
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    user_id = ma.auto_field(required=True)
+    year = ma.auto_field(required=True)
+    marital_status = ma.auto_field()
+    spouse_income = ma.auto_field()
+    number_of_children = ma.auto_field()
+    children_under_7 = ma.auto_field()
+    vehicle_business_percent = ma.auto_field()
+    home_office_business_percent = ma.auto_field()
+    # T2125 operating expenses
+    advertising = ma.auto_field()
+    insurance = ma.auto_field()
+    interest_bank_charges = ma.auto_field()
+    professional_fees = ma.auto_field()
+    office_expenses = ma.auto_field()
+    supplies = ma.auto_field()
+    meals_entertainment = ma.auto_field()
+    rent = ma.auto_field()
+    salaries_wages = ma.auto_field()
+    telephone_utilities = ma.auto_field()
+    travel = ma.auto_field()
+    other_expenses = ma.auto_field()
+    cca = ma.auto_field()
+    vehicle_fuel = ma.auto_field()
+    vehicle_license = ma.auto_field()
+    vehicle_maintenance = ma.auto_field()
+    rrsp_contributions = ma.auto_field()
+    childcare_expenses = ma.auto_field()
+    medical_expenses = ma.auto_field()
+    tuition_fees = ma.auto_field()
+    other_income = ma.auto_field()
+    tax_installments_paid = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class SystemSettingsSchema(ma.SQLAlchemySchema):
+    """Schema for SystemSettings model - application-wide configuration"""
+    class Meta:
+        model = models.SystemSettings
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    key = ma.auto_field(required=True)
+    value = ma.auto_field()
+    value_type = ma.auto_field(required=True)  # string, int, float, bool, json
+    category = ma.auto_field(required=True)  # documents, certificates, system, etc.
+    description = ma.auto_field()
+    is_editable = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class CommercialApplicationSchema(ma.SQLAlchemySchema):
+    """Schema for CommercialApplication model - wizard-based commercial applications"""
+    class Meta:
+        model = models.CommercialApplication
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    client_customer_code = ma.auto_field(required=True)
+    application_type = ma.auto_field(required=True)  # contractor_no_location, contractor_with_location, business_services
+    status = ma.auto_field()  # draft, completed, submitted, bound
+    form_data = fields.Raw(required=True)  # JSON field with 150-200 fields
+    generated_document_id = ma.auto_field()
+    created_by = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    submitted_at = ma.auto_field()
+
+
+class CommercialCoverageSchema(ma.SQLAlchemySchema):
+    """Schema for CommercialCoverage model - commercial policy coverage details"""
+    class Meta:
+        model = models.CommercialCoverage
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    policy_id = ma.auto_field(required=True)
+    liability_data = fields.Raw()  # JSON field - general_aggregate, each_occurrence, etc.
+    property_data = fields.Raw()  # JSON field - property coverage amounts
+    additional_coverages = fields.Raw()  # JSON field - checkboxes and deductibles
+    custom_coverages = fields.Raw()  # JSON field - user-defined coverages
+    description_of_operations = ma.auto_field()
+    insurance_company_id = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class DocumentCategorySchema(ma.SQLAlchemySchema):
+    """Schema for DocumentCategory model - document organization"""
+    class Meta:
+        model = models.DocumentCategory
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True)
+    description = ma.auto_field()
+    category_type = ma.auto_field()  # client_document, tax_document, general
+    requires_policy = ma.auto_field()
+    sort_order = ma.auto_field()
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class DocumentSchema(ma.SQLAlchemySchema):
+    """Schema for Document model - unified document storage"""
+    class Meta:
+        model = models.Document
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    # Client documents
+    client_customer_code = ma.auto_field()
+    policy_id = ma.auto_field()
+    # Business/tax documents
+    user_id = ma.auto_field()
+    tax_category_id = ma.auto_field()
+    expense_date = ma.auto_field()
+    expense_amount = ma.auto_field()
+    # Template system
+    template_id = ma.auto_field()
+    # Common fields
+    document_category_id = ma.auto_field(required=True)
+    document_type = ma.auto_field(required=True)  # client, tax, general
+    filename = ma.auto_field(required=True)
+    stored_filename = ma.auto_field(required=True)
+    file_path = ma.auto_field(required=True)
+    file_size = ma.auto_field()
+    mime_type = ma.auto_field()
+    notes = ma.auto_field()
+    metadata_json = ma.auto_field()  # JSON string
+    uploaded_by = ma.auto_field()
+    uploaded_at = ma.auto_field(dump_only=True)
+
+
+class AuditLogSchema(ma.SQLAlchemySchema):
+    """Schema for AuditLog model - audit trail for entity changes"""
+    class Meta:
+        model = models.AuditLog
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    operator = ma.auto_field(required=True)
+    operation = ma.auto_field(required=True)  # create, update, delete, merge
+    entity_type = ma.auto_field(required=True)  # client, policy, etc.
+    entity_id = ma.auto_field(required=True)
+    changes = ma.auto_field()  # JSON string of changes
+    note = ma.auto_field()
+    timestamp = ma.auto_field(dump_only=True)
+
+
+# Common API response schemas for error handling and responses
+
+class ErrorSchema(Schema):
+    """Generic error response schema"""
+    error = fields.String(required=True)
+    message = fields.String()
+    details = fields.Dict()
+
+
+class VersionConflictSchema(Schema):
+    """Version conflict error for optimistic locking"""
+    error = fields.String(required=True)
+    message = fields.String(required=True)
+    current_version = fields.Integer(required=True)
+    provided_version = fields.Integer(required=True)
+
+
+class PaginationQuerySchema(Schema):
+    """Common pagination query parameters"""
+    page = fields.Integer(load_default=1, validate=validate.Range(min=1))
+    limit = fields.Integer(load_default=50, validate=validate.Range(min=1, max=500))
+    sort = fields.String(load_default='id')
+    order = fields.String(load_default='asc', validate=validate.OneOf(['asc', 'desc']))
+
+
+class ClientListResponseSchema(Schema):
+    """Response schema for list of clients"""
+    clients = fields.List(fields.Nested(ClientSchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
+
+class MessageSchema(Schema):
+    """Simple message response"""
+    message = fields.String(required=True)
+

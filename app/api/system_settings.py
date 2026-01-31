@@ -38,15 +38,17 @@ def require_admin():
 @api_bp.route('/system-settings', methods=['GET'])
 def get_system_settings():
     """
-    Get all system settings or filter by category.
+    Get all system settings or filter by category with pagination.
     
     Query Parameters:
     - category: Filter by category (documents, certificates, system, pagination, categories)
     - include_non_editable: true/false (default: true) - Include read-only settings
     - search: Search in key, description
+    - page: Page number (default: 1)
+    - per_page: Items per page (default: 50)
     
     Returns:
-        List of system settings grouped by category
+        List of system settings grouped by category with pagination
     """
     try:
         # Check admin permission
@@ -57,6 +59,8 @@ def get_system_settings():
         category = request.args.get('category')
         include_non_editable = request.args.get('include_non_editable', 'true').lower() == 'true'
         search = request.args.get('search', '').strip()
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
         
         if category:
             # Get settings for specific category
@@ -80,7 +84,12 @@ def get_system_settings():
         
         # Order by category, then key
         query = query.order_by(SystemSettings.category, SystemSettings.key)
-        settings = query.all()
+        
+        # Get total before pagination
+        total = query.count()
+        
+        # Apply pagination
+        settings = query.limit(per_page).offset((page - 1) * per_page).all()
         
         # Group by category
         if category:
@@ -89,7 +98,9 @@ def get_system_settings():
             return jsonify({
                 'category': category,
                 'data': result,
-                'total': len(result)
+                'total': total,
+                'page': page,
+                'per_page': per_page
             }), 200
         else:
             # Multiple categories - return grouped
@@ -102,7 +113,9 @@ def get_system_settings():
             
             return jsonify({
                 'data': grouped,
-                'total': len(settings)
+                'total': total,
+                'page': page,
+                'per_page': per_page
             }), 200
     
     except Exception as e:

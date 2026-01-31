@@ -1,4 +1,5 @@
 from flask import Blueprint, request, jsonify, g
+from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
 from app.extensions import db
@@ -12,6 +13,54 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 JWT_SECRET = os.getenv('SECRET_KEY', 'change-me')
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRATION_HOURS = 24  # Token expires after 24 hours
+
+# Create HTTPTokenAuth instance for APIFairy
+token_auth = HTTPTokenAuth(scheme='Bearer')
+
+
+@token_auth.verify_token
+def verify_bearer_token(token):
+    """
+    Verify JWT token for APIFairy @authenticate decorator.
+    
+    This function is called by HTTPTokenAuth when @authenticate(token_auth) is used.
+    Returns the user object if token is valid, None otherwise.
+    """
+    if not token:
+        return None
+    
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user = models.User.query.get(payload['user_id'])
+        
+        if user and user.active:
+            # Store user in flask g object for access in route handlers
+            g.current_user = user
+            return user
+        return None
+    except jwt.ExpiredSignatureError:
+        return None
+    except jwt.InvalidTokenError:
+        return None
+    except Exception:
+        return None
+
+
+@token_auth.error_handler
+def token_auth_error(status):
+    """
+    Custom error handler for authentication failures.
+    Returns JSON error response for APIFairy.
+    """
+    if status == 401:
+        return jsonify({
+            'error': 'Unauthorized',
+            'message': 'Invalid or expired authentication token'
+        }), 401
+    return jsonify({
+        'error': 'Authentication required',
+        'message': 'Please provide a valid Bearer token'
+    }), 401
 
 
 def generate_token(user):

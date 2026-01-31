@@ -25,10 +25,12 @@ def require_auth():
 @api_bp.route('/vehicle-expenses', methods=['GET'])
 def get_vehicle_expenses():
     """
-    Get all vehicle expenses for the authenticated user
+    Get all vehicle expenses for the authenticated user with pagination
     
     Query Parameters:
     - year: Filter by year
+    - page: Page number (default: 1)
+    - per_page: Items per page (default: 25)
     """
     auth_error = require_auth()
     if auth_error:
@@ -36,14 +38,25 @@ def get_vehicle_expenses():
     
     user_id = get_current_user_id()
     year = request.args.get('year')
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 25, type=int)
     
     query = models.VehicleExpense.query.filter_by(user_id=user_id)
     
     if year:
         query = query.filter_by(year=int(year))
     
-    vehicles = query.order_by(models.VehicleExpense.year.desc(), models.VehicleExpense.vehicle_description).all()
-    return jsonify([v.to_dict() for v in vehicles])
+    query = query.order_by(models.VehicleExpense.year.desc(), models.VehicleExpense.vehicle_description)
+    
+    total = query.count()
+    vehicles = query.limit(per_page).offset((page - 1) * per_page).all()
+    
+    return jsonify({
+        'data': [v.to_dict() for v in vehicles],
+        'total': total,
+        'page': page,
+        'per_page': per_page
+    })
 
 
 @api_bp.route('/vehicle-expenses/<int:id>', methods=['GET'])

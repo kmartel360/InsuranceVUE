@@ -13,10 +13,12 @@ renewals_bp = Blueprint('renewals', __name__, url_prefix='/api/renewals')
 @renewals_bp.route('', methods=['GET'])
 def get_renewals():
     """
-    Get policies expiring in a specific month that haven't been renewed yet.
+    Get policies expiring in a specific month that haven't been renewed yet with pagination.
     
     Query params:
     - month: YYYY-MM format (required)
+    - page: Page number (default: 1)
+    - per_page: Items per page (default: 25)
     
     Returns policies that:
     1. Expire in the specified month
@@ -27,6 +29,9 @@ def get_renewals():
         month_str = request.args.get('month')
         if not month_str:
             return jsonify({'error': 'month parameter required (format: YYYY-MM)'}), 400
+        
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 25, type=int)
         
         # Parse month (YYYY-MM format)
         year, month = map(int, month_str.split('-'))
@@ -65,9 +70,15 @@ def get_renewals():
             if not has_renewal:
                 result_policies.append(policy)
         
+        # Apply pagination to result set
+        total = len(result_policies)
+        start_idx = (page - 1) * per_page
+        end_idx = start_idx + per_page
+        paginated_policies = result_policies[start_idx:end_idx]
+        
         # Build response with client and LOB information
         terms = []
-        for policy in result_policies:
+        for policy in paginated_policies:
             # Get client
             client = Client.query.filter_by(customer_code=policy.client_customer_code).first()
             
@@ -99,7 +110,10 @@ def get_renewals():
         return jsonify({
             'terms': terms,
             'month': month_str,
-            'count': len(terms)
+            'count': len(terms),
+            'total': total,
+            'page': page,
+            'per_page': per_page
         })
         
     except ValueError as e:

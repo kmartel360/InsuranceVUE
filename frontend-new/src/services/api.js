@@ -196,6 +196,11 @@ export const insuranceCompanyApi = {
   getAll(params = {}) {
     const query = buildQueryString(params)
     return api.get(`/insurance-companies${query ? '?' + query : ''}`)
+      .then(response => {
+        // Handle paginated response (returns { data, total, page, per_page })
+        // Return full response for consumers to access pagination metadata
+        return response
+      })
   },
   
   getOne(id) {
@@ -350,10 +355,47 @@ export const budgetApi = {
   }
 }
 
+// Vehicle Expense API
+export const vehicleExpenseApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/vehicle-expenses${query ? '?' + query : ''}`)
+      .then(response => {
+        // Handle paginated response (returns { data, total, page, per_page })
+        return response
+      })
+  },
+  
+  getOne(id) {
+    return api.get(`/vehicle-expenses/${id}`)
+  },
+  
+  create(data) {
+    return api.post('/vehicle-expenses', data)
+  },
+  
+  update(id, data) {
+    return api.put(`/vehicle-expenses/${id}`, data)
+  },
+  
+  delete(id) {
+    return api.delete(`/vehicle-expenses/${id}`)
+  },
+  
+  calculateCCA(id, data) {
+    return api.post(`/vehicle-expenses/${id}/calculate-cca`, data)
+  }
+}
+
 // Email Template API
 export const emailTemplateApi = {
-  getAll() {
-    return api.get('/email-templates')
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/email-templates${query ? '?' + query : ''}`)
+      .then(response => {
+        // Handle paginated response (returns { data, total, page, per_page })
+        return response
+      })
   },
   
   getByKey(key) {
