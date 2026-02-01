@@ -178,18 +178,21 @@ def create_policy_event():
                 db.session.add(previous_policy)
             
             # Create event (NBS for new business, RWL for renewals)
-            event = handler.create_event(
-                policy=policy,
-                event_data={
-                    'transaction_type': transaction_type,  # 'NBS' or 'RWL'
-                    'start_date': start_date,
-                    'expiry_date': expiry_date,
-                    'transaction_date': transaction_date,
-                    'premium': float(data['premium']),
-                    'commission_rate': commission_rate,
-                    'statement_month': data['statement_month']
-                }
-            )
+            event_data = {
+                'transaction_type': transaction_type,  # 'NBS' or 'RWL'
+                'start_date': start_date,
+                'expiry_date': expiry_date,
+                'transaction_date': transaction_date,
+                'premium': float(data['premium']),
+                'commission_rate': commission_rate,
+                'statement_month': data['statement_month']
+            }
+            
+            # Include activity tracking parameters if provided
+            if 'activity' in data:
+                event_data['activity_params'] = data['activity']
+            
+            event = handler.create_event(policy=policy, event_data=event_data)
             
             db.session.commit()
             

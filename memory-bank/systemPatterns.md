@@ -1,5 +1,35 @@
 # System Patterns
 
+## API Validation Standards ⚠️ CRITICAL
+
+**Always use Marshmallow schemas for ALL request/response validation. NEVER write manual validation code.**
+
+Complete guidelines: [API_DEVELOPMENT_STANDARDS.md](../docs/API_DEVELOPMENT_STANDARDS.md)
+
+### Pattern
+```python
+# 1. Define in schemas.py
+class RequestSchema(Schema):
+    field = fields.String(required=True)
+    nested = fields.Nested(NestedSchema, allow_none=True)
+
+# 2. Use in endpoint
+from marshmallow import ValidationError
+
+@api_bp.route('/endpoint', methods=['POST'])
+def endpoint():
+    try:
+        data = schema.load(request.get_json())
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+```
+
+### Anti-patterns to avoid
+- ❌ `if not data: return error` → Use `required=True`
+- ❌ `if field not in ['a','b']: return error` → Use `validate.OneOf()`
+- ❌ `if isinstance(x, int)` → Use `fields.Integer()`
+- ❌ Manual nested validation → Use `fields.Nested()`
+
 ## API base paths
 - REST API: `/api/*`
 - Auth: `/auth/*`

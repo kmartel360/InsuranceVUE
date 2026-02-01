@@ -33,6 +33,10 @@ export const routes = [
         component: () => import('@/views/pages/todos.vue'),
       },
       {
+        path: 'activities',
+        component: () => import('@/pages/activities.vue'),
+      },
+      {
         path: 'contacts',
         component: () => import('@/views/pages/contacts.vue'),
       },

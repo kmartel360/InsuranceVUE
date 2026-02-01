@@ -7,6 +7,8 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    ActivityDialog: typeof import('./src/components/ActivityDialog.vue')['default']
+    ActivityFieldsSection: typeof import('./src/components/ActivityFieldsSection.vue')['default']
     CardStatisticsHorizontal: typeof import('./src/@core/components/cards/CardStatisticsHorizontal.vue')['default']
     CardStatisticsVertical: typeof import('./src/@core/components/cards/CardStatisticsVertical.vue')['default']
     CardStatisticsWithImages: typeof import('./src/@core/components/cards/CardStatisticsWithImages.vue')['default']
@@ -27,6 +29,7 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     TemplateUploadDialog: typeof import('./src/components/TemplateUploadDialog.vue')['default']
     ThemeSwitcher: typeof import('./src/@core/components/ThemeSwitcher.vue')['default']
+    UpcomingActivitiesWidget: typeof import('./src/components/UpcomingActivitiesWidget.vue')['default']
     UpgradeToPro: typeof import('./src/components/UpgradeToPro.vue')['default']
     VariableReference: typeof import('./src/components/VariableReference.vue')['default']
     VStepperIcon: typeof import('./src/components/VStepperIcon.vue')['default']

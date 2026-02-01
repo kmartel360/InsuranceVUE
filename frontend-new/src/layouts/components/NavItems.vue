@@ -29,9 +29,9 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
   
   <VerticalNavLink
     :item="{
-      title: 'Todos',
-      to: '/todos',
-      icon: 'ri-todo-line',
+      title: 'Activities',
+      to: '/activities',
+      icon: 'ri-list-check-2',
     }"
   />
   

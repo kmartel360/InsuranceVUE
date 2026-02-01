@@ -383,6 +383,98 @@ class TodoItem(db.Model):
         return (self.follow_up_date - date.today()).days
 
 
+class ClientActivity(db.Model):
+    """
+    Comprehensive activity log for client interactions.
+    Tracks both system-generated events (policy changes, documents) and manual activities.
+    """
+    __tablename__ = "client_activities"
+    
+    # Primary key
+    id = db.Column(db.Integer, primary_key=True)
+    
+    # Activity classification
+    activity_type = db.Column(db.String(32), nullable=False, index=True)
+    # Types: manual, policy_change, policy_renewal, policy_cancellation, 
+    #        document_generated, document_uploaded, email_sent, certificate_issued
+    
+    source = db.Column(db.String(16), default='manual', nullable=False)
+    # Sources: manual (user-created), system (auto-generated)
+    
+    # Core content
+    title = db.Column(db.String(256), nullable=False)
+    description = db.Column(db.Text)
+    
+    # Status tracking
+    status = db.Column(db.String(16), default='open', nullable=False, index=True)
+    # Status: open, closed
+    
+    priority = db.Column(db.String(16), default='medium', nullable=False, index=True)
+    # Priority: low, medium, high, urgent
+    
+    # Relationships
+    client_customer_code = db.Column(
+        db.String(6), 
+        db.ForeignKey("client.customer_code"), 
+        nullable=False, 
+        index=True
+    )
+    
+    related_policy_id = db.Column(
+        db.Integer, 
+        db.ForeignKey("policy.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    
+    related_document_id = db.Column(
+        db.Integer,
+        db.ForeignKey("documents.id", ondelete="SET NULL"),
+        nullable=True
+    )
+    
+    # User tracking
+    created_by_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id"),
+        nullable=True
+    )
+    
+    assigned_to_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id"),
+        nullable=True
+    )
+    # NOTE: assigned_to_user_id is for future use - not implemented in UI yet
+    
+    # Status change tracking
+    closed_at = db.Column(db.DateTime, nullable=True)
+    closed_by_user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id"),
+        nullable=True
+    )
+    
+    # Follow-up and reminders
+    follow_up_date = db.Column(db.Date, nullable=True)
+    reminder_sent = db.Column(db.Boolean, default=False)
+    
+    # Timestamps
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships (backrefs)
+    client = db.relationship('Client', backref='activities', foreign_keys=[client_customer_code])
+    policy = db.relationship('Policy', backref='activities', foreign_keys=[related_policy_id])
+    document = db.relationship('Document', backref='activities', foreign_keys=[related_document_id])
+    created_by = db.relationship('User', foreign_keys=[created_by_user_id], backref='created_activities')
+    assigned_to = db.relationship('User', foreign_keys=[assigned_to_user_id], backref='assigned_activities')
+    closed_by = db.relationship('User', foreign_keys=[closed_by_user_id], backref='closed_activities')
+    
+    def __repr__(self):
+        return f"<ClientActivity {self.id}: {self.activity_type} - {self.title[:30]}>"
+
+
 class Referral(db.Model):
     """Track referrals from existing clients."""
     __tablename__ = "referral"

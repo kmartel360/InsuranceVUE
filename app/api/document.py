@@ -448,6 +448,31 @@ def upload_client_document(customer_code):
             note=f'Document uploaded: {document.filename}'
         )
         
+        # Create activity for document upload
+        from models import ClientActivity
+        from app.auth import get_current_user
+        
+        current_user = None
+        try:
+            current_user = get_current_user()
+        except:
+            pass
+        
+        activity = ClientActivity(
+            activity_type='document_uploaded',
+            source='system',
+            title=f'Document Uploaded: {document.filename}',
+            description=f'File: {document.filename}, Category: {category.name if category else "Uncategorized"}',
+            status='closed',
+            priority='low',
+            client_customer_code=customer_code,
+            related_policy_id=policy_id,
+            related_document_id=document.id,
+            created_by_user_id=current_user.id if current_user else None
+        )
+        db.session.add(activity)
+        db.session.commit()
+        
         return jsonify({
             'message': 'Document uploaded successfully',
             'document': document.to_dict(),

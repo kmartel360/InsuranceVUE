@@ -260,24 +260,6 @@ onMounted(async () => {
           @update:model-value="loadDocuments"
         />
       </VCol>
-      <VCol cols="12" md="3" class="d-flex justify-end align-center flex-wrap gap-2">
-        <VBtn
-          color="success"
-          prepend-icon="ri-file-text-line"
-          size="default"
-          @click="showGenerateDialog = true"
-        >
-          Generate
-        </VBtn>
-        <VBtn
-          color="primary"
-          prepend-icon="ri-upload-cloud-line"
-          size="default"
-          @click="showUploadDialog = true"
-        >
-          Upload
-        </VBtn>
-      </VCol>
     </VRow>
 
     <!-- Documents Table -->

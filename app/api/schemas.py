@@ -220,6 +220,98 @@ class TodoItemSchema(ma.SQLAlchemySchema):
         return obj.status
 
 
+class ClientActivitySchema(ma.SQLAlchemySchema):
+    """
+    Schema for ClientActivity model with validation and computed fields.
+    """
+    class Meta:
+        model = models.ClientActivity
+        load_instance = True
+    
+    # Core fields
+    id = ma.auto_field(dump_only=True)
+    activity_type = ma.auto_field(
+        required=True,
+        validate=validate.OneOf([
+            'manual', 'policy_change', 'policy_renewal', 'policy_cancellation',
+            'document_generated', 'document_uploaded', 'email_sent', 
+            'certificate_issued', 'follow_up', 'call', 'meeting', 'note'
+        ])
+    )
+    source = ma.auto_field(
+        validate=validate.OneOf(['manual', 'system'])
+    )
+    title = ma.auto_field(
+        required=True,
+        validate=validate.Length(min=1, max=256)
+    )
+    description = ma.auto_field(
+        validate=validate.Length(max=5000)
+    )
+    
+    # Status fields
+    status = ma.auto_field(
+        validate=validate.OneOf(['open', 'closed'])
+    )
+    priority = ma.auto_field(
+        validate=validate.OneOf(['low', 'medium', 'high', 'urgent'])
+    )
+    
+    # Relationships
+    client_customer_code = ma.auto_field(required=True)
+    related_policy_id = ma.auto_field()
+    related_document_id = ma.auto_field()
+    
+    # User tracking
+    created_by_user_id = ma.auto_field(dump_only=True)
+    assigned_to_user_id = ma.auto_field()  # Future use
+    closed_by_user_id = ma.auto_field(dump_only=True)
+    
+    # Timestamps
+    closed_at = ma.auto_field(dump_only=True)
+    follow_up_date = ma.auto_field()
+    reminder_sent = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Computed/enriched fields (dump_only)
+    client_name = fields.Method('get_client_name', dump_only=True)
+    related_policy_number = fields.Method('get_policy_number', dump_only=True)
+    related_document_name = fields.Method('get_document_name', dump_only=True)
+    created_by_username = fields.Method('get_created_by_username', dump_only=True)
+    closed_by_username = fields.Method('get_closed_by_username', dump_only=True)
+    
+    def get_client_name(self, obj):
+        """Get client company_name or name"""
+        if obj.client:
+            return obj.client.company_name or obj.client.name
+        return None
+    
+    def get_policy_number(self, obj):
+        """Get related policy number"""
+        if obj.policy:
+            return obj.policy.policy_number
+        return None
+    
+    def get_document_name(self, obj):
+        """Get related document filename"""
+        if obj.document:
+            return obj.document.filename
+        return None
+    
+    def get_created_by_username(self, obj):
+        """Get username of creator"""
+        if obj.created_by:
+            return obj.created_by.username
+        return None
+    
+    def get_closed_by_username(self, obj):
+        """Get username of person who closed activity"""
+        if obj.closed_by:
+            return obj.closed_by.username
+        return None
+
+
 class PersonalInfoSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.PersonalInfo
@@ -649,4 +741,24 @@ class ClientListResponseSchema(Schema):
 class MessageSchema(Schema):
     """Simple message response"""
     message = fields.String(required=True)
+
+
+class ActivityParamsSchema(Schema):
+    """Schema for activity tracking parameters in policy actions"""
+    status = fields.String(validate=validate.OneOf(['open', 'closed']), load_default='closed')
+    priority = fields.String(validate=validate.OneOf(['low', 'medium', 'high', 'urgent']), load_default='medium')
+    description = fields.String(allow_none=True)
+    follow_up_date = fields.Date(allow_none=True)
+
+
+class PolicyActionSchema(Schema):
+    """Schema for policy action requests"""
+    action = fields.String(required=True, validate=validate.OneOf(['renewal', 'policy_change', 'cancel', 'reinstate']))
+    start_date = fields.Date(allow_none=True)
+    premium = fields.Decimal(as_string=True, allow_none=True)
+    commission_rate = fields.Decimal(as_string=True, allow_none=True)
+    statement_month = fields.Date(allow_none=True)
+    transaction_date = fields.Date(allow_none=True)
+    expiry_date = fields.Date(allow_none=True)
+    activity = fields.Nested(ActivityParamsSchema, allow_none=True)
 

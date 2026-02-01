@@ -195,7 +195,15 @@ class PolicyEventHandler:
         db.session.add(event)
         db.session.flush()  # Get event.id before using it
         
-        # 9. Update policy.latest_premium based on transaction type
+        # 9. Create activity for this policy event
+        try:
+            activity_params = event_data.get('activity_params')
+            create_activity_for_policy_event(policy, event, transaction_type, activity_params)
+        except Exception as e:
+            # Log error but don't fail the event creation
+            print(f"Warning: Failed to create activity for policy event: {e}")
+        
+        # 11. Update policy.latest_premium based on transaction type
         if transaction_type in self.REPLACE_TYPES:
             # NBS/RWL/RII/REW: Replace baseline premium
             if premium_val is not None:
@@ -206,7 +214,7 @@ class PolicyEventHandler:
             if premium_val is not None:
                 policy.latest_premium = current + premium_val
         
-        # 10. Update policy.is_active based on transaction type
+        # 12. Update policy.is_active based on transaction type
         if transaction_type in self.CANCEL_TYPES:
             # XLC/CANCEL: Mark policy as inactive
             policy.is_active = False
@@ -214,7 +222,7 @@ class PolicyEventHandler:
             # REI/REINSTATE/REINSTATEMENT: Mark policy as active again
             policy.is_active = True
         
-        # 11. Aggregate policy.actual_commission from all events
+        # 13. Aggregate policy.actual_commission from all events
         total_actual_commission = db.session.query(
             func.sum(PolicyEvent.actual_commission)
         ).filter(
@@ -223,7 +231,7 @@ class PolicyEventHandler:
         
         policy.actual_commission = total_actual_commission
         
-        # 12. Update policy.events_json cache
+        # 14. Update policy.events_json cache
         self._rebuild_events_json(policy)
         
         return event
@@ -483,3 +491,116 @@ def rebuild_policy_state(policy: Policy) -> None:
     """
     handler = PolicyEventHandler()
     handler.rebuild_policy_state(policy)
+
+
+def create_activity_for_policy_event(policy: Policy, event: PolicyEvent, transaction_type: str, 
+                                      activity_params: dict = None) -> None:
+    """
+    Create a ClientActivity when a policy event occurs.
+    This provides a client-centric view of policy changes.
+    
+    Args:
+        policy: Policy instance
+        event: PolicyEvent instance
+        transaction_type: Transaction type (NBS, RWL, PCH, XLC, etc.)
+        activity_params: Optional dict with status, priority, description, follow_up_date
+    """
+    from models import ClientActivity
+    from app.auth import get_current_user
+    
+    # Map transaction types to activity types and titles
+    activity_mapping = {
+        'NBS': {
+            'activity_type': 'policy_change',
+            'title': 'New Policy Created',
+            'description': f'New policy {policy.policy_number} created'
+        },
+        'RWL': {
+            'activity_type': 'policy_renewal',
+            'title': 'Policy Renewed',
+            'description': f'Policy {policy.policy_number} renewed'
+        },
+        'RII': {
+            'activity_type': 'policy_renewal',
+            'title': 'Policy Renewed (Insurer)',
+            'description': f'Policy {policy.policy_number} renewed with insurer changes'
+        },
+        'REW': {
+            'activity_type': 'policy_renewal',
+            'title': 'Policy Rewritten',
+            'description': f'Policy {policy.policy_number} rewritten'
+        },
+        'PCH': {
+            'activity_type': 'policy_change',
+            'title': 'Policy Changed',
+            'description': f'Policy {policy.policy_number} modified (premium change)'
+        },
+        'XLC': {
+            'activity_type': 'policy_cancellation',
+            'title': 'Policy Cancelled',
+            'description': f'Policy {policy.policy_number} cancelled'
+        },
+        'CANCEL': {
+            'activity_type': 'policy_cancellation',
+            'title': 'Policy Cancelled',
+            'description': f'Policy {policy.policy_number} cancelled'
+        },
+        'REI': {
+            'activity_type': 'policy_change',
+            'title': 'Policy Reinstated',
+            'description': f'Policy {policy.policy_number} reinstated'
+        },
+        'REINSTATE': {
+            'activity_type': 'policy_change',
+            'title': 'Policy Reinstated',
+            'description': f'Policy {policy.policy_number} reinstated'
+        },
+        'REINSTATEMENT': {
+            'activity_type': 'policy_change',
+            'title': 'Policy Reinstated',
+            'description': f'Policy {policy.policy_number} reinstated'
+        }
+    }
+    
+    mapping = activity_mapping.get(transaction_type.upper())
+    if not mapping:
+        # For unknown transaction types, create a generic policy_change activity
+        mapping = {
+            'activity_type': 'policy_change',
+            'title': f'Policy Updated ({transaction_type})',
+            'description': f'Policy {policy.policy_number} updated with transaction type {transaction_type}'
+        }
+    
+    # Get current user if available
+    current_user = None
+    try:
+        from app.auth import get_current_user
+        current_user = get_current_user()
+    except:
+        # No request context or auth not available
+        pass
+    
+    # Use provided activity params or defaults
+    if activity_params is None:
+        activity_params = {}
+    
+    print(f"Creating activity with params: {activity_params}")
+    
+    # Create activity
+    activity = ClientActivity(
+        activity_type=mapping['activity_type'],
+        source='system',
+        title=mapping['title'],
+        description=activity_params.get('description', mapping['description']),
+        status=activity_params.get('status', 'closed'),
+        priority=activity_params.get('priority', 'low'),
+        follow_up_date=activity_params.get('follow_up_date'),
+        client_customer_code=policy.client_customer_code,
+        related_policy_id=policy.id,
+        created_by_user_id=current_user.id if current_user else None
+    )
+    
+    print(f"Created activity: {activity.id}, status={activity.status}, priority={activity.priority}, description={activity.description}")
+    
+    db.session.add(activity)
+    # Note: Not committing here - let the caller commit the transaction

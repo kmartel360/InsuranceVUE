@@ -2,6 +2,7 @@
 import { ref, watch, onMounted } from 'vue'
 import { clientApi, insuranceCompanyApi } from '@/services/api'
 import axios from 'axios'
+import ActivityFieldsSection from './ActivityFieldsSection.vue'
 
 const props = defineProps({
   modelValue: {
@@ -31,6 +32,13 @@ const formData = ref({
   commission_rate: null,
   statement_month: '',
   transaction_date: '',
+  // Activity tracking
+  activity: {
+    status: 'closed',
+    priority: 'medium',
+    description: '',
+    follow_up_date: null,
+  },
 })
 
 // Reset form when dialog opens/closes
@@ -51,6 +59,13 @@ watch(() => props.modelValue, (newVal) => {
       commission_rate: null, // Will be auto-filled when LOB is selected
       statement_month: today.toISOString().substring(0, 7), // YYYY-MM
       transaction_date: today.toISOString().split('T')[0],
+      // Activity tracking
+      activity: {
+        status: 'closed',
+        priority: 'medium',
+        description: '',
+        follow_up_date: null,
+      },
     }
   }
 })
@@ -148,6 +163,16 @@ const submitPolicy = async () => {
     // Convert commission_rate from percentage (12.5) to decimal (0.125)
     if (payload.commission_rate) {
       payload.commission_rate = payload.commission_rate / 100
+    }
+    
+    // Add activity tracking data
+    if (formData.value.activity) {
+      payload.activity = {
+        status: formData.value.activity.status,
+        priority: formData.value.activity.priority,
+        description: formData.value.activity.description || '',
+        follow_up_date: formData.value.activity.follow_up_date || null,
+      }
     }
     
     await clientApi.createPolicy(props.client.customer_code, payload)
@@ -326,6 +351,16 @@ watch(() => formData.value.line_of_business_id, (newLobId) => {
                 hint="Defaults to start date"
                 persistent-hint
                 :disabled="loading"
+              />
+            </VCol>
+            
+            <!-- Activity Tracking -->
+            <VCol cols="12">
+              <VDivider class="my-2" />
+              <div class="text-subtitle-2 mb-2">Activity Tracking</div>
+              <ActivityFieldsSection
+                v-model="formData.activity"
+                :default-open="false"
               />
             </VCol>
           </VRow>

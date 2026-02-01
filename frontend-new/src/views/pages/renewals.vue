@@ -97,122 +97,14 @@
       </VCardText>
     </VCard>
 
-    <!-- Renewal Dialog -->
-    <VDialog v-model="renewalDialog" max-width="600">
-      <VCard>
-        <VCardTitle>
-          Create Renewal
-          <div v-if="renewalForm.client_name" class="text-subtitle-2 text-grey">
-            {{ renewalForm.client_name }}
-          </div>
-        </VCardTitle>
-        
-        <VCardText>
-          <VForm ref="renewalFormRef">
-            <VRow>
-              <VCol cols="12">
-                <VTextField
-                  v-model="renewalForm.client_name"
-                  label="Client Name"
-                  readonly
-                  density="compact"
-                />
-              </VCol>
-              
-              <VCol cols="12">
-                <VTextField
-                  v-model="renewalForm.client_code"
-                  label="Client Code"
-                  readonly
-                  density="compact"
-                />
-              </VCol>
-              
-              <VCol cols="12">
-                <VTextField
-                  v-model="renewalForm.policy_number"
-                  label="Policy Number"
-                  readonly
-                  density="compact"
-                />
-              </VCol>
-              
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="renewalForm.start_date"
-                  label="Start Date"
-                  type="date"
-                  :rules="[v => !!v || 'Start date is required']"
-                  density="compact"
-                  @change="onStartDateChange"
-                />
-              </VCol>
-              
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="renewalForm.expiry_date"
-                  label="Expiry Date"
-                  type="date"
-                  :rules="[
-                    v => !!v || 'Expiry date is required',
-                    v => !renewalForm.start_date || new Date(v) > new Date(renewalForm.start_date) || 'Expiry must be after start'
-                  ]"
-                  density="compact"
-                  @focus="expiryTouched = true"
-                />
-              </VCol>
-              
-              <VCol cols="12">
-                <VTextField
-                  v-model="renewalForm.statement_month"
-                  label="Statement Month"
-                  type="date"
-                  :rules="[v => !!v || 'Statement month is required']"
-                  density="compact"
-                />
-              </VCol>
-              
-              <VCol cols="12">
-                <VSelect
-                  v-model="renewalForm.line_of_business_id"
-                  :items="lobs"
-                  item-title="name"
-                  item-value="id"
-                  label="Line of Business"
-                  density="compact"
-                  clearable
-                />
-              </VCol>
-              
-              <VCol cols="12">
-                <VTextField
-                  v-model.number="renewalForm.premium"
-                  label="Premium"
-                  type="number"
-                  step="0.01"
-                  density="compact"
-                />
-              </VCol>
-            </VRow>
-          </VForm>
-        </VCardText>
-        
-        <VCardActions>
-          <VSpacer />
-          <VBtn @click="renewalDialog = false">
-            Cancel
-          </VBtn>
-          <VBtn
-            color="primary"
-            :loading="creating"
-            :disabled="!isFormValid"
-            @click="createRenewal"
-          >
-            Create
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <!-- Policy Action Dialog -->
+    <PolicyActionDialog
+      v-model="showActionDialog"
+      :policy="selectedPolicy"
+      :action="selectedAction"
+      @success="handleActionSuccess"
+      @error="handleActionError"
+    />
 
     <!-- Confirm Dialog -->
     <VDialog v-model="confirmDialog" max-width="400">
@@ -244,6 +136,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { formatDate as formatDateUtil } from '@/utils/dateFormat'
+import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 
 const router = useRouter()
 
@@ -258,35 +151,15 @@ const selectedMonth = ref(getCurrentMonth())
 const terms = ref([])
 const lobs = ref([])
 const loading = ref(false)
-const renewalDialog = ref(false)
-const renewalForm = ref({
-  client_name: '',
-  client_code: '',
-  policy_number: '',
-  start_date: '',
-  expiry_date: '',
-  statement_month: '',
-  line_of_business_id: null,
-  premium: 0
-})
-const renewalFormRef = ref(null)
-const creating = ref(false)
-const expiryTouched = ref(false)
+const showActionDialog = ref(false)
+const selectedPolicy = ref(null)
+const selectedAction = ref('renewal')
 const confirmDialog = ref(false)
 const confirmMessage = ref('')
 const confirmAction = ref(null)
 const snackbar = ref(false)
 const snackbarText = ref('')
 const snackbarColor = ref('success')
-
-// Computed
-const isFormValid = computed(() => {
-  return renewalForm.value.policy_number &&
-         renewalForm.value.start_date &&
-         renewalForm.value.expiry_date &&
-         renewalForm.value.statement_month &&
-         new Date(renewalForm.value.expiry_date) > new Date(renewalForm.value.start_date)
-})
 
 // Methods
 const formatDate = (dateStr) => {
@@ -296,13 +169,6 @@ const formatDate = (dateStr) => {
 
 const formatCurrency = (amount) => {
   return Number(amount || 0).toFixed(2)
-}
-
-const addYearToDate = (dateStr) => {
-  if (!dateStr) return null
-  const date = new Date(dateStr)
-  date.setFullYear(date.getFullYear() + 1)
-  return date.toISOString().split('T')[0]
 }
 
 const loadRenewals = async () => {
@@ -330,67 +196,33 @@ const loadLobs = async () => {
 }
 
 const openRenewalDialog = (term) => {
-  // Calculate new start date (1 year from current start or expiry)
-  const newStartDate = addYearToDate(term.start_date || term.expiry_date)
-  const newExpiryDate = addYearToDate(newStartDate)
-  const statementMonth = newStartDate ? `${newStartDate.slice(0, 7)}-01` : ''
-  
-  renewalForm.value = {
-    client_name: term.client_name || term.customer_code,
-    client_code: term.customer_code,
+  // Create policy object for PolicyActionDialog
+  // The dialog will automatically calculate start/expiry dates for renewals
+  selectedPolicy.value = {
+    id: term.id,
     policy_number: term.policy_number,
-    start_date: newStartDate,
-    expiry_date: newExpiryDate,
-    statement_month: statementMonth,
+    client_customer_code: term.customer_code,
     line_of_business_id: term.line_of_business_id,
-    premium: term.premium || 0
+    insurance_company_id: term.insurance_company_id,
+    start_date: term.start_date,
+    expiry_date: term.expiry_date,
+    premium: term.premium,
+    latest_premium: term.premium,
+    commission_rate: term.commission_rate,
   }
-  expiryTouched.value = false
-  renewalDialog.value = true
+  selectedAction.value = 'renewal'
+  showActionDialog.value = true
 }
 
-const onStartDateChange = () => {
-  // Auto-update expiry and statement month if user hasn't manually changed expiry
-  if (!expiryTouched.value && renewalForm.value.start_date) {
-    renewalForm.value.expiry_date = addYearToDate(renewalForm.value.start_date)
-  }
-  if (renewalForm.value.start_date) {
-    renewalForm.value.statement_month = `${renewalForm.value.start_date.slice(0, 7)}-01`
-  }
+const handleActionSuccess = async ({ action, policy }) => {
+  showSnackbar('Renewal created successfully', 'success')
+  // Remove from list and reload
+  terms.value = terms.value.filter(t => t.id !== policy.id)
+  await loadRenewals()
 }
 
-const createRenewal = async () => {
-  if (!isFormValid.value || creating.value) return
-  
-  creating.value = true
-  try {
-    const clientCode = renewalForm.value.client_code
-    
-    // Create new policy with RWL event
-    const policyData = {
-      policy_number: renewalForm.value.policy_number,
-      start_date: renewalForm.value.start_date,
-      expiry_date: renewalForm.value.expiry_date,
-      is_renewal: true,
-      statement_month: renewalForm.value.statement_month,
-      premium: renewalForm.value.premium || undefined,
-      line_of_business_id: renewalForm.value.line_of_business_id || undefined
-    }
-    
-    const policyResponse = await axios.post(`/api/clients/${clientCode}/policies`, policyData)
-    
-    renewalDialog.value = false
-    showSnackbar('Renewal created successfully', 'success')
-    
-    // Remove from list and reload
-    terms.value = terms.value.filter(t => t.customer_code !== clientCode)
-    await loadRenewals()
-  } catch (error) {
-    console.error('Failed to create renewal:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to create renewal', 'error')
-  } finally {
-    creating.value = false
-  }
+const handleActionError = (error) => {
+  showSnackbar(error || 'Failed to create renewal', 'error')
 }
 
 const confirmNonRenew = (term) => {

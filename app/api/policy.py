@@ -7,13 +7,15 @@ from app.utils.query_optimization import optimize_policy_query
 from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
 from app.utils.business.event_handler import PolicyEventHandler
 from . import api_bp
-from .schemas import PolicySchema
+from .schemas import PolicySchema, PolicyActionSchema
+from marshmallow import ValidationError
 import models
 from datetime import datetime, date
 from decimal import Decimal
 
 policy_schema = PolicySchema()
 policies_schema = PolicySchema(many=True)
+policy_action_schema = PolicyActionSchema()
 
 
 @api_bp.route('/policies', methods=['GET'])
@@ -141,7 +143,7 @@ def delete_policy(id):
 
 
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
-@other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields'})
+@other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields', 422: 'Validation error'})
 def perform_policy_action(id):
     """
     Perform an action on a policy (renewal, policy change, cancellation, reinstatement).
@@ -153,16 +155,22 @@ def perform_policy_action(id):
     - commission_rate: Commission rate (optional)
     - statement_month: Statement month in YYYY-MM format (optional)
     - transaction_date: Transaction date (optional)
+    - activity: Optional activity tracking parameters (status, priority, description, follow_up_date)
     """
     policy = models.Policy.query.get_or_404(id)
-    data = request.get_json()
     
-    if not data:
-        return jsonify({'error': 'Request body is required'}), 400
+    # Validate request data with Marshmallow schema
+    try:
+        data = policy_action_schema.load(request.get_json())
+        print(f"=== Policy Action Request ===")
+        print(f"Action: {data['action']}")
+        print(f"Policy ID: {id}")
+        print(f"Activity params: {data.get('activity')}")
+        print(f"Full data: {data}")
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     
-    action = data.get('action', '').lower()
-    if not action:
-        return jsonify({'error': 'action field is required'}), 400
+    action = data['action']
     
     # Map action names to transaction types
     action_map = {
@@ -172,9 +180,7 @@ def perform_policy_action(id):
         'reinstate': 'REI'
     }
     
-    transaction_type = action_map.get(action)
-    if not transaction_type:
-        return jsonify({'error': f'Invalid action: {action}. Valid actions are: renewal, policy_change, cancel, reinstate'}), 400
+    transaction_type = action_map[action]
     
     # Validate required fields based on action type
     start_date = data.get('start_date')
@@ -214,6 +220,10 @@ def perform_policy_action(id):
         'transaction_date': data.get('transaction_date'),
         'expiry_date': data.get('expiry_date')
     }
+    
+    # Extract activity tracking parameters if provided
+    if 'activity' in data:
+        event_data['activity_params'] = data['activity']
     
     try:
         handler = PolicyEventHandler()
@@ -285,16 +295,15 @@ def perform_policy_action(id):
             policy.is_active = False
             db.session.add(policy)
             
-            # Create RWL event for the renewal
+            # Create RWL event for the renewal - use event_data as base to preserve validated data
             rwl_event_data = {
-                'transaction_type': 'RWL',  # Renewal transaction
+                **event_data,  # Include all validated fields (activity_params, premium, etc.)
+                'transaction_type': 'RWL',  # Override with renewal transaction type
                 'start_date': start_date_obj.isoformat(),
                 'expiry_date': expiry_date_obj.isoformat() if expiry_date_obj else None,
-                'premium': data.get('premium'),
-                'commission_rate': commission_rate,
-                'statement_month': data.get('statement_month'),  # Pass as-is, handler will convert
-                'transaction_date': data.get('transaction_date')
+                'commission_rate': commission_rate,  # Use calculated commission rate
             }
+            
             event = handler.create_event(new_policy, rwl_event_data)
             db.session.commit()
             

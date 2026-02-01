@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { generateDocument, getTemplate, getTemplates } from '@/services/templateApi'
 import { clientApi, policyApi, contactApi } from '@/services/api'
 import documentApi from '@/services/documentApi'
+import ActivityFieldsSection from '@/components/ActivityFieldsSection.vue'
 
 const props = defineProps({
   modelValue: {
@@ -133,10 +134,21 @@ const loadPreSelectedClient = async (customerCode) => {
 
 // Watch for pre-selected client
 watch(() => props.preSelectedClient, (newVal) => {
+  console.log('preSelectedClient changed:', newVal)
   if (newVal) {
     loadPreSelectedClient(newVal)
   }
 }, { immediate: true })
+
+// Watch dialog opening to ensure client is loaded
+watch(() => props.modelValue, (isOpen) => {
+  console.log('Dialog opened:', isOpen, 'preSelectedClient:', props.preSelectedClient)
+  if (isOpen && props.preSelectedClient) {
+    // Dialog opened - always reload the client to ensure fresh data
+    console.log('Loading client on dialog open:', props.preSelectedClient)
+    loadPreSelectedClient(props.preSelectedClient)
+  }
+})
 
 const show = computed({
   get: () => props.modelValue,
@@ -164,6 +176,14 @@ const selectedPolicyDetails = ref(null)
 
 // Step 3: Custom fields
 const customValues = ref({})
+
+// Step 4: Activity tracking
+const activityParams = ref({
+  status: 'closed',
+  priority: 'low',
+  description: '',
+  follow_up_date: null
+})
 
 // Certificate-specific fields
 const contacts = ref([])
@@ -513,6 +533,11 @@ const handleGenerate = async () => {
     // Include named insured if needed
     if (needsNamedInsured.value && namedInsuredDetails.value) {
       params.named_insured = namedInsuredDetails.value
+    }
+    
+    // Include activity tracking parameters
+    if (activityParams.value) {
+      params.activity_params = activityParams.value
     }
     
     console.log('Generating document:', params)
@@ -1227,6 +1252,14 @@ onMounted(async () => {
                     </VListItemSubtitle>
                   </VListItem>
                 </VList>
+
+                <VDivider class="my-4" />
+
+                <div class="text-subtitle-1 mb-3">Activity Tracking</div>
+                <ActivityFieldsSection
+                  v-model="activityParams"
+                  :default-open="false"
+                />
               </VCardText>
             </VCard>
           </VWindowItem>

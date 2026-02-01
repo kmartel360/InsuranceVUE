@@ -150,6 +150,50 @@ class CommercialApplicationGenerator:
         db.session.add(document)
         db.session.commit()
         
+        # Create activity for document generation
+        print("=" * 80)
+        print("DEBUG: Starting activity creation for document generation")
+        print(f"Document ID: {document.id}")
+        print(f"Client Customer Code: {application.client_customer_code}")
+        
+        from models import ClientActivity
+        from app.auth import get_current_user
+        
+        current_user = None
+        try:
+            current_user = get_current_user()
+            print(f"Current User: {current_user.id if current_user else 'None'}")
+        except Exception as e:
+            print(f"Error getting current user: {e}")
+            pass
+        
+        try:
+            activity = ClientActivity(
+                activity_type='document_generated',
+                source='system',
+                title=f'Application Generated: {readable_type}',
+                description=f'Generated from template: {template_name}',
+                status='closed',
+                priority='low',
+                client_customer_code=application.client_customer_code,
+                related_document_id=document.id,
+                created_by_user_id=current_user.id if current_user else None
+            )
+            print(f"Activity object created: {activity}")
+            db.session.add(activity)
+            print("Activity added to session")
+            db.session.commit()
+            print(f"Activity committed successfully! Activity ID: {activity.id}")
+        except Exception as e:
+            print(f"ERROR creating activity: {e}")
+            print(f"Error type: {type(e)}")
+            import traceback
+            traceback.print_exc()
+            # Don't fail the document generation if activity creation fails
+            db.session.rollback()
+        
+        print("=" * 80)
+        
         # Update application with generated document ID
         application.generated_document_id = document.id
         db.session.commit()

@@ -358,7 +358,8 @@ class TemplateService:
                          custom_values: Dict[str, Any],
                          certificate_holder_id: Optional[int] = None,
                          named_insured_id: Optional[int] = None,
-                         generated_by: Optional[str] = None) -> Document:
+                         generated_by: Optional[str] = None,
+                         activity_params: Optional[Dict[str, Any]] = None) -> Document:
         """
         Generate a document from template.
         
@@ -370,6 +371,7 @@ class TemplateService:
             certificate_holder_id: Contact ID for certificate holder (optional)
             named_insured_id: Contact ID for named insured (optional)
             generated_by: Username/email of generator
+            activity_params: Activity tracking parameters (status, priority, description, follow_up_date)
             
         Returns:
             Document instance with generated file
@@ -536,6 +538,38 @@ class TemplateService:
             
             db.session.add(document)
             db.session.flush()  # Get document.id
+            
+            # Create activity for document generation
+            if client_code:  # Only create activity if there's a client
+                from models import ClientActivity
+                from flask import g
+                
+                # Use provided activity params or defaults
+                if activity_params:
+                    status = activity_params.get('status', 'closed')
+                    priority = activity_params.get('priority', 'low')
+                    description = activity_params.get('description', f'Generated from template: {template.name}')
+                    follow_up_date = activity_params.get('follow_up_date')
+                else:
+                    status = 'closed'
+                    priority = 'low'
+                    description = f'Generated from template: {template.name}'
+                    follow_up_date = None
+                
+                activity = ClientActivity(
+                    activity_type='document_generated',
+                    source='system',
+                    title=f'Document Generated: {template.name}',
+                    description=description,
+                    status=status,
+                    priority=priority,
+                    follow_up_date=follow_up_date,
+                    client_customer_code=client_code,
+                    related_policy_id=policy_id,
+                    related_document_id=document.id,
+                    created_by_user_id=g.current_user.id if hasattr(g, 'current_user') and g.current_user else None
+                )
+                db.session.add(activity)
             
             # Create generation log (success)
             generation_log = DocumentGenerationLog(

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { policyApi } from '@/services/api'
+import ActivityFieldsSection from './ActivityFieldsSection.vue'
 
 const props = defineProps({
   modelValue: {
@@ -27,6 +28,13 @@ const formData = ref({
   statement_month: '',
   transaction_date: '',
   expiry_date: '',
+  // Activity tracking
+  activity: {
+    status: 'closed',
+    priority: 'medium',
+    description: '',
+    follow_up_date: null,
+  },
 })
 
 // Reset form when dialog opens/closes or policy changes
@@ -57,6 +65,13 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
       statement_month: '',
       transaction_date: '',
       expiry_date: expiryDate,
+      // Activity tracking
+      activity: {
+        status: 'closed',
+        priority: 'medium',
+        description: '',
+        follow_up_date: null,
+      },
     }
   }
 }, { immediate: true })
@@ -97,10 +112,12 @@ const submitAction = async () => {
   try {
     const payload = {
       action: props.action,
-      start_date: formData.value.start_date,
     }
 
     // Add optional fields
+    if (formData.value.start_date) {
+      payload.start_date = formData.value.start_date
+    }
     if (formData.value.premium) {
       payload.premium = parseFloat(formData.value.premium)
     }
@@ -117,6 +134,16 @@ const submitAction = async () => {
     }
     if (formData.value.expiry_date) {
       payload.expiry_date = formData.value.expiry_date
+    }
+
+    // Add activity tracking data
+    if (formData.value.activity) {
+      payload.activity = {
+        status: formData.value.activity.status,
+        priority: formData.value.activity.priority,
+        description: formData.value.activity.description || '',
+        follow_up_date: formData.value.activity.follow_up_date || null,
+      }
     }
 
     await policyApi.performAction(props.policy.id, payload)
@@ -249,6 +276,9 @@ const submitAction = async () => {
             </VCol>
           </VRow>
         </VForm>
+
+        <!-- Activity Tracking Fields -->
+        <ActivityFieldsSection v-model="formData.activity" />
       </VCardText>
 
       <VCardActions>

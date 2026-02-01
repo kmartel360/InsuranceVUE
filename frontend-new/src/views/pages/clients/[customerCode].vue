@@ -2,12 +2,17 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { clientApi, policyApi, todoApi, emailTemplateApi } from '@/services/api'
+import activitiesApi from '@/services/activitiesApi'
+import documentApi from '@/services/documentApi'
 import api from '@/services/api'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
 import EditEventDialog from '@/components/EditEventDialog.vue'
 import DocumentsTab from '@/components/DocumentsTab.vue'
-import { formatDate } from '@/utils/dateFormat'
+import ActivityDialog from '@/components/ActivityDialog.vue'
+import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
+import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
+import { formatDate, formatDateTime } from '@/utils/dateFormat'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,6 +26,13 @@ const loadingPolicies = ref(false)
 
 const todos = ref([])
 const loadingTodos = ref(false)
+
+const activities = ref([])
+const loadingActivities = ref(false)
+const activityStatusFilter = ref('all')
+const activityTypeFilter = ref('all')
+const showActivityDialog = ref(false)
+const editingActivity = ref(null)
 
 const commercialApplications = ref([])
 const loadingApplications = ref(false)
@@ -47,6 +59,11 @@ const showNewPolicyDialog = ref(false)
 // Edit event dialog
 const showEditEventDialog = ref(false)
 const selectedEvent = ref(null)
+
+// Document dialogs
+const showGenerateDialog = ref(false)
+const showUploadDialog = ref(false)
+const documentCategories = ref([])
 
 // Email dialog
 const showEmailDialog = ref(false)
@@ -174,6 +191,17 @@ const todoHeaders = [
   { title: 'Actions', key: 'actions', sortable: false, width: '100px' },
 ]
 
+const activityHeaders = [
+  { title: 'Created', key: 'created_at', sortable: true },
+  { title: 'Type', key: 'activity_type', sortable: true },
+  { title: 'Policy', key: 'policy', sortable: false },
+  { title: 'Description', key: 'description', sortable: false },
+  { title: 'Priority', key: 'priority', sortable: true },
+  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Follow Up', key: 'follow_up_date', sortable: true },
+  { title: 'Actions', key: 'actions', sortable: false },
+]
+
 // Todo dialog state
 const showTodoDialog = ref(false)
 const editingTodo = ref(null)
@@ -218,6 +246,28 @@ const priorityColor = priority => {
   }
 
   return colors[priority] || 'default'
+}
+
+const activityTypeDisplay = (type) => {
+  const types = {
+    manual: 'Manual',
+    policy_change: 'Policy Change',
+    policy_renewal: 'Policy Renewal',
+    policy_cancellation: 'Policy Cancellation',
+    document_generated: 'Document Generated',
+    document_uploaded: 'Document Uploaded',
+    email_sent: 'Email Sent',
+    certificate_issued: 'Certificate Issued',
+    follow_up: 'Follow Up',
+    call: 'Call',
+    meeting: 'Meeting',
+    note: 'Note'
+  }
+  return types[type] || type
+}
+
+const statusColor = (status) => {
+  return status === 'open' ? 'success' : 'default'
 }
 
 // Check if policy is commercial (LOB 1, 2, or 3)
@@ -272,8 +322,9 @@ const handleActionSuccess = async () => {
   actionSuccess.value = true
   actionError.value = false
   actionMessage.value = `Policy action completed successfully`
-  // Reload client and policies to get updated data
+  // Reload client, policies, and activities to get updated data
   await loadClient()
+  await loadActivities()
   setTimeout(() => {
     actionSuccess.value = false
     actionMessage.value = ''
@@ -294,8 +345,9 @@ const handleNewPolicySuccess = async () => {
   actionSuccess.value = true
   actionError.value = false
   actionMessage.value = 'Policy created successfully'
-  // Reload client and policies to get updated data
+  // Reload client, policies, and activities to get updated data
   await loadClient()
+  await loadActivities()
   setTimeout(() => {
     actionSuccess.value = false
     actionMessage.value = ''
@@ -519,6 +571,105 @@ const loadTodos = async () => {
     console.error('Error loading todos:', error)
   } finally {
     loadingTodos.value = false
+  }
+}
+
+const loadActivities = async () => {
+  loadingActivities.value = true
+  try {
+    const params = {
+      'filter[client_customer_code_eq]': route.params.customerCode,
+      sort: 'created_at',
+      order: 'desc',
+      include: 'policy,document'
+    }
+    
+    // Apply status filter
+    if (activityStatusFilter.value !== 'all') {
+      params['filter[status_eq]'] = activityStatusFilter.value
+    }
+    
+    // Apply type filter
+    if (activityTypeFilter.value === 'documents') {
+      // Filter for document-related activity types
+      params['filter[activity_type_in]'] = 'document_generated,document_uploaded,certificate_issued'
+    } else if (activityTypeFilter.value !== 'all') {
+      params['filter[activity_type_eq]'] = activityTypeFilter.value
+    }
+    
+    const response = await activitiesApi.getAll(params)
+    activities.value = response.data.data || response.data
+    console.log('Loaded activities:', activities.value)
+  } catch (error) {
+    console.error('Error loading activities:', error)
+  } finally {
+    loadingActivities.value = false
+  }
+}
+
+const toggleActivityStatus = async (activity) => {
+  try {
+    const newStatus = activity.status === 'open' ? 'closed' : 'open'
+    await activitiesApi.update(activity.id, { status: newStatus })
+    await loadActivities()
+  } catch (error) {
+    console.error('Error toggling activity status:', error)
+    alert('Failed to update activity status')
+  }
+}
+
+const downloadActivityDocument = async (activity) => {
+  if (!activity.related_document_id) return
+  
+  try {
+    const blob = await documentApi.downloadDocument(activity.related_document_id)
+    // Create download link
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `document-${activity.related_document_id}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  } catch (error) {
+    console.error('Error downloading document:', error)
+    alert('Failed to download document')
+  }
+}
+
+const openActivityDialog = (activity = null) => {
+  editingActivity.value = activity
+  showActivityDialog.value = true
+}
+
+const handleActivitySaved = async () => {
+  showActivityDialog.value = false
+  await loadActivities()
+}
+
+const handleDocumentGenerated = async () => {
+  showGenerateDialog.value = false
+  await loadActivities()
+}
+
+const handleDocumentUploaded = async (formData) => {
+  try {
+    await documentApi.uploadDocument(client.value.customer_code, formData)
+    showUploadDialog.value = false
+    await loadActivities()
+  } catch (error) {
+    console.error('Upload failed:', error)
+    alert(error.response?.data?.error || 'Upload failed')
+  }
+}
+
+const loadDocumentCategories = async () => {
+  try {
+    const data = await documentApi.getCategories('client_document')
+    documentCategories.value = data.data || []
+  } catch (error) {
+    console.error('Failed to load document categories:', error)
   }
 }
 
@@ -807,8 +958,10 @@ onMounted(() => {
   loadClient()
   loadPolicies()
   loadTodos()
+  loadActivities()
   loadCommercialApplications()
   loadEmailTemplates()
+  loadDocumentCategories()
 })
 </script>
 
@@ -889,6 +1042,28 @@ onMounted(() => {
             </VListItem>
           </VList>
         </VMenu>
+        <VBtn
+          color="success"
+          class="me-2"
+          @click="showGenerateDialog = true"
+        >
+          <VIcon
+            start
+            icon="ri-file-text-line"
+          />
+          Generate Document
+        </VBtn>
+        <VBtn
+          color="primary"
+          class="me-2"
+          @click="showUploadDialog = true"
+        >
+          <VIcon
+            start
+            icon="ri-upload-cloud-line"
+          />
+          Upload Document
+        </VBtn>
         <VBtn
           color="primary"
           @click="showMergeDialog = true"
@@ -1030,6 +1205,9 @@ onMounted(() => {
           </VTab>
           <VTab value="todos">
             Todos
+          </VTab>
+          <VTab value="activities">
+            Activities
           </VTab>
           <VTab value="documents">
             Documents
@@ -1643,6 +1821,149 @@ onMounted(() => {
             </VCard>
           </VWindowItem>
 
+          <VWindowItem value="activities">
+            <VCard flat>
+              <VCardText class="d-flex justify-space-between align-center pb-2">
+                <div class="text-h6">
+                  <VIcon icon="ri-list-check-2" class="me-2" />
+                  Activities
+                </div>
+                <div class="d-flex gap-2 align-center">
+                  <VBtn
+                    color="primary"
+                    size="small"
+                    prepend-icon="ri-add-line"
+                    @click="openActivityDialog()"
+                  >
+                    New Activity
+                  </VBtn>
+                  <VSelect
+                    v-model="activityTypeFilter"
+                    :items="[
+                      { value: 'all', title: 'All Types' },
+                      { value: 'documents', title: 'Documents Only' },
+                      { value: 'policy_change', title: 'Policy Changes' },
+                      { value: 'policy_renewal', title: 'Renewals' },
+                      { value: 'manual', title: 'Manual' },
+                    ]"
+                    density="compact"
+                    style="max-width: 180px"
+                    @update:model-value="loadActivities"
+                  />
+                  <VSelect
+                    v-model="activityStatusFilter"
+                    :items="[
+                      { value: 'all', title: 'All' },
+                      { value: 'open', title: 'Open' },
+                      { value: 'closed', title: 'Closed' },
+                    ]"
+                    density="compact"
+                    style="max-width: 150px"
+                    @update:model-value="loadActivities"
+                  />
+                </div>
+              </VCardText>
+              <VDivider />
+              <VCardText>
+                <VDataTable
+                  :headers="activityHeaders"
+                  :items="activities"
+                  :loading="loadingActivities"
+                  density="comfortable"
+                >
+                  <template #item.created_at="{ item }">
+                    <span class="text-caption">{{ formatDate(item.created_at) }}</span>
+                  </template>
+
+                  <template #item.activity_type="{ item }">
+                    <VChip size="small" variant="tonal">
+                      {{ activityTypeDisplay(item.activity_type) }}
+                    </VChip>
+                  </template>
+
+                  <template #item.policy="{ item }">
+                    <span v-if="item.related_policy_number" class="text-body-2">
+                      {{ item.related_policy_number }}
+                    </span>
+                    <span v-else class="text-disabled">—</span>
+                  </template>
+
+                  <template #item.description="{ item }">
+                    <div class="text-truncate" style="max-width: 300px;" :title="item.description">
+                      {{ item.description || '—' }}
+                    </div>
+                  </template>
+
+                  <template #item.priority="{ item }">
+                    <VChip
+                      :color="priorityColor(item.priority)"
+                      size="small"
+                    >
+                      {{ item.priority?.toUpperCase() }}
+                    </VChip>
+                  </template>
+
+                  <template #item.status="{ item }">
+                    <VChip
+                      :color="statusColor(item.status)"
+                      size="small"
+                      @click="toggleActivityStatus(item)"
+                      style="cursor: pointer;"
+                    >
+                      <VIcon :icon="item.status === 'open' ? 'ri-checkbox-blank-circle-line' : 'ri-checkbox-circle-fill'" size="14" class="me-1" />
+                      {{ item.status?.toUpperCase() }}
+                    </VChip>
+                  </template>
+
+                  <template #item.follow_up_date="{ item }">
+                    <span :class="item.follow_up_date ? 'text-warning' : 'text-disabled'">
+                      {{ formatDate(item.follow_up_date) }}
+                    </span>
+                  </template>
+
+                  <template #item.actions="{ item }">
+                    <!-- Download button for document activities -->
+                    <VBtn
+                      v-if="item.related_document_id && ['document_generated', 'document_uploaded', 'certificate_issued'].includes(item.activity_type)"
+                      icon
+                      size="small"
+                      variant="text"
+                      color="primary"
+                      @click="downloadActivityDocument(item)"
+                    >
+                      <VIcon icon="ri-download-line" />
+                      <VTooltip activator="parent" location="top">
+                        Download Document
+                      </VTooltip>
+                    </VBtn>
+                    <VBtn
+                      icon
+                      size="small"
+                      variant="text"
+                      @click="openActivityDialog(item)"
+                    >
+                      <VIcon icon="ri-edit-line" />
+                      <VTooltip activator="parent" location="top">
+                        Edit Activity
+                      </VTooltip>
+                    </VBtn>
+                    <VBtn
+                      icon
+                      size="small"
+                      variant="text"
+                      @click="openActivityDialog(item)"
+                    >
+                      <VIcon icon="ri-eye-line" />
+                      <VTooltip activator="parent" location="top">
+                        View Details
+                      </VTooltip>
+                    </VBtn>
+                  </template>
+                </VDataTable>
+              </VCardText>
+            </VCard>
+          </VWindowItem>
+
           <VWindowItem value="documents">
             <DocumentsTab
               :customer-code="route.params.customerCode"
@@ -2184,6 +2505,29 @@ onMounted(() => {
         </VCardActions>
       </VCard>
     </VDialog>
+
+    <!-- Activity Dialog -->
+    <ActivityDialog
+      v-model="showActivityDialog"
+      :activity="editingActivity"
+      :prefilled-client-code="client?.customer_code"
+      @saved="handleActivitySaved"
+    />
+
+    <!-- Generate Document Dialog -->
+    <GenerateDocumentDialog
+      v-model="showGenerateDialog"
+      :preSelectedClient="route.params.customerCode"
+      @generated="handleDocumentGenerated"
+    />
+
+    <!-- Upload Document Dialog -->
+    <DocumentUploadDialog
+      v-model="showUploadDialog"
+      :categories="documentCategories"
+      :policies="policies"
+      @upload="handleDocumentUploaded"
+    />
   </div>
 </template>
 
