@@ -2,15 +2,19 @@
 API endpoints for policy renewals management.
 """
 from flask import Blueprint, request, jsonify
+from apifairy import other_responses
 from datetime import datetime, date
 from sqlalchemy import and_, or_
 from models import Policy, Client, Policy_Type
 from app.extensions import db
+from app.api.schemas import PolicySchema
 
 renewals_bp = Blueprint('renewals', __name__, url_prefix='/api/renewals')
+policy_schema = PolicySchema()
 
 
 @renewals_bp.route('', methods=['GET'])
+@other_responses({400: 'Invalid month format', 500: 'Internal server error'})
 def get_renewals():
     """
     Get policies expiring in a specific month that haven't been renewed yet with pagination.
@@ -76,36 +80,24 @@ def get_renewals():
         end_idx = start_idx + per_page
         paginated_policies = result_policies[start_idx:end_idx]
         
-        # Build response with client and LOB information
-        terms = []
-        for policy in paginated_policies:
-            # Get client
+        # Serialize policies using schema
+        schema = PolicySchema(many=True, only=[
+            'id', 'policy_number', 'client_customer_code', 'start_date', 'expiry_date',
+            'premium', 'latest_premium', 'line_of_business_id', 'line_of_business',
+            'is_active', 'is_renewal'
+        ])
+        terms = schema.dump(paginated_policies)
+        
+        # Add client_name and aliases for backward compatibility
+        for i, term in enumerate(terms):
+            policy = paginated_policies[i]
             client = Client.query.filter_by(customer_code=policy.client_customer_code).first()
-            
-            # Get LOB name
-            lob_name = None
-            if policy.line_of_business_rel:
-                lob_name = policy.line_of_business_rel.name
-            
-            term_data = {
-                'id': policy.id,
-                'policy_number': policy.policy_number,
-                'client_customer_code': policy.client_customer_code,
-                'customer_code': policy.client_customer_code,
-                'client_name': client.name if client else None,
-                'client_id': client.customer_code if client else None,
-                'start_date': policy.start_date.isoformat() if policy.start_date else None,
-                'expiry_date': policy.expiry_date.isoformat() if policy.expiry_date else None,
-                'premium': float(policy.latest_premium or policy.premium or 0),
-                'line_of_business': lob_name,
-                'line_of_business_id': policy.line_of_business_id,
-                'is_active': policy.is_active,
-                'is_renewal': policy.is_renewal,
-            }
-            terms.append(term_data)
+            term['client_name'] = client.name if client else None
+            term['customer_code'] = term['client_customer_code']
+            term['client_id'] = term['client_customer_code']
         
         # Sort by client name
-        terms.sort(key=lambda x: (x['client_name'] or x['customer_code'] or '').lower())
+        terms.sort(key=lambda x: (x.get('client_name') or x.get('customer_code') or '').lower())
         
         return jsonify({
             'terms': terms,

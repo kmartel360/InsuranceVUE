@@ -3,37 +3,85 @@ import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
 const accountData = ref({
+  id: null,
   email: '',
   username: '',
   active: true,
-  roles: [],
+  confirmed_at: null,
+  is_admin: false,
   created_at: '',
-  full_name: '',
-  business_name: '',
-  phone: '',
-  address: '',
-  city: '',
-  province: '',
-  postal_code: '',
-  country: 'Canada',
-  timezone: '',
-  has_spouse: false,
-  num_dependent_children: 0,
+  personal_info: {
+    id: null,
+    user_id: null,
+    full_name: '',
+    business_name: '',
+    email: '',
+    phone: '',
+    address: '',
+    city: '',
+    province: '',
+    postal_code: '',
+    country: 'Canada',
+    timezone: '',
+    has_spouse: false,
+    num_dependent_children: 0,
+  },
 })
 
 const loading = ref(false)
 const saving = ref(false)
 const error = ref(null)
 const success = ref(false)
-const accountDataLocal = ref({})
+const accountDataLocal = ref({
+  email: '',
+  username: '',
+  active: true,
+  roles: [],
+  created_at: '',
+  personal_info: {
+    id: null,
+    user_id: null,
+    full_name: '',
+    business_name: '',
+    email: '',
+    phone: '',
+    address: '',
+    city: '',
+    province: '',
+    postal_code: '',
+    country: 'Canada',
+    timezone: '',
+    has_spouse: false,
+    num_dependent_children: 0,
+  },
+})
 
 const loadUserData = async () => {
   loading.value = true
   error.value = null
   try {
     const response = await axios.get('/api/users/me')
+    // Ensure personal_info exists, even if empty
+    if (!response.data.personal_info) {
+      response.data.personal_info = {
+        id: null,
+        user_id: null,
+        full_name: '',
+        business_name: '',
+        email: '',
+        phone: '',
+        address: '',
+        city: '',
+        province: '',
+        postal_code: '',
+        country: 'Canada',
+        timezone: '',
+        has_spouse: false,
+        num_dependent_children: 0,
+      }
+    }
     accountData.value = { ...response.data }
-    accountDataLocal.value = { ...response.data }
+    accountDataLocal.value = JSON.parse(JSON.stringify(response.data))
   } catch (err) {
     console.error('Error loading user data:', err)
     error.value = 'Failed to load user data'
@@ -47,7 +95,7 @@ onMounted(() => {
 })
 
 const resetForm = () => {
-  accountDataLocal.value = { ...accountData.value }
+  accountDataLocal.value = JSON.parse(JSON.stringify(accountData.value))
   error.value = null
   success.value = false
 }
@@ -57,9 +105,38 @@ const saveChanges = async () => {
   error.value = null
   success.value = false
   try {
-    const response = await axios.put('/api/users/me', accountDataLocal.value)
+    // Prepare payload with both user fields and personal_info fields
+    const payload = {
+      email: accountDataLocal.value.email,
+      username: accountDataLocal.value.username,
+      active: accountDataLocal.value.active,
+      ...accountDataLocal.value.personal_info,
+    }
+    
+    const response = await axios.put('/api/users/me', payload)
+    
+    // Ensure personal_info exists in response
+    if (!response.data.personal_info) {
+      response.data.personal_info = {
+        id: null,
+        user_id: null,
+        full_name: '',
+        business_name: '',
+        email: '',
+        phone: '',
+        address: '',
+        city: '',
+        province: '',
+        postal_code: '',
+        country: 'Canada',
+        timezone: '',
+        has_spouse: false,
+        num_dependent_children: 0,
+      }
+    }
+    
     accountData.value = { ...response.data }
-    accountDataLocal.value = { ...response.data }
+    accountDataLocal.value = JSON.parse(JSON.stringify(response.data))
     success.value = true
     setTimeout(() => {
       success.value = false
@@ -176,7 +253,7 @@ const timezones = [
                 md="6"
               >
                 <VTextField
-                  v-model="accountDataLocal.full_name"
+                  v-model="accountDataLocal.personal_info.full_name"
                   label="Full Name"
                   placeholder="John Doe"
                 />
@@ -187,7 +264,7 @@ const timezones = [
                 md="6"
               >
                 <VTextField
-                  v-model="accountDataLocal.business_name"
+                  v-model="accountDataLocal.personal_info.business_name"
                   label="Business Name"
                   placeholder="Insurance Agency Inc."
                 />
@@ -198,7 +275,7 @@ const timezones = [
                 md="6"
               >
                 <VTextField
-                  v-model="accountDataLocal.phone"
+                  v-model="accountDataLocal.personal_info.phone"
                   label="Phone"
                   placeholder="+1 (555) 123-4567"
                 />
@@ -209,7 +286,7 @@ const timezones = [
                 md="6"
               >
                 <VSelect
-                  v-model="accountDataLocal.timezone"
+                  v-model="accountDataLocal.personal_info.timezone"
                   label="Timezone"
                   :items="timezones"
                   placeholder="Select timezone"
@@ -224,7 +301,7 @@ const timezones = [
 
               <VCol cols="12">
                 <VTextField
-                  v-model="accountDataLocal.address"
+                  v-model="accountDataLocal.personal_info.address"
                   label="Address"
                   placeholder="123 Main Street"
                 />
@@ -235,7 +312,7 @@ const timezones = [
                 md="4"
               >
                 <VTextField
-                  v-model="accountDataLocal.city"
+                  v-model="accountDataLocal.personal_info.city"
                   label="City"
                   placeholder="Toronto"
                 />
@@ -246,7 +323,7 @@ const timezones = [
                 md="4"
               >
                 <VSelect
-                  v-model="accountDataLocal.province"
+                  v-model="accountDataLocal.personal_info.province"
                   label="Province"
                   :items="provinces"
                   placeholder="Select province"
@@ -258,7 +335,7 @@ const timezones = [
                 md="4"
               >
                 <VTextField
-                  v-model="accountDataLocal.postal_code"
+                  v-model="accountDataLocal.personal_info.postal_code"
                   label="Postal Code"
                   placeholder="M5V 3A8"
                 />
@@ -275,7 +352,7 @@ const timezones = [
                 md="6"
               >
                 <VSwitch
-                  v-model="accountDataLocal.has_spouse"
+                  v-model="accountDataLocal.personal_info.has_spouse"
                   label="Has Spouse/Partner"
                   color="primary"
                 />
@@ -286,7 +363,7 @@ const timezones = [
                 md="6"
               >
                 <VTextField
-                  v-model.number="accountDataLocal.num_dependent_children"
+                  v-model.number="accountDataLocal.personal_info.num_dependent_children"
                   label="Number of Dependent Children"
                   type="number"
                   min="0"

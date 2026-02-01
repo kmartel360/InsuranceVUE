@@ -220,18 +220,41 @@ class TodoItemSchema(ma.SQLAlchemySchema):
         return obj.status
 
 
+class PersonalInfoSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.PersonalInfo
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    user_id = ma.auto_field(dump_only=True)
+    full_name = ma.auto_field(validate=validate.Length(max=200))
+    business_name = ma.auto_field(validate=validate.Length(max=200))
+    phone = ma.auto_field(validate=validate.Length(max=20))
+    address = ma.auto_field(validate=validate.Length(max=200))
+    city = ma.auto_field(validate=validate.Length(max=100))
+    province = ma.auto_field(validate=validate.Length(max=2))
+    postal_code = ma.auto_field(validate=validate.Length(max=10))
+    country = ma.auto_field(validate=validate.Length(max=100))
+    timezone = ma.auto_field(validate=validate.Length(max=50))
+    has_spouse = ma.auto_field()
+    num_dependent_children = ma.auto_field(validate=validate.Range(min=0))
+
+
 class UserSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.User
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    email = ma.auto_field(required=True)
-    username = ma.auto_field()
+    email = ma.auto_field(required=True, validate=validate.Email())
+    username = ma.auto_field(validate=validate.Length(max=100))
     active = ma.auto_field()
     confirmed_at = ma.auto_field(dump_only=True)
     is_admin = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
+    
+    # Nested personal_info relationship
+    personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)
 
 
 class BudgetMonthSchema(ma.SQLAlchemySchema):
