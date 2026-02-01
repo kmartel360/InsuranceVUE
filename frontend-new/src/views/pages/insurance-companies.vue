@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
 
 const router = useRouter()
 const loading = ref(false)
@@ -56,8 +57,10 @@ const loadCompanies = async () => {
   loading.value = true
   try {
     const response = await axios.get('/api/insurance-companies')
+    // Handle paginated response - extract the data array
+    const data = response.data.data || response.data
     // Sort alphabetically by name
-    companies.value = response.data.sort((a, b) => {
+    companies.value = data.sort((a, b) => {
       const nameA = (a.name || '').toLowerCase()
       const nameB = (b.name || '').toLowerCase()
       return nameA.localeCompare(nameB)
@@ -112,22 +115,6 @@ const confirmDelete = async () => {
 const newCompany = () => {
   editedCompany.value = { ...defaultCompany, emails: [], phones: [] }
   showEditDialog.value = true
-}
-
-const addEmail = () => {
-  editedCompany.value.emails.push({ type: 'general', email: '' })
-}
-
-const removeEmail = (index) => {
-  editedCompany.value.emails.splice(index, 1)
-}
-
-const addPhone = () => {
-  editedCompany.value.phones.push({ type: 'office', number: '' })
-}
-
-const removePhone = (index) => {
-  editedCompany.value.phones.splice(index, 1)
 }
 
 const getFullAddress = (company) => {
@@ -297,123 +284,21 @@ onMounted(() => {
           />
           
           <!-- Phone Numbers Management -->
-          <div class="mt-4 mb-2">
-            <div class="d-flex align-center mb-2">
-              <span class="text-subtitle-2">Phone Numbers</span>
-              <VSpacer />
-              <VBtn
-                size="small"
-                variant="tonal"
-                color="primary"
-                @click="addPhone"
-              >
-                <VIcon start icon="ri-add-line" />
-                Add Phone
-              </VBtn>
-            </div>
-            
-            <VCard
-              v-for="(phoneObj, idx) in editedCompany.phones"
-              :key="idx"
-              variant="outlined"
-              class="mb-2 pa-3"
-            >
-              <VRow>
-                <VCol cols="12" sm="6">
-                  <VTextField
-                    v-model="phoneObj.number"
-                    label="Phone Number"
-                    density="compact"
-                    hide-details
-                  />
-                </VCol>
-                <VCol cols="12" sm="5">
-                  <VTextField
-                    v-model="phoneObj.type"
-                    label="Type"
-                    placeholder="e.g. office, fax"
-                    density="compact"
-                    hide-details
-                  />
-                </VCol>
-                <VCol cols="12" sm="1" class="d-flex align-center">
-                  <VBtn
-                    icon
-                    size="small"
-                    variant="text"
-                    color="error"
-                    @click="removePhone(idx)"
-                  >
-                    <VIcon icon="ri-delete-bin-line" />
-                  </VBtn>
-                </VCol>
-              </VRow>
-            </VCard>
-
-            <!-- Legacy phone field (if exists) -->
-            <VTextField
-              v-if="editedCompany.phone && !editedCompany.id"
-              v-model="editedCompany.phone"
-              label="Phone (Legacy)"
-              class="mt-2"
-              disabled
-              hint="This is the old single phone field"
+          <div class="mt-4">
+            <PhoneEmailEditor
+              v-model="editedCompany.phones"
+              type="phone"
+              label="Phone Numbers"
             />
           </div>
           
           <!-- Email Management -->
-          <div class="mt-4 mb-2">
-            <div class="d-flex align-center mb-2">
-              <span class="text-subtitle-2">Email Addresses</span>
-              <VSpacer />
-              <VBtn
-                size="small"
-                variant="tonal"
-                color="primary"
-                @click="addEmail"
-              >
-                <VIcon start icon="ri-add-line" />
-                Add Email
-              </VBtn>
-            </div>
-            
-            <VCard
-              v-for="(emailObj, idx) in editedCompany.emails"
-              :key="idx"
-              variant="outlined"
-              class="mb-2 pa-3"
-            >
-              <VRow>
-                <VCol cols="12" sm="6">
-                  <VTextField
-                    v-model="emailObj.email"
-                    label="Email"
-                    density="compact"
-                    hide-details
-                  />
-                </VCol>
-                <VCol cols="12" sm="5">
-                  <VTextField
-                    v-model="emailObj.type"
-                    label="Type"
-                    placeholder="e.g. billing, claims"
-                    density="compact"
-                    hide-details
-                  />
-                </VCol>
-                <VCol cols="12" sm="1" class="d-flex align-center">
-                  <VBtn
-                    icon
-                    size="small"
-                    variant="text"
-                    color="error"
-                    @click="removeEmail(idx)"
-                  >
-                    <VIcon icon="ri-delete-bin-line" />
-                  </VBtn>
-                </VCol>
-              </VRow>
-            </VCard>
+          <div class="mt-4">
+            <PhoneEmailEditor
+              v-model="editedCompany.emails"
+              type="email"
+              label="Email Addresses"
+            />
           </div>
 
           <VTextField

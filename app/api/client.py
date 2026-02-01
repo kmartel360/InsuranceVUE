@@ -288,7 +288,7 @@ def search_clients():
 
 
 @api_bp.route('/clients/<customer_code>', methods=['GET'])
-@response(client_schema)
+# @response(client_schema)  # Disabled - we handle serialization manually for includes
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def get_client(customer_code):
     """
@@ -313,6 +313,7 @@ def get_client(customer_code):
     # Serialize with includes
     client_data = _serialize_client(client, include_policies, include_todos, include_events)
     
+    # Return jsonified data since we handle serialization manually
     return jsonify(client_data)
 
 
@@ -328,10 +329,8 @@ def create_client(client):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['PUT'])
-@body(client_schema)
-@response(client_schema)
 @other_responses({400: 'Invalid request data', 404: 'Client not found', 409: 'Version conflict', 500: 'Internal server error'})
-def update_client(customer_code, args):
+def update_client(customer_code):
     """
     Update a client with optimistic locking support.
     
@@ -340,10 +339,15 @@ def update_client(customer_code, args):
     """
     existing_client = models.Client.query.get_or_404(customer_code)
     
-    # args is the validated data from @body decorator
-    request_data = args if args else {}
+    # Get and validate request data using the schema
+    request_data = request.get_json() or {}
     if not request_data:
-        return {'error': 'No data provided'}, 400
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Validate with marshmallow schema (partial=True for updates)
+    errors = client_schema.validate(request_data, partial=True)
+    if errors:
+        return jsonify({'error': 'Validation failed', 'details': errors}), 400
     
     # Check version if provided (optimistic locking)
     if 'version' in request_data:
@@ -395,7 +399,8 @@ def update_client(customer_code, args):
         )
         db.session.commit()
 
-    return client_schema.dump(existing_client)
+    # Serialize and return the updated client
+    return jsonify(client_schema.dump(existing_client))
 
 
 @api_bp.route('/clients/<customer_code>', methods=['DELETE'])

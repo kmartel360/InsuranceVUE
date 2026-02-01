@@ -3,9 +3,26 @@
 Auto-merge migration heads and upgrade to latest revision.
 Handles multiple heads gracefully for production deployments.
 """
-from flask_migrate import upgrade, merge
-from run import app
 import sys
+import os
+
+# Ensure we're in the app root directory
+script_dir = os.path.dirname(os.path.abspath(__file__))
+app_root = script_dir if os.path.exists(os.path.join(script_dir, 'run.py')) else os.path.dirname(script_dir)
+os.chdir(app_root)
+sys.path.insert(0, app_root)
+
+print(f'Working directory: {os.getcwd()}')
+print(f'Python path: {sys.path[:3]}')
+
+try:
+    from flask_migrate import upgrade, merge
+    from run import app
+except ImportError as e:
+    print(f'✗ Import error: {e}')
+    print(f'Current directory: {os.getcwd()}')
+    print(f'Files in directory: {os.listdir(".")}')
+    sys.exit(1)
 
 def run_migrations():
     with app.app_context():
