@@ -150,15 +150,30 @@ def get_clients():
     # Apply sorting
     clients_q = apply_sorting(clients_q, models.Client, sort_field, sort_order)
     
+    # Build dynamic field list based on includes
+    fields_to_include = [
+        'customer_code', 'name', 'customer_type', 'first_name', 'last_name',
+        'first_name_2', 'last_name_2', 'company_name', 'contact',
+        'phone', 'email', 'phones', 'emails',
+        'address', 'address1', 'address2', 'city', 'province', 'postal_code',
+        'active', 'created_at', 'updated_at', 'version'
+    ]
+    
+    if include_policies:
+        fields_to_include.append('policies')
+        fields_to_include.extend(['total_premium', 'total_premium_formatted', 
+                                  'total_commission', 'total_commission_formatted'])
+    
+    if include_todos:
+        fields_to_include.append('todos')
+    
     if use_pagination:
         # Paginated response
         pagination_result = paginate(clients_q)
         
-        # Serialize with includes
-        result = []
-        for c in pagination_result.items:
-            cd = _serialize_client(c, include_policies, include_todos, include_events)
-            result.append(cd)
+        # Serialize with schema - create instance with 'only' parameter
+        schema_instance = ClientSchema(many=True, only=fields_to_include)
+        result = schema_instance.dump(pagination_result.items)
         
         # Build response with top-level total for easier access
         response_data = pagination_result.to_dict()
@@ -170,7 +185,8 @@ def get_clients():
     else:
         # Non-paginated response (all results)
         clients = clients_q.all()
-        result = [_serialize_client(c, include_policies, include_todos, include_events) for c in clients]
+        schema_instance = ClientSchema(many=True, only=fields_to_include)
+        result = schema_instance.dump(clients)
         return jsonify({'data': result, 'total': len(result)})
 
 
@@ -288,7 +304,6 @@ def search_clients():
 
 
 @api_bp.route('/clients/<customer_code>', methods=['GET'])
-# @response(client_schema)  # Disabled - we handle serialization manually for includes
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def get_client(customer_code):
     """
@@ -302,19 +317,58 @@ def get_client(customer_code):
     - /clients/123456?include=policies
     - /clients/123456?include=policies,todos,events
     """
-    client = models.Client.query.get_or_404(customer_code)
+    from sqlalchemy.orm import joinedload
     
     # Parse include parameter
-    include = (request.args.get('include') or '').lower()
-    include_policies = 'policies' in include or 'policy' in include
-    include_todos = 'todos' in include or 'todo' in include
-    include_events = 'events' in include or 'event' in include
+    include_param = (request.args.get('include') or '').lower()
+    include_policies = 'policies' in include_param or 'policy' in include_param
+    include_todos = 'todos' in include_param or 'todo' in include_param
+    include_events = 'events' in include_param or 'event' in include_param
     
-    # Serialize with includes
-    client_data = _serialize_client(client, include_policies, include_todos, include_events)
+    # Build query with eager loading for requested includes
+    query = models.Client.query
+    if include_policies:
+        query = query.options(
+            joinedload(models.Client.policies)
+            .joinedload(models.Policy.line_of_business_rel),
+            joinedload(models.Client.policies)
+            .joinedload(models.Policy.insurance_company_rel)
+        )
+        if include_events:
+            query = query.options(
+                joinedload(models.Client.policies)
+                .joinedload(models.Policy.events)
+            )
+    if include_todos:
+        query = query.options(joinedload(models.Client.todos))
     
-    # Return jsonified data since we handle serialization manually
-    return jsonify(client_data)
+    client = query.filter_by(customer_code=customer_code).first_or_404()
+    
+    # Build dynamic field list based on includes
+    fields_to_include = [
+        'customer_code', 'name', 'customer_type', 'first_name', 'last_name',
+        'first_name_2', 'last_name_2', 'company_name', 'contact',
+        'phone', 'email', 'phones', 'emails',
+        'address', 'address1', 'address2', 'city', 'province', 'postal_code',
+        'active', 'created_at', 'updated_at', 'version'
+    ]
+    
+    if include_policies:
+        fields_to_include.append('policies')
+        fields_to_include.extend(['total_premium', 'total_premium_formatted', 
+                                  'total_commission', 'total_commission_formatted'])
+        
+        # Configure nested policy schema to include/exclude events
+        if include_events:
+            # Events will be included in policies automatically
+            pass
+    
+    if include_todos:
+        fields_to_include.append('todos')
+    
+    # Serialize using schema with dynamic field selection - create instance with 'only' parameter
+    schema_instance = ClientSchema(only=fields_to_include)
+    return jsonify(schema_instance.dump(client))
 
 
 @api_bp.route('/clients', methods=['POST'])
@@ -613,169 +667,6 @@ def merge_clients(customer_code, other_code):
             'message': str(e),
             'traceback': traceback.format_exc()
         }), 500
-
-
-def _format_currency(amount):
-    """Format amount as currency string."""
-    try:
-        return f"${float(amount):,.2f}"
-    except Exception:
-        return "$0.00"
-
-
-def _serialize_client(client, include_policies=False, include_todos=False, include_events=False):
-    """
-    Serialize client to dict with optional includes.
-    
-    Args:
-        client: Client model instance
-        include_policies: Include related policies
-        include_todos: Include related todos
-        include_events: Include policy events (requires include_policies=True)
-        
-    Returns:
-        Dictionary representation of client
-    """
-    data = {
-        'customer_code': client.customer_code,
-        'name': client.name,
-        'customer_type': client.customer_type,
-        'first_name': client.first_name,
-        'last_name': client.last_name,
-        'first_name_2': client.first_name_2,
-        'last_name_2': client.last_name_2,
-        'company_name': client.company_name,
-        'contact': client.contact,
-        'phone': client.phone,
-        'email': client.email,
-        'phones': client.phones,
-        'emails': client.emails,
-        'address': client.address,
-        'address1': client.address1,
-        'address2': client.address2,
-        'city': client.city,
-        'province': client.province,
-        'postal_code': client.postal_code,
-        'active': client.active,
-        'created_at': client.created_at.isoformat() if client.created_at else None,
-        'updated_at': client.updated_at.isoformat() if client.updated_at else None,
-    }
-    
-    # Add version for optimistic locking
-    add_version_to_dict(client, data)
-    
-    # Include policies if requested
-    if include_policies:
-        from sqlalchemy.orm import joinedload
-        policies = (
-            models.Policy.query
-            .options(
-                joinedload(models.Policy.line_of_business_rel),
-                joinedload(models.Policy.insurance_company_rel)
-            )
-            .filter_by(client_customer_code=client.customer_code)
-            .order_by(models.Policy.policy_number.asc(), models.Policy.start_date.desc())
-            .all()
-        )
-        
-        data['policies'] = []
-        total_premium = 0.0
-        total_commission = 0.0
-        
-        for policy in policies:
-            policy_data = {
-                'id': policy.id,
-                'policy_number': policy.policy_number,
-                'start_date': policy.start_date.isoformat() if policy.start_date else None,
-                'expiry_date': policy.expiry_date.isoformat() if policy.expiry_date else None,
-                'premium': float(policy.premium or 0),
-                'latest_premium': float(policy.latest_premium or 0),
-                'commission_rate': float(policy.commission_rate or 0),
-                'actual_commission': float(policy.actual_commission or 0) if policy.actual_commission else None,
-                'is_active': policy.is_active,
-                'line_of_business_id': policy.line_of_business_id,
-                'insurance_company_id': policy.insurance_company_id,
-                'has_commercial_coverage': policy.has_commercial_coverage,  # Add flag for commercial coverage
-            }
-            
-            # Add line of business name if available
-            if policy.line_of_business_rel:
-                policy_data['line_of_business'] = policy.line_of_business_rel.name
-            
-            # Add insurance company name if available
-            if policy.insurance_company_rel:
-                policy_data['insurance_company'] = policy.insurance_company_rel.name
-            
-            # Include events if requested or if policies are included
-            if include_events or include_policies:
-                events = (
-                    models.PolicyEvent.query
-                    .filter_by(policy_id=policy.id)
-                    .order_by(
-                        models.PolicyEvent.start_date.asc(),
-                        models.PolicyEvent.transaction_date.asc().nullslast(),
-                        models.PolicyEvent.id.asc()
-                    )
-                    .all()
-                )
-                
-                policy_data['events'] = [
-                    {
-                        'id': e.id,
-                        'policy_number': e.policy_number,
-                        'transaction_type': e.transaction_type,
-                        'start_date': e.start_date.isoformat() if e.start_date else None,
-                        'expiry_date': e.expiry_date.isoformat() if e.expiry_date else None,
-                        'transaction_date': e.transaction_date.isoformat() if e.transaction_date else None,
-                        'premium': float(e.premium or 0),
-                        'commission_rate': float(e.commission_rate or 0),
-                        'actual_commission': float(e.actual_commission or 0) if e.actual_commission else None,
-                        'statement_month': e.statement_month,
-                    }
-                    for e in events
-                ]
-            
-            # Accumulate totals (only for active policies)
-            if policy.is_active:
-                total_premium += float(policy.latest_premium or policy.premium or 0)
-                total_commission += float(policy.actual_commission or 0) if policy.actual_commission else 0
-            
-            data['policies'].append(policy_data)
-        
-        # Add aggregated totals
-        data['total_premium'] = round(total_premium, 2)
-        data['total_premium_formatted'] = _format_currency(total_premium)
-        data['total_commission'] = round(total_commission, 2)
-        data['total_commission_formatted'] = _format_currency(total_commission)
-    
-    # Include todos if requested
-    if include_todos:
-        todos = (
-            models.TodoItem.query
-            .filter_by(client_customer_code=client.customer_code)
-            .order_by(
-                models.TodoItem.follow_up_date.asc().nullslast(),
-                models.TodoItem.created_at.desc().nullslast()
-            )
-            .all()
-        )
-        
-        data['todos'] = [
-            {
-                'id': t.id,
-                'note': t.note,
-                'description': t.description,
-                'follow_up_date': t.follow_up_date.isoformat() if t.follow_up_date else None,
-                'completed': t.completed,
-                'completed_at': t.completed_at.isoformat() if t.completed_at else None,
-                'priority': t.priority,
-                'category': t.category,
-                'status': t.status,  # Uses computed property from model
-            }
-            for t in todos
-        ]
-    
-    return data
 
 
 @api_bp.route('/clients/<old_customer_code>/change-code', methods=['POST'])

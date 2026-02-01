@@ -41,6 +41,48 @@ class ClientSchema(ma.SQLAlchemySchema):
     active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+    
+    # Optional nested relationships - only included when explicitly requested via 'only' parameter
+    policies = fields.Nested('PolicySchema', many=True, dump_only=True)
+    todos = fields.Nested('TodoItemSchema', many=True, dump_only=True)
+    
+    # Calculated fields - only computed when requested
+    total_premium = fields.Method('calculate_total_premium', dump_only=True)
+    total_premium_formatted = fields.Method('format_total_premium', dump_only=True)
+    total_commission = fields.Method('calculate_total_commission', dump_only=True)
+    total_commission_formatted = fields.Method('format_total_commission', dump_only=True)
+    
+    def calculate_total_premium(self, obj):
+        """Calculate total premium from active policies"""
+        if not hasattr(obj, 'policies') or not obj.policies:
+            return 0.0
+        total = sum(
+            float(p.latest_premium or p.premium or 0)
+            for p in obj.policies
+            if p.is_active
+        )
+        return round(total, 2)
+    
+    def format_total_premium(self, obj):
+        """Format total premium as currency"""
+        total = self.calculate_total_premium(obj)
+        return f"${total:,.2f}"
+    
+    def calculate_total_commission(self, obj):
+        """Calculate total commission from active policies"""
+        if not hasattr(obj, 'policies') or not obj.policies:
+            return 0.0
+        total = sum(
+            float(p.actual_commission or 0)
+            for p in obj.policies
+            if p.is_active and p.actual_commission
+        )
+        return round(total, 2)
+    
+    def format_total_commission(self, obj):
+        """Format total commission as currency"""
+        total = self.calculate_total_commission(obj)
+        return f"${total:,.2f}"
 
 
 class PolicySchema(ma.SQLAlchemySchema):
@@ -69,6 +111,9 @@ class PolicySchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
+    # Optional nested events - only included when explicitly requested
+    events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
+    
     def get_line_of_business(self, obj):
         """Get line of business name from relationship"""
         if obj.line_of_business_rel:
@@ -94,6 +139,7 @@ class PolicyEventSchema(ma.SQLAlchemySchema):
     id = ma.auto_field(dump_only=True)
     policy_id = ma.auto_field(required=True)
     client_customer_code = ma.auto_field()
+    policy_number = ma.auto_field()
     transaction_type = ma.auto_field()
     start_date = ma.auto_field()
     expiry_date = ma.auto_field()
@@ -164,8 +210,13 @@ class TodoItemSchema(ma.SQLAlchemySchema):
     category = ma.auto_field()
     client_customer_code = ma.auto_field()
     completed_by = ma.auto_field()
+    status = fields.Method('get_status', dump_only=True)  # Computed property
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+    
+    def get_status(self, obj):
+        """Get computed status from model property"""
+        return obj.status
 
 
 class UserSchema(ma.SQLAlchemySchema):
