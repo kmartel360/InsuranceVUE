@@ -548,12 +548,14 @@ class TemplateService:
                 if activity_params:
                     status = activity_params.get('status', 'closed')
                     priority = activity_params.get('priority', 'low')
-                    description = activity_params.get('description', f'Generated from template: {template.name}')
+                    # Use provided description, or fallback to default if empty/None
+                    user_description = activity_params.get('description')
+                    description = user_description if user_description else template.name
                     follow_up_date = activity_params.get('follow_up_date')
                 else:
                     status = 'closed'
                     priority = 'low'
-                    description = f'Generated from template: {template.name}'
+                    description = template.name
                     follow_up_date = None
                 
                 activity = ClientActivity(

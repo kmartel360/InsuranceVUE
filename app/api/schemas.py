@@ -278,6 +278,7 @@ class ClientActivitySchema(ma.SQLAlchemySchema):
     client_name = fields.Method('get_client_name', dump_only=True)
     related_policy_number = fields.Method('get_policy_number', dump_only=True)
     related_document_name = fields.Method('get_document_name', dump_only=True)
+    related_document_category = fields.Method('get_document_category', dump_only=True)
     created_by_username = fields.Method('get_created_by_username', dump_only=True)
     closed_by_username = fields.Method('get_closed_by_username', dump_only=True)
     
@@ -299,6 +300,12 @@ class ClientActivitySchema(ma.SQLAlchemySchema):
             return obj.document.filename
         return None
     
+    def get_document_category(self, obj):
+        """Get related document category"""
+        if obj.document and obj.document.category:
+            return obj.document.category.name
+        return None
+
     def get_created_by_username(self, obj):
         """Get username of creator"""
         if obj.created_by:

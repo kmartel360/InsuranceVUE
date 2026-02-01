@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import ActivityFieldsSection from '@/components/ActivityFieldsSection.vue'
 
 const props = defineProps({
   modelValue: {
@@ -29,6 +30,13 @@ const uploading = ref(false)
 const uploadProgress = ref(0)
 const uploadTotal = ref(0)
 const error = ref('')
+
+const activityData = ref({
+  status: 'closed',
+  priority: 'low',
+  description: '',
+  follow_up_date: null,
+})
 
 // File validation
 const ALLOWED_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'odt', 'ods']
@@ -139,6 +147,16 @@ const handleUpload = async () => {
       }
       if (entry.notes) {
         formData.append('notes', entry.notes)
+      }
+
+      // Add activity fields
+      formData.append('activity_status', activityData.value.status)
+      formData.append('activity_priority', activityData.value.priority)
+      if (activityData.value.description) {
+        formData.append('activity_description', activityData.value.description)
+      }
+      if (activityData.value.follow_up_date) {
+        formData.append('activity_follow_up_date', activityData.value.follow_up_date)
       }
 
       await emit('upload', formData)
@@ -343,6 +361,11 @@ const allHaveCategories = computed(() => {
             </VAlert>
           </VCol>
         </VRow>
+
+        <!-- Activity Fields -->
+        <div class="mt-4">
+          <ActivityFieldsSection v-model="activityData" />
+        </div>
       </VCardText>
 
       <VCardActions>

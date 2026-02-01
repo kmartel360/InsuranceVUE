@@ -458,13 +458,33 @@ def upload_client_document(customer_code):
         except:
             pass
         
+        # Get activity params
+        activity_status = request.form.get('activity_status', 'closed')
+        activity_priority = request.form.get('activity_priority', 'low')
+        activity_description = request.form.get('activity_description', '')
+        activity_follow_up_date = request.form.get('activity_follow_up_date')
+        
+        # Construct description - use provided description or default
+        description = activity_description if activity_description else 'Document Uploaded'
+
+        # Parse follow_up_date if present
+        from datetime import datetime
+        follow_up_date = None
+        if activity_follow_up_date:
+            try:
+                # Handle YYYY-MM-DD format
+                follow_up_date = datetime.strptime(activity_follow_up_date, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+
         activity = ClientActivity(
             activity_type='document_uploaded',
             source='system',
             title=f'Document Uploaded: {document.filename}',
-            description=f'File: {document.filename}, Category: {category.name if category else "Uncategorized"}',
-            status='closed',
-            priority='low',
+            description=description,
+            status=activity_status,
+            priority=activity_priority,
+            follow_up_date=follow_up_date,
             client_customer_code=customer_code,
             related_policy_id=policy_id,
             related_document_id=document.id,

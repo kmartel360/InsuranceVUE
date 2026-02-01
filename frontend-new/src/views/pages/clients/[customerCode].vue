@@ -1876,8 +1876,8 @@ onMounted(() => {
                   </template>
 
                   <template #item.activity_type="{ item }">
-                    <VChip size="small" variant="tonal">
-                      {{ activityTypeDisplay(item.activity_type) }}
+                    <VChip size="small" variant="tonal" :color="item.related_document_category ? 'primary' : 'default'">
+                      {{ item.related_document_category || activityTypeDisplay(item.activity_type) }}
                     </VChip>
                   </template>
 
