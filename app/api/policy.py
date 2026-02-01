@@ -17,6 +17,7 @@ policies_schema = PolicySchema(many=True)
 
 
 @api_bp.route('/policies', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_policies():
     """
     Get all policies with optional pagination, filtering, sorting, and includes.
@@ -261,21 +262,22 @@ def perform_policy_action(id):
             elif not commission_rate:
                 commission_rate = policy.commission_rate or 0
             
-            # Create new policy for the new term
-            new_policy = models.Policy(
-                client_customer_code=policy.client_customer_code,
-                policy_number=policy.policy_number,
-                line_of_business_id=policy.line_of_business_id,
-                insurance_company_id=policy.insurance_company_id,
-                start_date=start_date_obj,
-                expiry_date=expiry_date_obj,
-                premium=Decimal(str(data.get('premium'))),
-                latest_premium=Decimal(str(data.get('premium'))),
-                commission_rate=Decimal(str(commission_rate)),
-                is_renewal=True,
-                is_active=True,
-                statement_month=statement_month_date
-            )
+            # Create new policy for the new term using schema
+            new_policy_data = {
+                'client_customer_code': policy.client_customer_code,
+                'policy_number': policy.policy_number,
+                'line_of_business_id': policy.line_of_business_id,
+                'insurance_company_id': policy.insurance_company_id,
+                'start_date': start_date_obj,
+                'expiry_date': expiry_date_obj,
+                'premium': data.get('premium'),
+                'latest_premium': data.get('premium'),
+                'commission_rate': commission_rate,
+                'is_renewal': True,
+                'is_active': True,
+                'statement_month': statement_month_date
+            }
+            new_policy = policy_schema.load(new_policy_data, session=db.session)
             db.session.add(new_policy)
             db.session.flush()  # Get new_policy.id
             
@@ -296,27 +298,15 @@ def perform_policy_action(id):
             event = handler.create_event(new_policy, rwl_event_data)
             db.session.commit()
             
-            # Return the new policy data
-            policy_data = {
-                'id': new_policy.id,
-                'policy_number': new_policy.policy_number,
-                'client_customer_code': new_policy.client_customer_code,
-                'start_date': new_policy.start_date.isoformat(),
-                'expiry_date': new_policy.expiry_date.isoformat(),
-                'premium': float(new_policy.premium),
-                'latest_premium': float(new_policy.latest_premium),
-                'is_active': new_policy.is_active,
-                'is_renewal': new_policy.is_renewal,
-                'actual_commission': float(new_policy.actual_commission) if new_policy.actual_commission else None,
-                'line_of_business': new_policy.line_of_business_rel.name if new_policy.line_of_business_rel else None,
-                'insurance_company': new_policy.insurance_company_rel.name if new_policy.insurance_company_rel else None,
-                'created_event': {
-                    'id': event.id,
-                    'transaction_type': event.transaction_type,
-                    'start_date': event.start_date.isoformat() if event.start_date else None,
-                    'premium': float(event.premium) if event.premium else None,
-                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
-                }
+            # Return the new policy data using schema
+            policy_data = policy_schema.dump(new_policy)
+            # Add created event details
+            policy_data['created_event'] = {
+                'id': event.id,
+                'transaction_type': event.transaction_type,
+                'start_date': event.start_date.isoformat() if event.start_date else None,
+                'premium': float(event.premium) if event.premium else None,
+                'actual_commission': float(event.actual_commission) if event.actual_commission else None
             }
             
         # NON-RENEWAL ACTIONS: Update existing policy with event
@@ -324,26 +314,15 @@ def perform_policy_action(id):
             event = handler.create_event(policy, event_data)
             db.session.commit()
             
-            # Return updated policy with events
-            policy_data = {
-                'id': policy.id,
-                'policy_number': policy.policy_number,
-                'client_customer_code': policy.client_customer_code,
-                'start_date': policy.start_date.isoformat() if policy.start_date else None,
-                'expiry_date': policy.expiry_date.isoformat() if policy.expiry_date else None,
-                'premium': float(policy.premium) if policy.premium else None,
-                'latest_premium': float(policy.latest_premium) if policy.latest_premium else None,
-                'is_active': policy.is_active,
-                'actual_commission': float(policy.actual_commission) if policy.actual_commission else None,
-                'line_of_business': policy.line_of_business_rel.name if policy.line_of_business_rel else None,
-                'insurance_company': policy.insurance_company_rel.name if policy.insurance_company_rel else None,
-                'created_event': {
-                    'id': event.id,
-                    'transaction_type': event.transaction_type,
-                    'start_date': event.start_date.isoformat() if event.start_date else None,
-                    'premium': float(event.premium) if event.premium else None,
-                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
-                }
+            # Return updated policy with events using schema
+            policy_data = policy_schema.dump(policy)
+            # Add created event details
+            policy_data['created_event'] = {
+                'id': event.id,
+                'transaction_type': event.transaction_type,
+                'start_date': event.start_date.isoformat() if event.start_date else None,
+                'premium': float(event.premium) if event.premium else None,
+                'actual_commission': float(event.actual_commission) if event.actual_commission else None
             }
         
         return jsonify(policy_data), 200

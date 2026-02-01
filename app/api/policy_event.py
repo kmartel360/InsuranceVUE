@@ -2,7 +2,7 @@ from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
-from .schemas import PolicyEventSchema
+from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
 from decimal import Decimal
 from datetime import date
@@ -10,10 +10,12 @@ import models
 
 policy_event_schema = PolicyEventSchema()
 policy_events_schema = PolicyEventSchema(many=True)
+policy_schema = PolicySchema()
 
 
 @api_bp.route('/policy-events', methods=['GET'])
 @response(policy_events_schema)
+@other_responses({500: 'Internal server error'})
 def get_policy_events():
     """Get all policy events"""
     events = models.PolicyEvent.query.all()
@@ -151,20 +153,21 @@ def create_policy_event():
             else:
                 commission_rate = float(commission_rate)
             
-            # Create the policy
-            policy = models.Policy(
-                policy_number=data['policy_number'],
-                client_customer_code=data['client_customer_code'],
-                insurance_company_id=insurance_company_id,
-                line_of_business_id=data['line_of_business_id'],
-                start_date=start_date,
-                expiry_date=expiry_date,
-                premium=float(data['premium']),
-                latest_premium=float(data['premium']),
-                commission_rate=commission_rate,
-                is_active=True,
-                is_renewal=is_renewal
-            )
+            # Create the policy using schema
+            policy_data = {
+                'policy_number': data['policy_number'],
+                'client_customer_code': data['client_customer_code'],
+                'insurance_company_id': insurance_company_id,
+                'line_of_business_id': data['line_of_business_id'],
+                'start_date': start_date,
+                'expiry_date': expiry_date,
+                'premium': data['premium'],
+                'latest_premium': data['premium'],
+                'commission_rate': commission_rate,
+                'is_active': True,
+                'is_renewal': is_renewal
+            }
+            policy = policy_schema.load(policy_data, session=db.session)
             
             db.session.add(policy)
             db.session.flush()  # Get policy ID
@@ -190,31 +193,11 @@ def create_policy_event():
             
             db.session.commit()
             
-            # Return created policy with event
+            # Return created policy with event using schemas
             return jsonify({
                 'message': f'Policy and {transaction_type} event created successfully',
-                'policy': {
-                    'id': policy.id,
-                    'policy_number': policy.policy_number,
-                    'client_customer_code': policy.client_customer_code,
-                    'insurance_company_id': policy.insurance_company_id,
-                    'line_of_business_id': policy.line_of_business_id,
-                    'start_date': policy.start_date.isoformat(),
-                    'expiry_date': policy.expiry_date.isoformat(),
-                    'premium': float(policy.premium),
-                    'latest_premium': float(policy.latest_premium),
-                    'actual_commission': float(policy.actual_commission) if policy.actual_commission else None,
-                    'is_active': policy.is_active
-                },
-                'event': {
-                    'id': event.id,
-                    'transaction_type': event.transaction_type,
-                    'start_date': event.start_date.isoformat(),
-                    'expiry_date': event.expiry_date.isoformat(),
-                    'premium': float(event.premium),
-                    'commission_rate': float(event.commission_rate),
-                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
-                }
+                'policy': policy_schema.dump(policy),
+                'event': policy_event_schema.dump(event)
             }), 201
         
         else:
@@ -242,25 +225,11 @@ def create_policy_event():
             
             db.session.commit()
             
-            # Return created event with updated policy state
+            # Return created event with updated policy state using schemas
             return jsonify({
                 'message': f'{transaction_type} event created successfully',
-                'event': {
-                    'id': event.id,
-                    'transaction_type': event.transaction_type,
-                    'start_date': event.start_date.isoformat(),
-                    'expiry_date': event.expiry_date.isoformat(),
-                    'premium': float(event.premium),
-                    'commission_rate': float(event.commission_rate),
-                    'actual_commission': float(event.actual_commission) if event.actual_commission else None
-                },
-                'policy': {
-                    'id': policy.id,
-                    'is_active': policy.is_active,
-                    'premium': float(policy.premium) if policy.premium else None,
-                    'latest_premium': float(policy.latest_premium) if policy.latest_premium else None,
-                    'actual_commission': float(policy.actual_commission) if policy.actual_commission else None
-                }
+                'event': policy_event_schema.dump(event),
+                'policy': policy_schema.dump(policy)
             }), 201
             
     except ValueError as e:
@@ -272,7 +241,7 @@ def create_policy_event():
 
 
 @api_bp.route('/policy-events/<int:id>', methods=['PUT'])
-@other_responses({404: 'Policy event not found', 400: 'Invalid event data'})
+@other_responses({404: 'Policy event not found', 400: 'Invalid event data', 500: 'Internal server error'})
 def update_policy_event(id):
     """Update a policy event using PolicyEventHandler to rebuild policy state"""
     event = models.PolicyEvent.query.get_or_404(id)
@@ -282,50 +251,23 @@ def update_policy_event(id):
         return jsonify({'error': 'No data provided'}), 400
     
     try:
-        # Update event fields (exclude transaction_type for safety)
-        updateable_fields = ['start_date', 'expiry_date', 'transaction_date', 
-                           'premium', 'commission_rate', 'statement_month', 'policy_number']
+        # Validate with schema (partial=True for updates)
+        errors = policy_event_schema.validate(data, partial=True)
+        if errors:
+            return jsonify({'error': 'Validation failed', 'details': errors}), 400
         
-        for field in updateable_fields:
-            if field in data:
-                value = data[field]
-                
-                # Convert date strings to date objects
-                if field in ['start_date', 'expiry_date', 'transaction_date'] and value:
-                    if isinstance(value, str):
-                        value = date.fromisoformat(value)
-                
-                # Convert commission_rate to decimal
-                if field == 'commission_rate' and value is not None:
-                    value = Decimal(str(value))
-
-                # Convert premium to Decimal for consistent downstream math
-                if field == 'premium' and value is not None:
-                    value = Decimal(str(value))
-                
-                # Handle statement_month conversion
-                if field == 'statement_month' and value:
-                    if isinstance(value, str):
-                        if len(value) == 7:  # YYYY-MM
-                            value = value
-                        elif len(value) == 10:  # YYYY-MM-DD
-                            value = date.fromisoformat(value).strftime('%Y-%m')
-                
-                setattr(event, field, value)
+        # Track if policy_number changed
+        policy_number_changed = 'policy_number' in data
+        old_policy_number = event.policy_number
         
-        # Recalculate commission if premium or commission_rate changed
-        if 'premium' in data or 'commission_rate' in data:
-            if event.premium and event.commission_rate:
-                from app.utils.business.event_handler import PolicyEventHandler
-                handler = PolicyEventHandler()
-                # Recalculate actual_commission: premium × rate × agent_share (65%)
-                event.actual_commission = Decimal(str(event.premium)) * Decimal(str(event.commission_rate)) * handler.AGENT_SHARE
+        # Use Marshmallow to update the event instance
+        policy_event_schema.load(data, instance=event, partial=True, session=db.session)
         
         # If policy_number was updated, also update it on the parent Policy record
-        if 'policy_number' in data:
+        if policy_number_changed:
             policy = models.Policy.query.get(event.policy_id)
             if policy:
-                policy.policy_number = data['policy_number']
+                policy.policy_number = event.policy_number
         
         db.session.flush()
         
@@ -337,21 +279,10 @@ def update_policy_event(id):
         
         db.session.commit()
         
-        # Return updated event
+        # Return updated event using schema
         return jsonify({
             'message': 'Event updated successfully',
-            'event': {
-                'id': event.id,
-                'policy_number': event.policy_number,
-                'transaction_type': event.transaction_type,
-                'start_date': event.start_date.isoformat() if event.start_date else None,
-                'expiry_date': event.expiry_date.isoformat() if event.expiry_date else None,
-                'transaction_date': event.transaction_date.isoformat() if event.transaction_date else None,
-                'premium': float(event.premium) if event.premium else None,
-                'commission_rate': float(event.commission_rate) if event.commission_rate else None,
-                'actual_commission': float(event.actual_commission) if event.actual_commission else None,
-                'statement_month': event.statement_month if event.statement_month else None
-            }
+            'event': policy_event_schema.dump(event)
         }), 200
         
     except ValueError as e:
@@ -398,18 +329,11 @@ def delete_policy_event(id):
     policy_after = models.Policy.query.get(policy_id)
     
     if policy_after:
-        # Policy still exists - return updated policy data
+        # Policy still exists - return updated policy data using schema
         return jsonify({
             'message': 'Event deleted successfully',
             'policy_deleted': False,
-            'policy': {
-                'id': policy_after.id,
-                'policy_number': policy_after.policy_number,
-                'is_active': policy_after.is_active,
-                'premium': float(policy_after.premium) if policy_after.premium else None,
-                'latest_premium': float(policy_after.latest_premium) if policy_after.latest_premium else None,
-                'actual_commission': float(policy_after.actual_commission) if policy_after.actual_commission else None
-            }
+            'policy': policy_schema.dump(policy_after)
         }), 200
     else:
         # Policy was deleted (NBS event removed)
