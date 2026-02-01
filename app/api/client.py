@@ -415,10 +415,8 @@ def update_client(customer_code):
                 'provided_version': e.provided_version,
             }, 409
     
-    # Track changes for audit
+    # Track changes for audit (capture old values before update)
     changes = {}
-    
-    # Update fields
     for field in ['customer_type', 'name', 'first_name', 'last_name', 'first_name_2', 
                   'last_name_2', 'company_name', 'contact', 'phone', 'email', 
                   'phones', 'emails',
@@ -428,13 +426,12 @@ def update_client(customer_code):
             old_value = getattr(existing_client, field)
             new_value = request_data[field]
             
-            # Special handling for JSON fields - always update them
-            if field in ['phones', 'emails']:
+            # Track changes (special handling for JSON fields)
+            if field in ['phones', 'emails'] or old_value != new_value:
                 changes[field] = {'old': old_value, 'new': new_value}
-                setattr(existing_client, field, new_value)
-            elif old_value != new_value:
-                changes[field] = {'old': old_value, 'new': new_value}
-                setattr(existing_client, field, new_value)
+    
+    # Use Marshmallow to update the client instance
+    client_schema.load(request_data, instance=existing_client, partial=True, session=db.session)
     
     # Increment version
     increment_version(existing_client)
@@ -458,7 +455,6 @@ def update_client(customer_code):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['DELETE'])
-@response(None, 204)
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def delete_client(customer_code):
     """Delete a client"""
@@ -473,8 +469,13 @@ def delete_client(customer_code):
         note=f"Deleted client: {client.name}"
     )
     
-    db.session.delete(client)
-    db.session.commit()
+    try:
+        db.session.delete(client)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+    
     return '', 204
 
 
@@ -734,33 +735,18 @@ def change_customer_code(old_customer_code):
         
         # Step 1: Create a new client with the new customer code FIRST
         # This must happen before we can update foreign keys
-        # Step 1: Create a new client with the new customer code FIRST
-        # This must happen before we can update foreign keys
-        new_client = models.Client(
-            customer_code=new_customer_code,
-            customer_type=client.customer_type,
-            name=client.name,
-            first_name=client.first_name,
-            last_name=client.last_name,
-            first_name_2=client.first_name_2,
-            last_name_2=client.last_name_2,
-            company_name=client.company_name,
-            contact=client.contact,
-            phone=client.phone,
-            email=client.email,
-            phones=client.phones,
-            emails=client.emails,
-            address=client.address,
-            address1=client.address1,
-            address2=client.address2,
-            city=client.city,
-            province=client.province,
-            postal_code=client.postal_code,
-            active=client.active,
-            created_at=client.created_at,
-            updated_at=date.today(),
-            _version=client._version + 1
-        )
+        # Use schema to serialize existing client data
+        client_data = client_schema.dump(client)
+        
+        # Update the customer code and metadata
+        client_data['customer_code'] = new_customer_code
+        client_data['updated_at'] = date.today()
+        client_data.pop('version', None)  # Remove version from dump output
+        
+        # Create new client using schema
+        new_client = client_schema.load(client_data, session=db.session)
+        new_client.created_at = client.created_at  # Preserve original creation date
+        new_client._version = client._version + 1  # Increment version
         
         # Add and flush the new client to database (but don't commit yet)
         db.session.add(new_client)

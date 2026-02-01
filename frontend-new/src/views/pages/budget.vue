@@ -126,8 +126,12 @@ const loadBudgets = async () => {
   loading.value = true
   try {
     const response = await budgetApi.getAll({ include_monthly: true })
-    budgets.value = response.data
-    totalItems.value = response.data.length
+    // Map monthly_amounts to monthly for backward compatibility
+    budgets.value = response.data.map(budget => ({
+      ...budget,
+      monthly: budget.monthly_amounts || budget.monthly || []
+    }))
+    totalItems.value = budgets.value.length
   } catch (error) {
     console.error('Error loading budgets:', error)
     if (error.response?.status === 401) {
@@ -163,7 +167,7 @@ const editMonth = (budget, monthNum) => {
     budget_id: budget.id,
     budget_category: budget.category,
     month: monthNum,
-    amount: monthData?.amount || 0,
+    amount: parseFloat(monthData?.amount) || 0,
     notes: monthData?.notes || '',
     rollover: false,
   }
@@ -196,18 +200,18 @@ const deleteBudget = (budget) => {
 
 const saveBudget = async () => {
   try {
+    // Remove dump_only fields and computed fields that shouldn't be sent
+    const { id, user_id, created_at, updated_at, monthly, monthly_amounts, tax_category_value, tax_category_label, initial_amount, ...budgetData } = editedBudget.value
     
-    // Prepare data with correct field names
-    const budgetData = {
-      category: editedBudget.value.category,
-      description: editedBudget.value.description,
-      year: editedBudget.value.year,
-      is_deductible: editedBudget.value.is_deductible,
-      tax_category_id: editedBudget.value.tax_category_id || null,
-    }
+    // Ensure required fields
+    budgetData.category = editedBudget.value.category
+    budgetData.year = editedBudget.value.year
+    budgetData.is_deductible = editedBudget.value.is_deductible || false
+    budgetData.description = editedBudget.value.description || ''
+    budgetData.tax_category_id = editedBudget.value.tax_category_id || null
     
     if (editedBudget.value.id) {
-      // Update existing
+      // Update existing - don't include initial_amount
       await axios.put(`/api/budgets/${editedBudget.value.id}`, budgetData)
     } else {
       // Create new with initial_amount
@@ -219,11 +223,22 @@ const saveBudget = async () => {
   } catch (error) {
     console.error('Error saving budget:', error)
     console.error('Error response:', error.response?.data)
-    console.error('Error status:', error.response?.status)
+    
     if (error.response?.status === 401) {
       alert('Authentication required. Please log in.')
+    } else if (error.response?.data) {
+      // Handle validation errors from Marshmallow
+      const errors = error.response.data
+      if (typeof errors === 'object') {
+        const errorMessages = Object.entries(errors)
+          .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+          .join('\n')
+        alert(`Validation errors:\n${errorMessages}`)
+      } else {
+        alert(`Error: ${error.response?.data?.error || 'Failed to save budget'}`)
+      }
     } else {
-      alert(`Error: ${error.response?.data?.message || 'Failed to save budget'}`)
+      alert('Failed to save budget')
     }
   }
 }

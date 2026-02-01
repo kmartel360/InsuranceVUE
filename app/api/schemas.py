@@ -10,10 +10,10 @@ class ClientSchema(ma.SQLAlchemySchema):
 
     version = fields.Integer(dump_only=True, attribute='_version')
 
-    customer_code = ma.auto_field(required=True)
-    customer_type = ma.auto_field()
-    name = ma.auto_field(required=True)
-    first_name = ma.auto_field()
+    customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
+    customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial', 'farm']))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    first_name = ma.auto_field(validate=validate.Length(max=100))
     last_name = ma.auto_field()
     first_name_2 = ma.auto_field()
     last_name_2 = ma.auto_field()
@@ -92,8 +92,8 @@ class PolicySchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     version = fields.Integer(dump_only=True, attribute='_version')
-    client_customer_code = ma.auto_field(required=True)
-    policy_number = ma.auto_field(required=True)
+    client_customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
+    policy_number = ma.auto_field(required=True, validate=validate.Length(min=1, max=50))
     line_of_business_id = ma.auto_field()
     line_of_business = fields.Method('get_line_of_business', dump_only=True)
     start_date = ma.auto_field(required=True)
@@ -140,7 +140,7 @@ class PolicyEventSchema(ma.SQLAlchemySchema):
     policy_id = ma.auto_field(required=True)
     client_customer_code = ma.auto_field()
     policy_number = ma.auto_field()
-    transaction_type = ma.auto_field()
+    transaction_type = ma.auto_field(validate=validate.OneOf(['NBS', 'REN', 'CAN', 'REW', 'END', 'CHG']))
     start_date = ma.auto_field()
     expiry_date = ma.auto_field()
     transaction_date = ma.auto_field()
@@ -158,14 +158,15 @@ class InsuranceCompanySchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    name = ma.auto_field(required=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     address1 = ma.auto_field()
     address2 = ma.auto_field()
     city = ma.auto_field()
-    province = ma.auto_field()
+    province = ma.auto_field(validate=validate.Length(max=2))
     postal_code = ma.auto_field()
-    phone = ma.auto_field()
-    emails = ma.auto_field()
+    phone = ma.auto_field()  # Legacy field
+    phones = fields.Raw()  # JSON array: [{"type":"office","number":"555-1234"}]
+    emails = fields.Raw()  # JSON array: [{"type":"general","email":"info@company.com"}]
     created_at = ma.auto_field(dump_only=True)
 
 
@@ -186,12 +187,12 @@ class ContactSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    name = ma.auto_field(required=True)
-    address1 = ma.auto_field()
-    address2 = ma.auto_field()
-    city = ma.auto_field()
-    province = ma.auto_field()
-    postal_code = ma.auto_field()
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=256))
+    address1 = ma.auto_field(validate=validate.Length(max=512))
+    address2 = ma.auto_field(validate=validate.Length(max=512))
+    city = ma.auto_field(validate=validate.Length(max=128))
+    province = ma.auto_field(validate=validate.Length(max=2))
+    postal_code = ma.auto_field(validate=validate.Length(max=32))
     created_at = ma.auto_field(dump_only=True)
 
 
@@ -201,13 +202,13 @@ class TodoItemSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    note = ma.auto_field(required=True)
-    description = ma.auto_field()
+    note = ma.auto_field(required=True, validate=validate.Length(min=1, max=500))
+    description = ma.auto_field(validate=validate.Length(max=2000))
     follow_up_date = ma.auto_field()
     completed = ma.auto_field()
     completed_at = ma.auto_field()
-    priority = ma.auto_field()
-    category = ma.auto_field()
+    priority = ma.auto_field(validate=validate.OneOf(['low', 'medium', 'high']))
+    category = ma.auto_field(validate=validate.Length(max=50))
     client_customer_code = ma.auto_field()
     completed_by = ma.auto_field()
     status = fields.Method('get_status', dump_only=True)  # Computed property
@@ -233,22 +234,6 @@ class UserSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
 
 
-class BudgetSchema(ma.SQLAlchemySchema):
-    class Meta:
-        model = models.Budget
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    user_id = ma.auto_field(dump_only=True)
-    category = ma.auto_field(required=True)
-    tax_category_id = ma.auto_field()
-    year = ma.auto_field(required=True)
-    is_deductible = ma.auto_field()
-    description = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-
-
 class BudgetMonthSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.BudgetMonth
@@ -256,11 +241,40 @@ class BudgetMonthSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     budget_id = ma.auto_field(dump_only=True)
-    month = ma.auto_field(required=True)
+    month = ma.auto_field(required=True, validate=validate.Range(min=1, max=12))
     amount = ma.auto_field(required=True)
     notes = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+
+
+class BudgetSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.Budget
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    user_id = ma.auto_field(dump_only=True)
+    category = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
+    tax_category_id = ma.auto_field()
+    year = ma.auto_field(required=True, validate=validate.Range(min=2000, max=2100))
+    is_deductible = ma.auto_field()
+    description = ma.auto_field(validate=validate.Length(max=256))
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Nested relationship for monthly breakdown
+    monthly_amounts = fields.Nested(BudgetMonthSchema, many=True, dump_only=True)
+    
+    # Computed fields from tax_category relationship
+    tax_category_value = fields.Method('get_tax_category_value', dump_only=True)
+    tax_category_label = fields.Method('get_tax_category_label', dump_only=True)
+    
+    def get_tax_category_value(self, obj):
+        return obj.tax_category.value if obj.tax_category else None
+    
+    def get_tax_category_label(self, obj):
+        return obj.tax_category.label if obj.tax_category else None
 
 
 class VehicleExpenseSchema(ma.SQLAlchemySchema):
@@ -392,10 +406,10 @@ class EmailTemplateSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    key = ma.auto_field(required=True)
-    name = ma.auto_field(required=True)
-    subject = ma.auto_field(required=True)
-    body = ma.auto_field(required=True)
+    key = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    subject = ma.auto_field(required=True, validate=validate.Length(min=1))
+    body = ma.auto_field(required=True, validate=validate.Length(min=1))
     is_system = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
@@ -425,7 +439,7 @@ class TaxProfileSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     user_id = ma.auto_field(required=True)
-    year = ma.auto_field(required=True)
+    year = ma.auto_field(required=True, validate=validate.Range(min=2000, max=2100))
     marital_status = ma.auto_field()
     spouse_income = ma.auto_field()
     number_of_children = ma.auto_field()
@@ -466,10 +480,10 @@ class SystemSettingsSchema(ma.SQLAlchemySchema):
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    key = ma.auto_field(required=True)
+    key = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     value = ma.auto_field()
-    value_type = ma.auto_field(required=True)  # string, int, float, bool, json
-    category = ma.auto_field(required=True)  # documents, certificates, system, etc.
+    value_type = ma.auto_field(required=True, validate=validate.OneOf(['string', 'int', 'float', 'bool', 'json']))
+    category = ma.auto_field(required=True, validate=validate.Length(min=1, max=50))
     description = ma.auto_field()
     is_editable = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
@@ -484,8 +498,8 @@ class CommercialApplicationSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     client_customer_code = ma.auto_field(required=True)
-    application_type = ma.auto_field(required=True)  # contractor_no_location, contractor_with_location, business_services
-    status = ma.auto_field()  # draft, completed, submitted, bound
+    application_type = ma.auto_field(required=True, validate=validate.OneOf(['contractor_no_location', 'contractor_with_location', 'business_services']))
+    status = ma.auto_field(validate=validate.OneOf(['draft', 'completed', 'submitted', 'bound']))
     form_data = fields.Raw(required=True)  # JSON field with 150-200 fields
     generated_document_id = ma.auto_field()
     created_by = ma.auto_field()

@@ -80,6 +80,8 @@
               placeholder="name@example.com"
               type="email"
               density="compact"
+              :error-messages="getEmailError(email.email)"
+              :rules="[emailRule]"
             />
           </VCol>
           <VCol cols="12" md="2" class="d-flex align-center">
@@ -175,5 +177,18 @@ const addEmail = () => {
 
 const removeEmail = (index) => {
   localEmails.value.splice(index, 1)
+}
+
+// Email validation
+const emailRule = (value) => {
+  if (!value) return true // Empty is allowed (will be handled by required validation if needed)
+  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return pattern.test(value) || 'Invalid email address'
+}
+
+const getEmailError = (email) => {
+  if (!email || email.trim() === '') return []
+  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return pattern.test(email) ? [] : ['Invalid email address']
 }
 </script>

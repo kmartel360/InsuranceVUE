@@ -97,56 +97,30 @@ def create_todo(todo):
 
 
 @api_bp.route('/todos/<int:id>', methods=['PUT'])
-@response(todo_schema)
-@other_responses({404: 'Todo item not found'})
+@other_responses({404: 'Todo item not found', 400: 'Invalid data', 500: 'Internal server error'})
 def update_todo(id):
     """Update a todo item"""
-    import logging
-    from flask import request
-    from datetime import datetime, date
-    logger = logging.getLogger(__name__)
+    existing = models.TodoItem.query.get_or_404(id)
+    
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Validate with schema (partial=True allows updating only some fields)
+    errors = todo_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
+    
+    # Load validated data into the existing instance using Marshmallow
+    todo_schema.load(data, instance=existing, partial=True)
     
     try:
-        data = request.get_json()
-        logger.info(f"Updating todo {id} with data: {data}")
-        
-        existing = models.TodoItem.query.get_or_404(id)
-        
-        # Update only the fields that are provided
-        updatable_fields = ['note', 'description', 'follow_up_date', 'completed', 
-                           'completed_at', 'priority', 'category', 'client_customer_code',
-                           'completed_by']
-        
-        for field in updatable_fields:
-            if field in data:
-                value = data[field]
-                
-                # Convert ISO date strings to Python date objects for date fields
-                if field in ['follow_up_date', 'completed_at'] and value:
-                    if isinstance(value, str):
-                        # Parse ISO format date strings (YYYY-MM-DD or ISO 8601 with time)
-                        try:
-                            if 'T' in value:
-                                # ISO 8601 format with time (e.g., '2026-01-16T10:38:56.234Z')
-                                parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-                                value = parsed.date()
-                            else:
-                                # Simple date format (e.g., '2026-01-23')
-                                value = datetime.strptime(value, '%Y-%m-%d').date()
-                        except ValueError as ve:
-                            logger.warning(f"Could not parse date {value} for field {field}: {ve}")
-                            value = None
-                
-                logger.debug(f"Setting {field} = {value}")
-                setattr(existing, field, value)
-        
         db.session.commit()
-        logger.info(f"Successfully updated todo {id}")
-        return existing
     except Exception as e:
-        logger.error(f"Error updating todo {id}: {str(e)}", exc_info=True)
         db.session.rollback()
-        raise
+        return jsonify({'error': str(e)}), 500
+    
+    return jsonify(todo_schema.dump(existing))
 
 
 @api_bp.route('/todos/<int:id>', methods=['DELETE'])

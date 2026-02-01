@@ -1,4 +1,5 @@
 from flask import jsonify, request
+from apifairy import body, response, other_responses
 from app.extensions import db
 from . import api_bp
 from .schemas import InsuranceCompanySchema
@@ -9,121 +10,92 @@ companies_schema = InsuranceCompanySchema(many=True)
 
 
 @api_bp.route('/insurance-companies', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_insurance_companies():
     """Get all insurance companies with pagination"""
-    try:
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 25, type=int)
-        
-        query = models.InsuranceCompany.query.order_by(models.InsuranceCompany.name)
-        
-        total = query.count()
-        companies = query.limit(per_page).offset((page - 1) * per_page).all()
-        
-        return jsonify({
-            'data': companies_schema.dump(companies),
-            'total': total,
-            'page': page,
-            'per_page': per_page
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 25, type=int)
+    
+    query = models.InsuranceCompany.query.order_by(models.InsuranceCompany.name)
+    
+    total = query.count()
+    companies = query.limit(per_page).offset((page - 1) * per_page).all()
+    
+    return jsonify({
+        'data': companies_schema.dump(companies),
+        'total': total,
+        'page': page,
+        'per_page': per_page
+    })
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['GET'])
+@response(company_schema)
+@other_responses({404: 'Insurance company not found', 500: 'Internal server error'})
 def get_insurance_company(id):
     """Get an insurance company by ID"""
-    try:
-        company = models.InsuranceCompany.query.get(id)
-        if not company:
-            return jsonify({'error': 'Insurance company not found'}), 404
-        return jsonify(company_schema.dump(company)), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    company = models.InsuranceCompany.query.get_or_404(id)
+    return company
 
 
 @api_bp.route('/insurance-companies', methods=['POST'])
-def create_insurance_company():
+@body(company_schema)
+@response(company_schema, 201)
+@other_responses({400: 'Invalid request data', 500: 'Internal server error'})
+def create_insurance_company(company):
     """Create a new insurance company"""
-    try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'error': 'No data provided'}), 400
-        
-        # Validate required fields
-        if not data.get('name'):
-            return jsonify({'error': 'Name is required'}), 400
-        
-        company = models.InsuranceCompany(
-            name=data.get('name'),
-            address1=data.get('address1'),
-            address2=data.get('address2'),
-            city=data.get('city'),
-            province=data.get('province'),
-            postal_code=data.get('postal_code'),
-            phone=data.get('phone'),
-            emails=data.get('emails', [])
-        )
-        
-        db.session.add(company)
-        db.session.commit()
-        
-        return jsonify(company_schema.dump(company)), 201
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    db.session.add(company)
+    db.session.commit()
+    return company
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['PUT'])
+@other_responses({400: 'Invalid request data', 404: 'Insurance company not found', 409: 'Company name already exists', 500: 'Internal server error'})
 def update_insurance_company(id):
     """Update an insurance company"""
+    company = models.InsuranceCompany.query.get_or_404(id)
+    
+    data = request.get_json()
+    if not data:
+        return jsonify({'error': 'No data provided'}), 400
+    
+    # Validate and load data with Marshmallow (partial=True allows updating only some fields)
+    errors = company_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
+    
+    # Load validated data into the existing instance using Marshmallow
+    # This properly handles all field types including JSON fields
+    company_schema.load(data, instance=company, partial=True)
+    
     try:
-        company = models.InsuranceCompany.query.get(id)
-        if not company:
-            return jsonify({'error': 'Insurance company not found'}), 404
-        
-        data = request.get_json()
-        if not data:
-            return jsonify({'error': 'No data provided'}), 400
-        
-        # Update fields
-        if 'name' in data:
-            company.name = data['name']
-        if 'address1' in data:
-            company.address1 = data['address1']
-        if 'address2' in data:
-            company.address2 = data['address2']
-        if 'city' in data:
-            company.city = data['city']
-        if 'province' in data:
-            company.province = data['province']
-        if 'postal_code' in data:
-            company.postal_code = data['postal_code']
-        if 'phone' in data:
-            company.phone = data['phone']
-        if 'emails' in data:
-            company.emails = data['emails']
-        
         db.session.commit()
-        
-        return jsonify(company_schema.dump(company)), 200
     except Exception as e:
         db.session.rollback()
+        # Check if it's a unique constraint violation (duplicate name)
+        if 'unique' in str(e).lower() or 'duplicate' in str(e).lower():
+            return jsonify({'error': 'A company with this name already exists'}), 409
         return jsonify({'error': str(e)}), 500
+    
+    return jsonify(company_schema.dump(company))
 
 
 @api_bp.route('/insurance-companies/<int:id>', methods=['DELETE'])
+@other_responses({404: 'Insurance company not found', 409: 'Cannot delete: company has related records', 500: 'Internal server error'})
 def delete_insurance_company(id):
     """Delete an insurance company"""
+    company = models.InsuranceCompany.query.get_or_404(id)
+    
+    # Check for related policies
+    policy_count = models.Policy.query.filter_by(insurance_company_id=id).count()
+    if policy_count > 0:
+        return jsonify({'error': f'Cannot delete company with {policy_count} related policies'}), 409
+    
     try:
-        company = models.InsuranceCompany.query.get(id)
-        if not company:
-            return jsonify({'error': 'Insurance company not found'}), 404
-        
         db.session.delete(company)
         db.session.commit()
-        
-        return jsonify({'message': 'Insurance company deleted successfully'}), 200
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+    
+    return '', 204

@@ -2,13 +2,15 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
-import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
 
 const router = useRouter()
 const loading = ref(false)
 const companies = ref([])
 const searchQuery = ref('')
 const expandedPanels = ref([])
+const formRef = ref(null)
+const errorMessage = ref('')
+const successMessage = ref('')
 
 // Dialogs
 const showEditDialog = ref(false)
@@ -38,6 +40,16 @@ const defaultCompany = {
   emails: [],
 }
 const companyToDelete = ref(null)
+
+// Validation rules
+const nameRules = [
+  v => !!v || 'Company name is required',
+  v => (v && v.length >= 1 && v.length <= 200) || 'Company name must be between 1 and 200 characters'
+]
+
+const provinceRules = [
+  v => !v || v.length <= 2 || 'Province must be 2 characters or less'
+]
 
 // Filtered companies based on search
 const filteredCompanies = computed(() => {
@@ -78,6 +90,7 @@ const editCompany = (company) => {
     emails: company.emails || [],
     phones: company.phones || []
   }
+  errorMessage.value = ''
   showEditDialog.value = true
 }
 
@@ -87,33 +100,108 @@ const deleteCompany = (company) => {
 }
 
 const saveCompany = async () => {
+  errorMessage.value = ''
+  
+  // Validate company name
+  if (!editedCompany.value.name || editedCompany.value.name.trim() === '') {
+    errorMessage.value = 'Company name is required'
+    return
+  }
+  
+  if (editedCompany.value.name.length > 200) {
+    errorMessage.value = 'Company name must be 200 characters or less'
+    return
+  }
+  
+  if (editedCompany.value.province && editedCompany.value.province.length > 2) {
+    errorMessage.value = 'Province must be 2 characters or less'
+    return
+  }
+  
+  // Validate emails in phones/emails arrays
+  if (editedCompany.value.emails && editedCompany.value.emails.length > 0) {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    for (const email of editedCompany.value.emails) {
+      if (email.email && !emailPattern.test(email.email)) {
+        errorMessage.value = `Invalid email address: ${email.email}`
+        return
+      }
+    }
+  }
+  
   try {
-    if (editedCompany.value.id) {
+    // Remove dump_only fields from payload (id, created_at)
+    const { id, created_at, ...payload } = editedCompany.value
+    
+    if (id) {
       // Update existing
-      await axios.put(`/api/insurance-companies/${editedCompany.value.id}`, editedCompany.value)
+      await axios.put(`/api/insurance-companies/${id}`, payload)
+      successMessage.value = 'Insurance company updated successfully'
     } else {
       // Create new
-      await axios.post('/api/insurance-companies', editedCompany.value)
+      await axios.post('/api/insurance-companies', payload)
+      successMessage.value = 'Insurance company created successfully'
     }
     showEditDialog.value = false
     loadCompanies()
+    
+    // Clear success message after 3 seconds
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 3000)
   } catch (error) {
     console.error('Error saving insurance company:', error)
+    
+    if (error.response?.status === 409) {
+      errorMessage.value = error.response.data.error || 'A company with this name already exists'
+    } else if (error.response?.data) {
+      // Handle validation errors from backend
+      const errors = error.response.data
+      if (typeof errors === 'object') {
+        const errorMessages = Object.entries(errors)
+          .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+          .join('; ')
+        errorMessage.value = errorMessages || 'Validation failed'
+      } else {
+        errorMessage.value = 'Failed to save insurance company'
+      }
+    } else {
+      errorMessage.value = 'Failed to save insurance company'
+    }
   }
 }
 
 const confirmDelete = async () => {
+  errorMessage.value = ''
+  
   try {
     await axios.delete(`/api/insurance-companies/${companyToDelete.value.id}`)
     showDeleteDialog.value = false
+    successMessage.value = 'Insurance company deleted successfully'
     loadCompanies()
+    
+    // Clear success message after 3 seconds
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 3000)
   } catch (error) {
     console.error('Error deleting insurance company:', error)
+    showDeleteDialog.value = false
+    
+    if (error.response?.status === 409) {
+      // Foreign key constraint - company has related policies
+      errorMessage.value = error.response.data.error || 'Cannot delete company with existing policies'
+    } else if (error.response?.data?.error) {
+      errorMessage.value = error.response.data.error
+    } else {
+      errorMessage.value = 'Failed to delete insurance company'
+    }
   }
 }
 
 const newCompany = () => {
   editedCompany.value = { ...defaultCompany, emails: [], phones: [] }
+  errorMessage.value = ''
   showEditDialog.value = true
 }
 
@@ -138,6 +226,28 @@ onMounted(() => {
 
 <template>
   <div>
+    <!-- Error Alert -->
+    <VAlert
+      v-if="errorMessage"
+      type="error"
+      closable
+      class="mb-4"
+      @click:close="errorMessage = ''"
+    >
+      {{ errorMessage }}
+    </VAlert>
+    
+    <!-- Success Alert -->
+    <VAlert
+      v-if="successMessage"
+      type="success"
+      closable
+      class="mb-4"
+      @click:close="successMessage = ''"
+    >
+      {{ successMessage }}
+    </VAlert>
+    
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
         <VIcon icon="ri-building-4-line" />
@@ -277,29 +387,23 @@ onMounted(() => {
       <VCard>
         <VCardTitle>{{ editedCompany.id ? 'Edit Insurance Company' : 'New Insurance Company' }}</VCardTitle>
         <VCardText>
+          <!-- Inline error message -->
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            density="compact"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+          
           <VTextField
             v-model="editedCompany.name"
             label="Company Name"
             required
+            :rules="nameRules"
+            :error-messages="!editedCompany.name ? ['Company name is required'] : []"
           />
-          
-          <!-- Phone Numbers Management -->
-          <div class="mt-4">
-            <PhoneEmailEditor
-              v-model="editedCompany.phones"
-              type="phone"
-              label="Phone Numbers"
-            />
-          </div>
-          
-          <!-- Email Management -->
-          <div class="mt-4">
-            <PhoneEmailEditor
-              v-model="editedCompany.emails"
-              type="email"
-              label="Email Addresses"
-            />
-          </div>
 
           <VTextField
             v-model="editedCompany.address1"
@@ -321,6 +425,8 @@ onMounted(() => {
               <VTextField
                 v-model="editedCompany.province"
                 label="Province"
+                :rules="provinceRules"
+                maxlength="2"
               />
             </VCol>
             <VCol cols="12" md="3">
@@ -330,6 +436,14 @@ onMounted(() => {
               />
             </VCol>
           </VRow>
+          
+          <!-- Phone and Email Management -->
+          <div class="mt-4">
+            <PhoneEmailEditor
+              v-model:phones="editedCompany.phones"
+              v-model:emails="editedCompany.emails"
+            />
+          </div>
         </VCardText>
         <VCardActions>
           <VSpacer />

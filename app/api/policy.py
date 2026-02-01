@@ -103,7 +103,7 @@ def create_policy(policy):
 
 
 @api_bp.route('/policies/<int:id>', methods=['PUT'])
-@other_responses({404: 'Policy not found', 400: 'Invalid policy data'})
+@other_responses({404: 'Policy not found', 400: 'Invalid policy data', 500: 'Internal server error'})
 def update_policy(id):
     """Update a policy - allows partial updates"""
     existing_policy = models.Policy.query.get_or_404(id)
@@ -112,26 +112,21 @@ def update_policy(id):
     if not data:
         return jsonify({'error': 'No data provided'}), 400
     
-    # Update only provided fields
-    updatable_fields = ['client_customer_code', 'policy_number', 'line_of_business_id',
-                        'start_date', 'expiry_date', 'is_renewal', 'premium', 'latest_premium',
-                        'is_active', 'commission_rate', 'statement_month', 'insurance_company_id',
-                        'actual_commission']
+    # Validate with schema (partial=True allows updating only some fields)
+    errors = policy_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
     
-    for field in updatable_fields:
-        if field in data:
-            setattr(existing_policy, field, data[field])
+    # Load validated data into the existing instance using Marshmallow
+    policy_schema.load(data, instance=existing_policy, partial=True)
     
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
     
-    # Return updated policy
-    return jsonify({
-        'id': existing_policy.id,
-        'policy_number': existing_policy.policy_number,
-        'is_active': existing_policy.is_active,
-        'latest_premium': float(existing_policy.latest_premium) if existing_policy.latest_premium else None,
-        'message': 'Policy updated successfully'
-    })
+    return jsonify(policy_schema.dump(existing_policy))
 
 
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])

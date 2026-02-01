@@ -27,6 +27,7 @@ def require_auth():
 
 
 @api_bp.route('/budgets', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_budgets():
     """
     Get all budget items with optional monthly breakdown, filtering, and sorting.
@@ -72,20 +73,25 @@ def get_budgets():
     # Apply sorting
     budgets_q = apply_sorting(budgets_q, models.Budget, sort_field, sort_order)
     
+    # Determine which fields to include
+    if include_monthly:
+        schema = BudgetSchema(many=True)
+    else:
+        # Exclude monthly_amounts field
+        schema = BudgetSchema(many=True, exclude=['monthly_amounts'])
+    
     if use_pagination:
         pagination_result = paginate(budgets_q)
-        # Serialize with or without monthly breakdown
-        result = [b.to_dict(include_monthly=include_monthly) for b in pagination_result.items]
         response_data = pagination_result.to_dict()
-        response_data['data'] = result
+        response_data['data'] = schema.dump(pagination_result.items)
         return jsonify(response_data)
     else:
         budgets = budgets_q.all()
-        return jsonify([b.to_dict(include_monthly=include_monthly) for b in budgets])
+        return jsonify(schema.dump(budgets))
 
 
 @api_bp.route('/budgets/<int:id>', methods=['GET'])
-@other_responses({404: 'Budget item not found'})
+@other_responses({404: 'Budget item not found', 500: 'Internal server error'})
 def get_budget(id):
     """Get a budget item by ID with optional monthly breakdown"""
     auth_error = require_auth()
@@ -96,10 +102,19 @@ def get_budget(id):
     include_monthly = request.args.get('include_monthly', 'true').lower() == 'true'
     
     budget = models.Budget.query.filter_by(id=id, user_id=user_id).first_or_404()
-    return jsonify(budget.to_dict(include_monthly=include_monthly))
+    
+    # Determine which fields to include
+    if include_monthly:
+        schema = BudgetSchema()
+    else:
+        # Exclude monthly_amounts field
+        schema = BudgetSchema(exclude=['monthly_amounts'])
+    
+    return jsonify(schema.dump(budget))
 
 
 @api_bp.route('/budgets', methods=['POST'])
+@other_responses({400: 'Invalid request data', 500: 'Internal server error'})
 def create_budget():
     """
     Create a new budget item with monthly breakdown
@@ -121,28 +136,26 @@ def create_budget():
     user_id = get_current_user_id()
     data = request.get_json()
     
-    # Validate required fields
-    if not data.get('category'):
-        return jsonify({'error': 'category is required'}), 400
-    if not data.get('year'):
-        return jsonify({'error': 'year is required'}), 400
+    if not data:
+        return jsonify({'error': 'Request body is required'}), 400
     
-    # Create budget
-    budget = models.Budget(
-        user_id=user_id,
-        category=data['category'],
-        tax_category_id=data.get('tax_category_id'),
-        year=data['year'],
-        is_deductible=data.get('is_deductible', False),
-        description=data.get('description', '')
-    )
+    # Extract initial_amount (not part of schema) before validation
+    initial_amount = float(data.pop('initial_amount', 0))
+    
+    # Validate with schema
+    errors = budget_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
+    
+    # Create budget using schema
+    budget = budget_schema.load(data, session=db.session)
+    budget.user_id = user_id
     
     try:
         db.session.add(budget)
         db.session.flush()  # Get budget.id before creating monthly records
         
         # Create 12 monthly records with initial amount (rollover by default)
-        initial_amount = float(data.get('initial_amount', 0))
         for month in range(1, 13):
             budget_month = models.BudgetMonth(
                 budget_id=budget.id,
@@ -153,13 +166,16 @@ def create_budget():
             db.session.add(budget_month)
         
         db.session.commit()
-        return jsonify(budget.to_dict(include_monthly=True)), 201
+        
+        # Return with schema serialization
+        return jsonify(BudgetSchema().dump(budget)), 201
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/budgets/<int:id>', methods=['PUT'])
+@other_responses({400: 'Invalid request data', 404: 'Budget item not found', 500: 'Internal server error'})
 def update_budget(id):
     """
     Update a budget item's basic info (not monthly amounts)
@@ -175,27 +191,27 @@ def update_budget(id):
     
     data = request.get_json()
     
-    # Update allowed fields
-    if 'category' in data:
-        budget.category = data['category']
-    if 'tax_category_id' in data:
-        budget.tax_category_id = data['tax_category_id']
-    if 'year' in data:
-        budget.year = data['year']
-    if 'is_deductible' in data:
-        budget.is_deductible = data['is_deductible']
-    if 'description' in data:
-        budget.description = data['description']
+    if not data:
+        return jsonify({'error': 'Request body is required'}), 400
+    
+    # Validate with schema (partial=True allows updating only some fields)
+    errors = budget_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
+    
+    # Load validated data into the existing instance using Marshmallow
+    budget_schema.load(data, instance=budget, partial=True, session=db.session)
     
     try:
         db.session.commit()
-        return jsonify(budget.to_dict(include_monthly=True))
+        return jsonify(BudgetSchema().dump(budget))
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/budgets/<int:id>/monthly/<int:month>', methods=['PUT'])
+@other_responses({400: 'Invalid month or request data', 404: 'Budget item not found', 500: 'Internal server error'})
 def update_budget_month(id, month):
     """
     Update a specific month's budget amount with optional rollover
@@ -274,14 +290,14 @@ def update_budget_month(id, month):
                 db.session.add(budget_month)
         
         db.session.commit()
-        return jsonify(budget.to_dict(include_monthly=True))
+        return jsonify(BudgetSchema().dump(budget))
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': str(e)}), 500
 
 
 @api_bp.route('/budgets/<int:id>', methods=['DELETE'])
-@other_responses({404: 'Budget item not found'})
+@other_responses({404: 'Budget item not found', 500: 'Internal server error'})
 def delete_budget(id):
     """Delete a budget item (cascade deletes all monthly records)"""
     auth_error = require_auth()
@@ -294,13 +310,15 @@ def delete_budget(id):
     try:
         db.session.delete(budget)
         db.session.commit()
-        return '', 204
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 400
+        return jsonify({'error': str(e)}), 500
+    
+    return '', 204
 
 
 @api_bp.route('/budgets/copy-year', methods=['POST'])
+@other_responses({400: 'Invalid request data', 404: 'Source year not found', 409: 'Target year already has budgets', 500: 'Internal server error'})
 def copy_budget_year():
     """
     Copy budget items and monthly breakdown from one year to another
@@ -349,15 +367,16 @@ def copy_budget_year():
     copied_count = 0
     try:
         for source in source_budgets:
-            # Create new budget
-            new_budget = models.Budget(
-                user_id=user_id,
-                category=source.category,
-                tax_category_id=source.tax_category_id,
-                year=to_year,
-                is_deductible=source.is_deductible,
-                description=source.description
-            )
+            # Create new budget using schema
+            budget_data = {
+                'category': source.category,
+                'tax_category_id': source.tax_category_id,
+                'year': to_year,
+                'is_deductible': source.is_deductible,
+                'description': source.description
+            }
+            new_budget = budget_schema.load(budget_data, session=db.session)
+            new_budget.user_id = user_id
             db.session.add(new_budget)
             db.session.flush()  # Get new_budget.id
             
@@ -385,6 +404,7 @@ def copy_budget_year():
 
 
 @api_bp.route('/budgets/projection/<int:year>', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_budget_projection(year):
     """
     Get budget projection for a year based on previous year's data
@@ -408,11 +428,11 @@ def get_budget_projection(year):
     current_budgets = models.Budget.query.filter_by(user_id=user_id, year=year).all()
     
     if current_budgets:
-        # Return actual data if it exists
+        # Return actual data if it exists using schema
         return jsonify({
             'year': year,
             'is_projection': False,
-            'budgets': [b.to_dict(include_monthly=True) for b in current_budgets]
+            'budgets': BudgetSchema(many=True).dump(current_budgets)
         })
     
     # Get previous year's budget data

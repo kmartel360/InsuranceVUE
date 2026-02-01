@@ -24,121 +24,112 @@ def require_auth():
 
 
 @api_bp.route('/contacts', methods=['GET'])
+@other_responses({500: 'Internal server error'})
 def get_contacts():
     """Get all contacts with pagination"""
     auth_error = require_auth()
     if auth_error:
         return auth_error
     
-    try:
-        # Get pagination parameters
-        page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 50, type=int)
-        per_page = min(per_page, 100)  # Max 100 items per page
-        
-        # Query contacts
-        query = models.Contact.query.order_by(models.Contact.name)
-        
-        # Paginate
-        pagination = query.paginate(page=page, per_page=per_page, error_out=False)
-        
-        # Serialize contacts
-        contacts = contacts_schema.dump(pagination.items)
-        
-        return jsonify({
-            'data': contacts,
-            'pagination': {
-                'page': pagination.page,
-                'per_page': pagination.per_page,
-                'total': pagination.total,
-                'pages': pagination.pages
-            }
-        }), 200
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    # Get pagination parameters
+    page = request.args.get('page', 1, type=int)
+    per_page = request.args.get('per_page', 50, type=int)
+    per_page = min(per_page, 100)  # Max 100 items per page
+    
+    # Query contacts
+    query = models.Contact.query.order_by(models.Contact.name)
+    
+    # Paginate
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    
+    # Serialize contacts
+    contacts = contacts_schema.dump(pagination.items)
+    
+    return jsonify({
+        'data': contacts,
+        'pagination': {
+            'page': pagination.page,
+            'per_page': pagination.per_page,
+            'total': pagination.total,
+            'pages': pagination.pages
+        }
+    })
 
 
 @api_bp.route('/contacts/<int:id>', methods=['GET'])
+@response(contact_schema)
+@other_responses({404: 'Contact not found', 500: 'Internal server error'})
 def get_contact(id):
     """Get a contact by ID"""
     auth_error = require_auth()
     if auth_error:
         return auth_error
     
-    try:
-        contact = models.Contact.query.get_or_404(id)
-        return jsonify(contact_schema.dump(contact))
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    contact = models.Contact.query.get_or_404(id)
+    return contact
 
 
 @api_bp.route('/contacts', methods=['POST'])
-def create_contact():
+@body(contact_schema)
+@response(contact_schema, 201)
+@other_responses({400: 'Invalid request data', 500: 'Internal server error'})
+def create_contact(contact):
     """Create a new contact"""
     auth_error = require_auth()
     if auth_error:
         return auth_error
     
-    try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'error': 'Request body is required'}), 400
-        
-        contact = models.Contact(
-            name=data.get('name'),
-            address1=data.get('address1'),
-            address2=data.get('address2'),
-            city=data.get('city'),
-            province=data.get('province'),
-            postal_code=data.get('postal_code')
-        )
-        
-        db.session.add(contact)
-        db.session.commit()
-        
-        return jsonify(contact_schema.dump(contact)), 201
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+    db.session.add(contact)
+    db.session.commit()
+    return contact
 
 
 @api_bp.route('/contacts/<int:id>', methods=['PUT'])
+@other_responses({400: 'Invalid request data', 404: 'Contact not found', 500: 'Internal server error'})
 def update_contact(id):
     """Update a contact"""
     auth_error = require_auth()
     if auth_error:
         return auth_error
     
+    contact = models.Contact.query.get_or_404(id)
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({'error': 'Request body is required'}), 400
+    
+    # Validate and load data with Marshmallow (partial=True allows updating only some fields)
+    errors = contact_schema.validate(data, partial=True)
+    if errors:
+        return jsonify(errors), 400
+    
+    # Load validated data into the existing instance using Marshmallow
+    contact_schema.load(data, instance=contact, partial=True)
+    
     try:
-        contact = models.Contact.query.get_or_404(id)
-        data = request.get_json()
-        
-        if not data:
-            return jsonify({'error': 'Request body is required'}), 400
-        
-        for field in ['name', 'address1', 'address2', 'city', 'province', 'postal_code']:
-            if field in data:
-                setattr(contact, field, data[field])
-        
         db.session.commit()
-        return jsonify(contact_schema.dump(contact))
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+    
+    return jsonify(contact_schema.dump(contact))
 
 
 @api_bp.route('/contacts/<int:id>', methods=['DELETE'])
+@other_responses({404: 'Contact not found', 500: 'Internal server error'})
 def delete_contact(id):
     """Delete a contact"""
     auth_error = require_auth()
     if auth_error:
         return auth_error
     
+    contact = models.Contact.query.get_or_404(id)
+    
     try:
-        contact = models.Contact.query.get_or_404(id)
         db.session.delete(contact)
         db.session.commit()
-        return '', 204
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+    
+    return '', 204

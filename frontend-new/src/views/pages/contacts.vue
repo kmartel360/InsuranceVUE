@@ -7,6 +7,8 @@ const contacts = ref([])
 const totalItems = ref(0)
 const itemsPerPage = ref(10)
 const currentPage = ref(1)
+const errorMessage = ref('')
+const successMessage = ref('')
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
@@ -38,6 +40,16 @@ const defaultContact = {
 }
 const contactToDelete = ref(null)
 
+// Validation rules
+const nameRules = [
+  v => !!v || 'Name is required',
+  v => (v && v.length >= 1 && v.length <= 256) || 'Name must be between 1 and 256 characters'
+]
+
+const provinceRules = [
+  v => !v || v.length <= 2 || 'Province must be 2 characters or less'
+]
+
 const loadContacts = async () => {
   loading.value = true
   try {
@@ -67,6 +79,7 @@ const loadContacts = async () => {
 
 const editContact = (contact) => {
   editedContact.value = { ...contact }
+  errorMessage.value = ''
   showEditDialog.value = true
 }
 
@@ -76,34 +89,86 @@ const deleteContact = (contact) => {
 }
 
 const saveContact = async () => {
+  errorMessage.value = ''
+  
+  // Validate name
+  if (!editedContact.value.name || editedContact.value.name.trim() === '') {
+    errorMessage.value = 'Name is required'
+    return
+  }
+  
+  if (editedContact.value.name.length > 256) {
+    errorMessage.value = 'Name must be 256 characters or less'
+    return
+  }
+  
+  if (editedContact.value.province && editedContact.value.province.length > 2) {
+    errorMessage.value = 'Province must be 2 characters or less'
+    return
+  }
+  
   try {
-    if (editedContact.value.id) {
+    // Remove dump_only fields from payload (id, created_at)
+    const { id, created_at, ...payload } = editedContact.value
+    
+    if (id) {
       // Update existing
-      await axios.put(`/api/contacts/${editedContact.value.id}`, editedContact.value)
+      await axios.put(`/api/contacts/${id}`, payload)
+      successMessage.value = 'Contact updated successfully'
     } else {
-      // Create new - remove id field since it's auto-generated
-      const { id, ...contactData } = editedContact.value
-      await axios.post('/api/contacts', contactData)
+      // Create new
+      await axios.post('/api/contacts', payload)
+      successMessage.value = 'Contact created successfully'
     }
     showEditDialog.value = false
     loadContacts()
+    
+    // Clear success message after 3 seconds
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 3000)
   } catch (error) {
     console.error('Error saving contact:', error)
+    
+    if (error.response?.data) {
+      const errors = error.response.data
+      if (typeof errors === 'object') {
+        const errorMessages = Object.entries(errors)
+          .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+          .join('; ')
+        errorMessage.value = errorMessages || 'Validation failed'
+      } else {
+        errorMessage.value = 'Failed to save contact'
+      }
+    } else {
+      errorMessage.value = 'Failed to save contact'
+    }
   }
 }
 
 const confirmDelete = async () => {
+  errorMessage.value = ''
+  
   try {
     await axios.delete(`/api/contacts/${contactToDelete.value.id}`)
     showDeleteDialog.value = false
+    successMessage.value = 'Contact deleted successfully'
     loadContacts()
+    
+    // Clear success message after 3 seconds
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 3000)
   } catch (error) {
     console.error('Error deleting contact:', error)
+    showDeleteDialog.value = false
+    errorMessage.value = error.response?.data?.error || 'Failed to delete contact'
   }
 }
 
 const newContact = () => {
   editedContact.value = { ...defaultContact }
+  errorMessage.value = ''
   showEditDialog.value = true
 }
 
@@ -114,6 +179,28 @@ onMounted(() => {
 
 <template>
   <div>
+    <!-- Error Alert -->
+    <VAlert
+      v-if="errorMessage"
+      type="error"
+      closable
+      class="mb-4"
+      @click:close="errorMessage = ''"
+    >
+      {{ errorMessage }}
+    </VAlert>
+    
+    <!-- Success Alert -->
+    <VAlert
+      v-if="successMessage"
+      type="success"
+      closable
+      class="mb-4"
+      @click:close="successMessage = ''"
+    >
+      {{ successMessage }}
+    </VAlert>
+    
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
         <VIcon icon="ri-contacts-line" />
@@ -171,10 +258,22 @@ onMounted(() => {
       <VCard>
         <VCardTitle>{{ editedContact.id ? 'Edit Contact' : 'New Contact' }}</VCardTitle>
         <VCardText>
+          <!-- Inline error message -->
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            density="compact"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+          
           <VTextField
             v-model="editedContact.name"
             label="Name"
             required
+            :rules="nameRules"
+            :error-messages="!editedContact.name ? ['Name is required'] : []"
           />
           <VTextField
             v-model="editedContact.address1"
@@ -195,6 +294,8 @@ onMounted(() => {
               <VTextField
                 v-model="editedContact.province"
                 label="Province"
+                :rules="provinceRules"
+                maxlength="2"
               />
             </VCol>
             <VCol cols="12" md="3">
