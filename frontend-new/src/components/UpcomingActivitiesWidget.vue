@@ -113,7 +113,7 @@ onMounted(() => {
             {{ activity.client_name || activity.client_customer_code }}
           </span>
           <span class="mx-1">•</span>
-          <span>{{ activityTypeDisplay(activity.activity_type) }}</span>
+          <span>{{ activity.related_document_category || activityTypeDisplay(activity.activity_type) }}</span>
           <span v-if="activity.follow_up_date" class="mx-1">•</span>
           <span v-if="activity.follow_up_date" class="text-warning">
             {{ formatDate(activity.follow_up_date) }}
