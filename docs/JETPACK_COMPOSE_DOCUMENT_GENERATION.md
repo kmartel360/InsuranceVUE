@@ -3282,13 +3282,16 @@ interface TemplateApi {
 interface ClientApi {
     @GET("api/clients/search")
     suspend fun searchClients(
-        @Query("q") query: String
+        @Query("q") query: String,
+        @Query("limit") limit: Int? = null
     ): Response<List<ClientSearchResult>>
     
     @GET("api/clients/{customer_code}")
     suspend fun getClient(
-        @Path("customer_code") customerCode: String
-    ): Response<ClientSearchResult>
+        @Path("customer_code") customerCode: String,
+        // Optional: include=policies,events (and include=todos only if supported)
+        @Query("include") include: String? = null
+    ): Response<ClientDetail>
 }
 
 interface PolicyApi {

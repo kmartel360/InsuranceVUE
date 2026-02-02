@@ -13,6 +13,7 @@ import models
 import traceback
 import json
 from datetime import date
+import sqlalchemy as sa
 
 client_schema = ClientSchema()
 clients_schema = ClientSchema(many=True)
@@ -193,15 +194,35 @@ def get_clients():
 @api_bp.route('/clients/search', methods=['GET'])
 def search_clients():
     """
-    Quick search for clients by name, policy number, or phone.
-    
-    Query Parameters:
-    - q: Search query string
-    - limit: Maximum results to return (default 10, max 50)
-    
-    Examples:
-    - /clients/search?q=john
-    - /clients/search?q=555-1234&limit=5
+        Quick search for clients (typeahead/search results).
+
+        Auth:
+        - Requires a valid JWT Bearer token (this is an `/api/*` endpoint and is not public).
+
+        Query Parameters:
+        - q (string, required): Search query string. If blank or < 2 chars, returns `[]`.
+        - limit (int, optional): Max results to return (default 10, max 50).
+
+        Search Behavior (case-insensitive partial matches):
+        - Clients by: name, customer code, phone, email
+        - Clients by policy number: joins policies and matches policy_number
+
+        Response:
+        - 200 OK
+        - JSON array of lightweight result objects:
+            {
+                "customer_code": "436718",
+                "name": "Kevin Martel",
+                "phone": "555-1234",
+                "city": "Toronto",
+                "province": "ON",
+                "matching_policy": "ABC123" | null
+            }
+
+        Examples:
+        - /clients/search?q=john
+        - /clients/search?q=555-1234&limit=5
+        - /clients/search?q=ABC123
     """
     query = request.args.get('q', '').strip()
     limit = min(int(request.args.get('limit', 10)), 50)
@@ -240,7 +261,10 @@ def search_clients():
             models.Client.name.ilike(search_term),
             models.Client.customer_code.ilike(search_term),
             models.Client.phone.ilike(search_term),
-            models.Client.email.ilike(search_term)
+            models.Client.email.ilike(search_term),
+            # New JSON fields (phones/emails) - cast to text for broad substring match
+            sa.cast(models.Client.phones, sa.Text).ilike(search_term),
+            sa.cast(models.Client.emails, sa.Text).ilike(search_term),
         )
     )
     
@@ -294,7 +318,7 @@ def search_clients():
         results.append({
             'customer_code': client.customer_code,
             'name': client.name,
-            'phone': client.phone,
+            'phone': client.primary_phone or client.phone,
             'city': client.city,
             'province': client.province,
             'matching_policy': matching_policy
