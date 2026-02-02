@@ -40,7 +40,7 @@ def upgrade():
         sa.Column('updated_at', sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint('id'),
         sa.ForeignKeyConstraint(['client_customer_code'], ['client.customer_code'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['related_policy_id'], ['policies.id'], ondelete='SET NULL'),
+        sa.ForeignKeyConstraint(['related_policy_id'], ['policy.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['related_document_id'], ['documents.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['created_by_user_id'], ['users.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['assigned_to_user_id'], ['users.id'], ondelete='SET NULL'),
