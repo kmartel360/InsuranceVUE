@@ -697,6 +697,15 @@ class Policy(db.Model):
         cascade="all, delete-orphan",
     )
 
+    # One-to-one relationship for auto coverages associated with this policy
+    auto_coverage = db.relationship(
+        "AutoCoverage",
+        uselist=False,
+        backref="policy",
+        foreign_keys="AutoCoverage.policy_id",
+        cascade="all, delete-orphan",
+    )
+
     @property
     def has_commercial_coverage(self):
         """Check if this policy has commercial coverage attached"""
@@ -704,6 +713,14 @@ class Policy(db.Model):
         from sqlalchemy import exists, select
         return db.session.query(
             exists().where(CommercialCoverage.policy_id == self.id)
+        ).scalar() or False
+
+    @property
+    def has_auto_coverage(self):
+        """Check if this policy has auto coverage attached"""
+        from sqlalchemy import exists
+        return db.session.query(
+            exists().where(AutoCoverage.policy_id == self.id)
         ).scalar() or False
 
     def latest_commission(self):
@@ -865,6 +882,28 @@ class CommercialCoverage(db.Model):
     # Foreign key to insurance company table (improved referential integrity)
     insurance_company_id = db.Column(db.Integer, db.ForeignKey("insurance_company.id"), nullable=True)
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+
+# Auto coverage information tied to a specific Policy
+class AutoCoverage(db.Model):
+    __tablename__ = "auto_coverage"
+
+    id = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    # JSON storage for structured auto data
+    drivers = db.Column(db.JSON, nullable=True)      # list of drivers
+    vehicles = db.Column(db.JSON, nullable=True)     # list of vehicles + per-vehicle coverages
+    coverages = db.Column(db.JSON, nullable=True)    # policy-level coverages (liability, AB, etc.)
+    endorsements = db.Column(db.JSON, nullable=True) # OPCF endorsements
 
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)

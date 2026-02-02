@@ -648,6 +648,22 @@ class CommercialCoverageSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
 
 
+class AutoCoverageSchema(ma.SQLAlchemySchema):
+    """Schema for AutoCoverage model - auto policy coverage details"""
+    class Meta:
+        model = models.AutoCoverage
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    policy_id = ma.auto_field(required=True)
+    drivers = fields.Raw()      # JSON field
+    vehicles = fields.Raw()     # JSON field
+    coverages = fields.Raw()    # JSON field
+    endorsements = fields.Raw() # JSON field
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
 class DocumentCategorySchema(ma.SQLAlchemySchema):
     """Schema for DocumentCategory model - document organization"""
     class Meta:
