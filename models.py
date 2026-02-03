@@ -1654,6 +1654,238 @@ class SystemSettings(db.Model):
         return f"<SystemSettings {self.key}={self.get_typed_value()}>"
 
 
+class CommercialDocumentTemplate(db.Model):
+    """
+    Uploadable Word document templates for dynamic document generation.
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "commercial_document_templates"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    category = db.Column(db.String(100), index=True)  # 'commercial_application', 'certificate', 'letter'
+    
+    # File storage
+    file_path = db.Column(db.String(500), nullable=False)
+    file_size = db.Column(db.Integer)
+    mime_type = db.Column(db.String(100))
+    
+    # Version control
+    version = db.Column(db.Integer, default=1)
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    parent_template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    
+    # Auto-detected metadata
+    placeholder_count = db.Column(db.Integer, default=0)
+    placeholders = db.Column(db.JSON)  # List of all {{placeholders}} found
+    
+    # Audit
+    uploaded_by = db.Column(db.String(100))
+    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    parent = db.relationship("CommercialDocumentTemplate", remote_side=[id], backref="versions")
+    
+    def __repr__(self):
+        return f"<CommercialDocumentTemplate {self.id} '{self.name}' v{self.version}>"
+    
+    # Serialization: Use CommercialDocumentTemplateSchema from app.api.schemas
+
+
+class ComponentLibrary(db.Model):
+    """
+    Reusable UI components (granular building blocks).
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "component_library"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    component_type = db.Column(db.String(50), index=True)  # 'form', 'table', 'repeater', 'conditional'
+    
+    # Vue component reference
+    vue_component_name = db.Column(db.String(200))
+    
+    # Field schema (defines data structure and validation)
+    field_schema = db.Column(db.JSON, nullable=False)
+    
+    # Template placeholder mapping
+    placeholder_map = db.Column(db.JSON)
+    
+    # Reusability tracking
+    usage_count = db.Column(db.Integer, default=0)
+    used_in_sections = db.Column(db.JSON)  # List of section codes using this
+    
+    # UI configuration
+    icon = db.Column(db.String(50))
+    default_props = db.Column(db.JSON)
+    
+    # Status
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def __repr__(self):
+        return f"<ComponentLibrary {self.id} '{self.code}' ({self.component_type})>"
+    
+    # Serialization: Use ComponentLibrarySchema from app.api.schemas
+
+
+class ApplicationSection(db.Model):
+    """
+    High-level sections composed of components.
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "application_sections"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    category = db.Column(db.String(100), index=True)  # 'core', 'coverage', 'exposure'
+    
+    # Component composition (components are linked via section_components table)
+    
+    # Template placeholder mapping (aggregate of all components)
+    placeholder_map = db.Column(db.JSON)
+    
+    # Dependencies
+    depends_on_sections = db.Column(db.JSON)  # List of section codes that must come first
+    
+    # UI
+    icon = db.Column(db.String(50))
+    order_priority = db.Column(db.Integer, default=100)
+    
+    # Status
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    components = db.relationship(
+        "ComponentLibrary",
+        secondary="section_components",
+        backref="sections"
+    )
+    
+    def __repr__(self):
+        return f"<ApplicationSection {self.id} '{self.code}'>"
+    
+    # Serialization: Use ApplicationSectionSchema from app.api.schemas
+
+
+class SectionComponent(db.Model):
+    """
+    Junction table linking sections to their component building blocks.
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "section_components"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    section_id = db.Column(db.Integer, db.ForeignKey("application_sections.id", ondelete="CASCADE"), nullable=False, index=True)
+    component_id = db.Column(db.Integer, db.ForeignKey("component_library.id"), nullable=False, index=True)
+    
+    # Configuration
+    order_position = db.Column(db.Integer, default=0)
+    is_required = db.Column(db.Boolean, default=False)
+    conditional_logic = db.Column(db.JSON)  # Show component if condition met
+    
+    # Unique constraint
+    __table_args__ = (
+        db.UniqueConstraint('section_id', 'component_id', name='_section_component_uc'),
+    )
+    
+    def __repr__(self):
+        return f"<SectionComponent section={self.section_id} component={self.component_id}>"
+    
+    # Serialization: Use SectionComponentSchema from app.api.schemas
+
+
+class CoverageType(db.Model):
+    """
+    Available coverage sections (composed of components).
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "coverage_types"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    category = db.Column(db.String(100), index=True)  # 'property', 'liability', 'crime', 'cyber'
+    
+    # Component composition (components linked via similar pattern to sections)
+    component_ids = db.Column(db.JSON)  # List of component IDs
+    component_order = db.Column(db.JSON)  # Custom ordering
+    
+    # Template placeholder mapping
+    placeholder_map = db.Column(db.JSON)
+    
+    # Business rules
+    is_standalone = db.Column(db.Boolean, default=False)
+    requires_coverages = db.Column(db.JSON)  # List of coverage codes required first
+    conflicts_with = db.Column(db.JSON)  # List of coverage codes that conflict
+    
+    # UI
+    icon = db.Column(db.String(50))
+    order_priority = db.Column(db.Integer, default=100)
+    
+    # Status
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def __repr__(self):
+        return f"<CoverageType {self.id} '{self.code}'>"
+    
+    # Serialization: Use CoverageTypeSchema from app.api.schemas
+
+
+class ApplicationType(db.Model):
+    """
+    Commercial application type configuration (defines wizard structure).
+    Phase 1 of Modular Document System.
+    """
+    __tablename__ = "application_types"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    
+    # Template reference
+    template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    
+    # Section configuration
+    enabled_sections = db.Column(db.JSON, nullable=False)  # List of section codes
+    required_sections = db.Column(db.JSON)  # Sections that must be completed
+    optional_sections = db.Column(db.JSON)  # Sections that can be skipped
+    
+    # Coverage configuration
+    available_coverages = db.Column(db.JSON)  # List of coverage codes
+    default_coverages = db.Column(db.JSON)  # Pre-selected coverages
+    
+    # UI configuration
+    step_order = db.Column(db.JSON)  # Custom step ordering
+    wizard_config = db.Column(db.JSON)  # Custom wizard settings
+    
+    # Status
+    is_active = db.Column(db.Boolean, default=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    template = db.relationship("CommercialDocumentTemplate", backref="application_types")
+    
+    def __repr__(self):
+        return f"<ApplicationType {self.id} '{self.code}'>"
+    
+    # Serialization: Use ApplicationTypeSchema from app.api.schemas
+
+
 class CommercialApplication(db.Model):
     """Commercial insurance application with wizard-based data entry."""
     __tablename__ = "commercial_applications"
@@ -1666,9 +1898,17 @@ class CommercialApplication(db.Model):
         index=True
     )
     
-    # Application metadata
+    # Application metadata (LEGACY - kept for backward compatibility)
     application_type = db.Column(db.String(50), nullable=False, index=True)
     # Types: 'contractor_no_location', 'contractor_with_location', 'business_services'
+    
+    # NEW: Modular system references (Phase 1)
+    application_type_id = db.Column(db.Integer, db.ForeignKey("application_types.id"), nullable=True, index=True)
+    template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    
+    # NEW: Track which sections/coverages user actually filled
+    enabled_sections = db.Column(db.JSON)  # List of section codes user completed
+    enabled_coverages = db.Column(db.JSON)  # List of coverage codes user selected
     
     status = db.Column(db.String(20), default='draft', index=True)
     # Status: 'draft', 'completed', 'submitted', 'bound'
@@ -1692,6 +1932,8 @@ class CommercialApplication(db.Model):
     # Relationships
     client = db.relationship("Client", backref="commercial_applications")
     document = db.relationship("Document", foreign_keys=[generated_document_id])
+    app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
+    template = db.relationship("CommercialDocumentTemplate", foreign_keys=[template_id])
     
     def __repr__(self):
         return f"<CommercialApplication {self.id} {self.client_customer_code} {self.application_type} {self.status}>"

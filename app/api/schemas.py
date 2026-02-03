@@ -785,3 +785,282 @@ class PolicyActionSchema(Schema):
     expiry_date = fields.Date(allow_none=True)
     activity = fields.Nested(ActivityParamsSchema, allow_none=True)
 
+
+# ============================================================================
+# PHASE 1: MODULAR COMMERCIAL DOCUMENT SYSTEM SCHEMAS
+# ============================================================================
+
+
+class CommercialDocumentTemplateSchema(ma.SQLAlchemySchema):
+    """Schema for commercial document templates"""
+    class Meta:
+        model = models.CommercialDocumentTemplate
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    description = ma.auto_field()
+    category = ma.auto_field(validate=validate.OneOf(['commercial_application', 'certificate', 'letter']))
+    file_path = ma.auto_field(required=True)
+    file_size = ma.auto_field()
+    mime_type = ma.auto_field()
+    version = ma.auto_field()
+    is_active = ma.auto_field()
+    parent_template_id = ma.auto_field()
+    placeholder_count = ma.auto_field(dump_only=True)
+    placeholders = fields.Raw(dump_only=True)  # JSON array
+    uploaded_by = ma.auto_field()
+    uploaded_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Relationships
+    parent = fields.Nested('CommercialDocumentTemplateSchema', dump_only=True, exclude=('parent', 'versions'))
+    versions = fields.Nested('CommercialDocumentTemplateSchema', many=True, dump_only=True, exclude=('parent', 'versions'))
+
+
+class ComponentLibrarySchema(ma.SQLAlchemySchema):
+    """Schema for reusable UI components"""
+    class Meta:
+        model = models.ComponentLibrary
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    description = ma.auto_field()
+    component_type = ma.auto_field(validate=validate.OneOf(['form', 'table', 'repeater', 'conditional']))
+    vue_component_name = ma.auto_field()
+    field_schema = fields.Raw(required=True)  # JSON object defining fields
+    placeholder_map = fields.Raw()  # JSON object mapping fields to placeholders
+    usage_count = ma.auto_field(dump_only=True)
+    used_in_sections = fields.Raw(dump_only=True)  # JSON array of section codes
+    icon = ma.auto_field()
+    default_props = fields.Raw()  # JSON object
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Calculated field for component reusability info
+    reusability_info = fields.Method('get_reusability_info', dump_only=True)
+    
+    def get_reusability_info(self, obj):
+        """Return information about where this component is used"""
+        return {
+            'usage_count': obj.usage_count or 0,
+            'is_reusable': (obj.usage_count or 0) > 1,
+            'used_in_sections': obj.used_in_sections or []
+        }
+
+
+class SectionComponentSchema(ma.SQLAlchemySchema):
+    """Schema for section-component junction table"""
+    class Meta:
+        model = models.SectionComponent
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    section_id = ma.auto_field(required=True)
+    component_id = ma.auto_field(required=True)
+    order_position = ma.auto_field()
+    is_required = ma.auto_field()
+    conditional_logic = fields.Raw()  # JSON object for display conditions
+    
+    # Nested relationships (optional)
+    component = fields.Nested('ComponentLibrarySchema', dump_only=True)
+
+
+class ApplicationSectionSchema(ma.SQLAlchemySchema):
+    """Schema for high-level application sections"""
+    class Meta:
+        model = models.ApplicationSection
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    description = ma.auto_field()
+    category = ma.auto_field(validate=validate.OneOf(['core', 'coverage', 'exposure']))
+    placeholder_map = fields.Raw()  # JSON object
+    depends_on_sections = fields.Raw()  # JSON array of section codes
+    icon = ma.auto_field()
+    order_priority = ma.auto_field()
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Relationships
+    components = fields.Nested('ComponentLibrarySchema', many=True, dump_only=True)
+    component_links = fields.Nested('SectionComponentSchema', many=True, dump_only=True)
+    
+    # Calculated fields
+    component_count = fields.Method('get_component_count', dump_only=True)
+    has_required_components = fields.Method('check_required_components', dump_only=True)
+    
+    def get_component_count(self, obj):
+        """Return number of components in this section"""
+        if hasattr(obj, 'components'):
+            return len(obj.components)
+        return models.SectionComponent.query.filter_by(section_id=obj.id).count()
+    
+    def check_required_components(self, obj):
+        """Check if section has any required components"""
+        if hasattr(obj, 'component_links'):
+            return any(link.is_required for link in obj.component_links)
+        return models.SectionComponent.query.filter_by(
+            section_id=obj.id, 
+            is_required=True
+        ).first() is not None
+
+
+class CoverageTypeSchema(ma.SQLAlchemySchema):
+    """Schema for coverage configurations"""
+    class Meta:
+        model = models.CoverageType
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    description = ma.auto_field()
+    category = ma.auto_field(validate=validate.OneOf(['property', 'liability', 'crime', 'cyber']))
+    component_ids = fields.Raw()  # JSON array of component IDs
+    component_order = fields.Raw()  # JSON array for ordering
+    placeholder_map = fields.Raw()  # JSON object
+    is_standalone = ma.auto_field()
+    requires_coverages = fields.Raw()  # JSON array of coverage codes
+    conflicts_with = fields.Raw()  # JSON array of coverage codes
+    icon = ma.auto_field()
+    order_priority = ma.auto_field()
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    
+    # Calculated fields
+    dependency_info = fields.Method('get_dependency_info', dump_only=True)
+    
+    def get_dependency_info(self, obj):
+        """Return coverage dependency information"""
+        return {
+            'is_standalone': obj.is_standalone or False,
+            'requires': obj.requires_coverages or [],
+            'conflicts_with': obj.conflicts_with or [],
+            'can_be_standalone': obj.is_standalone or not (obj.requires_coverages or [])
+        }
+
+
+class ApplicationTypeSchema(ma.SQLAlchemySchema):
+    """Schema for commercial application type configurations"""
+    class Meta:
+        model = models.ApplicationType
+        load_instance = True
+    
+    id = ma.auto_field(dump_only=True)
+    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    description = ma.auto_field()
+    template_id = ma.auto_field()
+    enabled_sections = fields.Raw(required=True)  # JSON array of section codes
+    required_sections = fields.Raw()  # JSON array
+    optional_sections = fields.Raw()  # JSON array
+    available_coverages = fields.Raw()  # JSON array of coverage codes
+    default_coverages = fields.Raw()  # JSON array
+    step_order = fields.Raw()  # JSON array for wizard flow
+    wizard_config = fields.Raw()  # JSON object for UI configuration
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    
+    # Relationships
+    template = fields.Nested('CommercialDocumentTemplateSchema', dump_only=True)
+    
+    # Calculated fields
+    section_details = fields.Method('get_section_details', dump_only=True)
+    coverage_details = fields.Method('get_coverage_details', dump_only=True)
+    wizard_summary = fields.Method('get_wizard_summary', dump_only=True)
+    
+    def get_section_details(self, obj):
+        """Return detailed information about enabled sections"""
+        if not obj.enabled_sections:
+            return []
+        
+        sections = models.ApplicationSection.query.filter(
+            models.ApplicationSection.code.in_(obj.enabled_sections)
+        ).all()
+        
+        return [{
+            'code': s.code,
+            'name': s.name,
+            'is_required': s.code in (obj.required_sections or []),
+            'is_optional': s.code in (obj.optional_sections or []),
+            'order_priority': s.order_priority
+        } for s in sections]
+    
+    def get_coverage_details(self, obj):
+        """Return detailed information about available coverages"""
+        if not obj.available_coverages:
+            return []
+        
+        coverages = models.CoverageType.query.filter(
+            models.CoverageType.code.in_(obj.available_coverages)
+        ).all()
+        
+        return [{
+            'code': c.code,
+            'name': c.name,
+            'is_default': c.code in (obj.default_coverages or []),
+            'is_standalone': c.is_standalone or False
+        } for c in coverages]
+    
+    def get_wizard_summary(self, obj):
+        """Return summary of wizard configuration"""
+        return {
+            'total_sections': len(obj.enabled_sections or []),
+            'required_sections': len(obj.required_sections or []),
+            'optional_sections': len(obj.optional_sections or []),
+            'total_coverages': len(obj.available_coverages or []),
+            'default_coverages': len(obj.default_coverages or []),
+            'has_template': obj.template_id is not None,
+            'template_name': obj.template.name if obj.template_id and hasattr(obj, 'template') else None
+        }
+
+
+# List/Collection Schemas for Phase 1
+
+class CommercialDocumentTemplateListSchema(Schema):
+    """Response schema for list of templates"""
+    templates = fields.List(fields.Nested(CommercialDocumentTemplateSchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
+
+class ComponentLibraryListSchema(Schema):
+    """Response schema for list of components"""
+    components = fields.List(fields.Nested(ComponentLibrarySchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
+
+class ApplicationSectionListSchema(Schema):
+    """Response schema for list of sections"""
+    sections = fields.List(fields.Nested(ApplicationSectionSchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
+
+class CoverageTypeListSchema(Schema):
+    """Response schema for list of coverage types"""
+    coverages = fields.List(fields.Nested(CoverageTypeSchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
+
+class ApplicationTypeListSchema(Schema):
+    """Response schema for list of application types"""
+    application_types = fields.List(fields.Nested(ApplicationTypeSchema))
+    total = fields.Integer()
+    page = fields.Integer()
+    limit = fields.Integer()
+
