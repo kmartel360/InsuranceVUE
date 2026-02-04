@@ -18,6 +18,7 @@ export const routes = [
       },
       {
         path: 'clients/:clientCode/commercial-applications/:id',
+        name: 'commercial-application-wizard',
         component: () => import('@/views/commercial-applications/ApplicationWizard.vue'),
       },
       {
@@ -121,7 +122,13 @@ export const routes = [
       },
       {
         path: 'admin/template-management/builder',
+        name: 'VisualBuilder',
         component: () => import('@/views/admin/template-management/VisualBuilder.vue'),
+      },
+      {
+        path: 'admin/template-management/application-builder',
+        name: 'ApplicationBuilder',
+        component: () => import('@/views/admin/template-management/ApplicationBuilder.vue'),
       },
       {
         path: 'admin/template-management/application-types',

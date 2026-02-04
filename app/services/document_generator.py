@@ -684,6 +684,8 @@ class CommercialApplicationGenerator:
         replacements['{{chk_cef_rc}}'] = self._format_checkbox(multi_peril.get('cef_rc', False))
         replacements['{{cef_deductible}}'] = str(multi_peril.get('cef_deductible', '') or '')
         replacements['{{cef_limit}}'] = str(multi_peril.get('cef_limit', '') or '')
+        replacements['{{cef_rc_deductible}}'] = str(multi_peril.get('cef_rc_deductible', '') or '')
+        replacements['{{cef_rc_limit}}'] = str(multi_peril.get('cef_rc_limit', '') or '')
         
         # CEF Extensions
         replacements['{{chk_rented_borrowed_equipment}}'] = self._format_checkbox(multi_peril.get('rented_borrowed_equipment', False))
@@ -746,6 +748,10 @@ class CommercialApplicationGenerator:
         replacements['{{chk_specified_extra_expense}}'] = self._format_checkbox(business_interruption.get('specified_extra_expense', False))
         replacements['{{specified_extra_expense_limit}}'] = str(business_interruption.get('specified_extra_expense_limit', '') or '')
         
+        # Additional BI Coverages
+        replacements['{{gross_rent_limit}}'] = str(business_interruption.get('gross_rent_limit', '') or '')
+        replacements['{{extra_expense_limit}}'] = str(business_interruption.get('extra_expense_limit', '') or '')
+        
         # Equipment Breakdown
         equip_breakdown = coverage.get('equipment_breakdown', {})
         replacements['{{chk_equipment_breakdown_quote_broadest}}'] = self._format_checkbox(equip_breakdown.get('quote_broadest_coverage', False))
@@ -760,18 +766,19 @@ class CommercialApplicationGenerator:
         replacements['{{chk_crime_form_a}}'] = self._format_checkbox(crime.get('form_a', False))
         replacements['{{chk_crime_form_b}}'] = self._format_checkbox(crime.get('form_b', False))
         replacements['{{chk_crime_third_party_client}}'] = self._format_checkbox(crime.get('third_party_client_extension', False))
-        replacements['{{crime_section1_deductible}}'] = str(crime.get('section1_deductible', '') or '')
-        replacements['{{crime_section1_limit}}'] = str(crime.get('section1_limit', '') or '')
-        replacements['{{crime_section2_deductible}}'] = str(crime.get('section2_deductible', '') or '')
-        replacements['{{crime_section2_limit}}'] = str(crime.get('section2_limit', '') or '')
-        replacements['{{crime_section3_deductible}}'] = str(crime.get('section3_deductible', '') or '')
-        replacements['{{crime_section3_limit}}'] = str(crime.get('section3_limit', '') or '')
-        replacements['{{crime_section4_deductible}}'] = str(crime.get('section4_deductible', '') or '')
-        replacements['{{crime_section4_limit}}'] = str(crime.get('section4_limit', '') or '')
-        replacements['{{crime_section5_deductible}}'] = str(crime.get('section5_deductible', '') or '')
-        replacements['{{crime_section5_limit}}'] = str(crime.get('section5_limit', '') or '')
+        replacements['{{employee_dishonesty_form}}'] = str(crime.get('employee_dishonesty_form', '') or '')
+        replacements['{{crime_section1_deductible}}'] = str(crime.get('section_1_deductible', '') or '')
+        replacements['{{crime_section1_limit}}'] = str(crime.get('section_1_employee_dishonesty', '') or '')
+        replacements['{{crime_section2_deductible}}'] = str(crime.get('section_2_deductible', '') or '')
+        replacements['{{crime_section2_limit}}'] = str(crime.get('section_2_loss_inside', '') or '')
+        replacements['{{crime_section3_deductible}}'] = str(crime.get('section_3_deductible', '') or '')
+        replacements['{{crime_section3_limit}}'] = str(crime.get('section_3_loss_outside', '') or '')
+        replacements['{{crime_section4_deductible}}'] = str(crime.get('section_4_deductible', '') or '')
+        replacements['{{crime_section4_limit}}'] = str(crime.get('section_4_money_orders', '') or '')
+        replacements['{{crime_section5_deductible}}'] = str(crime.get('section_5_deductible', '') or '')
+        replacements['{{crime_section5_limit}}'] = str(crime.get('section_5_depositors_forgery', '') or '')
         replacements['{{social_engineering_deductible}}'] = str(crime.get('social_engineering_deductible', '') or '')
-        replacements['{{social_engineering_limit}}'] = str(crime.get('social_engineering_limit', '') or '')
+        replacements['{{social_engineering_limit}}'] = str(crime.get('social_engineering_fraud', '') or '')
         
         # Liability Coverage
         liability = coverage.get('liability', {})
@@ -798,6 +805,8 @@ class CommercialApplicationGenerator:
         replacements['{{crane_maximum_lift}}'] = str(liability.get('crane_maximum_lift', '') or '')
         replacements['{{crane_required_limit}}'] = str(liability.get('crane_required_limit', '') or '')
         replacements['{{chk_xcu_removal}}'] = self._format_checkbox(liability.get('xcu_removal', False))
+        replacements['{{xcu_removal_deductible}}'] = str(liability.get('xcu_removal_deductible', '') or '')
+        replacements['{{xcu_removal_limit}}'] = str(liability.get('xcu_removal_limit', '') or '')
         replacements['{{chk_rip_and_tear}}'] = self._format_checkbox(liability.get('rip_and_tear', False))
         replacements['{{chk_broad_form_completed_ops}}'] = self._format_checkbox(liability.get('broad_form_completed_ops', False))
         replacements['{{chk_limited_pollution}}'] = self._format_checkbox(liability.get('limited_pollution', False))
@@ -813,6 +822,20 @@ class CommercialApplicationGenerator:
         replacements['{{chk_umbrella_liability}}'] = self._format_checkbox(liability.get('umbrella_liability', False))
         replacements['{{umbrella_sir}}'] = str(liability.get('umbrella_sir', '') or '')
         replacements['{{umbrella_limit}}'] = str(liability.get('umbrella_limit', '') or '')
+        replacements['{{umbrella_underlying_cgl}}'] = str(liability.get('umbrella_underlying_cgl', '') or '')
+        replacements['{{umbrella_underlying_noa}}'] = str(liability.get('umbrella_underlying_noa', '') or '')
+        replacements['{{umbrella_underlying_auto}}'] = str(liability.get('umbrella_underlying_auto', '') or '')
+        
+        # Cyber/Privacy Breach Coverage
+        cyber = coverage.get('cyber', {})
+        replacements['{{chk_cyber_quote_requested}}'] = self._format_checkbox(cyber.get('quote_requested', False))
+        replacements['{{cyber_requirements}}'] = str(cyber.get('requirements', '') or '')
+        
+        # Legal Advice & Legal Expense Coverage
+        legal = coverage.get('legal', {})
+        replacements['{{chk_legal_advice}}'] = self._format_checkbox(legal.get('legal_advice', False))
+        replacements['{{chk_legal_expense}}'] = self._format_checkbox(legal.get('legal_expense', False))
+        replacements['{{legal_requirements}}'] = str(legal.get('requirements', '') or '')
         
         # Step 6: Additional Parties
         additional_parties = form_data.get('additional_parties', {})

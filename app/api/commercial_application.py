@@ -64,7 +64,7 @@ def create_commercial_application():
     
     Required fields:
     - client_customer_code: Client code
-    - application_type: Type of application
+    - application_type (legacy) OR application_type_id (new modular system): Type of application
     
     Optional fields:
     - form_data: Initial form data (default: {})
@@ -78,21 +78,30 @@ def create_commercial_application():
     if 'client_customer_code' not in data:
         return jsonify({'error': 'client_customer_code is required'}), 400
     
-    if 'application_type' not in data:
-        return jsonify({'error': 'application_type is required'}), 400
+    # Support both legacy application_type and new application_type_id
+    if 'application_type' not in data and 'application_type_id' not in data:
+        return jsonify({'error': 'application_type or application_type_id is required'}), 400
     
     # Verify client exists
     client = models.Client.query.get(data['client_customer_code'])
     if not client:
         return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
     
+    # If application_type_id provided, get the application type code for legacy field
+    app_type_code = data.get('application_type', 'contractor_with_location')
+    if 'application_type_id' in data:
+        app_type = models.ApplicationType.query.get(data['application_type_id'])
+        if app_type:
+            app_type_code = app_type.code
+    
     # Create application
     application = models.CommercialApplication(
         client_customer_code=data['client_customer_code'],
-        application_type=data['application_type'],
+        application_type=app_type_code,
+        application_type_id=data.get('application_type_id'),
         form_data=data.get('form_data', {}),
         created_by=data.get('created_by'),
-        status='draft'
+        status=data.get('status', 'draft')
     )
     
     db.session.add(application)
@@ -109,7 +118,8 @@ def update_commercial_application(id):
     Updateable fields:
     - form_data: Form data (merged with existing)
     - status: Application status
-    - application_type: Application type (contractor_with_location or contractor_no_location)
+    - application_type: Application type (legacy - contractor_with_location or contractor_no_location)
+    - application_type_id: Application type ID (new modular system)
     """
     application = models.CommercialApplication.query.get_or_404(id)
     data = request.get_json()
@@ -133,8 +143,16 @@ def update_commercial_application(id):
         application.form_data = existing_data
         flag_modified(application, 'form_data')
     
-    # Update application_type if provided
-    if 'application_type' in data:
+    # Update application_type_id if provided (new modular system)
+    if 'application_type_id' in data:
+        application.application_type_id = data['application_type_id']
+        # Update legacy field too
+        app_type = models.ApplicationType.query.get(data['application_type_id'])
+        if app_type:
+            application.application_type = app_type.code
+    
+    # Update application_type if provided (legacy)
+    if 'application_type' in data and 'application_type_id' not in data:
         valid_types = ['contractor_with_location', 'contractor_no_location']
         if data['application_type'] not in valid_types:
             return jsonify({'error': f'Invalid application_type. Must be one of: {", ".join(valid_types)}'}), 400

@@ -1,685 +1,401 @@
 <template>
   <v-container fluid class="pa-6">
-    <v-card>
+    <!-- Application Type Selection (for new applications) -->
+    <v-card v-if="!selectedApplicationType && isNew">
+      <v-card-title class="pa-4">
+        <v-icon class="mr-2" color="primary">ri-file-add-line</v-icon>
+        <span class="text-h5">New Commercial Application</span>
+      </v-card-title>
+      <v-divider />
+      <v-card-text class="pa-6">
+        <h3 class="text-h6 mb-4">Select Application Type</h3>
+        <v-row>
+          <v-col
+            v-for="appType in applicationTypes"
+            :key="appType.id"
+            cols="12"
+            md="6"
+          >
+            <v-card
+              :variant="selectedTypeId === appType.id ? 'tonal' : 'outlined'"
+              :color="selectedTypeId === appType.id ? 'primary' : undefined"
+              class="cursor-pointer"
+              hover
+              @click="selectedTypeId = appType.id"
+            >
+              <v-card-text class="pa-4">
+                <div class="d-flex align-center mb-2">
+                  <v-icon size="32" class="mr-3" color="primary">ri-file-text-line</v-icon>
+                  <h4 class="text-h6">{{ appType.name }}</h4>
+                </div>
+                <p class="text-body-2 text-grey mb-0">{{ appType.description }}</p>
+              </v-card-text>
+            </v-card>
+          </v-col>
+        </v-row>
+      </v-card-text>
+      <v-card-actions class="pa-4">
+        <v-btn variant="text" @click="router.back()">Cancel</v-btn>
+        <v-spacer />
+        <v-btn
+          color="primary"
+          :disabled="!selectedTypeId"
+          @click="selectApplicationType"
+        >
+          Continue
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+
+    <!-- Dynamic Wizard (after type selection or for existing applications) -->
+    <v-card v-else-if="selectedApplicationType" :loading="loading">
       <v-card-title class="d-flex align-center pa-4">
-        <v-icon class="mr-2" color="primary">mdi-file-document-multiple</v-icon>
-        <span class="text-h5">Commercial Application - {{ applicationTypeName }}</span>
+        <v-btn icon variant="text" @click="router.back()" class="mr-2">
+          <v-icon>ri-arrow-left-line</v-icon>
+        </v-btn>
+        <v-icon class="mr-2" color="primary">ri-file-document-line</v-icon>
+        <span class="text-h5">{{ selectedApplicationType.name }}</span>
         <v-spacer />
         <v-chip
           :color="statusColor"
           label
           class="text-uppercase font-weight-bold"
         >
-          {{ formData.status || 'Draft' }}
+          {{ formData.status || 'DRAFT' }}
         </v-chip>
       </v-card-title>
 
       <v-divider />
 
-      <!-- Stepper -->
-      <v-stepper
-        v-model="currentStep"
-        alt-labels
-      >
+      <!-- Dynamic Stepper -->
+      <v-stepper v-model="currentStepIndex" alt-labels>
         <v-stepper-header>
-          <v-stepper-item
-            :complete="currentStep > 1"
-            :value="1"
-            title="Business Information"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 2"
-            :value="2"
-            title="Operations & Revenue"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 3"
-            :value="3"
-            title="Insurance History"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 4"
-            :value="4"
-            title="Other Exposures"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 5"
-            :value="5"
-            title="Location & Premises"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 6"
-            :value="6"
-            title="Additional Parties"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 7"
-            :value="7"
-            title="Coverage Schedule"
-            editable
-          />
-          <v-divider />
-          <v-stepper-item
-            :complete="currentStep > 8"
-            :value="8"
-            title="Review & Declarations"
-            editable
-          />
+          <template v-for="(step, index) in wizardSteps" :key="step.step_id">
+            <v-stepper-item
+              :complete="currentStepIndex > index + 1"
+              :value="index + 1"
+              :title="step.name"
+              editable
+            />
+            <v-divider v-if="index < wizardSteps.length - 1" />
+          </template>
         </v-stepper-header>
       </v-stepper>
 
       <v-divider />
 
-      <!-- Step Content -->
-      <v-card-text class="pa-6">
-        <v-window v-model="currentStep">
-          <!-- Step 1: Business Information -->
-          <v-window-item :value="1" :key="1">
-            <Step1Business v-model="formData" :client="client" />
-          </v-window-item>
-
-          <!-- Step 2: Operations, Revenue & Employees -->
-          <v-window-item :value="2" :key="2">
-            <Step2Operations v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 3: Insurance History -->
-          <v-window-item :value="3" :key="3">
-            <Step3InsuranceHistory v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 4: Other Exposures -->
-          <v-window-item :value="4" :key="4">
-            <Step4OtherExposures v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 5: Location & Premises -->
-          <v-window-item :value="5" :key="5">
-            <Step5Premises v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 6: Additional Parties -->
-          <v-window-item :value="6" :key="6">
-            <Step6AdditionalParties v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 7: Coverage Schedule -->
-          <v-window-item :value="7" :key="7">
-            <Step7Coverage v-model="formData" />
-          </v-window-item>
-
-          <!-- Step 8: Review & Declarations -->
-          <v-window-item :value="8" :key="8">
-            <Step8Review v-model="formData" />
+      <!-- Dynamic Step Content -->
+      <v-card-text class="pa-6" style="min-height: 400px">
+        <v-window v-model="currentStepIndex">
+          <v-window-item
+            v-for="(step, index) in wizardSteps"
+            :key="step.step_id"
+            :value="index + 1"
+          >
+            <h2 class="text-h5 mb-2">{{ step.name }}</h2>
+            <p v-if="step.description" class="text-body-2 text-grey mb-6">{{ step.description }}</p>
+            
+            <DynamicStep
+              v-if="loadedStepConfigs[step.step_id]"
+              :stepConfig="loadedStepConfigs[step.step_id]"
+              v-model="formData"
+              :is-builder-mode="false"
+              :initial-sections="getStepComponents(step)"
+            />
           </v-window-item>
         </v-window>
       </v-card-text>
 
       <v-divider />
 
-      <!-- Navigation Actions -->
+      <!-- Navigation Footer -->
       <v-card-actions class="pa-4">
         <v-btn
-          v-if="currentStep > 1"
-          variant="outlined"
-          @click="previousStep"
-        >
-          <v-icon start>mdi-chevron-left</v-icon>
-          Previous
-        </v-btn>
-
-        <v-btn
           variant="text"
-          color="secondary"
-          @click="returnToClient"
-        >
-          <v-icon start>mdi-arrow-left</v-icon>
-          Return to Client
-        </v-btn>
-
-        <v-spacer />
-
-        <v-btn
-          color="grey-lighten-1"
-          variant="outlined"
           @click="saveAsDraft"
           :loading="saving"
         >
-          <v-icon start>mdi-content-save</v-icon>
           Save Draft
         </v-btn>
-
+        <v-spacer />
         <v-btn
-          v-if="applicationId"
-          color="info"
-          variant="outlined"
-          @click="generateDocument"
-          :loading="generating"
-          class="ml-2"
+          v-if="currentStepIndex > 1"
+          variant="text"
+          prepend-icon="ri-arrow-left-line"
+          @click="currentStepIndex--"
         >
-          <v-icon start>mdi-file-download</v-icon>
-          Generate Document
+          Previous
         </v-btn>
-
         <v-btn
-          v-if="currentStep < 8"
+          v-if="currentStepIndex < wizardSteps.length"
           color="primary"
-          @click="nextStep"
+          append-icon="ri-arrow-right-line"
+          @click="currentStepIndex++"
         >
           Next
-          <v-icon end>mdi-chevron-right</v-icon>
         </v-btn>
-
         <v-btn
-          v-if="currentStep === 8"
+          v-else
           color="success"
+          prepend-icon="ri-check-line"
           @click="submitApplication"
-          :loading="submitting"
+          :loading="saving"
         >
-          <v-icon start>mdi-check-circle</v-icon>
           Submit Application
         </v-btn>
       </v-card-actions>
     </v-card>
 
-    <!-- Auto-save snackbar -->
-    <v-snackbar
-      v-model="showSaveNotification"
-      timeout="2000"
-      color="success"
-      location="bottom right"
-    >
-      <v-icon start>mdi-check</v-icon>
-      Auto-saved at {{ lastSaveTime }}
-    </v-snackbar>
-
-    <!-- General notification snackbar -->
-    <v-snackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      timeout="3000"
-      location="top"
-    >
-      {{ snackbarText }}
-    </v-snackbar>
+    <!-- Loading State -->
+    <v-card v-else>
+      <v-card-text class="text-center pa-12">
+        <v-progress-circular indeterminate color="primary" size="64" />
+        <p class="text-h6 mt-4">Loading application...</p>
+      </v-card-text>
+    </v-card>
   </v-container>
+
+  <!-- Snackbar for notifications -->
+  <v-snackbar
+    v-model="snackbar"
+    :color="snackbarColor"
+    :timeout="3000"
+    location="top"
+  >
+    {{ snackbarMessage }}
+  </v-snackbar>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import api from '@/services/api'
-
-// Step components
-import Step1Business from './steps/Step1Business.vue'
-import Step2Operations from './steps/Step2Operations.vue'
-import Step3InsuranceHistory from './steps/Step3InsuranceHistory.vue'
-import Step4OtherExposures from './steps/Step4OtherExposures.vue'
-import Step5Premises from './steps/Step5Premises.vue'
-import Step6AdditionalParties from './steps/Step6AdditionalParties.vue'
-import Step7Coverage from './steps/Step7Coverage.vue'
-import Step8Review from './steps/Step8Review.vue'
+import DynamicStep from './steps/DynamicStep.vue'
+import axios from 'axios'
 
 const route = useRoute()
 const router = useRouter()
 
-// Snackbar for notifications
+// Snackbar state
 const snackbar = ref(false)
-const snackbarText = ref('')
+const snackbarMessage = ref('')
 const snackbarColor = ref('success')
 
-// State
-const currentStep = ref(1)
-const applicationType = ref(null) // Store the application type
+const showSuccess = (message) => {
+  snackbarMessage.value = message
+  snackbarColor.value = 'success'
+  snackbar.value = true
+}
 
-const formData = ref({
-  status: 'draft',
-  broker_info: {
-    name: 'Kevin Martel',
-    date: new Date().toISOString().split('T')[0],
-    all_risks_branch: '',
-    phone: '',
-    email: '',
-    known_since_month: '',
-    known_since_year: '',
-    new_to_office: 'No',
-    reviewed_website: 'No',
-    contact_person: ''
-  },
-  insured_info: {
-    arib_number: '',
-    name: '',
-    operating_name: '',
-    mailing_address: '',
-    city: '',
-    province: 'ON',
-    postal_code: '',
-    phone: '',
-    fax: '',
-    email: '',
-    country: 'Canada',
-    years_in_business: null,
-    website: '',
-    credit_score_consent: false
-  },
-  policy_info: {
-    effective_date: '',
-    expiry_date: ''
-  },
-  operations: {
-    revenue_breakdown: [],
-    has_other_business_operations: 'No',
-    other_business_details: '',
-    subcontractors_hired: 'No',
-    percentage_subcontracted: '',
-    subcontractor_insurance_required: 'No',
-    subcontractor_minimum_limit: '',
-    subcontractor_work_type: '',
-    years_in_business_under_current_name: '',
-    years_experience_in_operations: '',
-    operated_under_different_name: 'No',
-    previous_business_names: ''
-  },
-  employees: {
-    full_time: 0,
-    part_time: 0
-  },
-  insurance_history: {
-    is_new_venture: false,
-    currently_without_insurance: false,
-    has_other_explanation: false,
-    other_explanation: '',
-    insurance_cancelled: 'No',
-    insurance_cancelled_explanation: '',
-    policy: {
-      policy_type: '',
-      broker: '',
-      insurer: '',
-      expiry_date: '',
-      expiring_premium: null,
-      target_premium: null,
-      renewal_offered: 'N/A'
-    },
-    other_policies: [
-      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' },
-      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' },
-      { coverage_type: '', insurer: '', policy_number: '', expiry_date: '' }
-    ],
-    claims: [
-      { date: '', type: '', description: '', amount_paid: null, status: '' },
-      { date: '', type: '', description: '', amount_paid: null, status: '' },
-      { date: '', type: '', description: '', amount_paid: null, status: '' },
-      { date: '', type: '', description: '', amount_paid: null, status: '' },
-      { date: '', type: '', description: '', amount_paid: null, status: '' },
-      { date: '', type: '', description: '', amount_paid: null, status: '' }
-    ]
-  },
-  premises: {
-    has_business_location: 'no',
-    address: '',
-    city: '',
-    province: 'ON',
-    postal_code: '',
-    ownership: '',
-    building_type: '',
-    square_footage: null,
-    year_built: null,
-    building_value: null,
-    contents_value: null,
-    has_fire_alarm: false,
-    has_sprinkler: false,
-    has_security_alarm: false,
-    has_security_cameras: false,
-    equipment_description: '',
-    equipment_value: null,
-    equipment_location: ''
-  },
-  vehicles: [],
-  coverage: {
-    general_aggregate: '',
-    per_occurrence: '',
-    products_completed_ops: '',
-    personal_advertising_injury: '',
-    medical_payments: '',
-    deductible: '',
-    tenants_legal_liability_required: false,
-    tenants_legal_liability_limit: '',
-    non_owned_auto_required: false,
-    employers_liability_required: false,
-    employers_liability_limit: '',
-    cross_liability_required: false,
-    waiver_of_subrogation_required: false,
-    additional_insureds: [],
-    special_requirements: ''
-  },
-  employees: {
-    full_time: null,
-    part_time: null,
-    seasonal: null,
-    payroll_breakdown: [],
-    independent_contractors_count: null,
-    independent_contractors_cost: null,
-    wsib_account_number: '',
-    wsib_clearance_status: '',
-    wsib_clearance_date: '',
-    wsib_rate_class: '',
-    workers_comp_claims: [],
-    has_safety_program: false,
-    safety_program_description: '',
-    provides_safety_training: false,
-    safety_officer_name: '',
-    last_safety_audit_date: ''
-  },
-  certificate_holders: [],
-  mortgagees: [],
-  prior_insurance: {
-    had_prior_coverage: 'no',
-    prior_insurer: '',
-    prior_policy_number: '',
-    prior_expiry_date: '',
-    prior_premium: null,
-    reason_for_change: ''
-  },
-  declarations: {
-    accuracy_confirmed: false,
-    understands_no_coverage: false,
-    applicant_name: '',
-    applicant_title: '',
-    signature_date: ''
-  },
-  high_hazard: {
-    operations: {},
-    details: '',
-    performed_by_others: 'No',
-    performed_by_others_details: '',
-    maximum_height_feet: null,
-    maximum_excavation_depth_feet: null
-  },
-  design_exposure: {
-    provides_design_services: 'No',
-    design_type: '',
-    who_prepares: '',
-    design_description: '',
-    has_professional_liability: 'No',
-    professional_liability_limit: '',
-    professional_liability_carrier: ''
-  },
-  xcu_exposure: {
-    explosion: { has_exposure: 'No', details: '' },
-    collapse: { has_exposure: 'No', details: '' },
-    underground: {
-      has_exposure: 'No',
-      details: '',
-      maximum_depth_feet: null,
-      shoring_methods: '',
-      utilities_located: 'No',
-      one_call_system: false,
-      competent_person_on_site: false
-    }
-  },
-  // USA and Foreign operations removed - not needed
-  loss_payees: [],
-  additional_insureds: [],
-  waivers: {},
-  remarks: ''
-})
-const client = ref(null)
-const applicationId = ref(null)
+const showError = (message) => {
+  snackbarMessage.value = message
+  snackbarColor.value = 'error'
+  snackbar.value = true
+}
+
+// Route params
+const applicationId = computed(() => route.params.id)
+const isNew = computed(() => route.params.id === 'new')
+
+// State
+const loading = ref(false)
 const saving = ref(false)
-const submitting = ref(false)
-const generating = ref(false)
-const showSaveNotification = ref(false)
-const lastSaveTime = ref('')
-let autoSaveInterval = null
+const applicationTypes = ref([])
+const selectedTypeId = ref(null)
+const selectedApplicationType = ref(null)
+const wizardSteps = ref([])
+const loadedStepConfigs = ref({})
+const currentStepIndex = ref(1)
+const formData = ref({
+  status: 'DRAFT',
+  basic_info: {},
+  business_info: {},
+  premises: {},
+  protection: {},
+  claims: {},
+  additional_interests: {},
+  coverage: {}
+})
 
 // Computed
-const applicationTypeName = computed(() => {
-  const type = applicationType.value || route.query.type || 'contractor_with_location'
-  const names = {
-    contractor_no_location: 'Contractors (No Business Location)',
-    contractor_with_location: 'Contractors (With Business Location)',
-    business_services: 'Business Services'
-  }
-  return names[type] || 'Commercial Application'
-})
-
 const statusColor = computed(() => {
-  const status = formData.value.status
-  return {
-    draft: 'grey',
-    completed: 'blue',
-    submitted: 'orange',
-    bound: 'success'
-  }[status] || 'grey'
+  const status = formData.value.status || 'DRAFT'
+  const colors = {
+    'DRAFT': 'grey',
+    'SUBMITTED': 'info',
+    'APPROVED': 'success',
+    'REJECTED': 'error'
+  }
+  return colors[status] || 'grey'
 })
-
-const steps = computed(() => [
-  { value: 1, title: 'Business Information' },
-  { value: 2, title: 'Operations & Employees' },
-  { value: 3, title: 'Insurance History' },
-  { value: 4, title: 'Other Exposures' },
-  { value: 5, title: 'Location & Premises' },
-  { value: 6, title: 'Additional Parties' },
-  { value: 7, title: 'Coverage Schedule' },
-  { value: 8, title: 'Review & Declarations' }
-])
 
 // Methods
-const loadClient = async () => {
-  const clientCode = route.params.clientCode
-  if (!clientCode) return
-
+async function loadApplicationTypes() {
   try {
-    const response = await api.get(`/clients/${clientCode}`)
-    client.value = response.data
+    const response = await axios.get('/api/template-management/application-types')
+    applicationTypes.value = response.data.application_types || response.data
   } catch (error) {
-    showSnackbar('Failed to load client data', 'error')
-    console.error('Error loading client:', error)
+    console.error('Failed to load application types:', error)
+    showError('Failed to load application types')
   }
 }
 
-const loadApplication = async () => {
-  const appId = route.params.id
-  if (!appId || appId === 'new') return
+async function selectApplicationType() {
+  if (!selectedTypeId.value) return
+  
+  selectedApplicationType.value = applicationTypes.value.find(
+    t => t.id === selectedTypeId.value
+  )
+  
+  await loadWizardConfiguration()
+}
 
+async function loadWizardConfiguration() {
+  if (!selectedApplicationType.value) return
+  
+  loading.value = true
   try {
-    const response = await api.get(`/commercial-applications/${appId}`)
-    applicationId.value = response.data.id
+    // Load wizard steps for this application type
+    const response = await axios.get(
+      `/api/template-management/application-types/${selectedApplicationType.value.id}`
+    )
     
-    // Store the application type from the loaded application
-    applicationType.value = response.data.application_type
+    // Use section_details or step_order to determine wizard steps
+    const appType = response.data
+    const componentIds = appType.step_order || appType.enabled_components || []
     
-    // Merge loaded data with default structure to ensure all required fields exist
-    const loadedData = response.data.form_data || {}
-    formData.value = {
-      ...formData.value,
-      ...loadedData,
-      broker_info: {
-        ...formData.value.broker_info,
-        ...(loadedData.broker_info || {})
-      }
+    // Get component details from section_details
+    const sectionDetails = appType.section_details || []
+    
+    // Build wizard steps from section details, ordered by step_order
+    wizardSteps.value = componentIds
+      .map(id => sectionDetails.find(s => s.id === id))
+      .filter(s => s) // Remove any null/undefined
+      .map(s => ({
+        step_id: s.id,
+        name: s.name,
+        code: s.code,
+        is_required: s.is_required,
+        order_priority: s.order_priority
+      }))
+    
+    console.log('Loaded wizard steps:', wizardSteps.value)
+    
+    // Load step configurations
+    for (const step of wizardSteps.value) {
+      await loadStepConfig(step.step_id)
     }
   } catch (error) {
-    showSnackbar('Failed to load application', 'error')
-    console.error('Error loading application:', error)
+    console.error('Failed to load wizard configuration:', error)
+    showError('Failed to load wizard configuration')
+  } finally {
+    loading.value = false
   }
 }
 
-const saveApplication = async (silent = false) => {
+async function loadStepConfig(stepId) {
+  try {
+    const response = await axios.get(`/api/template-management/components/${stepId}`)
+    loadedStepConfigs.value[stepId] = response.data
+  } catch (error) {
+    console.error(`Failed to load step config for ${stepId}:`, error)
+  }
+}
+
+function getStepComponents(step) {
+  const config = loadedStepConfigs.value[step.step_id]
+  return config?.sections || []
+}
+
+async function loadExistingApplication() {
+  if (isNew.value) return
+  
+  loading.value = true
+  try {
+    const response = await axios.get(`/api/commercial-applications/${applicationId.value}`)
+    const app = response.data
+    
+    formData.value = app.form_data || formData.value
+    
+    // Load application type and wizard config
+    if (app.application_type_id) {
+      await loadApplicationTypes()
+      selectedApplicationType.value = applicationTypes.value.find(
+        t => t.id === app.application_type_id
+      )
+      selectedTypeId.value = app.application_type_id
+      await loadWizardConfiguration()
+    }
+  } catch (error) {
+    console.error('Failed to load application:', error)
+    showError('Failed to load application')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function saveAsDraft() {
   saving.value = true
-
   try {
-    // Use stored applicationType if available (for existing apps), otherwise use route.query.type (for new apps)
-    const appType = applicationType.value || route.query.type || 'contractor_with_location'
-    
     const payload = {
-      client_customer_code: route.params.clientCode,
-      application_type: appType,
-      status: formData.value.status,
-      form_data: formData.value
+      client_id: route.query.clientId,
+      application_type_id: selectedApplicationType.value.id,
+      form_data: formData.value,
+      status: 'DRAFT'
     }
     
-    // Store the application type for future saves
-    applicationType.value = appType
-
-    let response
-    if (applicationId.value) {
-      // Update existing
-      response = await api.put(`/commercial-applications/${applicationId.value}`, payload)
-    } else {
-      // Create new
-      response = await api.post('/commercial-applications', payload)
-      applicationId.value = response.data.id
-      
-      // Update URL to include the ID
+    if (isNew.value) {
+      const response = await axios.post('/api/commercial-applications', payload)
+      showSuccess('Application saved as draft')
+      // Update route to edit mode
       router.replace({
-        params: { ...route.params, id: response.data.id }
+        name: 'commercial-application-wizard',
+        params: { id: response.data.id },
+        query: route.query
       })
-    }
-
-    if (!silent) {
-      showSnackbar('Application saved successfully', 'success')
     } else {
-      showSaveNotification.value = true
-      lastSaveTime.value = new Date().toLocaleTimeString()
+      await axios.put(`/api/commercial-applications/${applicationId.value}`, payload)
+      showSuccess('Application updated')
     }
   } catch (error) {
-    if (!silent) {
-      showSnackbar('Failed to save application', 'error')
-    }
-    console.error('Error saving application:', error)
+    console.error('Failed to save application:', error)
+    showError('Failed to save application')
   } finally {
     saving.value = false
   }
 }
 
-const saveAsDraft = () => {
-  formData.value.status = 'draft'
-  saveApplication(false)
-}
-
-const submitApplication = async () => {
-  submitting.value = true
-
+async function submitApplication() {
+  saving.value = true
   try {
-    formData.value.status = 'submitted'
-    await saveApplication(false)
+    const payload = {
+      client_id: route.query.clientId,
+      application_type_id: selectedApplicationType.value.id,
+      form_data: formData.value,
+      status: 'SUBMITTED'
+    }
     
-    showSnackbar('Application submitted successfully!', 'success')
-    
-    // Navigate back to client detail
-    setTimeout(() => {
-      router.push(`/clients/${route.params.clientCode}`)
-    }, 1500)
-  } catch (error) {
-    showSnackbar('Failed to submit application', 'error')
-  } finally {
-    submitting.value = false
-  }
-}
-
-const generateDocument = async () => {
-  generating.value = true
-
-  try {
-    // First save the current state
-    await saveApplication(true)
-    
-    // Then generate the document - send empty JSON object to ensure proper Content-Type
-    const response = await api.post(`/commercial-applications/${applicationId.value}/generate`, {})
-    
-    if (response.data.success) {
-      showSnackbar('Document generated successfully!', 'success')
-      
-      // Open the document in a new window or trigger download
-      // For now, just show success message with path
-      
-      // TODO: Add download endpoint to serve the file
-      showSnackbar(`Document saved to: ${response.data.document_path}`, 'info')
+    if (isNew.value) {
+      await axios.post('/api/commercial-applications', payload)
     } else {
-      showSnackbar('Document generation failed', 'error')
+      await axios.put(`/api/commercial-applications/${applicationId.value}`, payload)
     }
+    
+    showSuccess('Application submitted successfully')
+    router.push({ name: 'clients-profile', params: { code: route.query.clientId } })
   } catch (error) {
-    console.error('Error generating document:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to generate document', 'error')
+    console.error('Failed to submit application:', error)
+    showError('Failed to submit application')
   } finally {
-    generating.value = false
+    saving.value = false
   }
 }
-
-const nextStep = () => {
-  if (currentStep.value < 8) {
-    currentStep.value++
-  }
-}
-
-const previousStep = () => {
-  if (currentStep.value > 1) {
-    currentStep.value--
-  }
-}
-
-const returnToClient = () => {
-  const clientCode = route.params.clientCode
-  if (clientCode) {
-    router.push(`/clients/${clientCode}`)
-  } else {
-    router.push('/clients')
-  }
-}
-
-const startAutoSave = () => {
-  // Auto-save every 30 seconds
-  autoSaveInterval = setInterval(() => {
-    if (formData.value.status === 'draft') {
-      saveApplication(true)
-    }
-  }, 30000)
-}
-
-const stopAutoSave = () => {
-  if (autoSaveInterval) {
-    clearInterval(autoSaveInterval)
-  }
-}
-
-const showSnackbar = (text, color = 'success') => {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
-
-// Watch for form changes to enable auto-save
-watch(() => formData.value, () => {
-  // Form has changes
-}, { deep: true })
 
 // Lifecycle
 onMounted(async () => {
-  await loadClient()
-  await loadApplication()
-  startAutoSave()
-})
-
-onBeforeUnmount(() => {
-  stopAutoSave()
+  if (isNew.value) {
+    await loadApplicationTypes()
+  } else {
+    await loadExistingApplication()
+  }
 })
 </script>
-
-<style scoped>
-.v-stepper {
-  box-shadow: none !important;
-}
-</style>

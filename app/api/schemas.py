@@ -983,14 +983,16 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
             return []
         
         sections = models.ApplicationComponent.query.filter(
-            models.ApplicationComponent.code.in_(obj.enabled_components)
+            models.ApplicationComponent.id.in_(obj.enabled_components),
+            models.ApplicationComponent.is_active == True
         ).all()
         
         return [{
+            'id': s.id,
             'code': s.code,
             'name': s.name,
-            'is_required': s.code in (obj.required_components or []),
-            'is_optional': s.code in (obj.optional_components or []),
+            'is_required': s.id in (obj.required_components or []),
+            'is_optional': s.id in (obj.optional_components or []),
             'order_priority': s.order_priority
         } for s in sections]
     

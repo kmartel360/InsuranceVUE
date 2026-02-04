@@ -918,6 +918,17 @@ const createCommercialApplication = (applicationType) => {
   })
 }
 
+// NEW: Create commercial application using dynamic wizard
+const createNewCommercialApplication = () => {
+  router.push({
+    name: 'commercial-application-wizard',
+    params: { 
+      clientCode: route.params.customerCode,
+      id: 'new' 
+    }
+  })
+}
+
 const loadCommercialApplications = async () => {
   loadingApplications.value = true
   try {
@@ -1042,6 +1053,21 @@ onMounted(() => {
             </VListItem>
           </VList>
         </VMenu>
+        
+        <!-- NEW: Dynamic Commercial Application Wizard -->
+        <VBtn
+          color="secondary"
+          variant="tonal"
+          class="me-2"
+          @click="createNewCommercialApplication"
+        >
+          <VIcon
+            start
+            icon="ri-file-list-3-line"
+          />
+          Commercial Application (NEW)
+        </VBtn>
+        
         <VBtn
           color="success"
           class="me-2"
@@ -1766,6 +1792,14 @@ onMounted(() => {
                 <VIcon icon="ri-file-list-3-line" class="me-2" />
                 Commercial Applications
                 <VChip size="small" class="ms-2">{{ commercialApplications.length }}</VChip>
+                <VSpacer />
+                <VBtn
+                  color="primary"
+                  prepend-icon="ri-add-line"
+                  @click="router.push(`/clients/${route.params.customerCode}/commercial-applications/new`)"
+                >
+                  New Commercial Application
+                </VBtn>
               </VCardTitle>
               <VCardText>
                 <VDataTable

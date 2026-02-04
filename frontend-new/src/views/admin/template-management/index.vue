@@ -100,8 +100,58 @@
 
     <!-- Management Cards -->
     <VRow>
+      <!-- Visual Builder Card (NEW - Primary Tool) -->
+      <VCol cols="12" md="6" lg="4">
+        <VCard
+          class="cursor-pointer"
+          hover
+          @click="navigateTo('builder')"
+          color="purple-lighten-5"
+          elevation="2"
+        >
+          <VCardText class="text-center pa-6">
+            <VAvatar size="72" color="purple" variant="tonal" class="mb-4">
+              <VIcon size="36">
+                ri-layout-masonry-line
+              </VIcon>
+            </VAvatar>
+            <h3 class="text-h6 mb-2">
+              🎨 Visual Builder
+            </h3>
+            <p class="text-body-2 text-medium-emphasis mb-0">
+              <strong>WYSIWYG Editor:</strong> Create & arrange form components for wizard steps
+            </p>
+          </VCardText>
+        </VCard>
+      </VCol>
+
+      <!-- Application Builder Card (NEW - Primary Tool) -->
+      <VCol cols="12" md="6" lg="4">
+        <VCard
+          class="cursor-pointer"
+          hover
+          @click="navigateTo('application-builder')"
+          color="indigo-lighten-5"
+          elevation="2"
+        >
+          <VCardText class="text-center pa-6">
+            <VAvatar size="72" color="indigo" variant="tonal" class="mb-4">
+              <VIcon size="36">
+                ri-file-settings-line
+              </VIcon>
+            </VAvatar>
+            <h3 class="text-h6 mb-2">
+              📋 Application Builder
+            </h3>
+            <p class="text-body-2 text-medium-emphasis mb-0">
+              <strong>Configure Applications:</strong> Select steps & components for each application type
+            </p>
+          </VCardText>
+        </VCard>
+      </VCol>
+
       <!-- Template Manager Card -->
-      <VCol cols="12" md="6" lg="3">
+      <VCol cols="12" md="6" lg="4">
         <VCard
           class="cursor-pointer"
           hover
@@ -122,7 +172,10 @@
           </VCardText>
         </VCard>
       </VCol>
+    </VRow>
 
+    <!-- Secondary Tools -->
+    <VRow class="mt-4">
       <!-- Component Library Card -->
       <VCol cols="12" md="6" lg="3">
         <VCard
@@ -140,7 +193,7 @@
               Component Library
             </h3>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Create reusable form components with field schemas and validation
+              View all reusable form components (advanced)
             </p>
           </VCardText>
         </VCard>
@@ -163,7 +216,7 @@
               Section Manager
             </h3>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Build application sections by linking components with configuration
+              View wizard steps & linked components (advanced)
             </p>
           </VCardText>
         </VCard>
@@ -186,7 +239,7 @@
               Application Types
             </h3>
             <p class="text-body-2 text-medium-emphasis mb-0">
-              Configure application types, select sections, assign templates
+              View all application type configurations (advanced)
             </p>
           </VCardText>
         </VCard>
