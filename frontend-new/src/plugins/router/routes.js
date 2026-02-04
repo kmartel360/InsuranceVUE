@@ -102,6 +102,31 @@ export const routes = [
         path: 'admin/user-management',
         component: () => import('@/views/pages/admin/UserManagement.vue'),
       },
+      // Template Management System (Phase 2)
+      {
+        path: 'admin/template-management',
+        component: () => import('@/views/admin/template-management/index.vue'),
+      },
+      {
+        path: 'admin/template-management/templates',
+        component: () => import('@/views/admin/template-management/templates-simple.vue'),
+      },
+      {
+        path: 'admin/template-management/components',
+        component: () => import('@/views/admin/template-management/components.vue'),
+      },
+      {
+        path: 'admin/template-management/sections',
+        component: () => import('@/views/admin/template-management/sections.vue'),
+      },
+      {
+        path: 'admin/template-management/builder',
+        component: () => import('@/views/admin/template-management/VisualBuilder.vue'),
+      },
+      {
+        path: 'admin/template-management/application-types',
+        component: () => import('@/views/admin/template-management/application-types-simple.vue'),
+      },
     ],
   },
   {

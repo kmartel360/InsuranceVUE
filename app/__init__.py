@@ -49,6 +49,7 @@ def create_app(config_object=Config):
     from .api.referral import referral_bp
     from .api.email_template import bp as email_template_bp
     from .api.template import template_bp
+    from .api.template_management import template_mgmt_bp  # Phase 2: Modular Document System
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
@@ -57,6 +58,7 @@ def create_app(config_object=Config):
     app.register_blueprint(referral_bp)
     app.register_blueprint(email_template_bp)
     app.register_blueprint(template_bp)
+    app.register_blueprint(template_mgmt_bp)  # Phase 2: Modular Document System
     
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)

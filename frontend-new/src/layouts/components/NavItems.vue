@@ -142,6 +142,27 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       to: '/email-templates',
     }"
   />
+
+  <VerticalNavGroup
+    :item="{
+      title: 'Template Builder',
+      icon: 'ri-brush-line',
+    }"
+  >
+    <VerticalNavLink
+      :item="{
+        title: 'Sections',
+        to: '/admin/template-management/sections',
+      }"
+    />
+    <VerticalNavLink
+      :item="{
+        title: 'Visual Editor',
+        to: '/admin/template-management/builder',
+      }"
+    />
+  </VerticalNavGroup>
+
   
   <VerticalNavLink
     :item="{
@@ -179,6 +200,14 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       title: 'Templates & Categories',
       icon: 'ri-file-list-3-line',
       to: '/admin/templates',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Template Management',
+      icon: 'ri-file-settings-line',
+      to: '/admin/template-management',
     }"
   />
 </template>

@@ -56,46 +56,46 @@ Hardcoded Approach:
 
 ## New System Design
 
-### Conceptual Architecture (Hierarchical Components)
+### Conceptual Architecture (Hierarchical Structure)
 ```
 Application Type (Top Level)
 │
-├─ Section: "Operations & Revenue"
-│   ├─ Component: Revenue Breakdown Table (10 rows)
-│   ├─ Component: Subcontracting Details Form
-│   ├─ Component: Experience Fields
-│   └─ Component: Safety Program Questionnaire
+├─ Component: "Operations & Revenue" (Wizard Step)
+│   ├─ Section: Revenue Breakdown Table (10 rows)
+│   ├─ Section: Subcontracting Details Form
+│   ├─ Section: Experience Fields
+│   └─ Section: Safety Program Questionnaire
 │
-├─ Section: "Coverage Schedule"
-│   ├─ Component: Property Coverage Form
-│   │   ├─ Component: Limit Selector (currency)
-│   │   ├─ Component: Deductible Selector
-│   │   └─ Component: Perils Checklist
-│   ├─ Component: Liability Coverage Form
-│   │   ├─ Component: CGL Limit Selector
-│   │   ├─ Component: Additional Insureds Table
-│   │   └─ Component: Endorsement Checklist
-│   └─ Component: Crime Coverage Form
-│       ├─ Component: Coverage Type Selector
-│       └─ Component: Limit Selector
+├─ Component: "Coverage Schedule" (Wizard Step)
+│   ├─ Section: Property Coverage Form
+│   │   ├─ Field: Limit Selector (currency)
+│   │   ├─ Field: Deductible Selector
+│   │   └─ Field: Perils Checklist
+│   ├─ Section: Liability Coverage Form
+│   │   ├─ Field: CGL Limit Selector
+│   │   ├─ Field: Additional Insureds Table
+│   │   └─ Field: Endorsement Checklist
+│   └─ Section: Crime Coverage Form
+│       ├─ Field: Coverage Type Selector
+│       └─ Field: Limit Selector
 │
-└─ Section: "Location & Premises"
-    ├─ Component: Address Form
-    ├─ Component: Building Details Form
-    ├─ Component: Protection Systems Checklist
-    └─ Component: Building Updates Timeline
+└─ Component: "Location & Premises" (Wizard Step)
+    ├─ Section: Address Form
+    ├─ Section: Building Details Form
+    ├─ Section: Protection Systems Checklist
+    └─ Section: Building Updates Timeline
 
-Component Reusability Example:
+Section Reusability Example:
 ┌──────────────────────────────────────────────────┐
-│ Component: "Limit Selector" (currency input)     │
-│  - Used in: Property, Liability, Crime, Cyber    │
-│  - Props: label, min, max, default               │
-│  - Renders: Currency field with validation       │
-│  - Template: {{coverage.{{type}}.limit}}          │
+│ Section: "Address Form"                           │
+│  - Used in: Business Info, Location, Parties     │
+│  - Fields: street, city, province, postal        │
+│  - Renders: Standard address input form          │
+│  - Template: {{<prefix>_address_*}}               │
 └──────────────────────────────────────────────────┘
 
 Data Flow:
-Application Type → Sections → Components → Fields → Template Placeholders
+Application Type → Components (Steps) → Sections → Fields → Template Placeholders
 ```
 
 ---
@@ -151,10 +151,10 @@ CREATE TABLE application_types (
     template_id INTEGER,
     FOREIGN KEY (template_id) REFERENCES document_templates(id),
     
-    -- Section configuration (JSON array of section codes)
-    enabled_sections JSON NOT NULL,  -- ["business_info", "operations", "location"]
-    required_sections JSON,  -- ["business_info"] - must be completed
-    optional_sections JSON,  -- ["high_hazard", "xcu"] - can skip
+    -- Component configuration (JSON array of component codes)
+    enabled_components JSON NOT NULL,  -- ["business_info", "operations", "location"]
+    required_components JSON,  -- ["business_info"] - must be completed
+    optional_components JSON,  -- ["high_hazard", "xcu"] - can skip
     
     -- Coverage configuration
     available_coverages JSON,  -- ["property", "liability", "crime", "cyber"]
@@ -174,26 +174,26 @@ CREATE INDEX idx_app_types_code ON application_types(code);
 CREATE INDEX idx_app_types_active ON application_types(is_active);
 ```
 
-#### 3. `application_sections`
-Master library of reusable form sections (high-level containers).
+#### 3. `application_components`
+Master library of wizard step components (high-level containers).
 
 ```sql
-CREATE TABLE application_sections (
+CREATE TABLE application_components (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     code VARCHAR(100) UNIQUE NOT NULL,  -- 'operations'
     name VARCHAR(200) NOT NULL,  -- 'Operations & Revenue'
     description TEXT,
     category VARCHAR(100),  -- 'core', 'coverage', 'exposure'
     
-    -- Component composition (this section is made up of which components?)
-    component_ids JSON,  -- [1, 2, 3] - references component_library.id
-    component_order JSON,  -- Custom ordering if needed
+    -- Section composition (this component is made up of which sections?)
+    section_ids JSON,  -- [1, 2, 3] - references section_library.id
+    section_order JSON,  -- Custom ordering if needed
     
-    -- Template placeholder mapping (aggregate of all components)
+    -- Template placeholder mapping (aggregate of all sections)
     placeholder_map JSON,
     
     -- Dependencies
-    depends_on_sections JSON,
+    depends_on_components JSON,
     
     -- UI
     icon VARCHAR(50),
@@ -204,20 +204,20 @@ CREATE TABLE application_sections (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_app_sections_code ON application_sections(code);
-CREATE INDEX idx_app_sections_category ON application_sections(category);
+CREATE INDEX idx_app_components_code ON application_components(code);
+CREATE INDEX idx_app_components_category ON application_components(category);
 ```
 
-#### 4. `component_library`
-**Granular, reusable UI components** (the building blocks).
+#### 4. `section_library`
+**Granular, reusable form sections** (the building blocks).
 
 ```sql
-CREATE TABLE component_library (
+CREATE TABLE section_library (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     code VARCHAR(100) UNIQUE NOT NULL,  -- 'revenue_breakdown_table'
     name VARCHAR(200) NOT NULL,  -- 'Revenue Breakdown Table'
     description TEXT,
-    component_type VARCHAR(50),  -- 'form', 'table', 'repeater', 'conditional'
+    section_type VARCHAR(50),  -- 'form', 'table', 'repeater', 'conditional'
     
     -- Vue component reference
     vue_component_name VARCHAR(200),  -- 'RevenueBreakdownTable' or 'GenericForm'
@@ -226,15 +226,15 @@ CREATE TABLE component_library (
     field_schema JSON NOT NULL,  -- Fields, validation, props
     
     -- Template placeholder mapping
-    placeholder_map JSON,  -- Maps component fields to {{template_tags}}
+    placeholder_map JSON,  -- Maps section fields to {{template_tags}}
     
     -- Reusability tracking
-    usage_count INTEGER DEFAULT 0,  -- How many sections use this?
-    used_in_sections JSON,  -- ["operations", "financial_summary"]
+    usage_count INTEGER DEFAULT 0,  -- How many components use this?
+    used_in_components JSON,  -- ["operations", "financial_summary"]
     
     -- UI config
     icon VARCHAR(50),
-    default_props JSON,  -- Default component props
+    default_props JSON,  -- Default section props
     
     -- Status
     is_active BOOLEAN DEFAULT TRUE,
@@ -242,8 +242,8 @@ CREATE TABLE component_library (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_components_code ON component_library(code);
-CREATE INDEX idx_components_type ON component_library(component_type);
+CREATE INDEX idx_sections_code ON section_library(code);
+CREATE INDEX idx_sections_type ON section_library(section_type);
 ```
 
 #### 5. `coverage_types`
@@ -257,9 +257,9 @@ CREATE TABLE coverage_types (
     description TEXT,
     category VARCHAR(100),  -- 'property', 'liability', 'crime'
     
-    -- Component composition
-    component_ids JSON,  -- [15, 16, 17] - property limit, deductible, perils
-    component_order JSON,
+    -- Section composition
+    section_ids JSON,  -- [15, 16, 17] - property limit, deductible, perils
+    section_order JSON,
     
     -- Template placeholder mapping
     placeholder_map JSON,
@@ -281,25 +281,25 @@ CREATE INDEX idx_coverage_types_code ON coverage_types(code);
 CREATE INDEX idx_coverage_types_category ON coverage_types(category);
 ```
 
-#### 6. `section_components` (Junction Table)
-Links sections to their component building blocks.
+#### 6. `component_sections` (Junction Table)
+Links components to their section building blocks.
 
 ```sql
-CREATE TABLE section_components (
+CREATE TABLE component_sections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    section_id INTEGER NOT NULL,
     component_id INTEGER NOT NULL,
+    section_id INTEGER NOT NULL,
     order_position INTEGER DEFAULT 0,
     is_required BOOLEAN DEFAULT FALSE,
-    conditional_logic JSON,  -- Show component if condition met
+    conditional_logic JSON,  -- Show section if condition met
     
-    FOREIGN KEY (section_id) REFERENCES application_sections(id) ON DELETE CASCADE,
-    FOREIGN KEY (component_id) REFERENCES component_library(id),
-    UNIQUE(section_id, component_id)
+    FOREIGN KEY (component_id) REFERENCES application_components(id) ON DELETE CASCADE,
+    FOREIGN KEY (section_id) REFERENCES section_library(id),
+    UNIQUE(component_id, section_id)
 );
 
-CREATE INDEX idx_section_comp_section ON section_components(section_id);
-CREATE INDEX idx_section_comp_component ON section_components(component_id);
+CREATE INDEX idx_comp_section_component ON component_sections(component_id);
+CREATE INDEX idx_comp_section_section ON component_sections(section_id);
 ```
 
 ### Modified Tables
@@ -314,7 +314,7 @@ ALTER TABLE commercial_applications
 ADD COLUMN template_id INTEGER;
 
 ALTER TABLE commercial_applications 
-ADD COLUMN enabled_sections JSON;  -- Sections user actually filled
+ADD COLUMN enabled_components JSON;  -- Components user actually filled
 
 ALTER TABLE commercial_applications 
 ADD COLUMN enabled_coverages JSON;  -- Coverages user selected
@@ -339,26 +339,26 @@ ADD FOREIGN KEY (template_id) REFERENCES document_templates(id);
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ LEVEL 1: Application Type                                   │
-│  - Defines which sections are included                       │
+│  - Defines which components (steps) are included             │
 │  - "Contractors (With Location)"                             │
 └─────────────────────────────────────────────────────────────┘
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
-│ LEVEL 2: Sections (Containers)                              │
-│  - High-level groupings                                      │
+│ LEVEL 2: Components (Wizard Steps)                          │
+│  - High-level wizard steps                                   │
 │  - "Operations & Revenue", "Coverage Schedule"               │
 └─────────────────────────────────────────────────────────────┘
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
-│ LEVEL 3: Components (Building Blocks)                       │
-│  - Reusable form components                                  │
+│ LEVEL 3: Sections (Building Blocks)                         │
+│  - Reusable form sections                                    │
 │  - RevenueBreakdownTable, PropertyCoverageForm               │
 └─────────────────────────────────────────────────────────────┘
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
-│ LEVEL 4: Atomic Components (Base Elements)                  │
-│  - Ultra-reusable field components                           │
-│  - LimitSelector, DeductibleSelector, AddressForm            │
+│ LEVEL 4: Fields (Base Elements)                             │
+│  - Individual form fields                                    │
+│  - Text inputs, selects, checkboxes, currency fields         │
 └─────────────────────────────────────────────────────────────┘
                           ↓
 ┌─────────────────────────────────────────────────────────────┐
@@ -379,24 +379,24 @@ Master wizard that dynamically builds steps based on application type config.
     <v-stepper v-model="currentStep">
       <v-stepper-header>
         <v-stepper-item
-          v-for="section in enabledSections"
-          :key="section.code"
-          :title="section.name"
-          :value="section.order"
+          v-for="component in enabledComponents"
+          :key="component.code"
+          :title="component.name"
+          :value="component.order"
         />
       </v-stepper-header>
 
       <!-- Dynamic Step Content -->
       <v-window v-model="currentStep">
         <v-window-item
-          v-for="section in enabledSections"
-          :key="section.code"
+          v-for="component in enabledComponents"
+          :key="component.code"
         >
-          <!-- Render section with all its components -->
-          <SectionRenderer
-            :section="section"
-            :components="getSectionComponents(section.id)"
-            v-model="formData[section.code]"
+          <!-- Render component with all its sections -->
+          <ComponentRenderer
+            :component="component"
+            :sections="getComponentSections(component.id)"
+            v-model="formData[component.code]"
           />
         </v-window-item>
       </v-window>
@@ -680,23 +680,23 @@ Props customization:
 </script>
 ```
 
-#### 3. **SectionPicker.vue** (New)
-UI for adding/removing optional sections.
+#### 3. **ComponentPicker.vue** (New)
+UI for adding/removing optional components.
 
 ```vue
 <template>
   <v-card class="mt-4">
     <v-card-title>
       <v-icon>mdi-puzzle-plus</v-icon>
-      Additional Sections
+      Additional Components
     </v-card-title>
     <v-card-text>
       <v-chip-group column>
         <v-chip
-          v-for="section in availableSections"
-          :key="section.code"
-          :color="isEnabled(section) ? 'primary' : 'default'"
-          @click="toggleSection(section)"
+          v-for="component in availableComponents"
+          :key="component.code"
+          :color="isEnabled(component) ? 'primary' : 'default'"
+          @click="toggleComponent(component)"
         >
           <v-icon start>{{ section.icon }}</v-icon>
           {{ section.name }}

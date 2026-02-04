@@ -1,0 +1,779 @@
+"""
+Template Management API for Modular Commercial Document System
+Phase 2 - Backend Services
+
+Provides REST API endpoints for:
+1. Commercial Document Templates (CRUD + placeholder extraction)
+2. Component Library (CRUD + usage tracking)
+3. Application Sections (CRUD + component management)
+4. Section Components (Junction table management)
+5. Coverage Types (CRUD + dependency management)
+6. Application Types (CRUD + wizard configuration)
+
+Reference: docs/MODULAR_DOCUMENT_SYSTEM_DESIGN.md
+"""
+
+from flask import Blueprint, jsonify, request, current_app
+from werkzeug.utils import secure_filename
+from marshmallow import ValidationError
+import os
+
+from app.extensions import db
+from app.api.schemas import (
+    CommercialDocumentTemplateSchema,
+    SectionLibrarySchema,
+    ApplicationComponentSchema,
+    ComponentSectionSchema,
+    CoverageTypeSchema,
+    ApplicationTypeSchema,
+    CommercialDocumentTemplateListSchema,
+    SectionLibraryListSchema,
+    ApplicationComponentListSchema,
+    CoverageTypeListSchema,
+    ApplicationTypeListSchema
+)
+import models
+from app.services.template_engine import TemplateEngine, extract_placeholders_from_file
+from app.services.section_processor import SectionProcessor, ApplicationProcessor
+
+
+# Create blueprint
+template_mgmt_bp = Blueprint('template_management', __name__, url_prefix='/api/template-management')
+
+
+# ============================================================================
+# COMMERCIAL DOCUMENT TEMPLATES
+# ============================================================================
+
+@template_mgmt_bp.route('/templates', methods=['GET'])
+def list_templates():
+    """
+    List all commercial document templates.
+    
+    Query Parameters:
+    - category: Filter by category (commercial_application, certificate, letter)
+    - is_active: Filter by active status (true/false)
+    - page: Page number (default: 1)
+    - limit: Items per page (default: 50)
+    
+    Returns:
+        200: List of templates with pagination
+    """
+    category = request.args.get('category')
+    is_active = request.args.get('is_active')
+    page = request.args.get('page', 1, type=int)
+    limit = request.args.get('limit', 50, type=int)
+    
+    query = models.CommercialDocumentTemplate.query
+    
+    if category:
+        query = query.filter_by(category=category)
+    
+    if is_active is not None:
+        query = query.filter_by(is_active=is_active.lower() == 'true')
+    
+    total = query.count()
+    templates = query.order_by(
+        models.CommercialDocumentTemplate.uploaded_at.desc()
+    ).offset((page - 1) * limit).limit(limit).all()
+    
+    schema = CommercialDocumentTemplateListSchema()
+    return jsonify(schema.dump({
+        'templates': templates,
+        'total': total,
+        'page': page,
+        'limit': limit
+    }))
+
+
+@template_mgmt_bp.route('/templates/<int:id>', methods=['GET'])
+def get_template(id):
+    """Get single template by ID."""
+    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    schema = CommercialDocumentTemplateSchema()
+    return jsonify(schema.dump(template))
+
+
+@template_mgmt_bp.route('/templates', methods=['POST'])
+def upload_template():
+    """
+    Upload new Word template.
+    
+    Request:
+        multipart/form-data with:
+        - file: Word document (.docx)
+        - name: Template name
+        - description: Template description
+        - category: Template category
+    
+    Returns:
+        201: Created template with extracted placeholders
+        400: Validation error
+    """
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file provided'}), 400
+    
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'error': 'No file selected'}), 400
+    
+    if not file.filename.endswith('.docx'):
+        return jsonify({'error': 'Only .docx files are supported'}), 400
+    
+    # Get form data
+    name = request.form.get('name')
+    description = request.form.get('description', '')
+    category = request.form.get('category', 'commercial_application')
+    
+    if not name:
+        return jsonify({'error': 'Template name is required'}), 400
+    
+    # Save file
+    filename = secure_filename(file.filename)
+    upload_folder = current_app.config.get('TEMPLATE_FOLDER', 'instance/document_templates')
+    os.makedirs(upload_folder, exist_ok=True)
+    
+    file_path = os.path.join(upload_folder, filename)
+    file.save(file_path)
+    
+    file_size = os.path.getsize(file_path)
+    
+    try:
+        # Extract placeholders
+        placeholders = extract_placeholders_from_file(file_path)
+        
+        # Create template record
+        template = models.CommercialDocumentTemplate(
+            name=name,
+            description=description,
+            category=category,
+            file_path=file_path,
+            file_size=file_size,
+            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            placeholders=placeholders,
+            placeholder_count=len(placeholders),
+            uploaded_by=request.headers.get('X-User-Email', 'system'),
+            is_active=True
+        )
+        
+        db.session.add(template)
+        db.session.commit()
+        
+        schema = CommercialDocumentTemplateSchema()
+        return jsonify(schema.dump(template)), 201
+    
+    except Exception as e:
+        # Clean up file on error
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        return jsonify({'error': f'Failed to process template: {str(e)}'}), 500
+
+
+@template_mgmt_bp.route('/templates/<int:id>', methods=['PUT'])
+def update_template(id):
+    """Update template metadata."""
+    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    schema = CommercialDocumentTemplateSchema()
+    
+    try:
+        data = request.get_json()
+        schema.load(data, instance=template, partial=True)
+        db.session.commit()
+        
+        return jsonify(schema.dump(template))
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/templates/<int:id>/placeholders', methods=['POST'])
+def refresh_placeholders(id):
+    """
+    Re-extract placeholders from template file.
+    
+    Returns:
+        200: Updated template with new placeholders
+    """
+    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    
+    try:
+        engine = TemplateEngine(template=template)
+        count, placeholders = engine.update_template_placeholders()
+        
+        schema = CommercialDocumentTemplateSchema()
+        return jsonify({
+            'template': schema.dump(template),
+            'extracted_count': count,
+            'placeholders': placeholders
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@template_mgmt_bp.route('/templates/<int:id>', methods=['DELETE'])
+def delete_template(id):
+    """Soft delete template (set is_active=False)."""
+    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    template.is_active = False
+    db.session.commit()
+    
+    return jsonify({'message': 'Template deactivated successfully'})
+
+
+# ============================================================================
+# SECTION LIBRARY (Reusable Form Sections)
+# ============================================================================
+
+@template_mgmt_bp.route('/section-library', methods=['GET'])
+def list_sections_library():
+    """
+    List all components in the library.
+    
+    Query Parameters:
+    - section_type: Filter by type (form, table, repeater, conditional)
+    - is_active: Filter by active status
+    - page, limit: Pagination
+    """
+    section_type = request.args.get('section_type')
+    is_active = request.args.get('is_active')
+    page = request.args.get('page', 1, type=int)
+    limit = request.args.get('limit', 50, type=int)
+    
+    query = models.SectionLibrary.query
+    
+    if section_type:
+        query = query.filter_by(section_type=section_type)
+    
+    if is_active is not None:
+        query = query.filter_by(is_active=is_active.lower() == 'true')
+    
+    total = query.count()
+    components = query.order_by(models.SectionLibrary.code).offset((page - 1) * limit).limit(limit).all()
+    
+    schema = SectionLibraryListSchema()
+    return jsonify(schema.dump({
+        'components': components,
+        'total': total,
+        'page': page,
+        'limit': limit
+    }))
+
+
+@template_mgmt_bp.route('/section-library/<int:id>', methods=['GET'])
+def get_section_from_library(id):
+    """Get single component by ID."""
+    component = models.SectionLibrary.query.get_or_404(id)
+    schema = SectionLibrarySchema()
+    return jsonify(schema.dump(component))
+
+
+@template_mgmt_bp.route('/section-library', methods=['POST'])
+def create_section_in_library():
+    """Create new component."""
+    schema = SectionLibrarySchema()
+    
+    try:
+        component = schema.load(request.get_json())
+        db.session.add(component)
+        db.session.commit()
+        
+        return jsonify(schema.dump(component)), 201
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/section-library/<int:id>', methods=['PUT'])
+def update_section_in_library(id):
+    """Update component."""
+    component = models.SectionLibrary.query.get_or_404(id)
+    schema = SectionLibrarySchema()
+    
+    try:
+        schema.load(request.get_json(), instance=component, partial=True)
+        db.session.commit()
+        
+        return jsonify(schema.dump(component))
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/section-library/<int:id>', methods=['DELETE'])
+def delete_section_from_library(id):
+    """Soft delete component."""
+    component = models.SectionLibrary.query.get_or_404(id)
+    component.is_active = False
+    db.session.commit()
+    
+    return jsonify({'message': 'Component deactivated successfully'})
+
+
+@template_mgmt_bp.route('/section-library/<int:id>/usage', methods=['GET'])
+def get_section_usage(id):
+    """Get usage information for a component."""
+    component = models.SectionLibrary.query.get_or_404(id)
+    
+    # Find all sections using this component
+    section_links = models.ComponentSection.query.filter_by(component_id=id).all()
+    sections = []
+    
+    for link in section_links:
+        section = models.ApplicationComponent.query.get(link.section_id)
+        if section:
+            sections.append({
+                'section_id': section.id,
+                'section_code': section.code,
+                'section_name': section.name,
+                'is_required': link.is_required,
+                'order_position': link.order_position
+            })
+    
+    return jsonify({
+        'component_id': component.id,
+        'component_code': component.code,
+        'component_name': component.name,
+        'usage_count': len(sections),
+        'used_in_components': sections
+    })
+
+
+# ============================================================================
+# APPLICATION COMPONENTS (Wizard Steps)
+# ============================================================================
+
+@template_mgmt_bp.route('/components', methods=['GET'])
+def list_components():
+    """List all application sections."""
+    category = request.args.get('category')
+    is_active = request.args.get('is_active')
+    page = request.args.get('page', 1, type=int)
+    limit = request.args.get('limit', 50, type=int)
+    
+    query = models.ApplicationComponent.query
+    
+    if category:
+        query = query.filter_by(category=category)
+    
+    if is_active is not None:
+        query = query.filter_by(is_active=is_active.lower() == 'true')
+    
+    total = query.count()
+    sections = query.order_by(models.ApplicationComponent.order_priority).offset((page - 1) * limit).limit(limit).all()
+    
+    schema = ApplicationComponentListSchema()
+    return jsonify(schema.dump({
+        'sections': sections,
+        'total': total,
+        'page': page,
+        'limit': limit
+    }))
+
+
+@template_mgmt_bp.route('/components/<int:id>', methods=['GET'])
+def get_section(id):
+    """Get single section by ID."""
+    section = models.ApplicationComponent.query.get_or_404(id)
+    schema = ApplicationComponentSchema()
+    return jsonify(schema.dump(section))
+
+
+@template_mgmt_bp.route('/components/<int:id>/components', methods=['GET'])
+def get_component_sections(id):
+    """
+    Get all SECTIONS (Forms) linked to a COMPONENT (Wizard Step).
+    URL is confusing due to terminology legacy.
+    Path: /components/{ApplicationComponentID}/components
+    Returns: List of SectionLibrary items
+    """
+    # 1. Get the Wizard Step (ApplicationComponent)
+    parent_component = models.ApplicationComponent.query.get_or_404(id)
+    
+    # 2. Get links where component_id matches parent
+    # component_id column -> ApplicationComponent (Parent)
+    # section_id column -> SectionLibrary (Child)
+    links = models.ComponentSection.query.filter_by(
+        component_id=id
+    ).order_by(models.ComponentSection.order_position).all()
+    
+    result = []
+    for link in links:
+        # 3. Get the Form/Table (SectionLibrary)
+        child_section = models.SectionLibrary.query.get(link.section_id)
+        if child_section:
+            schema = SectionLibrarySchema()
+            section_data = schema.dump(child_section)
+            # Add link metadata
+            section_data['component_id'] = child_section.id  # Frontend expects 'component_id' as the ID of the linked item
+            section_data['order_position'] = link.order_position
+            section_data['is_required'] = link.is_required
+            section_data['conditional_logic'] = link.conditional_logic
+            result.append(section_data)
+    
+    return jsonify({
+        'section_id': parent_component.id,  # Frontend uses section_id to identify the parent
+        'section_code': parent_component.code,
+        'section_name': parent_component.name,
+        'components': result  # Frontend expects list in 'components' key
+    })
+
+
+@template_mgmt_bp.route('/components', methods=['POST'])
+def create_component():
+    """Create new section."""
+    schema = ApplicationComponentSchema()
+    
+    try:
+        section = schema.load(request.get_json())
+        db.session.add(section)
+        db.session.commit()
+        
+        return jsonify(schema.dump(section)), 201
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/components/<int:id>', methods=['PUT'])
+def update_component(id):
+    """Update section."""
+    section = models.ApplicationComponent.query.get_or_404(id)
+    schema = ApplicationComponentSchema()
+    
+    try:
+        schema.load(request.get_json(), instance=section, partial=True)
+        db.session.commit()
+        
+        return jsonify(schema.dump(section))
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/components/<int:id>', methods=['DELETE'])
+def delete_component(id):
+    """Soft delete section."""
+    section = models.ApplicationComponent.query.get_or_404(id)
+    section.is_active = False
+    db.session.commit()
+    
+    return jsonify({'message': 'Section deactivated successfully'})
+
+
+@template_mgmt_bp.route('/components/<int:component_id>/sections/<int:section_id>', methods=['POST'])
+def link_section_to_component(component_id, section_id):
+    """
+    Link a Section (Child) to a Component (Parent).
+    URL: /components/{ApplicationComponentID}/sections/{SectionLibraryID}
+    
+    component_id: ApplicationComponent (Wizard Step)
+    section_id: SectionLibrary (Form/Table)
+    """
+    # Verify both exist
+    parent_component = models.ApplicationComponent.query.get_or_404(component_id)
+    child_section = models.SectionLibrary.query.get_or_404(section_id)
+    
+    data = request.get_json() or {}
+    
+    # Check if link already exists
+    # component_id column -> ApplicationComponent
+    # section_id column -> SectionLibrary
+    existing_link = models.ComponentSection.query.filter_by(
+        component_id=component_id,
+        section_id=section_id
+    ).first()
+    
+    if existing_link:
+        # Update existing link
+        existing_link.order_position = data.get('order_position', existing_link.order_position)
+        existing_link.is_required = data.get('is_required', existing_link.is_required)
+        existing_link.conditional_logic = data.get('conditional_logic', existing_link.conditional_logic)
+        
+        db.session.commit()
+        
+        schema = ComponentSectionSchema()
+        return jsonify(schema.dump(existing_link)), 200
+    
+    link = models.ComponentSection(
+        component_id=component_id,
+        section_id=section_id,
+        order_position=data.get('order_position', 0),
+        is_required=data.get('is_required', False),
+        conditional_logic=data.get('conditional_logic')
+    )
+    
+    db.session.add(link)
+    db.session.commit()
+    
+    schema = ComponentSectionSchema()
+    return jsonify(schema.dump(link)), 201
+
+
+@template_mgmt_bp.route('/components/<int:component_id>/sections/<int:section_id>', methods=['DELETE'])
+def unlink_section_from_component(component_id, section_id):
+    """
+    Unlink a Section (Child) from a Component (Parent).
+    """
+    link = models.ComponentSection.query.filter_by(
+        component_id=component_id,
+        section_id=section_id
+    ).first_or_404()
+    
+    db.session.delete(link)
+    db.session.commit()
+    return jsonify({'message': 'Section unlinked successfully'})
+    
+    return jsonify({'message': 'Component unlinked successfully'})
+
+
+# ============================================================================
+# COVERAGE TYPES
+# ============================================================================
+
+@template_mgmt_bp.route('/coverages', methods=['GET'])
+def list_coverages():
+    """List all coverage types."""
+    category = request.args.get('category')
+    is_active = request.args.get('is_active')
+    page = request.args.get('page', 1, type=int)
+    limit = request.args.get('limit', 50, type=int)
+    
+    query = models.CoverageType.query
+    
+    if category:
+        query = query.filter_by(category=category)
+    
+    if is_active is not None:
+        query = query.filter_by(is_active=is_active.lower() == 'true')
+    
+    total = query.count()
+    coverages = query.order_by(models.CoverageType.order_priority).offset((page - 1) * limit).limit(limit).all()
+    
+    schema = CoverageTypeListSchema()
+    return jsonify(schema.dump({
+        'coverages': coverages,
+        'total': total,
+        'page': page,
+        'limit': limit
+    }))
+
+
+@template_mgmt_bp.route('/coverages/<int:id>', methods=['GET'])
+def get_coverage(id):
+    """Get single coverage type by ID."""
+    coverage = models.CoverageType.query.get_or_404(id)
+    schema = CoverageTypeSchema()
+    return jsonify(schema.dump(coverage))
+
+
+@template_mgmt_bp.route('/coverages', methods=['POST'])
+def create_coverage():
+    """Create new coverage type."""
+    schema = CoverageTypeSchema()
+    
+    try:
+        coverage = schema.load(request.get_json())
+        db.session.add(coverage)
+        db.session.commit()
+        
+        return jsonify(schema.dump(coverage)), 201
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/coverages/<int:id>', methods=['PUT'])
+def update_coverage(id):
+    """Update coverage type."""
+    coverage = models.CoverageType.query.get_or_404(id)
+    schema = CoverageTypeSchema()
+    
+    try:
+        schema.load(request.get_json(), instance=coverage, partial=True)
+        db.session.commit()
+        
+        return jsonify(schema.dump(coverage))
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/coverages/<int:id>', methods=['DELETE'])
+def delete_coverage(id):
+    """Soft delete coverage type."""
+    coverage = models.CoverageType.query.get_or_404(id)
+    coverage.is_active = False
+    db.session.commit()
+    
+    return jsonify({'message': 'Coverage type deactivated successfully'})
+
+
+# ============================================================================
+# APPLICATION TYPES
+# ============================================================================
+
+@template_mgmt_bp.route('/application-types', methods=['GET'])
+def list_application_types():
+    """List all application types."""
+    is_active = request.args.get('is_active')
+    page = request.args.get('page', 1, type=int)
+    limit = request.args.get('limit', 50, type=int)
+    
+    query = models.ApplicationType.query
+    
+    if is_active is not None:
+        query = query.filter_by(is_active=is_active.lower() == 'true')
+    
+    total = query.count()
+    app_types = query.order_by(models.ApplicationType.name).offset((page - 1) * limit).limit(limit).all()
+    
+    schema = ApplicationTypeListSchema()
+    return jsonify(schema.dump({
+        'application_types': app_types,
+        'total': total,
+        'page': page,
+        'limit': limit
+    }))
+
+
+@template_mgmt_bp.route('/application-types/<int:id>', methods=['GET'])
+def get_application_type(id):
+    """Get single application type by ID."""
+    app_type = models.ApplicationType.query.get_or_404(id)
+    schema = ApplicationTypeSchema()
+    return jsonify(schema.dump(app_type))
+
+
+@template_mgmt_bp.route('/application-types/code/<string:code>', methods=['GET'])
+def get_application_type_by_code(code):
+    """Get application type by code."""
+    app_type = models.ApplicationType.query.filter_by(code=code, is_active=True).first_or_404()
+    schema = ApplicationTypeSchema()
+    return jsonify(schema.dump(app_type))
+
+
+@template_mgmt_bp.route('/application-types', methods=['POST'])
+def create_application_type():
+    """Create new application type."""
+    schema = ApplicationTypeSchema()
+    
+    try:
+        app_type = schema.load(request.get_json())
+        db.session.add(app_type)
+        db.session.commit()
+        
+        return jsonify(schema.dump(app_type)), 201
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/application-types/<int:id>', methods=['PUT'])
+def update_application_type(id):
+    """Update application type."""
+    app_type = models.ApplicationType.query.get_or_404(id)
+    schema = ApplicationTypeSchema()
+    
+    try:
+        schema.load(request.get_json(), instance=app_type, partial=True)
+        db.session.commit()
+        
+        return jsonify(schema.dump(app_type))
+    
+    except ValidationError as err:
+        return jsonify({'errors': err.messages}), 400
+
+
+@template_mgmt_bp.route('/application-types/<int:id>', methods=['DELETE'])
+def delete_application_type(id):
+    """Soft delete application type."""
+    app_type = models.ApplicationType.query.get_or_404(id)
+    app_type.is_active = False
+    db.session.commit()
+    
+    return jsonify({'message': 'Application type deactivated successfully'})
+
+
+# ============================================================================
+# VALIDATION & PROCESSING UTILITIES
+# ============================================================================
+
+@template_mgmt_bp.route('/validate/section/<string:section_code>', methods=['POST'])
+def validate_section_data(section_code):
+    """
+    Validate form data against section schema.
+    
+    Request Body: Form data for the section
+    
+    Returns:
+        200: Validation result with errors if any
+    """
+    try:
+        processor = SectionProcessor(section_code)
+        data = request.get_json() or {}
+        
+        is_valid, errors = processor.validate_data(data)
+        
+        return jsonify({
+            'is_valid': is_valid,
+            'errors': errors,
+            'section_code': section_code,
+            'section_name': processor.name
+        })
+    
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 404
+
+
+@template_mgmt_bp.route('/validate/application/<int:application_type_id>', methods=['POST'])
+def validate_application_data(application_type_id):
+    """
+    Validate complete application data.
+    
+    Request Body: Complete form data with section keys
+    
+    Returns:
+        200: Validation result with errors by section
+    """
+    try:
+        processor = ApplicationProcessor(application_type_id)
+        data = request.get_json() or {}
+        
+        is_valid, errors_by_section = processor.validate_application(data)
+        
+        return jsonify({
+            'is_valid': is_valid,
+            'errors_by_section': errors_by_section,
+            'application_type_id': application_type_id
+        })
+    
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 404
+
+
+@template_mgmt_bp.route('/section-schema/<string:section_code>', methods=['GET'])
+def get_section_schema(section_code):
+    """
+    Get complete schema for a section including component details.
+    
+    Returns:
+        200: Section schema with all component configurations
+    """
+    try:
+        processor = SectionProcessor(section_code)
+        schema = processor.get_section_schema()
+        
+        return jsonify(schema)
+    
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 404
+
+
+# ============================================================================
+# REGISTER BLUEPRINT
+# ============================================================================
+
+def register_blueprint(app):
+    """Register template management blueprint with app."""
+    app.register_blueprint(template_mgmt_bp)

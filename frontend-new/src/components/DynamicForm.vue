@@ -1,0 +1,203 @@
+<template>
+  <v-form ref="form">
+    <v-row :dense="schema.type === 'checkbox_group'">
+      <template v-for="(field, index) in (schema.fields || [])" :key="index">
+        <v-col
+            v-if="isVisible(field)"
+            :cols="field.cols || (schema.type === 'checkbox_group' ? 6 : 12)"
+            :md="field.md || (schema.type === 'checkbox_group' ? 4 : (['checkbox', 'switch', 'radio'].includes(field.type) || field.fullWidth ? 12 : 6))"
+        >
+            <!-- Text Input (includes tel, password, currency etc) -->
+            <v-text-field
+            v-if="['text', 'number', 'email', 'date', 'tel', 'password', 'currency'].includes(field.type)"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :label="field.label"
+          :type="['number', 'currency'].includes(field.type) ? 'number' : 'text'"
+          :placeholder="field.placeholder"
+          :prefix="field.prefix"
+          :suffix="field.suffix"
+          variant="outlined"
+          density="comfortable"
+          hide-details="auto"
+          :hint="field.helper"
+          persistent-hint
+          :rules="getRules(field)"
+        />
+
+        <!-- Checkbox (Explicit 'checkbox' OR implicit in checkbox_group) -->
+        <v-checkbox
+          v-else-if="field.type === 'checkbox' || schema.type === 'checkbox_group'"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :label="field.label"
+          density="compact"
+          hide-details="auto"
+          color="primary"
+          :rules="getRules(field)"
+        />
+
+        <!-- Switch -->
+        <v-switch
+          v-else-if="field.type === 'switch'"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :label="field.label"
+          density="compact"
+          hide-details="auto"
+          color="primary"
+          inset
+          :rules="getRules(field)"
+        />
+
+        <!-- Radio Group -->
+        <v-radio-group
+          v-else-if="field.type === 'radio'"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :label="field.label"
+          inline
+          density="comfortable"
+          hide-details="auto"
+          :rules="getRules(field)"
+        >
+            <v-radio 
+                v-for="opt in field.options" 
+                :key="opt" 
+                :label="opt" 
+                :value="opt"
+            />
+        </v-radio-group>
+
+        <!-- Textarea -->
+        <v-textarea
+          v-else-if="field.type === 'textarea'"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :label="field.label"
+          variant="outlined"
+          rows="3"
+          density="comfortable"
+          hide-details="auto"
+          :rules="getRules(field)"
+        />
+
+        <!-- Select -->
+        <v-select
+          v-else-if="field.type === 'select'"
+          :model-value="getValue(field)"
+          @update:model-value="setValue(field, $event)"
+          :items="field.options"
+          :label="field.label"
+          variant="outlined"
+          density="comfortable"
+          hide-details="auto"
+          :rules="getRules(field)"
+        />
+        </v-col>
+      </template>
+    </v-row>
+  </v-form>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+  schema: {
+    type: Object,
+    required: true,
+    default: () => ({ fields: [] })
+  },
+  modelValue: {
+    type: Object,
+    required: true
+  }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+
+const getRules = (field) => {
+  const rules = []
+  
+  if (field.required) {
+    rules.push(v => !!v || (field.label ? `${field.label} is required` : 'Required'))
+  }
+
+  if (field.validation) {
+    if (field.validation.min_length) {
+      rules.push(v => !v || v.length >= field.validation.min_length || `Min ${field.validation.min_length} characters`)
+    }
+    if (field.validation.max_length) {
+      rules.push(v => !v || v.length <= field.validation.max_length || `Max ${field.validation.max_length} characters`)
+    }
+    if (field.validation.pattern) {
+      try {
+        const re = new RegExp(field.validation.pattern)
+        rules.push(v => !v || re.test(v) || 'Invalid format')
+      } catch (e) {
+        console.warn('Invalid regex pattern', field.validation.pattern)
+      }
+    }
+  }
+
+  return rules
+}
+
+/**
+ * Check conditional visibility
+ */
+const isVisible = (field) => {
+  if (!field.conditional) return true
+  
+  // Logic: "Show if field X equals Value Y"
+  const dependencyName = field.conditional.field
+  const currentValue = getValue({ name: dependencyName })
+  
+  // Simple equality check
+  return currentValue === field.conditional.value
+}
+
+/**
+ * Get value from nested object using dot notation path
+ */
+const getValue = (field) => {
+  const path = field.key || field.name
+  if (!path) return null
+  
+  const val = path.split('.').reduce((obj, key) => obj?.[key], props.modelValue)
+  
+  // Handle default value if value is undefined
+  if (val === undefined && field.default !== undefined) {
+    // Note: This strictly is a getter, but for UI consistency we might want to emit the default back
+    // For now, we just return it for display
+    return field.default
+  }
+  
+  return val
+}
+
+/**
+ * Set value in nested object using dot notation path
+ * Creates structure if missing
+ */
+const setValue = (field, value) => {
+  const path = field.key || field.name
+  if (!path) return
+  
+  // Clone the object to avoid direct mutation prop warnings (though typically Vue3 reactive objects allow deep mutation)
+  // dealing with deep reactivity can be tricky, so we'll mutate the prop directly if it's reactive, 
+  // or emit a new object. For v-model on complex forms, usually we pass a reactive object.
+  
+  const keys = path.split('.')
+  const lastKey = keys.pop()
+  const target = keys.reduce((obj, key) => {
+    if (!obj[key]) obj[key] = {}
+    return obj[key]
+  }, props.modelValue)
+  
+  target[lastKey] = value
+  emit('update:modelValue', props.modelValue)
+}
+</script>

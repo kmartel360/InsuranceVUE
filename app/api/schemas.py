@@ -818,22 +818,22 @@ class CommercialDocumentTemplateSchema(ma.SQLAlchemySchema):
     versions = fields.Nested('CommercialDocumentTemplateSchema', many=True, dump_only=True, exclude=('parent', 'versions'))
 
 
-class ComponentLibrarySchema(ma.SQLAlchemySchema):
+class SectionLibrarySchema(ma.SQLAlchemySchema):
     """Schema for reusable UI components"""
     class Meta:
-        model = models.ComponentLibrary
+        model = models.SectionLibrary
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
     code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
-    component_type = ma.auto_field(validate=validate.OneOf(['form', 'table', 'repeater', 'conditional']))
+    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional']))
     vue_component_name = ma.auto_field()
     field_schema = fields.Raw(required=True)  # JSON object defining fields
     placeholder_map = fields.Raw()  # JSON object mapping fields to placeholders
     usage_count = ma.auto_field(dump_only=True)
-    used_in_sections = fields.Raw(dump_only=True)  # JSON array of section codes
+    used_in_components = fields.Raw(dump_only=True)  # JSON array of section codes
     icon = ma.auto_field()
     default_props = fields.Raw()  # JSON object
     is_active = ma.auto_field()
@@ -848,14 +848,14 @@ class ComponentLibrarySchema(ma.SQLAlchemySchema):
         return {
             'usage_count': obj.usage_count or 0,
             'is_reusable': (obj.usage_count or 0) > 1,
-            'used_in_sections': obj.used_in_sections or []
+            'used_in_components': obj.used_in_components or []
         }
 
 
-class SectionComponentSchema(ma.SQLAlchemySchema):
+class ComponentSectionSchema(ma.SQLAlchemySchema):
     """Schema for section-component junction table"""
     class Meta:
-        model = models.SectionComponent
+        model = models.ComponentSection
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -866,13 +866,13 @@ class SectionComponentSchema(ma.SQLAlchemySchema):
     conditional_logic = fields.Raw()  # JSON object for display conditions
     
     # Nested relationships (optional)
-    component = fields.Nested('ComponentLibrarySchema', dump_only=True)
+    component = fields.Nested('SectionLibrarySchema', dump_only=True, attribute='section')
 
 
-class ApplicationSectionSchema(ma.SQLAlchemySchema):
+class ApplicationComponentSchema(ma.SQLAlchemySchema):
     """Schema for high-level application sections"""
     class Meta:
-        model = models.ApplicationSection
+        model = models.ApplicationComponent
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -881,7 +881,7 @@ class ApplicationSectionSchema(ma.SQLAlchemySchema):
     description = ma.auto_field()
     category = ma.auto_field(validate=validate.OneOf(['core', 'coverage', 'exposure']))
     placeholder_map = fields.Raw()  # JSON object
-    depends_on_sections = fields.Raw()  # JSON array of section codes
+    depends_on_components = fields.Raw()  # JSON array of section codes
     icon = ma.auto_field()
     order_priority = ma.auto_field()
     is_active = ma.auto_field()
@@ -889,8 +889,8 @@ class ApplicationSectionSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
     
     # Relationships
-    components = fields.Nested('ComponentLibrarySchema', many=True, dump_only=True)
-    component_links = fields.Nested('SectionComponentSchema', many=True, dump_only=True)
+    components = fields.Nested('SectionLibrarySchema', many=True, dump_only=True, attribute='sections')
+    component_links = fields.Nested('ComponentSectionSchema', many=True, dump_only=True)
     
     # Calculated fields
     component_count = fields.Method('get_component_count', dump_only=True)
@@ -898,16 +898,16 @@ class ApplicationSectionSchema(ma.SQLAlchemySchema):
     
     def get_component_count(self, obj):
         """Return number of components in this section"""
-        if hasattr(obj, 'components'):
-            return len(obj.components)
-        return models.SectionComponent.query.filter_by(section_id=obj.id).count()
+        if hasattr(obj, 'sections'):
+            return len(obj.sections)
+        return models.ComponentSection.query.filter_by(component_id=obj.id).count()
     
     def check_required_components(self, obj):
         """Check if section has any required components"""
         if hasattr(obj, 'component_links'):
             return any(link.is_required for link in obj.component_links)
-        return models.SectionComponent.query.filter_by(
-            section_id=obj.id, 
+        return models.ComponentSection.query.filter_by(
+            component_id=obj.id, 
             is_required=True
         ).first() is not None
 
@@ -923,8 +923,8 @@ class CoverageTypeSchema(ma.SQLAlchemySchema):
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
     category = ma.auto_field(validate=validate.OneOf(['property', 'liability', 'crime', 'cyber']))
-    component_ids = fields.Raw()  # JSON array of component IDs
-    component_order = fields.Raw()  # JSON array for ordering
+    section_ids = fields.Raw()  # JSON array of component IDs
+    section_order = fields.Raw()  # JSON array for ordering
     placeholder_map = fields.Raw()  # JSON object
     is_standalone = ma.auto_field()
     requires_coverages = fields.Raw()  # JSON array of coverage codes
@@ -958,9 +958,9 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
     template_id = ma.auto_field()
-    enabled_sections = fields.Raw(required=True)  # JSON array of section codes
-    required_sections = fields.Raw()  # JSON array
-    optional_sections = fields.Raw()  # JSON array
+    enabled_components = fields.Raw(required=True)  # JSON array of section codes
+    required_components = fields.Raw()  # JSON array
+    optional_components = fields.Raw()  # JSON array
     available_coverages = fields.Raw()  # JSON array of coverage codes
     default_coverages = fields.Raw()  # JSON array
     step_order = fields.Raw()  # JSON array for wizard flow
@@ -979,18 +979,18 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     
     def get_section_details(self, obj):
         """Return detailed information about enabled sections"""
-        if not obj.enabled_sections:
+        if not obj.enabled_components:
             return []
         
-        sections = models.ApplicationSection.query.filter(
-            models.ApplicationSection.code.in_(obj.enabled_sections)
+        sections = models.ApplicationComponent.query.filter(
+            models.ApplicationComponent.code.in_(obj.enabled_components)
         ).all()
         
         return [{
             'code': s.code,
             'name': s.name,
-            'is_required': s.code in (obj.required_sections or []),
-            'is_optional': s.code in (obj.optional_sections or []),
+            'is_required': s.code in (obj.required_components or []),
+            'is_optional': s.code in (obj.optional_components or []),
             'order_priority': s.order_priority
         } for s in sections]
     
@@ -1013,9 +1013,9 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     def get_wizard_summary(self, obj):
         """Return summary of wizard configuration"""
         return {
-            'total_sections': len(obj.enabled_sections or []),
-            'required_sections': len(obj.required_sections or []),
-            'optional_sections': len(obj.optional_sections or []),
+            'total_sections': len(obj.enabled_components or []),
+            'required_components': len(obj.required_components or []),
+            'optional_components': len(obj.optional_components or []),
             'total_coverages': len(obj.available_coverages or []),
             'default_coverages': len(obj.default_coverages or []),
             'has_template': obj.template_id is not None,
@@ -1033,17 +1033,17 @@ class CommercialDocumentTemplateListSchema(Schema):
     limit = fields.Integer()
 
 
-class ComponentLibraryListSchema(Schema):
+class SectionLibraryListSchema(Schema):
     """Response schema for list of components"""
-    components = fields.List(fields.Nested(ComponentLibrarySchema))
+    components = fields.List(fields.Nested(SectionLibrarySchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
 
 
-class ApplicationSectionListSchema(Schema):
+class ApplicationComponentListSchema(Schema):
     """Response schema for list of sections"""
-    sections = fields.List(fields.Nested(ApplicationSectionSchema))
+    sections = fields.List(fields.Nested(ApplicationComponentSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()

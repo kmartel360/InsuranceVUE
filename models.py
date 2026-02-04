@@ -1694,18 +1694,18 @@ class CommercialDocumentTemplate(db.Model):
     # Serialization: Use CommercialDocumentTemplateSchema from app.api.schemas
 
 
-class ComponentLibrary(db.Model):
+class SectionLibrary(db.Model):
     """
-    Reusable UI components (granular building blocks).
+    Reusable form sections (granular building blocks within components).
     Phase 1 of Modular Document System.
     """
-    __tablename__ = "component_library"
+    __tablename__ = "section_library"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
     name = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
-    component_type = db.Column(db.String(50), index=True)  # 'form', 'table', 'repeater', 'conditional'
+    section_type = db.Column(db.String(50), index=True)  # 'form', 'table', 'repeater', 'conditional'
     
     # Vue component reference
     vue_component_name = db.Column(db.String(200))
@@ -1718,7 +1718,7 @@ class ComponentLibrary(db.Model):
     
     # Reusability tracking
     usage_count = db.Column(db.Integer, default=0)
-    used_in_sections = db.Column(db.JSON)  # List of section codes using this
+    used_in_components = db.Column(db.JSON)  # List of component codes using this
     
     # UI configuration
     icon = db.Column(db.String(50))
@@ -1730,17 +1730,17 @@ class ComponentLibrary(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     def __repr__(self):
-        return f"<ComponentLibrary {self.id} '{self.code}' ({self.component_type})>"
+        return f"<SectionLibrary {self.id} '{self.code}' ({self.section_type})>"
     
-    # Serialization: Use ComponentLibrarySchema from app.api.schemas
+    # Serialization: Use SectionLibrarySchema from app.api.schemas
 
 
-class ApplicationSection(db.Model):
+class ApplicationComponent(db.Model):
     """
-    High-level sections composed of components.
+    High-level wizard components (steps) composed of sections.
     Phase 1 of Modular Document System.
     """
-    __tablename__ = "application_sections"
+    __tablename__ = "application_components"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -1748,13 +1748,13 @@ class ApplicationSection(db.Model):
     description = db.Column(db.Text)
     category = db.Column(db.String(100), index=True)  # 'core', 'coverage', 'exposure'
     
-    # Component composition (components are linked via section_components table)
+    # Section composition (sections are linked via component_sections table)
     
-    # Template placeholder mapping (aggregate of all components)
+    # Template placeholder mapping (aggregate of all sections)
     placeholder_map = db.Column(db.JSON)
     
     # Dependencies
-    depends_on_sections = db.Column(db.JSON)  # List of section codes that must come first
+    depends_on_components = db.Column(db.JSON)  # List of component codes that must come first
     
     # UI
     icon = db.Column(db.String(50))
@@ -1766,43 +1766,64 @@ class ApplicationSection(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    components = db.relationship(
-        "ComponentLibrary",
-        secondary="section_components",
-        backref="sections"
+    sections = db.relationship(
+        "SectionLibrary",
+        secondary="component_sections",
+        backref="components",
+        overlaps="component_links,component,section,component_links"
+    )
+    
+    # Direct access to the association objects (links)
+    component_links = db.relationship(
+        "ComponentSection",
+        backref=db.backref("component", overlaps="sections,components"),
+        cascade="all, delete-orphan",
+        order_by="ComponentSection.order_position",
+        overlaps="sections,components"
     )
     
     def __repr__(self):
-        return f"<ApplicationSection {self.id} '{self.code}'>"
+        return f"<ApplicationComponent {self.id} '{self.code}'>"
     
-    # Serialization: Use ApplicationSectionSchema from app.api.schemas
+    # Serialization: Use ApplicationComponentSchema from app.api.schemas
 
 
-class SectionComponent(db.Model):
+class ComponentSection(db.Model):
     """
-    Junction table linking sections to their component building blocks.
+    Junction table linking components to their section building blocks.
     Phase 1 of Modular Document System.
     """
-    __tablename__ = "section_components"
+    __tablename__ = "component_sections"
     
     id = db.Column(db.Integer, primary_key=True)
-    section_id = db.Column(db.Integer, db.ForeignKey("application_sections.id", ondelete="CASCADE"), nullable=False, index=True)
-    component_id = db.Column(db.Integer, db.ForeignKey("component_library.id"), nullable=False, index=True)
+    component_id = db.Column(db.Integer, db.ForeignKey("application_components.id", ondelete="CASCADE"), nullable=False, index=True)
+    section_id = db.Column(db.Integer, db.ForeignKey("section_library.id"), nullable=False, index=True)
     
     # Configuration
     order_position = db.Column(db.Integer, default=0)
     is_required = db.Column(db.Boolean, default=False)
-    conditional_logic = db.Column(db.JSON)  # Show component if condition met
+    conditional_logic = db.Column(db.JSON)  # Show section if condition met
+
+    # Explicit relationships for Marshmallow Nested fields
+    # Use viewonly=True if back population is already handled via M2M, 
+    # but here ComponentSection is the association object.
+    
+    # application_component = db.relationship("ApplicationComponent", backref=db.backref("section_links", cascade="all, delete-orphan"))
+    section = db.relationship(
+        "SectionLibrary",
+        backref=db.backref("component_links", cascade="all, delete-orphan", overlaps="sections,components"),
+        overlaps="sections,components"
+    )
     
     # Unique constraint
     __table_args__ = (
-        db.UniqueConstraint('section_id', 'component_id', name='_section_component_uc'),
+        db.UniqueConstraint('component_id', 'section_id', name='_component_section_uc'),
     )
     
     def __repr__(self):
-        return f"<SectionComponent section={self.section_id} component={self.component_id}>"
+        return f"<ComponentSection component={self.component_id} section={self.section_id}>"
     
-    # Serialization: Use SectionComponentSchema from app.api.schemas
+    # Serialization: Use ComponentSectionSchema from app.api.schemas
 
 
 class CoverageType(db.Model):
@@ -1818,9 +1839,9 @@ class CoverageType(db.Model):
     description = db.Column(db.Text)
     category = db.Column(db.String(100), index=True)  # 'property', 'liability', 'crime', 'cyber'
     
-    # Component composition (components linked via similar pattern to sections)
-    component_ids = db.Column(db.JSON)  # List of component IDs
-    component_order = db.Column(db.JSON)  # Custom ordering
+    # Section composition (sections linked via similar pattern)
+    section_ids = db.Column(db.JSON)  # List of section IDs
+    section_order = db.Column(db.JSON)  # Custom ordering
     
     # Template placeholder mapping
     placeholder_map = db.Column(db.JSON)
@@ -1859,10 +1880,10 @@ class ApplicationType(db.Model):
     # Template reference
     template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
     
-    # Section configuration
-    enabled_sections = db.Column(db.JSON, nullable=False)  # List of section codes
-    required_sections = db.Column(db.JSON)  # Sections that must be completed
-    optional_sections = db.Column(db.JSON)  # Sections that can be skipped
+    # Component configuration
+    enabled_components = db.Column(db.JSON, nullable=False)  # List of component codes
+    required_components = db.Column(db.JSON)  # Components that must be completed
+    optional_components = db.Column(db.JSON)  # Components that can be skipped
     
     # Coverage configuration
     available_coverages = db.Column(db.JSON)  # List of coverage codes
@@ -1906,8 +1927,8 @@ class CommercialApplication(db.Model):
     application_type_id = db.Column(db.Integer, db.ForeignKey("application_types.id"), nullable=True, index=True)
     template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
     
-    # NEW: Track which sections/coverages user actually filled
-    enabled_sections = db.Column(db.JSON)  # List of section codes user completed
+    # NEW: Track which components/coverages user actually filled
+    enabled_components = db.Column(db.JSON)  # List of component codes user completed
     enabled_coverages = db.Column(db.JSON)  # List of coverage codes user selected
     
     status = db.Column(db.String(20), default='draft', index=True)
