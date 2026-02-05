@@ -31,6 +31,7 @@ const componentTypes = [
 ]
 
 const fieldTypes = [
+  { title: 'Label (Display Text Only)', value: 'label' },
   { title: 'Text', value: 'text' },
   { title: 'Email', value: 'email' },
   { title: 'Phone', value: 'tel' },
@@ -39,6 +40,9 @@ const fieldTypes = [
   { title: 'Switch (Yes/No)', value: 'switch' },
   { title: 'Select (Dropdown)', value: 'select' },
   { title: 'Textarea', value: 'textarea' },
+  { title: 'Radio', value: 'radio' },
+  { title: 'Checkbox', value: 'checkbox' },
+  { title: 'Currency', value: 'currency' },
 ]
 
 // Field being edited

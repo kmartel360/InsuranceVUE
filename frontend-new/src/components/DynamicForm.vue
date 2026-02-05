@@ -94,6 +94,16 @@
           hide-details="auto"
           :rules="getRules(field)"
         />
+
+        <!-- Label (Display Text Only) -->
+        <div v-else-if="field.type === 'label'" class="text-body-1 text-medium-emphasis py-2">
+          {{ field.label }}
+        </div>
+
+        <!-- Unsupported Type Fallback -->
+        <div v-else class="text-caption text-error">
+          Unsupported field type: {{ field.type }}
+        </div>
         </v-col>
       </template>
     </v-row>

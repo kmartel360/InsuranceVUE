@@ -28,6 +28,27 @@
                 :placeholder="field.placeholder"
                 @update:model-value="update"
             />
+            <!-- Date -->
+            <v-text-field
+                v-else-if="field.type === 'date'"
+                v-model="row[field.name]"
+                type="date"
+                density="compact"
+                hide-details
+                variant="outlined"
+                @update:model-value="update"
+            />
+            <!-- Textarea -->
+            <v-textarea
+                v-else-if="field.type === 'textarea'"
+                v-model="row[field.name]"
+                :rows="field.rows || 2"
+                density="compact"
+                hide-details
+                variant="outlined"
+                :placeholder="field.placeholder"
+                @update:model-value="update"
+            />
              <!-- Select -->
             <v-select
                 v-else-if="field.type === 'select'"

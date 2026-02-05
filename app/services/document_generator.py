@@ -180,6 +180,10 @@ class CommercialApplicationGenerator:
                 if not field_name:
                     continue
                 
+                # Skip label fields - they're just for UI display, no data/placeholders
+                if field_type == 'label':
+                    continue
+                
                 # Strip any prefix from field name (e.g., "location.city" -> "city")
                 # Some sections have prefixes like "location.", "coverage.", etc.
                 clean_field_name = field_name.split('.')[-1] if '.' in field_name else field_name
@@ -213,7 +217,11 @@ class CommercialApplicationGenerator:
                     replacements[f'{{{{chk_{clean_field_name}_yes}}}}'] = self._format_checkbox(value is True)
                     replacements[f'{{{{chk_{clean_field_name}_no}}}}'] = self._format_checkbox(value is False)
                 elif field_type == 'radio':
-                    # Handle radio fields - generate separate checkbox placeholders for each option
+                    # Handle radio fields - generate text AND checkbox placeholders (like switch)
+                    # Add text placeholder showing the selected value
+                    replacements[placeholder] = str(value) if value else ''
+                    
+                    # Also generate separate checkbox placeholders for each option
                     options = field.get('options', [])
                     # Use clean field name (without prefix)
                     base_name = clean_field_name.replace('chk_', '') if clean_field_name.startswith('chk_') else clean_field_name

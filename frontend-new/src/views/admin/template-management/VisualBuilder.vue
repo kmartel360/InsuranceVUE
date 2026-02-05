@@ -210,8 +210,9 @@
                                     <th style="width: 15%">Type</th>
                                     <th style="width: 15%">Options (CSV)</th>
                                     <th style="width: 10%">Width</th>
-                                    <th style="width: 10%">Required</th>
-                                    <th style="width: 10%">Actions</th>
+                                    <th style="width: 8%">Required</th>
+                                    <th style="width: 8%">Sort</th>
+                                    <th style="width: 9%">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -258,11 +259,31 @@
                                     </td>
                                     <td><v-checkbox v-model="field.required" density="compact" hide-details /></td>
                                     <td>
+                                        <v-btn 
+                                            icon="ri-arrow-up-s-line" 
+                                            size="x-small" 
+                                            variant="text" 
+                                            color="grey-darken-1" 
+                                            :disabled="idx === 0"
+                                            @click="moveFieldUp(idx)" 
+                                            title="Move Up"
+                                        />
+                                        <v-btn 
+                                            icon="ri-arrow-down-s-line" 
+                                            size="x-small" 
+                                            variant="text" 
+                                            color="grey-darken-1" 
+                                            :disabled="idx === componentData.field_schema.fields.length - 1"
+                                            @click="moveFieldDown(idx)" 
+                                            title="Move Down"
+                                        />
+                                    </td>
+                                    <td>
                                         <v-btn icon="ri-delete-bin-line" size="small" variant="text" color="error" @click="removeFieldFromComponent(idx)" />
                                     </td>
                                 </tr>
                                 <tr v-if="componentData.field_schema.fields.length === 0">
-                                    <td colspan="6" class="text-center text-grey">No fields. Click 'Add Field' to start.</td>
+                                    <td colspan="8" class="text-center text-grey">No fields. Click 'Add Field' to start.</td>
                                 </tr>
                             </tbody>
                          </v-table>
@@ -316,6 +337,7 @@ const fieldTypes = [
     { title: 'Select', value: 'select' },
     { title: 'Radio Group', value: 'radio' },
     { title: 'Textarea', value: 'textarea' },
+    { title: 'Label (Display Text Only)', value: 'label' },
 ]
 
 // Edit State
@@ -500,6 +522,20 @@ const addFieldToComponent = () => {
 
 const removeFieldFromComponent = (index) => {
     componentData.value.field_schema.fields.splice(index, 1)
+}
+
+const moveFieldUp = (index) => {
+    if (index === 0) return
+    const temp = componentData.value.field_schema.fields[index]
+    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index - 1]
+    componentData.value.field_schema.fields[index - 1] = temp
+}
+
+const moveFieldDown = (index) => {
+    if (index === componentData.value.field_schema.fields.length - 1) return
+    const temp = componentData.value.field_schema.fields[index]
+    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index + 1]
+    componentData.value.field_schema.fields[index + 1] = temp
 }
 
 const openStepDialog = (step=null) => {
