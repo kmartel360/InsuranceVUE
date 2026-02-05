@@ -206,7 +206,7 @@ const wizardSteps = ref([])
 const loadedStepConfigs = ref({})
 const currentStepIndex = ref(1)
 const formData = ref({
-  status: 'DRAFT',
+  status: 'draft',
   basic_info: {},
   business_info: {},
   premises: {},
@@ -259,36 +259,73 @@ async function loadWizardConfiguration() {
       `/api/template-management/application-types/${selectedApplicationType.value.id}`
     )
     
-    // Use section_details or step_order to determine wizard steps
+    console.log('Application Type Response:', response.data)
+    
     const appType = response.data
-    const componentIds = appType.step_order || appType.enabled_components || []
     
-    // Get component details from section_details
-    const sectionDetails = appType.section_details || []
-    
-    // Build wizard steps from section details, ordered by step_order
-    wizardSteps.value = componentIds
-      .map(id => sectionDetails.find(s => s.id === id))
-      .filter(s => s) // Remove any null/undefined
-      .map(s => ({
-        step_id: s.id,
-        name: s.name,
-        code: s.code,
-        is_required: s.is_required,
-        order_priority: s.order_priority
+    // Use wizard_config.steps if available (new structure)
+    if (appType.wizard_config && appType.wizard_config.steps) {
+      wizardSteps.value = appType.wizard_config.steps.map(step => ({
+        step_id: step.step_id,
+        name: step.name,
+        description: step.description,
+        components: step.components || []
       }))
-    
-    console.log('Loaded wizard steps:', wizardSteps.value)
+      console.log('Loaded wizard steps from wizard_config:', wizardSteps.value)
+    } else {
+      // Fallback to old structure
+      const componentIds = appType.step_order || appType.enabled_components || []
+      const sectionDetails = appType.section_details || []
+      
+      wizardSteps.value = componentIds
+        .map(id => sectionDetails.find(s => s.id === id))
+        .filter(s => s)
+        .map(s => ({
+          step_id: s.id,
+          name: s.name,
+          code: s.code,
+          is_required: s.is_required,
+          order_priority: s.order_priority
+        }))
+      console.log('Loaded wizard steps from section_details:', wizardSteps.value)
+    }
     
     // Load step configurations
     for (const step of wizardSteps.value) {
-      await loadStepConfig(step.step_id)
+      // Load all sections for this step
+      if (step.components && step.components.length > 0) {
+        loadedStepConfigs.value[step.step_id] = {
+          sections: []
+        }
+        
+        // Load each section from the SectionLibrary
+        for (const sectionId of step.components) {
+          await loadSectionFromLibrary(step.step_id, sectionId)
+        }
+      }
     }
   } catch (error) {
     console.error('Failed to load wizard configuration:', error)
-    showError('Failed to load wizard configuration')
+    showError('Failed to load wizard configuration: ' + (error.response?.data?.error || error.message))
   } finally {
     loading.value = false
+  }
+}
+
+async function loadSectionFromLibrary(stepId, sectionId) {
+  try {
+    const response = await axios.get(`/api/template-management/section-library/${sectionId}`)
+    const section = response.data
+    
+    // Add section to the step config
+    if (!loadedStepConfigs.value[stepId]) {
+      loadedStepConfigs.value[stepId] = { sections: [] }
+    }
+    loadedStepConfigs.value[stepId].sections.push(section)
+    
+    console.log(`Loaded section ${section.name} (${sectionId}) for step ${stepId}`)
+  } catch (error) {
+    console.error(`Failed to load section ${sectionId}:`, error)
   }
 }
 
@@ -311,23 +348,73 @@ async function loadExistingApplication() {
   
   loading.value = true
   try {
+    console.log('Loading existing application:', applicationId.value)
     const response = await axios.get(`/api/commercial-applications/${applicationId.value}`)
     const app = response.data
     
+    console.log('Loaded application:', app)
+    
     formData.value = app.form_data || formData.value
     
-    // Load application type and wizard config
-    if (app.application_type_id) {
-      await loadApplicationTypes()
+    // Load application types first
+    await loadApplicationTypes()
+    
+    // Handle both new (application_type_id) and old (application_type string) formats
+    let appTypeId = app.application_type_id
+    
+    if (!appTypeId && app.application_type) {
+      // Try to find ApplicationType by matching the string name
+      console.log('No application_type_id, looking up by application_type string:', app.application_type)
+      
+      // Match common patterns
+      const typeMapping = {
+        'contractor_with_location': 'Contractor With Location',
+        'Contractor_with_location': 'Contractor With Location',
+        'contractor_no_location': 'Contractor Without Location',
+        'business_services': 'Business & Professional Services'
+      }
+      
+      const typeName = typeMapping[app.application_type] || app.application_type
       selectedApplicationType.value = applicationTypes.value.find(
-        t => t.id === app.application_type_id
+        t => t.name === typeName || t.name.toLowerCase().replace(/[^a-z]/g, '') === typeName.toLowerCase().replace(/[^a-z]/g, '')
       )
-      selectedTypeId.value = app.application_type_id
-      await loadWizardConfiguration()
+      
+      if (selectedApplicationType.value) {
+        appTypeId = selectedApplicationType.value.id
+        console.log('Found matching application type:', selectedApplicationType.value)
+      } else {
+        console.error('Could not find matching application type for:', app.application_type)
+        showError('Application type not found. Please update this application.')
+        loading.value = false
+        return
+      }
+    } else if (appTypeId) {
+      // New format with application_type_id
+      console.log('Loading application type by ID:', appTypeId)
+      selectedApplicationType.value = applicationTypes.value.find(
+        t => t.id === appTypeId
+      )
+      
+      if (!selectedApplicationType.value) {
+        console.error('Application type not found:', appTypeId)
+        showError('Application type not found')
+        loading.value = false
+        return
+      }
+      
+      console.log('Found application type:', selectedApplicationType.value)
+    } else {
+      console.error('No application_type_id or application_type in application data')
+      showError('Invalid application data - missing type information')
+      loading.value = false
+      return
     }
+    
+    selectedTypeId.value = appTypeId
+    await loadWizardConfiguration()
   } catch (error) {
     console.error('Failed to load application:', error)
-    showError('Failed to load application')
+    showError('Failed to load application: ' + (error.response?.data?.error || error.message))
   } finally {
     loading.value = false
   }
@@ -337,10 +424,10 @@ async function saveAsDraft() {
   saving.value = true
   try {
     const payload = {
-      client_id: route.query.clientId,
+      client_customer_code: route.params.clientCode,
       application_type_id: selectedApplicationType.value.id,
       form_data: formData.value,
-      status: 'DRAFT'
+      status: 'draft'
     }
     
     if (isNew.value) {
@@ -349,8 +436,10 @@ async function saveAsDraft() {
       // Update route to edit mode
       router.replace({
         name: 'commercial-application-wizard',
-        params: { id: response.data.id },
-        query: route.query
+        params: { 
+          clientCode: route.params.clientCode,
+          id: response.data.id 
+        }
       })
     } else {
       await axios.put(`/api/commercial-applications/${applicationId.value}`, payload)
@@ -368,20 +457,38 @@ async function submitApplication() {
   saving.value = true
   try {
     const payload = {
-      client_id: route.query.clientId,
+      client_customer_code: route.params.clientCode,
       application_type_id: selectedApplicationType.value.id,
       form_data: formData.value,
-      status: 'SUBMITTED'
+      status: 'submitted'
     }
     
+    let submittedAppId
     if (isNew.value) {
-      await axios.post('/api/commercial-applications', payload)
+      const response = await axios.post('/api/commercial-applications', payload)
+      submittedAppId = response.data.id
     } else {
       await axios.put(`/api/commercial-applications/${applicationId.value}`, payload)
+      submittedAppId = applicationId.value
     }
     
-    showSuccess('Application submitted successfully')
-    router.push({ name: 'clients-profile', params: { code: route.query.clientId } })
+    // Generate the document from the application
+    try {
+      console.log('Generating document for application:', submittedAppId)
+      const genResponse = await axios.post(
+        `/api/commercial-applications/${submittedAppId}/generate`,
+        {
+          uploaded_by: 'current_user'
+        }
+      )
+      console.log('Document generated:', genResponse.data)
+      showSuccess('Application submitted and document generated successfully')
+    } catch (genError) {
+      console.error('Failed to generate document:', genError)
+      showSuccess('Application submitted successfully (document generation failed)')
+    }
+    
+    router.push(`/clients/${route.params.clientCode}`)
   } catch (error) {
     console.error('Failed to submit application:', error)
     showError('Failed to submit application')

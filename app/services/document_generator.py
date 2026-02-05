@@ -1,7 +1,7 @@
 """
 Commercial Application Document Generator
 
-Creates filled commercial application documents from wizard data
+Creates filled commercial application documents from wizard data using database-driven field mappings
 """
 from docx import Document as DocxDocument
 from docx.text.paragraph import Paragraph
@@ -11,12 +11,23 @@ from datetime import datetime, date
 import os
 import uuid
 from pathlib import Path
-from models import db, Document, DocumentCategory
+from models import db, Document, DocumentCategory, ApplicationType, SectionLibrary
 import json
 
 
 class CommercialApplicationGenerator:
-    """Generate filled commercial application documents"""
+    """Generate filled commercial application documents using database-driven field mappings"""
+    
+    # Field name mapping: old template names -> new schema names
+    FIELD_NAME_MAPPING = {
+        'applicant_name': 'applicant_name_position',
+        'applicant_title': 'applicant_name_position',  # Combined field
+        'broker_name': 'broker_name',
+        'broker_phone': 'broker_phone', 
+        'broker_branch': 'broker_branch',
+        'broker_email': 'broker_email',
+        # Add more mappings as needed
+    }
     
     def __init__(self):
         self.base_dir = Path(__file__).parent.parent.parent
@@ -52,6 +63,317 @@ class CommercialApplicationGenerator:
             return '\u2612' if value.lower() in ['true', 'yes', '1'] else '\u2610'
         return '\u2610'  # Default to unchecked
     
+    def _build_replacements_from_database(self, application_type_id, form_data):
+        """
+        Build template replacements dynamically from SectionLibrary fields in database.
+        
+        Args:
+            application_type_id: ID of the ApplicationType
+            form_data: Dictionary with form data (nested structure by section)
+            
+        Returns:
+            Dictionary mapping placeholder variables to values
+        """
+        replacements = {}
+        
+        # Get the application type with wizard configuration
+        app_type = ApplicationType.query.get(application_type_id)
+        if not app_type or not app_type.wizard_config:
+            print(f"Warning: No wizard_config found for ApplicationType {application_type_id}")
+            return replacements
+        
+        wizard_config = app_type.wizard_config
+        steps = wizard_config.get('steps', [])
+        print(f"DEBUG: Found {len(steps)} steps in wizard_config")
+        
+        # Collect all section IDs from all steps
+        section_ids = []
+        for step in steps:
+            components = step.get('components', [])
+            section_ids.extend(components)
+        print(f"DEBUG: Collected section IDs: {section_ids}")
+        
+        # Load all sections and their fields
+        sections = SectionLibrary.query.filter(SectionLibrary.id.in_(section_ids)).all()
+        print(f"DEBUG: Loaded {len(sections)} sections from database")
+        
+        for section in sections:
+            if not section.field_schema:
+                continue
+            
+            section_code = section.code
+            print(f"DEBUG: Processing section '{section.name}' (code: {section_code})")
+            
+            # Handle both field_schema formats:
+            # 1. Dict with 'fields' key: {"fields": [...], "type": "form_group", "version": "1.0"}
+            # 2. List directly: [{"name": "...", "type": "..."}]
+            if isinstance(section.field_schema, dict):
+                fields = section.field_schema.get('fields', [])
+            elif isinstance(section.field_schema, list):
+                fields = section.field_schema
+            else:
+                print(f"Warning: Unknown field_schema format for section {section_code}")
+                continue
+            
+            print(f"DEBUG: Section {section_code} has {len(fields)} fields")
+            
+            # Get the section data from form_data
+            # Handle both old (flat) and new (nested) structures:
+            # Old: form_data['broker_branch'] = 'value'
+            # New: form_data['broker_info']['broker_branch'] = 'value'
+            section_data = form_data.get(section_code, {})
+            print(f"DEBUG: section_data for {section_code}: {type(section_data)} - {section_data if isinstance(section_data, dict) and len(str(section_data)) < 200 else '(too long to display)'}")
+            
+            # Check if this is a repeater section FIRST (before fallback logic)
+            is_repeater = section.section_type == 'repeater' or (isinstance(section.field_schema, dict) and section.field_schema.get('type') == 'repeater')
+            
+            # Handle repeater sections differently
+            if is_repeater:
+                # Repeater data should be an array of row objects
+                # Example: form_data['commercial_revenue_breakdown_table'] = [{"operation": "Plumbing", "revenue": 50000}, ...]
+                repeater_rows = section_data if isinstance(section_data, list) else []
+                print(f"DEBUG: Found repeater section with {len(repeater_rows)} rows")
+                
+                # Generate numbered placeholders for each field in each row
+                for field in fields:
+                    field_name = field.get('name')
+                    if not field_name:
+                        continue
+                    
+                    # Strip any prefix from field name
+                    clean_field_name = field_name.split('.')[-1] if '.' in field_name else field_name
+                    
+                    # Create placeholders for each row
+                    for i, row in enumerate(repeater_rows, start=1):
+                        placeholder = f'{{{{{clean_field_name}_{i}}}}}'
+                        # Try both prefixed and clean field names in row data
+                        value = row.get(field_name, '') if isinstance(row, dict) else ''
+                        if not value and isinstance(row, dict):
+                            value = row.get(clean_field_name, '')
+                        replacements[placeholder] = str(value) if value else ''
+                        print(f"  Added repeater: {placeholder} → {str(value)[:50]}")
+                
+                continue  # Skip normal field processing for repeaters
+            
+            # If section_data is not a dict OR is an empty dict (flat structure), use form_data root
+            if not isinstance(section_data, dict) or not section_data:
+                print(f"DEBUG: Using form_data root for section {section_code} (fallback triggered)")
+                section_data = form_data
+            
+            # Normal (non-repeater) field processing
+            for field in fields:
+                # Use correct field names from schema ('name' not 'field_name', 'type' not 'field_type')
+                field_name = field.get('name')
+                field_type = field.get('type')
+                
+                if not field_name:
+                    continue
+                
+                # Strip any prefix from field name (e.g., "location.city" -> "city")
+                # Some sections have prefixes like "location.", "coverage.", etc.
+                clean_field_name = field_name.split('.')[-1] if '.' in field_name else field_name
+                
+                # Simple rule: field name = Word placeholder
+                # Example: field 'broker_branch' -> {{broker_branch}}
+                # Example: field 'location.city' -> {{city}}
+                placeholder = f'{{{{{clean_field_name}}}}}'
+                
+                # Get value from nested form_data structure, or fall back to top-level
+                # Try both the original field_name (with prefix) and clean name (without prefix)
+                value = section_data.get(field_name, '')
+                if not value:
+                    value = section_data.get(clean_field_name, '')
+                if not value and section_data != form_data:
+                    # Try top-level for old format compatibility
+                    value = form_data.get(field_name, '')
+                    if not value:
+                        value = form_data.get(clean_field_name, '')
+                
+                # Handle checkbox fields - convert to checkbox symbols
+                if field_type == 'checkbox':
+                    # For checkbox fields, create chk_ prefix with clean name
+                    chk_placeholder = f'{{{{chk_{clean_field_name}}}}}'
+                    replacements[chk_placeholder] = self._format_checkbox(value)
+                elif field_type == 'switch':
+                    # Switch fields are boolean but need Yes/No text AND checkbox symbols
+                    # Add text placeholder (for {{field_name}})
+                    replacements[placeholder] = 'Yes' if value else 'No'
+                    # Also add checkbox placeholders for yes/no options
+                    replacements[f'{{{{chk_{clean_field_name}_yes}}}}'] = self._format_checkbox(value is True)
+                    replacements[f'{{{{chk_{clean_field_name}_no}}}}'] = self._format_checkbox(value is False)
+                elif field_type == 'radio':
+                    # Handle radio fields - generate separate checkbox placeholders for each option
+                    options = field.get('options', [])
+                    # Use clean field name (without prefix)
+                    base_name = clean_field_name.replace('chk_', '') if clean_field_name.startswith('chk_') else clean_field_name
+                    
+                    for option in options:
+                        # Normalize option to match placeholder format
+                        option_normalized = option.lower().replace(' ', '_').replace('-', '_')
+                        option_placeholder = f'chk_{base_name}_{option_normalized}'
+                        # Check if this option matches the selected value
+                        is_selected = str(value).lower() == option.lower() if value else False
+                        replacements[f'{{{{{option_placeholder}}}}}'] = self._format_checkbox(is_selected)
+                elif field_type == 'select' and clean_field_name.endswith('_yes_no'):
+                    # Handle Yes/No fields with separate checkboxes
+                    base_name = clean_field_name.replace('_yes_no', '')
+                    replacements[f'{{{{chk_{base_name}_yes}}}}'] = self._format_checkbox(value == 'Yes')
+                    replacements[f'{{{{chk_{base_name}_no}}}}'] = self._format_checkbox(value == 'No')
+                else:
+                    # Regular field - convert to string
+                    if value is None:
+                        replacements[placeholder] = ''
+                    elif isinstance(value, (list, dict)):
+                        # Handle complex types - convert to JSON string or empty
+                        replacements[placeholder] = json.dumps(value) if value else ''
+                    else:
+                        replacements[placeholder] = str(value)
+        
+        # STEP 2: Add reverse mappings for unmapped data fields
+        # If form_data has fields not yet processed, try to add them with their own names
+        print(f"\nDEBUG: Adding reverse mappings for unmapped fields...")
+        for data_key, data_value in form_data.items():
+            # Skip nested objects and special keys
+            if isinstance(data_value, (dict, list)) or data_key in ['status', 'basic_info', 'business_info', 'claims', 'coverage', 'premises', 'protection', 'additional_interests']:
+                continue
+            
+            # Create placeholder from data key
+            placeholder = f'{{{{{data_key}}}}}'
+            
+            # Only add if not already in replacements
+            if placeholder not in replacements:
+                replacements[placeholder] = str(data_value) if data_value else ''
+                print(f"  Added: {placeholder} → {str(data_value)[:50]}")
+        
+        print(f"\nBuilt {len(replacements)} total replacements")
+        
+        # DEBUG: Show first 20 replacements built
+        print("\nDEBUG: Sample of replacements built:")
+        for i, (placeholder, value) in enumerate(list(replacements.items())[:20]):
+            display_value = value[:50] if len(str(value)) > 50 else value
+            print(f"  {placeholder} → {display_value}")
+        
+        return replacements
+    
+    def _replace_placeholders_in_document(self, doc, replacements):
+        """
+        Replace all placeholders in document with values.
+        Searches paragraphs, tables, headers, footers, text boxes, and shapes.
+        
+        Args:
+            doc: DocxDocument instance
+            replacements: Dictionary mapping placeholder to value
+        """
+        from docx.text.paragraph import Paragraph
+        
+        print(f"\nDEBUG - Starting replacements. Total placeholders: {len(replacements)}")
+        replaced_count = 0
+        
+        # Replace text in paragraphs
+        for paragraph in doc.paragraphs:
+            # Build full text from all runs to catch split placeholders
+            full_text = ''.join(run.text for run in paragraph.runs)
+            for key, value in replacements.items():
+                if key in full_text:
+                    if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                        replaced_count += 1
+                        print(f"  Replaced '{key}' with '{value}' in paragraph")
+                        # Rebuild full_text after replacement
+                        full_text = ''.join(run.text for run in paragraph.runs)
+        
+        # Replace text in tables
+        for table in doc.tables:
+            for row in table.rows:
+                for cell in row.cells:
+                    for paragraph in cell.paragraphs:
+                        # Build full text from all runs
+                        full_text = ''.join(run.text for run in paragraph.runs)
+                        for key, value in replacements.items():
+                            if key in full_text:
+                                if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                                    replaced_count += 1
+                                    print(f"  Replaced '{key}' with '{value}' in table")
+                                    # Rebuild full_text after replacement
+                                    full_text = ''.join(run.text for run in paragraph.runs)
+        
+        # Replace text in headers and footers
+        for section in doc.sections:
+            # Header
+            for paragraph in section.header.paragraphs:
+                full_text = ''.join(run.text for run in paragraph.runs)
+                for key, value in replacements.items():
+                    if key in full_text:
+                        if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                            replaced_count += 1
+                            print(f"  Replaced '{key}' in header")
+                            full_text = ''.join(run.text for run in paragraph.runs)
+            
+            # Header tables
+            for table in section.header.tables:
+                for row in table.rows:
+                    for cell in row.cells:
+                        for paragraph in cell.paragraphs:
+                            full_text = ''.join(run.text for run in paragraph.runs)
+                            for key, value in replacements.items():
+                                if key in full_text:
+                                    if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                                        replaced_count += 1
+                                        full_text = ''.join(run.text for run in paragraph.runs)
+            
+            # Footer
+            for paragraph in section.footer.paragraphs:
+                full_text = ''.join(run.text for run in paragraph.runs)
+                for key, value in replacements.items():
+                    if key in full_text:
+                        if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                            replaced_count += 1
+                            print(f"  Replaced '{key}' in footer")
+                            full_text = ''.join(run.text for run in paragraph.runs)
+            
+            # Footer tables
+            for table in section.footer.tables:
+                for row in table.rows:
+                    for cell in row.cells:
+                        for paragraph in cell.paragraphs:
+                            full_text = ''.join(run.text for run in paragraph.runs)
+                            for key, value in replacements.items():
+                                if key in full_text:
+                                    if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                                        replaced_count += 1
+                                        full_text = ''.join(run.text for run in paragraph.runs)
+        
+        # Replace text in text boxes (shapes)
+        print(f"DEBUG - Processing text boxes/shapes...")
+        try:
+            # Use findall with proper namespace handling
+            w_ns = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+            
+            # Find all text box content elements
+            for shape in doc.element.body.findall(f'.//{w_ns}txbxContent'):
+                # Find all paragraphs within the text box
+                for p_element in shape.findall(f'.//{w_ns}p'):
+                    try:
+                        # Create a paragraph object from the element
+                        paragraph = Paragraph(p_element, None)
+                        
+                        # Build full text from all runs
+                        full_text = ''.join(run.text for run in paragraph.runs)
+                        for key, value in replacements.items():
+                            if key in full_text:
+                                if self._replace_text_in_paragraph(paragraph, key, str(value)):
+                                    replaced_count += 1
+                                    print(f"  Replaced '{key}' with '{value}' in text box")
+                                    # Rebuild full_text after replacement
+                                    full_text = ''.join(run.text for run in paragraph.runs)
+                    except Exception as e:
+                        print(f"  Warning: Could not process text box paragraph: {e}")
+            print(f"DEBUG - Finished processing text boxes")
+        except Exception as e:
+            print(f"  Warning: Could not process text boxes: {e}")
+        
+        print(f"DEBUG - Total replacements made: {replaced_count}")
+        return replaced_count
+    
     def generate(self, application, uploaded_by='system'):
         """
         Generate a filled Word document from application data by filling template
@@ -66,32 +388,36 @@ class CommercialApplicationGenerator:
         # Get form data
         form_data = application.form_data or {}
         
-        # Determine which template to use based on application type
-        if application.application_type == 'contractor_with_location':
-            template_name = 'APPLICATION - Contractors (With Business Location) TEMPLATE.docx'
-            readable_type = 'Contractor with Location'
-        elif application.application_type == 'contractor_no_location':
-            template_name = 'APPLICATION - Contractors (No Business Location).docx'
-            readable_type = 'Contractor without Location'
-        else:
-            template_name = 'APPLICATION - Business & Professional Services.docx'
-            readable_type = 'Business & Professional Services'
+        # Get application type from database to access template info
+        app_type = ApplicationType.query.get(application.application_type_id)
+        if not app_type:
+            raise ValueError(f"ApplicationType {application.application_type_id} not found")
         
-        template_path = self.template_dir / template_name
+        # Get the template from application type
+        if not app_type.template:
+            raise ValueError(f"No template configured for ApplicationType '{app_type.name}'")
+        
+        template = app_type.template
+        readable_type = app_type.name
+        
+        # Use the template file path from the database
+        template_path = Path(template.file_path)
         
         if not template_path.exists():
-            raise FileNotFoundError(f"Template not found: {template_path}")
+            # Try relative to base_dir if not absolute
+            template_path = self.base_dir / template.file_path
+            
+        if not template_path.exists():
+            raise FileNotFoundError(f"Template file not found: {template.file_path}")
         
         # Open the template document
         doc = DocxDocument(str(template_path))
         
-        # Fill the document based on application type
-        if application.application_type == 'contractor_with_location':
-            self._fill_contractor_with_location_template(doc, form_data, application)
-        elif application.application_type == 'contractor_no_location':
-            self._fill_contractor_no_location_template(doc, form_data, application)
-        else:
-            self._fill_business_services_template(doc, form_data, application)
+        # Build replacements dynamically from database fields
+        replacements = self._build_replacements_from_database(application.application_type_id, form_data)
+        
+        # Replace all placeholders in the document
+        self._replace_placeholders_in_document(doc, replacements)
         
         # Generate output filename
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -127,7 +453,7 @@ class CommercialApplicationGenerator:
             'application_id': application.id,
             'application_type': readable_type,
             'generated_from': 'commercial_application_wizard',
-            'template_used': template_name
+            'template_used': template.name
         }
         
         # Create Document record
@@ -172,7 +498,7 @@ class CommercialApplicationGenerator:
                 activity_type='document_generated',
                 source='system',
                 title=f'Application Generated: {readable_type}',
-                description=f'Generated from template: {template_name}',
+                description=f'Generated from template: {template.name}',
                 status='closed',
                 priority='low',
                 client_customer_code=application.client_customer_code,

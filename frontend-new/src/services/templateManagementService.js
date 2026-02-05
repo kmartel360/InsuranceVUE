@@ -280,6 +280,16 @@ export const templateManagementService = {
     return response.data
   },
 
+  /**
+   * Generate placeholder reference document for an application type
+   */
+  async generatePlaceholderReference(id) {
+    const response = await api.get(`${BASE_URL}/application-types/${id}/placeholder-reference`, {
+      responseType: 'arraybuffer',
+    })
+    return response.data
+  },
+
   // ==================== Validation ====================
   
   /**

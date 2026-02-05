@@ -15,5 +15,5 @@ if __name__ == "__main__":
     # Only enable debug mode in development
     debug = os.getenv("FLASK_ENV", "production") == "development"
     # Uncomment the line below to force debug mode
-    # debug = True
+    debug = True
     app.run(host="0.0.0.0", port=5000, debug=debug)

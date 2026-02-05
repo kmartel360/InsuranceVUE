@@ -354,6 +354,16 @@
 
         <VDivider />
         <VCardActions>
+          <VBtn
+            v-if="editData.id"
+            variant="outlined"
+            color="info"
+            prepend-icon="mdi-file-document-outline"
+            :loading="generatingReference"
+            @click="generatePlaceholderReference"
+          >
+            Generate Placeholder Reference
+          </VBtn>
           <VSpacer />
           <VBtn
             variant="text"
@@ -420,6 +430,7 @@ const templates = ref([])
 const loadingSections = ref(false)
 const loadingCoverages = ref(false)
 const loadingTemplates = ref(false)
+const generatingReference = ref(false)
 
 const categoryOptions = [
   { title: 'Commercial', value: 'commercial' },
@@ -581,6 +592,30 @@ const deleteApplicationType = async () => {
   }
   finally {
     deleting.value = false
+  }
+}
+
+const generatePlaceholderReference = async () => {
+  generatingReference.value = true
+  try {
+    const response = await templateManagementService.generatePlaceholderReference(editData.value.id)
+    
+    // Download the file
+    const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${editData.value.code}_placeholder_reference.docx`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  }
+  catch (error) {
+    console.error('Failed to generate placeholder reference:', error)
+  }
+  finally {
+    generatingReference.value = false
   }
 }
 

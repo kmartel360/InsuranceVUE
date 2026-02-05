@@ -33,6 +33,14 @@
 
           <template #item.actions="{ item }">
             <v-btn
+              icon="ri-file-text-line"
+              size="small"
+              variant="text"
+              color="info"
+              @click="generatePlaceholderReference(item)"
+              title="Generate Placeholder Reference"
+            ></v-btn>
+            <v-btn
               icon="ri-pencil-line"
               size="small"
               variant="text"
@@ -518,6 +526,27 @@ const saveConfiguration = async () => {
   } catch (error) {
     console.error('Failed to save configuration:', error)
     alert('Failed to save configuration: ' + (error.response?.data?.message || error.message))
+  }
+}
+
+const generatePlaceholderReference = async (app) => {
+  try {
+    const response = await templateManagementService.generatePlaceholderReference(app.id)
+    
+    // Download the file
+    const blob = new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${app.code}_placeholder_reference.docx`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  }
+  catch (error) {
+    console.error('Failed to generate placeholder reference:', error)
+    alert('Failed to generate reference: ' + (error.response?.data?.message || error.message))
   }
 }
 

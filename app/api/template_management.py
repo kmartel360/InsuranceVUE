@@ -695,6 +695,186 @@ def delete_application_type(id):
     return jsonify({'message': 'Application type deactivated successfully'})
 
 
+@template_mgmt_bp.route('/application-types/<int:id>/placeholder-reference', methods=['GET'])
+def generate_placeholder_reference(id):
+    """Generate a Word document showing all placeholders for an application type."""
+    from docx import Document
+    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from io import BytesIO
+    
+    app_type = models.ApplicationType.query.get_or_404(id)
+    
+    # Create new Word document
+    doc = Document()
+    
+    # Add title
+    title = doc.add_heading(f'Placeholder Reference: {app_type.name}', level=1)
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    # Add description
+    desc = doc.add_paragraph(f'This document lists all available placeholders for the {app_type.name} application type.')
+    desc.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    doc.add_paragraph()  # Empty line
+    
+    # Collect all sections and fields
+    wizard_config = app_type.wizard_config or {}
+    steps = wizard_config.get('steps', [])
+    
+    if not steps:
+        doc.add_paragraph('No sections configured for this application type.')
+    else:
+        # Collect unique section IDs from wizard config (uses 'components' not 'sections')
+        section_ids = set()
+        for step in steps:
+            # The key is 'components' which contains section IDs
+            step_components = step.get('components', [])
+            if isinstance(step_components, list):
+                section_ids.update(step_components)
+        
+        # Load section details
+        sections = models.SectionLibrary.query.filter(
+            models.SectionLibrary.id.in_(section_ids)
+        ).all()
+        
+        # Process each section
+        for section in sections:
+            # Add section heading
+            doc.add_heading(section.name, level=2)
+            
+            if section.description:
+                doc.add_paragraph(section.description).italic = True
+            
+            # Get fields from field_schema
+            field_schema = section.field_schema
+            
+            # Handle both dict and list formats
+            if isinstance(field_schema, dict):
+                fields = field_schema.get('fields', [])
+            else:
+                fields = field_schema or []
+            
+            if not fields:
+                doc.add_paragraph('No fields defined for this section.')
+                doc.add_paragraph()  # Empty line
+                continue
+            
+            # Check if this is a repeater section
+            is_repeater = section.section_type == 'repeater' or (isinstance(field_schema, dict) and field_schema.get('type') == 'repeater')
+            
+            # For repeaters, determine max rows (default to common patterns: 3, 6, or 10)
+            max_rows = 3  # default
+            if is_repeater and isinstance(field_schema, dict):
+                max_rows = field_schema.get('max_rows', 3)
+            
+            # Create table for this section's fields
+            table = doc.add_table(rows=1, cols=3)
+            table.style = 'Light Grid Accent 1'
+            
+            # Header row
+            header_cells = table.rows[0].cells
+            header_cells[0].text = 'Field Label'
+            header_cells[1].text = 'Word Placeholder'
+            header_cells[2].text = 'Field Type'
+            
+            # Make header bold
+            for cell in header_cells:
+                for paragraph in cell.paragraphs:
+                    for run in paragraph.runs:
+                        run.bold = True
+            
+            # Add field rows
+            for field in fields:
+                field_name = field.get('name', '')
+                field_label = field.get('label', field_name)
+                field_type = field.get('type', 'text')
+                
+                if not field_name:
+                    continue
+                
+                # For radio fields, generate separate checkbox placeholders for each option
+                if field_type == 'radio':
+                    options = field.get('options', [])
+                    if not options:
+                        continue
+                    
+                    for option in options:
+                        # Normalize option to lowercase and replace spaces/special chars with underscore
+                        option_normalized = option.lower().replace(' ', '_').replace('-', '_')
+                        # Remove field name prefix if it starts with chk_ (to avoid duplication)
+                        base_name = field_name.replace('chk_', '') if field_name.startswith('chk_') else field_name
+                        option_placeholder_name = f'chk_{base_name}_{option_normalized}'
+                        placeholder = f'{{{{{option_placeholder_name}}}}}'
+                        
+                        row_cells = table.add_row().cells
+                        row_cells[0].text = f'{field_label} - {option}'
+                        row_cells[1].text = placeholder
+                        row_cells[2].text = 'radio (checkbox)'
+                        
+                        # Make placeholder monospace
+                        for paragraph in row_cells[1].paragraphs:
+                            for run in paragraph.runs:
+                                run.font.name = 'Courier New'
+                                run.font.color.rgb = RGBColor(0, 0, 255)
+                    
+                    continue  # Skip normal field processing for radio
+                
+                # For repeater fields, generate numbered placeholders
+                if is_repeater:
+                    for i in range(1, max_rows + 1):
+                        numbered_name = f'{field_name}_{i}'
+                        numbered_label = f'{field_label} (Row {i})'
+                        placeholder = f'{{{{{numbered_name}}}}}'
+                        
+                        row_cells = table.add_row().cells
+                        row_cells[0].text = numbered_label
+                        row_cells[1].text = placeholder
+                        row_cells[2].text = f'{field_type} (repeater)'
+                        
+                        # Make placeholder monospace
+                        for paragraph in row_cells[1].paragraphs:
+                            for run in paragraph.runs:
+                                run.font.name = 'Courier New'
+                                run.font.color.rgb = RGBColor(0, 0, 255)
+                else:
+                    # Regular field - single placeholder
+                    placeholder = f'{{{{{field_name}}}}}'
+                    
+                    row_cells = table.add_row().cells
+                    row_cells[0].text = field_label
+                    row_cells[1].text = placeholder
+                    row_cells[2].text = field_type
+                    
+                    # Make placeholder monospace
+                    for paragraph in row_cells[1].paragraphs:
+                        for run in paragraph.runs:
+                            run.font.name = 'Courier New'
+                            run.font.color.rgb = RGBColor(0, 0, 255)
+            
+            doc.add_paragraph()  # Empty line between sections
+    
+    # Add footer with generation info
+    doc.add_paragraph()
+    footer = doc.add_paragraph(f'Generated for {app_type.code}')
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    footer.runs[0].font.size = Pt(9)
+    footer.runs[0].italic = True
+    
+    # Save to BytesIO
+    buffer = BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+    
+    # Return file
+    from flask import send_file
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name=f'{app_type.code}_placeholder_reference.docx',
+        mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+
+
 # ============================================================================
 # VALIDATION & PROCESSING UTILITIES
 # ============================================================================
