@@ -70,8 +70,20 @@
             <div class="py-2">
               <p v-if="section.description" class="text-caption mb-4">{{ section.description }}</p>
               
+              <!-- Hardcoded Coverage Component -->
+              <div v-if="section.section_type === 'hardcoded_coverage'" class="pa-4 text-center">
+                <v-icon size="64" color="primary" class="mb-2">{{ section.icon }}</v-icon>
+                <div class="text-subtitle-1 font-weight-medium">{{ section.name }}</div>
+                <div class="text-caption text-grey mt-2">
+                  Hardcoded component with {{ section.field_schema?.subsection_fields ? Object.keys(section.field_schema.subsection_fields).length : 0 }} subsections
+                </div>
+                <v-chip size="small" color="primary" variant="tonal" class="mt-2">
+                  Preview not available in builder
+                </v-chip>
+              </div>
+              
               <DynamicForm
-                v-if="section.section_type === 'form'"
+                v-else-if="section.section_type === 'form'"
                 :schema="section.field_schema"
                 :model-value="modelValue"
                 @update:model-value="$emit('update:modelValue', $event)"
@@ -105,10 +117,17 @@
             </v-col>
             
             <!-- Content (Render only if schema exists) -->
-            <v-col cols="12" class="pt-0" v-if="section.field_schema">
+            <v-col cols="12" class="pt-0" v-if="section.field_schema || section.section_type === 'hardcoded_coverage'">
+                 <!-- Hardcoded Coverage Component -->
+                 <Step7Coverage
+                    v-if="section.section_type === 'hardcoded_coverage'"
+                    :model-value="modelValue"
+                    @update:model-value="$emit('update:modelValue', $event)"
+                 />
+                 
                  <!-- Standard Forms -->
                  <DynamicForm
-                    v-if="['form', 'form_group', 'textarea', 'checkbox_group'].includes(section.section_type)"
+                    v-else-if="['form', 'form_group', 'textarea', 'checkbox_group'].includes(section.section_type)"
                     :schema="section.field_schema"
                     :model-value="modelValue"
                     @update:model-value="$emit('update:modelValue', $event)"
@@ -136,11 +155,14 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, defineAsyncComponent } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import DynamicForm from '@/components/DynamicForm.vue'
 import DynamicRepeater from '@/components/DynamicRepeater.vue'
 import { templateManagementService } from '@/services/templateManagementService'
+
+// Hardcoded Components
+const Step7Coverage = defineAsyncComponent(() => import('./Step7Coverage.vue'))
 
 const props = defineProps({
   modelValue: {
