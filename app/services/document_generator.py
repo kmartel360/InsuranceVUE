@@ -134,7 +134,11 @@ class CommercialApplicationGenerator:
                 repeater_rows = section_data if isinstance(section_data, list) else []
                 print(f"DEBUG: Found repeater section with {len(repeater_rows)} rows")
                 
-                # Generate numbered placeholders for each field in each row
+                # Always generate placeholders for rows 1-10 (even if empty)
+                # This prevents Word template tags from being left unreplaced
+                MAX_REPEATER_ROWS = 10
+                
+                # Generate numbered placeholders for each field
                 for field in fields:
                     field_name = field.get('name')
                     if not field_name:
@@ -143,15 +147,22 @@ class CommercialApplicationGenerator:
                     # Strip any prefix from field name
                     clean_field_name = field_name.split('.')[-1] if '.' in field_name else field_name
                     
-                    # Create placeholders for each row
-                    for i, row in enumerate(repeater_rows, start=1):
+                    # Create placeholders for rows 1-10
+                    for i in range(1, MAX_REPEATER_ROWS + 1):
                         placeholder = f'{{{{{clean_field_name}_{i}}}}}'
-                        # Try both prefixed and clean field names in row data
-                        value = row.get(field_name, '') if isinstance(row, dict) else ''
-                        if not value and isinstance(row, dict):
-                            value = row.get(clean_field_name, '')
+                        
+                        # Get value from row if it exists, otherwise empty string
+                        value = ''
+                        if i <= len(repeater_rows):
+                            row = repeater_rows[i - 1]
+                            # Try both prefixed and clean field names in row data
+                            value = row.get(field_name, '') if isinstance(row, dict) else ''
+                            if not value and isinstance(row, dict):
+                                value = row.get(clean_field_name, '')
+                        
                         replacements[placeholder] = str(value) if value else ''
-                        print(f"  Added repeater: {placeholder} → {str(value)[:50]}")
+                        if i <= len(repeater_rows) and value:
+                            print(f"  Added repeater: {placeholder} → {str(value)[:50]}")
                 
                 continue  # Skip normal field processing for repeaters
             
