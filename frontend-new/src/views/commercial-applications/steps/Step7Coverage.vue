@@ -195,7 +195,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -207,7 +207,7 @@
                         density="compact"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -220,16 +220,16 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
                 </v-col>
 
-                <v-col cols="12">
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption" style="font-size: 0.625rem;">
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     A Building Valuation must be completed by the Broker to support the requested building limit. Limit must include the cost for Debris Removal. If the Insured has a By-Laws exposure, limit must be further increased.
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <!-- Contents Coverage -->
@@ -259,7 +259,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -275,16 +275,16 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
                 </v-col>
 
-                <v-col cols="12">
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption" style="font-size: 0.625rem;">
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     This is on premises coverage. For off premises coverage, request a Floater below.
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <v-col cols="12" class="mt-2">
@@ -293,16 +293,16 @@
 
                 <v-col cols="12">
                   <v-row align="center" class="ml-6">
-                    <v-col cols="12" md="6">
+                    <v-col cols="12" md="6" class="d-flex align-center">
+                      <span class="text-body-2 mr-3" style="min-width: 180px;">Equipment</span>
                       <v-text-field
                         v-model="localFormData.equipment_limit"
-                        label="Equipment"
                         variant="outlined"
                         density="compact"
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                     <v-col cols="12" md="2">
@@ -316,16 +316,16 @@
 
                 <v-col cols="12">
                   <v-row align="center" class="ml-6">
-                    <v-col cols="12" md="6">
+                    <v-col cols="12" md="6" class="d-flex align-center">
+                      <span class="text-body-2 mr-3" style="min-width: 180px;">Tenant's Improvements</span>
                       <v-text-field
                         v-model="localFormData.tenants_improvements_limit"
-                        label="Tenant's Improvements"
                         variant="outlined"
                         density="compact"
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                     <v-col cols="12" md="2">
@@ -339,16 +339,16 @@
 
                 <v-col cols="12">
                   <v-row align="center" class="ml-6">
-                    <v-col cols="12" md="6">
+                    <v-col cols="12" md="6" class="d-flex align-center">
+                      <span class="text-body-2 mr-3" style="min-width: 180px;">Stock (ACV)</span>
                       <v-text-field
                         v-model="localFormData.stock_acv_limit"
-                        label="Stock (ACV)"
                         variant="outlined"
                         density="compact"
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                     <v-col cols="12" md="2">
@@ -362,16 +362,16 @@
 
                 <v-col cols="12">
                   <v-row align="center" class="ml-6">
-                    <v-col cols="12" md="6">
+                    <v-col cols="12" md="6" class="d-flex align-center">
+                      <span class="text-body-2 mr-3" style="min-width: 180px;">Customers' Goods/Bailees</span>
                       <v-text-field
                         v-model="localFormData.customers_goods_limit"
-                        label="Customers' Goods/Bailees"
                         variant="outlined"
                         density="compact"
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                     <v-col cols="12" md="2">
@@ -405,9 +405,12 @@
                 <!-- Coverage A -->
                 <v-col cols="12">
                   <div class="text-body-2 font-weight-medium mt-2">Coverage A – Contingent Condominium Unit</div>
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption mt-1" style="font-size: 0.625rem;">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     Coverage for the original unit itself (ie the walls, originally installed floors, fixtures, plumbing, etc.) should be protected by the Condo Corporation's policy. The Condo Corporation's policy is primary. This Contingent Condo Unit extension covers loss or damage to the Insured's individual unit (excluding Betterments & Improvements), but only to the extent that it is not so insured by the Condo Corporation (ie the Condo Corporation has no insurance, the insurance is inadequate or ineffective)
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <v-col cols="12">
@@ -424,7 +427,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -440,7 +443,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
@@ -449,9 +452,12 @@
                 <!-- Coverage B -->
                 <v-col cols="12">
                   <div class="text-body-2 font-weight-medium mt-2">Coverage B – Loss Assessments</div>
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption mt-1" style="font-size: 0.625rem;">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     Covers assessments levied against unit owners by the Condo Corporation (ie if there is a direct loss to common elements and the Condo Corp policy is inadequate). Minimum limit $25,000 per Unit.
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <v-col cols="12">
@@ -468,7 +474,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -484,7 +490,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
@@ -493,9 +499,12 @@
                 <!-- Coverage C -->
                 <v-col cols="12">
                   <div class="text-body-2 font-weight-medium mt-2">Coverage C – Betterments & Improvements</div>
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption mt-1" style="font-size: 0.625rem;">
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     Covers betterment & improvements (made or acquired by the Insured) to the unit, (beyond the Condo Corp's definition of a standard unit) – ie - upgraded flooring, paneling, built-in furnishings, custom counters, blinds, lighting fixtures, upgraded cupboards, outbuildings. NB: Reference should be made to the Standard Unit By-Law to confirm the definition of a standard unit…ie…floor coverings may be fully the Insured's responsibility, etc.
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <v-col cols="12">
@@ -512,7 +521,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -528,7 +537,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
@@ -567,7 +576,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -583,7 +592,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
@@ -610,7 +619,7 @@
                         type="number"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -627,16 +636,16 @@
                         hint="Included in above Equipment Limit"
                         persistent-hint
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>
                 </v-col>
 
-                <v-col cols="12">
-                  <v-alert type="info" variant="tonal" density="compact" class="text-caption" style="font-size: 0.625rem;">
+                <v-col cols="12" md="6">
+                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
                     Check wordings…some provide off premises coverage, some do not. If wording does not provide off premises cover, then apply for Miscellaneous Property Floater.
-                  </v-alert>
+                  </div>
                 </v-col>
 
                 <!-- Sign Floater -->
@@ -666,7 +675,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
 
@@ -682,7 +691,7 @@
                         prefix="$"
                         hide-details
                         class="text-end"
-                        style="max-width: 150px;"
+                        
                       />
                     </v-col>
                   </v-row>

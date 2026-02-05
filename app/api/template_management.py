@@ -708,13 +708,25 @@ def generate_placeholder_reference(id):
     # Create new Word document
     doc = Document()
     
+    # Set default font for entire document to Times New Roman 10pt
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    
     # Add title
     title = doc.add_heading(f'Placeholder Reference: {app_type.name}', level=1)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in title.runs:
+        run.font.name = 'Times New Roman'
+        run.font.size = Pt(14)
+        run.font.color.rgb = RGBColor(0, 0, 0)
     
     # Add description
     desc = doc.add_paragraph(f'This document lists all available placeholders for the {app_type.name} application type.')
     desc.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in desc.runs:
+        run.font.name = 'Times New Roman'
+        run.font.size = Pt(10)
+        run.font.color.rgb = RGBColor(0, 0, 0)
     doc.add_paragraph()  # Empty line
     
     # Collect all sections and fields
@@ -737,13 +749,37 @@ def generate_placeholder_reference(id):
             models.SectionLibrary.id.in_(section_ids)
         ).all()
         
+        # Sort sections by the order they appear in wizard steps
+        section_order = []
+        for step in steps:
+            step_components = step.get('components', [])
+            if isinstance(step_components, list):
+                section_order.extend([sid for sid in step_components if sid not in section_order])
+        
+        # Create a lookup dictionary for sections
+        section_dict = {s.id: s for s in sections}
+        
+        # Process sections in order they appear in wizard
+        ordered_sections = [section_dict[sid] for sid in section_order if sid in section_dict]
+        
         # Process each section
-        for section in sections:
+        for section in ordered_sections:
             # Add section heading
             doc.add_heading(section.name, level=2)
+            # Format section heading
+            for paragraph in doc.paragraphs[-1:]:
+                for run in paragraph.runs:
+                    run.font.name = 'Times New Roman'
+                    run.font.size = Pt(12)
+                    run.font.color.rgb = RGBColor(0, 0, 0)
             
             if section.description:
-                doc.add_paragraph(section.description).italic = True
+                desc_para = doc.add_paragraph(section.description)
+                desc_para.italic = True
+                for run in desc_para.runs:
+                    run.font.name = 'Times New Roman'
+                    run.font.size = Pt(10)
+                    run.font.color.rgb = RGBColor(0, 0, 0)
             
             # Get fields from field_schema
             field_schema = section.field_schema
@@ -782,6 +818,9 @@ def generate_placeholder_reference(id):
                 for paragraph in cell.paragraphs:
                     for run in paragraph.runs:
                         run.bold = True
+                        run.font.name = 'Times New Roman'
+                        run.font.size = Pt(10)
+                        run.font.color.rgb = RGBColor(0, 0, 0)
             
             # Add field rows
             for field in fields:
@@ -811,11 +850,13 @@ def generate_placeholder_reference(id):
                         row_cells[1].text = placeholder
                         row_cells[2].text = 'radio (checkbox)'
                         
-                        # Make placeholder monospace
-                        for paragraph in row_cells[1].paragraphs:
-                            for run in paragraph.runs:
-                                run.font.name = 'Courier New'
-                                run.font.color.rgb = RGBColor(0, 0, 255)
+                        # Format all cells with Times New Roman 10pt black
+                        for cell in row_cells:
+                            for paragraph in cell.paragraphs:
+                                for run in paragraph.runs:
+                                    run.font.name = 'Times New Roman'
+                                    run.font.size = Pt(10)
+                                    run.font.color.rgb = RGBColor(0, 0, 0)
                     
                     continue  # Skip normal field processing for radio
                 
@@ -831,11 +872,13 @@ def generate_placeholder_reference(id):
                         row_cells[1].text = placeholder
                         row_cells[2].text = f'{field_type} (repeater)'
                         
-                        # Make placeholder monospace
-                        for paragraph in row_cells[1].paragraphs:
-                            for run in paragraph.runs:
-                                run.font.name = 'Courier New'
-                                run.font.color.rgb = RGBColor(0, 0, 255)
+                        # Format all cells with Times New Roman 10pt black
+                        for cell in row_cells:
+                            for paragraph in cell.paragraphs:
+                                for run in paragraph.runs:
+                                    run.font.name = 'Times New Roman'
+                                    run.font.size = Pt(10)
+                                    run.font.color.rgb = RGBColor(0, 0, 0)
                 else:
                     # Regular field - single placeholder
                     placeholder = f'{{{{{field_name}}}}}'
@@ -845,11 +888,13 @@ def generate_placeholder_reference(id):
                     row_cells[1].text = placeholder
                     row_cells[2].text = field_type
                     
-                    # Make placeholder monospace
-                    for paragraph in row_cells[1].paragraphs:
-                        for run in paragraph.runs:
-                            run.font.name = 'Courier New'
-                            run.font.color.rgb = RGBColor(0, 0, 255)
+                    # Format all cells with Times New Roman 10pt black
+                    for cell in row_cells:
+                        for paragraph in cell.paragraphs:
+                            for run in paragraph.runs:
+                                run.font.name = 'Times New Roman'
+                                run.font.size = Pt(10)
+                                run.font.color.rgb = RGBColor(0, 0, 0)
             
             doc.add_paragraph()  # Empty line between sections
     
@@ -857,8 +902,11 @@ def generate_placeholder_reference(id):
     doc.add_paragraph()
     footer = doc.add_paragraph(f'Generated for {app_type.code}')
     footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    footer.runs[0].font.size = Pt(9)
-    footer.runs[0].italic = True
+    for run in footer.runs:
+        run.font.name = 'Times New Roman'
+        run.font.size = Pt(9)
+        run.font.color.rgb = RGBColor(0, 0, 0)
+        run.italic = True
     
     # Save to BytesIO
     buffer = BytesIO()

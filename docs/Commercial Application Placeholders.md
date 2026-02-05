@@ -1,13 +1,12 @@
-# Commercial Application Placeholders
+COMMERCIAL APPLICATION PLACEHOLDERS REFERENCE
 
-This document organizes all available placeholders by the wizard steps they correspond to.
+This document lists all available placeholders organized by wizard step order.
 
----
+================================================================================
 
-## Step 1: Business Information
+STEP 1: BUSINESS INFORMATION
 
-### Broker Information
-```
+Broker Information:
 {{broker_name}}
 {{broker_branch}}
 {{broker_phone}}
@@ -17,10 +16,8 @@ This document organizes all available placeholders by the wizard steps they corr
 {{new_to_office}}
 {{chk_website_yes}}
 {{chk_website_no}}
-```
 
-### Insured/Customer Information
-```
+Insured/Customer Information:
 {{arib_number}}
 {{insured_name}}
 {{operating_name}}
@@ -33,13 +30,10 @@ This document organizes all available placeholders by the wizard steps they corr
 {{email}}
 {{website}}
 {{years_in_business}}
-```
 
-### Policy Information
-```
+Policy Information:
 {{effective_date}}
 {{expiry_date}}
-```
 
 ---
 
