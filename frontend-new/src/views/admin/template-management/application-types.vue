@@ -463,7 +463,7 @@ const loadSections = async () => {
   loadingSections.value = true
   try {
     const response = await templateManagementService.getSections({ is_active: true })
-    sections.value = response.sections || []
+    sections.value = response.steps || []
   }
   catch (error) {
     console.error('Failed to load sections:', error)

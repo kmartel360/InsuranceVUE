@@ -37,7 +37,7 @@ class SectionProcessor:
         Raises:
             ValueError: If section not found
         """
-        self.section = models.ApplicationComponent.query.filter_by(
+        self.section = models.WizardStep.query.filter_by(
             code=section_code, 
             is_active=True
         ).first()
@@ -56,13 +56,13 @@ class SectionProcessor:
         Returns:
             List of component dictionaries with full configuration
         """
-        component_links = models.ComponentSection.query.filter_by(
-            section_id=self.section.id
-        ).order_by(models.ComponentSection.order_position).all()
+        component_links = models.StepComponents.query.filter_by(
+            wizard_step_id=self.section.id
+        ).order_by(models.StepComponents.order_position).all()
         
         components = []
         for link in component_links:
-            component = models.SectionLibrary.query.get(link.component_id)
+            component = models.FormComponent.query.get(link.form_component_id)
             if component and component.is_active:
                 components.append({
                     'component': component,
@@ -126,7 +126,7 @@ class SectionProcessor:
         
         Args:
             component_code: Component code for error messages
-            field_schema: Field schema from SectionLibrary.field_schema
+            field_schema: Field schema from FormComponent.field_schema
             data: Form data
             component_required: Whether this component is required in the section
         
@@ -585,3 +585,4 @@ class ApplicationProcessor:
                 processed[section_code] = section_processed
         
         return processed
+

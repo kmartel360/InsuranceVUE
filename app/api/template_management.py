@@ -20,15 +20,15 @@ import os
 
 from app.extensions import db
 from app.api.schemas import (
-    CommercialDocumentTemplateSchema,
-    SectionLibrarySchema,
-    ApplicationComponentSchema,
-    ComponentSectionSchema,
+    CommAppDocumentTemplateSchema,
+    FormComponentSchema,
+    WizardStepSchema,
+    StepComponentsSchema,
     CoverageTypeSchema,
     ApplicationTypeSchema,
-    CommercialDocumentTemplateListSchema,
-    SectionLibraryListSchema,
-    ApplicationComponentListSchema,
+    CommAppDocumentTemplateListSchema,
+    FormComponentListSchema,
+    WizardStepListSchema,
     CoverageTypeListSchema,
     ApplicationTypeListSchema
 )
@@ -64,7 +64,7 @@ def list_templates():
     page = request.args.get('page', 1, type=int)
     limit = request.args.get('limit', 50, type=int)
     
-    query = models.CommercialDocumentTemplate.query
+    query = models.CommAppDocumentTemplate.query
     
     if category:
         query = query.filter_by(category=category)
@@ -74,10 +74,10 @@ def list_templates():
     
     total = query.count()
     templates = query.order_by(
-        models.CommercialDocumentTemplate.uploaded_at.desc()
+        models.CommAppDocumentTemplate.uploaded_at.desc()
     ).offset((page - 1) * limit).limit(limit).all()
     
-    schema = CommercialDocumentTemplateListSchema()
+    schema = CommAppDocumentTemplateListSchema()
     return jsonify(schema.dump({
         'templates': templates,
         'total': total,
@@ -89,8 +89,8 @@ def list_templates():
 @template_mgmt_bp.route('/templates/<int:id>', methods=['GET'])
 def get_template(id):
     """Get single template by ID."""
-    template = models.CommercialDocumentTemplate.query.get_or_404(id)
-    schema = CommercialDocumentTemplateSchema()
+    template = models.CommAppDocumentTemplate.query.get_or_404(id)
+    schema = CommAppDocumentTemplateSchema()
     return jsonify(schema.dump(template))
 
 
@@ -143,7 +143,7 @@ def upload_template():
         placeholders = extract_placeholders_from_file(file_path)
         
         # Create template record
-        template = models.CommercialDocumentTemplate(
+        template = models.CommAppDocumentTemplate(
             name=name,
             description=description,
             category=category,
@@ -159,7 +159,7 @@ def upload_template():
         db.session.add(template)
         db.session.commit()
         
-        schema = CommercialDocumentTemplateSchema()
+        schema = CommAppDocumentTemplateSchema()
         return jsonify(schema.dump(template)), 201
     
     except Exception as e:
@@ -172,8 +172,8 @@ def upload_template():
 @template_mgmt_bp.route('/templates/<int:id>', methods=['PUT'])
 def update_template(id):
     """Update template metadata."""
-    template = models.CommercialDocumentTemplate.query.get_or_404(id)
-    schema = CommercialDocumentTemplateSchema()
+    template = models.CommAppDocumentTemplate.query.get_or_404(id)
+    schema = CommAppDocumentTemplateSchema()
     
     try:
         data = request.get_json()
@@ -194,13 +194,13 @@ def refresh_placeholders(id):
     Returns:
         200: Updated template with new placeholders
     """
-    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    template = models.CommAppDocumentTemplate.query.get_or_404(id)
     
     try:
         engine = TemplateEngine(template=template)
         count, placeholders = engine.update_template_placeholders()
         
-        schema = CommercialDocumentTemplateSchema()
+        schema = CommAppDocumentTemplateSchema()
         return jsonify({
             'template': schema.dump(template),
             'extracted_count': count,
@@ -214,7 +214,7 @@ def refresh_placeholders(id):
 @template_mgmt_bp.route('/templates/<int:id>', methods=['DELETE'])
 def delete_template(id):
     """Soft delete template (set is_active=False)."""
-    template = models.CommercialDocumentTemplate.query.get_or_404(id)
+    template = models.CommAppDocumentTemplate.query.get_or_404(id)
     template.is_active = False
     db.session.commit()
     
@@ -240,7 +240,7 @@ def list_sections_library():
     page = request.args.get('page', 1, type=int)
     limit = request.args.get('limit', 50, type=int)
     
-    query = models.SectionLibrary.query
+    query = models.FormComponent.query
     
     if section_type:
         query = query.filter_by(section_type=section_type)
@@ -249,9 +249,9 @@ def list_sections_library():
         query = query.filter_by(is_active=is_active.lower() == 'true')
     
     total = query.count()
-    components = query.order_by(models.SectionLibrary.code).offset((page - 1) * limit).limit(limit).all()
+    components = query.order_by(models.FormComponent.code).offset((page - 1) * limit).limit(limit).all()
     
-    schema = SectionLibraryListSchema()
+    schema = FormComponentListSchema()
     return jsonify(schema.dump({
         'components': components,
         'total': total,
@@ -263,15 +263,15 @@ def list_sections_library():
 @template_mgmt_bp.route('/section-library/<int:id>', methods=['GET'])
 def get_section_from_library(id):
     """Get single component by ID."""
-    component = models.SectionLibrary.query.get_or_404(id)
-    schema = SectionLibrarySchema()
+    component = models.FormComponent.query.get_or_404(id)
+    schema = FormComponentSchema()
     return jsonify(schema.dump(component))
 
 
 @template_mgmt_bp.route('/section-library', methods=['POST'])
 def create_section_in_library():
     """Create new component."""
-    schema = SectionLibrarySchema()
+    schema = FormComponentSchema()
     
     try:
         component = schema.load(request.get_json())
@@ -287,8 +287,8 @@ def create_section_in_library():
 @template_mgmt_bp.route('/section-library/<int:id>', methods=['PUT'])
 def update_section_in_library(id):
     """Update component."""
-    component = models.SectionLibrary.query.get_or_404(id)
-    schema = SectionLibrarySchema()
+    component = models.FormComponent.query.get_or_404(id)
+    schema = FormComponentSchema()
     
     try:
         schema.load(request.get_json(), instance=component, partial=True)
@@ -303,7 +303,7 @@ def update_section_in_library(id):
 @template_mgmt_bp.route('/section-library/<int:id>', methods=['DELETE'])
 def delete_section_from_library(id):
     """Soft delete component."""
-    component = models.SectionLibrary.query.get_or_404(id)
+    component = models.FormComponent.query.get_or_404(id)
     component.is_active = False
     db.session.commit()
     
@@ -313,14 +313,14 @@ def delete_section_from_library(id):
 @template_mgmt_bp.route('/section-library/<int:id>/usage', methods=['GET'])
 def get_section_usage(id):
     """Get usage information for a component."""
-    component = models.SectionLibrary.query.get_or_404(id)
+    component = models.FormComponent.query.get_or_404(id)
     
     # Find all sections using this component
-    section_links = models.ComponentSection.query.filter_by(component_id=id).all()
+    section_links = models.StepComponents.query.filter_by(form_component_id=id).all()
     sections = []
     
     for link in section_links:
-        section = models.ApplicationComponent.query.get(link.section_id)
+        section = models.WizardStep.query.get(link.wizard_step_id)
         if section:
             sections.append({
                 'section_id': section.id,
@@ -351,7 +351,7 @@ def list_components():
     page = request.args.get('page', 1, type=int)
     limit = request.args.get('limit', 50, type=int)
     
-    query = models.ApplicationComponent.query
+    query = models.WizardStep.query
     
     if category:
         query = query.filter_by(category=category)
@@ -360,11 +360,11 @@ def list_components():
         query = query.filter_by(is_active=is_active.lower() == 'true')
     
     total = query.count()
-    sections = query.order_by(models.ApplicationComponent.order_priority).offset((page - 1) * limit).limit(limit).all()
+    sections = query.order_by(models.WizardStep.order_priority).offset((page - 1) * limit).limit(limit).all()
     
-    schema = ApplicationComponentListSchema()
+    schema = WizardStepListSchema()
     return jsonify(schema.dump({
-        'sections': sections,
+        'steps': sections,
         'total': total,
         'page': page,
         'limit': limit
@@ -374,8 +374,8 @@ def list_components():
 @template_mgmt_bp.route('/components/<int:id>', methods=['GET'])
 def get_section(id):
     """Get single section by ID."""
-    section = models.ApplicationComponent.query.get_or_404(id)
-    schema = ApplicationComponentSchema()
+    section = models.WizardStep.query.get_or_404(id)
+    schema = WizardStepSchema()
     return jsonify(schema.dump(section))
 
 
@@ -388,21 +388,21 @@ def get_component_sections(id):
     Returns: List of SectionLibrary items
     """
     # 1. Get the Wizard Step (ApplicationComponent)
-    parent_component = models.ApplicationComponent.query.get_or_404(id)
+    parent_component = models.WizardStep.query.get_or_404(id)
     
-    # 2. Get links where component_id matches parent
-    # component_id column -> ApplicationComponent (Parent)
-    # section_id column -> SectionLibrary (Child)
-    links = models.ComponentSection.query.filter_by(
-        component_id=id
-    ).order_by(models.ComponentSection.order_position).all()
+    # 2. Get links where wizard_step_id matches parent
+    # wizard_step_id column -> WizardStep (Parent - was ApplicationComponent)
+    # form_component_id column -> FormComponent (Child - was SectionLibrary)
+    links = models.StepComponents.query.filter_by(
+        wizard_step_id=id
+    ).order_by(models.StepComponents.order_position).all()
     
     result = []
     for link in links:
-        # 3. Get the Form/Table (SectionLibrary)
-        child_section = models.SectionLibrary.query.get(link.section_id)
+        # 3. Get the Form/Table (FormComponent)
+        child_section = models.FormComponent.query.get(link.form_component_id)
         if child_section:
-            schema = SectionLibrarySchema()
+            schema = FormComponentSchema()
             section_data = schema.dump(child_section)
             # Add link metadata
             section_data['component_id'] = child_section.id  # Frontend expects 'component_id' as the ID of the linked item
@@ -422,7 +422,7 @@ def get_component_sections(id):
 @template_mgmt_bp.route('/components', methods=['POST'])
 def create_component():
     """Create new section."""
-    schema = ApplicationComponentSchema()
+    schema = WizardStepSchema()
     
     try:
         section = schema.load(request.get_json())
@@ -438,8 +438,8 @@ def create_component():
 @template_mgmt_bp.route('/components/<int:id>', methods=['PUT'])
 def update_component(id):
     """Update section."""
-    section = models.ApplicationComponent.query.get_or_404(id)
-    schema = ApplicationComponentSchema()
+    section = models.WizardStep.query.get_or_404(id)
+    schema = WizardStepSchema()
     
     try:
         schema.load(request.get_json(), instance=section, partial=True)
@@ -454,7 +454,7 @@ def update_component(id):
 @template_mgmt_bp.route('/components/<int:id>', methods=['DELETE'])
 def delete_component(id):
     """Soft delete section."""
-    section = models.ApplicationComponent.query.get_or_404(id)
+    section = models.WizardStep.query.get_or_404(id)
     section.is_active = False
     db.session.commit()
     
@@ -471,17 +471,17 @@ def link_section_to_component(component_id, section_id):
     section_id: SectionLibrary (Form/Table)
     """
     # Verify both exist
-    parent_component = models.ApplicationComponent.query.get_or_404(component_id)
-    child_section = models.SectionLibrary.query.get_or_404(section_id)
+    parent_component = models.WizardStep.query.get_or_404(component_id)
+    child_section = models.FormComponent.query.get_or_404(section_id)
     
     data = request.get_json() or {}
     
     # Check if link already exists
-    # component_id column -> ApplicationComponent
-    # section_id column -> SectionLibrary
-    existing_link = models.ComponentSection.query.filter_by(
-        component_id=component_id,
-        section_id=section_id
+    # wizard_step_id column -> WizardStep (parent component)
+    # form_component_id column -> FormComponent (child section)
+    existing_link = models.StepComponents.query.filter_by(
+        wizard_step_id=component_id,
+        form_component_id=section_id
     ).first()
     
     if existing_link:
@@ -492,12 +492,12 @@ def link_section_to_component(component_id, section_id):
         
         db.session.commit()
         
-        schema = ComponentSectionSchema()
+        schema = StepComponentsSchema()
         return jsonify(schema.dump(existing_link)), 200
     
-    link = models.ComponentSection(
-        component_id=component_id,
-        section_id=section_id,
+    link = models.StepComponents(
+        wizard_step_id=component_id,
+        form_component_id=section_id,
         order_position=data.get('order_position', 0),
         is_required=data.get('is_required', False),
         conditional_logic=data.get('conditional_logic')
@@ -506,7 +506,7 @@ def link_section_to_component(component_id, section_id):
     db.session.add(link)
     db.session.commit()
     
-    schema = ComponentSectionSchema()
+    schema = StepComponentsSchema()
     return jsonify(schema.dump(link)), 201
 
 
@@ -515,9 +515,9 @@ def unlink_section_from_component(component_id, section_id):
     """
     Unlink a Section (Child) from a Component (Parent).
     """
-    link = models.ComponentSection.query.filter_by(
-        component_id=component_id,
-        section_id=section_id
+    link = models.StepComponents.query.filter_by(
+        wizard_step_id=component_id,
+        form_component_id=section_id
     ).first_or_404()
     
     db.session.delete(link)
@@ -745,8 +745,8 @@ def generate_placeholder_reference(id):
                 section_ids.update(step_components)
         
         # Load section details
-        sections = models.SectionLibrary.query.filter(
-            models.SectionLibrary.id.in_(section_ids)
+        sections = models.FormComponent.query.filter(
+            models.FormComponent.id.in_(section_ids)
         ).all()
         
         # Sort sections by the order they appear in wizard steps
@@ -1005,3 +1005,5 @@ def get_section_schema(section_code):
 def register_blueprint(app):
     """Register template management blueprint with app."""
     app.register_blueprint(template_mgmt_bp)
+
+

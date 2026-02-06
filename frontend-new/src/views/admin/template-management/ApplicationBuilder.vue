@@ -282,6 +282,24 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <v-dialog v-model="deleteConfirmDialog" max-width="500">
+      <v-card>
+        <v-card-title class="text-h5">
+          Confirm Delete
+        </v-card-title>
+        <v-card-text>
+          Are you sure you want to delete application type "{{ applicationToDelete?.name }}"?
+          This action cannot be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="deleteConfirmDialog = false">Cancel</v-btn>
+          <v-btn color="error" @click="confirmDelete">Delete</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -304,6 +322,8 @@ const previewData = ref({})
 
 // Dialog state
 const newApplicationDialog = ref(false)
+const deleteConfirmDialog = ref(false)
+const applicationToDelete = ref(null)
 const applicationData = ref({
   name: '',
   code: '',
@@ -335,7 +355,7 @@ const loadData = async () => {
     applicationTypes.value = appTypesRes.application_types || []
 
     const stepsRes = await templateManagementService.getSections()
-    const rawSteps = (stepsRes.sections || []).sort((a, b) => a.order_priority - b.order_priority)
+    const rawSteps = (stepsRes.steps || []).sort((a, b) => a.order_priority - b.order_priority)
 
     const hydratedSteps = await Promise.all(rawSteps.map(async (step) => {
       try {
@@ -551,11 +571,16 @@ const generatePlaceholderReference = async (app) => {
   }
 }
 
-const deleteApplication = async (app) => {
-  if (!confirm(`Delete application type "${app.name}"?`)) return
+const deleteApplication = (app) => {
+  applicationToDelete.value = app
+  deleteConfirmDialog.value = true
+}
 
+const confirmDelete = async () => {
   try {
-    await templateManagementService.deleteApplicationType(app.id)
+    await templateManagementService.deleteApplicationType(applicationToDelete.value.id)
+    deleteConfirmDialog.value = false
+    applicationToDelete.value = null
     await loadData()
   } catch (error) {
     console.error('Failed to delete application:', error)

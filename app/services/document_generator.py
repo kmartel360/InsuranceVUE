@@ -11,7 +11,7 @@ from datetime import datetime, date
 import os
 import uuid
 from pathlib import Path
-from models import db, Document, DocumentCategory, ApplicationType, SectionLibrary
+from models import db, Document, DocumentCategory, ApplicationType, FormComponent
 import json
 
 
@@ -65,7 +65,7 @@ class CommercialApplicationGenerator:
     
     def _build_replacements_from_database(self, application_type_id, form_data):
         """
-        Build template replacements dynamically from SectionLibrary fields in database.
+        Build template replacements dynamically from FormComponent fields in database.
         
         Args:
             application_type_id: ID of the ApplicationType
@@ -94,7 +94,7 @@ class CommercialApplicationGenerator:
         print(f"DEBUG: Collected section IDs: {section_ids}")
         
         # Load all sections and their fields
-        sections = SectionLibrary.query.filter(SectionLibrary.id.in_(section_ids)).all()
+        sections = FormComponent.query.filter(FormComponent.id.in_(section_ids)).all()
         print(f"DEBUG: Loaded {len(sections)} sections from database")
         
         for section in sections:
@@ -1844,3 +1844,4 @@ class CommercialApplicationGenerator:
         run_label = para.add_run(f"{label}: ")
         run_label.bold = True
         para.add_run(str(value))
+

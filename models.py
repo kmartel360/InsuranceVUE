@@ -1654,12 +1654,12 @@ class SystemSettings(db.Model):
         return f"<SystemSettings {self.key}={self.get_typed_value()}>"
 
 
-class CommercialDocumentTemplate(db.Model):
+class CommAppDocumentTemplate(db.Model):
     """
     Uploadable Word document templates for dynamic document generation.
-    Phase 1 of Modular Document System.
+    Renamed from CommercialDocumentTemplate to avoid collision with general DocumentTemplate.
     """
-    __tablename__ = "commercial_document_templates"
+    __tablename__ = "commapp_document_templates"
     
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
@@ -1674,7 +1674,7 @@ class CommercialDocumentTemplate(db.Model):
     # Version control
     version = db.Column(db.Integer, default=1)
     is_active = db.Column(db.Boolean, default=True, index=True)
-    parent_template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    parent_template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
     # Auto-detected metadata
     placeholder_count = db.Column(db.Integer, default=0)
@@ -1686,20 +1686,20 @@ class CommercialDocumentTemplate(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    parent = db.relationship("CommercialDocumentTemplate", remote_side=[id], backref="versions")
+    parent = db.relationship("CommAppDocumentTemplate", remote_side=[id], backref="versions")
     
     def __repr__(self):
-        return f"<CommercialDocumentTemplate {self.id} '{self.name}' v{self.version}>"
+        return f"<CommAppDocumentTemplate {self.id} '{self.name}' v{self.version}>"
     
-    # Serialization: Use CommercialDocumentTemplateSchema from app.api.schemas
+    # Serialization: Use CommAppDocumentTemplateSchema from app.api.schemas
 
 
-class SectionLibrary(db.Model):
+class FormComponent(db.Model):
     """
-    Reusable form sections (granular building blocks within components).
-    Phase 1 of Modular Document System.
+    Reusable form sections (granular building blocks within wizard steps).
+    Renamed from SectionLibrary for clarity.
     """
-    __tablename__ = "section_library"
+    __tablename__ = "commapp_form_components"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -1730,17 +1730,17 @@ class SectionLibrary(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     def __repr__(self):
-        return f"<SectionLibrary {self.id} '{self.code}' ({self.section_type})>"
+        return f"<FormComponent {self.id} '{self.code}' ({self.section_type})>"
     
-    # Serialization: Use SectionLibrarySchema from app.api.schemas
+    # Serialization: Use FormComponentSchema from app.api.schemas
 
 
-class ApplicationComponent(db.Model):
+class WizardStep(db.Model):
     """
-    High-level wizard components (steps) composed of sections.
-    Phase 1 of Modular Document System.
+    High-level wizard steps composed of form components.
+    Renamed from ApplicationComponent for clarity.
     """
-    __tablename__ = "application_components"
+    __tablename__ = "commapp_wizard_steps"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -1766,38 +1766,38 @@ class ApplicationComponent(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    sections = db.relationship(
-        "SectionLibrary",
-        secondary="component_sections",
-        backref="components",
-        overlaps="component_links,component,section,component_links"
+    form_components = db.relationship(
+        "FormComponent",
+        secondary="commapp_step_components",
+        backref="wizard_steps",
+        overlaps="step_links,wizard_step,form_component,step_links"
     )
     
     # Direct access to the association objects (links)
-    component_links = db.relationship(
-        "ComponentSection",
-        backref=db.backref("component", overlaps="sections,components"),
+    step_links = db.relationship(
+        "StepComponents",
+        backref=db.backref("wizard_step", overlaps="form_components,wizard_steps"),
         cascade="all, delete-orphan",
-        order_by="ComponentSection.order_position",
-        overlaps="sections,components"
+        order_by="StepComponents.order_position",
+        overlaps="form_components,wizard_steps"
     )
     
     def __repr__(self):
-        return f"<ApplicationComponent {self.id} '{self.code}'>"
+        return f"<WizardStep {self.id} '{self.code}'>"
     
-    # Serialization: Use ApplicationComponentSchema from app.api.schemas
+    # Serialization: Use WizardStepSchema from app.api.schemas
 
 
-class ComponentSection(db.Model):
+class StepComponents(db.Model):
     """
-    Junction table linking components to their section building blocks.
-    Phase 1 of Modular Document System.
+    Junction table linking wizard steps to their form component building blocks.
+    Renamed from ComponentSection for clarity.
     """
-    __tablename__ = "component_sections"
+    __tablename__ = "commapp_step_components"
     
     id = db.Column(db.Integer, primary_key=True)
-    component_id = db.Column(db.Integer, db.ForeignKey("application_components.id", ondelete="CASCADE"), nullable=False, index=True)
-    section_id = db.Column(db.Integer, db.ForeignKey("section_library.id"), nullable=False, index=True)
+    wizard_step_id = db.Column(db.Integer, db.ForeignKey("commapp_wizard_steps.id", ondelete="CASCADE"), nullable=False, index=True)
+    form_component_id = db.Column(db.Integer, db.ForeignKey("commapp_form_components.id"), nullable=False, index=True)
     
     # Configuration
     order_position = db.Column(db.Integer, default=0)
@@ -1805,33 +1805,29 @@ class ComponentSection(db.Model):
     conditional_logic = db.Column(db.JSON)  # Show section if condition met
 
     # Explicit relationships for Marshmallow Nested fields
-    # Use viewonly=True if back population is already handled via M2M, 
-    # but here ComponentSection is the association object.
-    
-    # application_component = db.relationship("ApplicationComponent", backref=db.backref("section_links", cascade="all, delete-orphan"))
-    section = db.relationship(
-        "SectionLibrary",
-        backref=db.backref("component_links", cascade="all, delete-orphan", overlaps="sections,components"),
-        overlaps="sections,components"
+    form_component = db.relationship(
+        "FormComponent",
+        backref=db.backref("step_links", cascade="all, delete-orphan", overlaps="form_components,wizard_steps"),
+        overlaps="form_components,wizard_steps"
     )
     
     # Unique constraint
     __table_args__ = (
-        db.UniqueConstraint('component_id', 'section_id', name='_component_section_uc'),
+        db.UniqueConstraint('wizard_step_id', 'form_component_id', name='_step_component_uc'),
     )
     
     def __repr__(self):
-        return f"<ComponentSection component={self.component_id} section={self.section_id}>"
+        return f"<StepComponents wizard_step={self.wizard_step_id} form_component={self.form_component_id}>"
     
-    # Serialization: Use ComponentSectionSchema from app.api.schemas
+    # Serialization: Use StepComponentsSchema from app.api.schemas
 
 
 class CoverageType(db.Model):
     """
-    Available coverage sections (composed of components).
+    Available coverage sections (composed of form components).
     Phase 1 of Modular Document System.
     """
-    __tablename__ = "coverage_types"
+    __tablename__ = "commapp_coverage_types"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -1870,7 +1866,7 @@ class ApplicationType(db.Model):
     Commercial application type configuration (defines wizard structure).
     Phase 1 of Modular Document System.
     """
-    __tablename__ = "application_types"
+    __tablename__ = "commapp_application_types"
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
@@ -1878,12 +1874,12 @@ class ApplicationType(db.Model):
     description = db.Column(db.Text)
     
     # Template reference
-    template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
-    # Component configuration
-    enabled_components = db.Column(db.JSON, nullable=False)  # List of component codes
-    required_components = db.Column(db.JSON)  # Components that must be completed
-    optional_components = db.Column(db.JSON)  # Components that can be skipped
+    # Wizard step configuration
+    enabled_components = db.Column(db.JSON, nullable=False)  # List of WizardStep IDs (not codes)
+    required_components = db.Column(db.JSON)  # WizardStep IDs that must be completed
+    optional_components = db.Column(db.JSON)  # WizardStep IDs that can be skipped
     
     # Coverage configuration
     available_coverages = db.Column(db.JSON)  # List of coverage codes
@@ -1899,7 +1895,7 @@ class ApplicationType(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
-    template = db.relationship("CommercialDocumentTemplate", backref="application_types")
+    template = db.relationship("CommAppDocumentTemplate", backref="application_types")
     
     def __repr__(self):
         return f"<ApplicationType {self.id} '{self.code}'>"
@@ -1924,8 +1920,8 @@ class CommercialApplication(db.Model):
     # Types: 'contractor_no_location', 'contractor_with_location', 'business_services'
     
     # NEW: Modular system references (Phase 1)
-    application_type_id = db.Column(db.Integer, db.ForeignKey("application_types.id"), nullable=True, index=True)
-    template_id = db.Column(db.Integer, db.ForeignKey("commercial_document_templates.id"), nullable=True)
+    application_type_id = db.Column(db.Integer, db.ForeignKey("commapp_application_types.id"), nullable=True, index=True)
+    template_id = db.Column(db.Integer, db.ForeignKey("commapp_document_templates.id"), nullable=True)
     
     # NEW: Track which components/coverages user actually filled
     enabled_components = db.Column(db.JSON)  # List of component codes user completed
@@ -1954,7 +1950,7 @@ class CommercialApplication(db.Model):
     client = db.relationship("Client", backref="commercial_applications")
     document = db.relationship("Document", foreign_keys=[generated_document_id])
     app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
-    template = db.relationship("CommercialDocumentTemplate", foreign_keys=[template_id])
+    template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
     
     def __repr__(self):
         return f"<CommercialApplication {self.id} {self.client_customer_code} {self.application_type} {self.status}>"

@@ -32,18 +32,18 @@ class TemplateEngine:
     - Support for arrays (e.g., operations.revenue_breakdown.0.operation)
     """
     
-    def __init__(self, template_id: Optional[int] = None, template: Optional[models.CommercialDocumentTemplate] = None):
+    def __init__(self, template_id: Optional[int] = None, template: Optional[models.CommAppDocumentTemplate] = None):
         """
         Initialize template engine.
         
         Args:
             template_id: ID of template from database
-            template: CommercialDocumentTemplate instance (alternative to template_id)
+            template: CommAppDocumentTemplate instance (alternative to template_id)
         """
         if template:
             self.template = template
         elif template_id:
-            self.template = models.CommercialDocumentTemplate.query.get(template_id)
+            self.template = models.CommAppDocumentTemplate.query.get(template_id)
             if not self.template:
                 raise ValueError(f"Template with ID {template_id} not found")
         else:
@@ -477,3 +477,4 @@ def extract_placeholders_from_file(file_path: str) -> List[str]:
             placeholders.update(matches)
     
     return sorted(placeholders)
+

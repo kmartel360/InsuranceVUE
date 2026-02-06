@@ -442,7 +442,7 @@ const loadData = async () => {
     const formsRes = await templateManagementService.getComponents()
     
     // Process steps and fetch their children immediately for standard view
-    const rawSteps = (stepsRes.sections || []).sort((a,b) => a.order_priority - b.order_priority)
+    const rawSteps = (stepsRes.steps || []).sort((a,b) => a.order_priority - b.order_priority)
     const formsList = formsRes.components || []
     
     // Hydrate steps with children (N+1 query but needed for this detailed view)

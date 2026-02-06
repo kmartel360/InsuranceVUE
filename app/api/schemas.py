@@ -791,10 +791,10 @@ class PolicyActionSchema(Schema):
 # ============================================================================
 
 
-class CommercialDocumentTemplateSchema(ma.SQLAlchemySchema):
-    """Schema for commercial document templates"""
+class CommAppDocumentTemplateSchema(ma.SQLAlchemySchema):
+    """Schema for commercial application document templates"""
     class Meta:
-        model = models.CommercialDocumentTemplate
+        model = models.CommAppDocumentTemplate
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -814,14 +814,14 @@ class CommercialDocumentTemplateSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
     
     # Relationships
-    parent = fields.Nested('CommercialDocumentTemplateSchema', dump_only=True, exclude=('parent', 'versions'))
-    versions = fields.Nested('CommercialDocumentTemplateSchema', many=True, dump_only=True, exclude=('parent', 'versions'))
+    parent = fields.Nested('CommAppDocumentTemplateSchema', dump_only=True, exclude=('parent', 'versions'))
+    versions = fields.Nested('CommAppDocumentTemplateSchema', many=True, dump_only=True, exclude=('parent', 'versions'))
 
 
-class SectionLibrarySchema(ma.SQLAlchemySchema):
-    """Schema for reusable UI components"""
+class FormComponentSchema(ma.SQLAlchemySchema):
+    """Schema for reusable form components"""
     class Meta:
-        model = models.SectionLibrary
+        model = models.FormComponent
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -852,27 +852,28 @@ class SectionLibrarySchema(ma.SQLAlchemySchema):
         }
 
 
-class ComponentSectionSchema(ma.SQLAlchemySchema):
-    """Schema for section-component junction table"""
+class StepComponentsSchema(ma.SQLAlchemySchema):
+    """Schema for step-component junction table (links wizard steps to form components)"""
     class Meta:
-        model = models.ComponentSection
+        model = models.StepComponents
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
-    section_id = ma.auto_field(required=True)
-    component_id = ma.auto_field(required=True)
+    wizard_step_id = ma.auto_field(required=True)
+    form_component_id = ma.auto_field(required=True)
     order_position = ma.auto_field()
     is_required = ma.auto_field()
     conditional_logic = fields.Raw()  # JSON object for display conditions
     
-    # Nested relationships (optional)
-    component = fields.Nested('SectionLibrarySchema', dump_only=True, attribute='section')
+    # Nested relationships for richer API responses
+    form_component = fields.Nested('FormComponentSchema', dump_only=True)
+    wizard_step = fields.Nested('WizardStepSchema', dump_only=True, exclude=('step_links', 'form_components'))
 
 
-class ApplicationComponentSchema(ma.SQLAlchemySchema):
-    """Schema for high-level application sections"""
+class WizardStepSchema(ma.SQLAlchemySchema):
+    """Schema for wizard steps (high-level steps composed of form components)"""
     class Meta:
-        model = models.ApplicationComponent
+        model = models.WizardStep
         load_instance = True
     
     id = ma.auto_field(dump_only=True)
@@ -881,33 +882,33 @@ class ApplicationComponentSchema(ma.SQLAlchemySchema):
     description = ma.auto_field()
     category = ma.auto_field(validate=validate.OneOf(['core', 'coverage', 'exposure']))
     placeholder_map = fields.Raw()  # JSON object
-    depends_on_components = fields.Raw()  # JSON array of section codes
+    depends_on_components = fields.Raw()  # JSON array of step codes
     icon = ma.auto_field()
     order_priority = ma.auto_field()
     is_active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
-    # Relationships
-    components = fields.Nested('SectionLibrarySchema', many=True, dump_only=True, attribute='sections')
-    component_links = fields.Nested('ComponentSectionSchema', many=True, dump_only=True)
+    # Nested relationships - include form components with their details
+    form_components = fields.Nested('FormComponentSchema', many=True, dump_only=True)
+    step_links = fields.Nested('StepComponentsSchema', many=True, dump_only=True, exclude=('wizard_step',))
     
     # Calculated fields
     component_count = fields.Method('get_component_count', dump_only=True)
     has_required_components = fields.Method('check_required_components', dump_only=True)
     
     def get_component_count(self, obj):
-        """Return number of components in this section"""
-        if hasattr(obj, 'sections'):
-            return len(obj.sections)
-        return models.ComponentSection.query.filter_by(component_id=obj.id).count()
+        """Return number of form components in this wizard step"""
+        if hasattr(obj, 'form_components'):
+            return len(obj.form_components)
+        return models.StepComponents.query.filter_by(wizard_step_id=obj.id).count()
     
     def check_required_components(self, obj):
-        """Check if section has any required components"""
-        if hasattr(obj, 'component_links'):
-            return any(link.is_required for link in obj.component_links)
-        return models.ComponentSection.query.filter_by(
-            component_id=obj.id, 
+        """Check if step has any required form components"""
+        if hasattr(obj, 'step_links'):
+            return any(link.is_required for link in obj.step_links)
+        return models.StepComponents.query.filter_by(
+            wizard_step_id=obj.id, 
             is_required=True
         ).first() is not None
 
@@ -958,9 +959,9 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
     template_id = ma.auto_field()
-    enabled_components = fields.Raw(required=True)  # JSON array of section codes
-    required_components = fields.Raw()  # JSON array
-    optional_components = fields.Raw()  # JSON array
+    enabled_components = fields.Raw(required=True)  # JSON array of WizardStep IDs
+    required_components = fields.Raw()  # JSON array of WizardStep IDs
+    optional_components = fields.Raw()  # JSON array of WizardStep IDs
     available_coverages = fields.Raw()  # JSON array of coverage codes
     default_coverages = fields.Raw()  # JSON array
     step_order = fields.Raw()  # JSON array for wizard flow
@@ -969,40 +970,51 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
-    # Relationships
-    template = fields.Nested('CommercialDocumentTemplateSchema', dump_only=True)
+    # Nested relationships with full template details
+    template = fields.Nested('CommAppDocumentTemplateSchema', dump_only=True)
     
-    # Calculated fields
-    section_details = fields.Method('get_section_details', dump_only=True)
+    # Calculated fields with wizard step details
+    step_details = fields.Method('get_step_details', dump_only=True)
     coverage_details = fields.Method('get_coverage_details', dump_only=True)
     wizard_summary = fields.Method('get_wizard_summary', dump_only=True)
     
-    def get_section_details(self, obj):
-        """Return detailed information about enabled sections"""
-        if not obj.enabled_components:
+    def get_step_details(self, obj):
+        """Return detailed information about enabled wizard steps"""
+        # Handle None, empty list, or empty array
+        enabled = obj.enabled_components
+        
+        # More robust empty check - handle JSON that might be parsed as empty list
+        if not enabled or (hasattr(enabled, '__len__') and len(enabled) == 0):
             return []
         
-        sections = models.ApplicationComponent.query.filter(
-            models.ApplicationComponent.id.in_(obj.enabled_components),
-            models.ApplicationComponent.is_active == True
+        # Ensure it's a list
+        if not isinstance(enabled, (list, tuple)):
+            return []
+        
+        steps = models.WizardStep.query.filter(
+            models.WizardStep.id.in_(enabled),
+            models.WizardStep.is_active == True
         ).all()
         
         return [{
             'id': s.id,
             'code': s.code,
             'name': s.name,
+            'category': s.category,
             'is_required': s.id in (obj.required_components or []),
             'is_optional': s.id in (obj.optional_components or []),
             'order_priority': s.order_priority
-        } for s in sections]
+        } for s in steps]
     
     def get_coverage_details(self, obj):
         """Return detailed information about available coverages"""
-        if not obj.available_coverages:
+        # Handle None, empty list, or empty array
+        coverages_list = obj.available_coverages
+        if coverages_list is None or (isinstance(coverages_list, (list, tuple)) and len(coverages_list) == 0):
             return []
         
         coverages = models.CoverageType.query.filter(
-            models.CoverageType.code.in_(obj.available_coverages)
+            models.CoverageType.code.in_(coverages_list)
         ).all()
         
         return [{
@@ -1027,25 +1039,25 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
 
 # List/Collection Schemas for Phase 1
 
-class CommercialDocumentTemplateListSchema(Schema):
-    """Response schema for list of templates"""
-    templates = fields.List(fields.Nested(CommercialDocumentTemplateSchema))
+class CommAppDocumentTemplateListSchema(Schema):
+    """Response schema for list of commercial app document templates"""
+    templates = fields.List(fields.Nested(CommAppDocumentTemplateSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
 
 
-class SectionLibraryListSchema(Schema):
-    """Response schema for list of components"""
-    components = fields.List(fields.Nested(SectionLibrarySchema))
+class FormComponentListSchema(Schema):
+    """Response schema for list of form components"""
+    components = fields.List(fields.Nested(FormComponentSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
 
 
-class ApplicationComponentListSchema(Schema):
-    """Response schema for list of sections"""
-    sections = fields.List(fields.Nested(ApplicationComponentSchema))
+class WizardStepListSchema(Schema):
+    """Response schema for list of wizard steps"""
+    steps = fields.List(fields.Nested(WizardStepSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
