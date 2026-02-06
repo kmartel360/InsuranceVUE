@@ -17,6 +17,8 @@ from flask import Blueprint, jsonify, request, current_app
 from werkzeug.utils import secure_filename
 from marshmallow import ValidationError
 import os
+import json
+from pathlib import Path
 
 from app.extensions import db
 from app.api.schemas import (
@@ -655,18 +657,102 @@ def get_application_type_by_code(code):
 
 @template_mgmt_bp.route('/application-types', methods=['POST'])
 def create_application_type():
-    """Create new application type."""
-    schema = ApplicationTypeSchema()
+    """Create new application type with optional template file upload."""
+    from werkzeug.utils import secure_filename
+    import os
     
     try:
-        app_type = schema.load(request.get_json())
-        db.session.add(app_type)
-        db.session.commit()
+        current_app.logger.info(f"=== CREATE APPLICATION TYPE ===")
+        current_app.logger.info(f"Content-Type: {request.content_type}")
+        current_app.logger.info(f"Files: {list(request.files.keys())}")
+        current_app.logger.info(f"Form: {list(request.form.keys())}")
         
-        return jsonify(schema.dump(app_type)), 201
+        # Check if this is multipart form data (file upload)
+        if request.content_type and 'multipart/form-data' in request.content_type:
+            # Get form fields
+            name = request.form.get('name')
+            code = request.form.get('code')
+            description = request.form.get('description', '')
+            enabled_components = json.loads(request.form.get('enabled_components', '[]'))
+            
+            current_app.logger.info(f"Name: {name}, Code: {code}")
+            
+            if not name or not code:
+                return jsonify({'error': 'name and code are required'}), 400
+            
+            # Create application type
+            app_type = models.ApplicationType(
+                name=name,
+                code=code,
+                description=description,
+                enabled_components=enabled_components,
+                is_active=True
+            )
+            
+            # Handle template file if provided
+            if 'template_file' in request.files:
+                file = request.files['template_file']
+                current_app.logger.info(f"Template file found: {file.filename}")
+                
+                if file and file.filename:
+                    # Save file to instance/document_templates/
+                    filename = secure_filename(file.filename)
+                    template_dir = Path('instance/document_templates')
+                    template_dir.mkdir(parents=True, exist_ok=True)
+                    file_path = template_dir / filename
+                    
+                    current_app.logger.info(f"Saving file to: {file_path}")
+                    file.save(str(file_path))
+                    
+                    # Get file size
+                    file_size = os.path.getsize(str(file_path))
+                    current_app.logger.info(f"File saved, size: {file_size}")
+                    
+                    # Create CommAppDocumentTemplate record
+                    doc_template = models.CommAppDocumentTemplate(
+                        name=f"{name} Template",
+                        description=f"Template for {name}",
+                        file_path=str(file_path),
+                        file_size=file_size,
+                        mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        category='commercial_application',
+                        is_active=True
+                    )
+                    current_app.logger.info(f"Created CommAppDocumentTemplate: {doc_template}")
+                    
+                    db.session.add(doc_template)
+                    db.session.flush()  # Get the ID
+                    
+                    current_app.logger.info(f"Template ID: {doc_template.id}")
+                    
+                    # Link to application type
+                    app_type.template_id = doc_template.id
+            else:
+                current_app.logger.info("No template_file in request.files")
+            
+            db.session.add(app_type)
+            db.session.commit()
+            
+            current_app.logger.info(f"Application type created with ID: {app_type.id}, template_id: {app_type.template_id}")
+            
+            schema = ApplicationTypeSchema()
+            return jsonify(schema.dump(app_type)), 201
+        else:
+            # JSON request (no file upload)
+            schema = ApplicationTypeSchema()
+            app_type = schema.load(request.get_json())
+            db.session.add(app_type)
+            db.session.commit()
+            return jsonify(schema.dump(app_type)), 201
     
     except ValidationError as err:
+        current_app.logger.error(f"ValidationError: {err.messages}")
+        db.session.rollback()
         return jsonify({'errors': err.messages}), 400
+    except Exception as e:
+        current_app.logger.error(f"Exception: {str(e)}", exc_info=True)
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
 
 
 @template_mgmt_bp.route('/application-types/<int:id>', methods=['PUT'])

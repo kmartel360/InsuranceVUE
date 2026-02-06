@@ -97,6 +97,18 @@
             {{ step.name }}
           </v-tab>
         </v-tabs>
+        
+        <!-- Reorder Button -->
+        <v-btn
+          icon
+          variant="text"
+          size="small"
+          @click="reorderDialog = true"
+          class="ml-2"
+        >
+          <v-icon>ri-drag-move-2-line</v-icon>
+          <v-tooltip activator="parent" location="bottom">Reorder Steps</v-tooltip>
+        </v-btn>
       </div>
 
       <v-divider></v-divider>
@@ -130,6 +142,7 @@
                 :model-value="previewData[step.id] || (previewData[step.id] = {})"
                 :isBuilderMode="false"
                 :initialSections="step.children.filter(c => c.included)"
+                :enabled-coverages="getCoverageConfiguration()"
               />
             </div>
 
@@ -140,6 +153,63 @@
               </v-alert>
 
               <div v-else>
+                <!-- Coverage Schedule Special Configuration -->
+                <div v-if="isCoverageScheduleStep(step)" class="mb-6">
+                  <v-alert type="info" variant="tonal" class="mb-4">
+                    <strong>Coverage Schedule Configuration:</strong> Select which coverage sections should be available in this application type.
+                  </v-alert>
+                  
+                  <div class="d-flex align-center mb-4">
+                    <h3 class="text-h6">Available Coverage Sections</h3>
+                    <v-spacer></v-spacer>
+                    <v-btn
+                      size="small"
+                      variant="text"
+                      @click="selectAllCoverages(true)"
+                    >
+                      Select All
+                    </v-btn>
+                    <v-btn
+                      size="small"
+                      variant="text"
+                      @click="selectAllCoverages(false)"
+                    >
+                      Deselect All
+                    </v-btn>
+                  </div>
+
+                  <v-row>
+                    <v-col
+                      v-for="(coverage, idx) in coverageSections"
+                      :key="idx"
+                      cols="12"
+                      md="6"
+                    >
+                      <v-card
+                        variant="outlined"
+                        :class="{ 'bg-grey-lighten-4': !coverage.enabled }"
+                        class="mb-3"
+                      >
+                        <v-card-text class="d-flex align-center py-3">
+                          <v-checkbox
+                            v-model="coverage.enabled"
+                            hide-details
+                            density="compact"
+                            class="flex-grow-0"
+                          ></v-checkbox>
+                          <div class="ml-3 flex-grow-1">
+                            <div class="text-body-1 font-weight-medium">{{ coverage.label }}</div>
+                            <div class="text-caption text-grey">{{ coverage.description }}</div>
+                          </div>
+                          <v-chip size="small" :color="coverage.enabled ? 'success' : 'grey'">
+                            {{ coverage.enabled ? 'Enabled' : 'Disabled' }}
+                          </v-chip>
+                        </v-card-text>
+                      </v-card>
+                    </v-col>
+                  </v-row>
+                </div>
+
                 <div class="d-flex align-center mb-4">
                   <h3 class="text-h6">Components</h3>
                   <v-spacer></v-spacer>
@@ -250,13 +320,16 @@
               :rules="[v => !!v || 'Required']"
               variant="outlined"
               class="mb-3"
+              @input="autoGenerateCode"
             ></v-text-field>
             <v-text-field
               v-model="applicationData.code"
-              label="Application Code"
-              :rules="[v => !!v || 'Required']"
+              label="Application Code (Auto-generated)"
               variant="outlined"
               class="mb-3"
+              readonly
+              hint="Automatically generated from name"
+              persistent-hint
             ></v-text-field>
             <v-textarea
               v-model="applicationData.description"
@@ -267,11 +340,14 @@
             ></v-textarea>
             <v-file-input
               v-model="applicationData.file"
-              label="Upload Word Template (.docx)"
+              label="Upload Word Template (.docx) *"
               accept=".docx"
               variant="outlined"
               prepend-icon="ri-file-word-line"
               show-size
+              :rules="[rules.required]"
+              hint="Required for document generation"
+              persistent-hint
             ></v-file-input>
           </v-form>
         </v-card-text>
@@ -300,6 +376,52 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Reorder Steps Dialog -->
+    <v-dialog v-model="reorderDialog" max-width="600">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <v-icon class="mr-2">ri-drag-move-2-line</v-icon>
+          Reorder Wizard Steps
+        </v-card-title>
+        <v-card-text>
+          <p class="text-body-2 text-grey mb-4">
+            Drag steps to reorder. Coverage and Declarations steps should remain last.
+          </p>
+          
+          <v-list>
+            <draggable
+              v-model="availableSteps"
+              item-key="id"
+              handle=".drag-handle"
+              @end="onStepReorder"
+            >
+              <template #item="{ element: step, index }">
+                <v-list-item
+                  class="mb-2 border rounded"
+                  :class="{ 'bg-grey-lighten-4': index >= availableSteps.length - 2 }"
+                >
+                  <template #prepend>
+                    <v-icon class="drag-handle" style="cursor: move">ri-draggable</v-icon>
+                  </template>
+                  <v-list-item-title>
+                    {{ index + 1 }}. {{ step.name }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle v-if="index >= availableSteps.length - 2" class="text-caption">
+                    (Should remain last)
+                  </v-list-item-subtitle>
+                </v-list-item>
+              </template>
+            </draggable>
+          </v-list>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="reorderDialog = false">Close</v-btn>
+          <v-btn color="primary" @click="saveStepOrder">Save Order</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 
@@ -307,6 +429,7 @@
 import { ref, computed, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 import DynamicStep from '@/views/commercial-applications/steps/DynamicStep.vue'
+import draggable from 'vuedraggable'
 
 // State
 const loading = ref(true)
@@ -323,6 +446,7 @@ const previewData = ref({})
 // Dialog state
 const newApplicationDialog = ref(false)
 const deleteConfirmDialog = ref(false)
+const reorderDialog = ref(false)
 const applicationToDelete = ref(null)
 const applicationData = ref({
   name: '',
@@ -334,6 +458,58 @@ const applicationForm = ref(null)
 
 // Drag and drop state
 const draggedIndex = ref(null)
+
+// Coverage sections configuration
+const coverageSections = ref([
+  {
+    code: 'property',
+    label: '1. Property Coverage',
+    description: 'Building, contents, equipment, and property-related coverages',
+    enabled: true
+  },
+  {
+    code: 'multi_peril',
+    label: '2. Multi-Peril Coverage',
+    description: 'CEF, tool floater, and installation floater coverages',
+    enabled: true
+  },
+  {
+    code: 'business_interruption',
+    label: '3. Business Interruption',
+    description: 'ALS and specified limit business income protection',
+    enabled: true
+  },
+  {
+    code: 'equipment_breakdown',
+    label: '4. Equipment Breakdown',
+    description: 'Coverage for mechanical and electrical equipment failures',
+    enabled: true
+  },
+  {
+    code: 'crime',
+    label: '5. Crime Coverage',
+    description: 'Employee dishonesty and crime-related coverages',
+    enabled: true
+  },
+  {
+    code: 'liability',
+    label: '6. Liability Coverage',
+    description: 'CGL, umbrella, and additional liability coverages',
+    enabled: true
+  },
+  {
+    code: 'cyber',
+    label: '7. Cyber/Privacy Breach',
+    description: 'Cyber liability and data breach coverage',
+    enabled: true
+  },
+  {
+    code: 'legal',
+    label: '8. Legal Advice & Legal Expense',
+    description: 'Legal advice and expense coverage',
+    enabled: true
+  }
+])
 
 // Table headers
 const tableHeaders = [
@@ -347,11 +523,16 @@ const tableHeaders = [
 // Computed
 const currentStep = computed(() => availableSteps.value[currentStepIndex.value])
 
+// Validation rules
+const rules = {
+  required: v => !!v || 'Required'
+}
+
 // Actions
 const loadData = async () => {
   loading.value = true
   try {
-    const appTypesRes = await templateManagementService.getApplicationTypes()
+    const appTypesRes = await templateManagementService.getApplicationTypes({ is_active: true })
     applicationTypes.value = appTypesRes.application_types || []
 
     const stepsRes = await templateManagementService.getSections()
@@ -388,8 +569,26 @@ const openNewApplicationDialog = () => {
   newApplicationDialog.value = true
 }
 
+const autoGenerateCode = () => {
+  if (applicationData.value.name) {
+    // Convert to snake_case: lowercase, replace spaces/special chars with underscores
+    applicationData.value.code = applicationData.value.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') // Remove leading/trailing underscores
+  }
+}
+
 const createApplication = async () => {
-  if (!applicationData.value.name || !applicationData.value.code) return
+  if (!applicationData.value.name || !applicationData.value.code) {
+    alert('Please provide application name')
+    return
+  }
+  
+  if (!applicationData.value.file) {
+    alert('Please upload a Word template file. This is required for document generation.')
+    return
+  }
 
   try {
     const formData = new FormData()
@@ -398,8 +597,9 @@ const createApplication = async () => {
     formData.append('description', applicationData.value.description || '')
     formData.append('enabled_components', JSON.stringify([]))  // Required field - start with empty array
 
-    if (applicationData.value.file && applicationData.value.file.length > 0) {
-      formData.append('template_file', applicationData.value.file[0])
+    // v-file-input returns File object directly, not an array
+    if (applicationData.value.file) {
+      formData.append('template_file', applicationData.value.file)
     }
 
     const response = await templateManagementService.createApplicationType(formData)
@@ -408,7 +608,7 @@ const createApplication = async () => {
     await loadData()
     
     // Open wizard for newly created application
-    const newApp = applicationTypes.value.find(a => a.id === response.application_type.id)
+    const newApp = applicationTypes.value.find(a => a.id === response.id)
     if (newApp) {
       editApplication(newApp)
     }
@@ -428,6 +628,24 @@ const editApplication = (app) => {
       step.children.forEach(c => c.included = true)
     }
   })
+  
+  // Reset coverage sections to default (all enabled)
+  coverageSections.value.forEach(c => c.enabled = true)
+  
+  // Apply coverage configuration if available
+  console.log('Loading application:', app.name, 'available_coverages:', app.available_coverages)
+  if (app.available_coverages && app.available_coverages.length > 0) {
+    // First disable all, then enable only those in the configuration
+    coverageSections.value.forEach(c => c.enabled = false)
+    app.available_coverages.forEach(code => {
+      const coverage = coverageSections.value.find(c => c.code === code)
+      if (coverage) coverage.enabled = true
+    })
+  } else if (app.available_coverages !== null && app.available_coverages !== undefined) {
+    // Empty array means explicitly no coverages selected
+    console.log('Empty coverage array - disabling all')
+    coverageSections.value.forEach(c => c.enabled = false)
+  }
   
   // Apply existing configuration if available
   if (app.enabled_components && app.enabled_components.length > 0) {
@@ -482,6 +700,13 @@ const togglePreviewMode = () => {
   previewMode.value = !previewMode.value
 }
 
+const getCoverageConfiguration = () => {
+  // Return current coverage configuration for preview
+  return coverageSections.value
+    .filter(c => c.enabled)
+    .map(c => c.code)
+}
+
 const onStepToggle = (step) => {
   if (step.children) {
     step.children.forEach(c => c.included = step.included)
@@ -492,6 +717,24 @@ const selectAllComponents = (step, value) => {
   if (step.children) {
     step.children.forEach(c => c.included = value)
   }
+}
+
+const isCoverageScheduleStep = (step) => {
+  // Check if the step itself is the coverage schedule
+  if (step.code === 'commercial_coverage_schedule' || step.name === 'Schedule of Coverage') {
+    return true
+  }
+  // Check if any of the step's children (components) is the coverage schedule
+  if (step.children && step.children.length > 0) {
+    return step.children.some(child => 
+      child.code === 'commercial_coverage_schedule' || child.name === 'Schedule of Coverage'
+    )
+  }
+  return false
+}
+
+const selectAllCoverages = (value) => {
+  coverageSections.value.forEach(c => c.enabled = value)
 }
 
 const onDragStart = (evt, index) => {
@@ -535,10 +778,18 @@ const saveConfiguration = async () => {
             .map(c => c.id) || []
         }))
     }
+    
+    // Collect enabled coverage sections
+    const availableCoverages = coverageSections.value
+      .filter(c => c.enabled)
+      .map(c => c.code)
+
+    console.log('Saving coverage configuration:', availableCoverages)
 
     await templateManagementService.updateApplicationType(editingApplication.value.id, {
       enabled_components: enabledComponents,
-      wizard_config: wizardConfig
+      wizard_config: wizardConfig,
+      available_coverages: availableCoverages
     })
 
     alert('Configuration saved successfully!')
@@ -585,6 +836,33 @@ const confirmDelete = async () => {
   } catch (error) {
     console.error('Failed to delete application:', error)
     alert('Failed to delete: ' + (error.response?.data?.message || error.message))
+  }
+}
+
+// Step Reordering
+const onStepReorder = () => {
+  // Visual feedback - order updated in UI via v-model
+  console.log('Steps reordered')
+}
+
+const saveStepOrder = async () => {
+  try {
+    // Update order_priority for each step based on new position
+    const updates = availableSteps.value.map((step, index) => ({
+      id: step.id,
+      order_priority: (index + 1) * 10  // Use multiples of 10 for future insertions
+    }))
+    
+    // Save each step's new order
+    await Promise.all(updates.map(update =>
+      templateManagementService.updateSection(update.id, { order_priority: update.order_priority })
+    ))
+    
+    reorderDialog.value = false
+    alert('Step order saved successfully!')
+  } catch (error) {
+    console.error('Failed to save step order:', error)
+    alert('Failed to save step order: ' + (error.response?.data?.message || error.message))
   }
 }
 

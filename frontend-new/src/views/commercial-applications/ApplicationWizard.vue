@@ -101,6 +101,7 @@
               v-model="formData"
               :is-builder-mode="false"
               :initial-sections="getStepComponents(step)"
+              :enabled-coverages="selectedApplicationType?.available_coverages || null"
             />
           </v-window-item>
         </v-window>
@@ -359,56 +360,29 @@ async function loadExistingApplication() {
     // Load application types first
     await loadApplicationTypes()
     
-    // Handle both new (application_type_id) and old (application_type string) formats
-    let appTypeId = app.application_type_id
+    // Get application type by ID
+    const appTypeId = app.application_type_id
     
-    if (!appTypeId && app.application_type) {
-      // Try to find ApplicationType by matching the string name
-      console.log('No application_type_id, looking up by application_type string:', app.application_type)
-      
-      // Match common patterns
-      const typeMapping = {
-        'contractor_with_location': 'Contractor With Location',
-        'Contractor_with_location': 'Contractor With Location',
-        'contractor_no_location': 'Contractor Without Location',
-        'business_services': 'Business & Professional Services'
-      }
-      
-      const typeName = typeMapping[app.application_type] || app.application_type
-      selectedApplicationType.value = applicationTypes.value.find(
-        t => t.name === typeName || t.name.toLowerCase().replace(/[^a-z]/g, '') === typeName.toLowerCase().replace(/[^a-z]/g, '')
-      )
-      
-      if (selectedApplicationType.value) {
-        appTypeId = selectedApplicationType.value.id
-        console.log('Found matching application type:', selectedApplicationType.value)
-      } else {
-        console.error('Could not find matching application type for:', app.application_type)
-        showError('Application type not found. Please update this application.')
-        loading.value = false
-        return
-      }
-    } else if (appTypeId) {
-      // New format with application_type_id
-      console.log('Loading application type by ID:', appTypeId)
-      selectedApplicationType.value = applicationTypes.value.find(
-        t => t.id === appTypeId
-      )
-      
-      if (!selectedApplicationType.value) {
-        console.error('Application type not found:', appTypeId)
-        showError('Application type not found')
-        loading.value = false
-        return
-      }
-      
-      console.log('Found application type:', selectedApplicationType.value)
-    } else {
-      console.error('No application_type_id or application_type in application data')
-      showError('Invalid application data - missing type information')
+    if (!appTypeId) {
+      console.error('Missing application_type_id')
+      showError('Invalid application data - missing application type.')
       loading.value = false
       return
     }
+    
+    console.log('Loading application type by ID:', appTypeId)
+    selectedApplicationType.value = applicationTypes.value.find(
+      t => t.id === appTypeId
+    )
+    
+    if (!selectedApplicationType.value) {
+      console.error('Application type not found:', appTypeId)
+      showError('Application type not found. It may have been deleted.')
+      loading.value = false
+      return
+    }
+    
+    console.log('Found application type:', selectedApplicationType.value)
     
     selectedTypeId.value = appTypeId
     await loadWizardConfiguration()
@@ -485,7 +459,12 @@ async function submitApplication() {
       showSuccess('Application submitted and document generated successfully')
     } catch (genError) {
       console.error('Failed to generate document:', genError)
-      showSuccess('Application submitted successfully (document generation failed)')
+      const errorMsg = genError.response?.data?.error || genError.message
+      if (errorMsg.includes('No template configured')) {
+        showError('Application submitted, but document generation failed: No Word template configured for this application type. Please upload a template in Application Type Builder.')
+      } else {
+        showError(`Application submitted, but document generation failed: ${errorMsg}`)
+      }
     }
     
     router.push(`/clients/${route.params.clientCode}`)

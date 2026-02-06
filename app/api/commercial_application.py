@@ -64,7 +64,7 @@ def create_commercial_application():
     
     Required fields:
     - client_customer_code: Client code
-    - application_type (legacy) OR application_type_id (new modular system): Type of application
+    - application_type_id: Application type ID from commapp_application_types
     
     Optional fields:
     - form_data: Initial form data (default: {})
@@ -78,27 +78,24 @@ def create_commercial_application():
     if 'client_customer_code' not in data:
         return jsonify({'error': 'client_customer_code is required'}), 400
     
-    # Support both legacy application_type and new application_type_id
-    if 'application_type' not in data and 'application_type_id' not in data:
-        return jsonify({'error': 'application_type or application_type_id is required'}), 400
+    if 'application_type_id' not in data:
+        return jsonify({'error': 'application_type_id is required'}), 400
     
     # Verify client exists
     client = models.Client.query.get(data['client_customer_code'])
     if not client:
         return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
     
-    # If application_type_id provided, get the application type code for legacy field
-    app_type_code = data.get('application_type', 'contractor_with_location')
-    if 'application_type_id' in data:
-        app_type = models.ApplicationType.query.get(data['application_type_id'])
-        if app_type:
-            app_type_code = app_type.code
+    # Get application type
+    app_type = models.ApplicationType.query.get(data['application_type_id'])
+    if not app_type:
+        return jsonify({'error': f'Application type {data["application_type_id"]} not found'}), 404
     
     # Create application
     application = models.CommercialApplication(
         client_customer_code=data['client_customer_code'],
-        application_type=app_type_code,
-        application_type_id=data.get('application_type_id'),
+        application_type=app_type.code,
+        application_type_id=data['application_type_id'],
         form_data=data.get('form_data', {}),
         created_by=data.get('created_by'),
         status=data.get('status', 'draft')

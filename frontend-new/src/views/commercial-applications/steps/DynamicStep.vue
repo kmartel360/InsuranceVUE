@@ -122,6 +122,7 @@
                  <Step7Coverage
                     v-if="section.section_type === 'hardcoded_coverage'"
                     :model-value="modelValue"
+                    :enabled-coverages="enabledCoverages"
                     @update:model-value="$emit('update:modelValue', $event)"
                  />
                  
@@ -181,6 +182,11 @@ const props = defineProps({
   initialSections: {
     type: Array,
     default: null
+  },
+  // Enabled coverage sections for Step7Coverage
+  enabledCoverages: {
+    type: Array,
+    default: null  // null means show all (backward compatibility)
   }
 })
 

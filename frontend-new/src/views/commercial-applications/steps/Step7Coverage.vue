@@ -11,7 +11,7 @@
       <!-- SECTION 1: PROPERTY COVERAGE -->
       <v-col cols="12">
         <v-expansion-panels variant="accordion" class="mb-4">
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('property')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">1. Property Coverage</h4>
             </v-expansion-panel-title>
@@ -701,7 +701,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 2: MULTI-PERIL COVERAGE -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('multi_peril')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">2. Multi-Peril Coverage</h4>
             </v-expansion-panel-title>
@@ -994,7 +994,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 3: BUSINESS INTERRUPTION -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('business_interruption')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">3. Business Interruption</h4>
             </v-expansion-panel-title>
@@ -1442,7 +1442,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 4: EQUIPMENT BREAKDOWN -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('equipment_breakdown')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">4. Equipment Breakdown (Boiler & Machinery)</h4>
             </v-expansion-panel-title>
@@ -1514,7 +1514,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 5: CRIME COVERAGE -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('crime')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">5. Crime Coverage (Comprehensive 3D)</h4>
             </v-expansion-panel-title>
@@ -1781,7 +1781,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 6: LIABILITY COVERAGE -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('liability')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">6. Liability Coverage</h4>
             </v-expansion-panel-title>
@@ -2522,7 +2522,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 7: CYBER/PRIVACY BREACH -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('cyber')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">7. Cyber/Privacy Breach</h4>
             </v-expansion-panel-title>
@@ -2568,7 +2568,7 @@
           </v-expansion-panel>
 
           <!-- SECTION 8: LEGAL ADVICE & LEGAL EXPENSE -->
-          <v-expansion-panel>
+          <v-expansion-panel v-if="isCoverageEnabled('legal')">
             <v-expansion-panel-title class="bg-primary text-white">
               <h4 class="text-h6">8. Legal Advice & Legal Expense</h4>
             </v-expansion-panel-title>
@@ -2636,12 +2636,44 @@ const props = defineProps({
   modelValue: {
     type: Object,
     required: true
+  },
+  enabledCoverages: {
+    type: Array,
+    default: null  // null means no configuration (show all for backward compatibility)
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
 
 const form = ref(null)
+
+// Log what we receive
+console.log('Step7Coverage received enabledCoverages:', props.enabledCoverages)
+
+// Helper to check if a coverage section is enabled
+const isCoverageEnabled = (code) => {
+  // If null (no configuration provided), show all sections (backward compatibility)
+  if (props.enabledCoverages === null || props.enabledCoverages === undefined) {
+    console.log(`Coverage ${code}: showing (no config)`)
+    return true
+  }
+  
+  // Convert to plain array to handle Vue Proxy
+  const coverages = Array.isArray(props.enabledCoverages) 
+    ? [...props.enabledCoverages] 
+    : []
+  
+  // If empty array, hide all
+  if (coverages.length === 0) {
+    console.log(`Coverage ${code}: hiding (empty config)`)
+    return false
+  }
+  
+  // Check if code is in the array
+  const enabled = coverages.includes(code)
+  console.log(`Coverage ${code}: ${enabled ? 'showing' : 'hiding'} - available:`, coverages)
+  return enabled
+}
 
 // Flat structure matching Word document placeholders exactly
 const localFormData = ref({

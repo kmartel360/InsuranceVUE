@@ -2,10 +2,8 @@ import axios from 'axios'
 import { API_BASE_URL } from '@/config/api'
 
 const api = axios.create({
-  baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
-  headers: {
-    'Content-Type': 'application/json'
-  }
+  baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api'
+  // Don't set default Content-Type - let axios handle it based on data type
 })
 
 // Request interceptor for adding auth headers if needed
@@ -20,6 +18,12 @@ api.interceptors.request.use(
     // Add X-Operator header for audit logging
     const operator = localStorage.getItem('operator') || 'system'
     config.headers['X-Operator'] = operator
+    
+    // Set Content-Type to application/json ONLY if not FormData
+    if (!(config.data instanceof FormData)) {
+      config.headers['Content-Type'] = 'application/json'
+    }
+    
     return config
   },
   error => Promise.reject(error)

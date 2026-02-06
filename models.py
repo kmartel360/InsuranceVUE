@@ -1398,7 +1398,7 @@ class DocumentCategory(db.Model):
     def __repr__(self):
         return f"<DocumentCategory {self.name}>"
 
-
+# this is for general templates not for commercial applicaitons
 class DocumentTemplate(db.Model):
     """Template for generating documents with custom field mappings."""
     __tablename__ = "document_templates"
@@ -1653,7 +1653,7 @@ class SystemSettings(db.Model):
     def __repr__(self):
         return f"<SystemSettings {self.key}={self.get_typed_value()}>"
 
-
+# This is for commercial application templates only, not for general document generation
 class CommAppDocumentTemplate(db.Model):
     """
     Uploadable Word document templates for dynamic document generation.
@@ -1961,6 +1961,10 @@ class CommercialApplication(db.Model):
             'id': self.id,
             'client_customer_code': self.client_customer_code,
             'application_type': self.application_type,
+            'application_type_id': self.application_type_id,
+            'template_id': self.template_id,
+            'enabled_components': self.enabled_components,
+            'enabled_coverages': self.enabled_coverages,
             'status': self.status,
             'generated_document_id': self.generated_document_id,
             'created_by': self.created_by,

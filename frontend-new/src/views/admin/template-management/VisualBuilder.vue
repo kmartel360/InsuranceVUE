@@ -155,10 +155,29 @@
             <v-card-title>{{ editMode ? 'Edit Step' : 'New Step' }}</v-card-title>
             <v-card-text>
                 <v-form ref="editForm">
-                    <v-text-field v-model="stepData.name" label="Name" :rules="[v => !!v || 'Required']" />
-                    <v-text-field v-model="stepData.description" label="Description" />
-                    <v-text-field v-model="stepData.code" label="Code" :rules="[v => !!v || 'Required']" :disabled="editMode" />
-                    <v-text-field v-model.number="stepData.order_priority" label="Order" type="number" />
+                    <v-text-field 
+                      v-model="stepData.name" 
+                      label="Name" 
+                      :rules="[v => !!v || 'Required']"
+                      @input="autoGenerateStepCode"
+                    />
+                    <v-text-field 
+                      v-model="stepData.description" 
+                      label="Description"
+                      hint="Optional description of this step"
+                      persistent-hint
+                    />
+                    <v-text-field 
+                      v-if="editMode"
+                      v-model="stepData.code" 
+                      label="Code (Auto-generated)" 
+                      readonly
+                      hint="Cannot be changed after creation"
+                      persistent-hint
+                    />
+                    <v-alert v-else type="info" variant="tonal" density="compact" class="mt-3">
+                      Code will be auto-generated from name. Step will be inserted before Coverage and Declarations.
+                    </v-alert>
                 </v-form>
             </v-card-text>
              <v-card-actions>
@@ -648,17 +667,52 @@ const moveFieldDown = (index) => {
 
 const openStepDialog = (step=null) => {
     editMode.value = !!step
-    stepData.value = step ? { ...step } : { order_priority: steps.value.length + 1, code: '', name: '' }
+    if (step) {
+        stepData.value = { ...step }
+    } else {
+        // New step - will be inserted before last 2 steps
+        stepData.value = { 
+            code: '', 
+            name: '',
+            description: '',
+            order_priority: 0  // Will be calculated in saveStep
+        }
+    }
     stepDialog.value = true
 }
 
+const autoGenerateStepCode = () => {
+    if (!editMode.value && stepData.value.name) {
+        stepData.value.code = stepData.value.name
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, '')
+            .replace(/\s+/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_+|_+$/g, '')
+    }
+}
+
 const saveStep = async () => {
-    const payload = { ...stepData.value } // copy
+    const payload = { ...stepData.value }
+    
     if (editMode.value) {
+        // Update existing step
         await templateManagementService.updateSection(stepData.value.id, payload)
     } else {
+        // Create new step - insert before last 2 steps (Coverage and Declarations)
+        const sortedSteps = [...steps.value].sort((a, b) => a.order_priority - b.order_priority)
+        if (sortedSteps.length >= 2) {
+            // Get order_priority of 3rd to last step (or 0 if less than 3 steps)
+            const beforeLastTwo = sortedSteps[sortedSteps.length - 2].order_priority
+            payload.order_priority = beforeLastTwo - 5  // Insert 5 units before Coverage step
+        } else {
+            // Less than 2 steps total, just append
+            payload.order_priority = (sortedSteps[sortedSteps.length - 1]?.order_priority || 0) + 10
+        }
+        
         await templateManagementService.createSection(payload)
     }
+    
     stepDialog.value = false
     loadData()
 }
