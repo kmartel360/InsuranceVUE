@@ -203,9 +203,19 @@ const getValue = (field) => {
   
   // Handle default value if value is undefined
   if (val === undefined && field.default !== undefined) {
-    // Note: This strictly is a getter, but for UI consistency we might want to emit the default back
-    // For now, we just return it for display
-    return field.default
+    let defaultValue = field.default
+    
+    // Handle special placeholder for current date
+    if (field.type === 'date' && defaultValue === '{{current_date}}') {
+      defaultValue = new Date().toISOString().split('T')[0] // yyyy-MM-dd format
+    }
+    
+    // Auto-set the default value in the model so it persists
+    if (defaultValue !== field.default || field.type === 'date') {
+      setValue(field, defaultValue)
+    }
+    
+    return defaultValue
   }
   
   return val

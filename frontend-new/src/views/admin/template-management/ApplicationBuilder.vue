@@ -376,6 +376,7 @@ const createApplication = async () => {
     formData.append('name', applicationData.value.name)
     formData.append('code', applicationData.value.code)
     formData.append('description', applicationData.value.description || '')
+    formData.append('enabled_components', JSON.stringify([]))  // Required field - start with empty array
 
     if (applicationData.value.file && applicationData.value.file.length > 0) {
       formData.append('template_file', applicationData.value.file[0])

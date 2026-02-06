@@ -508,10 +508,13 @@ const createNew = () => {
     description: '',
     category: 'commercial',
     template_id: null,
-    enabled_sections: [],
-    required_sections: [],
-    enabled_coverages: [],
-    workflow_config: {},
+    enabled_components: [],  // Required field
+    required_components: [],
+    optional_components: [],
+    available_coverages: [],
+    default_coverages: [],
+    step_order: [],
+    wizard_config: {},
     is_active: true,
   }
   editDialog.value = true
@@ -528,12 +531,14 @@ const editApplicationType = async (appType) => {
       code: response.code,
       name: response.name,
       description: response.description,
-      category: response.category,
       template_id: response.template_id,
-      enabled_sections: response.enabled_sections || [],
-      required_sections: response.required_sections || [],
-      enabled_coverages: response.enabled_coverages || [],
-      workflow_config: response.workflow_config || {},
+      enabled_components: response.enabled_components || [],
+      required_components: response.required_components || [],
+      optional_components: response.optional_components || [],
+      available_coverages: response.available_coverages || [],
+      default_coverages: response.default_coverages || [],
+      step_order: response.step_order || [],
+      wizard_config: response.wizard_config || {},
       is_active: response.is_active,
     }
     editDialog.value = true
