@@ -31,7 +31,7 @@ export const routes = [
       },
       {
         path: 'todos',
-        component: () => import('@/views/pages/todos.vue'),
+        redirect: '/activities',
       },
       {
         path: 'activities',
@@ -114,11 +114,11 @@ export const routes = [
       },
       {
         path: 'admin/template-management/components',
-        component: () => import('@/views/admin/template-management/components.vue'),
+        redirect: '/admin/template-management/builder',
       },
       {
         path: 'admin/template-management/sections',
-        component: () => import('@/views/admin/template-management/sections.vue'),
+        redirect: '/admin/template-management/builder',
       },
       {
         path: 'admin/template-management/builder',

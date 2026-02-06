@@ -98,10 +98,10 @@
       </VCol>
     </VRow>
 
-    <!-- Management Cards -->
+    <!-- Main Builder Cards -->
     <VRow>
-      <!-- Visual Builder Card (NEW - Primary Tool) -->
-      <VCol cols="12" md="6" lg="4">
+      <!-- Visual Builder Card -->
+      <VCol cols="12" md="6">
         <VCard
           class="cursor-pointer"
           hover
@@ -115,18 +115,18 @@
                 ri-layout-masonry-line
               </VIcon>
             </VAvatar>
-            <h3 class="text-h6 mb-2">
-              🎨 Visual Builder
+            <h3 class="text-h5 mb-2">
+              🎨 WYSIWYG Editor
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              <strong>WYSIWYG Editor:</strong> Create & arrange form components for wizard steps
+            <p class="text-body-1 mb-0">
+              <strong>Visual Builder:</strong> Create & arrange form components for wizard steps
             </p>
           </VCardText>
         </VCard>
       </VCol>
 
-      <!-- Application Builder Card (NEW - Primary Tool) -->
-      <VCol cols="12" md="6" lg="4">
+      <!-- Application Builder Card -->
+      <VCol cols="12" md="6">
         <VCard
           class="cursor-pointer"
           hover
@@ -140,106 +140,11 @@
                 ri-file-settings-line
               </VIcon>
             </VAvatar>
-            <h3 class="text-h6 mb-2">
-              📋 Application Builder
+            <h3 class="text-h5 mb-2">
+              📋 Configure Applications
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              <strong>Configure Applications:</strong> Select steps & components for each application type
-            </p>
-          </VCardText>
-        </VCard>
-      </VCol>
-
-      <!-- Template Manager Card -->
-      <VCol cols="12" md="6" lg="4">
-        <VCard
-          class="cursor-pointer"
-          hover
-          @click="navigateTo('templates')"
-        >
-          <VCardText class="text-center pa-6">
-            <VAvatar size="64" color="primary" variant="tonal" class="mb-4">
-              <VIcon size="32">
-                mdi-file-document-multiple-outline
-              </VIcon>
-            </VAvatar>
-            <h3 class="text-h6 mb-2">
-              Template Manager
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              Upload Word templates, extract placeholders, manage template library
-            </p>
-          </VCardText>
-        </VCard>
-      </VCol>
-    </VRow>
-
-    <!-- Secondary Tools -->
-    <VRow class="mt-4">
-      <!-- Component Library Card -->
-      <VCol cols="12" md="6" lg="3">
-        <VCard
-          class="cursor-pointer"
-          hover
-          @click="navigateTo('components')"
-        >
-          <VCardText class="text-center pa-6">
-            <VAvatar size="64" color="success" variant="tonal" class="mb-4">
-              <VIcon size="32">
-                mdi-puzzle-outline
-              </VIcon>
-            </VAvatar>
-            <h3 class="text-h6 mb-2">
-              Component Library
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              View all reusable form components (advanced)
-            </p>
-          </VCardText>
-        </VCard>
-      </VCol>
-
-      <!-- Section Manager Card -->
-      <VCol cols="12" md="6" lg="3">
-        <VCard
-          class="cursor-pointer"
-          hover
-          @click="navigateTo('sections')"
-        >
-          <VCardText class="text-center pa-6">
-            <VAvatar size="64" color="warning" variant="tonal" class="mb-4">
-              <VIcon size="32">
-                mdi-group
-              </VIcon>
-            </VAvatar>
-            <h3 class="text-h6 mb-2">
-              Section Manager
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              View wizard steps & linked components (advanced)
-            </p>
-          </VCardText>
-        </VCard>
-      </VCol>
-
-      <!-- Application Type Builder Card -->
-      <VCol cols="12" md="6" lg="3">
-        <VCard
-          class="cursor-pointer"
-          hover
-          @click="navigateTo('application-types')"
-        >
-          <VCardText class="text-center pa-6">
-            <VAvatar size="64" color="info" variant="tonal" class="mb-4">
-              <VIcon size="32">
-                mdi-file-cog-outline
-              </VIcon>
-            </VAvatar>
-            <h3 class="text-h6 mb-2">
-              Application Types
-            </h3>
-            <p class="text-body-2 text-medium-emphasis mb-0">
-              View all application type configurations (advanced)
+            <p class="text-body-1 mb-0">
+              <strong>Application Builder:</strong> Select steps & components for each application type
             </p>
           </VCardText>
         </VCard>

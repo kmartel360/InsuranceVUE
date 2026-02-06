@@ -151,14 +151,14 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
   >
     <VerticalNavLink
       :item="{
-        title: 'Sections',
-        to: '/admin/template-management/sections',
+        title: 'Visual Builder',
+        to: '/admin/template-management/builder',
       }"
     />
     <VerticalNavLink
       :item="{
-        title: 'Visual Editor',
-        to: '/admin/template-management/builder',
+        title: 'Application Builder',
+        to: '/admin/template-management/application-builder',
       }"
     />
   </VerticalNavGroup>

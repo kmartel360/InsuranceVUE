@@ -13,7 +13,7 @@
           :model-value="getValue(field)"
           @update:model-value="setValue(field, $event)"
           :label="field.label"
-          :type="['number', 'currency'].includes(field.type) ? 'number' : 'text'"
+          :type="field.type === 'date' ? 'date' : (['number', 'currency'].includes(field.type) ? 'number' : (field.type === 'email' ? 'email' : (field.type === 'tel' ? 'tel' : (field.type === 'password' ? 'password' : 'text'))))"
           :placeholder="field.placeholder"
           :prefix="field.prefix"
           :suffix="field.suffix"
@@ -161,12 +161,35 @@ const getRules = (field) => {
 const isVisible = (field) => {
   if (!field.conditional) return true
   
-  // Logic: "Show if field X equals Value Y"
   const dependencyName = field.conditional.field
   const currentValue = getValue({ name: dependencyName })
+  const operator = field.conditional.operator || 'equals'
+  const expectedValue = field.conditional.value
   
-  // Simple equality check
-  return currentValue === field.conditional.value
+  // Handle different operators
+  switch (operator) {
+    case 'equals':
+      return currentValue === expectedValue
+    case 'not_equals':
+      return currentValue !== expectedValue
+    case 'truthy':
+      // Check for truthy values: true, 'Yes', 'yes', 1, 'true', etc.
+      return !!currentValue && 
+             currentValue !== 'No' && 
+             currentValue !== 'no' && 
+             currentValue !== false && 
+             currentValue !== 0
+    case 'falsy':
+      // Check for falsy values: false, 'No', 'no', 0, null, undefined, ''
+      return !currentValue || 
+             currentValue === 'No' || 
+             currentValue === 'no' || 
+             currentValue === false || 
+             currentValue === 0
+    default:
+      // Fallback to simple equality for backwards compatibility
+      return currentValue === expectedValue
+  }
 }
 
 /**

@@ -205,85 +205,164 @@
                          <v-table density="compact" class="border">
                             <thead>
                                 <tr>
-                                    <th style="width: 20%">Label</th>
-                                    <th style="width: 15%">Name (Key)</th>
-                                    <th style="width: 15%">Type</th>
-                                    <th style="width: 15%">Options (CSV)</th>
-                                    <th style="width: 10%">Width</th>
-                                    <th style="width: 8%">Required</th>
+                                    <th style="width: 18%">Label</th>
+                                    <th style="width: 14%">Name (Key)</th>
+                                    <th style="width: 12%">Type</th>
+                                    <th style="width: 12%">Options (CSV)</th>
+                                    <th style="width: 8%">Width</th>
+                                    <th style="width: 7%">Required</th>
+                                    <th style="width: 12%">Visibility</th>
                                     <th style="width: 8%">Sort</th>
                                     <th style="width: 9%">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="(field, idx) in componentData.field_schema.fields" :key="idx">
-                                    <td>
-                                        <v-text-field 
-                                            v-model="field.label" 
-                                            density="compact" 
-                                            variant="plain" 
-                                            hide-details 
-                                            placeholder="Label"
-                                            @update:model-value="v => field.name = v.toLowerCase().replace(/[^a-z0-9]/g, '_')" 
-                                        />
-                                    </td>
-                                    <td><v-text-field v-model="field.name" density="compact" variant="plain" hide-details /></td>
-                                    <td>
-                                        <v-select 
-                                            v-model="field.type" 
-                                            :items="fieldTypes" 
-                                            density="compact" 
-                                            variant="plain" 
-                                            hide-details 
-                                        />
-                                    </td>
-                                    <td>
-                                        <v-text-field 
-                                            v-if="['select','radio'].includes(field.type)"
-                                            v-model="field.optionsStr" 
-                                            density="compact" 
-                                            variant="plain" 
-                                            hide-details 
-                                            placeholder="Opt1, Opt2"
-                                        />
-                                        <span v-else class="text-caption text-grey">N/A</span>
-                                    </td>
-                                    <td>
-                                        <v-select 
-                                            v-model="field.md" 
-                                            :items="[2,3,4,6,12]" 
-                                            density="compact" 
-                                            variant="plain" 
-                                            hide-details 
-                                        />
-                                    </td>
-                                    <td><v-checkbox v-model="field.required" density="compact" hide-details /></td>
-                                    <td>
-                                        <v-btn 
-                                            icon="ri-arrow-up-s-line" 
-                                            size="x-small" 
-                                            variant="text" 
-                                            color="grey-darken-1" 
-                                            :disabled="idx === 0"
-                                            @click="moveFieldUp(idx)" 
-                                            title="Move Up"
-                                        />
-                                        <v-btn 
-                                            icon="ri-arrow-down-s-line" 
-                                            size="x-small" 
-                                            variant="text" 
-                                            color="grey-darken-1" 
-                                            :disabled="idx === componentData.field_schema.fields.length - 1"
-                                            @click="moveFieldDown(idx)" 
-                                            title="Move Down"
-                                        />
-                                    </td>
-                                    <td>
-                                        <v-btn icon="ri-delete-bin-line" size="small" variant="text" color="error" @click="removeFieldFromComponent(idx)" />
-                                    </td>
-                                </tr>
+                                <template v-for="(field, idx) in componentData.field_schema.fields" :key="idx">
+                                    <tr>
+                                        <td>
+                                            <v-text-field 
+                                                v-model="field.label" 
+                                                density="compact" 
+                                                variant="plain" 
+                                                hide-details 
+                                                placeholder="Label"
+                                                @update:model-value="v => field.name = v.toLowerCase().replace(/[^a-z0-9]/g, '_')" 
+                                            />
+                                        </td>
+                                        <td><v-text-field v-model="field.name" density="compact" variant="plain" hide-details /></td>
+                                        <td>
+                                            <v-select 
+                                                v-model="field.type" 
+                                                :items="fieldTypes" 
+                                                density="compact" 
+                                                variant="plain" 
+                                                hide-details 
+                                            />
+                                        </td>
+                                        <td>
+                                            <v-text-field 
+                                                v-if="['select','radio'].includes(field.type)"
+                                                v-model="field.optionsStr" 
+                                                density="compact" 
+                                                variant="plain" 
+                                                hide-details 
+                                                placeholder="Opt1, Opt2"
+                                            />
+                                            <span v-else class="text-caption text-grey">N/A</span>
+                                        </td>
+                                        <td>
+                                            <v-select 
+                                                v-model="field.md" 
+                                                :items="[2,3,4,6,12]" 
+                                                density="compact" 
+                                                variant="plain" 
+                                                hide-details 
+                                            />
+                                        </td>
+                                        <td><v-checkbox v-model="field.required" density="compact" hide-details /></td>
+                                        <td>
+                                            <v-chip 
+                                                v-if="field.conditional" 
+                                                size="small" 
+                                                color="warning" 
+                                                variant="tonal"
+                                                class="text-caption"
+                                                @click="field.showConditions = !field.showConditions"
+                                            >
+                                                <v-icon size="x-small" start>ri-eye-off-line</v-icon>
+                                                Conditional
+                                            </v-chip>
+                                            <v-btn 
+                                                v-else
+                                                size="x-small" 
+                                                variant="text" 
+                                                prepend-icon="ri-add-line"
+                                                @click="addCondition(field)"
+                                            >
+                                                Add Rule
+                                            </v-btn>
+                                        </td>
+                                        <td>
+                                            <v-btn 
+                                                icon="ri-arrow-up-s-line" 
+                                                size="x-small" 
+                                                variant="text" 
+                                                color="grey-darken-1" 
+                                                :disabled="idx === 0"
+                                                @click="moveFieldUp(idx)" 
+                                                title="Move Up"
+                                            />
+                                            <v-btn 
+                                                icon="ri-arrow-down-s-line" 
+                                                size="x-small" 
+                                                variant="text" 
+                                                color="grey-darken-1" 
+                                                :disabled="idx === componentData.field_schema.fields.length - 1"
+                                                @click="moveFieldDown(idx)" 
+                                                title="Move Down"
+                                            />
+                                        </td>
+                                        <td>
+                                            <v-btn icon="ri-delete-bin-line" size="small" variant="text" color="error" @click="removeFieldFromComponent(idx)" />
+                                        </td>
+                                    </tr>
+                                    <!-- Conditional Visibility Configuration Row -->
+                                    <tr v-if="field.conditional && field.showConditions">
+                                        <td colspan="9" class="pa-3" style="background-color: #f5f5f5;">
+                                            <div class="d-flex align-center gap-2">
+                                                <v-icon size="small" color="warning">ri-eye-off-line</v-icon>
+                                                <span class="text-caption font-weight-bold">Show this field only when:</span>
+                                                
+                                                <v-select
+                                                    v-model="field.conditional.field"
+                                                    :items="getAvailableFields(idx)"
+                                                    label="Field"
+                                                    density="compact"
+                                                    variant="outlined"
+                                                    hide-details
+                                                    style="max-width: 200px;"
+                                                />
+                                                
+                                                <v-select
+                                                    v-model="field.conditional.operator"
+                                                    :items="[
+                                                        { title: 'Equals', value: 'equals' },
+                                                        { title: 'Not Equals', value: 'not_equals' },
+                                                        { title: 'Is True/Yes', value: 'truthy' },
+                                                        { title: 'Is False/No', value: 'falsy' }
+                                                    ]"
+                                                    label="Operator"
+                                                    density="compact"
+                                                    variant="outlined"
+                                                    hide-details
+                                                    style="max-width: 150px;"
+                                                />
+                                                
+                                                <v-text-field
+                                                    v-if="!['truthy', 'falsy'].includes(field.conditional.operator)"
+                                                    v-model="field.conditional.value"
+                                                    label="Value"
+                                                    density="compact"
+                                                    variant="outlined"
+                                                    hide-details
+                                                    style="max-width: 150px;"
+                                                    placeholder="e.g., Yes, No"
+                                                />
+                                                
+                                                <v-btn
+                                                    icon="ri-delete-bin-line"
+                                                    size="small"
+                                                    variant="text"
+                                                    color="error"
+                                                    @click="removeCondition(field)"
+                                                    title="Remove condition"
+                                                />
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
                                 <tr v-if="componentData.field_schema.fields.length === 0">
-                                    <td colspan="8" class="text-center text-grey">No fields. Click 'Add Field' to start.</td>
+                                    <td colspan="9" class="text-center text-grey">No fields. Click 'Add Field' to start.</td>
                                 </tr>
                             </tbody>
                          </v-table>
@@ -473,13 +552,19 @@ const saveComponent = async () => {
         componentData.value.field_schema.type = 'form_group'
     }
 
-    // Process options
+    // Process options and clean up UI-only properties
     componentData.value.field_schema.fields.forEach(f => {
         if (f.optionsStr) {
             f.options = f.optionsStr.split(',').map(s => s.trim()).filter(s => s)
         }
-        // Remove UI helper
+        // Remove UI helpers
         delete f.optionsStr
+        delete f.showConditions
+        
+        // Set default operator if not specified
+        if (f.conditional && !f.conditional.operator) {
+            f.conditional.operator = 'equals'
+        }
     })
 
     // CONSTANT payload construction to avoid sending read-only fields
@@ -516,12 +601,35 @@ const addFieldToComponent = () => {
         label: '',
         type: 'text',
         required: false,
-        cols: 12
+        cols: 12,
+        md: 12
     })
 }
 
 const removeFieldFromComponent = (index) => {
     componentData.value.field_schema.fields.splice(index, 1)
+}
+
+const addCondition = (field) => {
+    field.conditional = {
+        field: '',
+        operator: 'equals',
+        value: ''
+    }
+    field.showConditions = true
+}
+
+const removeCondition = (field) => {
+    delete field.conditional
+    delete field.showConditions
+}
+
+const getAvailableFields = (currentIndex) => {
+    // Return all fields before current field (they exist first in form)
+    return componentData.value.field_schema.fields
+        .slice(0, currentIndex)
+        .filter(f => f.name)
+        .map(f => ({ title: f.label || f.name, value: f.name }))
 }
 
 const moveFieldUp = (index) => {

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { clientApi, policyApi, todoApi, emailTemplateApi } from '@/services/api'
+import { clientApi, policyApi, emailTemplateApi } from '@/services/api'
 import activitiesApi from '@/services/activitiesApi'
 import documentApi from '@/services/documentApi'
 import api from '@/services/api'
@@ -23,9 +23,6 @@ const tab = ref('policies')
 
 const policies = ref([])
 const loadingPolicies = ref(false)
-
-const todos = ref([])
-const loadingTodos = ref(false)
 
 const activities = ref([])
 const loadingActivities = ref(false)
@@ -182,15 +179,6 @@ const policyHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const todoHeaders = [
-  { title: 'Status', key: 'completed', width: '80px' },
-  { title: 'Priority', key: 'priority', width: '120px' },
-  { title: 'Category', key: 'category', width: '120px' },
-  { title: 'Task', key: 'note' },
-  { title: 'Follow Up', key: 'follow_up_date', width: '150px' },
-  { title: 'Actions', key: 'actions', sortable: false, width: '100px' },
-]
-
 const activityHeaders = [
   { title: 'Created', key: 'created_at', sortable: true },
   { title: 'Type', key: 'activity_type', sortable: true },
@@ -202,31 +190,11 @@ const activityHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Todo dialog state
-const showTodoDialog = ref(false)
-const editingTodo = ref(null)
-const todoForm = ref({
-  note: '',
-  priority: 'normal',
-  category: 'follow_up',
-  follow_up_date: null,
-  completed: false,
-})
-
 const priorityOptions = [
   { title: 'Urgent', value: 'urgent' },
   { title: 'High', value: 'high' },
   { title: 'Normal', value: 'normal' },
   { title: 'Low', value: 'low' },
-]
-
-const categoryOptions = [
-  { title: 'Follow Up', value: 'follow_up' },
-  { title: 'Renewal', value: 'renewal' },
-  { title: 'Quote', value: 'quote' },
-  { title: 'Policy Review', value: 'policy_review' },
-  { title: 'Claim', value: 'claim' },
-  { title: 'Other', value: 'other' },
 ]
 
 const eventHeaders = [
@@ -561,19 +529,6 @@ const loadPolicies = async () => {
   }
 }
 
-const loadTodos = async () => {
-  loadingTodos.value = true
-  try {
-    const response = await clientApi.getTodos(route.params.customerCode)
-    // Filter out completed todos by default
-    todos.value = response.data.filter(todo => !todo.completed)
-  } catch (error) {
-    console.error('Error loading todos:', error)
-  } finally {
-    loadingTodos.value = false
-  }
-}
-
 const loadActivities = async () => {
   loadingActivities.value = true
   try {
@@ -670,79 +625,6 @@ const loadDocumentCategories = async () => {
     documentCategories.value = data.data || []
   } catch (error) {
     console.error('Failed to load document categories:', error)
-  }
-}
-
-const openTodoDialog = (todo = null) => {
-  if (todo) {
-    editingTodo.value = todo
-    todoForm.value = {
-      note: todo.note || '',
-      priority: todo.priority || 'normal',
-      category: todo.category || 'follow_up',
-      follow_up_date: todo.follow_up_date || null,
-      completed: todo.completed || false,
-    }
-  } else {
-    editingTodo.value = null
-    todoForm.value = {
-      note: '',
-      priority: 'normal',
-      category: 'follow_up',
-      follow_up_date: null,
-      completed: false,
-    }
-  }
-  showTodoDialog.value = true
-}
-
-const saveTodo = async () => {
-  try {
-    const todoData = {
-      ...todoForm.value,
-      client_customer_code: route.params.customerCode,
-    }
-    
-    if (editingTodo.value) {
-      await todoApi.update(editingTodo.value.id, todoData)
-    } else {
-      await todoApi.create(todoData)
-    }
-    
-    showTodoDialog.value = false
-    await loadTodos()
-  } catch (error) {
-    console.error('Error saving todo:', error)
-    alert('Error saving todo. Please try again.')
-  }
-}
-
-const toggleTodoComplete = async (todo) => {
-  try {
-    const newCompleted = !todo.completed
-    await todoApi.update(todo.id, {
-      ...todo,
-      completed: newCompleted,
-      completed_at: newCompleted ? new Date().toISOString().split('T')[0] : null,
-    })
-    await loadTodos()
-  } catch (error) {
-    console.error('Error updating todo:', error)
-    alert('Error updating todo. Please try again.')
-  }
-}
-
-const deleteTodo = async (todo) => {
-  if (!confirm(`Are you sure you want to delete this todo: "${todo.note}"?`)) {
-    return
-  }
-  
-  try {
-    await todoApi.delete(todo.id)
-    await loadTodos()
-  } catch (error) {
-    console.error('Error deleting todo:', error)
-    alert('Error deleting todo. Please try again.')
   }
 }
 
@@ -911,14 +793,7 @@ const saveClient = async () => {
   }
 }
 
-const createCommercialApplication = (applicationType) => {
-  router.push({
-    path: `/clients/${route.params.customerCode}/commercial-applications/new`,
-    query: { type: applicationType }
-  })
-}
-
-// NEW: Create commercial application using dynamic wizard
+// Create commercial application using dynamic wizard
 const createNewCommercialApplication = () => {
   router.push({
     name: 'commercial-application-wizard',
@@ -968,7 +843,6 @@ const applicationTypeLabel = (type) => {
 onMounted(() => {
   loadClient()
   loadPolicies()
-  loadTodos()
   loadActivities()
   loadCommercialApplications()
   loadEmailTemplates()
@@ -1023,38 +897,7 @@ onMounted(() => {
           />
           New Policy
         </VBtn>
-        <VMenu>
-          <template #activator="{ props }">
-            <VBtn
-              color="info"
-              class="me-2"
-              v-bind="props"
-            >
-              <VIcon
-                start
-                icon="ri-file-list-3-line"
-              />
-              Commercial Application
-              <VIcon
-                end
-                icon="ri-arrow-down-s-line"
-              />
-            </VBtn>
-          </template>
-          <VList>
-            <VListItem @click="createCommercialApplication('contractor_no_location')">
-              <VListItemTitle>Contractors (No Business Location)</VListItemTitle>
-            </VListItem>
-            <VListItem @click="createCommercialApplication('contractor_with_location')">
-              <VListItemTitle>Contractors (With Business Location)</VListItemTitle>
-            </VListItem>
-            <VListItem @click="createCommercialApplication('business_services')">
-              <VListItemTitle>Business Services</VListItemTitle>
-            </VListItem>
-          </VList>
-        </VMenu>
-        
-        <!-- NEW: Dynamic Commercial Application Wizard -->
+        <!-- Commercial Application Wizard -->
         <VBtn
           color="secondary"
           variant="tonal"
@@ -1065,7 +908,7 @@ onMounted(() => {
             start
             icon="ri-file-list-3-line"
           />
-          Commercial Application (NEW)
+          Commercial Application
         </VBtn>
         
         <VBtn
@@ -1228,9 +1071,6 @@ onMounted(() => {
           </VTab>
           <VTab value="commercial-apps">
             Commercial Applications
-          </VTab>
-          <VTab value="todos">
-            Todos
           </VTab>
           <VTab value="activities">
             Activities
@@ -1691,98 +1531,6 @@ onMounted(() => {
                   </VDataTable>
                 </VCardText>
               </VExpandTransition>
-            </VCard>
-          </VWindowItem>
-
-          <VWindowItem value="todos">
-            <VCard flat>
-              <VCardText class="d-flex justify-space-between align-center pb-2">
-                <div class="text-h6">To-Do Items</div>
-                <VBtn
-                  color="primary"
-                  size="small"
-                  @click="openTodoDialog()"
-                >
-                  <VIcon start icon="ri-add-line" />
-                  New To-Do
-                </VBtn>
-              </VCardText>
-              <VDivider />
-              <VCardText>
-                <VDataTable
-                  :headers="todoHeaders"
-                  :items="todos"
-                  :loading="loadingTodos"
-                  density="comfortable"
-                >
-                  <template #item.completed="{ item }">
-                    <VCheckbox
-                      :model-value="item.completed"
-                      color="success"
-                      hide-details
-                      @click="toggleTodoComplete(item)"
-                    />
-                  </template>
-                  <template #item.note="{ item }">
-                    <div>
-                      <div class="font-weight-medium">{{ item.note }}</div>
-                      <div v-if="item.description" class="text-caption text-medium-emphasis">
-                        {{ item.description }}
-                      </div>
-                      <VChip
-                        v-if="item.category"
-                        size="x-small"
-                        variant="tonal"
-                        class="mt-1"
-                      >
-                        {{ item.category }}
-                      </VChip>
-                    </div>
-                  </template>
-                  <template #item.priority="{ item }">
-                    <VChip
-                      :color="priorityColor(item.priority)"
-                      size="small"
-                    >
-                      {{ item.priority }}
-                    </VChip>
-                  </template>
-                  <template #item.follow_up_date="{ item }">
-                    <span v-if="item.follow_up_date">
-                      {{ formatDate(item.follow_up_date) }}
-                    </span>
-                    <span v-else class="text-disabled">—</span>
-                  </template>
-                  <template #item.actions="{ item }">
-                    <div class="d-flex gap-1">
-                      <VBtn
-                        icon
-                        size="small"
-                        variant="text"
-                        color="primary"
-                        @click="openTodoDialog(item)"
-                      >
-                        <VIcon icon="ri-edit-line" />
-                        <VTooltip activator="parent" location="top">
-                          Edit To-Do
-                        </VTooltip>
-                      </VBtn>
-                      <VBtn
-                        icon
-                        size="small"
-                        variant="text"
-                        color="error"
-                        @click="deleteTodo(item)"
-                      >
-                        <VIcon icon="ri-delete-bin-line" />
-                        <VTooltip activator="parent" location="top">
-                          Delete To-Do
-                        </VTooltip>
-                      </VBtn>
-                    </div>
-                  </template>
-                </VDataTable>
-              </VCardText>
             </VCard>
           </VWindowItem>
 
