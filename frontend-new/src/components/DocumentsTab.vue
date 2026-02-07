@@ -14,6 +14,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  categories: {
+    type: Array,
+    default: null, // null means we need to fetch, empty array means already loaded
+  },
 })
 
 const documents = ref([])
@@ -45,6 +49,12 @@ const headers = [
 ]
 
 const loadCategories = async () => {
+  // If categories provided as prop, use them instead of fetching
+  if (props.categories !== null) {
+    categories.value = props.categories
+    return
+  }
+  
   try {
     // Only load client document categories
     const data = await documentApi.getCategories('client_document')

@@ -840,13 +840,17 @@ const applicationTypeLabel = (type) => {
   return labels[type] || type
 }
 
-onMounted(() => {
-  loadClient()
-  loadPolicies()
-  loadActivities()
-  loadCommercialApplications()
-  loadEmailTemplates()
-  loadDocumentCategories()
+onMounted(async () => {
+  // Load client first (includes policies with include parameter)
+  await loadClient()
+  
+  // Load all other data in parallel for faster page load
+  await Promise.all([
+    loadActivities(),
+    loadCommercialApplications(),
+    loadEmailTemplates(),
+    loadDocumentCategories()
+  ])
 })
 </script>
 
@@ -1750,6 +1754,7 @@ onMounted(() => {
             <DocumentsTab
               :customer-code="route.params.customerCode"
               :policies="policies"
+              :categories="documentCategories"
             />
           </VWindowItem>
         </VWindow>
