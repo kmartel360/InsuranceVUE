@@ -41,6 +41,13 @@ const bookValue = ref(null)
 const premiumVolume = ref([])
 const revenueByLOB = ref([])
 
+// Cache earnings data to avoid duplicate API calls
+const cachedEarningsData = ref(null)
+const currentFiscalYear = computed(() => {
+  const today = new Date()
+  return today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
+})
+
 // Performance/Activity card data
 const retentionRate = ref(null)
 const policyGrowth = ref(null)
@@ -423,19 +430,31 @@ const loadTopCompanies = async () => {
 }
 
 // Financial/Revenue loading functions
+const loadEarningsData = async () => {
+  // Only fetch if not already cached
+  if (cachedEarningsData.value) return cachedEarningsData.value
+  
+  try {
+    const response = await api.get('analytics/earnings', {
+      params: { fiscal_year: currentFiscalYear.value }
+    })
+    cachedEarningsData.value = response.data
+    return response.data
+  } catch (error) {
+    console.error('Error loading earnings data:', error)
+    return null
+  }
+}
+
 const loadYTDEarnings = async () => {
   try {
-    // Determine current fiscal year (December-November)
-    const today = new Date()
-    const currentFY = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
-    
-    const response = await api.get('analytics/earnings', {
-      params: { fiscal_year: currentFY }
-    })
-    ytdEarnings.value = {
-      totalcommission: response.data.summary.total,
-      newbusinesscommission: response.data.summary.new_business,
-      renewalcommission: response.data.summary.renewal
+    const data = await loadEarningsData()
+    if (data) {
+      ytdEarnings.value = {
+        totalcommission: data.summary.total,
+        newbusinesscommission: data.summary.new_business,
+        renewalcommission: data.summary.renewal
+      }
     }
   } catch (error) {
     console.error('Error loading YTD earnings:', error)
@@ -462,7 +481,7 @@ const loadBookValue = async () => {
 
 const loadPremiumVolume = async () => {
   try {
-    // Get last 12 months of data
+    // Get last 12 months
     const months = []
     const now = new Date()
     for (let i = 11; i >= 0; i--) {
@@ -473,16 +492,15 @@ const loadPremiumVolume = async () => {
       })
     }
     
-    const volumeData = await Promise.all(months.map(async ({ month, label }) => {
-      try {
-        const response = await api.get('dashboard/stats', { params: { month } })
-        return { label, premium: response.data?.totalpremium || 0 }
-      } catch {
-        return { label, premium: 0 }
-      }
-    }))
+    // Use batch endpoint - single API call for all 12 months!
+    const monthsParam = months.map(m => m.month).join(',')
+    const response = await api.get('dashboard/stats', { params: { months: monthsParam } })
     
-    premiumVolume.value = volumeData
+    // Map response to chart data
+    premiumVolume.value = months.map(({ month, label }) => ({
+      label,
+      premium: response.data[month]?.totalpremium || 0
+    }))
   } catch (error) {
     console.error('Error loading premium volume:', error)
   }
@@ -490,15 +508,11 @@ const loadPremiumVolume = async () => {
 
 const loadRevenueByLOB = async () => {
   try {
-    // Determine current fiscal year
-    const today = new Date()
-    const currentFY = today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
+    // Use cached earnings data instead of making another API call
+    const data = await loadEarningsData()
+    if (!data) return
     
-    const response = await api.get('analytics/earnings', {
-      params: { fiscal_year: currentFY }
-    })
-    
-    revenueByLOB.value = (response.data.by_line_of_business || [])
+    revenueByLOB.value = (data.by_line_of_business || [])
       .map(lob => ({ name: lob.name, revenue: lob.total }))
       .slice(0, 5)
   } catch (error) {

@@ -385,8 +385,8 @@ class BudgetSchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
-    # Nested relationship for monthly breakdown
-    monthly_amounts = fields.Nested(BudgetMonthSchema, many=True, dump_only=True)
+    # Nested relationship for monthly breakdown (use 'monthly' to match projection API)
+    monthly = fields.Nested(BudgetMonthSchema, many=True, dump_only=True, attribute='monthly_amounts')
     
     # Computed fields from tax_category relationship
     tax_category_value = fields.Method('get_tax_category_value', dump_only=True)

@@ -424,8 +424,10 @@ def get_budget_projection(year):
     user_id = get_current_user_id()
     prior_year = year - 1
     
-    # Check if budget data exists for requested year
-    current_budgets = models.Budget.query.filter_by(user_id=user_id, year=year).all()
+    # Check if budget data exists for requested year (eager load tax_category for schema serialization)
+    current_budgets = models.Budget.query.filter_by(user_id=user_id, year=year)\
+        .options(db.joinedload(models.Budget.tax_category))\
+        .all()
     
     if current_budgets:
         # Return actual data if it exists using schema
@@ -435,8 +437,10 @@ def get_budget_projection(year):
             'budgets': BudgetSchema(many=True).dump(current_budgets)
         })
     
-    # Get previous year's budget data
-    prior_budgets = models.Budget.query.filter_by(user_id=user_id, year=prior_year).all()
+    # Get previous year's budget data (eager load tax_category for accessing prior_budget.tax_category.value)
+    prior_budgets = models.Budget.query.filter_by(user_id=user_id, year=prior_year)\
+        .options(db.joinedload(models.Budget.tax_category))\
+        .all()
     
     if not prior_budgets:
         return jsonify({

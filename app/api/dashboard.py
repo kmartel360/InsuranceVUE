@@ -13,13 +13,15 @@ from . import api_bp
 @api_bp.route('/dashboard/stats', methods=['GET'])
 def get_dashboard_stats():
     """
-    Get dashboard statistics by month or year.
+    Get dashboard statistics by month, year, or multiple months at once.
     
     Query params:
     - month: YYYY-MM format (optional, defaults to current month)
+    - months: Comma-separated list of months in YYYY-MM format (for batch queries)
     - year: YYYY format (optional, sums all months in the year)
     
     Note: If both month and year are provided, month takes precedence.
+    If months is provided, returns an object with month keys.
     
     Returns:
     - newbusinesscommission: Total commission from NBS events
@@ -30,7 +32,33 @@ def get_dashboard_stats():
     - totalcommission: Total of all commissions
     """
     month_str = request.args.get('month')
+    months_str = request.args.get('months')  # New: batch query
     year_str = request.args.get('year')
+    
+    # Handle batch query for multiple months
+    if months_str:
+        try:
+            month_list = [m.strip() for m in months_str.split(',')]
+            result = {}
+            
+            for month in month_list:
+                try:
+                    year, mon = map(int, month.split('-'))
+                    events = models.PolicyEvent.query.filter(
+                        models.PolicyEvent.statement_month == month
+                    ).all()
+                    
+                    # Calculate stats for this month
+                    stats = calculate_stats_from_events(events)
+                    stats['period'] = month
+                    result[month] = stats
+                except (ValueError, Exception) as e:
+                    # Skip invalid months
+                    result[month] = None
+            
+            return jsonify(result)
+        except Exception as e:
+            return jsonify({'error': 'Invalid months format. Use comma-separated YYYY-MM'}), 400
     
     if month_str:
         # Month query
@@ -65,43 +93,48 @@ def get_dashboard_stats():
                 models.PolicyEvent.statement_month.like(f"{year}-%")
             ).all()
         
-        # Initialize counters
-        nbs_premium = Decimal('0')
-        nbs_commission = Decimal('0')
-        rwl_premium = Decimal('0')
-        rwl_commission = Decimal('0')
+        # Calculate stats
+        stats = calculate_stats_from_events(events)
+        stats['period'] = month_str if month_str else f"year-{year}"
         
-        # Sum up premiums and commissions by transaction type
-        for event in events:
-            premium = Decimal(str(event.premium or 0))
-            commission = Decimal(str(event.actual_commission or 0))
-            
-            if event.transaction_type == 'NBS':
-                nbs_premium += premium
-                nbs_commission += commission
-            elif event.transaction_type == 'RWL':
-                rwl_premium += premium
-                rwl_commission += commission
-        
-        # Calculate totals
-        total_premium = nbs_premium + rwl_premium
-        total_commission = nbs_commission + rwl_commission
-        
-        # Return period info
-        period_key = month_str if month_str else f"year-{year}"
-        
-        return jsonify({
-            'period': period_key,
-            'newbusinesspremium': float(nbs_premium),
-            'newbusinesscommission': float(nbs_commission),
-            'renewalpremium': float(rwl_premium),
-            'renewalcommission': float(rwl_commission),
-            'totalpremium': float(total_premium),
-            'totalcommission': float(total_commission)
-        })
+        return jsonify(stats)
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+def calculate_stats_from_events(events):
+    """Helper function to calculate stats from a list of policy events."""
+    # Initialize counters
+    nbs_premium = Decimal('0')
+    nbs_commission = Decimal('0')
+    rwl_premium = Decimal('0')
+    rwl_commission = Decimal('0')
+    
+    # Sum up premiums and commissions by transaction type
+    for event in events:
+        premium = Decimal(str(event.premium or 0))
+        commission = Decimal(str(event.actual_commission or 0))
+        
+        if event.transaction_type == 'NBS':
+            nbs_premium += premium
+            nbs_commission += commission
+        elif event.transaction_type == 'RWL':
+            rwl_premium += premium
+            rwl_commission += commission
+    
+    # Calculate totals
+    total_premium = nbs_premium + rwl_premium
+    total_commission = nbs_commission + rwl_commission
+    
+    return {
+        'newbusinesspremium': float(nbs_premium),
+        'newbusinesscommission': float(nbs_commission),
+        'renewalpremium': float(rwl_premium),
+        'renewalcommission': float(rwl_commission),
+        'totalpremium': float(total_premium),
+        'totalcommission': float(total_commission)
+    }
 
 
 @api_bp.route('/dashboard/card-stats', methods=['GET'])
