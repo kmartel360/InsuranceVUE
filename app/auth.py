@@ -398,12 +398,12 @@ def load_user_from_token():
     
     # For API endpoints, require authentication
     if request.path.startswith('/api/'):
-        print(f"[AUTH] ========== AUTH CHECK ==========")
-        print(f"[AUTH] Method: {request.method}")
-        print(f"[AUTH] Path: {request.path}")
-        print(f"[AUTH] Content-Type: {request.content_type}")
-        print(f"[AUTH] Auth header present: {bool(auth_header)}")
-        print(f"[AUTH] Auth header value: {auth_header[:50] if auth_header else 'None'}...")
+        # print(f"[AUTH] ========== AUTH CHECK ==========")
+        # print(f"[AUTH] Method: {request.method}")
+        # print(f"[AUTH] Path: {request.path}")
+        # print(f"[AUTH] Content-Type: {request.content_type}")
+        # print(f"[AUTH] Auth header present: {bool(auth_header)}")
+        #print(f"[AUTH] Auth header value: {auth_header[:50] if auth_header else 'None'}...")
         
         if not auth_header or not auth_header.startswith('Bearer '):
             print("[AUTH] No Bearer token found - returning 401")
@@ -429,17 +429,17 @@ def load_user_from_token():
         
         # Load user from token payload
         user_id = payload.get('user_id')
-        print(f"[AUTH] User ID from token: {user_id}")
+        # print(f"[AUTH] User ID from token: {user_id}")
         
         if user_id:
             user = models.User.query.get(user_id)
-            print(f"[AUTH] User found: {user.email if user else 'None'}")
-            print(f"[AUTH] User active: {user.active if user else 'N/A'}")
+          #  print(f"[AUTH] User found: {user.email if user else 'None'}")
+          #  print(f"[AUTH] User active: {user.active if user else 'N/A'}")
             
             if user and user.active:
                 g.current_user = user
                 g.current_user_id = user.id
-                print(f"[AUTH] User authenticated: {user.id} - {user.email}")
+                # print(f"[AUTH] User authenticated: {user.id} - {user.email}")
                 return None
             else:
                 return jsonify({

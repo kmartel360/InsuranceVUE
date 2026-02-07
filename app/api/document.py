@@ -38,7 +38,7 @@ def list_all_documents():
         
         # Apply sorting
         if sort_field == 'upload_date':
-            order_by = Document.upload_date.desc() if sort_order == 'desc' else Document.upload_date.asc()
+            order_by = Document.uploaded_at.desc() if sort_order == 'desc' else Document.uploaded_at.asc()
         elif sort_field == 'filename':
             order_by = Document.filename.desc() if sort_order == 'desc' else Document.filename.asc()
         else:
@@ -54,10 +54,10 @@ def list_all_documents():
             doc_dict = {
                 'id': doc.id,
                 'filename': doc.filename,
-                'file_type': doc.file_type,
-                'upload_date': doc.upload_date.isoformat() if doc.upload_date else None,
+                'file_type': doc.mime_type,
+                'upload_date': doc.uploaded_at.isoformat() if doc.uploaded_at else None,
                 'client_customer_code': doc.client_customer_code,
-                'category_id': doc.category_id
+                'category_id': doc.document_category_id
             }
             documents.append(doc_dict)
         
