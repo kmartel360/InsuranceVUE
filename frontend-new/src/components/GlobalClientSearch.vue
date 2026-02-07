@@ -127,7 +127,6 @@ defineExpose({ openSearch })
           hide-details
           single-line
           class="global-search-input"
-          style="max-width: 600px; min-width: 600px;"
           @keydown="handleKeydown"
         >
           <template #append-inner>
@@ -243,7 +242,22 @@ defineExpose({ openSearch })
 }
 
 .global-search-input {
+  max-width: 600px;
   min-width: 250px;
+}
+
+/* Responsive adjustments for mobile */
+@media (min-width: 960px) {
+  .global-search-input {
+    min-width: 600px;
+  }
+}
+
+@media (max-width: 599px) {
+  .global-search-input {
+    min-width: 200px;
+    max-width: calc(100vw - 100px);
+  }
 }
 
 .global-search-dropdown {

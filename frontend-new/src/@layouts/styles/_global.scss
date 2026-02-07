@@ -8,3 +8,17 @@
 html {
   box-sizing: border-box;
 }
+
+// Prevent horizontal overflow on mobile
+body,
+#app {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
+// Ensure main layout containers don't cause overflow
+.layout-wrapper,
+.layout-content-wrapper {
+  max-width: 100%;
+  overflow-x: hidden;
+}

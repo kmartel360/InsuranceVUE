@@ -189,3 +189,88 @@
 .v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__thumb {
   color: #fff !important;
 }
+
+// 👉 Mobile Responsiveness - Prevent horizontal overflow
+@media (max-width: 959px) {
+  // Reduce card padding on mobile to prevent overflow
+  .v-card-text {
+    padding-inline: 12px !important;
+  }
+
+  // Ensure text fields don't cause horizontal overflow
+  .v-text-field {
+    .v-field__input,
+    .v-field__prepend-inner,
+    .v-field__append-inner {
+      font-size: 0.875rem;
+    }
+    
+    // Reduce internal padding on very small screens
+    .v-field__input {
+      padding-inline: 8px;
+    }
+    
+    // Ensure placeholder text doesn't overflow
+    input::placeholder {
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+  }
+
+  // Ensure rows don't add extra spacing that causes overflow
+  .v-row {
+    margin-inline: -8px !important;
+    
+    > .v-col {
+      padding-inline: 8px !important;
+    }
+  }
+}
+
+// Extra small screens (mobile phones in portrait)
+@media (max-width: 599px) {
+  .v-card-text {
+    padding-inline: 8px !important;
+  }
+
+  // Make text fields more compact on very small screens
+  .v-text-field {
+    .v-field__input {
+      font-size: 0.8125rem;
+      padding-inline: 6px;
+    }
+    
+    .v-field__prepend-inner,
+    .v-field__append-inner {
+      font-size: 1rem;
+    }
+    
+    // Truncate placeholder on very small screens
+    input::placeholder {
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+  }
+
+  // Tighter spacing for rows on very small screens
+  .v-row {
+    margin-inline: -6px !important;
+    
+    > .v-col {
+      padding-inline: 6px !important;
+    }
+  }
+  
+  // Reduce card title padding
+  .v-card-title {
+    padding-inline: 12px !important;
+  }
+  
+  // Ensure VCard doesn't overflow
+  .v-card {
+    overflow-x: hidden;
+  }
+}
+
