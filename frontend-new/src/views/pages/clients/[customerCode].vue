@@ -1129,18 +1129,24 @@ onMounted(async () => {
         <VTabs
           v-model="tab"
           class="mb-4"
+          :show-arrows="smAndDown"
+          :center-active="smAndDown"
         >
           <VTab value="policies">
-            Policies
+            <VIcon :start="mdAndUp" icon="ri-file-shield-line" :size="smAndDown ? 20 : undefined" />
+            <span v-if="mdAndUp">Policies</span>
           </VTab>
           <VTab value="commercial-apps">
-            Commercial Applications
+            <VIcon :start="mdAndUp" icon="ri-file-list-3-line" :size="smAndDown ? 20 : undefined" />
+            <span v-if="mdAndUp">Commercial Applications</span>
           </VTab>
           <VTab value="activities">
-            Activities
+            <VIcon :start="mdAndUp" icon="ri-list-check-2" :size="smAndDown ? 20 : undefined" />
+            <span v-if="mdAndUp">Activities</span>
           </VTab>
           <VTab value="documents">
-            Documents
+            <VIcon :start="mdAndUp" icon="ri-folder-line" :size="smAndDown ? 20 : undefined" />
+            <span v-if="mdAndUp">Documents</span>
           </VTab>
         </VTabs>
 
@@ -1155,16 +1161,17 @@ onMounted(async () => {
                   <VChip size="small" class="ms-2">{{ activePolicies.length }}</VChip>
                 </VCardTitle>
                 <VCardText>
-                  <VDataTable
-                    v-if="activePolicies.length > 0"
-                    :headers="policyHeaders"
-                    :items="activePolicies"
-                    :loading="loadingPolicies"
-                    density="comfortable"
-                    show-expand
-                    :items-per-page="-1"
-                    hide-default-footer
-                  >
+                  <div :style="smAndDown ? 'overflow-x: auto;' : ''">
+                    <VDataTable
+                      v-if="activePolicies.length > 0"
+                      :headers="policyHeaders"
+                      :items="activePolicies"
+                      :loading="loadingPolicies"
+                      density="comfortable"
+                      show-expand
+                      :items-per-page="-1"
+                      hide-default-footer
+                    >
                     <template #item.is_active="{ item }">
                       <VChip
                         color="success"
@@ -1368,6 +1375,7 @@ onMounted(async () => {
                   <VAlert v-else type="info" variant="tonal">
                     No active policies
                   </VAlert>
+                  </div>
                 </VCardText>
               </VCard>
             </div>
@@ -1388,9 +1396,10 @@ onMounted(async () => {
               </VCardTitle>
               <VExpandTransition>
                 <VCardText v-show="inactivePoliciesExpanded">
-                  <VDataTable
-                    :headers="policyHeaders"
-                    :items="inactivePolicies"
+                  <div :style="smAndDown ? 'overflow-x: auto;' : ''">
+                    <VDataTable
+                      :headers="policyHeaders"
+                      :items="inactivePolicies"
                     density="comfortable"
                     show-expand
                   >
@@ -1593,6 +1602,7 @@ onMounted(async () => {
                       </tr>
                     </template>
                   </VDataTable>
+                  </div>
                 </VCardText>
               </VExpandTransition>
             </VCard>
@@ -1600,23 +1610,28 @@ onMounted(async () => {
 
           <VWindowItem value="commercial-apps">
             <VCard flat>
-              <VCardTitle class="text-h6 d-flex align-center">
+              <VCardTitle class="text-h6 d-flex align-center flex-wrap">
                 <VIcon icon="ri-file-list-3-line" class="me-2" />
-                Commercial Applications
-                <VChip size="small" class="ms-2">{{ commercialApplications.length }}</VChip>
-                <VSpacer />
+                <span class="me-2">Commercial Applications</span>
+                <VChip size="small" class="me-2">{{ commercialApplications.length }}</VChip>
+                <VSpacer v-if="mdAndUp" />
                 <VBtn
                   color="primary"
-                  prepend-icon="ri-add-line"
+                  :size="smAndDown ? 'small' : 'default'"
+                  :prepend-icon="mdAndUp ? 'ri-add-line' : ''"
+                  class="mt-2 mt-md-0"
                   @click="router.push(`/clients/${route.params.customerCode}/commercial-applications/new`)"
                 >
-                  New Commercial Application
+                  <VIcon v-if="smAndDown" icon="ri-add-line" />
+                  <span v-if="mdAndUp">New Commercial Application</span>
+                  <span v-else>New</span>
                 </VBtn>
               </VCardTitle>
               <VCardText>
-                <VDataTable
-                  v-if="commercialApplications.length > 0"
-                  :headers="[
+                <div :style="smAndDown ? 'overflow-x: auto;' : ''">
+                  <VDataTable
+                    v-if="commercialApplications.length > 0"
+                    :headers="[
                     { title: 'Application Type', key: 'application_type' },
                     { title: 'Status', key: 'status' },
                     { title: 'Created', key: 'created_at' },
@@ -1663,56 +1678,67 @@ onMounted(async () => {
                   <p>No commercial applications yet.</p>
                   <p class="text-body-2">Create one using the button above.</p>
                 </div>
+                </div>
               </VCardText>
             </VCard>
           </VWindowItem>
 
           <VWindowItem value="activities">
             <VCard flat>
-              <VCardText class="d-flex justify-space-between align-center pb-2">
-                <div class="text-h6">
-                  <VIcon icon="ri-list-check-2" class="me-2" />
-                  Activities
-                </div>
-                <div class="d-flex gap-2 align-center">
-                  <VBtn
-                    color="primary"
-                    size="small"
-                    prepend-icon="ri-add-line"
-                    @click="openActivityDialog()"
-                  >
-                    New Activity
-                  </VBtn>
-                  <VSelect
-                    v-model="activityTypeFilter"
-                    :items="[
-                      { value: 'all', title: 'All Types' },
-                      { value: 'documents', title: 'Documents Only' },
-                      { value: 'policy_change', title: 'Policy Changes' },
-                      { value: 'policy_renewal', title: 'Renewals' },
-                      { value: 'manual', title: 'Manual' },
-                    ]"
-                    density="compact"
-                    style="max-width: 180px"
-                    @update:model-value="loadActivities"
-                  />
-                  <VSelect
-                    v-model="activityStatusFilter"
-                    :items="[
-                      { value: 'all', title: 'All' },
-                      { value: 'open', title: 'Open' },
-                      { value: 'closed', title: 'Closed' },
-                    ]"
-                    density="compact"
-                    style="max-width: 150px"
-                    @update:model-value="loadActivities"
-                  />
+              <VCardText>
+                <!-- Header and Filters -->
+                <div class="d-flex flex-column flex-md-row justify-space-between align-start align-md-center gap-3 pb-2">
+                  <div class="text-h6">
+                    <VIcon icon="ri-list-check-2" class="me-2" />
+                    Activities
+                  </div>
+                  <div class="d-flex flex-column flex-md-row gap-2 align-stretch align-md-center" style="width: 100%; max-width: 100%;">
+                    <VBtn
+                      color="primary"
+                      size="small"
+                      prepend-icon="ri-add-line"
+                      @click="openActivityDialog()"
+                      class="flex-shrink-0"
+                    >
+                      <span v-if="mdAndUp">New Activity</span>
+                      <span v-else>New</span>
+                    </VBtn>
+                    <VSelect
+                      v-model="activityTypeFilter"
+                      :items="[
+                        { value: 'all', title: 'All Types' },
+                        { value: 'documents', title: 'Documents Only' },
+                        { value: 'policy_change', title: 'Policy Changes' },
+                        { value: 'policy_renewal', title: 'Renewals' },
+                        { value: 'manual', title: 'Manual' },
+                      ]"
+                      density="compact"
+                      :style="smAndDown ? '' : 'max-width: 180px'"
+                      label="Type"
+                      hide-details
+                      @update:model-value="loadActivities"
+                    />
+                    <VSelect
+                      v-model="activityStatusFilter"
+                      :items="[
+                        { value: 'all', title: 'All' },
+                        { value: 'open', title: 'Open' },
+                        { value: 'closed', title: 'Closed' },
+                      ]"
+                      density="compact"
+                      :style="smAndDown ? '' : 'max-width: 150px'"
+                      label="Status"
+                      hide-details
+                      @update:model-value="loadActivities"
+                    />
+                  </div>
                 </div>
               </VCardText>
               <VDivider />
               <VCardText>
-                <VDataTable
-                  :headers="activityHeaders"
+                <div :style="smAndDown ? 'overflow-x: auto;' : ''">
+                  <VDataTable
+                    :headers="activityHeaders"
                   :items="activities"
                   :loading="loadingActivities"
                   density="comfortable"
@@ -1806,6 +1832,7 @@ onMounted(async () => {
                     </VBtn>
                   </template>
                 </VDataTable>
+                </div>
               </VCardText>
             </VCard>
           </VWindowItem>
