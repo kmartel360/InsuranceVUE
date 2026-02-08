@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { clientApi, policyApi, emailTemplateApi } from '@/services/api'
 import activitiesApi from '@/services/activitiesApi'
 import documentApi from '@/services/documentApi'
@@ -16,8 +17,10 @@ import { formatDate, formatDateTime } from '@/utils/dateFormat'
 
 const route = useRoute()
 const router = useRouter()
+const { smAndDown, mdAndUp } = useDisplay()
 
 const loading = ref(false)
+const showMobileMenu = ref(false)
 const client = ref(null)
 const tab = ref('policies')
 
@@ -865,88 +868,145 @@ onMounted(async () => {
         >
           <VIcon icon="ri-arrow-left-line" />
         </VBtn>
-        Client Details
+        <span :class="smAndDown ? 'text-body-1' : ''">Client Details</span>
         <VSpacer />
-        <VBtn
-          color="info"
-          class="me-2"
-          @click="openEmailDialog"
-          :disabled="!client?.email"
-        >
-          <VIcon
-            start
-            icon="ri-mail-send-line"
-          />
-          Send Email
-        </VBtn>
-        <VBtn
-          color="warning"
-          class="me-2"
-          @click="editClient"
-        >
-          <VIcon
-            start
-            icon="ri-edit-line"
-          />
-          Edit Client
-        </VBtn>
-        <VBtn
-          color="success"
-          class="me-2"
-          @click="showNewPolicyDialog = true"
-        >
-          <VIcon
-            start
-            icon="ri-file-add-line"
-          />
-          New Policy
-        </VBtn>
-        <!-- Commercial Application Wizard -->
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          class="me-2"
-          @click="createNewCommercialApplication"
-        >
-          <VIcon
-            start
-            icon="ri-file-list-3-line"
-          />
-          Commercial Application
-        </VBtn>
         
-        <VBtn
-          color="success"
-          class="me-2"
-          @click="showGenerateDialog = true"
-        >
-          <VIcon
-            start
-            icon="ri-file-text-line"
-          />
-          Generate Document
-        </VBtn>
-        <VBtn
-          color="primary"
-          class="me-2"
-          @click="showUploadDialog = true"
-        >
-          <VIcon
-            start
-            icon="ri-upload-cloud-line"
-          />
-          Upload Document
-        </VBtn>
-        <VBtn
-          color="primary"
-          @click="showMergeDialog = true"
-        >
-          <VIcon
-            start
-            icon="ri-git-merge-line"
-          />
-          Merge Client
-        </VBtn>
+        <!-- Desktop: Show all buttons -->
+        <template v-if="mdAndUp">
+          <VBtn
+            color="info"
+            class="me-2"
+            @click="openEmailDialog"
+            :disabled="!client?.email"
+          >
+            <VIcon
+              start
+              icon="ri-mail-send-line"
+            />
+            Send Email
+          </VBtn>
+          <VBtn
+            color="warning"
+            class="me-2"
+            @click="editClient"
+          >
+            <VIcon
+              start
+              icon="ri-edit-line"
+            />
+            Edit Client
+          </VBtn>
+          <VBtn
+            color="success"
+            class="me-2"
+            @click="showNewPolicyDialog = true"
+          >
+            <VIcon
+              start
+              icon="ri-file-add-line"
+            />
+            New Policy
+          </VBtn>
+          <!-- Commercial Application Wizard -->
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            class="me-2"
+            @click="createNewCommercialApplication"
+          >
+            <VIcon
+              start
+              icon="ri-file-list-3-line"
+            />
+            Commercial Application
+          </VBtn>
+          
+          <VBtn
+            color="success"
+            class="me-2"
+            @click="showGenerateDialog = true"
+          >
+            <VIcon
+              start
+              icon="ri-file-text-line"
+            />
+            Generate Document
+          </VBtn>
+          <VBtn
+            color="primary"
+            class="me-2"
+            @click="showUploadDialog = true"
+          >
+            <VIcon
+              start
+              icon="ri-upload-cloud-line"
+            />
+            Upload Document
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="showMergeDialog = true"
+          >
+            <VIcon
+              start
+              icon="ri-git-merge-line"
+            />
+            Merge Client
+          </VBtn>
+        </template>
+        
+        <!-- Mobile: Hamburger menu -->
+        <VMenu v-else v-model="showMobileMenu">
+          <template #activator="{ props }">
+            <VBtn v-bind="props" icon color="primary">
+              <VIcon icon="ri-menu-line" />
+            </VBtn>
+          </template>
+          <VList>
+            <VListItem @click="openEmailDialog" :disabled="!client?.email">
+              <template #prepend>
+                <VIcon icon="ri-mail-send-line" color="info" />
+              </template>
+              <VListItemTitle>Send Email</VListItemTitle>
+            </VListItem>
+            <VListItem @click="editClient">
+              <template #prepend>
+                <VIcon icon="ri-edit-line" color="warning" />
+              </template>
+              <VListItemTitle>Edit Client</VListItemTitle>
+            </VListItem>
+            <VListItem @click="showNewPolicyDialog = true">
+              <template #prepend>
+                <VIcon icon="ri-file-add-line" color="success" />
+              </template>
+              <VListItemTitle>New Policy</VListItemTitle>
+            </VListItem>
+            <VListItem @click="createNewCommercialApplication">
+              <template #prepend>
+                <VIcon icon="ri-file-list-3-line" color="secondary" />
+              </template>
+              <VListItemTitle>Commercial Application</VListItemTitle>
+            </VListItem>
+            <VListItem @click="showGenerateDialog = true">
+              <template #prepend>
+                <VIcon icon="ri-file-text-line" color="success" />
+              </template>
+              <VListItemTitle>Generate Document</VListItemTitle>
+            </VListItem>
+            <VListItem @click="showUploadDialog = true">
+              <template #prepend>
+                <VIcon icon="ri-upload-cloud-line" color="primary" />
+              </template>
+              <VListItemTitle>Upload Document</VListItemTitle>
+            </VListItem>
+            <VListItem @click="showMergeDialog = true">
+              <template #prepend>
+                <VIcon icon="ri-git-merge-line" color="primary" />
+              </template>
+              <VListItemTitle>Merge Client</VListItemTitle>
+            </VListItem>
+          </VList>
+        </VMenu>
       </VCardTitle>
 
       <VCardText v-if="client">
