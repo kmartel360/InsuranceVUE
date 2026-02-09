@@ -416,16 +416,13 @@ def load_user_from_token():
         token = auth_header.replace('Bearer ', '')
         payload = verify_token(token)
         
-       # print(f"[AUTH] Token verified: {bool(payload)}")
-      # if payload:
-           # print(f"[AUTH] Payload: {payload}")
-        
-       # if not payload:
-        #    print("[AUTH] Token verification failed")
-         #   return jsonify({
-          #      'error': 'Invalid or expired token',
-           #     'message': 'Please log in again'
-           # }), 401
+        # Check if token verification failed
+        if not payload:
+            print("[AUTH] Token verification failed")
+            return jsonify({
+                'error': 'Invalid or expired token',
+                'message': 'Please log in again'
+            }), 401
         
         # Load user from token payload
         user_id = payload.get('user_id')
