@@ -389,10 +389,13 @@ const loadPolicies = async clientCode => {
   try {
     const response = await clientApi.getOne(clientCode, { include: 'policies' })
     const clientPolicies = response.data.policies || []
-    policies.value = clientPolicies.map(policy => ({
-      ...policy,
-      policy_display: `${policy.policy_number || 'N/A'} - ${policy.line_of_business || 'Unknown'}`
-    }))
+    // Filter to show only active policies
+    policies.value = clientPolicies
+      .filter(policy => policy.is_active === 1 || policy.is_active === true)
+      .map(policy => ({
+        ...policy,
+        policy_display: `${policy.policy_number || 'N/A'} - ${policy.line_of_business || 'Unknown'}`
+      }))
     policiesLoaded.value = true
   }
   catch (err) {
@@ -955,6 +958,10 @@ onMounted(async () => {
                     <VListItemTitle>{{ policy.policy_number }}</VListItemTitle>
                     <VListItemSubtitle>
                       {{ policy.insurance_company_name }} • {{ policy.policy_type_name }}
+                    </VListItemSubtitle>
+                    <VListItemSubtitle class="text-caption mt-1">
+                      <VIcon icon="ri-calendar-line" size="x-small" class="me-1" />
+                      {{ policy.start_date }} to {{ policy.expiry_date }}
                     </VListItemSubtitle>
                   </VListItem>
                 </VList>

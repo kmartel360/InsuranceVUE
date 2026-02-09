@@ -223,6 +223,41 @@ const editClient = client => {
   showCreateDialog.value = true
 }
 
+const generateCustomerCode = () => {
+  // Generate a random 6-digit code
+  return Math.floor(100000 + Math.random() * 900000).toString()
+}
+
+const openCreateDialog = () => {
+  // Reset form and generate new customer code
+  editingClient.value = null
+  clientForm.value = {
+    customer_code: generateCustomerCode(),
+    customer_type: 'personal',
+    name: '',
+    first_name: '',
+    last_name: '',
+    first_name_2: '',
+    last_name_2: '',
+    company_name: '',
+    contact: '',
+    phone: '',
+    email: '',
+    phones: [],
+    emails: [],
+    address: '',
+    address1: '',
+    address2: '',
+    city: '',
+    province: 'ON',
+    postal_code: '',
+    active: true,
+  }
+  newPhone.value = { type: 'mobile', number: '' }
+  newEmail.value = { type: 'personal', email: '' }
+  showCreateDialog.value = true
+}
+
 const closeDialog = () => {
   showCreateDialog.value = false
   editingClient.value = null
@@ -259,12 +294,16 @@ const saveClient = async () => {
   try {
     if (editingClient.value) {
       await clientApi.update(clientForm.value.customer_code, clientForm.value)
+      closeDialog()
+      loadClients()
     }
     else {
-      await clientApi.create(clientForm.value)
+      const response = await clientApi.create(clientForm.value)
+      const customerCode = clientForm.value.customer_code
+      closeDialog()
+      // Navigate to the new client's detail page
+      router.push(`/clients/${customerCode}`)
     }
-    closeDialog()
-    loadClients()
   } catch (error) {
     console.error('Error saving client:', error)
   }
@@ -299,7 +338,7 @@ onMounted(() => {
         <VSpacer />
         <VBtn
           color="primary"
-          @click="showCreateDialog = true"
+          @click="openCreateDialog"
         >
           <VIcon start icon="ri-add-line" />
           Add Client
