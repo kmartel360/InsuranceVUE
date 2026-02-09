@@ -78,9 +78,7 @@
               v-model="email.email"
               label="Email Address"
               placeholder="name@example.com"
-              type="email"
               density="compact"
-              :error-messages="getEmailError(email.email)"
               :rules="[emailRule]"
             />
           </VCol>
