@@ -17,7 +17,7 @@
       <div v-for="(phone, index) in localPhones" :key="`phone-${index}`" class="mb-3">
         <VRow>
           <VCol cols="12" md="3">
-            <VSelect
+            <VCombobox
               v-model="phone.type"
               :items="phoneTypes"
               label="Type"
@@ -66,7 +66,7 @@
       <div v-for="(email, index) in localEmails" :key="`email-${index}`" class="mb-3">
         <VRow>
           <VCol cols="12" md="3">
-            <VSelect
+            <VCombobox
               v-model="email.type"
               :items="emailTypes"
               label="Type"
