@@ -871,95 +871,12 @@ onMounted(async () => {
         <span :class="smAndDown ? 'text-body-1' : ''">Client Details</span>
         <VSpacer />
         
-        <!-- Desktop: Show all buttons -->
-        <template v-if="mdAndUp">
-          <VBtn
-            color="info"
-            class="me-2"
-            @click="openEmailDialog"
-            :disabled="!client?.email"
-          >
-            <VIcon
-              start
-              icon="ri-mail-send-line"
-            />
-            Send Email
-          </VBtn>
-          <VBtn
-            color="warning"
-            class="me-2"
-            @click="editClient"
-          >
-            <VIcon
-              start
-              icon="ri-edit-line"
-            />
-            Edit Client
-          </VBtn>
-          <VBtn
-            color="success"
-            class="me-2"
-            @click="showNewPolicyDialog = true"
-          >
-            <VIcon
-              start
-              icon="ri-file-add-line"
-            />
-            New Policy
-          </VBtn>
-          <!-- Commercial Application Wizard -->
-          <VBtn
-            color="secondary"
-            variant="tonal"
-            class="me-2"
-            @click="createNewCommercialApplication"
-          >
-            <VIcon
-              start
-              icon="ri-file-list-3-line"
-            />
-            Commercial Application
-          </VBtn>
-          
-          <VBtn
-            color="success"
-            class="me-2"
-            @click="showGenerateDialog = true"
-          >
-            <VIcon
-              start
-              icon="ri-file-text-line"
-            />
-            Generate Document
-          </VBtn>
-          <VBtn
-            color="primary"
-            class="me-2"
-            @click="showUploadDialog = true"
-          >
-            <VIcon
-              start
-              icon="ri-upload-cloud-line"
-            />
-            Upload Document
-          </VBtn>
-          <VBtn
-            color="primary"
-            @click="showMergeDialog = true"
-          >
-            <VIcon
-              start
-              icon="ri-git-merge-line"
-            />
-            Merge Client
-          </VBtn>
-        </template>
-        
-        <!-- Mobile: Hamburger menu -->
-        <VMenu v-else v-model="showMobileMenu">
+        <!-- Actions Menu -->
+        <VMenu v-model="showMobileMenu">
           <template #activator="{ props }">
-            <VBtn v-bind="props" icon color="primary">
-              <VIcon icon="ri-menu-line" />
+            <VBtn v-bind="props" color="primary" :prepend-icon="mdAndUp ? 'ri-menu-line' : ''">
+              <VIcon v-if="smAndDown" icon="ri-menu-line" />
+              <span v-if="mdAndUp">Actions</span>
             </VBtn>
           </template>
           <VList>
