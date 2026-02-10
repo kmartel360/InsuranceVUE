@@ -114,8 +114,8 @@
         <VCardText>
           <VTabs v-model="dialogTab" class="mb-4">
             <VTab value="details">Details</VTab>
-            <VTab value="physical_damage">Physical Damage</VTab>
             <VTab value="liability">Liability & Statutory</VTab>
+            <VTab value="physical_damage">Physical Damage</VTab>
             <VTab value="endorsements">Endorsements</VTab>
           </VTabs>
 
@@ -300,69 +300,6 @@
                     rows="2"
                     density="compact"
                   />
-                </VCol>
-              </VRow>
-            </VWindowItem>
-
-            <!-- Physical Damage Tab -->
-            <VWindowItem value="physical_damage">
-              <VAlert type="info" variant="tonal" class="mb-4">
-                Select physical damage coverages for this vehicle
-              </VAlert>
-
-              <VRow>
-                <VCol
-                  v-for="(coverage, idx) in editingVehicle.physical_damage_coverages"
-                  :key="idx"
-                  cols="12"
-                >
-                  <VCard variant="outlined">
-                    <VCardText>
-                      <VRow dense>
-                        <VCol cols="12" class="d-flex align-center">
-                          <VCheckbox
-                            v-model="coverage.included"
-                            :label="coverage.name"
-                            density="compact"
-                            hide-details
-                          />
-                        </VCol>
-
-                        <VCol v-if="coverage.included" cols="12" md="4">
-                          <VTextField
-                            v-model.number="coverage.limit"
-                            label="Limit"
-                            type="number"
-                            min="0"
-                            prefix="$"
-                            density="compact"
-                          />
-                        </VCol>
-
-                        <VCol v-if="coverage.included" cols="12" md="4">
-                          <VTextField
-                            v-model.number="coverage.deductible"
-                            label="Deductible"
-                            type="number"
-                            min="0"
-                            prefix="$"
-                            density="compact"
-                          />
-                        </VCol>
-
-                        <VCol v-if="coverage.included" cols="12" md="4">
-                          <VTextField
-                            v-model.number="coverage.premium"
-                            label="Premium"
-                            type="number"
-                            min="0"
-                            prefix="$"
-                            density="compact"
-                          />
-                        </VCol>
-                      </VRow>
-                    </VCardText>
-                  </VCard>
                 </VCol>
               </VRow>
             </VWindowItem>
@@ -556,21 +493,63 @@
               </VRow>
             </VWindowItem>
 
+            <!-- Physical Damage Tab -->
+            <VWindowItem value="physical_damage">
+              <VAlert type="info" variant="tonal" class="mb-4">
+                Select physical damage coverages for this vehicle
+              </VAlert>
+
+              <VRow>
+                <VCol
+                  v-for="(coverage, idx) in editingVehicle.physical_damage_coverages"
+                  :key="idx"
+                  cols="12"
+                >
+                  <VCard variant="outlined">
+                    <VCardText>
+                      <VRow dense>
+                        <VCol cols="12" class="d-flex align-center">
+                          <VCheckbox
+                            v-model="coverage.included"
+                            :label="coverage.name"
+                            density="compact"
+                            hide-details
+                          />
+                        </VCol>
+
+                        <VCol v-if="coverage.included" cols="12" md="6">
+                          <VTextField
+                            v-model.number="coverage.deductible"
+                            label="Deductible"
+                            type="number"
+                            min="0"
+                            prefix="$"
+                            density="compact"
+                          />
+                        </VCol>
+
+                        <VCol v-if="coverage.included" cols="12" md="6">
+                          <VTextField
+                            v-model.number="coverage.premium"
+                            label="Premium"
+                            type="number"
+                            min="0"
+                            prefix="$"
+                            density="compact"
+                          />
+                        </VCol>
+                      </VRow>
+                    </VCardText>
+                  </VCard>
+                </VCol>
+              </VRow>
+            </VWindowItem>
+
             <!-- Endorsements Tab -->
             <VWindowItem value="endorsements">
               <VAlert type="info" variant="tonal" class="mb-4">
-                Add OPCF endorsements specific to this vehicle
+                Select applicable endorsements for this vehicle
               </VAlert>
-
-              <VBtn
-                color="primary"
-                variant="tonal"
-                prepend-icon="ri-add-line"
-                class="mb-4"
-                @click="addEndorsement"
-              >
-                Add Endorsement
-              </VBtn>
 
               <VRow>
                 <VCol
@@ -581,22 +560,24 @@
                   <VCard variant="outlined">
                     <VCardText>
                       <VRow dense>
-                        <VCol cols="12" md="3">
-                          <VTextField
-                            v-model="endorsement.code"
-                            label="OPCF Code"
+                        <VCol cols="12" class="d-flex align-center">
+                          <VCheckbox
+                            v-model="endorsement.included"
+                            :label="endorsement.name"
                             density="compact"
-                            placeholder="e.g., OPCF 27"
+                            hide-details
                           />
                         </VCol>
-                        <VCol cols="12" md="5">
+                        <VCol v-if="endorsement.included" cols="12" md="6">
                           <VTextField
-                            v-model="endorsement.description"
-                            label="Description"
+                            v-model.number="endorsement.limit"
+                            label="Limit"
+                            type="number"
+                            prefix="$"
                             density="compact"
                           />
                         </VCol>
-                        <VCol cols="12" md="3">
+                        <VCol v-if="endorsement.included" cols="12" md="6">
                           <VTextField
                             v-model.number="endorsement.premium"
                             label="Premium"
@@ -605,26 +586,9 @@
                             density="compact"
                           />
                         </VCol>
-                        <VCol cols="12" md="1" class="d-flex align-center justify-end">
-                          <VBtn
-                            icon
-                            size="small"
-                            variant="text"
-                            color="error"
-                            @click="removeEndorsement(idx)"
-                          >
-                            <VIcon>ri-delete-bin-line</VIcon>
-                          </VBtn>
-                        </VCol>
                       </VRow>
                     </VCardText>
                   </VCard>
-                </VCol>
-
-                <VCol v-if="!editingVehicle.endorsements || editingVehicle.endorsements.length === 0" cols="12">
-                  <VAlert type="info" variant="tonal">
-                    No endorsements added yet
-                  </VAlert>
                 </VCol>
               </VRow>
             </VWindowItem>
@@ -728,6 +692,15 @@ const defaultFamilyProtection = {
   premium: null
 }
 
+// Default endorsements list
+const defaultEndorsements = [
+  { code: 'OPCF 20', name: 'OPCF 20 - Transportation Replacement', included: false, limit: null, premium: null },
+  { code: 'OPCF 27', name: 'OPCF 27 - Non-Owned Auto', included: false, limit: null, premium: null },
+  { code: 'OPCF 43', name: 'OPCF 43 - Remove Depreciation', included: false, limit: null, premium: null },
+  { code: 'Accident Forgiveness', name: 'Accident Forgiveness', included: false, limit: null, premium: null },
+  { code: 'Conviction Protection', name: 'Conviction Protection', included: false, limit: null, premium: null }
+]
+
 // Driver options for select
 const driverOptions = computed(() => {
   return props.drivers.map(d => ({
@@ -776,7 +749,7 @@ const addVehicle = () => {
     dcpd: { ...defaultDCPD },
     uninsured_auto: { ...defaultUninsuredAuto },
     family_protection: { ...defaultFamilyProtection },
-    endorsements: []
+    endorsements: JSON.parse(JSON.stringify(defaultEndorsements))
   }
   editingIndex.value = null
   dialogTab.value = 'details'
@@ -817,9 +790,9 @@ const editVehicle = (index) => {
     vehicle.family_protection = { ...defaultFamilyProtection }
   }
   
-  // Ensure endorsements array exists
-  if (!vehicle.endorsements) {
-    vehicle.endorsements = []
+  // Ensure endorsements array exists with defaults
+  if (!vehicle.endorsements || vehicle.endorsements.length === 0) {
+    vehicle.endorsements = JSON.parse(JSON.stringify(defaultEndorsements))
   }
   
   editingVehicle.value = vehicle
@@ -856,26 +829,6 @@ const removeVehicle = (index) => {
   if (confirm('Are you sure you want to remove this vehicle?')) {
     localVehicles.value.splice(index, 1)
     emit('update:modelValue', localVehicles.value)
-  }
-}
-
-// Add endorsement
-const addEndorsement = () => {
-  if (!editingVehicle.value.endorsements) {
-    editingVehicle.value.endorsements = []
-  }
-  editingVehicle.value.endorsements.push({
-    id: `endorsement-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-    code: '',
-    description: '',
-    premium: null
-  })
-}
-
-// Remove endorsement
-const removeEndorsement = (index) => {
-  if (confirm('Are you sure you want to remove this endorsement?')) {
-    editingVehicle.value.endorsements.splice(index, 1)
   }
 }
 
