@@ -108,6 +108,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     insurance_company = fields.Method('get_insurance_company', dump_only=True)
     actual_commission = ma.auto_field()
     has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
+    has_auto_coverage = fields.Method('get_has_auto_coverage', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     
@@ -129,6 +130,10 @@ class PolicySchema(ma.SQLAlchemySchema):
     def get_has_commercial_coverage(self, obj):
         """Check if policy has commercial coverage"""
         return obj.has_commercial_coverage
+    
+    def get_has_auto_coverage(self, obj):
+        """Check if policy has auto coverage"""
+        return obj.has_auto_coverage
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):

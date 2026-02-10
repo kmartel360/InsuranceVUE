@@ -291,6 +291,32 @@ def perform_policy_action(id):
             db.session.add(new_policy)
             db.session.flush()  # Get new_policy.id
             
+            # Copy commercial coverage from old policy to new policy
+            old_commercial_coverage = models.CommercialCoverage.query.filter_by(policy_id=policy.id).first()
+            if old_commercial_coverage:
+                new_commercial_coverage = models.CommercialCoverage(
+                    policy_id=new_policy.id,
+                    liability_data=old_commercial_coverage.liability_data,
+                    property_data=old_commercial_coverage.property_data,
+                    additional_coverages=old_commercial_coverage.additional_coverages,
+                    custom_coverages=old_commercial_coverage.custom_coverages,
+                    description_of_operations=old_commercial_coverage.description_of_operations,
+                    insurance_company_id=old_commercial_coverage.insurance_company_id
+                )
+                db.session.add(new_commercial_coverage)
+            
+            # Copy auto coverage from old policy to new policy
+            old_auto_coverage = models.AutoCoverage.query.filter_by(policy_id=policy.id).first()
+            if old_auto_coverage:
+                new_auto_coverage = models.AutoCoverage(
+                    policy_id=new_policy.id,
+                    drivers=old_auto_coverage.drivers,
+                    vehicles=old_auto_coverage.vehicles,
+                    coverages=old_auto_coverage.coverages,
+                    endorsements=old_auto_coverage.endorsements
+                )
+                db.session.add(new_auto_coverage)
+            
             # Mark the old policy term as inactive
             policy.is_active = False
             db.session.add(policy)
