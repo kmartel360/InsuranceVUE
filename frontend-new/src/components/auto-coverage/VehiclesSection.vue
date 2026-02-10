@@ -77,23 +77,144 @@
                 <div class="text-caption text-medium-emphasis">Current Value</div>
                 <div>{{ vehicle.current_value ? `$${vehicle.current_value.toLocaleString()}` : 'Not specified' }}</div>
               </VCol>
-              <VCol v-if="vehicle.coverages && vehicle.coverages.length > 0" cols="12">
-                <div class="text-caption text-medium-emphasis mb-1">Coverages</div>
-                <VChip
-                  v-for="(coverage, idx) in vehicle.coverages.filter(c => c.included)"
-                  :key="idx"
-                  size="small"
-                  color="success"
-                  variant="tonal"
-                  class="me-1 mb-1"
-                >
-                  {{ coverage.name }}
-                  <span v-if="coverage.deductible" class="ms-1">
-                    (${{ coverage.deductible }} ded.)
-                  </span>
-                </VChip>
-              </VCol>
             </VRow>
+
+            <!-- Collapsible Coverage Details -->
+            <VExpansionPanels class="mt-4">
+              <VExpansionPanel>
+                <VExpansionPanelTitle>
+                  <div class="d-flex align-center">
+                    <VIcon icon="ri-shield-check-line" class="me-2" />
+                    <span class="font-weight-medium">Coverage Details</span>
+                  </div>
+                </VExpansionPanelTitle>
+                <VExpansionPanelText>
+                  <!-- Liability & Statutory Coverages -->
+                  <div class="mb-4">
+                    <div class="text-subtitle-2 mb-2">Liability & Statutory</div>
+                    <VRow dense>
+                      <VCol v-if="vehicle.liability" cols="12" md="6">
+                        <VCard variant="tonal" color="primary">
+                          <VCardText class="py-2">
+                            <div class="text-caption">Liability</div>
+                            <div class="font-weight-medium">
+                              ${{ vehicle.liability.limit?.toLocaleString() || 'Not set' }}
+                            </div>
+                            <div v-if="vehicle.liability.premium" class="text-caption">
+                              Premium: ${{ vehicle.liability.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                      <VCol v-if="vehicle.accident_benefits" cols="12" md="6">
+                        <VCard variant="tonal" color="primary">
+                          <VCardText class="py-2">
+                            <div class="text-caption">Accident Benefits</div>
+                            <div class="font-weight-medium">{{ vehicle.accident_benefits.type || 'Standard' }}</div>
+                            <div v-if="vehicle.accident_benefits.premium" class="text-caption">
+                              Premium: ${{ vehicle.accident_benefits.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                      <VCol v-if="vehicle.dcpd" cols="12" md="6">
+                        <VCard variant="tonal" color="info">
+                          <VCardText class="py-2">
+                            <div class="text-caption">DCPD</div>
+                            <div class="font-weight-medium">
+                              Deductible: ${{ vehicle.dcpd.deductible?.toLocaleString() || '0' }}
+                            </div>
+                            <div v-if="vehicle.dcpd.premium" class="text-caption">
+                              Premium: ${{ vehicle.dcpd.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                      <VCol v-if="vehicle.uninsured_auto?.included" cols="12" md="6">
+                        <VCard variant="tonal" color="info">
+                          <VCardText class="py-2">
+                            <div class="text-caption">Uninsured Auto</div>
+                            <div class="font-weight-medium">
+                              ${{ vehicle.uninsured_auto.limit?.toLocaleString() || 'Not set' }}
+                            </div>
+                            <div v-if="vehicle.uninsured_auto.premium" class="text-caption">
+                              Premium: ${{ vehicle.uninsured_auto.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                      <VCol v-if="vehicle.family_protection?.included" cols="12" md="6">
+                        <VCard variant="tonal" color="info">
+                          <VCardText class="py-2">
+                            <div class="text-caption">Family Protection</div>
+                            <div class="font-weight-medium">
+                              ${{ vehicle.family_protection.limit?.toLocaleString() || 'Not set' }}
+                            </div>
+                            <div v-if="vehicle.family_protection.premium" class="text-caption">
+                              Premium: ${{ vehicle.family_protection.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                    </VRow>
+                  </div>
+
+                  <!-- Physical Damage Coverages -->
+                  <div v-if="vehicle.physical_damage_coverages && vehicle.physical_damage_coverages.some(c => c.included)" class="mb-4">
+                    <div class="text-subtitle-2 mb-2">Physical Damage</div>
+                    <VRow dense>
+                      <VCol
+                        v-for="(coverage, idx) in vehicle.physical_damage_coverages.filter(c => c.included)"
+                        :key="idx"
+                        cols="12"
+                        md="6"
+                      >
+                        <VCard variant="tonal" color="success">
+                          <VCardText class="py-2">
+                            <div class="text-caption">{{ coverage.name }}</div>
+                            <div class="font-weight-medium">
+                              Deductible: ${{ coverage.deductible?.toLocaleString() || '0' }}
+                            </div>
+                            <div v-if="coverage.premium" class="text-caption">
+                              Premium: ${{ coverage.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                    </VRow>
+                  </div>
+
+                  <!-- Endorsements -->
+                  <div v-if="vehicle.endorsements && vehicle.endorsements.some(e => e.included)" class="mb-2">
+                    <div class="text-subtitle-2 mb-2">Endorsements</div>
+                    <VRow dense>
+                      <VCol
+                        v-for="(endorsement, idx) in vehicle.endorsements.filter(e => e.included)"
+                        :key="idx"
+                        cols="12"
+                        md="6"
+                      >
+                        <VCard variant="tonal" color="secondary">
+                          <VCardText class="py-2">
+                            <div class="text-caption">{{ endorsement.name }}</div>
+                            <div v-if="endorsement.limit" class="font-weight-medium">
+                              Limit: ${{ endorsement.limit?.toLocaleString() }}
+                            </div>
+                            <div v-if="endorsement.premium" class="text-caption">
+                              Premium: ${{ endorsement.premium?.toLocaleString() }}
+                            </div>
+                          </VCardText>
+                        </VCard>
+                      </VCol>
+                    </VRow>
+                  </div>
+
+                  <VAlert v-if="!hasAnyCoverages(vehicle)" type="info" variant="tonal" class="mt-2">
+                    No coverages configured for this vehicle. Click Edit to add coverages.
+                  </VAlert>
+                </VExpansionPanelText>
+              </VExpansionPanel>
+            </VExpansionPanels>
           </VCardText>
         </VCard>
       </VCol>
@@ -728,6 +849,23 @@ const formatUsage = (usage) => {
 const formatOwnership = (ownership) => {
   const found = ownershipTypes.find(t => t.value === ownership)
   return found ? found.label : ownership || 'Not specified'
+}
+
+// Check if vehicle has any coverages configured
+const hasAnyCoverages = (vehicle) => {
+  if (!vehicle) return false
+  
+  // Check physical damage coverages
+  const hasPhysicalDamage = vehicle.physical_damage_coverages?.some(c => c.included)
+  
+  // Check endorsements
+  const hasEndorsements = vehicle.endorsements?.some(e => e.included)
+  
+  // Check optional coverages
+  const hasUninsured = vehicle.uninsured_auto?.included
+  const hasFamilyProtection = vehicle.family_protection?.included
+  
+  return hasPhysicalDamage || hasEndorsements || hasUninsured || hasFamilyProtection
 }
 
 // Add new vehicle
