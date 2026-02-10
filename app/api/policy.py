@@ -6,6 +6,7 @@ from app.utils.filters import apply_filters
 from app.utils.query_optimization import optimize_policy_query
 from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
 from app.utils.business.event_handler import PolicyEventHandler
+from app.utils.document_service import DocumentService
 from . import api_bp
 from .schemas import PolicySchema, PolicyActionSchema
 from marshmallow import ValidationError
@@ -102,6 +103,20 @@ def create_policy(policy):
     """Create a new policy"""
     db.session.add(policy)
     db.session.commit()
+    
+    # Create directory structure for the new policy
+    try:
+        client = models.Client.query.filter_by(customer_code=policy.client_customer_code).first()
+        if client:
+            DocumentService.create_policy_directory(
+                client_customer_code=client.customer_code,
+                client_name=client.name,
+                policy_number=policy.policy_number
+            )
+    except Exception as e:
+        # Log error but don't fail policy creation
+        print(f"Warning: Could not create policy directory: {e}")
+    
     return policy
 
 

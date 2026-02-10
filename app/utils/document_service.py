@@ -186,6 +186,41 @@ class DocumentService:
         return document
     
     @classmethod
+    def create_policy_directory(
+        cls,
+        client_customer_code: str,
+        client_name: str,
+        policy_number: str
+    ) -> Path:
+        """
+        Create directory structure for a new policy.
+        
+        Args:
+            client_customer_code: Client customer code
+            client_name: Client name
+            policy_number: Policy number
+            
+        Returns:
+            Path: Path to the created policy directory
+        """
+        # Sanitize client name for filesystem
+        client_name_part = ''.join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in client_name)
+        client_name_part = client_name_part.replace(' ', '_').strip('_')
+        
+        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_number}/
+        if client_name_part:
+            dir_name = f"{client_customer_code}_{client_name_part}"
+        else:
+            dir_name = client_customer_code
+        
+        policy_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_number
+        
+        # Create directory if it doesn't exist
+        policy_dir.mkdir(parents=True, exist_ok=True)
+        
+        return policy_dir
+    
+    @classmethod
     def get_document(cls, document_id: int) -> Document:
         """
         Get document by ID.
