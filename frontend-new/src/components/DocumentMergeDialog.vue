@@ -188,7 +188,6 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import draggable from 'vuedraggable'
 import axios from 'axios'
-import { useSnackbarStore } from '@/stores/snackbar'
 
 const props = defineProps({
   modelValue: {
@@ -213,9 +212,8 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'merged'])
+const emit = defineEmits(['update:modelValue', 'merged', 'error', 'success'])
 
-const snackbar = useSnackbarStore()
 const router = useRouter()
 
 const dialog = computed({
@@ -286,20 +284,13 @@ const mergeDocs = async () => {
     })
 
     if (response.data.success) {
-      snackbar.show({
-        message: response.data.message || 'Documents merged successfully',
-        color: 'success'
-      })
-
+      emit('success', response.data.message || 'Documents merged successfully')
       emit('merged', response.data.document)
       closeDialog()
     }
   } catch (error) {
     console.error('Error merging documents:', error)
-    snackbar.show({
-      message: error.response?.data?.error || 'Failed to merge documents',
-      color: 'error'
-    })
+    emit('error', error.response?.data?.error || 'Failed to merge documents')
   } finally {
     loading.value = false
   }

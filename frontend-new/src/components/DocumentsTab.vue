@@ -102,12 +102,20 @@ const handleUpload = async (formData) => {
 const onDocumentGenerated = async () => {
   showGenerateDialog.value = false
   showSuccess('Document generated successfully')
- 
+  await loadDocuments()
+}
 
 const handleMerge = async () => {
   showMergeDialog.value = false
   await loadDocuments()
-} await loadDocuments()
+}
+
+const handleMergeSuccess = (message) => {
+  showSuccess(message)
+}
+
+const handleMergeError = (message) => {
+  showError(message)
 }
 
 const handleDownload = async (document) => {
@@ -272,6 +280,11 @@ onMounted(async () => {
           label="Filter by Policy"
           :items="policyFilterOptions"
           item-title="title"
+          item-value="value"
+          density="compact"
+          @update:model-value="loadDocuments"
+        />
+      </VCol>
       <VCol cols="12" md="3" class="d-flex gap-2 align-center">
         <VBtn
           color="primary"
@@ -298,11 +311,6 @@ onMounted(async () => {
         >
           Generate
         </VBtn>
-      </VCol>
-          item-value="value"
-          density="compact"
-          @update:model-value="loadDocuments"
-        />
       </VCol>
     </VRow>
 
@@ -426,16 +434,7 @@ onMounted(async () => {
                 @click="showUploadDialog = true"
               >
                 Upload Document
-         Merge Documents Dialog -->
-    <DocumentMergeDialog
-      v-model="showMergeDialog"
-      :documents="documents"
-      :client-customer-code="customerCode"
-      :category-id="selectedCategoryFilter"
-      @merged="handleMerge"
-    />
-
-    <!--      </VBtn>
+              </VBtn>
             </div>
           </template>
         </VDataTable>
@@ -465,6 +464,17 @@ onMounted(async () => {
       v-model="showGenerateDialog"
       :pre-selected-client="customerCode"
       @generated="onDocumentGenerated"
+    />
+
+    <!-- Merge Documents Dialog -->
+    <DocumentMergeDialog
+      v-model="showMergeDialog"
+      :documents="documents"
+      :client-customer-code="customerCode"
+      :category-id="selectedCategoryFilter"
+      @merged="handleMerge"
+      @success="handleMergeSuccess"
+      @error="handleMergeError"
     />
 
     <!-- Delete Confirmation Dialog -->
