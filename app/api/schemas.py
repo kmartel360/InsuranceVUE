@@ -648,18 +648,160 @@ class CommercialCoverageSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
 
 
+# ============================================================================
+# Auto Coverage Nested Schemas
+# ============================================================================
+
+class ClaimConvictionSchema(Schema):
+    """Schema for driver claims/convictions history"""
+    date = fields.Date()
+    type = fields.Str(validate=validate.OneOf(['claim', 'conviction']))
+    description = fields.Str()
+    amount = fields.Float()
+    at_fault_percentage = fields.Int(validate=validate.Range(min=0, max=100))
+
+
+class DriverSchema(Schema):
+    """Schema for driver information"""
+    id = fields.Str()  # Client-side generated ID
+    name = fields.Str(validate=validate.Length(min=1, max=200))
+    date_of_birth = fields.Date()
+    license_number = fields.Str(validate=validate.Length(min=1, max=50))
+    license_class = fields.Str(validate=validate.Length(max=10))
+    years_licensed = fields.Int(validate=validate.Range(min=0, max=100))
+    is_principal = fields.Bool()
+    relationship = fields.Str(validate=validate.OneOf(['self', 'spouse', 'child', 'parent', 'sibling', 'other']))
+    gender = fields.Str(validate=validate.OneOf(['M', 'F', 'X', 'prefer_not_to_say']))
+    marital_status = fields.Str()
+    occupation = fields.Str()
+    claims_history = fields.List(fields.Nested(ClaimConvictionSchema))
+    notes = fields.Str()
+
+
+class VehicleCoverageSchema(Schema):
+    """Schema for vehicle-specific coverage"""
+    code = fields.Str()
+    name = fields.Str()
+    included = fields.Bool()
+    limit = fields.Float()
+    deductible = fields.Float()
+    premium = fields.Float()
+    options = fields.Dict()
+
+
+class VehicleSchema(Schema):
+    """Schema for vehicle information"""
+    id = fields.Str()  # Client-side generated ID
+    vin = fields.Str(validate=validate.Length(equal=17))
+    year = fields.Int(validate=validate.Range(min=1900, max=2030))
+    make = fields.Str(validate=validate.Length(min=1, max=100))
+    model = fields.Str(validate=validate.Length(min=1, max=100))
+    trim = fields.Str(validate=validate.Length(max=100))
+    vehicle_type = fields.Str(validate=validate.OneOf([
+        'private_passenger', 'commercial', 'motorcycle', 'trailer', 'other'
+    ]))
+    usage = fields.Str(validate=validate.OneOf(['pleasure', 'commute', 'business']))
+    annual_kilometers = fields.Int(validate=validate.Range(min=0, max=200000))
+    commute_distance = fields.Int(validate=validate.Range(min=0, max=1000))
+    purchase_date = fields.Date()
+    purchase_price = fields.Float()
+    current_value = fields.Float()
+    ownership = fields.Str(validate=validate.OneOf(['owned', 'leased', 'financed']))
+    lienholder_name = fields.Str(validate=validate.Length(max=200))
+    primary_driver_id = fields.Str()
+    occasional_driver_ids = fields.List(fields.Str())
+    coverages = fields.List(fields.Nested(VehicleCoverageSchema))
+    notes = fields.Str()
+
+
+class LiabilityCoverageSchema(Schema):
+    """Schema for liability coverage"""
+    limit = fields.Int(validate=validate.OneOf([
+        200000, 300000, 500000, 1000000, 2000000, 5000000
+    ]))
+    premium = fields.Float()
+
+
+class AccidentBenefitsCoverageSchema(Schema):
+    """Schema for accident benefits coverage"""
+    type = fields.Str(validate=validate.OneOf([
+        'standard', 'increased_medical', 'optional_enhanced'
+    ]))
+    medical_limit = fields.Float()
+    income_replacement = fields.Bool()
+    premium = fields.Float()
+
+
+class DCPDCoverageSchema(Schema):
+    """Schema for Direct Compensation Property Damage coverage"""
+    included = fields.Bool()
+    deductible = fields.Float()
+    premium = fields.Float()
+
+
+class UninsuredAutoCoverageSchema(Schema):
+    """Schema for Uninsured Automobile coverage"""
+    included = fields.Bool()
+    limit = fields.Float()
+    premium = fields.Float()
+
+
+class FamilyProtectionCoverageSchema(Schema):
+    """Schema for Family Protection coverage (SEF 44)"""
+    included = fields.Bool()
+    limit = fields.Float()
+    premium = fields.Float()
+
+
+class AdditionalCoverageSchema(Schema):
+    """Schema for additional coverages"""
+    code = fields.Str()
+    name = fields.Str()
+    included = fields.Bool()
+    limit = fields.Float()
+    deductible = fields.Float()
+    premium = fields.Float()
+    description = fields.Str()
+
+
+class PolicyCoveragesSchema(Schema):
+    """Schema for policy-level coverages"""
+    liability = fields.Nested(LiabilityCoverageSchema)
+    accident_benefits = fields.Nested(AccidentBenefitsCoverageSchema)
+    dcpd = fields.Nested(DCPDCoverageSchema)
+    uninsured_auto = fields.Nested(UninsuredAutoCoverageSchema)
+    family_protection = fields.Nested(FamilyProtectionCoverageSchema)
+    additional = fields.List(fields.Nested(AdditionalCoverageSchema))
+
+
+class EndorsementSchema(Schema):
+    """Schema for endorsements (OPCF forms)"""
+    id = fields.Str()  # Client-side generated ID
+    opcf_code = fields.Str(validate=validate.Length(min=1, max=50))
+    name = fields.Str(validate=validate.Length(min=1, max=200))
+    description = fields.Str()
+    applies_to = fields.Raw()  # Can be string "all" or list of vehicle IDs
+    premium = fields.Float()
+    limit = fields.Float()
+    active = fields.Bool()
+    details = fields.Dict()
+
+
 class AutoCoverageSchema(ma.SQLAlchemySchema):
-    """Schema for AutoCoverage model - auto policy coverage details"""
+    """Schema for AutoCoverage model - auto policy coverage details with nested validation"""
     class Meta:
         model = models.AutoCoverage
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
     policy_id = ma.auto_field(required=True)
-    drivers = fields.Raw()      # JSON field
-    vehicles = fields.Raw()     # JSON field
-    coverages = fields.Raw()    # JSON field
-    endorsements = fields.Raw() # JSON field
+    
+    # Nested schemas for structured validation
+    drivers = fields.List(fields.Nested(DriverSchema))
+    vehicles = fields.List(fields.Nested(VehicleSchema))
+    coverages = fields.Nested(PolicyCoveragesSchema)
+    endorsements = fields.List(fields.Nested(EndorsementSchema))
+    
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 

@@ -248,8 +248,19 @@ const isCommercialPolicy = (policy) => {
   return policy.line_of_business_id && [1, 2, 3].includes(lobId)
 }
 
+// Check if policy is auto (LOB 4 or line_of_business === 'AUTO')
+const isAutoPolicy = (policy) => {
+  const lobId = Number(policy.line_of_business_id)
+  const lobName = policy.line_of_business?.toUpperCase()
+  return (policy.line_of_business_id && lobId === 4) || lobName === 'AUTO'
+}
+
 const navigateToCommercialCoverage = (policy) => {
   router.push(`/policies/${policy.id}/commercial-coverage`)
+}
+
+const navigateToAutoCoverage = (policy) => {
+  router.push(`/policies/${policy.id}/auto-coverage`)
 }
 
 const transactionTypeColor = type => {
@@ -1152,7 +1163,22 @@ onMounted(async () => {
                               <VIcon icon="ri-shield-check-line" size="20" />
                             </VBtn>
                           </template>
-                          <span>Manage Coverage</span>
+                          <span>Manage Commercial Coverage</span>
+                        </VTooltip>
+                        <VTooltip v-if="isAutoPolicy(item)" location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="info"
+                              @click="navigateToAutoCoverage(item)"
+                            >
+                              <VIcon icon="ri-car-line" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Manage Auto Coverage</span>
                         </VTooltip>
                         
                         <VTooltip location="top">
@@ -1383,7 +1409,22 @@ onMounted(async () => {
                               <VIcon icon="ri-shield-check-line" size="20" />
                             </VBtn>
                           </template>
-                          <span>Manage Coverage</span>
+                          <span>Manage Commercial Coverage</span>
+                        </VTooltip>
+                        <VTooltip v-if="isAutoPolicy(item)" location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="info"
+                              @click="navigateToAutoCoverage(item)"
+                            >
+                              <VIcon icon="ri-car-line" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Manage Auto Coverage</span>
                         </VTooltip>
                         <VTooltip location="top">
                           <template #activator="{ props }">

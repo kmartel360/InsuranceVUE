@@ -248,6 +248,30 @@ export const commercialCoverageApi = {
   }
 }
 
+// Auto Coverage API
+export const autoCoverageApi = {
+  getByPolicy(policyId) {
+    return api.get(`/policies/${policyId}/auto-coverage`)
+  },
+  
+  createOrUpdate(policyId, data) {
+    return api.post(`/policies/${policyId}/auto-coverage`, data)
+  },
+  
+  delete(policyId) {
+    return api.delete(`/policies/${policyId}/auto-coverage`)
+  },
+  
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/auto-coverages${query ? '?' + query : ''}`)
+  },
+  
+  getOne(id) {
+    return api.get(`/auto-coverages/${id}`)
+  }
+}
+
 // Contact API
 export const contactApi = {
   getAll(params = {}) {
