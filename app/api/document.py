@@ -1052,10 +1052,123 @@ def get_tax_export_data():
 # DOCUMENT MERGE
 # =============================================================================
 
+def _convert_image_to_pdf(image_path, output_pdf_path):
+    """
+    Convert an image (JPG/PNG) to PDF.
+    
+    Args:
+        image_path: Path to source image file
+        output_pdf_path: Path to output PDF file
+        
+    Returns:
+        True if conversion succeeded, False otherwise
+    """
+    try:
+        import img2pdf
+        from PIL import Image
+        
+        # Open image to check format and size
+        img = Image.open(image_path)
+        
+        # Convert RGBA to RGB if necessary (PDFs don't support transparency)
+        if img.mode in ('RGBA', 'LA', 'P'):
+            rgb_img = Image.new('RGB', img.size, (255, 255, 255))
+            rgb_img.paste(img, mask=img.split()[-1] if img.mode in ('RGBA', 'LA') else None)
+            temp_path = str(image_path) + '_temp.jpg'
+            rgb_img.save(temp_path, 'JPEG', quality=95)
+            img.close()
+            image_path = temp_path
+        else:
+            img.close()
+        
+        # Convert to PDF
+        with open(output_pdf_path, 'wb') as f:
+            f.write(img2pdf.convert(image_path))
+        
+        # Clean up temp file if created
+        if '_temp.jpg' in str(image_path):
+            os.remove(image_path)
+        
+        return True
+    except Exception as e:
+        print(f"Image to PDF conversion failed: {e}")
+        return False
+
+
+def _convert_docx_to_pdf(docx_path, output_pdf_path):
+    """
+    Convert DOCX to PDF using platform-appropriate method.
+    Uses Word on Windows, LibreOffice on Linux/Docker.
+    
+    Args:
+        docx_path: Path to source .docx file
+        output_pdf_path: Path to output .pdf file
+        
+    Returns:
+        True if conversion succeeded, False otherwise
+    """
+    try:
+        import platform
+        import subprocess
+        
+        is_windows = platform.system() == 'Windows'
+        
+        if is_windows:
+            # Windows: Use docx2pdf (requires Microsoft Word)
+            try:
+                from docx2pdf import convert
+                convert(docx_path, output_pdf_path)
+                return True
+            except Exception as e:
+                print(f"docx2pdf conversion failed: {e}")
+                return False
+        else:
+            # Linux/Docker: Use LibreOffice
+            try:
+                output_dir = os.path.dirname(output_pdf_path)
+                result = subprocess.run(
+                    [
+                        'soffice',
+                        '--headless',
+                        '--convert-to', 'pdf',
+                        '--outdir', output_dir,
+                        docx_path
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=60
+                )
+                
+                if result.returncode == 0:
+                    # LibreOffice outputs with same basename, need to rename
+                    base_name = os.path.basename(docx_path).replace('.docx', '.pdf')
+                    temp_pdf = os.path.join(output_dir, base_name)
+                    if os.path.exists(temp_pdf) and temp_pdf != output_pdf_path:
+                        os.rename(temp_pdf, output_pdf_path)
+                    return os.path.exists(output_pdf_path)
+                else:
+                    print(f"LibreOffice conversion failed: {result.stderr}")
+                    return False
+            except FileNotFoundError:
+                print("LibreOffice not found")
+                return False
+            except subprocess.TimeoutExpired:
+                print("PDF conversion timed out")
+                return False
+            except Exception as e:
+                print(f"LibreOffice conversion error: {e}")
+                return False
+    except Exception as e:
+        print(f"DOCX to PDF conversion error: {e}")
+        return False
+
+
 @api_bp.route('/documents/merge', methods=['POST'])
 def merge_documents():
     """
-    Merge multiple PDF documents into a single PDF.
+    Merge multiple documents (PDF, JPG, PNG, DOCX) into a single PDF.
+    
+    Automatically converts images (JPG/PNG) and Word documents (DOCX) to PDF before merging.
     
     Request Body:
     {
@@ -1067,14 +1180,19 @@ def merge_documents():
         "notes": "Merged from 3 documents"  // Optional notes
     }
     
+    Supported formats: PDF, JPG, JPEG, PNG, DOCX
+    
     Returns:
         Document record of merged PDF
     """
+    temp_files = []  # Track temporary files for cleanup
+    
     try:
         from PyPDF2 import PdfMerger, PdfReader
         from pathlib import Path
         from datetime import date
         import uuid
+        import tempfile
         
         data = request.get_json()
         document_ids = data.get('document_ids', [])
@@ -1098,6 +1216,7 @@ def merge_documents():
         # Get all documents and verify they exist
         documents = []
         base_dir = Path(__file__).parent.parent.parent
+        supported_types = ['pdf', 'jpg', 'jpeg', 'png', 'docx', 'doc']
         
         for doc_id in document_ids:
             doc = Document.query.get(doc_id)
@@ -1109,22 +1228,87 @@ def merge_documents():
             if not file_path.exists():
                 return jsonify({'error': f'File not found for document {doc_id}: {doc.file_path}'}), 404
             
-            # Only allow PDF files
-            if not doc.mime_type or 'pdf' not in doc.mime_type.lower():
-                return jsonify({'error': f'Document {doc_id} is not a PDF file'}), 400
+            # Check if file type is supported
+            if not doc.mime_type:
+                return jsonify({'error': f'Document {doc_id} has no MIME type'}), 400
             
-            documents.append({'doc': doc, 'path': file_path})
+            mime_lower = doc.mime_type.lower()
+            file_ext = doc.filename.lower().split('.')[-1] if '.' in doc.filename else ''
+            
+            is_supported = any([
+                'pdf' in mime_lower,
+                'image' in mime_lower and file_ext in ['jpg', 'jpeg', 'png'],
+                'wordprocessingml' in mime_lower or file_ext in ['docx', 'doc']
+            ])
+            
+            if not is_supported:
+                return jsonify({
+                    'error': f'Document {doc_id} type not supported. '
+                             f'Supported: PDF, JPG, PNG, DOCX. Got: {doc.mime_type}'
+                }), 400
+            
+            documents.append({
+                'doc': doc,
+                'path': file_path,
+                'mime_type': mime_lower,
+                'extension': file_ext
+            })
         
         # Create merger
         merger = PdfMerger()
         
-        # Add each PDF in the specified order
-        for item in documents:
+        # Process each document in the specified order
+        for i, item in enumerate(documents):
             try:
-                merger.append(str(item['path']))
+                pdf_to_add = None
+                needs_conversion = False
+                
+                # Determine if conversion is needed
+                if 'pdf' in item['mime_type']:
+                    # Already PDF, use directly
+                    pdf_to_add = str(item['path'])
+                elif 'image' in item['mime_type'] or item['extension'] in ['jpg', 'jpeg', 'png']:
+                    # Convert image to PDF
+                    needs_conversion = True
+                    temp_pdf = tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False)
+                    temp_pdf.close()
+                    temp_files.append(temp_pdf.name)
+                    
+                    if _convert_image_to_pdf(str(item['path']), temp_pdf.name):
+                        pdf_to_add = temp_pdf.name
+                    else:
+                        raise Exception(f"Failed to convert image {item['doc'].filename} to PDF")
+                elif 'wordprocessingml' in item['mime_type'] or item['extension'] in ['docx', 'doc']:
+                    # Convert DOCX to PDF
+                    needs_conversion = True
+                    temp_pdf = tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False)
+                    temp_pdf.close()
+                    temp_files.append(temp_pdf.name)
+                    
+                    if _convert_docx_to_pdf(str(item['path']), temp_pdf.name):
+                        pdf_to_add = temp_pdf.name
+                    else:
+                        raise Exception(
+                            f"Failed to convert Word document {item['doc'].filename} to PDF. "
+                            "Ensure Microsoft Word (Windows) or LibreOffice (Linux) is installed."
+                        )
+                else:
+                    raise Exception(f"Unsupported file type: {item['mime_type']}")
+                
+                # Add the PDF to the merger
+                if pdf_to_add:
+                    merger.append(pdf_to_add)
+                    
             except Exception as e:
                 merger.close()
-                return jsonify({'error': f'Failed to read PDF {item["doc"].filename}: {str(e)}'}), 400
+                # Clean up temp files
+                for temp_file in temp_files:
+                    try:
+                        if os.path.exists(temp_file):
+                            os.remove(temp_file)
+                    except:
+                        pass
+                return jsonify({'error': f'Failed to process {item["doc"].filename}: {str(e)}'}), 400
         
         # Get client name for directory
         client = Client.query.filter_by(customer_code=client_customer_code).first()
@@ -1181,7 +1365,22 @@ def merge_documents():
             merger.close()
         except Exception as e:
             merger.close()
+            # Clean up temp files
+            for temp_file in temp_files:
+                try:
+                    if os.path.exists(temp_file):
+                        os.remove(temp_file)
+                except:
+                    pass
             return jsonify({'error': f'Failed to write merged PDF: {str(e)}'}), 500
+        finally:
+            # Clean up temporary conversion files
+            for temp_file in temp_files:
+                try:
+                    if os.path.exists(temp_file):
+                        os.remove(temp_file)
+                except Exception as e:
+                    print(f"Failed to delete temp file {temp_file}: {e}")
         
         # Get file size
         file_size = output_path.stat().st_size
@@ -1246,8 +1445,27 @@ def merge_documents():
             'message': f'Successfully merged {len(documents)} documents'
         }), 201
     
-    except ImportError:
-        return jsonify({'error': 'PyPDF2 library not installed. Run: pip install PyPDF2'}), 500
+    except ImportError as e:
+        # Clean up temp files
+        for temp_file in temp_files:
+            try:
+                if os.path.exists(temp_file):
+                    os.remove(temp_file)
+            except:
+                pass
+        return jsonify({
+            'error': f'Required library not installed: {str(e)}. '
+                     'Run: pip install PyPDF2 img2pdf pillow'
+        }), 500
+    except Exception as e:
+        # Clean up temp files on any error
+        for temp_file in temp_files:
+            try:
+                if os.path.exists(temp_file):
+                    os.remove(temp_file)
+            except:
+                pass
+        return jsonify({'error': f'Unexpected error: {str(e)}'}), 500
     except Exception as e:
         db.session.rollback()
         traceback.print_exc()

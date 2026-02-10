@@ -702,7 +702,7 @@ def change_customer_code(old_customer_code):
     
     This is a special operation that:
     1. Validates the new customer code doesn't already exist
-    2. Updates all foreign key references in related tables (Policy, Document, Todo, ClientDocument, PolicyEvent, Activity, CommercialApplication, GeneratedDocument)
+    2. Updates all foreign key references in related tables (Policy, Document, TodoItem, ClientDocument, PolicyEvent, ClientActivity, CommercialApplication)
     3. Updates the client's primary key
     4. Creates an audit log entry
     
@@ -728,8 +728,7 @@ def change_customer_code(old_customer_code):
             "client_documents": 8,
             "policy_events": 2,
             "activities": 15,
-            "commercial_applications": 1,
-            "generated_documents": 5
+            "commercial_applications": 1
         }
     }
     """
@@ -763,8 +762,7 @@ def change_customer_code(old_customer_code):
             'client_documents': 0,
             'policy_events': 0,
             'activities': 0,
-            'commercial_applications': 0,
-            'generated_documents': 0
+            'commercial_applications': 0
         }
         
         # Step 1: Create a new client with the new customer code FIRST
@@ -842,12 +840,6 @@ def change_customer_code(old_customer_code):
         for commercial_app in commercial_apps:
             commercial_app.client_customer_code = new_customer_code
             affected_records['commercial_applications'] += 1
-        
-        # Update GeneratedDocument client codes (not a foreign key, but should be updated for consistency)
-        generated_docs = models.GeneratedDocument.query.filter_by(client_customer_code=old_customer_code).all()
-        for generated_doc in generated_docs:
-            generated_doc.client_customer_code = new_customer_code
-            affected_records['generated_documents'] += 1
         
         # Step 3: Delete the old client record (all FKs already point to new client)
         db.session.delete(client)
