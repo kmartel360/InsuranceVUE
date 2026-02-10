@@ -37,6 +37,7 @@ reportlab==4.4.7
 docx2pdf==0.1.8
 lxml==6.0.2
 pillow==12.1.0
+PyPDF2==3.0.1
 
 # Server
 gunicorn==23.0.0

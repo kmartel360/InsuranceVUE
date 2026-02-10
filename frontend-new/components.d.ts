@@ -13,6 +13,7 @@ declare module 'vue' {
     CardStatisticsHorizontal: typeof import('./src/@core/components/cards/CardStatisticsHorizontal.vue')['default']
     CardStatisticsVertical: typeof import('./src/@core/components/cards/CardStatisticsVertical.vue')['default']
     CardStatisticsWithImages: typeof import('./src/@core/components/cards/CardStatisticsWithImages.vue')['default']
+    DocumentMergeDialog: typeof import('./src/components/DocumentMergeDialog.vue')['default']
     DocumentsTab: typeof import('./src/components/DocumentsTab.vue')['default']
     DocumentUploadDialog: typeof import('./src/components/DocumentUploadDialog.vue')['default']
     DriversSection: typeof import('./src/components/auto-coverage/DriversSection.vue')['default']

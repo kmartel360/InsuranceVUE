@@ -1046,3 +1046,209 @@ def get_tax_export_data():
     except Exception as e:
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
+# DOCUMENT MERGE
+# =============================================================================
+
+@api_bp.route('/documents/merge', methods=['POST'])
+def merge_documents():
+    """
+    Merge multiple PDF documents into a single PDF.
+    
+    Request Body:
+    {
+        "document_ids": [1, 2, 3],  // Array of document IDs in desired order
+        "output_filename": "Merged_Document.pdf",  // Optional custom filename
+        "client_customer_code": "123456",  // Target client for merged document
+        "policy_id": 1,  // Optional policy ID
+        "category_id": 1,  // Document category
+        "notes": "Merged from 3 documents"  // Optional notes
+    }
+    
+    Returns:
+        Document record of merged PDF
+    """
+    try:
+        from PyPDF2 import PdfMerger, PdfReader
+        from pathlib import Path
+        from datetime import date
+        import uuid
+        
+        data = request.get_json()
+        document_ids = data.get('document_ids', [])
+        output_filename = data.get('output_filename', 'Merged_Document.pdf')
+        client_customer_code = data.get('client_customer_code')
+        policy_id = data.get('policy_id')
+        category_id = data.get('category_id')
+        notes = data.get('notes', '')
+        uploaded_by = data.get('uploaded_by', 'system')
+        
+        if not document_ids or len(document_ids) < 2:
+            return jsonify({'error': 'At least 2 documents are required for merging'}), 400
+        
+        if not client_customer_code:
+            return jsonify({'error': 'client_customer_code is required'}), 400
+        
+        # Ensure filename ends with .pdf
+        if not output_filename.lower().endswith('.pdf'):
+            output_filename += '.pdf'
+        
+        # Get all documents and verify they exist
+        documents = []
+        base_dir = Path(__file__).parent.parent.parent
+        
+        for doc_id in document_ids:
+            doc = Document.query.get(doc_id)
+            if not doc:
+                return jsonify({'error': f'Document {doc_id} not found'}), 404
+            
+            # Verify file exists
+            file_path = base_dir / doc.file_path
+            if not file_path.exists():
+                return jsonify({'error': f'File not found for document {doc_id}: {doc.file_path}'}), 404
+            
+            # Only allow PDF files
+            if not doc.mime_type or 'pdf' not in doc.mime_type.lower():
+                return jsonify({'error': f'Document {doc_id} is not a PDF file'}), 400
+            
+            documents.append({'doc': doc, 'path': file_path})
+        
+        # Create merger
+        merger = PdfMerger()
+        
+        # Add each PDF in the specified order
+        for item in documents:
+            try:
+                merger.append(str(item['path']))
+            except Exception as e:
+                merger.close()
+                return jsonify({'error': f'Failed to read PDF {item["doc"].filename}: {str(e)}'}), 400
+        
+        # Get client name for directory
+        client = Client.query.filter_by(customer_code=client_customer_code).first()
+        if not client:
+            merger.close()
+            return jsonify({'error': 'Client not found'}), 404
+        
+        # Sanitize client name for directory
+        if client.company_name:
+            client_name = client.company_name
+        else:
+            client_name = f"{client.first_name} {client.last_name}"
+        
+        client_name_safe = (
+            client_name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace(':', '_')
+            .replace('*', '_')
+            .replace('?', '_')
+            .replace('"', '_')
+            .replace('<', '_')
+            .replace('>', '_')
+            .replace('|', '_')
+            .replace('.', '')
+            .replace(' ', '_')
+            .strip('_')
+        )[:50].rstrip('._')
+        
+        # Build directory
+        if client_name_safe:
+            dir_name = f"{client_customer_code}_{client_name_safe}"
+        else:
+            dir_name = client_customer_code
+        
+        if policy_id:
+            output_dir = base_dir / 'docs' / 'clientdocuments' / dir_name / str(policy_id)
+        else:
+            output_dir = base_dir / 'docs' / 'clientdocuments' / dir_name / 'general'
+        
+        output_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Add UUID suffix to prevent collisions
+        name_without_ext = output_filename.rsplit('.', 1)[0]
+        unique_suffix = str(uuid.uuid4())[:8]
+        stored_filename = f"{name_without_ext}_{unique_suffix}.pdf"
+        
+        output_path = output_dir / stored_filename
+        
+        # Write merged PDF
+        try:
+            with open(output_path, 'wb') as output_file:
+                merger.write(output_file)
+            merger.close()
+        except Exception as e:
+            merger.close()
+            return jsonify({'error': f'Failed to write merged PDF: {str(e)}'}), 500
+        
+        # Get file size
+        file_size = output_path.stat().st_size
+        
+        # Create relative path
+        relative_path = output_path.relative_to(base_dir)
+        
+        # Get or use default category
+        if not category_id:
+            category = DocumentCategory.query.filter_by(name='General Documents').first()
+            if category:
+                category_id = category.id
+        
+        # Build notes
+        merge_notes = f"Merged from {len(documents)} documents"
+        if notes:
+            merge_notes = f"{notes}. {merge_notes}"
+        
+        # Create document record
+        merged_doc = Document(
+            document_type='client',
+            client_customer_code=client_customer_code,
+            policy_id=policy_id,
+            document_category_id=category_id,
+            filename=output_filename,
+            stored_filename=stored_filename,
+            file_path=str(relative_path),
+            file_size=file_size,
+            mime_type='application/pdf',
+            uploaded_by=uploaded_by,
+            uploaded_at=date.today(),
+            notes=merge_notes
+        )
+        
+        db.session.add(merged_doc)
+        db.session.commit()
+        
+        # Create audit log
+        try:
+            create_audit_log(
+                action='merge_documents',
+                entity_type='document',
+                entity_id=merged_doc.id,
+                details={
+                    'source_document_ids': document_ids,
+                    'output_filename': output_filename,
+                    'client_customer_code': client_customer_code
+                }
+            )
+        except Exception as e:
+            print(f"Failed to create audit log: {e}")
+        
+        return jsonify({
+            'success': True,
+            'document': {
+                'id': merged_doc.id,
+                'filename': merged_doc.filename,
+                'file_path': merged_doc.file_path,
+                'file_size': merged_doc.file_size,
+                'uploaded_at': merged_doc.uploaded_at.isoformat() if merged_doc.uploaded_at else None
+            },
+            'message': f'Successfully merged {len(documents)} documents'
+        }), 201
+    
+    except ImportError:
+        return jsonify({'error': 'PyPDF2 library not installed. Run: pip install PyPDF2'}), 500
+    except Exception as e:
+        db.session.rollback()
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500

@@ -4,6 +4,7 @@ import documentApi from '@/services/documentApi'
 import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
 import EditDocumentDialog from '@/components/EditDocumentDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
+import DocumentMergeDialog from '@/components/DocumentMergeDialog.vue'
 
 const props = defineProps({
   customerCode: {
@@ -29,6 +30,7 @@ const documentToDelete = ref(null)
 const showEditDialog = ref(false)
 const documentToEdit = ref(null)
 const showGenerateDialog = ref(false)
+const showMergeDialog = ref(false)
 
 // Filters
 const selectedCategoryFilter = ref(null)
@@ -100,7 +102,12 @@ const handleUpload = async (formData) => {
 const onDocumentGenerated = async () => {
   showGenerateDialog.value = false
   showSuccess('Document generated successfully')
+ 
+
+const handleMerge = async () => {
+  showMergeDialog.value = false
   await loadDocuments()
+} await loadDocuments()
 }
 
 const handleDownload = async (document) => {
@@ -265,6 +272,33 @@ onMounted(async () => {
           label="Filter by Policy"
           :items="policyFilterOptions"
           item-title="title"
+      <VCol cols="12" md="3" class="d-flex gap-2 align-center">
+        <VBtn
+          color="primary"
+          variant="tonal"
+          prepend-icon="ri-file-copy-line"
+          @click="showMergeDialog = true"
+          :disabled="documents.length < 2"
+        >
+          Merge PDFs
+        </VBtn>
+        <VBtn
+          color="primary"
+          variant="tonal"
+          prepend-icon="ri-upload-cloud-line"
+          @click="showUploadDialog = true"
+        >
+          Upload
+        </VBtn>
+        <VBtn
+          color="primary"
+          variant="tonal"
+          prepend-icon="ri-file-add-line"
+          @click="showGenerateDialog = true"
+        >
+          Generate
+        </VBtn>
+      </VCol>
           item-value="value"
           density="compact"
           @update:model-value="loadDocuments"
@@ -392,7 +426,16 @@ onMounted(async () => {
                 @click="showUploadDialog = true"
               >
                 Upload Document
-              </VBtn>
+         Merge Documents Dialog -->
+    <DocumentMergeDialog
+      v-model="showMergeDialog"
+      :documents="documents"
+      :client-customer-code="customerCode"
+      :category-id="selectedCategoryFilter"
+      @merged="handleMerge"
+    />
+
+    <!--      </VBtn>
             </div>
           </template>
         </VDataTable>
