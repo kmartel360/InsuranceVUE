@@ -46,10 +46,10 @@ const statsCards = computed(() => {
   const bothMissing = policies.value.filter(p => p.missing_line_of_business && p.missing_insurance_company).length
   
   return [
-    { title: 'Total Issues', value: total, icon: 'mdi-alert-circle', color: 'error' },
-    { title: 'Missing LOB', value: missingLob, icon: 'mdi-tag-off', color: 'warning' },
-    { title: 'Missing Carrier', value: missingIc, icon: 'mdi-domain-off', color: 'warning' },
-    { title: 'Missing Both', value: bothMissing, icon: 'mdi-alert', color: 'error' },
+    { title: 'Total Issues', value: total, icon: 'ri-error-warning-line', color: 'error' },
+    { title: 'Missing LOB', value: missingLob, icon: 'ri-price-tag-3-line', color: 'warning' },
+    { title: 'Missing Carrier', value: missingIc, icon: 'ri-building-line', color: 'warning' },
+    { title: 'Missing Both', value: bothMissing, icon: 'ri-alert-line', color: 'error' },
   ]
 })
 
@@ -167,7 +167,7 @@ onMounted(() => {
     <!-- Header -->
     <div class="mb-6">
       <h1 class="text-h4 font-weight-bold mb-2">
-        <VIcon icon="mdi-database-alert" class="me-2" />
+        <VIcon icon="ri-database-2-line" class="me-2" />
         Data Integrity - Policies
       </h1>
       <p class="text-body-1 text-medium-emphasis">
@@ -229,7 +229,7 @@ onMounted(() => {
               v-if="totalItems > 0"
               color="warning"
               variant="tonal"
-              prepend-icon="mdi-alert"
+              prepend-icon="ri-alert-line"
             >
               {{ totalItems }} {{ totalItems === 1 ? 'policy' : 'policies' }} need{{ totalItems === 1 ? 's' : '' }} attention
             </VChip>
@@ -331,7 +331,7 @@ onMounted(() => {
         <!-- No data -->
         <template #no-data>
           <div class="text-center pa-4">
-            <VIcon icon="mdi-check-circle" size="48" color="success" class="mb-2" />
+            <VIcon icon="ri-checkbox-circle-line" size="48" color="success" class="mb-2" />
             <p class="text-h6 mb-1">All Clear!</p>
             <p class="text-body-2 text-medium-emphasis">
               No policies found with missing critical data

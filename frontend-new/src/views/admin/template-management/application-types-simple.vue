@@ -34,7 +34,7 @@ onMounted(() => {
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>mdi-arrow-left</VIcon>
+          <VIcon>ri-arrow-left-line</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -48,7 +48,7 @@ onMounted(() => {
 
       <VBtn
         color="primary"
-        prepend-icon="mdi-plus"
+        prepend-icon="ri-add-line"
       >
         New Application Type
       </VBtn>
@@ -72,7 +72,7 @@ onMounted(() => {
                 variant="tonal"
               >
                 <VIcon size="24">
-                  mdi-application-outline
+                  ri-apps-line
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -95,13 +95,13 @@ onMounted(() => {
             <div class="mb-3">
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  mdi-view-sequential
+                  ri-list-ordered
                 </VIcon>
                 {{ (appType.enabled_sections || []).length }} sections
               </VChip>
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  mdi-shield-check
+                  ri-shield-check-line
                 </VIcon>
                 {{ (appType.enabled_coverages || []).length }} coverages
               </VChip>
@@ -112,7 +112,7 @@ onMounted(() => {
                 class="mb-2"
               >
                 <VIcon start size="16">
-                  mdi-file-document
+                  ri-file-text-line
                 </VIcon>
                 Template assigned
               </VChip>
@@ -126,7 +126,7 @@ onMounted(() => {
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              mdi-application-outline
+              ri-apps-line
             </VIcon>
             <h3 class="text-h6 mb-2">
               No application types found

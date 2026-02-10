@@ -8,7 +8,7 @@
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>mdi-arrow-left</VIcon>
+          <VIcon>ri-arrow-left-line</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -22,7 +22,7 @@
 
       <VBtn
         color="primary"
-        prepend-icon="mdi-plus"
+        prepend-icon="ri-add-line"
         @click="createNew"
       >
         New Application Type
@@ -48,7 +48,7 @@
                 variant="tonal"
               >
                 <VIcon size="24">
-                  mdi-application-outline
+                  ri-apps-line
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -73,13 +73,13 @@
             <div class="mb-3">
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  mdi-view-sequential
+                  ri-list-ordered
                 </VIcon>
                 {{ (appType.enabled_sections || []).length }} sections
               </VChip>
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  mdi-shield-check
+                  ri-shield-check-line
                 </VIcon>
                 {{ (appType.enabled_coverages || []).length }} coverages
               </VChip>
@@ -90,7 +90,7 @@
                 class="mb-2"
               >
                 <VIcon start size="16">
-                  mdi-file-document
+                  ri-file-text-line
                 </VIcon>
                 Template assigned
               </VChip>
@@ -101,7 +101,7 @@
               <VBtn
                 size="small"
                 variant="outlined"
-                prepend-icon="mdi-pencil"
+                prepend-icon="ri-edit-line"
                 @click="editApplicationType(appType)"
               >
                 Configure
@@ -110,7 +110,7 @@
                 size="small"
                 variant="outlined"
                 color="error"
-                icon="mdi-delete"
+                icon="ri-delete-bin-line"
                 @click="confirmDelete(appType)"
               />
             </div>
@@ -123,7 +123,7 @@
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              mdi-application-outline
+              ri-apps-line
             </VIcon>
             <h3 class="text-h6 mb-2">
               No application types found
@@ -133,7 +133,7 @@
             </p>
             <VBtn
               color="primary"
-              prepend-icon="mdi-plus"
+              prepend-icon="ri-add-line"
               @click="createNew"
             >
               New Application Type
@@ -153,7 +153,7 @@
       <VCard v-if="editData">
         <VCardTitle>
           <VIcon class="me-2">
-            {{ editData.id ? 'mdi-pencil' : 'mdi-plus' }}
+            {{ editData.id ? 'ri-edit-line' : 'ri-add-line' }}
           </VIcon>
           {{ editData.id ? 'Edit' : 'Create' }} Application Type
         </VCardTitle>
@@ -208,7 +208,7 @@
             <div class="mb-6">
               <h3 class="text-h6 mb-4">
                 <VIcon class="me-2">
-                  mdi-file-document
+                  ri-file-text-line
                 </VIcon>
                 Template Assignment
               </h3>
@@ -225,7 +225,7 @@
                 <template #item="{ props, item }">
                   <VListItem v-bind="props">
                     <template #prepend>
-                      <VIcon>mdi-file-document</VIcon>
+                      <VIcon>ri-file-text-line</VIcon>
                     </template>
                     <VListItemTitle>{{ item.raw.name }}</VListItemTitle>
                     <VListItemSubtitle>
@@ -243,7 +243,7 @@
               <div class="d-flex align-center justify-space-between mb-4">
                 <h3 class="text-h6">
                   <VIcon class="me-2">
-                    mdi-view-sequential
+                    ri-list-ordered
                   </VIcon>
                   Enabled Sections
                 </h3>
@@ -305,7 +305,7 @@
               <div class="d-flex align-center justify-space-between mb-4">
                 <h3 class="text-h6">
                   <VIcon class="me-2">
-                    mdi-shield-check
+                    ri-shield-check-line
                   </VIcon>
                   Enabled Coverages
                 </h3>
@@ -358,7 +358,7 @@
             v-if="editData.id"
             variant="outlined"
             color="info"
-            prepend-icon="mdi-file-document-outline"
+            prepend-icon="ri-file-text-line"
             :loading="generatingReference"
             @click="generatePlaceholderReference"
           >

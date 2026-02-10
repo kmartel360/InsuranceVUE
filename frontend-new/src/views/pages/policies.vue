@@ -89,7 +89,7 @@ onMounted(() => {
   <div>
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="mdi-file-document" class="me-2" />
+        <VIcon icon="ri-file-text-line" class="me-2" />
         Policies
       </VCardTitle>
 
@@ -161,7 +161,7 @@ onMounted(() => {
             variant="text"
             @click="viewPolicy(item.id)"
           >
-            <VIcon icon="mdi-eye" />
+            <VIcon icon="ri-eye-line" />
           </VBtn>
           <VBtn
             icon
@@ -169,7 +169,7 @@ onMounted(() => {
             variant="text"
             @click="viewClient(item.customer_code)"
           >
-            <VIcon icon="mdi-account" />
+            <VIcon icon="ri-user-line" />
           </VBtn>
         </template>
       </VDataTableServer>

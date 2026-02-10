@@ -8,7 +8,7 @@
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>mdi-arrow-left</VIcon>
+          <VIcon>ri-arrow-left-line</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -22,7 +22,7 @@
 
       <VBtn
         color="primary"
-        prepend-icon="mdi-plus"
+        prepend-icon="ri-add-line"
         @click="uploadDialog = true"
       >
         Upload Template
@@ -37,7 +37,7 @@
             <VTextField
               v-model="filters.search"
               label="Search templates"
-              prepend-inner-icon="mdi-magnify"
+              prepend-inner-icon="ri-search-line"
               clearable
               density="compact"
               @input="debouncedSearch"
@@ -95,7 +95,7 @@
                 variant="tonal"
               >
                 <VIcon size="24">
-                  mdi-file-document-outline
+                  ri-file-text-line
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -120,13 +120,13 @@
             <div class="mb-3">
               <VChip size="small" class="me-2">
                 <VIcon start size="16">
-                  mdi-tag-outline
+                  ri-price-tag-3-line
                 </VIcon>
                 {{ getCategoryLabel(template.category) }}
               </VChip>
               <VChip size="small">
                 <VIcon start size="16">
-                  mdi-code-braces
+                  ri-code-s-slash-line
                 </VIcon>
                 {{ template.placeholder_count || 0 }} placeholders
               </VChip>
@@ -137,7 +137,7 @@
               <VBtn
                 size="small"
                 variant="outlined"
-                prepend-icon="mdi-eye"
+                prepend-icon="ri-eye-line"
                 @click="viewTemplate(template)"
               >
                 View
@@ -145,7 +145,7 @@
               <VBtn
                 size="small"
                 variant="outlined"
-                prepend-icon="mdi-pencil"
+                prepend-icon="ri-edit-line"
                 @click="editTemplate(template)"
               >
                 Edit
@@ -154,7 +154,7 @@
                 size="small"
                 variant="outlined"
                 color="error"
-                icon="mdi-delete"
+                icon="ri-delete-bin-line"
                 @click="confirmDelete(template)"
               />
             </div>
@@ -167,7 +167,7 @@
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              mdi-file-document-multiple-outline
+              ri-file-list-line
             </VIcon>
             <h3 class="text-h6 mb-2">
               No templates found
@@ -177,7 +177,7 @@
             </p>
             <VBtn
               color="primary"
-              prepend-icon="mdi-plus"
+              prepend-icon="ri-add-line"
               @click="uploadDialog = true"
             >
               Upload Template
@@ -213,7 +213,7 @@
               v-model="uploadData.file"
               label="Select Word Template"
               accept=".docx"
-              prepend-icon="mdi-file-document"
+              prepend-icon="ri-file-text-line"
               :rules="[v => !!v || 'Template file is required']"
               show-size
             />
@@ -283,7 +283,7 @@
         <VCardTitle>
           <div class="d-flex align-center">
             <VIcon class="me-2">
-              mdi-file-document
+              ri-file-text-line
             </VIcon>
             {{ selectedTemplate.name }}
           </div>
@@ -352,7 +352,7 @@
 
           <VBtn
             variant="outlined"
-            prepend-icon="mdi-refresh"
+            prepend-icon="ri-refresh-line"
             :loading="extracting"
             @click="extractPlaceholders(selectedTemplate)"
           >

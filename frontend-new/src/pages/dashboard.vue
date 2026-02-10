@@ -120,7 +120,7 @@ const priorityColor = priority => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="mdi-account-group"
+                icon="ri-group-line"
                 size="40"
                 color="primary"
               />
@@ -147,7 +147,7 @@ const priorityColor = priority => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="mdi-file-document"
+                icon="ri-file-text-line"
                 size="40"
                 color="success"
               />
@@ -174,7 +174,7 @@ const priorityColor = priority => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="mdi-checkbox-marked-circle"
+                icon="ri-checkbox-circle-line"
                 size="40"
                 color="warning"
               />
@@ -201,7 +201,7 @@ const priorityColor = priority => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="mdi-chart-line"
+                icon="ri-line-chart-line"
                 size="40"
                 color="info"
               />
@@ -352,7 +352,7 @@ const priorityColor = priority => {
                 >
                   <VIcon
                     start
-                    icon="mdi-account-plus"
+                    icon="ri-user-add-line"
                   />
                   Add Client
                 </VBtn>
@@ -369,7 +369,7 @@ const priorityColor = priority => {
                 >
                   <VIcon
                     start
-                    icon="mdi-file-document-plus"
+                    icon="ri-file-add-line"
                   />
                   Add Policy
                 </VBtn>
@@ -386,7 +386,7 @@ const priorityColor = priority => {
                 >
                   <VIcon
                     start
-                    icon="mdi-plus-circle"
+                    icon="ri-add-circle-line"
                   />
                   Add Todo
                 </VBtn>
@@ -403,7 +403,7 @@ const priorityColor = priority => {
                 >
                   <VIcon
                     start
-                    icon="mdi-magnify"
+                    icon="ri-search-line"
                   />
                   Search Clients
                 </VBtn>

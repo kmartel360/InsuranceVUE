@@ -210,7 +210,7 @@ const formatFileSize = bytes => {
           variant="text"
           @click="closeDialog"
         >
-          <VIcon>mdi-close</VIcon>
+          <VIcon>ri-close-line</VIcon>
         </VBtn>
       </VCardTitle>
 
@@ -225,7 +225,7 @@ const formatFileSize = bytes => {
           <div class="d-flex align-center">
             <VIcon
               class="me-2"
-              icon="mdi-check-circle"
+              icon="ri-checkbox-circle-line"
             />
             <div>
               <div class="font-weight-medium">
@@ -264,7 +264,7 @@ const formatFileSize = bytes => {
             color="primary"
             class="mb-2"
           >
-            mdi-cloud-upload
+            ri-cloud-line
           </VIcon>
           <div class="text-h6 mb-2">
             Drop .docx file here or click to browse
@@ -299,7 +299,7 @@ const formatFileSize = bytes => {
               color="primary"
               class="me-3"
             >
-              mdi-file-word
+              ri-file-word-line
             </VIcon>
             <div class="flex-grow-1">
               <div class="font-weight-medium">
@@ -315,7 +315,7 @@ const formatFileSize = bytes => {
               size="small"
               @click="removeFile"
             >
-              <VIcon>mdi-close</VIcon>
+              <VIcon>ri-close-line</VIcon>
             </VBtn>
           </VCardText>
         </VCard>

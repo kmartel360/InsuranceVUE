@@ -702,9 +702,12 @@ def change_customer_code(old_customer_code):
     
     This is a special operation that:
     1. Validates the new customer code doesn't already exist
-    2. Updates all foreign key references in related tables (Policy, Document, Todo, ClientDocument)
+    2. Updates all foreign key references in related tables (Policy, Document, Todo, ClientDocument, PolicyEvent, Activity, CommercialApplication, GeneratedDocument)
     3. Updates the client's primary key
     4. Creates an audit log entry
+    
+    Note: AutoCoverage records are not directly updated as they link to Policy via policy_id,
+    not via client_customer_code. The relationship is maintained through the Policy updates.
     
     POST to /clients/<old_code>/change-code
     
@@ -722,7 +725,11 @@ def change_customer_code(old_customer_code):
             "policies": 5,
             "documents": 10,
             "todos": 3,
-            "client_documents": 8
+            "client_documents": 8,
+            "policy_events": 2,
+            "activities": 15,
+            "commercial_applications": 1,
+            "generated_documents": 5
         }
     }
     """
@@ -754,7 +761,10 @@ def change_customer_code(old_customer_code):
             'documents': 0,
             'todos': 0,
             'client_documents': 0,
-            'policy_events': 0
+            'policy_events': 0,
+            'activities': 0,
+            'commercial_applications': 0,
+            'generated_documents': 0
         }
         
         # Step 1: Create a new client with the new customer code FIRST
@@ -820,6 +830,24 @@ def change_customer_code(old_customer_code):
         for policy_event in policy_events:
             policy_event.client_customer_code = new_customer_code
             affected_records['policy_events'] += 1
+        
+        # Update Activity foreign keys
+        activities = models.Activity.query.filter_by(client_customer_code=old_customer_code).all()
+        for activity in activities:
+            activity.client_customer_code = new_customer_code
+            affected_records['activities'] += 1
+        
+        # Update CommercialApplication foreign keys
+        commercial_apps = models.CommercialApplication.query.filter_by(client_customer_code=old_customer_code).all()
+        for commercial_app in commercial_apps:
+            commercial_app.client_customer_code = new_customer_code
+            affected_records['commercial_applications'] += 1
+        
+        # Update GeneratedDocument client codes (not a foreign key, but should be updated for consistency)
+        generated_docs = models.GeneratedDocument.query.filter_by(client_customer_code=old_customer_code).all()
+        for generated_doc in generated_docs:
+            generated_doc.client_customer_code = new_customer_code
+            affected_records['generated_documents'] += 1
         
         # Step 3: Delete the old client record (all FKs already point to new client)
         db.session.delete(client)

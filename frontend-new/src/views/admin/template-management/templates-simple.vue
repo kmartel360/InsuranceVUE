@@ -46,7 +46,7 @@ onMounted(() => {
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>mdi-arrow-left</VIcon>
+          <VIcon>ri-arrow-left-line</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -60,7 +60,7 @@ onMounted(() => {
 
       <VBtn
         color="primary"
-        prepend-icon="mdi-plus"
+        prepend-icon="ri-add-line"
       >
         Upload Template
       </VBtn>
@@ -84,7 +84,7 @@ onMounted(() => {
                 variant="tonal"
               >
                 <VIcon size="24">
-                  mdi-file-document-outline
+                  ri-file-text-line
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -107,13 +107,13 @@ onMounted(() => {
             <div class="mb-3">
               <VChip size="small" class="me-2">
                 <VIcon start size="16">
-                  mdi-tag-outline
+                  ri-price-tag-3-line
                 </VIcon>
                 {{ getCategoryLabel(template.category) }}
               </VChip>
               <VChip size="small">
                 <VIcon start size="16">
-                  mdi-code-braces
+                  ri-code-s-slash-line
                 </VIcon>
                 {{ template.placeholder_count || 0 }} placeholders
               </VChip>
@@ -127,7 +127,7 @@ onMounted(() => {
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              mdi-file-document-multiple-outline
+              ri-file-list-line
             </VIcon>
             <h3 class="text-h6 mb-2">
               No templates found

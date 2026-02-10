@@ -30,40 +30,40 @@ const dataIssues = ref([])
 // Available card types
 const availableCards = [
   // Stats Cards (3 cols each on desktop)
-  { id: 'stats-clients', title: 'Client Stats', icon: 'mdi-account-group', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-policies', title: 'Policy Stats', icon: 'mdi-file-document', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-todos', title: 'Todo Stats', icon: 'mdi-checkbox-marked-circle', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-activity', title: 'Activity Rate', icon: 'mdi-chart-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-clients', title: 'Client Stats', icon: 'ri-group-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-policies', title: 'Policy Stats', icon: 'ri-file-text-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-todos', title: 'Todo Stats', icon: 'ri-checkbox-circle-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-activity', title: 'Activity Rate', icon: 'ri-line-chart-line', cols: 12, sm: 6, md: 3 },
   
   // Monthly Earnings (6 cols)
-  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'mdi-currency-usd', cols: 12, md: 6 },
+  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'ri-money-dollar-circle-line', cols: 12, md: 6 },
   
   // Upcoming Renewals (6 cols)
-  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'mdi-calendar-refresh', cols: 12, md: 6 },
+  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'ri-calendar-event-line', cols: 12, md: 6 },
   
   // Line of Business Breakdown (6 cols)
-  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'mdi-chart-pie', cols: 12, md: 6 },
+  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'ri-pie-chart-line', cols: 12, md: 6 },
   
   // Top Insurance Companies (6 cols)
-  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'mdi-domain', cols: 12, md: 6 },
+  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'ri-building-line', cols: 12, md: 6 },
   
   // Recent Clients (6 cols)
-  { id: 'recent-clients', title: 'Recent Clients', icon: 'mdi-account', cols: 12, md: 6 },
+  { id: 'recent-clients', title: 'Recent Clients', icon: 'ri-user-line', cols: 12, md: 6 },
   
   // Pending Todos (6 cols)
-  { id: 'pending-todos', title: 'Pending Todos', icon: 'mdi-format-list-checks', cols: 12, md: 6 },
+  { id: 'pending-todos', title: 'Pending Todos', icon: 'ri-list-check', cols: 12, md: 6 },
   
   // Urgent Todos Only (4 cols)
-  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'mdi-alert-circle', cols: 12, sm: 6, md: 4 },
+  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'ri-error-warning-line', cols: 12, sm: 6, md: 4 },
   
   // Commercial Applications (4 cols)
-  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'mdi-briefcase', cols: 12, sm: 6, md: 4 },
+  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'ri-briefcase-line', cols: 12, sm: 6, md: 4 },
   
   // Data Integrity Issues (4 cols)
-  { id: 'data-integrity', title: 'Data Quality', icon: 'mdi-database-alert', cols: 12, sm: 6, md: 4 },
+  { id: 'data-integrity', title: 'Data Quality', icon: 'ri-database-2-line', cols: 12, sm: 6, md: 4 },
   
   // Quick Actions (full width)
-  { id: 'quick-actions', title: 'Quick Actions', icon: 'mdi-lightning-bolt', cols: 12 },
+  { id: 'quick-actions', title: 'Quick Actions', icon: 'ri-flashlight-line', cols: 12 },
 ]
 
 // Active cards configuration
@@ -307,7 +307,7 @@ const formatCurrency = (value) => {
             >
               <VIcon
                 start
-                :icon="editMode ? 'mdi-check' : 'mdi-cog'"
+                :icon="editMode ? 'ri-check-line' : 'ri-settings-line'"
               />
               {{ editMode ? 'Done' : 'Customize' }}
             </VBtn>
@@ -319,7 +319,7 @@ const formatCurrency = (value) => {
             >
               <VIcon
                 start
-                icon="mdi-plus"
+                icon="ri-add-line"
               />
               Add Card
             </VBtn>
@@ -346,7 +346,7 @@ const formatCurrency = (value) => {
         <VCard :class="{ 'dashboard-card-edit': editMode }">
           <!-- Edit Mode Header -->
           <div v-if="editMode" class="edit-mode-controls">
-            <VIcon class="drag-handle" icon="mdi-drag" size="20" />
+            <VIcon class="drag-handle" icon="ri-draggable" size="20" />
             <VSpacer />
             <VBtn
               icon
@@ -355,7 +355,7 @@ const formatCurrency = (value) => {
               color="error"
               @click="toggleCard(cardId)"
             >
-              <VIcon icon="mdi-close" size="20" />
+              <VIcon icon="ri-close-line" size="20" />
             </VBtn>
           </div>
 
@@ -364,7 +364,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="mdi-account-group"
+                  icon="ri-group-line"
                   size="40"
                   color="primary"
                 />
@@ -385,7 +385,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="mdi-file-document"
+                  icon="ri-file-text-line"
                   size="40"
                   color="success"
                 />
@@ -406,7 +406,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="mdi-checkbox-marked-circle"
+                  icon="ri-checkbox-circle-line"
                   size="40"
                   color="warning"
                 />
@@ -427,7 +427,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="mdi-chart-line"
+                  icon="ri-line-chart-line"
                   size="40"
                   color="info"
                 />
@@ -648,7 +648,7 @@ const formatCurrency = (value) => {
           <!-- Urgent Todos Only -->
           <template v-else-if="cardId === 'urgent-todos'">
             <VCardTitle class="d-flex align-center">
-              <VIcon icon="mdi-alert-circle" color="error" class="me-2" />
+              <VIcon icon="ri-error-warning-line" color="error" class="me-2" />
               Urgent Tasks
             </VCardTitle>
             <VDivider />
@@ -665,7 +665,7 @@ const formatCurrency = (value) => {
                 </VListItem>
               </VList>
               <div v-else class="text-center py-4">
-                <VIcon icon="mdi-check-circle" size="32" color="success" />
+                <VIcon icon="ri-checkbox-circle-line" size="32" color="success" />
                 <div class="text-caption mt-2">No urgent tasks</div>
               </div>
             </VCardText>
@@ -715,7 +715,7 @@ const formatCurrency = (value) => {
                 </VAlert>
               </div>
               <div v-else class="text-center py-4">
-                <VIcon icon="mdi-check-decagram" size="32" color="success" />
+                <VIcon icon="ri-verified-badge-line" size="32" color="success" />
                 <div class="text-caption mt-2">All good!</div>
               </div>
             </VCardText>
@@ -738,7 +738,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="mdi-account-plus"
+                      icon="ri-user-add-line"
                     />
                     Add Client
                   </VBtn>
@@ -755,7 +755,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="mdi-file-document-plus"
+                      icon="ri-file-add-line"
                     />
                     Add Policy
                   </VBtn>
@@ -772,7 +772,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="mdi-plus-circle"
+                      icon="ri-add-circle-line"
                     />
                     Add Todo
                   </VBtn>
@@ -789,7 +789,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="mdi-magnify"
+                      icon="ri-search-line"
                     />
                     Search Clients
                   </VBtn>

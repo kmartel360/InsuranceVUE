@@ -3,7 +3,7 @@
     <!-- Page Header -->
     <div class="d-flex align-center mb-6">
       <VIcon size="32" color="primary" class="me-3">
-        mdi-cog-outline
+        ri-settings-line
       </VIcon>
       <div>
         <h2 class="text-h4 mb-1">
@@ -22,7 +22,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="primary" variant="tonal" class="me-3">
-                <VIcon>mdi-file-document-outline</VIcon>
+                <VIcon>ri-file-text-line</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -42,7 +42,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="success" variant="tonal" class="me-3">
-                <VIcon>mdi-view-module-outline</VIcon>
+                <VIcon>ri-layout-grid-line</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -62,7 +62,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="warning" variant="tonal" class="me-3">
-                <VIcon>mdi-view-sequential-outline</VIcon>
+                <VIcon>ri-list-ordered</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -82,7 +82,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="info" variant="tonal" class="me-3">
-                <VIcon>mdi-application-outline</VIcon>
+                <VIcon>ri-apps-line</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -155,7 +155,7 @@
     <VCard class="mt-6">
       <VCardTitle>
         <VIcon class="me-2">
-          mdi-history
+          ri-history-line
         </VIcon>
         Recent Activity
       </VCardTitle>
@@ -201,21 +201,21 @@ const stats = ref({
 
 const recentActivity = ref([
   {
-    icon: 'mdi-file-document-plus',
+    icon: 'ri-file-add-line',
     title: 'Template uploaded',
     subtitle: 'Commercial Application Template',
     time: '2 hours ago',
     color: 'primary',
   },
   {
-    icon: 'mdi-puzzle',
+    icon: 'ri-puzzle-line',
     title: 'Component created',
     subtitle: 'Broker Information Form',
     time: '5 hours ago',
     color: 'success',
   },
   {
-    icon: 'mdi-link',
+    icon: 'ri-links-line',
     title: 'Section updated',
     subtitle: 'Linked 3 components to Business Info section',
     time: '1 day ago',

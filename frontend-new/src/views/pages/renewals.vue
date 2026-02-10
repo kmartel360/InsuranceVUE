@@ -36,7 +36,7 @@
 
         <!-- No results -->
         <div v-else-if="!loading && terms.length === 0" class="text-center py-4">
-          <VIcon size="64" color="grey-lighten-1">mdi-calendar-check</VIcon>
+          <VIcon size="64" color="grey-lighten-1">ri-calendar-check-line</VIcon>
           <div class="text-h6 mt-2">No policies expiring in {{ selectedMonth }}</div>
         </div>
 

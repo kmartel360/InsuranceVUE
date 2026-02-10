@@ -2,7 +2,7 @@
   <v-dialog v-model="dialog" max-width="800" persistent>
     <v-card>
       <v-card-title class="d-flex align-center">
-        <v-icon icon="mdi-file-document-multiple" class="mr-2"></v-icon>
+        <v-icon icon="ri-file-text-line" class="mr-2"></v-icon>
         Merge Documents
       </v-card-title>
 
@@ -53,7 +53,7 @@
                   </template>
 
                   <v-list-item-title>
-                    <v-icon icon="mdi-file-pdf-box" size="small" class="mr-2" color="red"></v-icon>
+                    <v-icon icon="ri-file-pdf-line" size="small" class="mr-2" color="red"></v-icon>
                     {{ doc.filename }}
                   </v-list-item-title>
 
@@ -108,7 +108,7 @@
                     <v-list-item>
                       <template #prepend>
                         <v-icon 
-                          icon="mdi-drag" 
+                          icon="ri-draggable" 
                           class="drag-handle" 
                           style="cursor: grab;"
                         ></v-icon>
@@ -116,7 +116,7 @@
                       </template>
 
                       <v-list-item-title>
-                        <v-icon icon="mdi-file-pdf-box" size="small" class="mr-2" color="red"></v-icon>
+                        <v-icon icon="ri-file-pdf-line" size="small" class="mr-2" color="red"></v-icon>
                         {{ element.filename }}
                       </v-list-item-title>
 
@@ -126,7 +126,7 @@
 
                       <template #append>
                         <v-btn
-                          icon="mdi-close"
+                          icon="ri-close-line"
                           size="small"
                           variant="text"
                           @click="removeDocument(element.id)"
