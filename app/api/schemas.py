@@ -689,44 +689,6 @@ class VehicleCoverageSchema(Schema):
     options = fields.Dict()
 
 
-class VehicleSchema(Schema):
-    """Schema for vehicle information with all coverages and endorsements"""
-    id = fields.Str()  # Client-side generated ID
-    vin = fields.Str(validate=validate.Length(equal=17))
-    year = fields.Int(validate=validate.Range(min=1900, max=2030))
-    make = fields.Str(validate=validate.Length(min=1, max=100))
-    model = fields.Str(validate=validate.Length(min=1, max=100))
-    trim = fields.Str(validate=validate.Length(max=100))
-    vehicle_type = fields.Str(validate=validate.OneOf([
-        'private_passenger', 'commercial', 'motorcycle', 'trailer', 'other'
-    ]))
-    usage = fields.Str(validate=validate.OneOf(['pleasure', 'commute', 'business']))
-    annual_kilometers = fields.Int(validate=validate.Range(min=0, max=200000))
-    commute_distance = fields.Int(validate=validate.Range(min=0, max=1000))
-    purchase_date = fields.Date()
-    purchase_price = fields.Float()
-    current_value = fields.Float()
-    ownership = fields.Str(validate=validate.OneOf(['owned', 'leased', 'financed']))
-    lienholder_name = fields.Str(validate=validate.Length(max=200))
-    primary_driver_id = fields.Str()
-    occasional_driver_ids = fields.List(fields.Str())
-    
-    # Physical damage coverages (collision, comprehensive, etc.)
-    physical_damage_coverages = fields.List(fields.Nested(VehicleCoverageSchema))
-    
-    # Statutory coverages for this vehicle
-    liability = fields.Nested(LiabilityCoverageSchema)
-    accident_benefits = fields.Nested(AccidentBenefitsCoverageSchema)
-    dcpd = fields.Nested(DCPDCoverageSchema)
-    uninsured_auto = fields.Nested(UninsuredAutoCoverageSchema)
-    family_protection = fields.Nested(FamilyProtectionCoverageSchema)
-    
-    # Endorsements specific to this vehicle
-    endorsements = fields.List(fields.Nested('EndorsementSchema'))
-    
-    notes = fields.Str()
-
-
 class LiabilityCoverageSchema(Schema):
     """Schema for liability coverage"""
     limit = fields.Int(validate=validate.OneOf([
@@ -764,6 +726,44 @@ class FamilyProtectionCoverageSchema(Schema):
     included = fields.Bool()
     limit = fields.Float()
     premium = fields.Float()
+
+
+class VehicleSchema(Schema):
+    """Schema for vehicle information with all coverages and endorsements"""
+    id = fields.Str()  # Client-side generated ID
+    vin = fields.Str(validate=validate.Length(equal=17))
+    year = fields.Int(validate=validate.Range(min=1900, max=2030))
+    make = fields.Str(validate=validate.Length(min=1, max=100))
+    model = fields.Str(validate=validate.Length(min=1, max=100))
+    trim = fields.Str(validate=validate.Length(max=100))
+    vehicle_type = fields.Str(validate=validate.OneOf([
+        'private_passenger', 'commercial', 'motorcycle', 'trailer', 'other'
+    ]))
+    usage = fields.Str(validate=validate.OneOf(['pleasure', 'commute', 'business']))
+    annual_kilometers = fields.Int(validate=validate.Range(min=0, max=200000))
+    commute_distance = fields.Int(validate=validate.Range(min=0, max=1000))
+    purchase_date = fields.Date()
+    purchase_price = fields.Float()
+    current_value = fields.Float()
+    ownership = fields.Str(validate=validate.OneOf(['owned', 'leased', 'financed']))
+    lienholder_name = fields.Str(validate=validate.Length(max=200))
+    primary_driver_id = fields.Str()
+    occasional_driver_ids = fields.List(fields.Str())
+    
+    # Physical damage coverages (collision, comprehensive, etc.)
+    physical_damage_coverages = fields.List(fields.Nested(VehicleCoverageSchema))
+    
+    # Statutory coverages for this vehicle
+    liability = fields.Nested(LiabilityCoverageSchema)
+    accident_benefits = fields.Nested(AccidentBenefitsCoverageSchema)
+    dcpd = fields.Nested(DCPDCoverageSchema)
+    uninsured_auto = fields.Nested(UninsuredAutoCoverageSchema)
+    family_protection = fields.Nested(FamilyProtectionCoverageSchema)
+    
+    # Endorsements specific to this vehicle
+    endorsements = fields.List(fields.Nested('EndorsementSchema'))
+    
+    notes = fields.Str()
 
 
 class AdditionalCoverageSchema(Schema):
