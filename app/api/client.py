@@ -831,8 +831,8 @@ def change_customer_code(old_customer_code):
             policy_event.client_customer_code = new_customer_code
             affected_records['policy_events'] += 1
         
-        # Update Activity foreign keys
-        activities = models.Activity.query.filter_by(client_customer_code=old_customer_code).all()
+        # Update ClientActivity foreign keys
+        activities = models.ClientActivity.query.filter_by(client_customer_code=old_customer_code).all()
         for activity in activities:
             activity.client_customer_code = new_customer_code
             affected_records['activities'] += 1
