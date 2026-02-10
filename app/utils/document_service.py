@@ -125,14 +125,22 @@ class DocumentService:
             # Limit length and ensure it doesn't end with a space or period
             client_name_part = client_name_part[:50].rstrip('._')
         
-        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_id or 'general'}/
+        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_number or 'general'}/
         if client_name_part:
             dir_name = f"{client_customer_code}_{client_name_part}"
         else:
             dir_name = client_customer_code
         
         if policy_id:
-            file_dir = cls.BASE_UPLOAD_DIR / dir_name / str(policy_id)
+            # Get policy number for directory
+            from models import Policy
+            policy = Policy.query.get(policy_id)
+            if policy:
+                policy_dir = policy.policy_number
+            else:
+                # Fallback to policy_id if policy not found
+                policy_dir = str(policy_id)
+            file_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_dir
         else:
             file_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
         
@@ -168,6 +176,11 @@ class DocumentService:
         )
         
         db.session.add(document)
+        db.session.flush()  # Flush to get document ID
+        
+        # Auto-generate PDF version for non-PDF files
+        cls._generate_pdf_version(document, full_path)
+        
         db.session.commit()
         
         return document
@@ -318,9 +331,17 @@ class DocumentService:
             else:
                 dir_name = document.client_customer_code
             
-            # New path with proper directory structure
+            # New path with proper directory structure using policy_number
             if policy_id:
-                new_dir = cls.BASE_UPLOAD_DIR / dir_name / str(policy_id)
+                # Get policy number for directory
+                from models import Policy
+                policy = Policy.query.get(policy_id)
+                if policy:
+                    policy_dir = policy.policy_number
+                else:
+                    # Fallback to policy_id if policy not found
+                    policy_dir = str(policy_id)
+                new_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_dir
             else:
                 new_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
             
@@ -464,3 +485,185 @@ class DocumentService:
         db.session.commit()
         
         return document
+    
+    @classmethod
+    def _generate_pdf_version(cls, document: Document, original_file_path: Path) -> bool:
+        """
+        Generate PDF version of uploaded document if not already PDF.
+        
+        Args:
+            document: Document record
+            original_file_path: Path to the original uploaded file
+            
+        Returns:
+            bool: True if PDF generated successfully, False otherwise
+        """
+        from datetime import datetime
+        
+        # Skip if already a PDF
+        mime_type = (document.mime_type or '').lower()
+        filename = document.filename.lower()
+        
+        if 'pdf' in mime_type or filename.endswith('.pdf'):
+            return False  # Already PDF, no conversion needed
+        
+        try:
+            # Determine file type and conversion method
+            is_image = any([
+                'image' in mime_type,
+                filename.endswith(('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'))
+            ])
+            
+            is_word = any([
+                'wordprocessingml' in mime_type,
+                'msword' in mime_type,
+                filename.endswith(('.docx', '.doc'))
+            ])
+            
+            if not (is_image or is_word):
+                # Unsupported type for PDF conversion
+                return False
+            
+            # Generate PDF filename and path
+            name_without_ext = document.stored_filename.rsplit('.', 1)[0]
+            pdf_filename = f"{name_without_ext}.pdf"
+            pdf_path = original_file_path.parent / pdf_filename
+            pdf_relative_path = pdf_path.relative_to(cls.PROJECT_ROOT)
+            
+            # Perform conversion
+            success = False
+            
+            if is_image:
+                # Convert image to PDF
+                success = cls._convert_image_to_pdf(original_file_path, pdf_path)
+            elif is_word:
+                # Convert DOCX to PDF
+                success = cls._convert_docx_to_pdf(original_file_path, pdf_path)
+            
+            if success and pdf_path.exists():
+                # Update document record with PDF version info
+                document.pdf_version_path = str(pdf_relative_path)
+                document.pdf_version_filename = pdf_filename
+                document.pdf_generated_at = datetime.utcnow()
+                # Note: commit happens in calling function
+                return True
+            
+            return False
+            
+        except Exception as e:
+            print(f"Failed to generate PDF version for {document.filename}: {e}")
+            return False
+    
+    @staticmethod
+    def _convert_image_to_pdf(image_path: Path, pdf_path: Path) -> bool:
+        """
+        Convert image to PDF.
+        
+        Args:
+            image_path: Path to source image
+            pdf_path: Path to output PDF
+            
+        Returns:
+            bool: True if successful
+        """
+        try:
+            import img2pdf
+            from PIL import Image
+            
+            # Open image to check format
+            img = Image.open(image_path)
+            
+            # Convert RGBA to RGB if necessary
+            if img.mode in ('RGBA', 'LA', 'P'):
+                rgb_img = Image.new('RGB', img.size, (255, 255, 255))
+                rgb_img.paste(img, mask=img.split()[-1] if img.mode in ('RGBA', 'LA') else None)
+                temp_path = str(image_path) + '_temp.jpg'
+                rgb_img.save(temp_path, 'JPEG', quality=95)
+                img.close()
+                source_path = temp_path
+            else:
+                img.close()
+                source_path = str(image_path)
+            
+            # Convert to PDF
+            with open(pdf_path, 'wb') as f:
+                f.write(img2pdf.convert(source_path))
+            
+            # Clean up temp file if created
+            if '_temp.jpg' in source_path:
+                os.remove(source_path)
+            
+            return True
+            
+        except Exception as e:
+            print(f"Image to PDF conversion failed: {e}")
+            return False
+    
+    @staticmethod
+    def _convert_docx_to_pdf(docx_path: Path, pdf_path: Path) -> bool:
+        """
+        Convert DOCX to PDF using platform-appropriate method.
+        
+        Args:
+            docx_path: Path to source DOCX
+            pdf_path: Path to output PDF
+            
+        Returns:
+            bool: True if successful
+        """
+        try:
+            import platform
+            import subprocess
+            
+            is_windows = platform.system() == 'Windows'
+            
+            if is_windows:
+                # Windows: Use docx2pdf (requires Microsoft Word)
+                try:
+                    from docx2pdf import convert
+                    convert(str(docx_path), str(pdf_path))
+                    return True
+                except Exception as e:
+                    print(f"docx2pdf conversion failed: {e}")
+                    return False
+            else:
+                # Linux/Docker: Use LibreOffice
+                try:
+                    output_dir = pdf_path.parent
+                    result = subprocess.run(
+                        [
+                            'soffice',
+                            '--headless',
+                            '--convert-to', 'pdf',
+                            '--outdir', str(output_dir),
+                            str(docx_path)
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=60
+                    )
+                    
+                    if result.returncode == 0:
+                        # LibreOffice outputs with same basename
+                        base_name = docx_path.stem + '.pdf'
+                        temp_pdf = output_dir / base_name
+                        if temp_pdf.exists() and temp_pdf != pdf_path:
+                            temp_pdf.rename(pdf_path)
+                        return pdf_path.exists()
+                    else:
+                        print(f"LibreOffice conversion failed: {result.stderr}")
+                        return False
+                        
+                except FileNotFoundError:
+                    print("LibreOffice not found")
+                    return False
+                except subprocess.TimeoutExpired:
+                    print("PDF conversion timed out")
+                    return False
+                except Exception as e:
+                    print(f"LibreOffice conversion error: {e}")
+                    return False
+                    
+        except Exception as e:
+            print(f"DOCX to PDF conversion error: {e}")
+            return False

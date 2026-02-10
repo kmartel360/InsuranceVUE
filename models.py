@@ -1526,6 +1526,11 @@ class Document(db.Model):
     notes = db.Column(db.Text)
     metadata_json = db.Column(db.Text)  # JSON string for certificate holder, etc.
     
+    # PDF version (auto-generated for non-PDF files)
+    pdf_version_path = db.Column(db.Text, nullable=True)  # Path to generated PDF
+    pdf_version_filename = db.Column(db.String(255), nullable=True)  # PDF filename
+    pdf_generated_at = db.Column(db.DateTime, nullable=True)  # When PDF was created
+    
     # Relationships
     category = db.relationship('DocumentCategory', back_populates='documents')
     client = db.relationship('Client', foreign_keys=[client_customer_code])
@@ -1588,6 +1593,12 @@ class Document(db.Model):
                 result['metadata'] = json.loads(self.metadata_json)
             except (json.JSONDecodeError, TypeError):
                 result['metadata'] = None
+        
+        # Add PDF version info
+        result['has_pdf_version'] = bool(self.pdf_version_path)
+        if self.pdf_version_path:
+            result['pdf_version_path'] = self.pdf_version_path
+            result['pdf_version_filename'] = self.pdf_version_filename
         
         return result
     

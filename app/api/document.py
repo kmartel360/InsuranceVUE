@@ -548,6 +548,19 @@ def view_document(document_id):
         # Resolve file path relative to project root
         from pathlib import Path
         project_root = Path(__file__).parent.parent.parent
+        
+        # Check if we have a pre-generated PDF version
+        if document.pdf_version_path:
+            pdf_path = project_root / document.pdf_version_path
+            if pdf_path.exists():
+                return send_file(
+                    str(pdf_path),
+                    as_attachment=False,
+                    download_name=document.pdf_version_filename,
+                    mimetype='application/pdf'
+                )
+        
+        # Use original file
         file_path = project_root / document.file_path
         
         if not file_path.exists():
