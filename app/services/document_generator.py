@@ -438,17 +438,42 @@ class CommercialApplicationGenerator:
         # Replace all placeholders in the document
         self._replace_placeholders_in_document(doc, replacements)
         
-        # Generate output filename
+        # Generate output filename with client name
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         client_code = application.client_customer_code
+        
+        # Get client name for filename
+        from models import Client
+        client_name = None
+        client = Client.query.filter_by(customer_code=client_code).first()
+        if client:
+            if client.company_name:
+                client_name = client.company_name.replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+            else:
+                client_name = f"{client.first_name}_{client.last_name}".replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+        
+        # Build filename parts
+        filename_parts = ['CommercialApp']
+        if client_name:
+            filename_parts.append(client_name)
+        filename_parts.append(client_code)
+        filename_parts.append(timestamp)
+        
         # Add short UUID suffix to prevent collisions
         unique_suffix = str(uuid.uuid4())[:8]
-        output_filename = f"CommercialApp_{client_code}_{timestamp}_{unique_suffix}.docx"
+        filename_parts.append(unique_suffix)
+        
+        output_filename = '_'.join(filename_parts) + '.docx'
         # Use same filename for both - makes file recognizable in filesystem
         stored_filename = output_filename
         
-        # Save to client-specific folder: docs/clientdocuments/{client_code}/general/
-        output_dir = self.client_docs_base / client_code / 'general'
+        # Build directory name with client name: docs/clientdocuments/{client_code}_{client_name}/general/
+        if client_name:
+            dir_name = f"{client_code}_{client_name}"
+        else:
+            dir_name = client_code
+        
+        output_dir = self.client_docs_base / dir_name / 'general'
         output_dir.mkdir(parents=True, exist_ok=True)
         output_path = output_dir / stored_filename
         

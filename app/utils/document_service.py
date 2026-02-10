@@ -94,11 +94,26 @@ class DocumentService:
         unique_suffix = str(uuid.uuid4())[:8]
         stored_filename = f"{name_without_ext}_{unique_suffix}.{extension}"
         
-        # Determine folder: docs/clientdocuments/{customer_code}/{policy_id or 'general'}/
-        if policy_id:
-            file_dir = cls.BASE_UPLOAD_DIR / client_customer_code / str(policy_id)
+        # Get client name for directory
+        from models import Client
+        client_name_part = None
+        client = Client.query.filter_by(customer_code=client_customer_code).first()
+        if client:
+            if client.company_name:
+                client_name_part = client.company_name.replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+            else:
+                client_name_part = f"{client.first_name}_{client.last_name}".replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+        
+        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_id or 'general'}/
+        if client_name_part:
+            dir_name = f"{client_customer_code}_{client_name_part}"
         else:
-            file_dir = cls.BASE_UPLOAD_DIR / client_customer_code / 'general'
+            dir_name = client_customer_code
+        
+        if policy_id:
+            file_dir = cls.BASE_UPLOAD_DIR / dir_name / str(policy_id)
+        else:
+            file_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
         
         # Create directory if it doesn't exist
         file_dir.mkdir(parents=True, exist_ok=True)

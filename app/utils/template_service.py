@@ -442,15 +442,21 @@ class TemplateService:
             
             output_filename = '_'.join(filename_parts) + '.pdf'
             
+            # Build directory name with client name
+            if client_name:
+                dir_name = f"{client_code}_{client_name}"
+            else:
+                dir_name = client_code
+            
             # Determine storage path based on what data is available
             if client_code:
                 if policy_number:
-                    # Client + Policy: docs/clientdocuments/CLIENTCODE/POLICYNUMBER/
+                    # Client + Policy: docs/clientdocuments/CLIENTCODE_ClientName/POLICYNUMBER/
                     policy_folder = policy_number.replace('/', '_').replace('\\', '_')
-                    output_dir = f"docs/clientdocuments/{client_code}/{policy_folder}"
+                    output_dir = f"docs/clientdocuments/{dir_name}/{policy_folder}"
                 else:
-                    # Client only: docs/clientdocuments/CLIENTCODE/general/
-                    output_dir = f"docs/clientdocuments/{client_code}/general"
+                    # Client only: docs/clientdocuments/CLIENTCODE_ClientName/general/
+                    output_dir = f"docs/clientdocuments/{dir_name}/general"
             else:
                 # No client: docs/templates/TEMPLATENAME/
                 template_folder = template_name_clean[:50]  # Limit length
