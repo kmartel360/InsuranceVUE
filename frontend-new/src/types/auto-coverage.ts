@@ -284,8 +284,9 @@ export interface Endorsement {
   /** Unique identifier for the endorsement */
   id?: string
   
-  /** OPCF code (e.g., "OPCF 20", "OPCF 27", "OPCF 43") */
-  opcf_code: string
+  /** OPCF code or endorsement code (e.g., "OPCF 20", "OPCF 27", "OPCF 43") */
+  code?: string
+  opcf_code?: string
   
   /** Full name/description of endorsement */
   name: string
@@ -299,8 +300,9 @@ export interface Endorsement {
   /** Limit (if applicable) */
   limit?: number
   
-  /** Whether this endorsement is active */
-  active: boolean
+  /** Whether this endorsement is active/included */
+  included?: boolean
+  active?: boolean
   
   /** Additional details */
   details?: Record<string, any>

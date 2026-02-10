@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields, validate
+from marshmallow import Schema, fields, validate, pre_load
 from app.extensions import ma
 import models
 
@@ -683,9 +683,9 @@ class VehicleCoverageSchema(Schema):
     code = fields.Str()
     name = fields.Str()
     included = fields.Bool()
-    limit = fields.Float()
-    deductible = fields.Float()
-    premium = fields.Float()
+    limit = fields.Float(allow_none=True)
+    deductible = fields.Float(allow_none=True)
+    premium = fields.Float(allow_none=True)
     options = fields.Dict()
 
 
@@ -694,44 +694,45 @@ class LiabilityCoverageSchema(Schema):
     limit = fields.Int(validate=validate.OneOf([
         200000, 300000, 500000, 1000000, 2000000, 5000000
     ]))
-    premium = fields.Float()
+    premium = fields.Float(allow_none=True)
 
 
 class AccidentBenefitsCoverageSchema(Schema):
     """Schema for accident benefits coverage"""
     type = fields.Str(validate=validate.OneOf([
-        'standard', 'increased_medical', 'optional_enhanced'
+        'standard', 'increased_medical', 'optional_enhanced', 
+        'Standard', 'Increased Medical', 'Optional Enhanced'
     ]))
-    medical_limit = fields.Float()
-    income_replacement = fields.Bool()
-    premium = fields.Float()
+    medical_limit = fields.Float(allow_none=True)
+    income_replacement = fields.Bool(allow_none=True)
+    premium = fields.Float(allow_none=True)
 
 
 class DCPDCoverageSchema(Schema):
     """Schema for Direct Compensation Property Damage coverage"""
-    included = fields.Bool()
-    deductible = fields.Float()
-    premium = fields.Float()
+    included = fields.Bool(load_default=True)
+    deductible = fields.Float(allow_none=True)
+    premium = fields.Float(allow_none=True)
 
 
 class UninsuredAutoCoverageSchema(Schema):
     """Schema for Uninsured Automobile coverage"""
     included = fields.Bool()
-    limit = fields.Float()
-    premium = fields.Float()
+    limit = fields.Float(allow_none=True)
+    premium = fields.Float(allow_none=True)
 
 
 class FamilyProtectionCoverageSchema(Schema):
     """Schema for Family Protection coverage (SEF 44)"""
     included = fields.Bool()
-    limit = fields.Float()
-    premium = fields.Float()
+    limit = fields.Float(allow_none=True)
+    premium = fields.Float(allow_none=True)
 
 
 class VehicleSchema(Schema):
     """Schema for vehicle information with all coverages and endorsements"""
     id = fields.Str()  # Client-side generated ID
-    vin = fields.Str(validate=validate.Length(equal=17))
+    vin = fields.Str(required=False, allow_none=True, validate=validate.Length(equal=17))
     year = fields.Int(validate=validate.Range(min=1900, max=2030))
     make = fields.Str(validate=validate.Length(min=1, max=100))
     model = fields.Str(validate=validate.Length(min=1, max=100))
@@ -764,6 +765,13 @@ class VehicleSchema(Schema):
     endorsements = fields.List(fields.Nested('EndorsementSchema'))
     
     notes = fields.Str()
+    
+    @pre_load
+    def clean_vin(self, data, **kwargs):
+        """Convert empty VIN strings to None to pass validation"""
+        if 'vin' in data and data['vin'] == '':
+            data['vin'] = None
+        return data
 
 
 class AdditionalCoverageSchema(Schema):
@@ -790,13 +798,15 @@ class PolicyCoveragesSchema(Schema):
 class EndorsementSchema(Schema):
     """Schema for endorsements (OPCF forms) at vehicle level"""
     id = fields.Str()  # Client-side generated ID
-    opcf_code = fields.Str(validate=validate.Length(min=1, max=50))
+    code = fields.Str(required=False)  # OPCF code or endorsement code
+    opcf_code = fields.Str(required=False, validate=validate.Length(max=50))  # Alternative field name
     name = fields.Str(validate=validate.Length(min=1, max=200))
-    description = fields.Str()
-    premium = fields.Float()
-    limit = fields.Float()
-    active = fields.Bool()
-    details = fields.Dict()
+    description = fields.Str(required=False)
+    premium = fields.Float(allow_none=True)
+    limit = fields.Float(allow_none=True)
+    included = fields.Bool(load_default=False)  # Frontend uses 'included' instead of 'active'
+    active = fields.Bool(required=False)  # Alternative field name
+    details = fields.Dict(required=False)
 
 
 class AutoCoverageSchema(ma.SQLAlchemySchema):

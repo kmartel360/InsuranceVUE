@@ -232,7 +232,7 @@
           {{ editingIndex !== null ? 'Edit Vehicle' : 'Add Vehicle' }}
         </VCardTitle>
 
-        <VCardText>
+        <VCardText v-if="editingVehicle.liability">
           <VTabs v-model="dialogTab" class="mb-4">
             <VTab value="details">Details</VTab>
             <VTab value="liability">Liability & Statutory</VTab>
@@ -473,7 +473,11 @@
                           <VSelect
                             v-model="editingVehicle.accident_benefits.type"
                             label="Coverage Type"
-                            :items="['Standard', 'Optional', 'Enhanced']"
+                            :items="[
+                              { title: 'Standard', value: 'standard' },
+                              { title: 'Increased Medical', value: 'increased_medical' },
+                              { title: 'Optional Enhanced', value: 'optional_enhanced' }
+                            ]"
                             density="compact"
                           />
                         </VCol>
@@ -487,12 +491,11 @@
                           />
                         </VCol>
                         <VCol cols="12" md="4">
-                          <VTextField
-                            v-model.number="editingVehicle.accident_benefits.income_limit"
-                            label="Income Replacement Limit"
-                            type="number"
-                            prefix="$"
+                          <VCheckbox
+                            v-model="editingVehicle.accident_benefits.income_replacement"
+                            label="Income Replacement"
                             density="compact"
+                            hide-details
                           />
                         </VCol>
                         <VCol cols="12" md="4">
@@ -787,14 +790,15 @@ const defaultLiability = {
 
 // Default accident benefits
 const defaultAccidentBenefits = {
-  type: 'Standard',
+  type: 'standard',
   medical_limit: 65000,
-  income_limit: 400,
+  income_replacement: false,
   premium: null
 }
 
 // Default DCPD
 const defaultDCPD = {
+  included: true,
   deductible: 0,
   premium: null
 }
@@ -815,11 +819,11 @@ const defaultFamilyProtection = {
 
 // Default endorsements list
 const defaultEndorsements = [
-  { code: 'OPCF 20', name: 'OPCF 20 - Transportation Replacement', included: false, limit: null, premium: null },
-  { code: 'OPCF 27', name: 'OPCF 27 - Non-Owned Auto', included: false, limit: null, premium: null },
-  { code: 'OPCF 43', name: 'OPCF 43 - Remove Depreciation', included: false, limit: null, premium: null },
-  { code: 'Accident Forgiveness', name: 'Accident Forgiveness', included: false, limit: null, premium: null },
-  { code: 'Conviction Protection', name: 'Conviction Protection', included: false, limit: null, premium: null }
+  { id: 'opcf20', code: 'OPCF 20', name: 'OPCF 20 - Transportation Replacement', included: false, limit: null, premium: null },
+  { id: 'opcf27', code: 'OPCF 27', name: 'OPCF 27 - Non-Owned Auto', included: false, limit: null, premium: null },
+  { id: 'opcf43', code: 'OPCF 43', name: 'OPCF 43 - Remove Depreciation', included: false, limit: null, premium: null },
+  { id: 'accident_forgiveness', code: 'Accident Forgiveness', name: 'Accident Forgiveness', included: false, limit: null, premium: null },
+  { id: 'conviction_protection', code: 'Conviction Protection', name: 'Conviction Protection', included: false, limit: null, premium: null }
 ]
 
 // Driver options for select
@@ -915,42 +919,8 @@ const addVehicle = () => {
 
 // Edit existing vehicle
 const editVehicle = (index) => {
-  const vehicle = { ...localVehicles.value[index] }
-  
-  // Ensure physical damage coverages exist
-  if (!vehicle.physical_damage_coverages || vehicle.physical_damage_coverages.length === 0) {
-    vehicle.physical_damage_coverages = [...defaultPhysicalDamageCoverages]
-  }
-  
-  // Ensure liability exists
-  if (!vehicle.liability) {
-    vehicle.liability = { ...defaultLiability }
-  }
-  
-  // Ensure accident benefits exists
-  if (!vehicle.accident_benefits) {
-    vehicle.accident_benefits = { ...defaultAccidentBenefits }
-  }
-  
-  // Ensure DCPD exists
-  if (!vehicle.dcpd) {
-    vehicle.dcpd = { ...defaultDCPD }
-  }
-  
-  // Ensure uninsured auto exists
-  if (!vehicle.uninsured_auto) {
-    vehicle.uninsured_auto = { ...defaultUninsuredAuto }
-  }
-  
-  // Ensure family protection exists
-  if (!vehicle.family_protection) {
-    vehicle.family_protection = { ...defaultFamilyProtection }
-  }
-  
-  // Ensure endorsements array exists with defaults
-  if (!vehicle.endorsements || vehicle.endorsements.length === 0) {
-    vehicle.endorsements = JSON.parse(JSON.stringify(defaultEndorsements))
-  }
+  // Use normalizeVehicle to ensure all coverage objects exist
+  const vehicle = normalizeVehicle({ ...localVehicles.value[index] })
   
   editingVehicle.value = vehicle
   editingIndex.value = index
@@ -960,15 +930,20 @@ const editVehicle = (index) => {
 
 // Save vehicle
 const saveVehicle = () => {
+  // Normalize the vehicle before saving
+  const normalizedVehicle = normalizeVehicle({ ...editingVehicle.value })
+  
   if (editingIndex.value !== null) {
     // Update existing vehicle
-    localVehicles.value[editingIndex.value] = { ...editingVehicle.value }
+    localVehicles.value[editingIndex.value] = normalizedVehicle
   } else {
     // Add new vehicle
-    localVehicles.value.push({ ...editingVehicle.value })
+    localVehicles.value.push(normalizedVehicle)
   }
   
   emit('update:modelValue', localVehicles.value)
+  
+  // Reset dialog state
   showDialog.value = false
   editingVehicle.value = {}
   editingIndex.value = null
