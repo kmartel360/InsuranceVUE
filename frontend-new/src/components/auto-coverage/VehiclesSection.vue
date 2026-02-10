@@ -748,7 +748,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 // Local state
-const localVehicles = ref([...props.modelValue])
+const localVehicles = ref([])
 const showDialog = ref(false)
 const dialogTab = ref('details')
 const editingIndex = ref(null)
@@ -868,6 +868,25 @@ const hasAnyCoverages = (vehicle) => {
   return hasPhysicalDamage || hasEndorsements || hasUninsured || hasFamilyProtection
 }
 
+// Normalize vehicle data to ensure all coverage objects exist
+const normalizeVehicle = (vehicle) => {
+  if (!vehicle) return vehicle
+  
+  return {
+    ...vehicle,
+    physical_damage_coverages: vehicle.physical_damage_coverages || [],
+    liability: vehicle.liability || { ...defaultLiability },
+    accident_benefits: vehicle.accident_benefits || { ...defaultAccidentBenefits },
+    dcpd: vehicle.dcpd || { ...defaultDCPD },
+    uninsured_auto: vehicle.uninsured_auto || { ...defaultUninsuredAuto },
+    family_protection: vehicle.family_protection || { ...defaultFamilyProtection },
+    endorsements: vehicle.endorsements || []
+  }
+}
+
+// Initialize localVehicles with normalized data
+localVehicles.value = props.modelValue.map(normalizeVehicle)
+
 // Add new vehicle
 const addVehicle = () => {
   editingVehicle.value = {
@@ -972,7 +991,7 @@ const removeVehicle = (index) => {
 
 // Watch for external changes
 watch(() => props.modelValue, (newVal) => {
-  localVehicles.value = [...newVal]
+  localVehicles.value = newVal.map(normalizeVehicle)
 }, { deep: true })
 </script>
 
