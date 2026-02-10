@@ -762,14 +762,28 @@ def change_customer_code(old_customer_code):
         # Use schema to serialize existing client data
         client_data = client_schema.dump(client)
         
-        # Update the customer code and metadata
+        # Remove dump_only and computed fields that can't be loaded
+        fields_to_remove = [
+            'version', 'primary_phone', 'primary_email', 'created_at', 'updated_at',
+            'policies', 'todos', 'total_premium', 'total_premium_formatted',
+            'total_commission', 'total_commission_formatted'
+        ]
+        for field in fields_to_remove:
+            client_data.pop(field, None)
+        
+        # Ensure phones and emails have default values if null
+        if client_data.get('phones') is None:
+            client_data['phones'] = []
+        if client_data.get('emails') is None:
+            client_data['emails'] = []
+        
+        # Update the customer code
         client_data['customer_code'] = new_customer_code
-        client_data['updated_at'] = date.today()
-        client_data.pop('version', None)  # Remove version from dump output
         
         # Create new client using schema
         new_client = client_schema.load(client_data, session=db.session)
         new_client.created_at = client.created_at  # Preserve original creation date
+        new_client.updated_at = date.today()  # Update the modification date
         new_client._version = client._version + 1  # Increment version
         
         # Add and flush the new client to database (but don't commit yet)
