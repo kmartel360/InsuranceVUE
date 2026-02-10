@@ -448,9 +448,28 @@ class CommercialApplicationGenerator:
         client = Client.query.filter_by(customer_code=client_code).first()
         if client:
             if client.company_name:
-                client_name = client.company_name.replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+                client_name = client.company_name
             else:
-                client_name = f"{client.first_name}_{client.last_name}".replace(' ', '_').replace('/', '_').replace('\\', '_')[:50]
+                client_name = f"{client.first_name} {client.last_name}"
+            
+            # Sanitize for Windows filesystem: remove/replace problematic characters
+            client_name = (
+                client_name
+                .replace('/', '_')
+                .replace('\\', '_')
+                .replace(':', '_')
+                .replace('*', '_')
+                .replace('?', '_')
+                .replace('"', '_')
+                .replace('<', '_')
+                .replace('>', '_')
+                .replace('|', '_')
+                .replace('.', '')  # Remove periods entirely
+                .replace(' ', '_')  # Replace spaces last
+                .strip('_')  # Remove leading/trailing underscores
+            )
+            # Limit length and ensure it doesn't end with a space or period
+            client_name = client_name[:50].rstrip('._')
         
         # Build filename parts
         filename_parts = ['CommercialApp']
