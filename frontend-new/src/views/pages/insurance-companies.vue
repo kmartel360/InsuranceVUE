@@ -118,17 +118,6 @@ const saveCompany = async () => {
     return
   }
   
-  // Validate emails in phones/emails arrays
-  if (editedCompany.value.emails && editedCompany.value.emails.length > 0) {
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    for (const email of editedCompany.value.emails) {
-      if (email.email && !emailPattern.test(email.email)) {
-        errorMessage.value = `Invalid email address: ${email.email}`
-        return
-      }
-    }
-  }
-  
   try {
     // Remove dump_only fields from payload (id, created_at)
     const { id, created_at, ...payload } = editedCompany.value
