@@ -162,6 +162,25 @@ export const reassignDocument = async (documentId, policyId) => {
   return response.data
 }
 
+/**
+ * Scan client directory for untracked documents
+ * @param {string} customerCode - Client customer code
+ */
+export const scanClientDocuments = async (customerCode) => {
+  const response = await apiClient.get(`/api/clients/${customerCode}/documents/scan`)
+  return response.data
+}
+
+/**
+ * Import manually saved documents into database
+ * @param {string} customerCode - Client customer code
+ * @param {object} data - Import data with array of files
+ */
+export const importClientDocuments = async (customerCode, data) => {
+  const response = await apiClient.post(`/api/clients/${customerCode}/documents/import`, data)
+  return response.data
+}
+
 export default {
   getCategories,
   createCategory,
@@ -177,4 +196,6 @@ export default {
   updateDocument,
   deleteDocument,
   reassignDocument,
+  scanClientDocuments,
+  importClientDocuments,
 }

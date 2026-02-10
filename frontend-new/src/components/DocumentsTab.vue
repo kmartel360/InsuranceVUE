@@ -5,6 +5,7 @@ import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
 import EditDocumentDialog from '@/components/EditDocumentDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 import DocumentMergeDialog from '@/components/DocumentMergeDialog.vue'
+import ImportDocumentsDialog from '@/components/ImportDocumentsDialog.vue'
 
 const props = defineProps({
   customerCode: {
@@ -31,6 +32,9 @@ const showEditDialog = ref(false)
 const documentToEdit = ref(null)
 const showGenerateDialog = ref(false)
 const showMergeDialog = ref(false)
+const showViewDialog = ref(false)
+const documentToView = ref(null)
+const showImportDialog = ref(false)
 
 // Filters
 const selectedCategoryFilter = ref(null)
@@ -118,6 +122,17 @@ const handleMergeError = (message) => {
   showError(message)
 }
 
+const handleImported = async () => {
+  showImportDialog.value = false
+  await loadDocuments()
+  showSuccess('Documents imported successfully')
+}
+
+const handleView = (document) => {
+  documentToView.value = document
+  showViewDialog.value = true
+}
+
 const handleDownload = async (document) => {
   try {
     const blob = await documentApi.downloadDocument(document.id)
@@ -138,6 +153,35 @@ const handleDownload = async (document) => {
     showError('Failed to download document')
   }
 }
+
+const viewerUrl = computed(() => {
+  if (!documentToView.value) return null
+  return `${import.meta.env.VITE_API_URL}/api/documents/${documentToView.value.id}/view`
+})
+
+const isViewableInline = computed(() => {
+  if (!documentToView.value) return false
+  const mimeType = documentToView.value.mime_type?.toLowerCase() || ''
+  const filename = documentToView.value.filename?.toLowerCase() || ''
+  
+  // Check if it's a PDF
+  if (mimeType.includes('pdf') || filename.endsWith('.pdf')) {
+    return 'pdf'
+  }
+  
+  // Check if it's an image
+  if (mimeType.includes('image') || /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(filename)) {
+    return 'image'
+  }
+  
+  // Check if it's a Word document (now viewable via PDF conversion)
+  if (mimeType.includes('wordprocessingml') || mimeType.includes('msword') || /\.(docx?|doc)$/i.test(filename)) {
+    return 'docx'
+  }
+  
+  // For other types, show download option
+  return false
+})
 
 const confirmDelete = (document) => {
   documentToDelete.value = document
@@ -296,6 +340,14 @@ onMounted(async () => {
           Merge PDFs
         </VBtn>
         <VBtn
+          color="secondary"
+          variant="tonal"
+          prepend-icon="ri-folder-open-line"
+          @click="showImportDialog = true"
+        >
+          Import
+        </VBtn>
+        <VBtn
           color="primary"
           variant="tonal"
           prepend-icon="ri-upload-cloud-line"
@@ -365,6 +417,22 @@ onMounted(async () => {
 
           <template #item.actions="{ item }">
             <div class="d-flex gap-1">
+              <VTooltip location="top">
+                <template #activator="{ props }">
+                  <VBtn
+                    v-bind="props"
+                    icon
+                    size="small"
+                    variant="text"
+                    color="info"
+                    @click="handleView(item)"
+                  >
+                    <VIcon icon="ri-eye-line" size="20" />
+                  </VBtn>
+                </template>
+                <span>View</span>
+              </VTooltip>
+
               <VTooltip location="top">
                 <template #activator="{ props }">
                   <VBtn
@@ -476,6 +544,124 @@ onMounted(async () => {
       @success="handleMergeSuccess"
       @error="handleMergeError"
     />
+
+    <!-- Import Documents Dialog -->
+    <ImportDocumentsDialog
+      v-model="showImportDialog"
+      :customer-code="customerCode"
+      :categories="categories"
+      :policies="policies"
+      @imported="handleImported"
+    />
+
+    <!-- View Document Dialog -->
+    <VDialog
+      v-model="showViewDialog"
+      max-width="1200px"
+      scrollable
+    >
+      <VCard v-if="documentToView">
+        <VCardTitle class="d-flex align-center justify-space-between">
+          <div class="d-flex align-items-center gap-2">
+            <VIcon icon="ri-file-line" />
+            <span>{{ documentToView.filename }}</span>
+          </div>
+          <VBtn
+            icon="ri-close-line"
+            variant="text"
+            size="small"
+            @click="showViewDialog = false"
+          />
+        </VCardTitle>
+        
+        <VDivider />
+        
+        <VCardText style="min-height: 600px; max-height: 80vh;" class="pa-0">
+          <!-- PDF Viewer -->
+          <template v-if="isViewableInline === 'pdf'">
+            <iframe
+              :src="viewerUrl"
+              style="width: 100%; height: 600px; border: none;"
+              title="Document Viewer"
+            />
+          </template>
+          
+          <!-- DOCX Viewer (converted to PDF) -->
+          <template v-else-if="isViewableInline === 'docx'">
+            <div class="d-flex align-center justify-center pa-2" style="background: #f5f5f5;">
+              <VChip size="small" color="info" variant="tonal">
+                <VIcon icon="ri-information-line" size="16" class="me-1" />
+                Word document converted to PDF for viewing
+              </VChip>
+            </div>
+            <iframe
+              :src="viewerUrl"
+              style="width: 100%; height: 570px; border: none;"
+              title="Document Viewer"
+            />
+          </template>
+          
+          <!-- Image Viewer -->
+          <template v-else-if="isViewableInline === 'image'">
+            <div class="d-flex justify-center align-center pa-4" style="min-height: 600px; background: #f5f5f5;">
+              <img
+                :src="viewerUrl"
+                :alt="documentToView.filename"
+                style="max-width: 100%; max-height: 600px; object-fit: contain;"
+              />
+            </div>
+          </template>
+          
+          <!-- Non-viewable files -->
+          <template v-else>
+            <div class="d-flex flex-column justify-center align-center pa-8" style="min-height: 600px;">
+              <VIcon
+                icon="ri-file-unknow-line"
+                size="64"
+                color="grey"
+                class="mb-4"
+              />
+              <div class="text-h6 mb-2">Preview not available</div>
+              <div class="text-body-2 text-disabled mb-6">
+                This file type cannot be previewed in the browser.
+              </div>
+              <VBtn
+                color="primary"
+                prepend-icon="ri-download-line"
+                @click="handleDownload(documentToView); showViewDialog = false"
+              >
+                Download to view
+              </VBtn>
+            </div>
+          </template>
+        </VCardText>
+        
+        <VDivider />
+        
+        <VCardActions class="d-flex justify-space-between">
+          <div class="text-caption text-disabled px-2">
+            <span v-if="documentToView.category_name">{{ documentToView.category_name }}</span>
+            <span v-if="documentToView.category_name && documentToView.policy_number"> • </span>
+            <span v-if="documentToView.policy_number">{{ documentToView.policy_number }}</span>
+          </div>
+          <div class="d-flex gap-2">
+            <VBtn
+              variant="tonal"
+              prepend-icon="ri-download-line"
+              @click="handleDownload(documentToView)"
+            >
+              Download
+            </VBtn>
+            <VBtn
+              variant="text"
+              @click="showViewDialog = false"
+            >
+              Close
+            </VBtn>
+          </div>
+        </VCardActions>
+      </VCard>
+    </VDialog>
 
     <!-- Delete Confirmation Dialog -->
     <VDialog

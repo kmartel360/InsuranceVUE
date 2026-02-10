@@ -31,7 +31,8 @@ watch(() => props.modelValue, (newVal) => {
   localValue.value = newVal
   if (newVal && props.document) {
     // Populate form with current document values
-    selectedCategory.value = props.document.document_category_id
+    // Handle both category.id (nested) and document_category_id (direct)
+    selectedCategory.value = props.document.category?.id || props.document.document_category_id
     selectedPolicy.value = props.document.policy_id || 'general'
     notes.value = props.document.notes || ''
   }

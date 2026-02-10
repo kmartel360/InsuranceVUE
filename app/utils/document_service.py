@@ -283,11 +283,46 @@ class DocumentService:
             # Reassign document to different policy (move file)
             old_path = cls.PROJECT_ROOT / document.file_path
             
-            # New path
-            if policy_id:
-                new_dir = cls.BASE_UPLOAD_DIR / document.client_customer_code / str(policy_id)
+            # Get client name for new directory structure
+            from models import Client
+            client = Client.query.filter_by(customer_code=document.client_customer_code).first()
+            client_name_part = None
+            
+            if client:
+                if client.company_name:
+                    client_name_part = client.company_name
+                else:
+                    client_name_part = f"{client.first_name} {client.last_name}"
+                
+                # Sanitize the name for filesystem use
+                client_name_part = (
+                    client_name_part
+                    .replace('/', '_')
+                    .replace('\\', '_')
+                    .replace(':', '_')
+                    .replace('*', '_')
+                    .replace('?', '_')
+                    .replace('"', '_')
+                    .replace('<', '_')
+                    .replace('>', '_')
+                    .replace('|', '_')
+                    .replace('.', '')
+                    .replace(' ', '_')
+                    .strip('_')
+                )
+                client_name_part = client_name_part[:50].rstrip('._')
+            
+            # Build directory name with client name
+            if client_name_part:
+                dir_name = f"{document.client_customer_code}_{client_name_part}"
             else:
-                new_dir = cls.BASE_UPLOAD_DIR / document.client_customer_code / 'general'
+                dir_name = document.client_customer_code
+            
+            # New path with proper directory structure
+            if policy_id:
+                new_dir = cls.BASE_UPLOAD_DIR / dir_name / str(policy_id)
+            else:
+                new_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
             
             new_dir.mkdir(parents=True, exist_ok=True)
             new_path = new_dir / document.stored_filename

@@ -1579,6 +1579,7 @@ class Document(db.Model):
         if self.category:
             result['category'] = self.category.to_dict()
             result['category_name'] = self.category.name
+            result['document_category_id'] = self.document_category_id
         
         # Add metadata if requested
         if include_metadata and self.metadata_json:

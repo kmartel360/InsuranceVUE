@@ -1,6 +1,7 @@
 """Document management API endpoints."""
 from flask import jsonify, request, send_file
 from werkzeug.exceptions import BadRequest
+from datetime import date
 from app.extensions import db
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
@@ -532,6 +533,86 @@ def get_document(document_id):
         return jsonify({'error': str(e)}), 500
 
 
+@api_bp.route('/documents/<int:document_id>/view', methods=['GET'])
+def view_document(document_id):
+    """
+    View document inline (for browser display).
+    For DOCX files, automatically converts to PDF for viewing.
+    
+    Returns:
+        File stream with inline content-disposition
+    """
+    try:
+        document = DocumentService.get_document(document_id)
+        
+        # Resolve file path relative to project root
+        from pathlib import Path
+        project_root = Path(__file__).parent.parent.parent
+        file_path = project_root / document.file_path
+        
+        if not file_path.exists():
+            return jsonify({'error': f'File not found on disk: {file_path}'}), 404
+        
+        # Check if it's a DOCX file - convert to PDF for viewing
+        mime_type = document.mime_type or ''
+        filename = document.filename.lower()
+        
+        if 'wordprocessingml' in mime_type.lower() or filename.endswith(('.docx', '.doc')):
+            # Convert DOCX to PDF for viewing
+            import tempfile
+            from app.utils.template_service import TemplateService
+            
+            # Create temporary PDF file
+            temp_pdf = tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False)
+            temp_pdf.close()
+            
+            # Convert using platform-appropriate method
+            success = TemplateService.convert_docx_to_pdf(str(file_path), temp_pdf.name)
+            
+            if success:
+                # Send converted PDF
+                import os
+                try:
+                    response = send_file(
+                        temp_pdf.name,
+                        as_attachment=False,
+                        download_name=document.filename.rsplit('.', 1)[0] + '.pdf',
+                        mimetype='application/pdf'
+                    )
+                    # Clean up temp file after sending
+                    @response.call_on_close
+                    def cleanup():
+                        try:
+                            os.remove(temp_pdf.name)
+                        except Exception as e:
+                            print(f"Failed to cleanup temp file: {e}")
+                    return response
+                except Exception as e:
+                    os.remove(temp_pdf.name)
+                    raise e
+            else:
+                os.remove(temp_pdf.name)
+                return jsonify({
+                    'error': 'Unable to convert Word document to PDF. '
+                             'Please download the file to view it.'
+                }), 500
+        
+        # For other file types, send directly
+        return send_file(
+            str(file_path),
+            as_attachment=False,  # Display inline
+            download_name=document.filename,
+            mimetype=document.mime_type
+        )
+    
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 404
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
 @api_bp.route('/documents/<int:document_id>/download', methods=['GET'])
 def download_document(document_id):
     """
@@ -1045,6 +1126,248 @@ def get_tax_export_data():
     
     except Exception as e:
         traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+# =============================================================================
+# DOCUMENT IMPORT (Scan for untracked files)
+# =============================================================================
+
+@api_bp.route('/clients/<customer_code>/documents/scan', methods=['GET'])
+def scan_client_documents(customer_code):
+    """
+    Scan client's document directory for files not in database.
+    
+    Returns:
+        List of untracked files that can be imported
+    """
+    try:
+        from pathlib import Path
+        import os
+        
+        # Verify client exists
+        client = Client.query.filter_by(customer_code=customer_code).first()
+        if not client:
+            return jsonify({'error': 'Client not found'}), 404
+        
+        # Get client name for directory
+        if client.company_name:
+            client_name = client.company_name
+        else:
+            client_name = f"{client.first_name} {client.last_name}"
+        
+        client_name_safe = (
+            client_name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace(':', '_')
+            .replace('*', '_')
+            .replace('?', '_')
+            .replace('"', '_')
+            .replace('<', '_')
+            .replace('>', '_')
+            .replace('|', '_')
+            .replace('.', '')
+            .replace(' ', '_')
+            .strip('_')
+        )[:50].rstrip('._')
+        
+        # Possible directory names (old and new format)
+        dir_names = [
+            f"{customer_code}_{client_name_safe}",
+            customer_code
+        ]
+        
+        project_root = Path(__file__).parent.parent.parent
+        base_dir = project_root / 'docs' / 'clientdocuments'
+        
+        untracked_files = []
+        
+        # Get all tracked files for this client
+        tracked_docs = Document.query.filter_by(
+            client_customer_code=customer_code,
+            document_type='client'
+        ).all()
+        tracked_paths = {doc.file_path for doc in tracked_docs}
+        
+        # Scan all possible directories
+        for dir_name in dir_names:
+            client_dir = base_dir / dir_name
+            
+            if not client_dir.exists():
+                continue
+            
+            # Scan recursively for files
+            for root, dirs, files in os.walk(client_dir):
+                root_path = Path(root)
+                
+                # Determine policy_id from directory structure
+                policy_id = None
+                relative_to_client = root_path.relative_to(client_dir)
+                parts = relative_to_client.parts
+                
+                if parts and parts[0].isdigit():
+                    policy_id = int(parts[0])
+                elif parts and parts[0] == 'general':
+                    policy_id = None
+                
+                for filename in files:
+                    file_path = root_path / filename
+                    relative_path = file_path.relative_to(project_root)
+                    
+                    # Check if file is tracked
+                    if str(relative_path) not in tracked_paths:
+                        file_size = os.path.getsize(file_path)
+                        
+                        # Guess mime type
+                        ext = filename.lower().split('.')[-1]
+                        mime_map = {
+                            'pdf': 'application/pdf',
+                            'doc': 'application/msword',
+                            'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                            'jpg': 'image/jpeg',
+                            'jpeg': 'image/jpeg',
+                            'png': 'image/png',
+                            'gif': 'image/gif',
+                        }
+                        mime_type = mime_map.get(ext, 'application/octet-stream')
+                        
+                        untracked_files.append({
+                            'filename': filename,
+                            'file_path': str(relative_path),
+                            'file_size': file_size,
+                            'mime_type': mime_type,
+                            'policy_id': policy_id,
+                            'suggested_category': None
+                        })
+        
+        return jsonify({
+            'success': True,
+            'count': len(untracked_files),
+            'files': untracked_files
+        }), 200
+    
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/clients/<customer_code>/documents/import', methods=['POST'])
+def import_client_documents(customer_code):
+    """
+    Import (register) manually saved documents into database.
+    
+    JSON Body:
+    {
+        "files": [
+            {
+                "file_path": "docs/clientdocuments/123456_Client/general/document.pdf",
+                "filename": "document.pdf",
+                "document_category_id": 1,
+                "policy_id": null,
+                "notes": "Imported from filesystem"
+            }
+        ]
+    }
+    
+    Returns:
+        Count of imported documents
+    """
+    try:
+        from pathlib import Path
+        import os
+        
+        # Verify client exists
+        client = Client.query.filter_by(customer_code=customer_code).first()
+        if not client:
+            return jsonify({'error': 'Client not found'}), 404
+        
+        data = request.get_json()
+        files_to_import = data.get('files', [])
+        
+        if not files_to_import:
+            return jsonify({'error': 'No files specified'}), 400
+        
+        imported_count = 0
+        errors = []
+        project_root = Path(__file__).parent.parent.parent
+        
+        for file_info in files_to_import:
+            try:
+                file_path = file_info.get('file_path')
+                filename = file_info.get('filename')
+                category_id = file_info.get('document_category_id')
+                policy_id = file_info.get('policy_id')
+                notes = file_info.get('notes', 'Imported from filesystem')
+                
+                if not file_path or not filename or not category_id:
+                    errors.append(f"Missing required fields for {filename}")
+                    continue
+                
+                # Verify file exists
+                full_path = project_root / file_path
+                if not full_path.exists():
+                    errors.append(f"File not found: {filename}")
+                    continue
+                
+                # Check if already imported
+                existing = Document.query.filter_by(file_path=file_path).first()
+                if existing:
+                    errors.append(f"Already imported: {filename}")
+                    continue
+                
+                # Get file size
+                file_size = os.path.getsize(full_path)
+                
+                # Create stored filename (use original filename)
+                stored_filename = filename
+                
+                # Determine mime type
+                mime_type = file_info.get('mime_type', 'application/octet-stream')
+                
+                # Create document record
+                document = Document(
+                    document_type='client',
+                    client_customer_code=customer_code,
+                    policy_id=policy_id,
+                    document_category_id=category_id,
+                    filename=filename,
+                    stored_filename=stored_filename,
+                    file_path=file_path,
+                    file_size=file_size,
+                    mime_type=mime_type,
+                    uploaded_by='system_import',
+                    uploaded_at=date.today(),
+                    notes=notes
+                )
+                
+                db.session.add(document)
+                imported_count += 1
+                
+            except Exception as e:
+                errors.append(f"Error importing {filename}: {str(e)}")
+        
+        db.session.commit()
+        
+        # Create audit log
+        create_audit_log(
+            db=db,
+            operation='import',
+            entity_type='document',
+            entity_id=None,
+            changes={'count': imported_count},
+            note=f'Imported {imported_count} documents for client {customer_code}'
+        )
+        
+        return jsonify({
+            'success': True,
+            'imported': imported_count,
+            'errors': errors
+        }), 200 if imported_count > 0 else 400
+    
+    except Exception as e:
+        traceback.print_exc()
+        db.session.rollback()
         return jsonify({'error': str(e)}), 500
 
 

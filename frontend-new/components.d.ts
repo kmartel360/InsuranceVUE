@@ -25,6 +25,7 @@ declare module 'vue' {
     FieldMappingDialog: typeof import('./src/components/FieldMappingDialog.vue')['default']
     GenerateDocumentDialog: typeof import('./src/components/GenerateDocumentDialog.vue')['default']
     GlobalClientSearch: typeof import('./src/components/GlobalClientSearch.vue')['default']
+    ImportDocumentsDialog: typeof import('./src/components/ImportDocumentsDialog.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']
     NewPolicyDialog: typeof import('./src/components/NewPolicyDialog.vue')['default']
     PhoneEmailDisplay: typeof import('./src/components/PhoneEmailDisplay.vue')['default']
