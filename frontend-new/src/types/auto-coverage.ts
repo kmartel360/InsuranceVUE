@@ -123,8 +123,26 @@ export interface Vehicle {
   /** IDs of occasional drivers (references Driver.id) */
   occasional_driver_ids?: string[]
   
-  /** Vehicle-specific coverages */
-  coverages: VehicleCoverage[]
+  /** Physical damage coverages for this vehicle */
+  physical_damage_coverages: VehicleCoverage[]
+  
+  /** Liability and statutory coverages for this vehicle */
+  liability: LiabilityCoverage
+  
+  /** Accident Benefits coverage for this vehicle */
+  accident_benefits: AccidentBenefitsCoverage
+  
+  /** Direct Compensation Property Damage for this vehicle */
+  dcpd: DCPDCoverage
+  
+  /** Uninsured Automobile coverage for this vehicle */
+  uninsured_auto?: UninsuredAutoCoverage
+  
+  /** Family Protection coverage (SEF 44) for this vehicle */
+  family_protection?: FamilyProtectionCoverage
+  
+  /** Endorsements (OPCF forms) for this vehicle */
+  endorsements: Endorsement[]
   
   /** Additional notes */
   notes?: string
@@ -154,8 +172,11 @@ export interface VehicleCoverage {
 }
 
 // ============================================================================
-// POLICY-LEVEL COVERAGES
+// VEHICLE-LEVEL COVERAGES
 // ============================================================================
+
+// Note: These coverage interfaces are now used at the vehicle level
+// Each vehicle has its own liability, accident benefits, DCPD, etc.
 
 export interface PolicyCoverages {
   /** Third Party Liability limit */
@@ -260,6 +281,9 @@ export interface AdditionalCoverage {
 // ============================================================================
 
 export interface Endorsement {
+  /** Unique identifier for the endorsement */
+  id?: string
+  
   /** OPCF code (e.g., "OPCF 20", "OPCF 27", "OPCF 43") */
   opcf_code: string
   
@@ -268,9 +292,6 @@ export interface Endorsement {
   
   /** Brief description */
   description?: string
-  
-  /** Which vehicle(s) this applies to (vehicle IDs, or "all") */
-  applies_to: string | string[]
   
   /** Premium impact */
   premium?: number
@@ -313,14 +334,8 @@ export interface AutoCoverage {
   /** List of drivers */
   drivers: Driver[]
   
-  /** List of vehicles */
+  /** List of vehicles (each with its own coverages and endorsements) */
   vehicles: Vehicle[]
-  
-  /** Policy-level coverages */
-  coverages: PolicyCoverages
-  
-  /** Endorsements (OPCF forms) */
-  endorsements: Endorsement[]
   
   /** Creation timestamp */
   created_at?: string

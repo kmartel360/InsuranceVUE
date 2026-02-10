@@ -44,21 +44,6 @@
           {{ localCoverage.vehicles.length }}
         </VChip>
       </VTab>
-      <VTab value="coverages">
-        <VIcon start icon="ri-shield-check-line" />
-        Coverages
-      </VTab>
-      <VTab value="endorsements">
-        <VIcon start icon="ri-file-text-line" />
-        Endorsements
-        <VChip
-          v-if="localCoverage.endorsements && localCoverage.endorsements.length > 0"
-          size="small"
-          class="ms-2"
-        >
-          {{ localCoverage.endorsements.length }}
-        </VChip>
-      </VTab>
     </VTabs>
 
     <VDivider />
@@ -103,23 +88,6 @@
             @update:model-value="markAsChanged"
           />
         </VWindowItem>
-
-        <!-- Coverages Tab -->
-        <VWindowItem value="coverages">
-          <CoveragesSection
-            v-model="localCoverage.coverages"
-            @update:model-value="markAsChanged"
-          />
-        </VWindowItem>
-
-        <!-- Endorsements Tab -->
-        <VWindowItem value="endorsements">
-          <EndorsementsSection
-            v-model="localCoverage.endorsements"
-            :vehicles="localCoverage.vehicles"
-            @update:model-value="markAsChanged"
-          />
-        </VWindowItem>
       </VWindow>
     </VCardText>
 
@@ -151,8 +119,6 @@ import { ref, computed, watch, onMounted } from 'vue'
 import axios from 'axios'
 import DriversSection from './auto-coverage/DriversSection.vue'
 import VehiclesSection from './auto-coverage/VehiclesSection.vue'
-import CoveragesSection from './auto-coverage/CoveragesSection.vue'
-import EndorsementsSection from './auto-coverage/EndorsementsSection.vue'
 
 const props = defineProps({
   policyId: {
@@ -175,17 +141,7 @@ const hasChanges = ref(false)
 const defaultCoverage = {
   policy_id: props.policyId,
   drivers: [],
-  vehicles: [],
-  coverages: {
-    liability: { limit: 1000000 },
-    accident_benefits: { 
-      type: 'standard',
-      medical_limit: 65000,
-      income_replacement: true
-    },
-    dcpd: { included: true }
-  },
-  endorsements: []
+  vehicles: []
 }
 
 const localCoverage = ref({ ...defaultCoverage })

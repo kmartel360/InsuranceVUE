@@ -901,9 +901,9 @@ class AutoCoverage(db.Model):
 
     # JSON storage for structured auto data
     drivers = db.Column(db.JSON, nullable=True)      # list of drivers
-    vehicles = db.Column(db.JSON, nullable=True)     # list of vehicles + per-vehicle coverages
-    coverages = db.Column(db.JSON, nullable=True)    # policy-level coverages (liability, AB, etc.)
-    endorsements = db.Column(db.JSON, nullable=True) # OPCF endorsements
+    vehicles = db.Column(db.JSON, nullable=True)     # list of vehicles (each with coverages + endorsements)
+    coverages = db.Column(db.JSON, nullable=True)    # DEPRECATED: coverages now at vehicle level
+    endorsements = db.Column(db.JSON, nullable=True) # DEPRECATED: endorsements now at vehicle level
 
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
