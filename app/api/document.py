@@ -6,7 +6,7 @@ from app.extensions import db
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
 from . import api_bp
-from models import Document, DocumentCategory, Client
+from models import Document, DocumentCategory, Client, Policy
 import traceback
 
 
@@ -1219,10 +1219,24 @@ def scan_client_documents(customer_code):
                 relative_to_client = root_path.relative_to(client_dir)
                 parts = relative_to_client.parts
                 
-                if parts and parts[0].isdigit():
-                    policy_id = int(parts[0])
-                elif parts and parts[0] == 'general':
+                if parts and parts[0] == 'general':
                     policy_id = None
+                elif parts:
+                    # Try to find policy by policy_number (new system) or policy_id (old system)
+                    policy_folder = parts[0]
+                    
+                    # First try as policy_number
+                    policy = Policy.query.filter_by(
+                        client_customer_code=customer_code,
+                        policy_number=policy_folder
+                    ).first()
+                    
+                    # If not found and it's a digit, try as old policy_id
+                    if not policy and policy_folder.isdigit():
+                        policy = Policy.query.get(int(policy_folder))
+                    
+                    if policy:
+                        policy_id = policy.id
                 
                 for filename in files:
                     file_path = root_path / filename
