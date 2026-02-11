@@ -45,7 +45,7 @@ chmod -R 777 /app/instance /app/docs /app/flask_session 2>/dev/null || true
 echo "Running database migrations..."
 # Run migrations as the app user
 if [ "${SKIP_MIGRATIONS}" != "true" ]; then
-    su-exec $PUID:$PGID python run_migrations.py || {
+    gosu $PUID:$PGID python run_migrations.py || {
         echo "Migrations failed, but continuing..."
     }
 else
@@ -55,4 +55,4 @@ fi
 echo "Starting application as user $PUID:$PGID with umask $UMASK"
 
 # Execute the command as the specified user
-exec su-exec $PUID:$PGID "$@"
+exec gosu $PUID:$PGID "$@"

@@ -3,7 +3,7 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies including su-exec for user switching
+# Install system dependencies including gosu for user switching
 RUN apt-get update && apt-get install -y \
     gcc \
     postgresql-client \
@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y \
     libreoffice-calc \
     libreoffice-java-common \
     default-jre-headless \
-    su-exec \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install Python dependencies
