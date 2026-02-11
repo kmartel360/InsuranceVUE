@@ -71,11 +71,16 @@ class TemplateService:
                     # --headless: run without GUI
                     # --convert-to pdf: output format
                     # --outdir: output directory
+                    # -env:UserInstallation: specify user profile location to avoid permission issues
                     output_dir = os.path.dirname(pdf_path)
+                    user_profile = os.environ.get('HOME', '/tmp') + '/.config/libreoffice/4/user'
                     result = subprocess.run(
                         [
                             'soffice',
                             '--headless',
+                            '--norestore',
+                            '--nofirststartwizard',
+                            f'-env:UserInstallation=file://{user_profile}',
                             '--convert-to', 'pdf',
                             '--outdir', output_dir,
                             docx_path

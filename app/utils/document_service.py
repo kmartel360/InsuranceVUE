@@ -785,10 +785,14 @@ class DocumentService:
                 # Linux/Docker: Use LibreOffice
                 try:
                     output_dir = pdf_path.parent
+                    user_profile = os.environ.get('HOME', '/tmp') + '/.config/libreoffice/4/user'
                     result = subprocess.run(
                         [
                             'soffice',
                             '--headless',
+                            '--norestore',
+                            '--nofirststartwizard',
+                            f'-env:UserInstallation=file://{user_profile}',
                             '--convert-to', 'pdf',
                             '--outdir', str(output_dir),
                             str(docx_path)

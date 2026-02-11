@@ -1510,10 +1510,14 @@ def _convert_docx_to_pdf(docx_path, output_pdf_path):
             # Linux/Docker: Use LibreOffice
             try:
                 output_dir = os.path.dirname(output_pdf_path)
+                user_profile = os.environ.get('HOME', '/tmp') + '/.config/libreoffice/4/user'
                 result = subprocess.run(
                     [
                         'soffice',
                         '--headless',
+                        '--norestore',
+                        '--nofirststartwizard',
+                        f'-env:UserInstallation=file://{user_profile}',
                         '--convert-to', 'pdf',
                         '--outdir', output_dir,
                         docx_path
