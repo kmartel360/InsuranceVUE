@@ -1776,11 +1776,29 @@ def merge_documents():
         # Create relative path
         relative_path = output_path.relative_to(base_dir)
         
-        # Get or use default category
+        # Get or create default category
         if not category_id:
+            # Try to find "General Documents" category
             category = DocumentCategory.query.filter_by(name='General Documents').first()
-            if category:
-                category_id = category.id
+            if not category:
+                # Try "Other" as fallback
+                category = DocumentCategory.query.filter_by(name='Other').first()
+            if not category:
+                # Create a default category if none exists
+                category = DocumentCategory(
+                    name='General Documents',
+                    description='General client documents',
+                    category_type='client_document',
+                    is_active=True,
+                    sort_order=999
+                )
+                db.session.add(category)
+                db.session.flush()
+            category_id = category.id
+        
+        # Validate category_id is set
+        if not category_id:
+            raise ValueError("Unable to determine document category. Please specify category_id.")
         
         # Build notes
         merge_notes = f"Merged from {len(documents)} documents"

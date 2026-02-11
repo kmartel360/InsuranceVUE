@@ -33,7 +33,8 @@ class DocumentService:
         Returns:
             str: Sanitized client name
         """
-        return (
+        import re
+        sanitized = (
             client_name
             .replace('/', '_')
             .replace('\\', '_')
@@ -44,8 +45,14 @@ class DocumentService:
             .replace('<', '_')
             .replace('>', '_')
             .replace('|', '_')
+            .replace(',', '_')  # Remove commas
             .replace('.', '')  # Remove periods entirely
             .replace(' ', '_')  # Replace spaces last
+        )
+        # Collapse multiple underscores into single underscore
+        sanitized = re.sub(r'_+', '_', sanitized)
+        return (
+            sanitized
             .strip('_')  # Remove leading/trailing underscores
             [:50]  # Limit length
             .rstrip('._')  # Ensure doesn't end with space or period

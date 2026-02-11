@@ -21,12 +21,12 @@
             <!-- Step 1: Document Selection -->
             <v-stepper-window-item :value="1">
               <v-alert
-                v-if="availablePdfs.length === 0"
+                v-if="availableDocs.length === 0"
                 type="info"
                 variant="tonal"
                 class="mb-4"
               >
-                No PDF documents available for this client.
+                No documents available for this client.
               </v-alert>
 
               <v-alert
@@ -35,12 +35,12 @@
                 variant="tonal"
                 class="mb-4"
               >
-                Select at least 2 PDF documents to merge. Only PDF files can be merged.
+                Select at least 2 documents to merge. Supported formats: PDF, JPG, PNG, DOCX. All documents will be converted to PDF and merged.
               </v-alert>
 
               <v-list density="compact">
                 <v-list-item
-                  v-for="doc in availablePdfs"
+                  v-for="doc in availableDocs"
                   :key="doc.id"
                   :value="doc.id"
                 >
@@ -53,7 +53,12 @@
                   </template>
 
                   <v-list-item-title>
-                    <v-icon icon="ri-file-pdf-line" size="small" class="mr-2" color="red"></v-icon>
+                    <v-icon 
+                      :icon="getDocumentIcon(doc)"
+                      size="small" 
+                      class="mr-2" 
+                      :color="getDocumentIconColor(doc)"
+                    ></v-icon>
                     {{ doc.filename }}
                   </v-list-item-title>
 
@@ -229,12 +234,61 @@ const notes = ref('')
 const loading = ref(false)
 const drag = ref(false)
 
-// Filter only PDF documents
-const availablePdfs = computed(() => {
-  return props.documents.filter(doc => 
-    doc.mime_type && doc.mime_type.toLowerCase().includes('pdf')
-  )
+// Filter supported document types (PDF, JPG, PNG, DOCX)
+const availableDocs = computed(() => {
+  return props.documents.filter(doc => {
+    if (!doc.mime_type) return false
+    const mime = doc.mime_type.toLowerCase()
+    const filename = doc.filename ? doc.filename.toLowerCase() : ''
+    
+    return (
+      mime.includes('pdf') ||
+      mime.includes('image') ||
+      mime.includes('jpeg') ||
+      mime.includes('png') ||
+      mime.includes('wordprocessingml') ||
+      filename.endsWith('.jpg') ||
+      filename.endsWith('.jpeg') ||
+      filename.endsWith('.png') ||
+      filename.endsWith('.docx') ||
+      filename.endsWith('.doc')
+    )
+  })
 })
+
+// Get icon for document type
+const getDocumentIcon = (doc) => {
+  if (!doc.mime_type) return 'ri-file-line'
+  const mime = doc.mime_type.toLowerCase()
+  const filename = doc.filename ? doc.filename.toLowerCase() : ''
+  
+  if (mime.includes('pdf')) return 'ri-file-pdf-line'
+  if (mime.includes('image') || mime.includes('jpeg') || mime.includes('png') || 
+      filename.endsWith('.jpg') || filename.endsWith('.jpeg') || filename.endsWith('.png')) {
+    return 'ri-image-line'
+  }
+  if (mime.includes('wordprocessingml') || filename.endsWith('.docx') || filename.endsWith('.doc')) {
+    return 'ri-file-word-line'
+  }
+  return 'ri-file-line'
+}
+
+// Get icon color for document type
+const getDocumentIconColor = (doc) => {
+  if (!doc.mime_type) return 'grey'
+  const mime = doc.mime_type.toLowerCase()
+  const filename = doc.filename ? doc.filename.toLowerCase() : ''
+  
+  if (mime.includes('pdf')) return 'red'
+  if (mime.includes('image') || mime.includes('jpeg') || mime.includes('png') || 
+      filename.endsWith('.jpg') || filename.endsWith('.jpeg') || filename.endsWith('.png')) {
+    return 'green'
+  }
+  if (mime.includes('wordprocessingml') || filename.endsWith('.docx') || filename.endsWith('.doc')) {
+    return 'blue'
+  }
+  return 'grey'
+}
 
 // Toggle document selection
 const toggleDocument = (docId) => {
