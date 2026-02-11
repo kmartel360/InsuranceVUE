@@ -9,6 +9,7 @@ from .schemas import AutoCoverageSchema
 import models
 
 ## This is auto coverage management API for storing and retrieving auto insurance coverage details.
+## Triggger Build
 auto_coverage_schema = AutoCoverageSchema()
 auto_coverages_schema = AutoCoverageSchema(many=True)
 
