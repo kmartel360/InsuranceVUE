@@ -133,7 +133,10 @@ def upload_template():
     # Save file
     filename = secure_filename(file.filename)
     upload_folder = current_app.config.get('TEMPLATE_FOLDER', 'instance/document_templates')
-    os.makedirs(upload_folder, exist_ok=True)
+    
+    from pathlib import Path
+    from app.utils.document_service import DocumentService
+    DocumentService.ensure_directory(Path(upload_folder))
     
     file_path = os.path.join(upload_folder, filename)
     file.save(file_path)
@@ -697,8 +700,10 @@ def create_application_type():
                 if file and file.filename:
                     # Save file to instance/document_templates/
                     filename = secure_filename(file.filename)
+                    from pathlib import Path
+                    from app.utils.document_service import DocumentService
                     template_dir = Path('instance/document_templates')
-                    template_dir.mkdir(parents=True, exist_ok=True)
+                    DocumentService.ensure_directory(template_dir)
                     file_path = template_dir / filename
                     
                     current_app.logger.info(f"Saving file to: {file_path}")

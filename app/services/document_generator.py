@@ -444,6 +444,8 @@ class CommercialApplicationGenerator:
         
         # Get client name for filename
         from models import Client
+        from app.utils.document_service import DocumentService
+        
         client_name = None
         client = Client.query.filter_by(customer_code=client_code).first()
         if client:
@@ -451,30 +453,12 @@ class CommercialApplicationGenerator:
                 client_name = client.company_name
             else:
                 client_name = f"{client.first_name} {client.last_name}"
-            
-            # Sanitize for Windows filesystem: remove/replace problematic characters
-            client_name = (
-                client_name
-                .replace('/', '_')
-                .replace('\\', '_')
-                .replace(':', '_')
-                .replace('*', '_')
-                .replace('?', '_')
-                .replace('"', '_')
-                .replace('<', '_')
-                .replace('>', '_')
-                .replace('|', '_')
-                .replace('.', '')  # Remove periods entirely
-                .replace(' ', '_')  # Replace spaces last
-                .strip('_')  # Remove leading/trailing underscores
-            )
-            # Limit length and ensure it doesn't end with a space or period
-            client_name = client_name[:50].rstrip('._')
         
-        # Build filename parts
+        # Build filename parts (use sanitized name)
+        sanitized_client_name = DocumentService.sanitize_client_name(client_name) if client_name else None
         filename_parts = ['CommercialApp']
-        if client_name:
-            filename_parts.append(client_name)
+        if sanitized_client_name:
+            filename_parts.append(sanitized_client_name)
         filename_parts.append(client_code)
         filename_parts.append(timestamp)
         
@@ -486,14 +470,13 @@ class CommercialApplicationGenerator:
         # Use same filename for both - makes file recognizable in filesystem
         stored_filename = output_filename
         
-        # Build directory name with client name: docs/clientdocuments/{client_code}_{client_name}/general/
-        if client_name:
-            dir_name = f"{client_code}_{client_name}"
-        else:
-            dir_name = client_code
-        
-        output_dir = self.client_docs_base / dir_name / 'general'
-        output_dir.mkdir(parents=True, exist_ok=True)
+        # Use centralized path building and directory creation
+        output_dir = DocumentService.build_client_directory_path(
+            client_customer_code=client_code,
+            client_name=client_name,
+            policy_number=None  # Commercial apps go to general folder
+        )
+        DocumentService.ensure_directory(output_dir)
         output_path = output_dir / stored_filename
         
         # Save document to filesystem

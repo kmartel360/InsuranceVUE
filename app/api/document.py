@@ -2,6 +2,7 @@
 from flask import jsonify, request, send_file
 from werkzeug.exceptions import BadRequest
 from datetime import date
+import os
 from app.extensions import db
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
@@ -1705,34 +1706,22 @@ def merge_documents():
         else:
             client_name = f"{client.first_name} {client.last_name}"
         
-        client_name_safe = (
-            client_name
-            .replace('/', '_')
-            .replace('\\', '_')
-            .replace(':', '_')
-            .replace('*', '_')
-            .replace('?', '_')
-            .replace('"', '_')
-            .replace('<', '_')
-            .replace('>', '_')
-            .replace('|', '_')
-            .replace('.', '')
-            .replace(' ', '_')
-            .strip('_')
-        )[:50].rstrip('._')
-        
-        # Build directory
-        if client_name_safe:
-            dir_name = f"{client_customer_code}_{client_name_safe}"
-        else:
-            dir_name = client_customer_code
-        
+        # Get policy number if policy_id provided
+        from models import Policy
+        policy_number = None
         if policy_id:
-            output_dir = base_dir / 'docs' / 'clientdocuments' / dir_name / str(policy_id)
-        else:
-            output_dir = base_dir / 'docs' / 'clientdocuments' / dir_name / 'general'
+            policy = Policy.query.get(policy_id)
+            if policy:
+                policy_number = policy.policy_number
         
-        output_dir.mkdir(parents=True, exist_ok=True)
+        # Use centralized path building and directory creation
+        from app.utils.document_service import DocumentService
+        output_dir = DocumentService.build_client_directory_path(
+            client_customer_code=client_customer_code,
+            client_name=client_name,
+            policy_number=policy_number
+        )
+        DocumentService.ensure_directory(output_dir)
         
         # Add UUID suffix to prevent collisions
         name_without_ext = output_filename.rsplit('.', 1)[0]

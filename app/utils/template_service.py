@@ -20,6 +20,7 @@ from docx import Document as DocxDocument
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
+from app.utils.document_service import DocumentService
 
 
 class TemplateService:
@@ -211,17 +212,9 @@ class TemplateService:
             raise ValueError(f"Template with name '{metadata['name']}' already exists")
         
         # Ensure storage directory exists
-        os.makedirs(TemplateService.TEMPLATE_STORAGE_PATH, exist_ok=True)
-        
-        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
-        try:
-            os.chmod(TemplateService.TEMPLATE_STORAGE_PATH, 0o777)
-            puid = os.environ.get('PUID')
-            pgid = os.environ.get('PGID')
-            if puid and pgid:
-                os.chown(TemplateService.TEMPLATE_STORAGE_PATH, int(puid), int(pgid))
-        except Exception:
-            pass  # Continue even if chmod/chown fails
+        from pathlib import Path
+        storage_path = Path(TemplateService.TEMPLATE_STORAGE_PATH)
+        DocumentService.ensure_directory(storage_path)
         
         # Use original filename with short UUID suffix to prevent collisions
         file_ext = file.filename.rsplit('.', 1)[-1].lower()
@@ -500,47 +493,30 @@ class TemplateService:
             
             output_filename = '_'.join(filename_parts) + '.pdf'
             
-            # Build directory name with client name
-            if client_name:
-                dir_name = f"{client_code}_{client_name}"
-            else:
-                dir_name = client_code
-            
             # Determine storage path based on what data is available
             if client_code:
+                # Use centralized path building for client documents
+                from pathlib import Path
                 if policy_number:
-                    # Client + Policy: docs/clientdocuments/CLIENTCODE_ClientName/POLICYNUMBER/
-                    policy_folder = policy_number.replace('/', '_').replace('\\', '_')
-                    output_dir = f"docs/clientdocuments/{dir_name}/{policy_folder}"
+                    output_dir_path = DocumentService.build_client_directory_path(
+                        client_customer_code=client_code,
+                        client_name=client_name,
+                        policy_number=policy_number
+                    )
                 else:
-                    # Client only: docs/clientdocuments/CLIENTCODE_ClientName/general/
-                    output_dir = f"docs/clientdocuments/{dir_name}/general"
+                    output_dir_path = DocumentService.build_client_directory_path(
+                        client_customer_code=client_code,
+                        client_name=client_name,
+                        policy_number=None
+                    )
+                DocumentService.ensure_directory(output_dir_path)
+                output_dir = str(output_dir_path)
             else:
                 # No client: docs/templates/TEMPLATENAME/
                 template_folder = template_name_clean[:50]  # Limit length
                 output_dir = f"docs/templates/{template_folder}"
-            
-            os.makedirs(output_dir, exist_ok=True)
-            
-            # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
-            try:
-                os.chmod(output_dir, 0o777)
-                # Also set permissions on parent directories
-                parent_dir = os.path.dirname(output_dir)
-                if os.path.exists(parent_dir):
-                    os.chmod(parent_dir, 0o777)
-                
-                # Set ownership
-                puid = os.environ.get('PUID')
-                pgid = os.environ.get('PGID')
-                if puid and pgid:
-                    uid = int(puid)
-                    gid = int(pgid)
-                    os.chown(output_dir, uid, gid)
-                    if os.path.exists(parent_dir):
-                        os.chown(parent_dir, uid, gid)
-            except Exception:
-                pass  # Continue even if chmod/chown fails
+                from pathlib import Path
+                DocumentService.ensure_directory(Path(output_dir))
             
             # Add short UUID suffix to prevent collisions while keeping name recognizable
             name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename

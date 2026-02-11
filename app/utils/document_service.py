@@ -22,6 +22,94 @@ class DocumentService:
     PROJECT_ROOT = Path(__file__).parent.parent.parent
     BASE_UPLOAD_DIR = PROJECT_ROOT / 'docs' / 'clientdocuments'
     
+    @staticmethod
+    def sanitize_client_name(client_name: str) -> str:
+        """
+        Sanitize client name for filesystem use (Windows-safe).
+        
+        Args:
+            client_name: Raw client name
+            
+        Returns:
+            str: Sanitized client name
+        """
+        return (
+            client_name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace(':', '_')
+            .replace('*', '_')
+            .replace('?', '_')
+            .replace('"', '_')
+            .replace('<', '_')
+            .replace('>', '_')
+            .replace('|', '_')
+            .replace('.', '')  # Remove periods entirely
+            .replace(' ', '_')  # Replace spaces last
+            .strip('_')  # Remove leading/trailing underscores
+            [:50]  # Limit length
+            .rstrip('._')  # Ensure doesn't end with space or period
+        )
+    
+    @classmethod
+    def build_client_directory_path(
+        cls,
+        client_customer_code: str,
+        client_name: str = None,
+        policy_number: str = None
+    ) -> Path:
+        """
+        Build standardized path for client documents with consistent sanitization.
+        
+        Args:
+            client_customer_code: Client customer code
+            client_name: Optional client name (will be sanitized)
+            policy_number: Optional policy number for policy-specific folder
+            
+        Returns:
+            Path: Directory path for documents
+        """
+        # Build directory name: {customer_code}_{client_name}
+        if client_name:
+            sanitized_name = cls.sanitize_client_name(client_name)
+            dir_name = f"{client_customer_code}_{sanitized_name}"
+        else:
+            dir_name = client_customer_code
+        
+        # Build path: docs/clientdocuments/{dir_name}/{policy_number or 'general'}/
+        if policy_number:
+            # Sanitize policy number
+            policy_folder = policy_number.replace('/', '_').replace('\\', '_').replace(' ', '_')
+            return cls.BASE_UPLOAD_DIR / dir_name / policy_folder
+        else:
+            return cls.BASE_UPLOAD_DIR / dir_name / 'general'
+    
+    @classmethod
+    def ensure_directory(cls, directory_path: Path) -> Path:
+        """
+        Create directory with proper permissions and ownership for Docker/Unraid.
+        
+        Args:
+            directory_path: Path to create
+            
+        Returns:
+            Path: Created directory path
+        """
+        # Create directory
+        directory_path.mkdir(parents=True, exist_ok=True)
+        
+        # Set permissions and ownership for Docker/Unraid compatibility
+        try:
+            os.chmod(directory_path, 0o777)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(directory_path, int(puid), int(pgid))
+        except Exception:
+            pass  # Continue even if chmod/chown fails
+        
+        return directory_path
+    
     @classmethod
     def validate_file(cls, file: FileStorage) -> tuple[str, str]:
         """
@@ -94,78 +182,32 @@ class DocumentService:
         unique_suffix = str(uuid.uuid4())[:8]
         stored_filename = f"{name_without_ext}_{unique_suffix}.{extension}"
         
-        # Get client name for directory
-        from models import Client
+        # Get client name and policy number for directory path
+        from models import Client, Policy
         client_name_part = None
+        policy_number = None
+        
         client = Client.query.filter_by(customer_code=client_customer_code).first()
         if client:
             if client.company_name:
-                # Sanitize for Windows filesystem: remove/replace problematic characters
                 client_name_part = client.company_name
             else:
                 client_name_part = f"{client.first_name} {client.last_name}"
-            
-            # Sanitize the name for filesystem use
-            # Replace problematic characters for Windows
-            client_name_part = (
-                client_name_part
-                .replace('/', '_')
-                .replace('\\', '_')
-                .replace(':', '_')
-                .replace('*', '_')
-                .replace('?', '_')
-                .replace('"', '_')
-                .replace('<', '_')
-                .replace('>', '_')
-                .replace('|', '_')
-                .replace('.', '')  # Remove periods entirely
-                .replace(' ', '_')  # Replace spaces last
-                .strip('_')  # Remove leading/trailing underscores
-            )
-            # Limit length and ensure it doesn't end with a space or period
-            client_name_part = client_name_part[:50].rstrip('._')
-        
-        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_number or 'general'}/
-        if client_name_part:
-            dir_name = f"{client_customer_code}_{client_name_part}"
-        else:
-            dir_name = client_customer_code
         
         if policy_id:
-            # Get policy number for directory
-            from models import Policy
             policy = Policy.query.get(policy_id)
             if policy:
-                policy_dir = policy.policy_number
+                policy_number = policy.policy_number
             else:
-                # Fallback to policy_id if policy not found
-                policy_dir = str(policy_id)
-            file_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_dir
-        else:
-            file_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
+                policy_number = str(policy_id)  # Fallback
         
-        # Create directory if it doesn't exist
-        file_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
-        try:
-            os.chmod(file_dir, 0o777)
-            # Also set permissions on parent client directory
-            client_dir = cls.BASE_UPLOAD_DIR / dir_name
-            if client_dir.exists():
-                os.chmod(client_dir, 0o777)
-            
-            # Set ownership if running in Docker (PUID/PGID env vars)
-            puid = os.environ.get('PUID')
-            pgid = os.environ.get('PGID')
-            if puid and pgid:
-                uid = int(puid)
-                gid = int(pgid)
-                os.chown(file_dir, uid, gid)
-                if client_dir.exists():
-                    os.chown(client_dir, uid, gid)
-        except Exception:
-            pass  # Continue even if chmod/chown fails
+        # Use centralized path building and directory creation
+        file_dir = cls.build_client_directory_path(
+            client_customer_code=client_customer_code,
+            client_name=client_name_part,
+            policy_number=policy_number
+        )
+        cls.ensure_directory(file_dir)
         
         # Full absolute path for saving
         full_path = file_dir / stored_filename
@@ -234,58 +276,13 @@ class DocumentService:
         Returns:
             Path: Path to the created policy directory
         """
-        # Sanitize client name for filesystem
-        client_name_part = (
-            client_name
-            .replace('/', '_')
-            .replace('\\', '_')
-            .replace(':', '_')
-            .replace('*', '_')
-            .replace('?', '_')
-            .replace('"', '_')
-            .replace('<', '_')
-            .replace('>', '_')
-            .replace('|', '_')
-            .replace('.', '')  # Remove periods entirely
-            .replace(' ', '_')  # Replace spaces last
-            .strip('_')  # Remove leading/trailing underscores
+        # Use centralized path building and directory creation
+        policy_dir = cls.build_client_directory_path(
+            client_customer_code=client_customer_code,
+            client_name=client_name,
+            policy_number=policy_number
         )
-        # Limit length and ensure it doesn't end with a space or period
-        client_name_part = client_name_part[:50].rstrip('._')
-        
-        # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_number}/
-        if client_name_part:
-            dir_name = f"{client_customer_code}_{client_name_part}"
-        else:
-            dir_name = client_customer_code
-        
-        policy_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_number
-        
-        # Create directory if it doesn't exist
-        policy_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Set permissions and ownership for Docker/Unraid compatibility (PUID=99, PGID=100, umask=000)
-        # Set full permissions (777) on the entire directory tree
-        client_dir = cls.BASE_UPLOAD_DIR / dir_name
-        try:
-            # Set permissions
-            if client_dir.exists():
-                os.chmod(client_dir, 0o777)
-            os.chmod(policy_dir, 0o777)
-            
-            # Set ownership if running in Docker (PUID/PGID env vars)
-            puid = os.environ.get('PUID')
-            pgid = os.environ.get('PGID')
-            if puid and pgid:
-                uid = int(puid)
-                gid = int(pgid)
-                if client_dir.exists():
-                    os.chown(client_dir, uid, gid)
-                os.chown(policy_dir, uid, gid)
-        except Exception as e:
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.warning(f"Could not set permissions/ownership on {policy_dir}: {e}")
+        cls.ensure_directory(policy_dir)
         
         # Log the creation
         import logging
@@ -405,61 +402,35 @@ class DocumentService:
             # Reassign document to different policy (move file)
             old_path = cls.PROJECT_ROOT / document.file_path
             
-            # Get client name for new directory structure
-            from models import Client
+            # Get client name and policy number for new directory structure
+            from models import Client, Policy
             client = Client.query.filter_by(customer_code=document.client_customer_code).first()
             client_name_part = None
+            policy_number = None
             
             if client:
                 if client.company_name:
                     client_name_part = client.company_name
                 else:
                     client_name_part = f"{client.first_name} {client.last_name}"
-                
-                # Sanitize the name for filesystem use
-                client_name_part = (
-                    client_name_part
-                    .replace('/', '_')
-                    .replace('\\', '_')
-                    .replace(':', '_')
-                    .replace('*', '_')
-                    .replace('?', '_')
-                    .replace('"', '_')
-                    .replace('<', '_')
-                    .replace('>', '_')
-                    .replace('|', '_')
-                    .replace('.', '')
-                    .replace(' ', '_')
-                    .strip('_')
-                )
-                client_name_part = client_name_part[:50].rstrip('._')
             
-            # Build directory name with client name
-            if client_name_part:
-                dir_name = f"{document.client_customer_code}_{client_name_part}"
-            else:
-                dir_name = document.client_customer_code
-            
-            # New path with proper directory structure using policy_number
             if policy_id:
-                # Get policy number for directory
-                from models import Policy
                 policy = Policy.query.get(policy_id)
                 if policy:
-                    policy_dir = policy.policy_number
+                    policy_number = policy.policy_number
                 else:
-                    # Fallback to policy_id if policy not found
-                    policy_dir = str(policy_id)
-                new_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_dir
-            else:
-                new_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
+                    policy_number = str(policy_id)  # Fallback
             
-            new_dir.mkdir(parents=True, exist_ok=True)
+            # Use centralized path building and directory creation
+            new_dir = cls.build_client_directory_path(
+                client_customer_code=document.client_customer_code,
+                client_name=client_name_part,
+                policy_number=policy_number
+            )
+            cls.ensure_directory(new_dir)
             
-            # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
+            # Set permissions on parent client directory
             try:
-                os.chmod(new_dir, 0o777)
-                # Also set permissions on parent client directory
                 client_dir = cls.BASE_UPLOAD_DIR / dir_name
                 if client_dir.exists():
                     os.chmod(client_dir, 0o777)
@@ -592,23 +563,15 @@ class DocumentService:
         # Build file path: docs/users/{user_id}/tax/{tax_year}/{filename}
         tax_year = expense_date_obj.year
         file_dir = cls.PROJECT_ROOT / 'docs' / 'users' / str(user_id) / 'tax' / str(tax_year)
-        file_dir.mkdir(parents=True, exist_ok=True)
+        cls.ensure_directory(file_dir)
         
-        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
+        # Continue setting ownership on parent directories for tax docs
         try:
-            os.chmod(file_dir, 0o777)
-            # Set permissions on parent directories too
-            for parent in [file_dir.parent, file_dir.parent.parent]:
-                if parent.exists():
-                    os.chmod(parent, 0o777)
-            
-            # Set ownership if running in Docker
             puid = os.environ.get('PUID')
             pgid = os.environ.get('PGID')
             if puid and pgid:
                 uid = int(puid)
                 gid = int(pgid)
-                os.chown(file_dir, uid, gid)
                 for parent in [file_dir.parent, file_dir.parent.parent]:
                     if parent.exists():
                         os.chown(parent, uid, gid)
