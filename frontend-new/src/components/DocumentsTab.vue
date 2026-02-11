@@ -129,8 +129,13 @@ const handleImported = async () => {
 }
 
 const handleView = (document) => {
-  documentToView.value = document
-  showViewDialog.value = true
+  // Open document in new tab to bypass CSP frame-src restrictions
+  const viewUrl = `/api/documents/${document.id}/view`
+  window.open(viewUrl, '_blank')
+  
+  // Old iframe approach - disabled due to CSP
+  // documentToView.value = document
+  // showViewDialog.value = true
 }
 
 const handleDownload = async (document) => {
