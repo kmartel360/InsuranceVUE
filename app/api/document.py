@@ -1169,9 +1169,24 @@ def scan_client_documents(customer_code):
         else:
             client_name = f"{client.first_name} {client.last_name}"
         
-        # Use same sanitization as DocumentService.create_policy_directory
-        client_name_part = ''.join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in client_name)
-        client_name_part = client_name_part.replace(' ', '_').strip('_')
+        # Use same sanitization as DocumentService
+        client_name_part = (
+            client_name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace(':', '_')
+            .replace('*', '_')
+            .replace('?', '_')
+            .replace('"', '_')
+            .replace('<', '_')
+            .replace('>', '_')
+            .replace('|', '_')
+            .replace('.', '')  # Remove periods entirely
+            .replace(' ', '_')  # Replace spaces last
+            .strip('_')  # Remove leading/trailing underscores
+        )
+        # Limit length and ensure it doesn't end with a space or period
+        client_name_part = client_name_part[:50].rstrip('._')
         
         # Possible directory names (old and new format)
         dir_names = [

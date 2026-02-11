@@ -235,8 +235,23 @@ class DocumentService:
             Path: Path to the created policy directory
         """
         # Sanitize client name for filesystem
-        client_name_part = ''.join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in client_name)
-        client_name_part = client_name_part.replace(' ', '_').strip('_')
+        client_name_part = (
+            client_name
+            .replace('/', '_')
+            .replace('\\', '_')
+            .replace(':', '_')
+            .replace('*', '_')
+            .replace('?', '_')
+            .replace('"', '_')
+            .replace('<', '_')
+            .replace('>', '_')
+            .replace('|', '_')
+            .replace('.', '')  # Remove periods entirely
+            .replace(' ', '_')  # Replace spaces last
+            .strip('_')  # Remove leading/trailing underscores
+        )
+        # Limit length and ensure it doesn't end with a space or period
+        client_name_part = client_name_part[:50].rstrip('._')
         
         # Build directory name: docs/clientdocuments/{customer_code}_{client_name}/{policy_number}/
         if client_name_part:
