@@ -50,9 +50,13 @@ class TemplateService:
                 try:
                     from docx2pdf import convert
                     convert(docx_path, pdf_path)
-                    # Set file permissions for Docker/Unraid compatibility
+                    # Set file permissions and ownership for Docker/Unraid compatibility
                     try:
                         os.chmod(pdf_path, 0o666)
+                        puid = os.environ.get('PUID')
+                        pgid = os.environ.get('PGID')
+                        if puid and pgid:
+                            os.chown(pdf_path, int(puid), int(pgid))
                     except Exception:
                         pass
                     return True
@@ -86,10 +90,14 @@ class TemplateService:
                         temp_pdf = os.path.join(output_dir, base_name)
                         if os.path.exists(temp_pdf) and temp_pdf != pdf_path:
                             os.rename(temp_pdf, pdf_path)
-                        # Set file permissions for Docker/Unraid compatibility
+                        # Set file permissions and ownership for Docker/Unraid compatibility
                         if os.path.exists(pdf_path):
                             try:
                                 os.chmod(pdf_path, 0o666)
+                                puid = os.environ.get('PUID')
+                                pgid = os.environ.get('PGID')
+                                if puid and pgid:
+                                    os.chown(pdf_path, int(puid), int(pgid))
                             except Exception:
                                 pass
                         return os.path.exists(pdf_path)
@@ -205,11 +213,15 @@ class TemplateService:
         # Ensure storage directory exists
         os.makedirs(TemplateService.TEMPLATE_STORAGE_PATH, exist_ok=True)
         
-        # Set permissions for Docker/Unraid compatibility (umask=000)
+        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(TemplateService.TEMPLATE_STORAGE_PATH, 0o777)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(TemplateService.TEMPLATE_STORAGE_PATH, int(puid), int(pgid))
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         # Use original filename with short UUID suffix to prevent collisions
         file_ext = file.filename.rsplit('.', 1)[-1].lower()
@@ -222,11 +234,15 @@ class TemplateService:
         # Save file to disk
         file.save(file_path)
         
-        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(file_path, 0o666)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(file_path, int(puid), int(pgid))
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         try:
             # Extract variables from template
@@ -506,15 +522,25 @@ class TemplateService:
             
             os.makedirs(output_dir, exist_ok=True)
             
-            # Set permissions for Docker/Unraid compatibility (umask=000)
+            # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
             try:
                 os.chmod(output_dir, 0o777)
                 # Also set permissions on parent directories
                 parent_dir = os.path.dirname(output_dir)
                 if os.path.exists(parent_dir):
                     os.chmod(parent_dir, 0o777)
+                
+                # Set ownership
+                puid = os.environ.get('PUID')
+                pgid = os.environ.get('PGID')
+                if puid and pgid:
+                    uid = int(puid)
+                    gid = int(pgid)
+                    os.chown(output_dir, uid, gid)
+                    if os.path.exists(parent_dir):
+                        os.chown(parent_dir, uid, gid)
             except Exception:
-                pass  # Continue even if chmod fails
+                pass  # Continue even if chmod/chown fails
             
             # Add short UUID suffix to prevent collisions while keeping name recognizable
             name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename
@@ -527,11 +553,15 @@ class TemplateService:
             temp_docx_path = output_path.replace('.pdf', '.docx')
             doc.save(temp_docx_path)
             
-            # Set file permissions for Docker/Unraid compatibility (umask=000)
+            # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
             try:
                 os.chmod(temp_docx_path, 0o666)
+                puid = os.environ.get('PUID')
+                pgid = os.environ.get('PGID')
+                if puid and pgid:
+                    os.chown(temp_docx_path, int(puid), int(pgid))
             except Exception:
-                pass  # Continue even if chmod fails
+                pass  # Continue even if chmod/chown fails
             
             # Convert to PDF using platform-appropriate method
             conversion_success = TemplateService.convert_docx_to_pdf(temp_docx_path, output_path)

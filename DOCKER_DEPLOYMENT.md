@@ -20,8 +20,8 @@ The application supports the following environment variables for Docker/Unraid c
 
 For proper file permissions in Docker containers, especially on Unraid:
 
-- `PUID` - User ID to run the application as (default: `99` for Unraid)
-- `PGID` - Group ID to run the application as (default: `100` for Unraid)
+- `PUID` - User ID for file ownership (default: `99` for Unraid)
+- `PGID` - Group ID for file ownership (default: `100` for Unraid)
 - `UMASK` - File creation mask (default: `000` for full permissions)
 
 **Unraid Defaults:**
@@ -31,7 +31,13 @@ PGID=100
 UMASK=000
 ```
 
-These ensure that files created by the application have proper permissions and can be accessed by other Unraid applications or network shares.
+**How it works:**
+- The container runs as root for compatibility
+- All files and directories are created with 777/666 permissions (based on umask)
+- Ownership is set to PUID:PGID (99:100 on Unraid = nobody:users)
+- This ensures files are accessible to other Unraid applications and network shares
+
+**Note:** The application runs as root inside the container, but all created files are owned by UID:GID specified in the environment variables, making them accessible from the host system (Unraid) as the nobody:users user.
 
 ## Quick Start with Docker Compose
 

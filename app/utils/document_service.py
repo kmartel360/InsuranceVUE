@@ -147,15 +147,25 @@ class DocumentService:
         # Create directory if it doesn't exist
         file_dir.mkdir(parents=True, exist_ok=True)
         
-        # Set permissions for Docker/Unraid compatibility (umask=000)
+        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(file_dir, 0o777)
             # Also set permissions on parent client directory
             client_dir = cls.BASE_UPLOAD_DIR / dir_name
             if client_dir.exists():
                 os.chmod(client_dir, 0o777)
+            
+            # Set ownership if running in Docker (PUID/PGID env vars)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                uid = int(puid)
+                gid = int(pgid)
+                os.chown(file_dir, uid, gid)
+                if client_dir.exists():
+                    os.chown(client_dir, uid, gid)
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         # Full absolute path for saving
         full_path = file_dir / stored_filename
@@ -166,11 +176,16 @@ class DocumentService:
         # Save file to disk
         file.save(str(full_path))
         
-        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(full_path, 0o666)
+            # Set ownership if running in Docker
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(full_path, int(puid), int(pgid))
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         # Get file size
         file_size = os.path.getsize(str(full_path))
@@ -234,17 +249,28 @@ class DocumentService:
         # Create directory if it doesn't exist
         policy_dir.mkdir(parents=True, exist_ok=True)
         
-        # Set permissions for Docker/Unraid compatibility (PUID=99, PGID=100, umask=000)
+        # Set permissions and ownership for Docker/Unraid compatibility (PUID=99, PGID=100, umask=000)
         # Set full permissions (777) on the entire directory tree
         client_dir = cls.BASE_UPLOAD_DIR / dir_name
         try:
+            # Set permissions
             if client_dir.exists():
                 os.chmod(client_dir, 0o777)
             os.chmod(policy_dir, 0o777)
+            
+            # Set ownership if running in Docker (PUID/PGID env vars)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                uid = int(puid)
+                gid = int(pgid)
+                if client_dir.exists():
+                    os.chown(client_dir, uid, gid)
+                os.chown(policy_dir, uid, gid)
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
-            logger.warning(f"Could not set permissions on {policy_dir}: {e}")
+            logger.warning(f"Could not set permissions/ownership on {policy_dir}: {e}")
         
         # Log the creation
         import logging
@@ -415,15 +441,25 @@ class DocumentService:
             
             new_dir.mkdir(parents=True, exist_ok=True)
             
-            # Set permissions for Docker/Unraid compatibility (umask=000)
+            # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
             try:
                 os.chmod(new_dir, 0o777)
                 # Also set permissions on parent client directory
                 client_dir = cls.BASE_UPLOAD_DIR / dir_name
                 if client_dir.exists():
                     os.chmod(client_dir, 0o777)
+                
+                # Set ownership if running in Docker
+                puid = os.environ.get('PUID')
+                pgid = os.environ.get('PGID')
+                if puid and pgid:
+                    uid = int(puid)
+                    gid = int(pgid)
+                    os.chown(new_dir, uid, gid)
+                    if client_dir.exists():
+                        os.chown(client_dir, uid, gid)
             except Exception:
-                pass  # Continue even if chmod fails
+                pass  # Continue even if chmod/chown fails
             
             new_path = new_dir / document.stored_filename
             
@@ -434,6 +470,15 @@ class DocumentService:
             if old_path.exists() and old_path != new_path:
                 import shutil
                 shutil.move(str(old_path), str(new_path))
+                
+                # Set ownership on moved file
+                try:
+                    puid = os.environ.get('PUID')
+                    pgid = os.environ.get('PGID')
+                    if puid and pgid:
+                        os.chown(new_path, int(puid), int(pgid))
+                except Exception:
+                    pass
                 
                 # Clean up old directory if empty
                 try:
@@ -534,26 +579,42 @@ class DocumentService:
         file_dir = cls.PROJECT_ROOT / 'docs' / 'users' / str(user_id) / 'tax' / str(tax_year)
         file_dir.mkdir(parents=True, exist_ok=True)
         
-        # Set permissions for Docker/Unraid compatibility (umask=000)
+        # Set permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(file_dir, 0o777)
             # Set permissions on parent directories too
             for parent in [file_dir.parent, file_dir.parent.parent]:
                 if parent.exists():
                     os.chmod(parent, 0o777)
+            
+            # Set ownership if running in Docker
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                uid = int(puid)
+                gid = int(pgid)
+                os.chown(file_dir, uid, gid)
+                for parent in [file_dir.parent, file_dir.parent.parent]:
+                    if parent.exists():
+                        os.chown(parent, uid, gid)
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         file_path = file_dir / stored_filename
         
         # Save file
         file.save(str(file_path))
         
-        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
         try:
             os.chmod(file_path, 0o666)
+            # Set ownership if running in Docker
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(file_path, int(puid), int(pgid))
         except Exception:
-            pass  # Continue even if chmod fails
+            pass  # Continue even if chmod/chown fails
         
         # Get file info
         file_size = file_path.stat().st_size
@@ -684,11 +745,16 @@ class DocumentService:
             with open(pdf_path, 'wb') as f:
                 f.write(img2pdf.convert(source_path))
             
-            # Set file permissions for Docker/Unraid compatibility (umask=000)
+            # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
             try:
                 os.chmod(pdf_path, 0o666)
+                # Set ownership if running in Docker
+                puid = os.environ.get('PUID')
+                pgid = os.environ.get('PGID')
+                if puid and pgid:
+                    os.chown(pdf_path, int(puid), int(pgid))
             except Exception:
-                pass  # Continue even if chmod fails
+                pass  # Continue even if chmod/chown fails
             
             # Clean up temp file if created
             if '_temp.jpg' in source_path:
@@ -723,9 +789,14 @@ class DocumentService:
                 try:
                     from docx2pdf import convert
                     convert(str(docx_path), str(pdf_path))
-                    # Set file permissions for Docker/Unraid compatibility
+                    # Set file permissions and ownership for Docker/Unraid compatibility
                     try:
                         os.chmod(pdf_path, 0o666)
+                        # Set ownership if running in Docker
+                        puid = os.environ.get('PUID')
+                        pgid = os.environ.get('PGID')
+                        if puid and pgid:
+                            os.chown(pdf_path, int(puid), int(pgid))
                     except Exception:
                         pass
                     return True
@@ -755,10 +826,15 @@ class DocumentService:
                         temp_pdf = output_dir / base_name
                         if temp_pdf.exists() and temp_pdf != pdf_path:
                             temp_pdf.rename(pdf_path)
-                        # Set file permissions for Docker/Unraid compatibility
+                        # Set file permissions and ownership for Docker/Unraid compatibility
                         if pdf_path.exists():
                             try:
                                 os.chmod(pdf_path, 0o666)
+                                # Set ownership if running in Docker
+                                puid = os.environ.get('PUID')
+                                pgid = os.environ.get('PGID')
+                                if puid and pgid:
+                                    os.chown(pdf_path, int(puid), int(pgid))
                             except Exception:
                                 pass
                         return pdf_path.exists()
