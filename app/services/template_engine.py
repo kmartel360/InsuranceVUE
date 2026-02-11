@@ -316,7 +316,11 @@ class TemplateEngine:
                 self._replace_in_paragraph(para, mapping, preserve_formatting)
         
         # Save generated document
-        from pathlib import Path\n        from app.utils.document_service import DocumentService\n        output_dir = Path(output_path).parent\n        DocumentService.ensure_directory(output_dir)\n        doc.save(output_path)
+        from pathlib import Path
+        from app.utils.document_service import DocumentService
+        output_dir = Path(output_path).parent
+        DocumentService.ensure_directory(output_dir)
+        doc.save(output_path)
         
         return output_path
     
