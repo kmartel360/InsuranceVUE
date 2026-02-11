@@ -3,7 +3,7 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies
+# Install system dependencies including su-exec for user switching
 RUN apt-get update && apt-get install -y \
     gcc \
     postgresql-client \
@@ -12,11 +12,16 @@ RUN apt-get update && apt-get install -y \
     libreoffice-calc \
     libreoffice-java-common \
     default-jre-headless \
+    su-exec \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy entrypoint script first
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Copy application code
 COPY . .
@@ -26,6 +31,9 @@ RUN mkdir -p instance/exported_certificates docs/clientcertificates flask_sessio
 
 # Expose port
 EXPOSE 5000
+
+# Set entrypoint to handle PUID/PGID/UMASK
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # Use gunicorn for production
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-", "run:app"]

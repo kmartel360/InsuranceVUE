@@ -50,6 +50,11 @@ class TemplateService:
                 try:
                     from docx2pdf import convert
                     convert(docx_path, pdf_path)
+                    # Set file permissions for Docker/Unraid compatibility
+                    try:
+                        os.chmod(pdf_path, 0o666)
+                    except Exception:
+                        pass
                     return True
                 except Exception as e:
                     print(f"docx2pdf conversion failed: {e}")
@@ -81,6 +86,12 @@ class TemplateService:
                         temp_pdf = os.path.join(output_dir, base_name)
                         if os.path.exists(temp_pdf) and temp_pdf != pdf_path:
                             os.rename(temp_pdf, pdf_path)
+                        # Set file permissions for Docker/Unraid compatibility
+                        if os.path.exists(pdf_path):
+                            try:
+                                os.chmod(pdf_path, 0o666)
+                            except Exception:
+                                pass
                         return os.path.exists(pdf_path)
                     else:
                         print(f"LibreOffice conversion failed: {result.stderr}")
@@ -194,6 +205,12 @@ class TemplateService:
         # Ensure storage directory exists
         os.makedirs(TemplateService.TEMPLATE_STORAGE_PATH, exist_ok=True)
         
+        # Set permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(TemplateService.TEMPLATE_STORAGE_PATH, 0o777)
+        except Exception:
+            pass  # Continue even if chmod fails
+        
         # Use original filename with short UUID suffix to prevent collisions
         file_ext = file.filename.rsplit('.', 1)[-1].lower()
         original_filename = secure_filename(file.filename)
@@ -204,6 +221,12 @@ class TemplateService:
         
         # Save file to disk
         file.save(file_path)
+        
+        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(file_path, 0o666)
+        except Exception:
+            pass  # Continue even if chmod fails
         
         try:
             # Extract variables from template
@@ -483,6 +506,16 @@ class TemplateService:
             
             os.makedirs(output_dir, exist_ok=True)
             
+            # Set permissions for Docker/Unraid compatibility (umask=000)
+            try:
+                os.chmod(output_dir, 0o777)
+                # Also set permissions on parent directories
+                parent_dir = os.path.dirname(output_dir)
+                if os.path.exists(parent_dir):
+                    os.chmod(parent_dir, 0o777)
+            except Exception:
+                pass  # Continue even if chmod fails
+            
             # Add short UUID suffix to prevent collisions while keeping name recognizable
             name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename
             file_ext = output_filename.rsplit('.', 1)[-1] if '.' in output_filename else 'pdf'
@@ -493,6 +526,12 @@ class TemplateService:
             # Save as temporary .docx first
             temp_docx_path = output_path.replace('.pdf', '.docx')
             doc.save(temp_docx_path)
+            
+            # Set file permissions for Docker/Unraid compatibility (umask=000)
+            try:
+                os.chmod(temp_docx_path, 0o666)
+            except Exception:
+                pass  # Continue even if chmod fails
             
             # Convert to PDF using platform-appropriate method
             conversion_success = TemplateService.convert_docx_to_pdf(temp_docx_path, output_path)

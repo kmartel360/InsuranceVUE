@@ -1699,6 +1699,13 @@ def merge_documents():
             with open(output_path, 'wb') as output_file:
                 merger.write(output_file)
             merger.close()
+            
+            # Set file permissions for Docker/Unraid compatibility (umask=000)
+            try:
+                os.chmod(output_path, 0o666)
+            except Exception:
+                pass  # Continue even if chmod fails
+                
         except Exception as e:
             merger.close()
             # Clean up temp files

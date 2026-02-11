@@ -147,6 +147,16 @@ class DocumentService:
         # Create directory if it doesn't exist
         file_dir.mkdir(parents=True, exist_ok=True)
         
+        # Set permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(file_dir, 0o777)
+            # Also set permissions on parent client directory
+            client_dir = cls.BASE_UPLOAD_DIR / dir_name
+            if client_dir.exists():
+                os.chmod(client_dir, 0o777)
+        except Exception:
+            pass  # Continue even if chmod fails
+        
         # Full absolute path for saving
         full_path = file_dir / stored_filename
         
@@ -155,6 +165,12 @@ class DocumentService:
         
         # Save file to disk
         file.save(str(full_path))
+        
+        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(full_path, 0o666)
+        except Exception:
+            pass  # Continue even if chmod fails
         
         # Get file size
         file_size = os.path.getsize(str(full_path))
@@ -217,6 +233,18 @@ class DocumentService:
         
         # Create directory if it doesn't exist
         policy_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Set permissions for Docker/Unraid compatibility (PUID=99, PGID=100, umask=000)
+        # Set full permissions (777) on the entire directory tree
+        client_dir = cls.BASE_UPLOAD_DIR / dir_name
+        try:
+            if client_dir.exists():
+                os.chmod(client_dir, 0o777)
+            os.chmod(policy_dir, 0o777)
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.warning(f"Could not set permissions on {policy_dir}: {e}")
         
         # Log the creation
         import logging
@@ -386,6 +414,17 @@ class DocumentService:
                 new_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
             
             new_dir.mkdir(parents=True, exist_ok=True)
+            
+            # Set permissions for Docker/Unraid compatibility (umask=000)
+            try:
+                os.chmod(new_dir, 0o777)
+                # Also set permissions on parent client directory
+                client_dir = cls.BASE_UPLOAD_DIR / dir_name
+                if client_dir.exists():
+                    os.chmod(client_dir, 0o777)
+            except Exception:
+                pass  # Continue even if chmod fails
+            
             new_path = new_dir / document.stored_filename
             
             # Relative path for database
@@ -495,10 +534,26 @@ class DocumentService:
         file_dir = cls.PROJECT_ROOT / 'docs' / 'users' / str(user_id) / 'tax' / str(tax_year)
         file_dir.mkdir(parents=True, exist_ok=True)
         
+        # Set permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(file_dir, 0o777)
+            # Set permissions on parent directories too
+            for parent in [file_dir.parent, file_dir.parent.parent]:
+                if parent.exists():
+                    os.chmod(parent, 0o777)
+        except Exception:
+            pass  # Continue even if chmod fails
+        
         file_path = file_dir / stored_filename
         
         # Save file
         file.save(str(file_path))
+        
+        # Set file permissions for Docker/Unraid compatibility (umask=000)
+        try:
+            os.chmod(file_path, 0o666)
+        except Exception:
+            pass  # Continue even if chmod fails
         
         # Get file info
         file_size = file_path.stat().st_size
@@ -629,6 +684,12 @@ class DocumentService:
             with open(pdf_path, 'wb') as f:
                 f.write(img2pdf.convert(source_path))
             
+            # Set file permissions for Docker/Unraid compatibility (umask=000)
+            try:
+                os.chmod(pdf_path, 0o666)
+            except Exception:
+                pass  # Continue even if chmod fails
+            
             # Clean up temp file if created
             if '_temp.jpg' in source_path:
                 os.remove(source_path)
@@ -662,6 +723,11 @@ class DocumentService:
                 try:
                     from docx2pdf import convert
                     convert(str(docx_path), str(pdf_path))
+                    # Set file permissions for Docker/Unraid compatibility
+                    try:
+                        os.chmod(pdf_path, 0o666)
+                    except Exception:
+                        pass
                     return True
                 except Exception as e:
                     print(f"docx2pdf conversion failed: {e}")
@@ -689,6 +755,12 @@ class DocumentService:
                         temp_pdf = output_dir / base_name
                         if temp_pdf.exists() and temp_pdf != pdf_path:
                             temp_pdf.rename(pdf_path)
+                        # Set file permissions for Docker/Unraid compatibility
+                        if pdf_path.exists():
+                            try:
+                                os.chmod(pdf_path, 0o666)
+                            except Exception:
+                                pass
                         return pdf_path.exists()
                     else:
                         print(f"LibreOffice conversion failed: {result.stderr}")

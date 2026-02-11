@@ -33,6 +33,9 @@ services:
       SESSION_TYPE: sqlalchemy
       SESSION_SQLALCHEMY_TABLE: sessions
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
+      PUID: ${PUID:-99}
+      PGID: ${PGID:-100}
+      UMASK: ${UMASK:-000}
     volumes:
       - ./instance:/app/instance
       - ./docs:/app/docs
@@ -42,18 +45,6 @@ services:
     networks:
       - app-network
     restart: unless-stopped
-    command: >
-      sh -c "
-        echo 'Waiting for database...' &&
-        sleep 5 &&
-        if [ \"$$SKIP_MIGRATIONS\" != \"true\" ]; then
-          python run_migrations.py || exit 1
-        else
-          echo 'Skipping migrations (SKIP_MIGRATIONS=true)'
-        fi &&
-        echo 'Starting gunicorn...' &&
-        gunicorn --bind 0.0.0.0:5000 --workers 4 --timeout 120 --access-logfile - --error-logfile - run:app
-      "
 
   frontend:
     image: ${DOCKERHUB_USERNAME}/insurance_frontend:latest
