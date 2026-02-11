@@ -23,30 +23,6 @@ class DocumentService:
     BASE_UPLOAD_DIR = PROJECT_ROOT / 'docs' / 'clientdocuments'
     
     @classmethod
-    def ensure_directory_permissions(cls, directory: Path) -> None:
-        """
-        Ensure directory and all parent directories have correct permissions.
-        
-        Args:
-            directory: Path to directory to set permissions on
-        """
-        # Set permissions on the directory and all parents up to BASE_UPLOAD_DIR
-        current = directory
-        while current >= cls.BASE_UPLOAD_DIR:
-            try:
-                if current.exists():
-                    os.chmod(current, 0o777)
-            except (OSError, PermissionError) as e:
-                # Log but don't fail if we can't set permissions
-                import logging
-                logger = logging.getLogger(__name__)
-                logger.warning(f"Could not set permissions on {current}: {e}")
-            
-            if current == cls.BASE_UPLOAD_DIR:
-                break
-            current = current.parent
-    
-    @classmethod
     def validate_file(cls, file: FileStorage) -> tuple[str, str]:
         """
         Validate uploaded file.
@@ -168,10 +144,8 @@ class DocumentService:
         else:
             file_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
         
-        # Create directory if it doesn't exist with full permissions
-        file_dir.mkdir(parents=True, exist_ok=True, mode=0o777)
-        # Ensure permissions are set on directory and all parents
-        cls.ensure_directory_permissions(file_dir)
+        # Create directory if it doesn't exist
+        file_dir.mkdir(parents=True, exist_ok=True)
         
         # Full absolute path for saving
         full_path = file_dir / stored_filename
@@ -241,10 +215,8 @@ class DocumentService:
         
         policy_dir = cls.BASE_UPLOAD_DIR / dir_name / policy_number
         
-        # Create directory if it doesn't exist with full permissions
-        policy_dir.mkdir(parents=True, exist_ok=True, mode=0o777)
-        # Ensure permissions are set on directory and all parents
-        cls.ensure_directory_permissions(policy_dir)
+        # Create directory if it doesn't exist
+        policy_dir.mkdir(parents=True, exist_ok=True)
         
         # Log the creation
         import logging
@@ -413,9 +385,7 @@ class DocumentService:
             else:
                 new_dir = cls.BASE_UPLOAD_DIR / dir_name / 'general'
             
-            new_dir.mkdir(parents=True, exist_ok=True, mode=0o777)
-            # Ensure permissions are set on directory and all parents
-            cls.ensure_directory_permissions(new_dir)
+            new_dir.mkdir(parents=True, exist_ok=True)
             new_path = new_dir / document.stored_filename
             
             # Relative path for database
@@ -523,19 +493,7 @@ class DocumentService:
         # Build file path: docs/users/{user_id}/tax/{tax_year}/{filename}
         tax_year = expense_date_obj.year
         file_dir = cls.PROJECT_ROOT / 'docs' / 'users' / str(user_id) / 'tax' / str(tax_year)
-        file_dir.mkdir(parents=True, exist_ok=True, mode=0o777)
-        # Ensure permissions are set on directory and all parents
-        try:
-            current = file_dir
-            docs_dir = cls.PROJECT_ROOT / 'docs'
-            while current >= docs_dir:
-                if current.exists():
-                    os.chmod(current, 0o777)
-                if current == docs_dir:
-                    break
-                current = current.parent
-        except (OSError, PermissionError):
-            pass  # Continue even if we can't set permissions
+        file_dir.mkdir(parents=True, exist_ok=True)
         
         file_path = file_dir / stored_filename
         
