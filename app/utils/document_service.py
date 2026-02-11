@@ -218,6 +218,11 @@ class DocumentService:
         # Create directory if it doesn't exist
         policy_dir.mkdir(parents=True, exist_ok=True)
         
+        # Log the creation
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"Created policy directory: {policy_dir}")
+        
         return policy_dir
     
     @classmethod

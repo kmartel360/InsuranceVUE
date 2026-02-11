@@ -4,9 +4,13 @@ from app.extensions import db
 from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
+from app.utils.document_service import DocumentService
 from decimal import Decimal
 from datetime import date
 import models
+import logging
+
+logger = logging.getLogger(__name__)
 
 policy_event_schema = PolicyEventSchema()
 policy_events_schema = PolicyEventSchema(many=True)
@@ -195,6 +199,18 @@ def create_policy_event():
             event = handler.create_event(policy=policy, event_data=event_data)
             
             db.session.commit()
+            
+            # Create directory structure for the new policy
+            try:
+                directory = DocumentService.create_policy_directory(
+                    client_customer_code=client.customer_code,
+                    client_name=client.name,
+                    policy_number=policy.policy_number
+                )
+                logger.info(f"Created directory structure for policy {policy.policy_number} at {directory}")
+            except Exception as e:
+                # Log error but don't fail policy creation
+                logger.error(f"Failed to create directory for policy {policy.policy_number}: {e}", exc_info=True)
             
             # Return created policy with event using schemas
             return jsonify({
