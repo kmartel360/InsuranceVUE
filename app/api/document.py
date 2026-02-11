@@ -1453,6 +1453,7 @@ def _convert_image_to_pdf(image_path, output_pdf_path):
         
         # Open image to check format and size
         img = Image.open(image_path)
+        temp_path = None
         
         # Convert RGBA to RGB if necessary (PDFs don't support transparency)
         if img.mode in ('RGBA', 'LA', 'P'):
@@ -1461,17 +1462,20 @@ def _convert_image_to_pdf(image_path, output_pdf_path):
             temp_path = str(image_path) + '_temp.jpg'
             rgb_img.save(temp_path, 'JPEG', quality=95)
             img.close()
-            image_path = temp_path
+            # Use temp path as string for img2pdf
+            pdf_bytes = img2pdf.convert(temp_path)
         else:
             img.close()
+            # Convert original image path to string for img2pdf
+            pdf_bytes = img2pdf.convert(str(image_path))
         
-        # Convert to PDF
+        # Write PDF to file
         with open(output_pdf_path, 'wb') as f:
-            f.write(img2pdf.convert(image_path))
+            f.write(pdf_bytes)
         
         # Clean up temp file if created
-        if '_temp.jpg' in str(image_path):
-            os.remove(image_path)
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
         
         return True
     except Exception as e:
@@ -1827,14 +1831,16 @@ def merge_documents():
         # Create audit log
         try:
             create_audit_log(
-                action='merge_documents',
+                db=db,
+                operation='merge_documents',
                 entity_type='document',
                 entity_id=merged_doc.id,
-                details={
+                changes={
                     'source_document_ids': document_ids,
                     'output_filename': output_filename,
                     'client_customer_code': client_customer_code
-                }
+                },
+                note=f'Merged {len(documents)} documents into {output_filename}'
             )
         except Exception as e:
             print(f"Failed to create audit log: {e}")

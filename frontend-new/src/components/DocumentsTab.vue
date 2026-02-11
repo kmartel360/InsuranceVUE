@@ -539,6 +539,7 @@ onMounted(async () => {
       v-model="showMergeDialog"
       :documents="documents"
       :client-customer-code="customerCode"
+      :policies="policies"
       :category-id="selectedCategoryFilter"
       @merged="handleMerge"
       @success="handleMergeSuccess"

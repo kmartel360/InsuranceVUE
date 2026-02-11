@@ -88,6 +88,30 @@
                 :rules="[v => !!v || 'Filename is required']"
               ></v-text-field>
 
+              <v-select
+                v-model="selectedPolicyId"
+                :items="policies"
+                item-title="policy_number"
+                item-value="id"
+                label="Attach to Policy (Optional)"
+                variant="outlined"
+                density="comfortable"
+                class="mb-4"
+                clearable
+                hint="Select a policy to attach this merged document to"
+                persistent-hint
+              >
+                <template #item="{ props: itemProps, item }">
+                  <v-list-item v-bind="itemProps">
+                    <v-list-item-title>{{ item.raw.policy_number }}</v-list-item-title>
+                    <v-list-item-subtitle>
+                      {{ item.raw.insurance_company?.name || 'Unknown Company' }} - 
+                      {{ item.raw.policy_type?.name || 'Unknown Type' }}
+                    </v-list-item-subtitle>
+                  </v-list-item>
+                </template>
+              </v-select>
+
               <v-textarea
                 v-model="notes"
                 label="Notes (Optional)"
@@ -207,6 +231,10 @@ const props = defineProps({
     type: String,
     required: true
   },
+  policies: {
+    type: Array,
+    default: () => []
+  },
   policyId: {
     type: Number,
     default: null
@@ -230,6 +258,7 @@ const step = ref(1)
 const selectedDocuments = ref([])
 const orderedDocuments = ref([])
 const outputFilename = ref('Merged_Document')
+const selectedPolicyId = ref(props.policyId)
 const notes = ref('')
 const loading = ref(false)
 const drag = ref(false)
@@ -332,7 +361,7 @@ const mergeDocs = async () => {
       document_ids: documentIds,
       output_filename: outputFilename.value,
       client_customer_code: props.clientCustomerCode,
-      policy_id: props.policyId,
+      policy_id: selectedPolicyId.value,
       category_id: props.categoryId,
       notes: notes.value
     })
