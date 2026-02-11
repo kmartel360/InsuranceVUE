@@ -156,7 +156,7 @@ const handleDownload = async (document) => {
 
 const viewerUrl = computed(() => {
   if (!documentToView.value) return null
-  return `${import.meta.env.VITE_API_URL}/api/documents/${documentToView.value.id}/view`
+  return `/api/documents/${documentToView.value.id}/view`
 })
 
 const isViewableInline = computed(() => {
