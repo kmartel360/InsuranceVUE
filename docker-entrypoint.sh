@@ -11,20 +11,17 @@ echo "Starting with PUID=$PUID, PGID=$PGID, UMASK=$UMASK"
 # Set umask
 umask $UMASK
 
-# Create group if it doesn't exist
-if ! getent group $PGID >/dev/null 2>&1; then
-    echo "Creating group with GID $PGID"
-    groupadd -g $PGID appgroup
+# Check if user and group exist - if they do, we're good (like on Unraid)
+if getent passwd $PUID >/dev/null 2>&1; then
+    echo "User with UID $PUID already exists (using existing user)"
 else
-    echo "Group with GID $PGID already exists"
-fi
-
-# Create user if it doesn't exist
-if ! getent passwd $PUID >/dev/null 2>&1; then
     echo "Creating user with UID $PUID"
-    useradd -u $PUID -g $PGID -d /app -s /bin/bash appuser
-else
-    echo "User with UID $PUID already exists"
+    # Create group first if needed
+    if ! getent group $PGID >/dev/null 2>&1; then
+        groupadd -g $PGID appgroup || echo "Warning: Could not create group, using existing GID $PGID"
+    fi
+    # Create user
+    useradd -u $PUID -g $PGID -d /app -s /bin/bash appuser || echo "Warning: Could not create user, using existing UID $PUID"
 fi
 
 # Create necessary directories with proper permissions
