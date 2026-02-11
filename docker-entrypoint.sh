@@ -12,7 +12,7 @@ echo "Starting with PUID=$PUID, PGID=$PGID, UMASK=$UMASK"
 umask $UMASK
 
 # Set HOME directory for LibreOffice (needs writable home for user profile)
-export HOME=/app/.libreoffice_home
+export HOME=/app/instance/.libreoffice_home
 
 # Create necessary directories with proper permissions
 mkdir -p /app/instance/exported_certificates
