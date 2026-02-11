@@ -1169,25 +1169,13 @@ def scan_client_documents(customer_code):
         else:
             client_name = f"{client.first_name} {client.last_name}"
         
-        client_name_safe = (
-            client_name
-            .replace('/', '_')
-            .replace('\\', '_')
-            .replace(':', '_')
-            .replace('*', '_')
-            .replace('?', '_')
-            .replace('"', '_')
-            .replace('<', '_')
-            .replace('>', '_')
-            .replace('|', '_')
-            .replace('.', '')
-            .replace(' ', '_')
-            .strip('_')
-        )[:50].rstrip('._')
+        # Use same sanitization as DocumentService.create_policy_directory
+        client_name_part = ''.join(c if c.isalnum() or c in (' ', '-', '_') else '_' for c in client_name)
+        client_name_part = client_name_part.replace(' ', '_').strip('_')
         
         # Possible directory names (old and new format)
         dir_names = [
-            f"{customer_code}_{client_name_safe}",
+            f"{customer_code}_{client_name_part}",
             customer_code
         ]
         
@@ -1201,11 +1189,23 @@ def scan_client_documents(customer_code):
             client_customer_code=customer_code,
             document_type='client'
         ).all()
-        tracked_paths = {doc.file_path for doc in tracked_docs}
+        # Normalize paths for comparison (use forward slashes)
+        tracked_paths = {str(doc.file_path).replace('\\', '/') for doc in tracked_docs}
+        
+        # Debug logging
+        print(f"Scanning for client {customer_code}")
+        print(f"Client name: {client_name}")
+        print(f"Sanitized: {client_name_part}")
+        print(f"Looking in directories: {dir_names}")
+        print(f"Base dir: {base_dir}")
+        print(f"Tracked files: {len(tracked_paths)}")
         
         # Scan all possible directories
         for dir_name in dir_names:
             client_dir = base_dir / dir_name
+            
+            print(f"Checking directory: {client_dir}")
+            print(f"Directory exists: {client_dir.exists()}")
             
             if not client_dir.exists():
                 continue
@@ -1213,6 +1213,9 @@ def scan_client_documents(customer_code):
             # Scan recursively for files
             for root, dirs, files in os.walk(client_dir):
                 root_path = Path(root)
+                
+                print(f"Scanning directory: {root_path}")
+                print(f"Found {len(files)} files")
                 
                 # Determine policy_id from directory structure
                 policy_id = None
@@ -1224,6 +1227,8 @@ def scan_client_documents(customer_code):
                 elif parts:
                     # Try to find policy by policy_number (new system) or policy_id (old system)
                     policy_folder = parts[0]
+                    
+                    print(f"Policy folder detected: {policy_folder}")
                     
                     # First try as policy_number
                     policy = Policy.query.filter_by(
@@ -1237,13 +1242,22 @@ def scan_client_documents(customer_code):
                     
                     if policy:
                         policy_id = policy.id
+                        print(f"Matched to policy ID: {policy_id}")
+                    else:
+                        print(f"No policy match found for folder: {policy_folder}")
                 
                 for filename in files:
                     file_path = root_path / filename
                     relative_path = file_path.relative_to(project_root)
+                    # Normalize path for comparison (use forward slashes)
+                    relative_path_str = str(relative_path).replace('\\', '/')
+                    
+                    print(f"Checking file: {filename}")
+                    print(f"  Relative path: {relative_path_str}")
+                    print(f"  Is tracked: {relative_path_str in tracked_paths}")
                     
                     # Check if file is tracked
-                    if str(relative_path) not in tracked_paths:
+                    if relative_path_str not in tracked_paths:
                         file_size = os.path.getsize(file_path)
                         
                         # Guess mime type
@@ -1259,14 +1273,18 @@ def scan_client_documents(customer_code):
                         }
                         mime_type = mime_map.get(ext, 'application/octet-stream')
                         
+                        print(f"  -> UNTRACKED! Adding to list")
+                        
                         untracked_files.append({
                             'filename': filename,
-                            'file_path': str(relative_path),
+                            'file_path': relative_path_str,
                             'file_size': file_size,
                             'mime_type': mime_type,
                             'policy_id': policy_id,
                             'suggested_category': None
                         })
+        
+        print(f"Total untracked files found: {len(untracked_files)}")
         
         return jsonify({
             'success': True,
