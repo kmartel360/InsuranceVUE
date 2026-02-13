@@ -30,10 +30,6 @@ export const routes = [
         component: () => import('@/views/pages/policies/[policyId]/auto-coverage.vue'),
       },
       {
-        path: 'policies',
-        component: () => import('@/views/pages/policies.vue'),
-      },
-      {
         path: 'todos',
         redirect: '/activities',
       },
