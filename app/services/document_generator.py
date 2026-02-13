@@ -449,11 +449,8 @@ class CommercialApplicationGenerator:
         client_name = None
         client = Client.query.filter_by(customer_code=client_code).first()
         if client:
-            if client.company_name:
-                client_name = client.company_name
-            else:
-                client_name = f"{client.last_name} {client.first_name}"
-        
+                # Use client.name field directly
+                client_name = client.name or client.customer_code
         # Build filename parts (use sanitized name)
         sanitized_client_name = DocumentService.sanitize_client_name(client_name) if client_name else None
         filename_parts = ['CommercialApp']

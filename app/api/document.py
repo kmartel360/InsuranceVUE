@@ -1164,30 +1164,12 @@ def scan_client_documents(customer_code):
         if not client:
             return jsonify({'error': 'Client not found'}), 404
         
-        # Get client name for directory
-        if client.company_name:
-            client_name = client.company_name
-        else:
-            client_name = f"{client.last_name} {client.first_name}"
+        # Get client name for directory - use client.name field directly
+        client_name = client.name or client.customer_code
         
-        # Use same sanitization as DocumentService
-        client_name_part = (
-            client_name
-            .replace('/', '_')
-            .replace('\\', '_')
-            .replace(':', '_')
-            .replace('*', '_')
-            .replace('?', '_')
-            .replace('"', '_')
-            .replace('<', '_')
-            .replace('>', '_')
-            .replace('|', '_')
-            .replace('.', '')  # Remove periods entirely
-            .replace(' ', '_')  # Replace spaces last
-            .strip('_')  # Remove leading/trailing underscores
-        )
-        # Limit length and ensure it doesn't end with a space or period
-        client_name_part = client_name_part[:50].rstrip('._')
+        # Use DocumentService sanitization for consistency
+        from app.utils.document_service import DocumentService
+        client_name_part = DocumentService.sanitize_client_name(client_name)
         
         # Possible directory names (old and new format)
         dir_names = [
@@ -1708,11 +1690,8 @@ def merge_documents():
             merger.close()
             return jsonify({'error': 'Client not found'}), 404
         
-        # Sanitize client name for directory
-        if client.company_name:
-            client_name = client.company_name
-        else:
-            client_name = f"{client.last_name} {client.first_name}"
+        # Use client.name field directly
+        client_name = client.name or client.customer_code
         
         # Get policy number if policy_id provided
         from models import Policy

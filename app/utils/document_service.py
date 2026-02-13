@@ -196,10 +196,8 @@ class DocumentService:
         
         client = Client.query.filter_by(customer_code=client_customer_code).first()
         if client:
-            if client.company_name:
-                client_name_part = client.company_name
-            else:
-                client_name_part = f"{client.last_name} {client.first_name}"
+            # Use client.name field directly
+            client_name_part = client.name or client.customer_code
         
         if policy_id:
             policy = Policy.query.get(policy_id)
@@ -416,10 +414,8 @@ class DocumentService:
             policy_number = None
             
             if client:
-                if client.company_name:
-                    client_name_part = client.company_name
-                else:
-                    client_name_part = f"{client.last_name} {client.first_name}"
+                # Use client.name field directly
+                client_name_part = client.name or document.client_customer_code
             
             if policy_id:
                 policy = Policy.query.get(policy_id)

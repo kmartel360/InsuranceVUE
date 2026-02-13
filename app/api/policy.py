@@ -108,11 +108,8 @@ def create_policy(policy):
     try:
         client = models.Client.query.filter_by(customer_code=policy.client_customer_code).first()
         if client:
-            # Use consistent last_name first_name format for directory
-            if client.company_name:
-                client_name = client.company_name
-            else:
-                client_name = f"{client.last_name} {client.first_name}"
+            # Use client.name field directly
+            client_name = client.name or policy.client_customer_code
             DocumentService.create_policy_directory(
                 client_customer_code=client.customer_code,
                 client_name=client_name,

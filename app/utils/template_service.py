@@ -454,31 +454,13 @@ class TemplateService:
             client_name = None
             if client_code:
                 from models import Client
+                from app.utils.document_service import DocumentService
                 client = Client.query.filter_by(customer_code=client_code).first()
                 if client:
-                    if client.company_name:
-                        client_name = client.company_name
-                    else:
-                        client_name = f"{client.last_name} {client.first_name}"
-                    
-                    # Sanitize for Windows filesystem: remove/replace problematic characters
-                    client_name = (
-                        client_name
-                        .replace('/', '_')
-                        .replace('\\', '_')
-                        .replace(':', '_')
-                        .replace('*', '_')
-                        .replace('?', '_')
-                        .replace('"', '_')
-                        .replace('<', '_')
-                        .replace('>', '_')
-                        .replace('|', '_')
-                        .replace('.', '')  # Remove periods entirely
-                        .replace(' ', '_')  # Replace spaces last
-                        .strip('_')  # Remove leading/trailing underscores
-                    )
-                    # Limit length and ensure it doesn't end with a space or period
-                    client_name = client_name[:50].rstrip('._')
+                    # Use client.name field directly
+                    client_name = client.name or client.customer_code
+                    # Use DocumentService sanitization for consistency
+                    client_name = DocumentService.sanitize_client_name(client_name)
             
             # Get policy number if available
             policy_number = None
