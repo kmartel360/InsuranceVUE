@@ -93,13 +93,13 @@ const scanForFiles = async (): Promise<void> => {
   scanning.value = true
   try {
     const response = await documentApi.scanClientDocuments(props.customerCode)
-    const files = response.found || []
+    const files = response.files || []
     untrackedFiles.value = files.map((file: any) => ({
       filename: file.filename,
-      file_path: file.path || file.file_path || '',
-      file_size: file.size || file.file_size || 0,
+      file_path: file.file_path || '',
+      file_size: file.file_size || 0,
       mime_type: file.mime_type,
-      policy_id: undefined,
+      policy_id: file.policy_id, // Preserve policy_id from scan
       selected: true, // Select all by default
       document_category_id: categoryOptions.value[0]?.value || null,
       notes: `Imported from filesystem on ${new Date().toLocaleDateString()}`,
