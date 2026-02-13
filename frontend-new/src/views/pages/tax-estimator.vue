@@ -1,26 +1,118 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { budgetApi } from '@/services/api'
+import type { Ref, ComputedRef } from 'vue'
 import axios from 'axios'
 
+// ==================== Interfaces ====================
+
+interface Expenses {
+  advertising: number
+  insurance: number
+  interestBankCharges: number
+  professionalFees: number
+  officeExpenses: number
+  supplies: number
+  mealsEntertainment: number
+  vehicleFuel: number
+  vehicleInsurance: number
+  vehicleLicense: number
+  vehicleMaintenance: number
+  vehicleInterest: number
+  vehicleLease: number
+  vehicleBusinessPercent: number
+  homeHeat: number
+  homeElectricity: number
+  homeInsurance: number
+  homeMaintenance: number
+  homeMortgageInterest: number
+  homePropertyTax: number
+  homeRent: number
+  homeOther: number
+  homeOfficeBusinessPercent: number
+  rent: number
+  salariesWages: number
+  telephoneUtilities: number
+  travel: number
+  otherExpenses: number
+  cca: number
+}
+
+interface TaxBracket {
+  max: number
+  rate: number
+}
+
+interface CPPContributions {
+  employee: number
+  employer: number
+  total: number
+  deductible: number
+}
+
+interface BudgetItem {
+  tax_category_value?: string
+  monthly?: Array<{ amount: number | string }>
+  projected_annual_total?: number | string
+}
+
+interface EarningsSummary {
+  total?: number
+}
+
+interface EarningsResponse {
+  summary?: EarningsSummary
+}
+
+interface TaxProfile {
+  id?: number
+  year?: number
+  marital_status?: string
+  spouse_income?: number
+  number_of_children?: number
+  children_under_7?: number
+  vehicle_business_percent?: number
+  home_office_business_percent?: number
+  rrsp_contributions?: number
+  childcare_expenses?: number
+  medical_expenses?: number
+  tuition_fees?: number
+  other_income?: number
+  tax_installments_paid?: number
+  advertising?: number
+  insurance?: number
+  interest_bank_charges?: number
+  professional_fees?: number
+  office_expenses?: number
+  supplies?: number
+  meals_entertainment?: number
+  rent?: number
+  salaries_wages?: number
+  telephone_utilities?: number
+  travel?: number
+  other_expenses?: number
+  cca?: number
+  vehicle_fuel?: number
+  vehicle_license?: number
+  vehicle_maintenance?: number
+}
+
 // Personal Information
-const taxYear = ref(2025)
-const maritalStatus = ref('single')
-const spouseIncome = ref(0)
-const numberOfChildren = ref(0)
-const childrenUnder7 = ref(0)
-const childrenAges = ref([])
+const taxYear: Ref<number> = ref(2025)
+const maritalStatus: Ref<string> = ref('single')
+const spouseIncome: Ref<number> = ref(0)
+const numberOfChildren: Ref<number> = ref(0)
+const childrenUnder7: Ref<number> = ref(0)
 
 // Loading state
-const loading = ref(false)
-const isProjection = ref(false)
+const loading: Ref<boolean> = ref(false)
+const isProjection: Ref<boolean> = ref(false)
 
 // Business Income
-const grossRevenue = ref(0)
-const otherIncome = ref(0)
+const grossRevenue: Ref<number> = ref(0)
+const otherIncome: Ref<number> = ref(0)
 
 // Business Expenses
-const expenses = ref({
+const expenses: Ref<Expenses> = ref({
   advertising: 0,
   insurance: 0,
   interestBankCharges: 0,
@@ -55,19 +147,19 @@ const expenses = ref({
 })
 
 // Deductions & Credits
-const rrspContributions = ref(0)
-const childcareExpenses = ref(0)
-const medicalExpenses = ref(0)
-const tuitionFees = ref(0)
-const taxInstallmentsPaid = ref(0)
+const rrspContributions: Ref<number> = ref(0)
+const childcareExpenses: Ref<number> = ref(0)
+const medicalExpenses: Ref<number> = ref(0)
+const tuitionFees: Ref<number> = ref(0)
+const taxInstallmentsPaid: Ref<number> = ref(0)
 
 // Save state
-const saveStatus = ref('')
-const profileId = ref(null)
-const isLoading = ref(false) // Prevent auto-save during initial load
+const saveStatus: Ref<string> = ref('')
+const profileId: Ref<number | null> = ref(null)
+const isLoading: Ref<boolean> = ref(false) // Prevent auto-save during initial load
 
 // 2025 Tax Brackets and Rates
-const federalBrackets = [
+const federalBrackets: TaxBracket[] = [
   { max: 55867, rate: 0.15 },
   { max: 111733, rate: 0.205 },
   { max: 173205, rate: 0.26 },
@@ -75,7 +167,7 @@ const federalBrackets = [
   { max: Infinity, rate: 0.33 }
 ]
 
-const ontarioBrackets = [
+const ontarioBrackets: TaxBracket[] = [
   { max: 51446, rate: 0.0505 },
   { max: 102894, rate: 0.0915 },
   { max: 150000, rate: 0.1116 },
@@ -84,23 +176,23 @@ const ontarioBrackets = [
 ]
 
 // Tax Credits (2025)
-const basicPersonalAmount = 15705
-const spouseAmount = 15705
-const eligibleDependantAmount = 15705
-const childcareLimit7 = 8000
-const childcareLimit16 = 5000
-const medicalExpenseThreshold = 2635
-const federalTaxCreditRate = 0.15
-const ontarioBasicPersonalAmount = 11865
+const basicPersonalAmount: number = 15705
+const spouseAmount: number = 15705
+const eligibleDependantAmount: number = 15705
+const childcareLimit7: number = 8000
+const childcareLimit16: number = 5000
+const medicalExpenseThreshold: number = 2635
+const federalTaxCreditRate: number = 0.15
+const ontarioBasicPersonalAmount: number = 11865
 
 // CPP Constants
-const cppExemption = 3500
-const cppMaxEarnings = 68500
-const cppRate = 0.0595 // Employee portion
-const cppEmployerRate = 0.0595 // Employer portion
+const cppExemption: number = 3500
+const cppMaxEarnings: number = 68500
+const cppRate: number = 0.0595 // Employee portion
+const cppEmployerRate: number = 0.0595 // Employer portion
 
 // Computed: Total vehicle expenses
-const totalVehicleExpenses = computed(() => {
+const totalVehicleExpenses: ComputedRef<number> = computed(() => {
   return expenses.value.vehicleFuel +
     expenses.value.vehicleInsurance +
     expenses.value.vehicleLicense +
@@ -110,7 +202,7 @@ const totalVehicleExpenses = computed(() => {
 })
 
 // Computed: Total home office expenses
-const totalHomeOfficeExpenses = computed(() => {
+const totalHomeOfficeExpenses: ComputedRef<number> = computed(() => {
   return expenses.value.homeHeat +
     expenses.value.homeElectricity +
     expenses.value.homeInsurance +
@@ -122,7 +214,7 @@ const totalHomeOfficeExpenses = computed(() => {
 })
 
 // Computed: Net Business Income
-const netBusinessIncome = computed(() => {
+const netBusinessIncome: ComputedRef<number> = computed(() => {
   const totalExpenses = 
     expenses.value.advertising +
     expenses.value.insurance +
@@ -144,7 +236,7 @@ const netBusinessIncome = computed(() => {
 })
 
 // Computed: CPP Contributions
-const cppContributions = computed(() => {
+const cppContributions: ComputedRef<CPPContributions> = computed(() => {
   const pensionableEarnings = Math.max(0, Math.min(netBusinessIncome.value, cppMaxEarnings) - cppExemption)
   const employeePortion = pensionableEarnings * cppRate
   const employerPortion = pensionableEarnings * cppEmployerRate
@@ -157,23 +249,23 @@ const cppContributions = computed(() => {
 })
 
 // Computed: Total Income
-const totalIncome = computed(() => {
+const totalIncome: ComputedRef<number> = computed(() => {
   return netBusinessIncome.value + otherIncome.value - cppContributions.value.deductible
 })
 
 // Computed: Net Income (after RRSP and childcare expenses)
-const netIncome = computed(() => {
+const netIncome: ComputedRef<number> = computed(() => {
   // Childcare expenses are deducted from total income to get net income
   return Math.max(0, totalIncome.value - rrspContributions.value - childcareExpenses.value)
 })
 
 // Computed: Taxable Income
-const taxableIncome = computed(() => {
+const taxableIncome: ComputedRef<number> = computed(() => {
   return netIncome.value
 })
 
 // Calculate progressive tax
-const calculateProgressiveTax = (income, brackets) => {
+const calculateProgressiveTax = (income: number, brackets: TaxBracket[]): number => {
   let tax = 0
   let previousMax = 0
   
@@ -189,17 +281,17 @@ const calculateProgressiveTax = (income, brackets) => {
 }
 
 // Computed: Federal Tax
-const federalTax = computed(() => {
+const federalTax: ComputedRef<number> = computed(() => {
   return calculateProgressiveTax(taxableIncome.value, federalBrackets)
 })
 
 // Computed: Ontario Tax
-const ontarioTax = computed(() => {
+const ontarioTax: ComputedRef<number> = computed(() => {
   return calculateProgressiveTax(taxableIncome.value, ontarioBrackets)
 })
 
 // Computed: Federal Non-Refundable Tax Credits
-const federalCredits = computed(() => {
+const federalCredits: ComputedRef<number> = computed(() => {
   let credits = basicPersonalAmount
 
   // Spouse amount
@@ -226,7 +318,7 @@ const federalCredits = computed(() => {
 })
 
 // Computed: Ontario Non-Refundable Tax Credits
-const ontarioCredits = computed(() => {
+const ontarioCredits: ComputedRef<number> = computed(() => {
   let credits = ontarioBasicPersonalAmount * 0.0505 // Lowest bracket rate
   
   // CPP employee portion
@@ -236,14 +328,14 @@ const ontarioCredits = computed(() => {
 })
 
 // Computed: Total Tax Payable
-const totalTaxPayable = computed(() => {
+const totalTaxPayable: ComputedRef<number> = computed(() => {
   const federal = Math.max(0, federalTax.value - federalCredits.value + cppContributions.value.total)
   const ontario = Math.max(0, ontarioTax.value - ontarioCredits.value)
   return federal + ontario
 })
 
 // Computed: Marginal Tax Rate
-const marginalTaxRate = computed(() => {
+const marginalTaxRate: ComputedRef<number> = computed(() => {
   let federalRate = 0.15
   let ontarioRate = 0.0505
   
@@ -265,13 +357,13 @@ const marginalTaxRate = computed(() => {
 })
 
 // Computed: Effective Tax Rate
-const effectiveTaxRate = computed(() => {
+const effectiveTaxRate: ComputedRef<number> = computed(() => {
   if (totalIncome.value === 0) return 0
   return (totalTaxPayable.value / totalIncome.value) * 100
 })
 
 // Computed: Quarterly Installments
-const quarterlyInstallments = computed(() => {
+const quarterlyInstallments: ComputedRef<number> = computed(() => {
   if (totalTaxPayable.value > 3000) {
     return totalTaxPayable.value / 4
   }
@@ -279,12 +371,12 @@ const quarterlyInstallments = computed(() => {
 })
 
 // Computed: Balance Due (tax payable minus installments paid)
-const balanceDue = computed(() => {
+const balanceDue: ComputedRef<number> = computed(() => {
   return Math.max(0, totalTaxPayable.value - taxInstallmentsPaid.value)
 })
 
 // Computed: Refund Expected (if installments exceed tax)
-const refundExpected = computed(() => {
+const refundExpected: ComputedRef<number> = computed(() => {
   if (taxInstallmentsPaid.value > totalTaxPayable.value) {
     return taxInstallmentsPaid.value - totalTaxPayable.value
   }
@@ -292,12 +384,12 @@ const refundExpected = computed(() => {
 })
 
 // Computed: GST/HST Registration Required
-const gstHstRequired = computed(() => {
+const gstHstRequired: ComputedRef<boolean> = computed(() => {
   return grossRevenue.value > 30000
 })
 
 // Computed: Estimated HST
-const estimatedHST = computed(() => {
+const estimatedHST: ComputedRef<number> = computed(() => {
   if (!gstHstRequired.value) return 0
   // Simplified: 13% of revenue minus 13% of expenses
   const totalExpenses = Object.values(expenses.value).reduce((a, b) => a + b, 0)
@@ -305,18 +397,13 @@ const estimatedHST = computed(() => {
 })
 
 // RRSP Contribution Room
-const rrspRoom = computed(() => {
+const rrspRoom: ComputedRef<number> = computed(() => {
   return Math.min(netBusinessIncome.value * 0.18, 32490)
-})
-
-// Compute savings from additional RRSP
-const rrspTaxSavings = computed(() => {
-  return rrspContributions.value * (marginalTaxRate.value / 100)
 })
 
 // Tax category mapping to expense fields
 // Maps database tax_category values to expense fields
-const taxCategoryMapping = {
+const taxCategoryMapping: Record<string, keyof Expenses> = {
   'advertising': 'advertising',
   'insurance': 'insurance',
   'interest': 'interestBankCharges',
@@ -348,9 +435,9 @@ const taxCategoryMapping = {
 }
 
 // Load earnings data to populate business income (commission)
-const loadEarningsData = async () => {
+const loadEarningsData = async (): Promise<void> => {
   try {
-    const response = await axios.get('/api/analytics/earnings', {
+    const response = await axios.get<EarningsResponse>('/api/analytics/earnings', {
       params: { fiscal_year: taxYear.value }
     })
     
@@ -364,7 +451,7 @@ const loadEarningsData = async () => {
 }
 
 // Load budget data with monthly breakdown and projection support
-const loadBudgetData = async () => {
+const loadBudgetData = async (): Promise<void> => {
   loading.value = true
   isLoading.value = true
   try {
@@ -372,7 +459,7 @@ const loadBudgetData = async () => {
     await loadEarningsData()
     
     // Try to fetch budget projection (uses prior year if current year incomplete)
-    const projectionResponse = await axios.get(`/api/budgets/projection/${taxYear.value}`)
+    const projectionResponse = await axios.get<{ is_projection?: boolean; budgets?: BudgetItem[] }>(`/api/budgets/projection/${taxYear.value}`)
     
     isProjection.value = projectionResponse.data.is_projection || false
     const budgetItems = projectionResponse.data.budgets || []
@@ -388,22 +475,22 @@ const loadBudgetData = async () => {
     // Reset expenses
     Object.keys(expenses.value).forEach(key => {
       if (key !== 'vehicleBusinessPercent' && key !== 'homeOfficeBusinessPercent') {
-        expenses.value[key] = 0
+        expenses.value[key as keyof Expenses] = 0
       }
     })
     
     // Aggregate by tax category using monthly breakdown
-    const categoryTotals = {}
-    budgetItems.forEach(item => {
+    const categoryTotals: Record<string, number> = {}
+    budgetItems.forEach((item: BudgetItem) => {
       const taxCat = item.tax_category_value
       if (!taxCat) return
       
       // Sum monthly amounts
       let annualAmount = 0
       if (item.monthly && Array.isArray(item.monthly)) {
-        annualAmount = item.monthly.reduce((sum, m) => sum + parseFloat(m.amount || 0), 0)
+        annualAmount = item.monthly.reduce((sum, m) => sum + parseFloat(String(m.amount || 0)), 0)
       } else if (item.projected_annual_total) {
-        annualAmount = parseFloat(item.projected_annual_total)
+        annualAmount = parseFloat(String(item.projected_annual_total))
       }
       
       if (!categoryTotals[taxCat]) {
@@ -422,7 +509,10 @@ const loadBudgetData = async () => {
         if (expenseField !== 'vehicleFuel' && 
             expenseField !== 'vehicleLicense' && 
             expenseField !== 'vehicleMaintenance') {
-          expenses.value[expenseField] = Math.round(categoryTotals[taxCat])
+          const amount = categoryTotals[taxCat]
+          if (amount !== undefined) {
+            expenses.value[expenseField] = Math.round(amount)
+          }
         }
       }
     })
@@ -454,9 +544,9 @@ const loadBudgetData = async () => {
 }
 
 // Load tax profile
-const loadTaxProfile = async () => {
+const loadTaxProfile = async (): Promise<void> => {
   try {
-    const response = await axios.get('/api/tax-profiles', {
+    const response = await axios.get<TaxProfile>('/api/tax-profiles', {
       params: { year: taxYear.value }
     })
     
@@ -500,7 +590,7 @@ const loadTaxProfile = async () => {
 }
 
 // Save tax profile
-const saveTaxProfile = async () => {
+const saveTaxProfile = async (): Promise<void> => {
   // Don't save during initial load
   if (isLoading.value) {
     return
@@ -508,7 +598,7 @@ const saveTaxProfile = async () => {
   
   saveStatus.value = 'saving'
   try {
-    const profileData = {
+    const profileData: TaxProfile = {
       year: taxYear.value,
       marital_status: maritalStatus.value,
       spouse_income: spouseIncome.value,
@@ -543,11 +633,11 @@ const saveTaxProfile = async () => {
     }
     
     
-    const response = await axios.post('/api/tax-profiles', profileData)
+    const response = await axios.post<TaxProfile>('/api/tax-profiles', profileData)
     
     
     if (response.data) {
-      profileId.value = response.data.id
+      profileId.value = response.data.id || null
       saveStatus.value = 'saved'
       setTimeout(() => {
         saveStatus.value = ''
@@ -1327,13 +1417,13 @@ onMounted(() => {
                   could save ~${{ ((rrspRoom - rrspContributions) * marginalTaxRate / 100).toLocaleString() }}
                 </VListItemTitle>
               </VListItem>
-              <VListItem v-if="expenses.vehicleExpenses === 0 && grossRevenue > 50000">
+              <VListItem v-if="totalVehicleExpenses === 0 && grossRevenue > 50000">
                 <VListItemTitle class="text-wrap">
                   <VIcon icon="ri-car-line" color="info" size="small" class="me-1" />
                   Consider tracking vehicle expenses if you drive for business
                 </VListItemTitle>
               </VListItem>
-              <VListItem v-if="expenses.homeOfficeExpenses === 0">
+              <VListItem v-if="totalHomeOfficeExpenses === 0">
                 <VListItemTitle class="text-wrap">
                   <VIcon icon="ri-home-office-line" color="info" size="small" class="me-1" />
                   If you work from home, consider claiming home office expenses

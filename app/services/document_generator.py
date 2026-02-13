@@ -452,7 +452,7 @@ class CommercialApplicationGenerator:
             if client.company_name:
                 client_name = client.company_name
             else:
-                client_name = f"{client.first_name} {client.last_name}"
+                client_name = f"{client.last_name} {client.first_name}"
         
         # Build filename parts (use sanitized name)
         sanitized_client_name = DocumentService.sanitize_client_name(client_name) if client_name else None

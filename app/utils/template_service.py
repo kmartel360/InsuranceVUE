@@ -459,7 +459,7 @@ class TemplateService:
                     if client.company_name:
                         client_name = client.company_name
                     else:
-                        client_name = f"{client.first_name} {client.last_name}"
+                        client_name = f"{client.last_name} {client.first_name}"
                     
                     # Sanitize for Windows filesystem: remove/replace problematic characters
                     client_name = (

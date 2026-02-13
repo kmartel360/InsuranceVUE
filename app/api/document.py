@@ -1168,7 +1168,7 @@ def scan_client_documents(customer_code):
         if client.company_name:
             client_name = client.company_name
         else:
-            client_name = f"{client.first_name} {client.last_name}"
+            client_name = f"{client.last_name} {client.first_name}"
         
         # Use same sanitization as DocumentService
         client_name_part = (
@@ -1712,7 +1712,7 @@ def merge_documents():
         if client.company_name:
             client_name = client.company_name
         else:
-            client_name = f"{client.first_name} {client.last_name}"
+            client_name = f"{client.last_name} {client.first_name}"
         
         # Get policy number if policy_id provided
         from models import Policy

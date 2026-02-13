@@ -199,7 +199,7 @@ class DocumentService:
             if client.company_name:
                 client_name_part = client.company_name
             else:
-                client_name_part = f"{client.first_name} {client.last_name}"
+                client_name_part = f"{client.last_name} {client.first_name}"
         
         if policy_id:
             policy = Policy.query.get(policy_id)
@@ -419,7 +419,7 @@ class DocumentService:
                 if client.company_name:
                     client_name_part = client.company_name
                 else:
-                    client_name_part = f"{client.first_name} {client.last_name}"
+                    client_name_part = f"{client.last_name} {client.first_name}"
             
             if policy_id:
                 policy = Policy.query.get(policy_id)
