@@ -213,7 +213,9 @@ const policyOptions: ComputedRef<SelectOption[]> = computed(() => {
   return [
     { title: 'General (No Policy)', value: null },
     ...props.policies.map((p: Policy) => ({
-      title: `${p.policy_number} - ${p.policy_type}`,
+      title: p.insurance_company 
+        ? `${p.policy_number} - ${p.policy_type} (${p.insurance_company})`
+        : `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),
   ]
