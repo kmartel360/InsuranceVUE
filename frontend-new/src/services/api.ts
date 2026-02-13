@@ -146,7 +146,7 @@ export const policyApi = {
     return api.get(`/policies${query ? '?' + query : ''}`)
   },
   
-  getOne(id: number): Promise<AxiosResponse<Policy>> {
+  getOne(id: number | string): Promise<AxiosResponse<Policy>> {
     return api.get(`/policies/${id}`)
   },
   
@@ -266,15 +266,15 @@ interface CommercialCoverage {
 
 // Commercial Coverage API
 export const commercialCoverageApi = {
-  getByPolicy(policyId: number): Promise<AxiosResponse<CommercialCoverage>> {
+  getByPolicy(policyId: number | string): Promise<AxiosResponse<CommercialCoverage>> {
     return api.get(`/policies/${policyId}/commercial-coverage`)
   },
   
-  createOrUpdate(policyId: number, data: Record<string, any>): Promise<AxiosResponse<CommercialCoverage>> {
+  createOrUpdate(policyId: number | string, data: Record<string, any>): Promise<AxiosResponse<CommercialCoverage>> {
     return api.post(`/policies/${policyId}/commercial-coverage`, data)
   },
   
-  delete(policyId: number): Promise<AxiosResponse<void>> {
+  delete(policyId: number | string): Promise<AxiosResponse<void>> {
     return api.delete(`/policies/${policyId}/commercial-coverage`)
   },
   

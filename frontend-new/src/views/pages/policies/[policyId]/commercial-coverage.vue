@@ -1,18 +1,105 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { commercialCoverageApi, policyApi, insuranceCompanyApi } from '@/services/api'
+import type { Policy, InsuranceCompany } from '@/types'
+
+interface LiabilityData {
+  general_aggregate: string
+  each_occurrence: string
+  products_and_completed_operations_aggregate: string
+  personal_and_advertising_injury_liability: string
+  medical_payments: string
+  tenants_legal_liability: string
+  non_owned_automobiles: string
+  hired_automobiles: string
+}
+
+interface AdditionalCoveragesDeductibles {
+  each_occurrence_deductible: string
+  products_and_completed_operations_aggregate_deductible: string
+  personal_and_advertising_injury_liability_deductible: string
+  tenants_legal_liability_deductible: string
+  non_owned_automobiles_deductible: string
+  hired_automobiles_deductible: string
+}
+
+interface AdditionalCoveragesCheckboxes {
+  chk_products_and_completed_operations_aggregate: boolean
+  chk_personal_and_advertising_injury_liability: boolean
+  chk_medical_payments: boolean
+  chk_tenants_legal_liability: boolean
+  chk_non_owned_automobiles: boolean
+  chk_hired_automobiles: boolean
+  chk_claims_made: boolean
+  chk_occurrence: boolean
+  chk_productions_and_completed_operations: boolean
+  chk_employers_liability: boolean
+  chk_cross_liability: boolean
+  chk_waiver_of_subrogation: boolean
+  chk_excess_liability: boolean
+}
+
+interface CheckboxOnlyFields {
+  claims_made: string
+  occurrence: string
+  employers_liability: string
+  cross_liability: string
+  waiver_of_subrogation: string
+}
+
+interface ExcessLiability {
+  amount: string
+  insurance_company: string
+  start_date: string
+  end_date: string
+}
+
+interface AdditionalCoverages {
+  deductibles: AdditionalCoveragesDeductibles
+  checkboxes: AdditionalCoveragesCheckboxes
+  checkbox_only_fields: CheckboxOnlyFields
+  excess_liability: ExcessLiability
+}
+
+interface PropertyData {
+  building_limit: number | null
+  business_personal_property: number | null
+  building_deductible: number | null
+  bpp_deductible: number | null
+}
+
+interface CustomCoverage {
+  name: string
+  limit: number | null
+  deductible: number | null
+  checked: boolean
+}
+
+interface CustomCoverages {
+  coverages: CustomCoverage[]
+}
+
+interface CoverageForm {
+  liability_data: LiabilityData
+  additional_coverages: AdditionalCoverages
+  property_data: PropertyData
+  custom_coverages: CustomCoverages
+  description_of_operations: string
+  insurance_company_id: number | null
+}
 
 const route = useRoute()
 const router = useRouter()
 
-const loading = ref(false)
-const saving = ref(false)
-const policy = ref(null)
-const insuranceCompanies = ref([])
-const formValid = ref(false)
+const loading = ref<boolean>(false)
+const saving = ref<boolean>(false)
+const policy = ref<Policy | null>(null)
+const insuranceCompanies = ref<InsuranceCompany[]>([])
+const formValid = ref<boolean>(false)
 
-const coverageForm = ref({
+const coverageForm = ref<CoverageForm>({
   // Liability Data
   liability_data: {
     general_aggregate: '',
@@ -81,14 +168,14 @@ const coverageForm = ref({
 })
 
 const rules = {
-  required: v => !!v || 'Required',
-  number: v => !v || !isNaN(v) || 'Must be a number',
+  required: (v: any) => !!v || 'Required',
+  number: (v: any) => !v || !isNaN(v) || 'Must be a number',
 }
 
-const loadPolicy = async () => {
+const loadPolicy = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await policyApi.getOne(route.params.policyId)
+    const response = await policyApi.getOne(route.params.policyId as string)
     policy.value = response.data
   } catch (error) {
     console.error('Error loading policy:', error)
@@ -97,7 +184,7 @@ const loadPolicy = async () => {
   }
 }
 
-const loadInsuranceCompanies = async () => {
+const loadInsuranceCompanies = async (): Promise<void> => {
   try {
     const response = await insuranceCompanyApi.getAll()
     insuranceCompanies.value = response.data.data || response.data
@@ -106,10 +193,10 @@ const loadInsuranceCompanies = async () => {
   }
 }
 
-const loadCoverage = async () => {
+const loadCoverage = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await commercialCoverageApi.getByPolicy(route.params.policyId)
+    const response = await commercialCoverageApi.getByPolicy(route.params.policyId as string)
     if (response.data && response.data.id) {
       // Merge loaded data with defaults
       if (response.data.liability_data) {
@@ -158,7 +245,7 @@ const loadCoverage = async () => {
   }
 }
 
-const addCustomCoverage = () => {
+const addCustomCoverage = (): void => {
   coverageForm.value.custom_coverages.coverages.push({
     name: '',
     limit: null,
@@ -167,16 +254,16 @@ const addCustomCoverage = () => {
   })
 }
 
-const removeCustomCoverage = (index) => {
+const removeCustomCoverage = (index: number): void => {
   coverageForm.value.custom_coverages.coverages.splice(index, 1)
 }
 
-const saveCoverage = async () => {
+const saveCoverage = async (): Promise<void> => {
   if (!formValid.value) return
 
   saving.value = true
   try {
-    await commercialCoverageApi.createOrUpdate(route.params.policyId, coverageForm.value)
+    await commercialCoverageApi.createOrUpdate(route.params.policyId as string, coverageForm.value)
     
     // Navigate back to client detail page
     if (policy.value && policy.value.client_customer_code) {
@@ -184,7 +271,7 @@ const saveCoverage = async () => {
     } else {
       router.back()
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving coverage:', error)
     alert('Failed to save commercial coverage: ' + (error.response?.data?.error || error.message))
   } finally {
@@ -192,7 +279,7 @@ const saveCoverage = async () => {
   }
 }
 
-const goBack = () => {
+const goBack = (): void => {
   if (policy.value && policy.value.client_customer_code) {
     router.push(`/clients/${policy.value.client_customer_code}`)
   } else {
@@ -200,13 +287,13 @@ const goBack = () => {
   }
 }
 
-const insuranceCompanyName = computed(() => {
+const insuranceCompanyName: ComputedRef<string> = computed(() => {
   if (!policy.value || !policy.value.insurance_company_id) return 'N/A'
-  const company = insuranceCompanies.value.find(c => c.id === policy.value.insurance_company_id)
+  const company = insuranceCompanies.value.find(c => c.id === policy.value!.insurance_company_id)
   return company ? company.name : 'N/A'
 })
 
-onMounted(async () => {
+onMounted(async (): Promise<void> => {
   // Ensure policyId is available before loading data
   if (!route.params.policyId) {
     console.error('Policy ID is undefined in route params:', route.params)

@@ -77,6 +77,8 @@ export interface Policy {
   line_of_business?: string  // Line of business name (e.g., 'AUTO', 'COMMERCIAL')
   line_of_business_id?: number  // Line of business ID
   insurance_company?: string  // Insurance company name
+  insurance_company_id?: number  // Insurance company ID
+  client_customer_code?: string  // Client's customer code (for navigation)
   start_date?: string  // Start date (alternative to effective_date)
   events?: any[]  // Policy events/transactions
   created_at: string
@@ -90,6 +92,15 @@ export type PolicyStatus = 'active' | 'pending' | 'cancelled' | 'expired'
 
 export interface PolicyFormData extends Partial<Omit<Policy, 'id' | 'created_at' | 'updated_at'>> {
   id?: number
+}
+
+// ==================== Insurance Company Types ====================
+
+export interface InsuranceCompany {
+  id: number
+  name: string
+  code?: string
+  is_active: boolean
 }
 
 // ==================== Document Types ====================

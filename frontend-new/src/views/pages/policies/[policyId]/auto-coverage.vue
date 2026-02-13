@@ -1,20 +1,22 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { policyApi, insuranceCompanyApi } from '@/services/api'
 import AutoCoverageEditor from '@/components/AutoCoverageEditor.vue'
+import type { Policy, InsuranceCompany } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 
-const loading = ref(false)
-const policy = ref(null)
-const insuranceCompanies = ref([])
+const loading = ref<boolean>(false)
+const policy = ref<Policy | null>(null)
+const insuranceCompanies = ref<InsuranceCompany[]>([])
 
-const loadPolicy = async () => {
+const loadPolicy = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await policyApi.getOne(route.params.policyId)
+    const response = await policyApi.getOne(route.params.policyId as string)
     policy.value = response.data
   } catch (error) {
     console.error('Error loading policy:', error)
@@ -24,7 +26,7 @@ const loadPolicy = async () => {
   }
 }
 
-const loadInsuranceCompanies = async () => {
+const loadInsuranceCompanies = async (): Promise<void> => {
   try {
     const response = await insuranceCompanyApi.getAll()
     insuranceCompanies.value = response.data.data || response.data
@@ -33,7 +35,7 @@ const loadInsuranceCompanies = async () => {
   }
 }
 
-const handleSaved = () => {
+const handleSaved = (): void => {
   // Navigate back to client detail page after successful save
   if (policy.value?.client_customer_code) {
     router.push(`/clients/${policy.value.client_customer_code}`)
@@ -42,12 +44,12 @@ const handleSaved = () => {
   }
 }
 
-const handleError = (error) => {
+const handleError = (error: any): void => {
   console.error('Auto coverage error:', error)
   alert('Failed to save auto coverage: ' + (error.response?.data?.error || error.message))
 }
 
-const goBack = () => {
+const goBack = (): void => {
   if (policy.value?.client_customer_code) {
     router.push(`/clients/${policy.value.client_customer_code}`)
   } else {
@@ -55,20 +57,20 @@ const goBack = () => {
   }
 }
 
-const insuranceCompanyName = computed(() => {
+const insuranceCompanyName: ComputedRef<string> = computed(() => {
   if (!policy.value?.insurance_company_id) return 'N/A'
-  const company = insuranceCompanies.value.find(c => c.id === policy.value.insurance_company_id)
+  const company = insuranceCompanies.value.find((c: InsuranceCompany) => c.id === policy.value!.insurance_company_id)
   return company?.name || 'N/A'
 })
 
-const policyPeriod = computed(() => {
+const policyPeriod: ComputedRef<string> = computed(() => {
   if (!policy.value) return ''
   const start = policy.value.start_date ? new Date(policy.value.start_date).toLocaleDateString() : ''
   const end = policy.value.expiry_date ? new Date(policy.value.expiry_date).toLocaleDateString() : ''
   return start && end ? `${start} - ${end}` : ''
 })
 
-onMounted(async () => {
+onMounted(async (): Promise<void> => {
   // Ensure policyId is available before loading data
   if (!route.params.policyId) {
     console.error('Policy ID is undefined in route params:', route.params)
@@ -132,7 +134,7 @@ onMounted(async () => {
       <!-- Auto Coverage Editor Component -->
       <VCardText v-if="route.params.policyId">
         <AutoCoverageEditor
-          :policy-id="parseInt(route.params.policyId)"
+          :policy-id="parseInt(String(route.params.policyId))"
           @saved="handleSaved"
           @error="handleError"
         />

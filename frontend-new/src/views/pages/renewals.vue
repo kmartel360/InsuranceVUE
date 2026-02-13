@@ -131,47 +131,61 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
+import type { Policy } from '@/types'
 
-const router = useRouter()
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+
+interface RenewalTerm {
+  id: number
+  policy_number: string
+  customer_code: string
+  client_name?: string
+  expiry_date: string
+  start_date?: string
+  line_of_business?: string
+  line_of_business_id?: number
+  insurance_company_id?: number
+  premium?: number
+  commission_rate?: number
+}
 
 // Get current month in YYYY-MM format
-const getCurrentMonth = () => {
+const getCurrentMonth = (): string => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
 // State
-const selectedMonth = ref(getCurrentMonth())
-const terms = ref([])
-const lobs = ref([])
-const loading = ref(false)
-const showActionDialog = ref(false)
-const selectedPolicy = ref(null)
-const selectedAction = ref('renewal')
-const confirmDialog = ref(false)
-const confirmMessage = ref('')
-const confirmAction = ref(null)
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+const selectedMonth = ref<string>(getCurrentMonth())
+const terms = ref<RenewalTerm[]>([])
+const lobs = ref<any[]>([])
+const loading = ref<boolean>(false)
+const showActionDialog = ref<boolean>(false)
+const selectedPolicy = ref<Policy | null>(null)
+const selectedAction = ref<PolicyAction>('renewal')
+const confirmDialog = ref<boolean>(false)
+const confirmMessage = ref<string>('')
+const confirmAction = ref<(() => Promise<void>) | null>(null)
+const snackbar = ref<boolean>(false)
+const snackbarText = ref<string>('')
+const snackbarColor = ref<string>('success')
 
 // Methods
-const formatDate = (dateStr) => {
+const formatDate = (dateStr?: string): string => {
   if (!dateStr) return '—'
   return formatDateUtil(dateStr)
 }
 
-const formatCurrency = (amount) => {
+const formatCurrency = (amount?: number | string): string => {
   return Number(amount || 0).toFixed(2)
 }
 
-const loadRenewals = async () => {
+const loadRenewals = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get(`/api/renewals?month=${selectedMonth.value}`)
@@ -185,7 +199,7 @@ const loadRenewals = async () => {
   }
 }
 
-const loadLobs = async () => {
+const loadLobs = async (): Promise<void> => {
   try {
     const response = await axios.get('/api/policy-types')
     lobs.value = response.data || []
@@ -195,49 +209,56 @@ const loadLobs = async () => {
   }
 }
 
-const openRenewalDialog = (term) => {
+const openRenewalDialog = (term: RenewalTerm): void => {
   // Create policy object for PolicyActionDialog
   // The dialog will automatically calculate start/expiry dates for renewals
   selectedPolicy.value = {
     id: term.id,
     policy_number: term.policy_number,
+    client_id: 0, // Not needed for renewal action
+    carrier: '', // Not needed for renewal action
+    policy_type: '', // Not needed for renewal action 
+    effective_date: term.start_date || '',
+    expiry_date: term.expiry_date,
+    premium: term.premium || 0,
+    latest_premium: term.premium,
+    commission_rate: term.commission_rate,
+    status: 'active',
+    created_at: '',
+    updated_at: '',
     client_customer_code: term.customer_code,
     line_of_business_id: term.line_of_business_id,
     insurance_company_id: term.insurance_company_id,
     start_date: term.start_date,
-    expiry_date: term.expiry_date,
-    premium: term.premium,
-    latest_premium: term.premium,
-    commission_rate: term.commission_rate,
   }
   selectedAction.value = 'renewal'
   showActionDialog.value = true
 }
 
-const handleActionSuccess = async ({ action, policy }) => {
+const handleActionSuccess = async ({ policy }: { action: PolicyAction; policy: Policy }): Promise<void> => {
   showSnackbar('Renewal created successfully', 'success')
   // Remove from list and reload
   terms.value = terms.value.filter(t => t.id !== policy.id)
   await loadRenewals()
 }
 
-const handleActionError = (error) => {
+const handleActionError = (error?: string): void => {
   showSnackbar(error || 'Failed to create renewal', 'error')
 }
 
-const confirmNonRenew = (term) => {
+const confirmNonRenew = (term: RenewalTerm): void => {
   confirmMessage.value = `Mark policy ${term.policy_number} for ${term.client_name || term.customer_code} as Non-Renew (set inactive)?`
   confirmAction.value = () => nonRenew(term)
   confirmDialog.value = true
 }
 
-const nonRenew = async (term) => {
+const nonRenew = async (term: RenewalTerm): Promise<void> => {
   try {
     await axios.put(`/api/policies/${term.id}`, { is_active: false })
     showSnackbar('Marked policy as Non-Renew (inactive)', 'success')
     terms.value = terms.value.filter(t => t.id !== term.id)
     await loadRenewals()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to mark as non-renew:', error)
     showSnackbar('Non-Renew failed: ' + (error.response?.data?.error || error.message), 'error')
   } finally {
@@ -245,13 +266,13 @@ const nonRenew = async (term) => {
   }
 }
 
-const executeConfirmAction = async () => {
+const executeConfirmAction = async (): Promise<void> => {
   if (confirmAction.value) {
     await confirmAction.value()
   }
 }
 
-const showSnackbar = (text, color = 'success') => {
+const showSnackbar = (text: string, color: string = 'success'): void => {
   snackbarText.value = text
   snackbarColor.value = color
   snackbar.value = true
