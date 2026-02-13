@@ -175,12 +175,16 @@ export const reassignDocument = async (documentId: number, policyId: number | nu
 }
 
 interface ScanResult {
-  found: Array<{
+  files: Array<{
     filename: string
-    path: string
-    size: number
+    file_path: string
+    file_size: number
+    mime_type?: string
+    policy_id?: number | null
+    suggested_category?: number | null
   }>
   count: number
+  success: boolean
 }
 
 /**
