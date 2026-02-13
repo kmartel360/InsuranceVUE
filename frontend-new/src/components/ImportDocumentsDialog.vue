@@ -102,7 +102,7 @@ const scanForFiles = async (): Promise<void> => {
       policy_id: file.policy_id, // Preserve policy_id from scan
       selected: true, // Select all by default
       document_category_id: categoryOptions.value[0]?.value || null,
-      notes: `Imported from filesystem on ${new Date().toLocaleDateString()}`,
+      notes: '', // Leave notes blank
     }))
     
     if (untrackedFiles.value.length === 0) {

@@ -1188,7 +1188,17 @@ def scan_client_documents(customer_code):
             document_type='client'
         ).all()
         # Normalize paths for comparison (use forward slashes)
-        tracked_paths = {str(doc.file_path).replace('\\', '/') for doc in tracked_docs}
+        # Use both file_path and a normalized version to handle any inconsistencies
+        tracked_paths = set()
+        for doc in tracked_docs:
+            # Add the exact file_path from database
+            tracked_paths.add(str(doc.file_path).replace('\\', '/'))
+            # Also add absolute path version in case of path resolution differences
+            abs_path = (project_root / doc.file_path).resolve()
+            try:
+                tracked_paths.add(str(abs_path.relative_to(project_root)).replace('\\', '/'))
+            except ValueError:
+                pass  # Skip if path is not relative to project_root
         
         # Debug logging
         print(f"Scanning for client {customer_code}")
@@ -1197,6 +1207,8 @@ def scan_client_documents(customer_code):
         print(f"Looking in directories: {dir_names}")
         print(f"Base dir: {base_dir}")
         print(f"Tracked files: {len(tracked_paths)}")
+        if tracked_paths:
+            print(f"Sample tracked paths: {list(tracked_paths)[:3]}")
         
         # Scan all possible directories
         for dir_name in dir_names:
@@ -1246,9 +1258,14 @@ def scan_client_documents(customer_code):
                 
                 for filename in files:
                     file_path = root_path / filename
-                    relative_path = file_path.relative_to(project_root)
-                    # Normalize path for comparison (use forward slashes)
-                    relative_path_str = str(relative_path).replace('\\', '/')
+                    
+                    # Try to get relative path from project root
+                    try:
+                        relative_path = file_path.relative_to(project_root)
+                        relative_path_str = str(relative_path).replace('\\', '/')
+                    except ValueError:
+                        # If file is outside project root (e.g., on different drive), use absolute path
+                        relative_path_str = str(file_path).replace('\\', '/')
                     
                     print(f"Checking file: {filename}")
                     print(f"  Relative path: {relative_path_str}")
