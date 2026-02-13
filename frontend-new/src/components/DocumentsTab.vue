@@ -102,8 +102,9 @@ const loadDocuments = async (): Promise<void> => {
       params.policy_id = selectedPolicyFilter.value as number
     }
 
-    const data = await documentApi.getClientDocuments(props.customerCode, params)
-    documents.value = data || []
+    const response = await documentApi.getClientDocuments(props.customerCode, params) as any
+    // Handle paginated response: {data: Array, total: number} or direct array
+    documents.value = Array.isArray(response) ? response : (response?.data || [])
   } catch (error) {
     console.error('Failed to load documents:', error)
     showError('Failed to load documents')
