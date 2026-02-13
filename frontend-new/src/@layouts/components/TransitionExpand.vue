@@ -1,12 +1,13 @@
 <!-- Thanks: https://markus.oberlehner.net/blog/transition-to-height-auto-with-vue/ -->
 
-<script>
+<script lang="ts">
+import { h, defineComponent } from 'vue'
 import { Transition } from 'vue'
 
 export default defineComponent({
   name: 'TransitionExpand',
-  setup(_, { slots }) {
-    const onEnter = element => {
+  setup(_props, { slots }) {
+    const onEnter = (element: HTMLElement) => {
       const width = getComputedStyle(element).width
 
       element.style.width = width
@@ -36,11 +37,11 @@ export default defineComponent({
       })
     }
 
-    const onAfterEnter = element => {
+    const onAfterEnter = (element: HTMLElement) => {
       element.style.height = 'auto'
     }
 
-    const onLeave = element => {
+    const onLeave = (element: HTMLElement) => {
       const height = getComputedStyle(element).height
 
       element.style.height = height

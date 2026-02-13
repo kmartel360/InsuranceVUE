@@ -1,47 +1,70 @@
-<script setup>
-import { ref, watch, computed } from 'vue'
+<script setup lang="ts">
+import { ref, watch, computed, type Ref, type ComputedRef } from 'vue'
 import documentApi from '@/services/documentApi'
+import type { DocumentCategory, Policy } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  customerCode: {
-    type: String,
-    required: true,
-  },
-  categories: {
-    type: Array,
-    default: () => [],
-  },
-  policies: {
-    type: Array,
-    default: () => [],
-  },
+interface Props {
+  modelValue: boolean
+  customerCode: string
+  categories: DocumentCategory[]
+  policies: Policy[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'imported'): void
+}
+
+interface ScannedFile {
+  filename: string
+  file_path: string
+  file_size: number
+  mime_type?: string
+  policy_id?: number | null
+}
+
+interface UntrackedFile extends ScannedFile {
+  selected: boolean
+  document_category_id: number | null
+  notes: string
+}
+
+interface CategoryOption {
+  title: string
+  value: number
+}
+
+interface PolicyOption {
+  title: string
+  value: number | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  categories: () => [],
+  policies: () => [],
 })
 
-const emit = defineEmits(['update:modelValue', 'imported'])
+const emit = defineEmits<Emits>()
 
-const localValue = ref(props.modelValue)
-const loading = ref(false)
-const scanning = ref(false)
-const untrackedFiles = ref([])
-const selectedFiles = ref([])
+const localValue: Ref<boolean> = ref(props.modelValue)
+const loading: Ref<boolean> = ref(false)
+const scanning: Ref<boolean> = ref(false)
+const untrackedFiles: Ref<UntrackedFile[]> = ref([])
+const selectedFiles: Ref<UntrackedFile[]> = ref([])
 
 // Snackbar
-const snackbar = ref(false)
-const snackbarMessage = ref('')
-const snackbarColor = ref('success')
+const snackbar: Ref<boolean> = ref(false)
+const snackbarMessage: Ref<string> = ref('')
+const snackbarColor: Ref<string> = ref('success')
 
-watch(() => props.modelValue, async (newVal) => {
+watch(() => props.modelValue, async (newVal: boolean) => {
   localValue.value = newVal
   if (newVal) {
     await scanForFiles()
   }
 })
 
-watch(localValue, (newVal) => {
+watch(localValue, (newVal: boolean) => {
   emit('update:modelValue', newVal)
   if (!newVal) {
     // Reset state when closing
@@ -50,31 +73,35 @@ watch(localValue, (newVal) => {
   }
 })
 
-const categoryOptions = computed(() => {
+const categoryOptions: ComputedRef<CategoryOption[]> = computed(() => {
   return props.categories
     .filter(c => c.is_active)
     .map(c => ({ title: c.name, value: c.id }))
 })
 
-const policyOptions = computed(() => {
+const policyOptions: ComputedRef<PolicyOption[]> = computed(() => {
   return [
     { title: 'General (No Policy)', value: null },
     ...props.policies.map(p => ({
-      title: `${p.policy_number} - ${p.line_of_business}`,
+      title: `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),
   ]
 })
 
-const scanForFiles = async () => {
+const scanForFiles = async (): Promise<void> => {
   scanning.value = true
   try {
     const response = await documentApi.scanClientDocuments(props.customerCode)
-    untrackedFiles.value = response.files.map(file => ({
-      ...file,
+    const files = response.found || []
+    untrackedFiles.value = files.map((file: any) => ({
+      filename: file.filename,
+      file_path: file.path || file.file_path || '',
+      file_size: file.size || file.file_size || 0,
+      mime_type: file.mime_type,
+      policy_id: undefined,
       selected: true, // Select all by default
       document_category_id: categoryOptions.value[0]?.value || null,
-      policy_id: file.policy_id,
       notes: `Imported from filesystem on ${new Date().toLocaleDateString()}`,
     }))
     
@@ -89,7 +116,7 @@ const scanForFiles = async () => {
   }
 }
 
-const handleImport = async () => {
+const handleImport = async (): Promise<void> => {
   const filesToImport = untrackedFiles.value.filter(f => f.selected)
   
   if (filesToImport.length === 0) {
@@ -110,8 +137,8 @@ const handleImport = async () => {
       files: filesToImport.map(f => ({
         file_path: f.file_path,
         filename: f.filename,
-        document_category_id: f.document_category_id,
-        policy_id: f.policy_id,
+        document_category_id: f.document_category_id || undefined,
+        policy_id: f.policy_id || undefined,
         notes: f.notes,
         mime_type: f.mime_type,
       })),
@@ -122,21 +149,22 @@ const handleImport = async () => {
     localValue.value = false
   } catch (error) {
     console.error('Import failed:', error)
-    showError(error.response?.data?.error || 'Failed to import documents')
+    const err = error as { response?: { data?: { error?: string } } }
+    showError(err.response?.data?.error || 'Failed to import documents')
   } finally {
     loading.value = false
   }
 }
 
-const handleCancel = () => {
+const handleCancel = (): void => {
   localValue.value = false
 }
 
-const toggleAll = (value) => {
+const toggleAll = (value: boolean): void => {
   untrackedFiles.value.forEach(f => f.selected = value)
 }
 
-const formatFileSize = (bytes) => {
+const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 Bytes'
   const k = 1024
   const sizes = ['Bytes', 'KB', 'MB', 'GB']
@@ -144,22 +172,43 @@ const formatFileSize = (bytes) => {
   return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
 }
 
-const showSuccess = (message) => {
+const showSuccess = (message: string): void => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = (message) => {
+const showError = (message: string): void => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
 }
 
-const showInfo = (message) => {
+const showInfo = (message: string): void => {
   snackbarMessage.value = message
   snackbarColor.value = 'info'
   snackbar.value = true
+}
+
+// File icon helper
+const getFileIcon = (filename: string): string => {
+  const ext = filename.split('.').pop()?.toLowerCase() || ''
+  const iconMap: Record<string, string> = {
+    pdf: 'ri-file-pdf-line',
+    doc: 'ri-file-word-line',
+    docx: 'ri-file-word-line',
+    xls: 'ri-file-excel-line',
+    xlsx: 'ri-file-excel-line',
+    jpg: 'ri-image-line',
+    jpeg: 'ri-image-line',
+    png: 'ri-image-line',
+    gif: 'ri-image-line',
+    bmp: 'ri-image-line',
+    webp: 'ri-image-line',
+    txt: 'ri-file-text-line',
+    csv: 'ri-file-excel-line',
+  }
+  return iconMap[ext] || 'ri-file-line'
 }
 </script>
 
@@ -343,28 +392,3 @@ const showInfo = (message) => {
     </VSnackbar>
   </VDialog>
 </template>
-
-<script>
-// File icon helper
-const getFileIcon = (filename) => {
-  const ext = filename.split('.').pop().toLowerCase()
-  const iconMap = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
-  }
-  return iconMap[ext] || 'ri-file-line'
-}
-
-export { getFileIcon }
-</script>

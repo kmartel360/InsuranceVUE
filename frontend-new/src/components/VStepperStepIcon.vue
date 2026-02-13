@@ -1,11 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { VStepperItem } from 'vuetify/components'
 
-defineProps({
-  complete: Boolean,
-  icon: String,
-  step: [String, Number]
-})
+interface Props {
+  complete?: boolean
+  icon?: string
+  step?: string | number
+}
+
+defineProps<Props>()
 </script>
 
 <template>

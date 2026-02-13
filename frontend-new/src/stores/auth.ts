@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
-import axios from 'axios'
-import { ref, computed } from 'vue'
+import axios, { type AxiosError } from 'axios'
+import { ref, computed, type Ref, type ComputedRef } from 'vue'
 import { getApiUrl } from '@/config/api'
+import type { User } from '@/types'
 
 // Set up axios interceptors once
 let interceptorsSetup = false
 
-const setupInterceptors = () => {
+const setupInterceptors = (): void => {
   if (interceptorsSetup) return
   
   // Request interceptor to add auth token
@@ -26,7 +27,7 @@ const setupInterceptors = () => {
   // Response interceptor to handle 401 errors
   axios.interceptors.response.use(
     (response) => response,
-    (error) => {
+    (error: AxiosError) => {
       if (error.response?.status === 401) {
         // Clear auth data
         localStorage.removeItem('auth_token')
@@ -45,16 +46,48 @@ const setupInterceptors = () => {
   interceptorsSetup = true
 }
 
-export const useAuthStore = defineStore('auth', () => {
+interface AuthResponse {
+  access_token: string
+  user: User
+}
+
+interface AuthError {
+  error: string
+}
+
+interface AuthResult {
+  success: boolean
+  error?: string
+}
+
+interface RegisterData {
+  email: string
+  password: string
+  username?: string
+  first_name?: string
+  last_name?: string
+}
+
+interface AuthStore {
+  token: Ref<string | null>
+  user: Ref<User | null>
+  isAuthenticated: ComputedRef<boolean>
+  login: (email: string, password: string) => Promise<AuthResult>
+  register: (userData: RegisterData) => Promise<AuthResult>
+  logout: () => Promise<void>
+  clearAuth: () => void
+}
+
+export const useAuthStore = defineStore('auth', (): AuthStore => {
   // Set up interceptors
   setupInterceptors()
   
-  const token = ref(localStorage.getItem('auth_token') || null)
-  const user = ref(JSON.parse(localStorage.getItem('user') || 'null'))
+  const token = ref<string | null>(localStorage.getItem('auth_token') || null)
+  const user = ref<User | null>(JSON.parse(localStorage.getItem('user') || 'null'))
 
-  const isAuthenticated = computed(() => !!token.value)
+  const isAuthenticated = computed<boolean>(() => !!token.value)
 
-  const setAuth = (authToken, userData) => {
+  const setAuth = (authToken: string, userData: User): void => {
     token.value = authToken
     user.value = userData
     localStorage.setItem('auth_token', authToken)
@@ -64,7 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
     axios.defaults.headers.common['Authorization'] = `Bearer ${authToken}`
   }
 
-  const clearAuth = () => {
+  const clearAuth = (): void => {
     token.value = null
     user.value = null
     localStorage.removeItem('auth_token')
@@ -72,9 +105,9 @@ export const useAuthStore = defineStore('auth', () => {
     delete axios.defaults.headers.common['Authorization']
   }
 
-  const login = async (email, password) => {
+  const login = async (email: string, password: string): Promise<AuthResult> => {
     try {
-      const response = await axios.post(getApiUrl('auth/login'), {
+      const response = await axios.post<AuthResponse>(getApiUrl('auth/login'), {
         email,
         password,
       })
@@ -87,16 +120,17 @@ export const useAuthStore = defineStore('auth', () => {
       return { success: false, error: 'Invalid response from server' }
     } catch (error) {
       console.error('Login error:', error)
+      const axiosError = error as AxiosError<AuthError>
       return { 
         success: false, 
-        error: error.response?.data?.error || 'Login failed. Please try again.' 
+        error: axiosError.response?.data?.error || 'Login failed. Please try again.' 
       }
     }
   }
 
-  const register = async (userData) => {
+  const register = async (userData: RegisterData): Promise<AuthResult> => {
     try {
-      const response = await axios.post(getApiUrl('auth/register'), userData)
+      const response = await axios.post<AuthResponse>(getApiUrl('auth/register'), userData)
       
       if (response.data.access_token) {
         setAuth(response.data.access_token, response.data.user)
@@ -106,14 +140,15 @@ export const useAuthStore = defineStore('auth', () => {
       return { success: false, error: 'Invalid response from server' }
     } catch (error) {
       console.error('Registration error:', error)
+      const axiosError = error as AxiosError<AuthError>
       return { 
         success: false, 
-        error: error.response?.data?.error || 'Registration failed. Please try again.' 
+        error: axiosError.response?.data?.error || 'Registration failed. Please try again.' 
       }
     }
   }
 
-  const logout = async () => {
+  const logout = async (): Promise<void> => {
     try {
       await axios.post('/auth/logout')
     } catch (error) {

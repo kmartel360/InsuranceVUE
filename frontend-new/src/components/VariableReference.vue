@@ -1,56 +1,79 @@
-<script setup>
-import { ref, computed, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue'
 import { emailTemplateApi } from '@/services/api'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: false
-  }
+interface Props {
+  modelValue?: boolean
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'insert', variable: string): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: false,
 })
 
-const emit = defineEmits(['update:modelValue', 'insert'])
+const emit = defineEmits<Emits>()
 
-const dialogVisible = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
+interface ModelOption {
+  title: string
+  value: string
+  icon: string
+  color: string
+}
+
+interface Variable {
+  variable: string
+  description: string
+  field_name: string
+}
+
+type VariablesMap = Record<string, Variable[]>
+
+const dialogVisible: ComputedRef<boolean> = computed({
+  get: (): boolean => props.modelValue,
+  set: (value: boolean): void => emit('update:modelValue', value)
 })
 
-const loading = ref(false)
-const variables = ref({})
-const selectedModel = ref('Client')
-const searchQuery = ref('')
+const loading: Ref<boolean> = ref(false)
+const variables: Ref<VariablesMap> = ref({})
+const selectedModel: Ref<string> = ref('Client')
+const searchQuery: Ref<string> = ref('')
 
-const modelOptions = [
+const modelOptions: ModelOption[] = [
   { title: 'Client', value: 'Client', icon: 'ri-user-line', color: 'primary' },
   { title: 'Policy', value: 'Policy', icon: 'ri-file-shield-line', color: 'success' },
   { title: 'Insurance Company', value: 'InsuranceCompany', icon: 'ri-building-line', color: 'warning' }
 ]
 
-const filteredVariables = computed(() => {
-  if (!variables.value[selectedModel.value]) {
+const filteredVariables: ComputedRef<Variable[]> = computed(() => {
+  const modelVars = variables.value[selectedModel.value]
+  if (!modelVars) {
     return []
   }
-  
-  const modelVars = variables.value[selectedModel.value]
   
   if (!searchQuery.value) {
     return modelVars
   }
   
   const query = searchQuery.value.toLowerCase()
-  return modelVars.filter(v => 
+  return modelVars.filter((v: Variable) => 
     v.variable.toLowerCase().includes(query) ||
     v.description.toLowerCase().includes(query) ||
     v.field_name.toLowerCase().includes(query)
   )
 })
 
-const loadVariables = async () => {
+const loadVariables = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await emailTemplateApi.getAvailableVariables()
-    variables.value = response.data.data
+    const data = response.data.data
+    if (data && typeof data === 'object') {
+      variables.value = data as unknown as VariablesMap
+    }
   } catch (error) {
     console.error('Error loading variables:', error)
     alert('Error loading available variables')
@@ -59,11 +82,11 @@ const loadVariables = async () => {
   }
 }
 
-const copyVariable = (variable) => {
+const copyVariable = (variable: string): void => {
   navigator.clipboard.writeText(variable)
 }
 
-const insertVariable = (variable) => {
+const insertVariable = (variable: string): void => {
   emit('insert', variable)
   // Optionally close dialog after insert
   // dialogVisible.value = false

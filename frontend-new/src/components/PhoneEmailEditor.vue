@@ -101,36 +101,45 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, watch, onMounted, type Ref } from 'vue'
 
-const props = defineProps({
-  phones: {
-    type: Array,
-    default: () => []
-  },
-  emails: {
-    type: Array,
-    default: () => []
-  },
-  // Legacy fallback values
-  legacyPhone: {
-    type: String,
-    default: null
-  },
-  legacyEmail: {
-    type: String,
-    default: null
-  }
+interface Phone {
+  type: string
+  number: string
+}
+
+interface Email {
+  type: string
+  email: string
+}
+
+interface Props {
+  phones?: Phone[]
+  emails?: Email[]
+  legacyPhone?: string | null
+  legacyEmail?: string | null
+}
+
+interface Emits {
+  (e: 'update:phones', value: Phone[]): void
+  (e: 'update:emails', value: Email[]): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  phones: () => [],
+  emails: () => [],
+  legacyPhone: null,
+  legacyEmail: null,
 })
 
-const emit = defineEmits(['update:phones', 'update:emails'])
+const emit = defineEmits<Emits>()
 
 const phoneTypes = ['primary', 'mobile', 'home', 'work', 'other']
 const emailTypes = ['primary', 'personal', 'work', 'other']
 
-const localPhones = ref([])
-const localEmails = ref([])
+const localPhones: Ref<Phone[]> = ref([])
+const localEmails: Ref<Email[]> = ref([])
 
 // Initialize from props
 onMounted(() => {
@@ -152,41 +161,35 @@ onMounted(() => {
 })
 
 // Watch for changes and emit
-watch(localPhones, (newVal) => {
+watch(localPhones, (newVal: Phone[]) => {
   emit('update:phones', newVal)
 }, { deep: true })
 
-watch(localEmails, (newVal) => {
+watch(localEmails, (newVal: Email[]) => {
   emit('update:emails', newVal)
 }, { deep: true })
 
 // Methods
-const addPhone = () => {
+const addPhone = (): void => {
   localPhones.value.push({ type: 'mobile', number: '' })
 }
 
-const removePhone = (index) => {
+const removePhone = (index: number): void => {
   localPhones.value.splice(index, 1)
 }
 
-const addEmail = () => {
+const addEmail = (): void => {
   localEmails.value.push({ type: 'personal', email: '' })
 }
 
-const removeEmail = (index) => {
+const removeEmail = (index: number): void => {
   localEmails.value.splice(index, 1)
 }
 
 // Email validation
-const emailRule = (value) => {
+const emailRule = (value: string): boolean | string => {
   if (!value) return true // Empty is allowed (will be handled by required validation if needed)
   const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   return pattern.test(value) || 'Invalid email address'
-}
-
-const getEmailError = (email) => {
-  if (!email || email.trim() === '') return []
-  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return pattern.test(email) ? [] : ['Invalid email address']
 }
 </script>

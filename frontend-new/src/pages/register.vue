@@ -1,5 +1,5 @@
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
@@ -10,18 +10,25 @@ import authV1MaskLight from '@images/pages/auth-v1-mask-light.png'
 import authV1Tree2 from '@images/pages/auth-v1-tree-2.png'
 import authV1Tree from '@images/pages/auth-v1-tree.png'
 
+interface RegisterForm {
+  username: string
+  email: string
+  password: string
+  privacyPolicies: boolean
+}
+
 const router = useRouter()
 const authStore = useAuthStore()
 
-const form = ref({
+const form = ref<RegisterForm>({
   username: '',
   email: '',
   password: '',
   privacyPolicies: false,
 })
 
-const loading = ref(false)
-const errorMessage = ref('')
+const loading = ref<boolean>(false)
+const errorMessage = ref<string>('')
 
 const vuetifyTheme = useTheme()
 
@@ -29,9 +36,9 @@ const authThemeMask = computed(() => {
   return vuetifyTheme.global.name.value === 'light' ? authV1MaskLight : authV1MaskDark
 })
 
-const isPasswordVisible = ref(false)
+const isPasswordVisible = ref<boolean>(false)
 
-const handleRegister = async () => {
+const handleRegister = async (): Promise<void> => {
   if (!form.value.email || !form.value.password || !form.value.username) {
     errorMessage.value = 'Please fill in all required fields'
     return

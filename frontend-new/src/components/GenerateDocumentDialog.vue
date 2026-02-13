@@ -1,47 +1,130 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import type { Ref, ComputedRef } from 'vue'
 import { generateDocument, getTemplate, getTemplates } from '@/services/templateApi'
+import type { DocumentTemplate, GenerateDocumentResponse } from '@/services/templateApi'
 import { clientApi, policyApi, contactApi } from '@/services/api'
 import documentApi from '@/services/documentApi'
+import type { Client, Policy } from '@/types'
+import type { AxiosError } from 'axios'
 import ActivityFieldsSection from '@/components/ActivityFieldsSection.vue'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  template: {
-    type: Object,
-    required: false,
-    default: null,
-  },
-  preSelectedClient: {
-    type: String,
-    required: false,
-    default: null,
-  },
+interface DocumentCategory {
+  id: number
+  name: string
+  description?: string
+  is_active: boolean
+}
+
+interface FieldMappings {
+  database_fields?: DatabaseField[]
+  custom_fields?: CustomField[] | { fields: CustomField[] }
+  extracted_variables?: any[]
+}
+
+interface DatabaseField {
+  source_table: string
+  source_field: string
+  placeholder: string
+}
+
+interface CustomField {
+  name: string
+  label: string
+  type: string
+  field_type?: string  // Alternative property name for type
+  required?: boolean
+  default_value?: any
+  options?: any[]
+}
+
+interface Contact {
+  id: number
+  name?: string
+  first_name?: string
+  last_name?: string
+  full_name?: string
+  address?: string
+  address1?: string  // Alternative address field
+  address2?: string  // Additional address line
+  city?: string
+  province?: string
+  postal_code?: string
+  email?: string
+  phone?: string
+}
+
+interface ActivityParams {
+  status: 'open' | 'closed'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  description: string
+  follow_up_date: string | null
+}
+
+interface WizardStep {
+  number: number
+  key: string
+  title: string
+  icon: string
+}
+
+interface ClientWithDisplay extends Client {
+  display_name: string
+}
+
+interface PolicyWithDisplay extends Omit<Policy, 'is_active'> {
+  policy_display: string
+  is_active?: boolean | number
+  insurance_company_name?: string
+  policy_type_name?: string
+  start_date?: string
+}
+
+interface Props {
+  modelValue: boolean
+  template?: DocumentTemplate | null
+  preSelectedClient?: string | null
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'generated', document: any): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  template: null,
+  preSelectedClient: null,
 })
 
-const emit = defineEmits(['update:modelValue', 'generated'])
+const emit = defineEmits<Emits>()
 
 // Template and category selection
-const categories = ref([])
-const templates = ref([])
-const selectedCategory = ref(null)
-const selectedTemplateId = ref(null)
-const loadingCategories = ref(false)
-const loadingTemplates = ref(false)
+const categories: Ref<DocumentCategory[]> = ref([])
+const templates: Ref<DocumentTemplate[]> = ref([])
+const selectedCategory: Ref<string | null> = ref(null)
+const selectedTemplateId: Ref<number | null> = ref(null)
+const loadingCategories: Ref<boolean> = ref(false)
+const loadingTemplates: Ref<boolean> = ref(false)
 
 // Full template data with field mappings
-const fullTemplate = ref(null)
-const loadingTemplate = ref(false)
+const fullTemplate: Ref<DocumentTemplate | null> = ref(null)
+const loadingTemplate: Ref<boolean> = ref(false)
 
 // Load categories
-const loadCategories = async () => {
+const loadCategories = async (): Promise<void> => {
   loadingCategories.value = true
   try {
     const response = await documentApi.getCategories()
-    categories.value = response.data || []
+    // Handle different possible response structures
+    const responseData: any = response
+    if (Array.isArray(responseData)) {
+      categories.value = responseData
+    } else if (responseData?.data) {
+      const data = responseData.data
+      categories.value = (Array.isArray(data) ? data : (data?.data || [])) as DocumentCategory[]
+    } else {
+      categories.value = []
+    }
   } catch (err) {
     console.error('Failed to load categories:', err)
     error.value = 'Failed to load categories'
@@ -51,10 +134,10 @@ const loadCategories = async () => {
 }
 
 // Load templates (optionally filtered by category)
-const loadTemplates = async () => {
+const loadTemplates = async (): Promise<void> => {
   loadingTemplates.value = true
   try {
-    const params = { is_active: true }
+    const params: any = { is_active: true }
     if (selectedCategory.value) {
       params.category = selectedCategory.value
     }
@@ -69,7 +152,7 @@ const loadTemplates = async () => {
 }
 
 // Load full template data
-const loadFullTemplate = async (templateId) => {
+const loadFullTemplate = async (templateId: number): Promise<void> => {
   if (!templateId) return
   
   loadingTemplate.value = true
@@ -91,30 +174,30 @@ watch(selectedCategory, () => {
 })
 
 // Watch template selection to load full template data
-watch(selectedTemplateId, (newId) => {
+watch(selectedTemplateId, (newId: number | null) => {
   if (newId) {
     loadFullTemplate(newId)
   }
 })
 
 // Debug template prop (for backward compatibility)
-watch(() => props.template, (newVal) => {
+watch(() => props.template, (newVal: DocumentTemplate | null | undefined) => {
   console.log('=== TEMPLATE PROP CHANGED ===')
   console.log('Template:', newVal)
   if (newVal?.id) {
     selectedTemplateId.value = newVal.id
-    selectedCategory.value = newVal.category
+    selectedCategory.value = newVal.category || null
     loadFullTemplate(newVal.id)
   }
 }, { immediate: true, deep: true })
 
 // Load pre-selected client
-const loadPreSelectedClient = async (customerCode) => {
+const loadPreSelectedClient = async (customerCode: string): Promise<void> => {
   if (!customerCode) return
   
   try {
     const response = await clientApi.getOne(customerCode)
-    const clientData = response.data || response
+    const clientData: Client = response.data || response
     const personalName = `${clientData.first_name || ''} ${clientData.last_name || ''}`.trim()
     const displayName = personalName || clientData.company_name || 'Unknown'
     
@@ -133,7 +216,7 @@ const loadPreSelectedClient = async (customerCode) => {
 }
 
 // Watch for pre-selected client
-watch(() => props.preSelectedClient, (newVal) => {
+watch(() => props.preSelectedClient, (newVal: string | null | undefined) => {
   console.log('preSelectedClient changed:', newVal)
   if (newVal) {
     loadPreSelectedClient(newVal)
@@ -141,7 +224,7 @@ watch(() => props.preSelectedClient, (newVal) => {
 }, { immediate: true })
 
 // Watch dialog opening to ensure client is loaded
-watch(() => props.modelValue, (isOpen) => {
+watch(() => props.modelValue, (isOpen: boolean) => {
   console.log('Dialog opened:', isOpen, 'preSelectedClient:', props.preSelectedClient)
   if (isOpen && props.preSelectedClient) {
     // Dialog opened - always reload the client to ensure fresh data
@@ -150,35 +233,35 @@ watch(() => props.modelValue, (isOpen) => {
   }
 })
 
-const show = computed({
+const show: ComputedRef<boolean> = computed({
   get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
+  set: (value: boolean) => emit('update:modelValue', value),
 })
 
 // Wizard state
-const currentStep = ref(1)
-const loading = ref(false)
-const error = ref('')
+const currentStep: Ref<number> = ref(1)
+const loading: Ref<boolean> = ref(false)
+const error: Ref<string> = ref('')
 
 // Step 1: Client selection
-const clientSearch = ref('')
-const clientSearchResults = ref([])
-const searchingClients = ref(false)
-const selectedClient = ref(null)
-const selectedClientDetails = ref(null)
+const clientSearch: Ref<string> = ref('')
+const clientSearchResults: Ref<ClientWithDisplay[]> = ref([])
+const searchingClients: Ref<boolean> = ref(false)
+const selectedClient: Ref<string | null> = ref(null)
+const selectedClientDetails: Ref<ClientWithDisplay | null> = ref(null)
 
 // Step 2: Policy selection (if template requires policy)
-const policies = ref([])
-const loadingPolicies = ref(false)
-const policiesLoaded = ref(false)
-const selectedPolicy = ref(null)
-const selectedPolicyDetails = ref(null)
+const policies: Ref<PolicyWithDisplay[]> = ref([])
+const loadingPolicies: Ref<boolean> = ref(false)
+const policiesLoaded: Ref<boolean> = ref(false)
+const selectedPolicy: Ref<number | null> = ref(null)
+const selectedPolicyDetails: Ref<PolicyWithDisplay | null> = ref(null)
 
 // Step 3: Custom fields
-const customValues = ref({})
+const customValues: Ref<Record<string, any>> = ref({})
 
 // Step 4: Activity tracking
-const activityParams = ref({
+const activityParams: Ref<ActivityParams> = ref({
   status: 'closed',
   priority: 'low',
   description: '',
@@ -186,30 +269,41 @@ const activityParams = ref({
 })
 
 // Certificate-specific fields
-const contacts = ref([])
-const loadingContacts = ref(false)
-const selectedCertificateHolder = ref(null)
-const selectedNamedInsured = ref(null)
-const sameAsHolder = ref(false)
-const commercialCoverage = ref(null)
-const loadingCoverage = ref(false)
+const contacts: Ref<Contact[]> = ref([])
+const loadingContacts: Ref<boolean> = ref(false)
+const selectedCertificateHolder: Ref<number | null> = ref(null)
+const selectedNamedInsured: Ref<number | null> = ref(null)
+const sameAsHolder: Ref<boolean> = ref(false)
+const commercialCoverage: Ref<any> = ref(null)
+const loadingCoverage: Ref<boolean> = ref(false)
 
 // Parse field mappings
-const fieldMappings = computed(() => {
+const fieldMappings: ComputedRef<FieldMappings> = computed(() => {
   const template = fullTemplate.value || props.template
   if (!template || !template.field_mappings) return { database_fields: [], custom_fields: [], extracted_variables: [] }
   
   try {
-    return typeof template.field_mappings === 'string'
-      ? JSON.parse(template.field_mappings)
-      : template.field_mappings
+    if (Array.isArray(template.field_mappings)) {
+      // If field_mappings is array of FieldMapping, convert to FieldMappings structure
+      return {
+        database_fields: template.field_mappings.filter((f: any) => f.database_field).map((f: any) => ({
+          source_table: f.table || '',
+          source_field: f.database_field || '',
+          placeholder: f.placeholder
+        })),
+        custom_fields: [],
+        extracted_variables: []
+      }
+    }
+    // If it's already FieldMappings structure, return it
+    return template.field_mappings as unknown as FieldMappings
   } catch (e) {
     console.error('Failed to parse field mappings:', e)
     return { database_fields: [], custom_fields: [], extracted_variables: [] }
   }
 })
 
-const customFields = computed(() => {
+const customFields: ComputedRef<CustomField[]> = computed(() => {
   const template = fullTemplate.value || props.template
   
   // First try from field_mappings
@@ -220,29 +314,20 @@ const customFields = computed(() => {
     console.log('Found custom fields from field_mappings (array):', fields)
     return fields
   }
-  if (fields && Array.isArray(fields.fields) && fields.fields.length > 0) {
+  if (fields && !Array.isArray(fields) && Array.isArray(fields.fields) && fields.fields.length > 0) {
     console.log('Found custom fields from field_mappings (object):', fields.fields)
     return fields.fields
   }
   
-  // Fallback to template.custom_fields property
-  if (template?.custom_fields) {
-    try {
-      const customFieldsData = typeof template.custom_fields === 'string'
-        ? JSON.parse(template.custom_fields)
-        : template.custom_fields
-      
-      if (Array.isArray(customFieldsData)) {
-        console.log('Found custom fields from template.custom_fields (array):', customFieldsData)
-        return customFieldsData
-      }
-      if (customFieldsData && Array.isArray(customFieldsData.fields)) {
-        console.log('Found custom fields from template.custom_fields (object):', customFieldsData.fields)
-        return customFieldsData.fields
-      }
-    } catch (e) {
-      console.error('Failed to parse custom_fields:', e)
-    }
+  // If template has detected_variables, convert to custom fields
+  if (template?.detected_variables && Array.isArray(template.detected_variables)) {
+    console.log('Found detected_variables, converting to custom fields:', template.detected_variables)
+    return template.detected_variables.map((varName: string) => ({
+      name: varName,
+      label: varName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+      type: 'text',
+      required: false
+    }))
   }
   
   console.log('No custom fields found. Template:', template)
@@ -251,13 +336,13 @@ const customFields = computed(() => {
 })
 
 // Check if template needs policy data
-const needsPolicy = computed(() => {
+const needsPolicy: ComputedRef<boolean> = computed(() => {
   const template = fullTemplate.value || props.template
   return template?.requires_policy || false
 })
 
 // Check if template needs client data
-const needsClient = computed(() => {
+const needsClient: ComputedRef<boolean> = computed(() => {
   // If template requires policy, we need client to load policies
   if (needsPolicy.value) return true
   
@@ -267,43 +352,43 @@ const needsClient = computed(() => {
   
   // Otherwise check if there are client/policy database fields
   const dbFields = fieldMappings.value.database_fields || []
-  return dbFields.some(f => f.source_table === 'client' || f.source_table === 'policy')
+  return dbFields.some((f: DatabaseField) => f.source_table === 'client' || f.source_table === 'policy')
 })
 
 // Check if template needs certificate holder
-const needsCertificateHolder = computed(() => {
+const needsCertificateHolder: ComputedRef<boolean> = computed(() => {
   const template = fullTemplate.value || props.template
   return template?.show_certificate_holder || false
 })
 
 // Check if template needs named insured
-const needsNamedInsured = computed(() => {
+const needsNamedInsured: ComputedRef<boolean> = computed(() => {
   const template = fullTemplate.value || props.template
   return template?.show_named_insured || false
 })
 
 // Check if template needs commercial coverages
-const needsCoverages = computed(() => {
+const needsCoverages: ComputedRef<boolean> = computed(() => {
   const template = fullTemplate.value || props.template
   return template?.show_coverages || false
 })
 
 // Get certificate holder details
-const certificateHolderDetails = computed(() => {
+const certificateHolderDetails: ComputedRef<Contact | null> = computed(() => {
   if (!selectedCertificateHolder.value) return null
-  return contacts.value.find(c => c.id === selectedCertificateHolder.value) || null
+  return contacts.value.find((c: Contact) => c.id === selectedCertificateHolder.value) || null
 })
 
 // Get named insured details
-const namedInsuredDetails = computed(() => {
+const namedInsuredDetails: ComputedRef<Contact | null> = computed(() => {
   if (sameAsHolder.value) return certificateHolderDetails.value
   if (!selectedNamedInsured.value) return null
-  return contacts.value.find(c => c.id === selectedNamedInsured.value) || null
+  return contacts.value.find((c: Contact) => c.id === selectedNamedInsured.value) || null
 })
 
 // Wizard steps configuration
-const wizardSteps = computed(() => {
-  const steps = []
+const wizardSteps: ComputedRef<WizardStep[]> = computed(() => {
+  const steps: WizardStep[] = []
   let stepNumber = 1
   
   // Always start with template selection (unless template is pre-selected via prop)
@@ -334,11 +419,11 @@ const wizardSteps = computed(() => {
   return steps
 })
 
-const totalSteps = computed(() => wizardSteps.value.length)
-const currentStepInfo = computed(() => wizardSteps.value.find(s => s.number === currentStep.value))
+const totalSteps: ComputedRef<number> = computed(() => wizardSteps.value.length)
+const currentStepInfo: ComputedRef<WizardStep | undefined> = computed(() => wizardSteps.value.find((s: WizardStep) => s.number === currentStep.value))
 
 // Search clients
-const handleClientSearch = async () => {
+const handleClientSearch = async (): Promise<void> => {
   if (!clientSearch.value || clientSearch.value.length < 2) {
     clientSearchResults.value = []
     return
@@ -347,8 +432,8 @@ const handleClientSearch = async () => {
   searchingClients.value = true
   try {
     const response = await clientApi.getAll({ q: clientSearch.value, limit: 10 })
-    const clientData = response.data.data || response.data || []
-    clientSearchResults.value = clientData.map(client => {
+    const clientData: Client[] = response.data.data || response.data || []
+    clientSearchResults.value = clientData.map((client: Client) => {
       const personalName = `${client.first_name || ''} ${client.last_name || ''}`.trim()
       const displayName = personalName || client.company_name || 'Unknown'
       return {
@@ -367,7 +452,7 @@ const handleClientSearch = async () => {
 }
 
 // Select client
-const selectClient = async client => {
+const selectClient = async (client: ClientWithDisplay): Promise<void> => {
   selectedClient.value = client.customer_code
   selectedClientDetails.value = client
   clientSearchResults.value = []
@@ -383,18 +468,18 @@ const selectClient = async client => {
 }
 
 // Load policies
-const loadPolicies = async clientCode => {
+const loadPolicies = async (clientCode: string): Promise<void> => {
   loadingPolicies.value = true
   policiesLoaded.value = false
   try {
     const response = await clientApi.getOne(clientCode, { include: 'policies' })
-    const clientPolicies = response.data.policies || []
+    const clientPolicies: Policy[] = response.data.policies || []
     // Filter to show only active policies
     policies.value = clientPolicies
-      .filter(policy => policy.is_active === 1 || policy.is_active === true)
-      .map(policy => ({
+      .filter((policy: any) => policy.is_active === 1 || policy.is_active === true)
+      .map((policy: Policy) => ({
         ...policy,
-        policy_display: `${policy.policy_number || 'N/A'} - ${policy.line_of_business || 'Unknown'}`
+        policy_display: `${policy.policy_number || 'N/A'} - ${policy.policy_type || 'Unknown'}`
       }))
     policiesLoaded.value = true
   }
@@ -409,13 +494,15 @@ const loadPolicies = async clientCode => {
 }
 
 // Select policy
-const selectPolicy = async policy => {
+const selectPolicy = async (policy: PolicyWithDisplay): Promise<void> => {
   selectedPolicy.value = policy.id
   selectedPolicyDetails.value = policy
   
   // Load contacts if certificate holder is needed
   if (needsCertificateHolder.value || needsNamedInsured.value) {
-    await loadContacts(selectedClient.value)
+    if (selectedClient.value) {
+      await loadContacts(selectedClient.value)
+    }
   }
   
   // Load commercial coverage if needed
@@ -428,13 +515,14 @@ const selectPolicy = async policy => {
 }
 
 // Load contacts for certificate holder/named insured
-const loadContacts = async clientCode => {
+const loadContacts = async (clientCode: string): Promise<void> => {
   loadingContacts.value = true
   try {
     const response = await contactApi.getByClientCode(clientCode)
     // API returns { data: [...], pagination: {...} }
-    const contactData = response.data.data || []
-    contacts.value = contactData.map(contact => ({
+    const responseData: any = response.data
+    const contactData: any[] = responseData?.data || responseData || []
+    contacts.value = contactData.map((contact: any) => ({
       ...contact,
       full_name: contact.name || `${contact.first_name || ''} ${contact.last_name || ''}`.trim()
     }))
@@ -446,7 +534,7 @@ const loadContacts = async clientCode => {
 }
 
 // Load commercial coverage
-const loadCommercialCoverage = async policyId => {
+const loadCommercialCoverage = async (policyId: number): Promise<void> => {
   loadingCoverage.value = true
   try {
     const response = await policyApi.getCoverage(policyId)
@@ -460,7 +548,7 @@ const loadCommercialCoverage = async policyId => {
 }
 
 // Navigation
-const canProceed = computed(() => {
+const canProceed: ComputedRef<boolean> = computed(() => {
   const stepInfo = currentStepInfo.value
   if (!stepInfo) return false
   
@@ -474,19 +562,19 @@ const canProceed = computed(() => {
   return false
 })
 
-const nextStep = () => {
+const nextStep = (): void => {
   if (currentStep.value < totalSteps.value) {
     currentStep.value++
   }
 }
 
-const previousStep = () => {
+const previousStep = (): void => {
   if (currentStep.value > 1) {
     currentStep.value--
   }
 }
 
-const resetWizard = () => {
+const resetWizard = (): void => {
   currentStep.value = 1
   selectedClient.value = null
   selectedClientDetails.value = null
@@ -506,7 +594,7 @@ const resetWizard = () => {
 }
 
 // Generate document
-const handleGenerate = async () => {
+const handleGenerate = async (): Promise<void> => {
   const templateId = selectedTemplateId.value || props.template?.id
   if (!templateId) return
   
@@ -514,7 +602,7 @@ const handleGenerate = async () => {
   error.value = ''
   
   try {
-    const params = {
+    const params: any = {
       custom_values: customValues.value,
     }
     
@@ -545,20 +633,20 @@ const handleGenerate = async () => {
     
     console.log('Generating document:', params)
     
-    const response = await generateDocument(templateId, params)
+    const response: GenerateDocumentResponse & { document?: any } = await generateDocument(templateId, params)
     
     console.log('Document generated:', response)
     
     // Trigger download using authenticated method
-    if (response.document && response.document.id) {
+    if (response.document_id) {
       try {
-        const blob = await documentApi.downloadDocument(response.document.id)
+        const blob = await documentApi.downloadDocument(response.document_id)
         
         // Create download link
         const url = window.URL.createObjectURL(blob)
         const link = document.createElement('a')
         link.href = url
-        link.download = response.document.filename || 'document.docx'
+        link.download = response.filename || 'document.docx'
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
@@ -569,21 +657,22 @@ const handleGenerate = async () => {
       }
     }
     
-    emit('generated', response.document)
+    emit('generated', response.document || response)
     closeDialog()
   }
   catch (err) {
     console.error('Failed to generate document:', err)
-    error.value = err.response?.data?.error || 'Failed to generate document'
+    const axiosError = err as AxiosError<{ error?: string }>
+    error.value = axiosError.response?.data?.error || 'Failed to generate document'
   }
   finally {
     loading.value = false
   }
 }
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   resetWizard()
-  show.value = false
+  emit('update:modelValue', false)
 }
 
 // Watch for template changes and reset wizard
@@ -592,8 +681,8 @@ watch(() => props.template, (newTemplate) => {
     resetWizard()
     
     // Initialize custom values with defaults
-    const defaults = {}
-    customFields.value.forEach(field => {
+    const defaults: Record<string, any> = {}
+    customFields.value.forEach((field: CustomField) => {
       if (field.default_value) {
         defaults[field.name] = field.default_value
       }
@@ -604,13 +693,15 @@ watch(() => props.template, (newTemplate) => {
 
 
 // Initialize custom values when dialog opens
-watch(() => props.modelValue, (isOpen) => {
+watch(() => props.modelValue, (isOpen: boolean) => {
   if (isOpen) {
     resetWizard()
     // Initialize custom values with defaults
-    customFields.value.forEach(field => {
-      customValues.value[field.name] = field.default_value || ''
+    const defaults: Record<string, any> = {}
+    customFields.value.forEach((field: CustomField) => {
+      defaults[field.name] = field.default_value || ''
     })
+    customValues.value = defaults
   }
 })
 
@@ -691,7 +782,7 @@ onMounted(async () => {
                 {{ template.name }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                {{ template.category }} • {{ template.template_filename }}
+                {{ template.category }} • {{ template.file_path?.split('/').pop() || 'Template' }}
               </div>
             </div>
           </div>
@@ -714,7 +805,7 @@ onMounted(async () => {
           v-model="currentStep"
           alt-labels
           hide-actions
-          class="mb-4"
+          custom-class="mb-4"
         >
           <template v-for="(step, index) in wizardSteps" :key="step.key">
             <VStepperStepIcon

@@ -1,40 +1,60 @@
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type ComputedRef } from 'vue'
 
-const props = defineProps({
-  modelValue: {
-    type: Object,
-    default: () => ({
-      status: 'closed',
-      priority: 'medium',
-      description: '',
-      follow_up_date: null,
-    }),
-  },
-  hideStatus: {
-    type: Boolean,
-    default: false,
-  },
-  defaultOpen: {
-    type: Boolean,
-    default: false,
-  },
+interface ActivityData {
+  status: 'open' | 'closed'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  description: string
+  follow_up_date: string | null
+}
+
+interface Props {
+  modelValue?: ActivityData
+  hideStatus?: boolean
+  defaultOpen?: boolean
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: ActivityData): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: () => ({
+    status: 'closed',
+    priority: 'medium',
+    description: '',
+    follow_up_date: null,
+  }),
+  hideStatus: false,
+  defaultOpen: false,
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<Emits>()
+
+interface StatusOption {
+  value: 'open' | 'closed'
+  title: string
+  color: string
+}
+
+interface PriorityOption {
+  value: 'low' | 'medium' | 'high' | 'urgent'
+  title: string
+  color: string
+}
 
 // Use computed with getter/setter to avoid infinite loops
-const localValue = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value),
+const localValue: ComputedRef<ActivityData> = computed({
+  get: (): ActivityData => props.modelValue!,
+  set: (value: ActivityData): void => emit('update:modelValue', value),
 })
 
-const statusOptions = [
+const statusOptions: StatusOption[] = [
   { value: 'open', title: 'Open', color: 'success' },
   { value: 'closed', title: 'Closed', color: 'default' },
 ]
 
-const priorityOptions = [
+const priorityOptions: PriorityOption[] = [
   { value: 'low', title: 'Low', color: 'success' },
   { value: 'medium', title: 'Medium', color: 'info' },
   { value: 'high', title: 'High', color: 'warning' },

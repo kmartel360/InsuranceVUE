@@ -1,19 +1,44 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import axios from 'axios'
 import { budgetApi } from '@/services/api'
 import TaxDocuments from './business/TaxDocuments.vue'
+import type { Budget } from '@/types'
+
+interface EditedBudget {
+  id: number | null
+  category: string
+  description: string
+  initial_amount: number
+  is_deductible: boolean
+  tax_category_id: number | null
+  year: number
+}
+
+interface EditedMonth {
+  budget_id: number | null
+  budget_category: string
+  month: number
+  amount: number
+  notes: string
+  rollover: boolean
+}
+
+interface TaxCategoryOption {
+  title: string
+  value: number
+}
 
 // Active tab
-const activeTab = ref('budget')
+const activeTab = ref<string>('budget')
 
-const loading = ref(false)
-const budgets = ref([])
-const totalItems = ref(0)
-const itemsPerPage = ref(25)
-const currentPage = ref(1)
-const expandedRows = ref([])
-const selectedYear = ref(new Date().getFullYear())
+const loading = ref<boolean>(false)
+const budgets = ref<Budget[]>([])
+const totalItems = ref<number>(0)
+const itemsPerPage = ref<number>(25)
+const expandedRows = ref<Budget[]>([])
+const selectedYear = ref<number>(new Date().getFullYear())
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -28,10 +53,10 @@ const headers = [
 ]
 
 // Dialogs
-const showEditDialog = ref(false)
-const showMonthEditDialog = ref(false)
-const showDeleteDialog = ref(false)
-const editedBudget = ref({
+const showEditDialog = ref<boolean>(false)
+const showMonthEditDialog = ref<boolean>(false)
+const showDeleteDialog = ref<boolean>(false)
+const editedBudget = ref<EditedBudget>({
   id: null,
   category: '',
   description: '',
@@ -40,7 +65,7 @@ const editedBudget = ref({
   tax_category_id: null,
   year: new Date().getFullYear(),
 })
-const defaultBudget = {
+const defaultBudget: EditedBudget = {
   id: null,
   category: '',
   description: '',
@@ -49,10 +74,10 @@ const defaultBudget = {
   tax_category_id: null,
   year: new Date().getFullYear(),
 }
-const budgetToDelete = ref(null)
+const budgetToDelete = ref<Budget | null>(null)
 
 // Month editing
-const editedMonth = ref({
+const editedMonth = ref<EditedMonth>({
   budget_id: null,
   budget_category: '',
   month: 1,
@@ -60,60 +85,61 @@ const editedMonth = ref({
   notes: '',
   rollover: false,
 })
-const savingMonth = ref(false)
+const savingMonth = ref<boolean>(false)
 
-const taxCategoryOptions = ref([])
-const loadingTaxCategories = ref(false)
+const taxCategoryOptions = ref<TaxCategoryOption[]>([])
+const loadingTaxCategories = ref<boolean>(false)
 
 const currentYear = new Date().getFullYear()
 const yearOptions = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i)
 
 // Computed properties for display
-const formatCurrency = (value) => {
+const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('en-CA', {
     style: 'currency',
     currency: 'CAD',
   }).format(value)
 }
 
-const filteredBudgets = computed(() => {
+const filteredBudgets: ComputedRef<Budget[]> = computed(() => {
   return budgets.value.filter(budget => budget.year === selectedYear.value)
 })
 
-const totalBudget = computed(() => {
+const totalBudget: ComputedRef<number> = computed(() => {
   return filteredBudgets.value.reduce((sum, budget) => {
     // Sum all monthly amounts for each budget
-    const monthlyTotal = budget.monthly?.reduce((mSum, month) => mSum + parseFloat(month.amount || 0), 0) || 0
+    const monthlyTotal = budget.monthly?.reduce((mSum, month) => mSum + parseFloat(String(month.amount || 0)), 0) || 0
     return sum + monthlyTotal
   }, 0)
 })
 
-const currentMonthBudget = computed(() => {
+const currentMonthBudget: ComputedRef<number> = computed(() => {
   const currentMonth = new Date().getMonth() + 1 // 1-12
   return filteredBudgets.value.reduce((sum, budget) => {
     const month = budget.monthly?.find(m => m.month === currentMonth)
-    return sum + parseFloat(month?.amount || 0)
+    return sum + parseFloat(String(month?.amount || 0))
   }, 0)
 })
 
-const currentMonthName = computed(() => {
+const currentMonthName: ComputedRef<string> = computed(() => {
   const currentMonth = new Date().getMonth()
-  return monthNames[currentMonth]
+  return monthNames[currentMonth] || 'Jan'
 })
 
-const getAnnualTotal = (budget) => {
-  return budget.monthly?.reduce((sum, month) => sum + parseFloat(month.amount || 0), 0) || 0
+const getAnnualTotal = (budget: Budget): number => {
+  return budget.monthly?.reduce((sum, month) => sum + parseFloat(String(month.amount || 0)), 0) || 0
 }
 
-const getMonthAmount = (budget, monthNum) => {
+const getMonthAmount = (budget: Budget, monthNum: number): number => {
   const month = budget.monthly?.find(m => m.month === monthNum)
   return month?.amount || 0
 }
 
-const loadTaxCategories = async () => {
+const loadTaxCategories = async (): Promise<void> => {
   loadingTaxCategories.value = true
   try {
     const response = await budgetApi.getTaxCategories()
+    // API already returns { title, value } format - use directly
     taxCategoryOptions.value = response.data
   } catch (error) {
     console.error('Error loading tax categories:', error)
@@ -122,17 +148,19 @@ const loadTaxCategories = async () => {
   }
 }
 
-const loadBudgets = async () => {
+const loadBudgets = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await budgetApi.getAll({ include_monthly: true })
+    // Handle both direct data array and paginated response
+    const data = response.data.data || response.data || []
     // Map monthly_amounts to monthly for backward compatibility
-    budgets.value = response.data.map(budget => ({
+    budgets.value = data.map((budget: any) => ({
       ...budget,
       monthly: budget.monthly_amounts || budget.monthly || []
     }))
     totalItems.value = budgets.value.length
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading budgets:', error)
     if (error.response?.status === 401) {
       console.warn('Authentication required for budget items')
@@ -142,20 +170,20 @@ const loadBudgets = async () => {
   }
 }
 
-const editBudget = (budget) => {
+const editBudget = (budget: Budget): void => {
   editedBudget.value = {
     id: budget.id,
     category: budget.category,
-    description: budget.description,
+    description: budget.description || '',
     initial_amount: budget.monthly?.[0]?.amount || 0,  // Get amount from first month
     is_deductible: budget.is_deductible,
-    tax_category_id: budget.tax_category_id,
+    tax_category_id: budget.tax_category_id || null,
     year: budget.year,
   }
   showEditDialog.value = true
 }
 
-const editMonth = (budget, monthNum) => {
+const editMonth = (budget: Budget, monthNum: number): void => {
   
   if (!budget || !budget.id) {
     console.error('Invalid budget object:', budget)
@@ -167,7 +195,7 @@ const editMonth = (budget, monthNum) => {
     budget_id: budget.id,
     budget_category: budget.category,
     month: monthNum,
-    amount: parseFloat(monthData?.amount) || 0,
+    amount: parseFloat(String(monthData?.amount || 0)),
     notes: monthData?.notes || '',
     rollover: false,
   }
@@ -175,7 +203,7 @@ const editMonth = (budget, monthNum) => {
   showMonthEditDialog.value = true
 }
 
-const saveMonth = async () => {
+const saveMonth = async (): Promise<void> => {
   savingMonth.value = true
   try {
     const url = `/api/budgets/${editedMonth.value.budget_id}/monthly/${editedMonth.value.month}${editedMonth.value.rollover ? '?rollover=true' : ''}`
@@ -185,7 +213,7 @@ const saveMonth = async () => {
     })
     showMonthEditDialog.value = false
     loadBudgets()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving month:', error)
     alert(`Error: ${error.response?.data?.error || 'Failed to save month'}`)
   } finally {
@@ -193,15 +221,15 @@ const saveMonth = async () => {
   }
 }
 
-const deleteBudget = (budget) => {
+const deleteBudget = (budget: Budget): void => {
   budgetToDelete.value = budget
   showDeleteDialog.value = true
 }
 
-const saveBudget = async () => {
+const saveBudget = async (): Promise<void> => {
   try {
     // Remove dump_only fields and computed fields that shouldn't be sent
-    const { id, user_id, created_at, updated_at, monthly, monthly_amounts, tax_category_value, tax_category_label, initial_amount, ...budgetData } = editedBudget.value
+    const { id, user_id, created_at, updated_at, monthly, monthly_amounts, tax_category_value, tax_category_label, initial_amount, ...budgetData } = editedBudget.value as any
     
     // Ensure required fields
     budgetData.category = editedBudget.value.category
@@ -220,7 +248,7 @@ const saveBudget = async () => {
     }
     showEditDialog.value = false
     loadBudgets()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving budget:', error)
     console.error('Error response:', error.response?.data)
     
@@ -243,12 +271,12 @@ const saveBudget = async () => {
   }
 }
 
-const confirmDelete = async () => {
+const confirmDelete = async (): Promise<void> => {
   try {
-    await axios.delete(`/api/budgets/${budgetToDelete.value.id}`)
+    await axios.delete(`/api/budgets/${budgetToDelete.value?.id || ''}`)
     showDeleteDialog.value = false
     loadBudgets()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting budget:', error)
     if (error.response?.status === 401) {
       alert('Authentication required. Please log in.')
@@ -256,7 +284,7 @@ const confirmDelete = async () => {
   }
 }
 
-const newBudget = () => {
+const newBudget = (): void => {
   editedBudget.value = { ...defaultBudget }
   showEditDialog.value = true
 }
@@ -351,23 +379,23 @@ onMounted(() => {
 
       <VDataTable
         :headers="headers"
-        :items="filteredBudgets"
+        :items="filteredBudgets as any"
         :loading="loading"
         :items-per-page="itemsPerPage"
         show-expand
-        v-model:expanded="expandedRows"
+        v-model:expanded="expandedRows as any"
         @update:items-per-page="itemsPerPage = $event"
       >
         <template #item.annual_total="{ item }">
-          <strong>{{ formatCurrency(getAnnualTotal(item.raw || item)) }}</strong>
+          <strong>{{ formatCurrency(getAnnualTotal((item as any).raw || item)) }}</strong>
         </template>
 
         <template #item.is_deductible="{ item }">
           <VChip
-            :color="(item.raw || item).is_deductible ? 'success' : 'default'"
+            :color="((item as any).raw || item).is_deductible ? 'success' : 'default'"
             size="small"
           >
-            {{ (item.raw || item).is_deductible ? 'Yes' : 'No' }}
+            {{ ((item as any).raw || item).is_deductible ? 'Yes' : 'No' }}
           </VChip>
         </template>
 
@@ -376,7 +404,7 @@ onMounted(() => {
             size="small"
             variant="text"
             icon
-            @click="editBudget(item.raw || item)"
+            @click="editBudget((item as any).raw || item)"
           >
             <VIcon icon="ri-edit-line" />
           </VBtn>
@@ -385,7 +413,7 @@ onMounted(() => {
             variant="text"
             icon
             color="error"
-            @click="deleteBudget(item.raw || item)"
+            @click="deleteBudget((item as any).raw || item)"
           >
             <VIcon icon="ri-delete-bin-line" />
           </VBtn>
@@ -396,28 +424,28 @@ onMounted(() => {
             <td :colspan="columns.length" class="pa-4">
               <VCard variant="flat" color="grey-lighten-5">
                 <VCardText>
-                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ (item?.raw || item)?.category || 'Unknown' }}</div>
+                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ ((item as any)?.raw || item)?.category || 'Unknown' }}</div>
                   <VRow dense>
                     <VCol
                       v-for="monthNum in 12"
-                      :key="`month-${(item?.raw || item)?.id || 'temp'}-${monthNum}`"
+                      :key="`month-${((item as any)?.raw || item)?.id || 'temp'}-${monthNum}`"
                       cols="6"
                       sm="4"
                       md="3"
                       lg="2"
                     >
                       <VCard
-                        v-if="item?.raw || item"
+                        v-if="(item as any)?.raw || item"
                         variant="outlined"
                         class="text-center"
                         hover
-                        @click.stop="editMonth(item.raw || item, monthNum)"
+                        @click.stop="editMonth((item as any).raw || item, monthNum)"
                         style="cursor: pointer;"
                       >
                         <VCardText class="pa-2">
                           <div class="text-caption text-medium-emphasis">{{ monthNames[monthNum - 1] }}</div>
                           <div class="text-body-1 font-weight-medium">
-                            {{ formatCurrency(getMonthAmount(item.raw || item, monthNum)) }}
+                            {{ formatCurrency(getMonthAmount((item as any).raw || item, monthNum)) }}
                           </div>
                         </VCardText>
                       </VCard>

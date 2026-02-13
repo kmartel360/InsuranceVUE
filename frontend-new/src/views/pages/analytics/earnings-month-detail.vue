@@ -1,19 +1,38 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+
+interface Transaction {
+  policy_number: string
+  client_name?: string
+  client_customer_code?: string
+  company_name?: string
+  lob_name?: string
+  transaction_type?: string
+  premium: number
+  commission_rate?: number
+  commission: number
+}
+
+interface MonthData {
+  month: string
+  statement_month: string
+  transactions: Transaction[]
+}
 
 const route = useRoute()
 const router = useRouter()
 
-const loading = ref(false)
-const monthData = ref({
+const loading = ref<boolean>(false)
+const monthData = ref<MonthData>({
   month: '',
   statement_month: '',
   transactions: [],
 })
 
-const monthDisplay = computed(() => {
+const monthDisplay: ComputedRef<string> = computed(() => {
   if (!monthData.value.month) return ''
   return new Date(monthData.value.month + '-01').toLocaleDateString('en-US', { 
     month: 'long', 
@@ -21,15 +40,15 @@ const monthDisplay = computed(() => {
   })
 })
 
-const totalCommission = computed(() => {
+const totalCommission: ComputedRef<number> = computed(() => {
   return monthData.value.transactions.reduce((sum, t) => sum + (t.commission || 0), 0)
 })
 
-const totalPremium = computed(() => {
+const totalPremium: ComputedRef<number> = computed(() => {
   return monthData.value.transactions.reduce((sum, t) => sum + (t.premium || 0), 0)
 })
 
-const loadData = async () => {
+const loadData = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get('/api/analytics/earnings/month-details', {
@@ -39,21 +58,21 @@ const loadData = async () => {
       },
     })
     monthData.value = response.data
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading month details:', error)
   } finally {
     loading.value = false
   }
 }
 
-const formatCurrency = value => {
+const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
   }).format(value)
 }
 
-const getTransactionTypeColor = (type) => {
+const getTransactionTypeColor = (type?: string): string => {
   if (!type) return 'grey'
   const t = type.toUpperCase()
   if (t === 'NBS' || t === 'NEW BUSINESS') return 'success'
@@ -63,7 +82,7 @@ const getTransactionTypeColor = (type) => {
   return 'grey'
 }
 
-const goBack = () => {
+const goBack = (): void => {
   router.push({ 
     name: 'earnings', 
     query: { fiscal_year: route.query.fiscal_year } 

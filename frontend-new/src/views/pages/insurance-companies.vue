@@ -1,22 +1,45 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import type { ComputedRef } from 'vue'
 import axios from 'axios'
+import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
 
-const router = useRouter()
-const loading = ref(false)
-const companies = ref([])
-const searchQuery = ref('')
-const expandedPanels = ref([])
-const formRef = ref(null)
-const errorMessage = ref('')
-const successMessage = ref('')
+interface Phone {
+  type: string
+  number: string
+}
+
+interface Email {
+  type: string
+  email: string
+}
+
+interface InsuranceCompany {
+  id?: number
+  name: string
+  address1?: string
+  address2?: string
+  city?: string
+  province?: string
+  postal_code?: string
+  phone?: string
+  phones?: Phone[]
+  emails?: Email[]
+  created_at?: string
+}
+
+const loading = ref<boolean>(false)
+const companies = ref<InsuranceCompany[]>([])
+const searchQuery = ref<string>('')
+const expandedPanels = ref<number[]>([])
+const errorMessage = ref<string>('')
+const successMessage = ref<string>('')
 
 // Dialogs
-const showEditDialog = ref(false)
-const showDeleteDialog = ref(false)
-const editedCompany = ref({
-  id: null,
+const showEditDialog = ref<boolean>(false)
+const showDeleteDialog = ref<boolean>(false)
+const editedCompany = ref<InsuranceCompany>({
+  id: undefined,
   name: '',
   address1: '',
   address2: '',
@@ -27,8 +50,8 @@ const editedCompany = ref({
   phones: [],
   emails: [],
 })
-const defaultCompany = {
-  id: null,
+const defaultCompany: InsuranceCompany = {
+  id: undefined,
   name: '',
   address1: '',
   address2: '',
@@ -39,20 +62,20 @@ const defaultCompany = {
   phones: [],
   emails: [],
 }
-const companyToDelete = ref(null)
+const companyToDelete = ref<InsuranceCompany | null>(null)
 
 // Validation rules
 const nameRules = [
-  v => !!v || 'Company name is required',
-  v => (v && v.length >= 1 && v.length <= 200) || 'Company name must be between 1 and 200 characters'
+  (v: string) => !!v || 'Company name is required',
+  (v: string) => (v && v.length >= 1 && v.length <= 200) || 'Company name must be between 1 and 200 characters'
 ]
 
 const provinceRules = [
-  v => !v || v.length <= 2 || 'Province must be 2 characters or less'
+  (v: string) => !v || v.length <= 2 || 'Province must be 2 characters or less'
 ]
 
 // Filtered companies based on search
-const filteredCompanies = computed(() => {
+const filteredCompanies: ComputedRef<InsuranceCompany[]> = computed(() => {
   if (!searchQuery.value) return companies.value
   
   const query = searchQuery.value.toLowerCase()
@@ -65,14 +88,14 @@ const filteredCompanies = computed(() => {
   })
 })
 
-const loadCompanies = async () => {
+const loadCompanies = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get('/api/insurance-companies')
     // Handle paginated response - extract the data array
     const data = response.data.data || response.data
     // Sort alphabetically by name
-    companies.value = data.sort((a, b) => {
+    companies.value = data.sort((a: InsuranceCompany, b: InsuranceCompany) => {
       const nameA = (a.name || '').toLowerCase()
       const nameB = (b.name || '').toLowerCase()
       return nameA.localeCompare(nameB)
@@ -84,7 +107,7 @@ const loadCompanies = async () => {
   }
 }
 
-const editCompany = (company) => {
+const editCompany = (company: InsuranceCompany): void => {
   editedCompany.value = { 
     ...company, 
     emails: company.emails || [],
@@ -94,12 +117,12 @@ const editCompany = (company) => {
   showEditDialog.value = true
 }
 
-const deleteCompany = (company) => {
+const deleteCompany = (company: InsuranceCompany): void => {
   companyToDelete.value = company
   showDeleteDialog.value = true
 }
 
-const saveCompany = async () => {
+const saveCompany = async (): Promise<void> => {
   errorMessage.value = ''
   
   // Validate company name
@@ -138,7 +161,7 @@ const saveCompany = async () => {
     setTimeout(() => {
       successMessage.value = ''
     }, 3000)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving insurance company:', error)
     
     if (error.response?.status === 409) {
@@ -160,11 +183,11 @@ const saveCompany = async () => {
   }
 }
 
-const confirmDelete = async () => {
+const confirmDelete = async (): Promise<void> => {
   errorMessage.value = ''
   
   try {
-    await axios.delete(`/api/insurance-companies/${companyToDelete.value.id}`)
+    await axios.delete(`/api/insurance-companies/${companyToDelete.value?.id || ''}`)
     showDeleteDialog.value = false
     successMessage.value = 'Insurance company deleted successfully'
     loadCompanies()
@@ -173,7 +196,7 @@ const confirmDelete = async () => {
     setTimeout(() => {
       successMessage.value = ''
     }, 3000)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting insurance company:', error)
     showDeleteDialog.value = false
     
@@ -188,13 +211,13 @@ const confirmDelete = async () => {
   }
 }
 
-const newCompany = () => {
+const newCompany = (): void => {
   editedCompany.value = { ...defaultCompany, emails: [], phones: [] }
   errorMessage.value = ''
   showEditDialog.value = true
 }
 
-const getFullAddress = (company) => {
+const getFullAddress = (company: InsuranceCompany): string => {
   const parts = []
   if (company.address1) parts.push(company.address1)
   if (company.address2) parts.push(company.address2)

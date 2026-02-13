@@ -1,22 +1,48 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from 'vue'
+import type { Ref } from 'vue'
 import { policyApi } from '@/services/api'
+import type { AxiosError } from 'axios'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  event: {
-    type: Object,
-    default: null,
-  },
+interface PolicyEvent {
+  id: number
+  policy_number?: string
+  start_date?: string
+  expiry_date?: string
+  premium?: number
+  statement_month?: string
+  transaction_date?: string
+  transaction_type?: string
+}
+
+interface Props {
+  modelValue: boolean
+  event: PolicyEvent | null
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'success'): void
+  (e: 'error', message: string): void
+}
+
+interface FormData {
+  policy_number: string
+  start_date: string
+  expiry_date: string
+  premium: number | null
+  statement_month: string
+  transaction_date: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  event: null,
 })
 
-const emit = defineEmits(['update:modelValue', 'success', 'error'])
+const emit = defineEmits<Emits>()
 
-const loading = ref(false)
-const formData = ref({
+const loading: Ref<boolean> = ref(false)
+const formData: Ref<FormData> = ref({
   policy_number: '',
   start_date: '',
   expiry_date: '',
@@ -31,20 +57,20 @@ watch(() => [props.modelValue, props.event], () => {
     // Pre-fill with event data
     formData.value = {
       policy_number: props.event.policy_number || '',
-      start_date: props.event.start_date ? props.event.start_date.split('T')[0] : '',
-      expiry_date: props.event.expiry_date ? props.event.expiry_date.split('T')[0] : '',
+      start_date: props.event.start_date ? (props.event.start_date.split('T')[0] || '') : '',
+      expiry_date: props.event.expiry_date ? (props.event.expiry_date.split('T')[0] || '') : '',
       premium: props.event.premium || null,
-      statement_month: props.event.statement_month ? props.event.statement_month.substring(0, 7) : '', // YYYY-MM
-      transaction_date: props.event.transaction_date ? props.event.transaction_date.split('T')[0] : '',
+      statement_month: props.event.statement_month ? (props.event.statement_month.substring(0, 7) || '') : '', // YYYY-MM
+      transaction_date: props.event.transaction_date ? (props.event.transaction_date.split('T')[0] || '') : '',
     }
   }
 }, { immediate: true })
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   emit('update:modelValue', false)
 }
 
-const validateForm = () => {
+const validateForm = (): string | null => {
   if (!formData.value.policy_number) {
     return 'Policy number is required'
   }
@@ -52,13 +78,13 @@ const validateForm = () => {
     return 'Start date is required'
   }
   // Allow negative premiums for XLC (cancellation) events
-  if (formData.value.premium && props.event.transaction_type !== 'XLC' && formData.value.premium <= 0) {
+  if (formData.value.premium && props.event?.transaction_type !== 'XLC' && formData.value.premium <= 0) {
     return 'Premium must be greater than 0'
   }
   return null
 }
 
-const submitEvent = async () => {
+const submitEvent = async (): Promise<void> => {
   const error = validateForm()
   if (error) {
     emit('error', error)
@@ -68,22 +94,26 @@ const submitEvent = async () => {
   loading.value = true
   try {
     // Prepare data, removing empty optional fields
-    const payload = { ...formData.value }
+    const payload: Partial<FormData> = { ...formData.value }
     
     // Remove empty fields
-    Object.keys(payload).forEach(key => {
-      if (payload[key] === '' || payload[key] === null) {
-        delete payload[key]
+    Object.keys(payload).forEach((key) => {
+      const payloadKey = key as keyof FormData
+      if (payload[payloadKey] === '' || payload[payloadKey] === null) {
+        delete payload[payloadKey]
       }
     })
 
-    await policyApi.updateEvent(props.event.id, payload)
+    if (props.event) {
+      await policyApi.updateEvent(props.event.id, payload)
+    }
     
     emit('success')
     closeDialog()
   } catch (error) {
     console.error('Error updating event:', error)
-    emit('error', error.response?.data?.error || 'Failed to update event')
+    const axiosError = error as AxiosError<{ error?: string }>
+    emit('error', axiosError.response?.data?.error || 'Failed to update event')
   } finally {
     loading.value = false
   }

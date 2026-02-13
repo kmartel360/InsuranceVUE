@@ -61,34 +61,38 @@
   </div>
 </template>
 
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type ComputedRef } from 'vue'
 
-const props = defineProps({
-  phones: {
-    type: Array,
-    default: () => []
-  },
-  emails: {
-    type: Array,
-    default: () => []
-  },
-  // Fallback to legacy single fields
-  fallbackPhone: {
-    type: String,
-    default: null
-  },
-  fallbackEmail: {
-    type: String,
-    default: null
-  }
+interface Phone {
+  number: string
+  type?: string
+}
+
+interface Email {
+  email: string
+  type?: string
+}
+
+interface Props {
+  phones?: Phone[]
+  emails?: Email[]
+  fallbackPhone?: string | null
+  fallbackEmail?: string | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  phones: () => [],
+  emails: () => [],
+  fallbackPhone: null,
+  fallbackEmail: null,
 })
 
-const hasAnyContact = computed(() => {
+const hasAnyContact: ComputedRef<boolean> = computed(() => {
   return (props.phones && props.phones.length > 0) ||
          (props.emails && props.emails.length > 0) ||
-         props.fallbackPhone ||
-         props.fallbackEmail
+         !!props.fallbackPhone ||
+         !!props.fallbackEmail
 })
 </script>
 

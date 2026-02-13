@@ -36,7 +36,6 @@ declare module 'vue' {
     TemplateUploadDialog: typeof import('./src/components/TemplateUploadDialog.vue')['default']
     ThemeSwitcher: typeof import('./src/@core/components/ThemeSwitcher.vue')['default']
     UpcomingActivitiesWidget: typeof import('./src/components/UpcomingActivitiesWidget.vue')['default']
-    UpgradeToPro: typeof import('./src/components/UpgradeToPro.vue')['default']
     VariableReference: typeof import('./src/components/VariableReference.vue')['default']
     VehiclesSection: typeof import('./src/components/auto-coverage/VehiclesSection.vue')['default']
     VStepperIcon: typeof import('./src/components/VStepperIcon.vue')['default']

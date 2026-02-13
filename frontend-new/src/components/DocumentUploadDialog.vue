@@ -1,51 +1,75 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
+import type { Ref, ComputedRef } from 'vue'
 import ActivityFieldsSection from '@/components/ActivityFieldsSection.vue'
+import type { Policy, DocumentCategory } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  categories: {
-    type: Array,
-    default: () => [],
-  },
-  policies: {
-    type: Array,
-    default: () => [],
-  },
+interface Props {
+  modelValue: boolean
+  categories?: DocumentCategory[]
+  policies?: Policy[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'upload', formData: FormData): void
+}
+
+interface FileEntry {
+  file: File
+  category: number | null
+  policy: number | null
+  notes: string
+}
+
+interface ActivityData {
+  status: 'open' | 'closed'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  description: string
+  follow_up_date: string | null
+}
+
+interface SelectOption {
+  title: string
+  value: number | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  categories: () => [],
+  policies: () => [],
 })
 
-const emit = defineEmits(['update:modelValue', 'upload'])
+const emit = defineEmits<Emits>()
 
-const show = computed({
+const show: ComputedRef<boolean> = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value),
+  set: (value: boolean) => emit('update:modelValue', value),
 })
 
-const fileEntries = ref([])
-const dragging = ref(false)
-const uploading = ref(false)
-const uploadProgress = ref(0)
-const uploadTotal = ref(0)
-const error = ref('')
+const fileEntries: Ref<FileEntry[]> = ref([])
+const dragging: Ref<boolean> = ref(false)
+const uploading: Ref<boolean> = ref(false)
+const uploadProgress: Ref<number> = ref(0)
+const uploadTotal: Ref<number> = ref(0)
+const error: Ref<string> = ref('')
 
-const activityData = ref({
+const activityData: Ref<ActivityData> = ref({
   status: 'closed',
   priority: 'low',
   description: '',
   follow_up_date: null,
 })
 
-// File validation
-const ALLOWED_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'odt', 'ods']
-const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
+const fileInput: Ref<HTMLInputElement | null> = ref(null)
 
-const isValidFile = (file) => {
-  const extension = file.name.split('.').pop().toLowerCase()
-  if (!ALLOWED_EXTENSIONS.includes(extension)) {
-    return `File type .${extension} is not allowed. Allowed types: ${ALLOWED_EXTENSIONS.join(', ')}`
+// File validation
+const ALLOWED_EXTENSIONS: string[] = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'odt', 'ods']
+const MAX_FILE_SIZE: number = 10 * 1024 * 1024 // 10MB
+
+const isValidFile = (file: File): string | null => {
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  if (!extension || !ALLOWED_EXTENSIONS.includes(extension)) {
+    return `File type .${extension || 'unknown'} is not allowed. Allowed types: ${ALLOWED_EXTENSIONS.join(', ')}`
   }
   if (file.size > MAX_FILE_SIZE) {
     return `File size (${(file.size / 1024 / 1024).toFixed(2)}MB) exceeds 10MB limit`
@@ -53,13 +77,14 @@ const isValidFile = (file) => {
   return null
 }
 
-const handleFileSelect = (event) => {
-  const files = Array.from(event.target.files)
+const handleFileSelect = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const files = target.files ? Array.from(target.files) : []
   if (files.length > 0) {
-    const validFiles = []
-    const errors = []
+    const validFiles: FileEntry[] = []
+    const errors: string[] = []
     
-    files.forEach(file => {
+    files.forEach((file: File) => {
       const validationError = isValidFile(file)
       if (validationError) {
         errors.push(`${file.name}: ${validationError}`)
@@ -78,14 +103,14 @@ const handleFileSelect = (event) => {
   }
 }
 
-const handleDrop = (event) => {
+const handleDrop = (event: DragEvent): void => {
   dragging.value = false
-  const files = Array.from(event.dataTransfer.files)
+  const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : []
   if (files.length > 0) {
-    const validFiles = []
-    const errors = []
+    const validFiles: FileEntry[] = []
+    const errors: string[] = []
     
-    files.forEach(file => {
+    files.forEach((file: File) => {
       const validationError = isValidFile(file)
       if (validationError) {
         errors.push(`${file.name}: ${validationError}`)
@@ -104,27 +129,27 @@ const handleDrop = (event) => {
   }
 }
 
-const handleDragOver = (event) => {
+const handleDragOver = (event: DragEvent): void => {
   event.preventDefault()
   dragging.value = true
 }
 
-const handleDragLeave = () => {
+const handleDragLeave = (): void => {
   dragging.value = false
 }
 
-const removeFile = (index) => {
+const removeFile = (index: number): void => {
   fileEntries.value.splice(index, 1)
 }
 
-const handleUpload = async () => {
+const handleUpload = async (): Promise<void> => {
   if (fileEntries.value.length === 0) {
     error.value = 'Please select at least one file'
     return
   }
   
   // Validate that all files have a category
-  const missingCategories = fileEntries.value.filter(entry => !entry.category)
+  const missingCategories = fileEntries.value.filter((entry: FileEntry) => !entry.category)
   if (missingCategories.length > 0) {
     error.value = `Please select a category for all files (${missingCategories.length} missing)`
     return
@@ -139,11 +164,13 @@ const handleUpload = async () => {
     // Upload files sequentially
     for (let i = 0; i < fileEntries.value.length; i++) {
       const entry = fileEntries.value[i]
+      if (!entry) continue
+      
       const formData = new FormData()
       formData.append('file', entry.file)
-      formData.append('document_category_id', entry.category)
+      formData.append('document_category_id', String(entry.category))
       if (entry.policy) {
-        formData.append('policy_id', entry.policy)
+        formData.append('policy_id', String(entry.policy))
       }
       if (entry.notes) {
         formData.append('notes', entry.notes)
@@ -164,7 +191,7 @@ const handleUpload = async () => {
     }
     
     closeDialog()
-  } catch (err) {
+  } catch (err: any) {
     error.value = err.response?.data?.error || 'Upload failed'
   } finally {
     uploading.value = false
@@ -173,36 +200,36 @@ const handleUpload = async () => {
   }
 }
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   fileEntries.value = []
   error.value = ''
   uploading.value = false
   uploadProgress.value = 0
   uploadTotal.value = 0
-  show.value = false
+  emit('update:modelValue', false)
 }
 
-const policyOptions = computed(() => {
+const policyOptions: ComputedRef<SelectOption[]> = computed(() => {
   return [
     { title: 'General (No Policy)', value: null },
-    ...props.policies.map(p => ({
-      title: `${p.policy_number} - ${p.line_of_business}`,
+    ...props.policies.map((p: Policy) => ({
+      title: `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),
   ]
 })
 
-const categoryOptions = computed(() => {
+const categoryOptions: ComputedRef<SelectOption[]> = computed(() => {
   return props.categories
-    .filter(c => c.is_active)
-    .map(c => ({
+    .filter((c: DocumentCategory) => c.is_active)
+    .map((c: DocumentCategory) => ({
       title: c.name,
       value: c.id,
     }))
 })
 
-const allHaveCategories = computed(() => {
-  return fileEntries.value.length > 0 && fileEntries.value.every(entry => entry.category)
+const allHaveCategories: ComputedRef<boolean> = computed(() => {
+  return fileEntries.value.length > 0 && fileEntries.value.every((entry: FileEntry) => entry.category)
 })
 </script>
 
@@ -228,7 +255,7 @@ const allHaveCategories = computed(() => {
               @drop.prevent="handleDrop"
               @dragover.prevent="handleDragOver"
               @dragleave="handleDragLeave"
-              @click="$refs.fileInput.click()"
+              @click="fileInput?.click()"
             >
               <VIcon
                 icon="ri-upload-cloud-2-line"

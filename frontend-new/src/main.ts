@@ -11,7 +11,11 @@ import '@layouts/styles/index.scss'
 // Fix for passive event listener warnings
 // Make touch/wheel event listeners passive by default
 const addEventListenerOriginal = EventTarget.prototype.addEventListener
-EventTarget.prototype.addEventListener = function (type, listener, options) {
+EventTarget.prototype.addEventListener = function (
+  type: string,
+  listener: EventListenerOrEventListenerObject,
+  options?: boolean | AddEventListenerOptions
+): void {
   const passiveEvents = ['touchstart', 'touchmove', 'wheel', 'mousewheel']
   if (passiveEvents.includes(type)) {
     if (typeof options === 'object' && options.passive === undefined) {

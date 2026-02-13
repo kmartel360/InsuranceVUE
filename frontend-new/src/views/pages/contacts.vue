@@ -1,14 +1,24 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
-const loading = ref(false)
-const contacts = ref([])
-const totalItems = ref(0)
-const itemsPerPage = ref(10)
-const currentPage = ref(1)
-const errorMessage = ref('')
-const successMessage = ref('')
+interface Contact {
+  id?: number
+  name: string
+  address1?: string
+  address2?: string
+  city?: string
+  province?: string
+  postal_code?: string
+  created_at?: string
+}
+
+const loading = ref<boolean>(false)
+const contacts = ref<Contact[]>([])
+const totalItems = ref<number>(0)
+const itemsPerPage = ref<number>(10)
+const errorMessage = ref<string>('')
+const successMessage = ref<string>('')
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
@@ -19,10 +29,10 @@ const headers = [
 ]
 
 // Dialogs
-const showEditDialog = ref(false)
-const showDeleteDialog = ref(false)
-const editedContact = ref({
-  id: null,
+const showEditDialog = ref<boolean>(false)
+const showDeleteDialog = ref<boolean>(false)
+const editedContact = ref<Contact>({
+  id: undefined,
   name: '',
   address1: '',
   address2: '',
@@ -30,7 +40,7 @@ const editedContact = ref({
   province: '',
   postal_code: '',
 })
-const defaultContact = {
+const defaultContact: Contact = {
   name: '',
   address1: '',
   address2: '',
@@ -38,32 +48,32 @@ const defaultContact = {
   province: '',
   postal_code: '',
 }
-const contactToDelete = ref(null)
+const contactToDelete = ref<Contact | null>(null)
 
 // Validation rules
 const nameRules = [
-  v => !!v || 'Name is required',
-  v => (v && v.length >= 1 && v.length <= 256) || 'Name must be between 1 and 256 characters'
+  (v: string) => !!v || 'Name is required',
+  (v: string) => (v && v.length >= 1 && v.length <= 256) || 'Name must be between 1 and 256 characters'
 ]
 
 const provinceRules = [
-  v => !v || v.length <= 2 || 'Province must be 2 characters or less'
+  (v: string) => !v || v.length <= 2 || 'Province must be 2 characters or less'
 ]
 
-const loadContacts = async () => {
+const loadContacts = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get('/api/contacts')
     // Handle both array and paginated response formats
     if (Array.isArray(response.data)) {
-      contacts.value = response.data.sort((a, b) => {
+      contacts.value = response.data.sort((a: Contact, b: Contact) => {
         const nameA = (a.name || '').toLowerCase()
         const nameB = (b.name || '').toLowerCase()
         return nameA.localeCompare(nameB)
       })
       totalItems.value = contacts.value.length
     } else if (response.data.data) {
-      contacts.value = response.data.data.sort((a, b) => {
+      contacts.value = response.data.data.sort((a: Contact, b: Contact) => {
         const nameA = (a.name || '').toLowerCase()
         const nameB = (b.name || '').toLowerCase()
         return nameA.localeCompare(nameB)
@@ -77,18 +87,18 @@ const loadContacts = async () => {
   }
 }
 
-const editContact = (contact) => {
+const editContact = (contact: Contact): void => {
   editedContact.value = { ...contact }
   errorMessage.value = ''
   showEditDialog.value = true
 }
 
-const deleteContact = (contact) => {
+const deleteContact = (contact: Contact): void => {
   contactToDelete.value = contact
   showDeleteDialog.value = true
 }
 
-const saveContact = async () => {
+const saveContact = async (): Promise<void> => {
   errorMessage.value = ''
   
   // Validate name
@@ -127,7 +137,7 @@ const saveContact = async () => {
     setTimeout(() => {
       successMessage.value = ''
     }, 3000)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving contact:', error)
     
     if (error.response?.data) {
@@ -146,11 +156,11 @@ const saveContact = async () => {
   }
 }
 
-const confirmDelete = async () => {
+const confirmDelete = async (): Promise<void> => {
   errorMessage.value = ''
   
   try {
-    await axios.delete(`/api/contacts/${contactToDelete.value.id}`)
+    await axios.delete(`/api/contacts/${contactToDelete.value?.id || ''}`)
     showDeleteDialog.value = false
     successMessage.value = 'Contact deleted successfully'
     loadContacts()
@@ -159,14 +169,14 @@ const confirmDelete = async () => {
     setTimeout(() => {
       successMessage.value = ''
     }, 3000)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting contact:', error)
     showDeleteDialog.value = false
     errorMessage.value = error.response?.data?.error || 'Failed to delete contact'
   }
 }
 
-const newContact = () => {
+const newContact = (): void => {
   editedContact.value = { ...defaultContact }
   errorMessage.value = ''
   showEditDialog.value = true

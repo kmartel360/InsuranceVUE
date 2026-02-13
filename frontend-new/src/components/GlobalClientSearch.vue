@@ -1,20 +1,33 @@
-<script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+<script setup lang="ts">
+import { ref, watch, onMounted, onUnmounted, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 
+interface SearchResult {
+  customer_code: string
+  name: string
+  matching_policy?: string
+  phone?: string
+  city?: string
+  province?: string
+}
+
+interface VTextField {
+  focus: () => void
+}
+
 const router = useRouter()
 
-const isOpen = ref(false)
-const searchQuery = ref('')
-const searchResults = ref([])
-const loading = ref(false)
-const selectedIndex = ref(-1)
-const searchInput = ref(null)
+const isOpen: Ref<boolean> = ref(false)
+const searchQuery: Ref<string> = ref('')
+const searchResults: Ref<SearchResult[]> = ref([])
+const loading: Ref<boolean> = ref(false)
+const selectedIndex: Ref<number> = ref(-1)
+const searchInput: Ref<VTextField | null> = ref(null)
 
-let searchTimeout = null
+let searchTimeout: number | undefined = undefined
 
-const searchClients = async () => {
+const searchClients = async (): Promise<void> => {
   if (!searchQuery.value || searchQuery.value.length < 2) {
     searchResults.value = []
     return
@@ -22,7 +35,7 @@ const searchClients = async () => {
 
   loading.value = true
   try {
-    const response = await axios.get('/api/clients/search', {
+    const response = await axios.get<SearchResult[]>('/api/clients/search', {
       params: {
         q: searchQuery.value,
         limit: 10
@@ -38,7 +51,7 @@ const searchClients = async () => {
   }
 }
 
-watch(searchQuery, () => {
+watch(searchQuery, (): void => {
   if (searchTimeout) clearTimeout(searchTimeout)
   
   if (!searchQuery.value || searchQuery.value.length < 2) {
@@ -47,48 +60,51 @@ watch(searchQuery, () => {
     return
   }
 
-  searchTimeout = setTimeout(() => {
+  searchTimeout = window.setTimeout(() => {
     searchClients()
     isOpen.value = true
   }, 300)
 })
 
-const selectClient = (client) => {
+const selectClient = (client: SearchResult): void => {
   router.push(`/clients/${client.customer_code}`)
   closeSearch()
 }
 
-const openSearch = () => {
+const openSearch = (): void => {
   isOpen.value = true
   setTimeout(() => {
     searchInput.value?.focus()
   }, 100)
 }
 
-const closeSearch = () => {
+const closeSearch = (): void => {
   isOpen.value = false
   searchQuery.value = ''
   searchResults.value = []
   selectedIndex.value = -1
 }
 
-const handleKeydown = (event) => {
+const handleKeydown = (event: KeyboardEvent): void => {
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     selectedIndex.value = Math.min(selectedIndex.value + 1, searchResults.value.length - 1)
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
     selectedIndex.value = Math.max(selectedIndex.value - 1, -1)
-  } else if (event.key === 'Enter' && selectedIndex.value >= 0) {
+  } else if (event.key === 'Enter' && selectedIndex.value >= 0 && selectedIndex.value < searchResults.value.length) {
     event.preventDefault()
-    selectClient(searchResults.value[selectedIndex.value])
+    const result = searchResults.value[selectedIndex.value]
+    if (result) {
+      selectClient(result)
+    }
   } else if (event.key === 'Escape') {
     closeSearch()
   }
 }
 
 // Keyboard shortcut (Cmd+K or Ctrl+K)
-const handleGlobalKeydown = (event) => {
+const handleGlobalKeydown = (event: KeyboardEvent): void => {
   if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
     event.preventDefault()
     searchInput.value?.focus()

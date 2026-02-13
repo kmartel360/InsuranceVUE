@@ -64,7 +64,7 @@
 
                   <v-list-item-subtitle>
                     {{ formatFileSize(doc.file_size) }} • 
-                    {{ doc.category_name || 'Uncategorized' }} •
+                    {{ doc.category?.name || 'Uncategorized' }} •
                     {{ formatDate(doc.uploaded_at) }}
                   </v-list-item-subtitle>
                 </v-list-item>
@@ -212,59 +212,67 @@
   </v-dialog>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+<script setup lang="ts">
+import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import draggable from 'vuedraggable'
 import axios from 'axios'
+import type { Document } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: false
-  },
-  documents: {
-    type: Array,
-    default: () => []
-  },
-  clientCustomerCode: {
-    type: String,
-    required: true
-  },
-  policies: {
-    type: Array,
-    default: () => []
-  },
-  policyId: {
-    type: Number,
-    default: null
-  },
-  categoryId: {
-    type: Number,
-    default: null
-  }
+interface Props {
+  modelValue: boolean
+  documents: Document[]
+  clientCustomerCode: string
+  policies: PolicyWithRelations[]
+  policyId?: number | null
+  categoryId?: number | null
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'merged', document: Document): void
+  (e: 'error', message: string): void
+  (e: 'success', message: string): void
+}
+
+interface PolicyWithRelations {
+  id: number
+  policy_number: string
+  insurance_company?: { id: number; name: string }
+  policy_type?: { id: number; name: string }
+}
+
+interface MergeResponse {
+  success: boolean
+  message?: string
+  document?: Document
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: false,
+  documents: () => [],
+  policies: () => [],
+  policyId: null,
+  categoryId: null
 })
 
-const emit = defineEmits(['update:modelValue', 'merged', 'error', 'success'])
+const emit = defineEmits<Emits>()
 
-const router = useRouter()
-
-const dialog = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
+const dialog: ComputedRef<boolean> = computed({
+  get: (): boolean => props.modelValue,
+  set: (val: boolean): void => emit('update:modelValue', val)
 })
 
-const step = ref(1)
-const selectedDocuments = ref([])
-const orderedDocuments = ref([])
-const outputFilename = ref('Merged_Document')
-const selectedPolicyId = ref(props.policyId)
-const notes = ref('')
-const loading = ref(false)
-const drag = ref(false)
+const step: Ref<number> = ref(1)
+const selectedDocuments: Ref<number[]> = ref([])
+const orderedDocuments: Ref<Document[]> = ref([])
+const outputFilename: Ref<string> = ref('Merged_Document')
+const selectedPolicyId: Ref<number | null> = ref(props.policyId || null)
+const notes: Ref<string> = ref('')
+const loading: Ref<boolean> = ref(false)
+const drag: Ref<boolean> = ref(false)
 
 // Filter supported document types (PDF, JPG, PNG, DOCX)
-const availableDocs = computed(() => {
+const availableDocs: ComputedRef<Document[]> = computed(() => {
   return props.documents.filter(doc => {
     if (!doc.mime_type) return false
     const mime = doc.mime_type.toLowerCase()
@@ -286,7 +294,7 @@ const availableDocs = computed(() => {
 })
 
 // Get icon for document type
-const getDocumentIcon = (doc) => {
+const getDocumentIcon = (doc: Document): string => {
   if (!doc.mime_type) return 'ri-file-line'
   const mime = doc.mime_type.toLowerCase()
   const filename = doc.filename ? doc.filename.toLowerCase() : ''
@@ -303,7 +311,7 @@ const getDocumentIcon = (doc) => {
 }
 
 // Get icon color for document type
-const getDocumentIconColor = (doc) => {
+const getDocumentIconColor = (doc: Document): string => {
   if (!doc.mime_type) return 'grey'
   const mime = doc.mime_type.toLowerCase()
   const filename = doc.filename ? doc.filename.toLowerCase() : ''
@@ -320,7 +328,7 @@ const getDocumentIconColor = (doc) => {
 }
 
 // Toggle document selection
-const toggleDocument = (docId) => {
+const toggleDocument = (docId: number): void => {
   const index = selectedDocuments.value.indexOf(docId)
   if (index > -1) {
     selectedDocuments.value.splice(index, 1)
@@ -330,7 +338,7 @@ const toggleDocument = (docId) => {
 }
 
 // Remove document from ordered list
-const removeDocument = (docId) => {
+const removeDocument = (docId: number): void => {
   const index = selectedDocuments.value.indexOf(docId)
   if (index > -1) {
     selectedDocuments.value.splice(index, 1)
@@ -339,15 +347,15 @@ const removeDocument = (docId) => {
 }
 
 // Go to step 2 and build ordered list
-const goToStep2 = () => {
+const goToStep2 = (): void => {
   orderedDocuments.value = selectedDocuments.value.map(id => {
     return props.documents.find(doc => doc.id === id)
-  }).filter(Boolean)
+  }).filter((doc): doc is Document => doc !== undefined)
   step.value = 2
 }
 
 // Merge documents
-const mergeDocs = async () => {
+const mergeDocs = async (): Promise<void> => {
   if (!outputFilename.value || orderedDocuments.value.length < 2) {
     return
   }
@@ -357,7 +365,7 @@ const mergeDocs = async () => {
   try {
     const documentIds = orderedDocuments.value.map(doc => doc.id)
 
-    const response = await axios.post('/api/documents/merge', {
+    const response = await axios.post<MergeResponse>('/api/documents/merge', {
       document_ids: documentIds,
       output_filename: outputFilename.value,
       client_customer_code: props.clientCustomerCode,
@@ -368,20 +376,23 @@ const mergeDocs = async () => {
 
     if (response.data.success) {
       emit('success', response.data.message || 'Documents merged successfully')
-      emit('merged', response.data.document)
+      if (response.data.document) {
+        emit('merged', response.data.document)
+      }
       closeDialog()
     }
   } catch (error) {
     console.error('Error merging documents:', error)
-    emit('error', error.response?.data?.error || 'Failed to merge documents')
+    const err = error as { response?: { data?: { error?: string } } }
+    emit('error', err.response?.data?.error || 'Failed to merge documents')
   } finally {
     loading.value = false
   }
 }
 
 // Close dialog and reset
-const closeDialog = () => {
-  dialog.value = false
+const closeDialog = (): void => {
+  emit('update:modelValue', false)
   setTimeout(() => {
     step.value = 1
     selectedDocuments.value = []
@@ -392,7 +403,7 @@ const closeDialog = () => {
 }
 
 // Format file size
-const formatFileSize = (bytes) => {
+const formatFileSize = (bytes: number | undefined): string => {
   if (!bytes) return '0 B'
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB']
@@ -401,14 +412,14 @@ const formatFileSize = (bytes) => {
 }
 
 // Format date
-const formatDate = (dateString) => {
+const formatDate = (dateString: string | undefined): string => {
   if (!dateString) return 'Unknown'
   const date = new Date(dateString)
   return date.toLocaleDateString()
 }
 
 // Reset when dialog opens
-watch(dialog, (newVal) => {
+watch(dialog, (newVal: boolean) => {
   if (newVal) {
     step.value = 1
     selectedDocuments.value = []

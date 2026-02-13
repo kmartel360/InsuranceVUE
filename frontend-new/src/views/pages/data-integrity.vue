@@ -1,26 +1,63 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { policyTypeApi, insuranceCompanyApi } from '@/services/api'
 import axios from 'axios'
 import { API_BASE_URL } from '@/config/api'
 
-const loading = ref(false)
-const saving = ref(false)
-const policies = ref([])
-const totalItems = ref(0)
-const page = ref(1)
-const itemsPerPage = ref(25)
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+interface Policy {
+  id: number
+  policy_number: string
+  client_name: string
+  customer_code: string
+  customer_type: string
+  line_of_business_id: number | null
+  insurance_company_id: number | null
+  latest_premium: number
+  is_active: boolean
+  missing_line_of_business: boolean
+  missing_insurance_company: boolean
+}
+
+interface LineOfBusiness {
+  id: number
+  name: string
+}
+
+interface InsuranceCompany {
+  id: number
+  name: string
+}
+
+interface StatsCard {
+  title: string
+  value: number
+  icon: string
+  color: string
+}
+
+interface MissingFilterOption {
+  title: string
+  value: string
+}
+
+const loading = ref<boolean>(false)
+const saving = ref<boolean>(false)
+const policies = ref<Policy[]>([])
+const totalItems = ref<number>(0)
+const page = ref<number>(1)
+const itemsPerPage = ref<number>(25)
+const snackbar = ref<boolean>(false)
+const snackbarText = ref<string>('')
+const snackbarColor = ref<string>('success')
 
 // Reference data
-const linesOfBusiness = ref([])
-const insuranceCompanies = ref([])
-const loadingRefData = ref(false)
+const linesOfBusiness = ref<LineOfBusiness[]>([])
+const insuranceCompanies = ref<InsuranceCompany[]>([])
+const loadingRefData = ref<boolean>(false)
 
 // Filters
-const missingFilter = ref('')
+const missingFilter = ref<string>('')
 
 const headers = [
   { title: 'Policy Number', key: 'policy_number', sortable: false, width: '150px' },
@@ -33,13 +70,13 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, width: '100px' },
 ]
 
-const missingFilterOptions = [
+const missingFilterOptions: MissingFilterOption[] = [
   { title: 'All Missing Fields', value: '' },
   { title: 'Missing Line of Business', value: 'line_of_business' },
   { title: 'Missing Insurance Company', value: 'insurance_company' },
 ]
 
-const statsCards = computed(() => {
+const statsCards: ComputedRef<StatsCard[]> = computed(() => {
   const total = totalItems.value
   const missingLob = policies.value.filter(p => p.missing_line_of_business).length
   const missingIc = policies.value.filter(p => p.missing_insurance_company).length
@@ -53,7 +90,7 @@ const statsCards = computed(() => {
   ]
 })
 
-const loadReferenceData = async () => {
+const loadReferenceData = async (): Promise<void> => {
   loadingRefData.value = true
   try {
     const [lobResponse, icResponse] = await Promise.all([
@@ -61,9 +98,10 @@ const loadReferenceData = async () => {
       insuranceCompanyApi.getAll()
     ])
     
-    linesOfBusiness.value = lobResponse.data
-    insuranceCompanies.value = icResponse.data
-  } catch (error) {
+    // Handle paginated response structure
+    linesOfBusiness.value = lobResponse.data.data || lobResponse.data || []
+    insuranceCompanies.value = icResponse.data.data || icResponse.data || []
+  } catch (error: any) {
     console.error('Error loading reference data:', error)
     showSnackbar('Error loading reference data', 'error')
   } finally {
@@ -71,11 +109,11 @@ const loadReferenceData = async () => {
   }
 }
 
-const loadPolicies = async () => {
+const loadPolicies = async (): Promise<void> => {
   loading.value = true
   try {
     const token = localStorage.getItem('auth_token')
-    const params = {
+    const params: any = {
       page: page.value,
       limit: itemsPerPage.value,
     }
@@ -97,7 +135,7 @@ const loadPolicies = async () => {
     
     policies.value = response.data.data
     totalItems.value = response.data.pagination.total
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading policies:', error)
     showSnackbar('Error loading policies with missing data', 'error')
   } finally {
@@ -105,7 +143,7 @@ const loadPolicies = async () => {
   }
 }
 
-const updatePolicy = async (policy) => {
+const updatePolicy = async (policy: Policy): Promise<void> => {
   saving.value = true
   try {
     const token = localStorage.getItem('auth_token')
@@ -130,7 +168,7 @@ const updatePolicy = async (policy) => {
     
     // Reload to refresh the list
     await loadPolicies()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating policy:', error)
     showSnackbar(error.response?.data?.error || 'Error updating policy', 'error')
   } finally {
@@ -138,20 +176,20 @@ const updatePolicy = async (policy) => {
   }
 }
 
-const showSnackbar = (text, color = 'success') => {
+const showSnackbar = (text: string, color: string = 'success'): void => {
   snackbarText.value = text
   snackbarColor.value = color
   snackbar.value = true
 }
 
-const formatCurrency = (value) => {
+const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('en-CA', {
     style: 'currency',
     currency: 'CAD'
   }).format(value || 0)
 }
 
-const applyFilter = () => {
+const applyFilter = (): void => {
   page.value = 1
   loadPolicies()
 }

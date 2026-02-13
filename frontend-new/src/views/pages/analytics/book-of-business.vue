@@ -1,12 +1,53 @@
-<script setup>
-import { ref, onMounted, computed } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
-const loading = ref(false)
-const activeOnly = ref(true)
-const includeUnassigned = ref(true)
+interface DateRange {
+  from: string
+  to: string
+}
 
-const data = ref({
+interface PersonalCommercialStats {
+  policy_count: number
+  total_premium: number
+  total_commission: number
+}
+
+interface Summary {
+  total_policies: number
+  total_premium: number
+  total_commission: number
+  company_count: number
+  personal: PersonalCommercialStats
+  commercial: PersonalCommercialStats
+}
+
+interface LineOfBusinessBreakdown {
+  name: string
+  count: number
+  premium: number
+}
+
+interface Company {
+  id: number | null
+  name: string
+  policy_count: number
+  total_premium: number
+  total_commission: number
+  lines_of_business: LineOfBusinessBreakdown[]
+}
+
+interface BookOfBusinessData {
+  date_range: DateRange
+  summary: Summary
+  companies: Company[]
+}
+
+const loading = ref<boolean>(false)
+const activeOnly = ref<boolean>(true)
+const includeUnassigned = ref<boolean>(true)
+
+const data = ref<BookOfBusinessData>({
   date_range: {
     from: '',
     to: ''
@@ -30,7 +71,7 @@ const data = ref({
   companies: [],
 })
 
-const loadData = async () => {
+const loadData = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get('/api/analytics/book-of-business', {
@@ -40,21 +81,21 @@ const loadData = async () => {
       },
     })
     data.value = response.data
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading book of business:', error)
   } finally {
     loading.value = false
   }
 }
 
-const formatCurrency = value => {
+const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
   }).format(value)
 }
 
-const formatPercent = (part, total) => {
+const formatPercent = (part: number, total: number): string => {
   if (!total) return '0%'
   return ((part / total) * 100).toFixed(1) + '%'
 }

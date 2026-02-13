@@ -1,8 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
+import type { Client, Policy, TodoItem, Document } from '@/types'
 
 // this is the correct dashboard file
 // Import card components
@@ -14,11 +16,116 @@ import OperationalCards from '@/views/dashboard/cards/OperationalCards.vue'
 import AnalyticsCards from '@/views/dashboard/cards/AnalyticsCards.vue'
 import QuickActionsCard from '@/views/dashboard/cards/QuickActionsCard.vue'
 
-const loading = ref(true)
-const showCardSelector = ref(false)
-const editMode = ref(false)
+// Interfaces
+interface DashboardStats {
+  totalClients: number
+  activeClients: number
+  totalPolicies: number
+  activePolicies: number
+  pendingTodos: number
+  urgentTodos: number
+}
 
-const stats = ref({
+interface MonthlyEarnings {
+  totalcommission: number
+  totalcommissionformatted: string
+  totalpremium: number
+  totalpremiumformatted: string
+}
+
+interface CustomerTypeBreakdown {
+  personal: number
+  commercial: number
+}
+
+interface TopCompany {
+  name: string
+  count: number
+  premium: number
+  commission: number
+}
+
+interface YTDEarnings {
+  totalcommission: number
+  newbusinesscommission: number
+  renewalcommission: number
+}
+
+interface BookValue {
+  totalPremium: number
+  totalCommission: number
+  count: number
+}
+
+interface PremiumVolumeItem {
+  label: string
+  premium: number
+}
+
+interface RevenueByLOB {
+  name: string
+  revenue: number
+}
+
+interface MetricData {
+  value: number
+  change: number
+  trend: 'up' | 'down'
+}
+
+interface ComparisonData {
+  current: any
+  previous: any
+  change: string
+}
+
+interface EarningsData {
+  summary: {
+    total: number
+    new_business: number
+    renewal: number
+  }
+  by_line_of_business?: Array<{
+    name: string
+    total: number
+  }>
+}
+
+interface PolicyTransaction {
+  id: number
+  policy_id: number
+  event_date: string
+  transaction_type: string
+  description?: string
+}
+
+interface DashboardCard {
+  id: string
+  title: string
+  icon: string
+  cols: number
+  sm?: number
+  md?: number
+}
+
+interface DashboardSection {
+  id: string
+  title: string
+  collapsed: boolean
+  cardIds: string[]
+}
+
+interface SizeOption {
+  value: number
+  label: string
+  icon: string
+}
+
+const loading = ref<boolean>(true)
+const showCardSelector = ref<boolean>(false)
+const editMode = ref<boolean>(false)
+
+const stats = ref<DashboardStats>({
   totalClients: 0,
   activeClients: 0,
   totalPolicies: 0,
@@ -27,47 +134,47 @@ const stats = ref({
   urgentTodos: 0,
 })
 
-const recentClients = ref([])
-const recentTodos = ref([])
-const upcomingRenewals = ref([])
-const monthlyEarnings = ref(null)
-const customerTypeBreakdown = ref(null)
-const topCompanies = ref([])
-const urgentTodos = ref([])
+const recentClients = ref<Client[]>([])
+const recentTodos = ref<TodoItem[]>([])
+const upcomingRenewals = ref<Policy[]>([])
+const monthlyEarnings = ref<MonthlyEarnings | null>(null)
+const customerTypeBreakdown = ref<CustomerTypeBreakdown | null>(null)
+const topCompanies = ref<TopCompany[]>([])
+const urgentTodos = ref<TodoItem[]>([])
 
 // Financial/Revenue card data
-const ytdEarnings = ref(null)
-const bookValue = ref(null)
-const premiumVolume = ref([])
-const revenueByLOB = ref([])
+const ytdEarnings = ref<YTDEarnings | null>(null)
+const bookValue = ref<BookValue | null>(null)
+const premiumVolume = ref<PremiumVolumeItem[]>([])
+const revenueByLOB = ref<RevenueByLOB[]>([])
 
 // Cache earnings data to avoid duplicate API calls
-const cachedEarningsData = ref(null)
-const currentFiscalYear = computed(() => {
+const cachedEarningsData = ref<EarningsData | null>(null)
+const currentFiscalYear: ComputedRef<number> = computed(() => {
   const today = new Date()
   return today.getMonth() === 11 ? today.getFullYear() + 1 : today.getFullYear()
 })
 
 // Performance/Activity card data
-const retentionRate = ref(null)
-const policyGrowth = ref(null)
-const avgPolicyValue = ref(null)
-const clientAcquisition = ref(null)
+const retentionRate = ref<MetricData | null>(null)
+const policyGrowth = ref<MetricData | null>(null)
+const avgPolicyValue = ref<MetricData | null>(null)
+const clientAcquisition = ref<MetricData | null>(null)
 
 // Client-Focused card data
-const inactiveClients = ref([])
-const vipClients = ref([])
+const inactiveClients = ref<Client[]>([])
+const vipClients = ref<Client[]>([])
 
 // Operational card data
-const recentDocuments = ref([])
-const policyTransactions = ref([])
+const recentDocuments = ref<Document[]>([])
+const policyTransactions = ref<PolicyTransaction[]>([])
 
 // Comparative/Analytics card data
-const monthOverMonth = ref(null)
-const yearOverYear = ref(null)
+const monthOverMonth = ref<ComparisonData | null>(null)
+const yearOverYear = ref<ComparisonData | null>(null)
 
 // Available card types
-const availableCards = [
+const availableCards: DashboardCard[] = [
   // Stats Cards (3 cols each on desktop)
   { id: 'stats-clients', title: 'Client Stats', icon: 'ri-group-line', cols: 12, sm: 6, md: 3 },
   { id: 'stats-policies', title: 'Policy Stats', icon: 'ri-file-list-3-line', cols: 12, sm: 6, md: 3 },
@@ -130,10 +237,10 @@ const availableCards = [
 ]
 
 // Active cards configuration
-const activeCards = ref([])
+const activeCards = ref<string[]>([])
 
 // Dashboard sections
-const sections = ref([
+const sections = ref<DashboardSection[]>([
   { id: 'stats', title: 'Quick Stats', collapsed: false, cardIds: [] },
   { id: 'financial', title: 'Financial Overview', collapsed: false, cardIds: [] },
   { id: 'performance', title: 'Performance Metrics', collapsed: false, cardIds: [] },
@@ -141,8 +248,8 @@ const sections = ref([
 ])
 
 // Card size configurations (cols out of 12)
-const cardSizes = ref({})
-const sizeOptions = [
+const cardSizes = ref<Record<string, number>>({})
+const sizeOptions: SizeOption[] = [
   { value: 3, label: 'Small', icon: 'ri-layout-column-line' },
   { value: 4, label: 'Medium', icon: 'ri-layout-3-line' },
   { value: 6, label: 'Large', icon: 'ri-layout-2-line' },
@@ -150,12 +257,12 @@ const sizeOptions = [
 ]
 
 // Load dashboard configuration from localStorage
-const loadDashboardConfig = () => {
+const loadDashboardConfig = (): void => {
   // Load active cards
   const saved = localStorage.getItem('dashboardConfig')
   if (saved) {
     try {
-      activeCards.value = JSON.parse(saved)
+      activeCards.value = JSON.parse(saved) as string[]
     } catch (e) {
       activeCards.value = availableCards.map(card => card.id)
     }
@@ -167,7 +274,7 @@ const loadDashboardConfig = () => {
   const savedSections = localStorage.getItem('dashboardSections')
   if (savedSections) {
     try {
-      sections.value = JSON.parse(savedSections)
+      sections.value = JSON.parse(savedSections) as DashboardSection[]
     } catch (e) {
       initializeDefaultSections()
     }
@@ -179,7 +286,7 @@ const loadDashboardConfig = () => {
   const savedSizes = localStorage.getItem('dashboardCardSizes')
   if (savedSizes) {
     try {
-      cardSizes.value = JSON.parse(savedSizes)
+      cardSizes.value = JSON.parse(savedSizes) as Record<string, number>
     } catch (e) {
       cardSizes.value = {}
     }
@@ -187,7 +294,7 @@ const loadDashboardConfig = () => {
 }
 
 // Initialize default sections with card assignments
-const initializeDefaultSections = () => {
+const initializeDefaultSections = (): void => {
   const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
@@ -202,15 +309,15 @@ const initializeDefaultSections = () => {
 }
 
 // Save dashboard configuration to localStorage
-const saveDashboardConfig = () => {
+const saveDashboardConfig = (): void => {
   localStorage.setItem('dashboardConfig', JSON.stringify(activeCards.value))
   localStorage.setItem('dashboardSections', JSON.stringify(sections.value))
   localStorage.setItem('dashboardCardSizes', JSON.stringify(cardSizes.value))
 }
 
 // Section management
-const addSection = () => {
-  const newSection = {
+const addSection = (): void => {
+  const newSection: DashboardSection = {
     id: `section-${Date.now()}`,
     title: 'New Section',
     collapsed: false,
@@ -220,21 +327,16 @@ const addSection = () => {
   saveDashboardConfig()
 }
 
-const renameSection = (sectionId, newTitle) => {
-  const section = sections.value.find(s => s.id === sectionId)
-  if (section) {
-    section.title = newTitle
-    saveDashboardConfig()
-  }
-}
-
-const deleteSection = (sectionId) => {
+const deleteSection = (sectionId: string): void => {
   const sectionIndex = sections.value.findIndex(s => s.id === sectionId)
   if (sectionIndex >= 0) {
+    const section = sections.value[sectionIndex]
+    if (!section) return
+    
     // Move cards to first section
-    const cardsToMove = sections.value[sectionIndex].cardIds
+    const cardsToMove = section.cardIds
     if (sections.value.length > 1 && cardsToMove.length > 0) {
-      const targetSection = sections.value.find((s, idx) => idx !== sectionIndex)
+      const targetSection = sections.value.find((_, idx) => idx !== sectionIndex)
       if (targetSection) {
         targetSection.cardIds.push(...cardsToMove)
       }
@@ -244,7 +346,7 @@ const deleteSection = (sectionId) => {
   }
 }
 
-const toggleSectionCollapse = (sectionId) => {
+const toggleSectionCollapse = (sectionId: string): void => {
   const section = sections.value.find(s => s.id === sectionId)
   if (section) {
     section.collapsed = !section.collapsed
@@ -253,25 +355,28 @@ const toggleSectionCollapse = (sectionId) => {
 }
 
 // Card resizing
-const getCardSize = (cardId) => {
+const getCardSize = (cardId: string): number => {
   const config = getCardConfig(cardId)
   return cardSizes.value[cardId] || config?.md || 6
 }
 
-const setCardSize = (cardId, size) => {
+const setCardSize = (cardId: string, size: number): void => {
   cardSizes.value[cardId] = size
   saveDashboardConfig()
 }
 
-const cycleCardSize = (cardId) => {
+const cycleCardSize = (cardId: string): void => {
   const currentSize = getCardSize(cardId)
   const currentIndex = sizeOptions.findIndex(opt => opt.value === currentSize)
   const nextIndex = (currentIndex + 1) % sizeOptions.length
-  setCardSize(cardId, sizeOptions[nextIndex].value)
+  const nextOption = sizeOptions[nextIndex]
+  if (nextOption) {
+    setCardSize(cardId, nextOption.value)
+  }
 }
 
 // Toggle card visibility
-const toggleCard = (cardId) => {
+const toggleCard = (cardId: string): void => {
   const index = activeCards.value.indexOf(cardId)
   if (index >= 0) {
     activeCards.value.splice(index, 1)
@@ -282,12 +387,12 @@ const toggleCard = (cardId) => {
 }
 
 // Check if card is active
-const isCardActive = (cardId) => {
+const isCardActive = (cardId: string): boolean => {
   return activeCards.value.includes(cardId)
 }
 
 // Get component for card type
-const getCardComponent = (cardId) => {
+const getCardComponent = (cardId: string): any => {
   const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
@@ -307,16 +412,11 @@ const getCardComponent = (cardId) => {
 }
 
 // Get card config
-const getCardConfig = (cardId) => {
+const getCardConfig = (cardId: string): DashboardCard | undefined => {
   return availableCards.find(card => card.id === cardId)
 }
 
-// Computed list of active card configs in order
-const orderedCards = computed(() => {
-  return activeCards.value.map(id => getCardConfig(id)).filter(Boolean)
-})
-
-onMounted(async () => {
+onMounted(async (): Promise<void> => {
   loadDashboardConfig()
   loading.value = true
   try {
@@ -373,7 +473,7 @@ onMounted(async () => {
   }
 })
 
-const loadMonthlyEarnings = async () => {
+const loadMonthlyEarnings = async (): Promise<void> => {
   try {
     const today = new Date()
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -384,7 +484,7 @@ const loadMonthlyEarnings = async () => {
   }
 }
 
-const loadUpcomingRenewals = async () => {
+const loadUpcomingRenewals = async (): Promise<void> => {
   try {
     const today = new Date()
     const fiveDaysFromNow = new Date(today)
@@ -409,7 +509,7 @@ const loadUpcomingRenewals = async () => {
   }
 }
 
-const loadCustomerTypeBreakdown = async () => {
+const loadCustomerTypeBreakdown = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/customer-type-breakdown')
     customerTypeBreakdown.value = response.data
@@ -418,7 +518,7 @@ const loadCustomerTypeBreakdown = async () => {
   }
 }
 
-const loadTopCompanies = async () => {
+const loadTopCompanies = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/top-insurance-companies', {
       params: { limit: 5 }
@@ -430,7 +530,7 @@ const loadTopCompanies = async () => {
 }
 
 // Financial/Revenue loading functions
-const loadEarningsData = async () => {
+const loadEarningsData = async (): Promise<EarningsData | null> => {
   // Only fetch if not already cached
   if (cachedEarningsData.value) return cachedEarningsData.value
   
@@ -446,7 +546,7 @@ const loadEarningsData = async () => {
   }
 }
 
-const loadYTDEarnings = async () => {
+const loadYTDEarnings = async (): Promise<void> => {
   try {
     const data = await loadEarningsData()
     if (data) {
@@ -461,7 +561,7 @@ const loadYTDEarnings = async () => {
   }
 }
 
-const loadBookValue = async () => {
+const loadBookValue = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/book-of-business', {
       params: {
@@ -479,7 +579,7 @@ const loadBookValue = async () => {
   }
 }
 
-const loadPremiumVolume = async () => {
+const loadPremiumVolume = async (): Promise<void> => {
   try {
     // Get last 12 months
     const months = []
@@ -506,7 +606,7 @@ const loadPremiumVolume = async () => {
   }
 }
 
-const loadRevenueByLOB = async () => {
+const loadRevenueByLOB = async (): Promise<void> => {
   try {
     // Use cached earnings data instead of making another API call
     const data = await loadEarningsData()
@@ -521,7 +621,7 @@ const loadRevenueByLOB = async () => {
 }
 
 // Performance/Activity loading functions
-const loadRetentionRate = async () => {
+const loadRetentionRate = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/retention-rate')
     retentionRate.value = response.data
@@ -530,7 +630,7 @@ const loadRetentionRate = async () => {
   }
 }
 
-const loadPolicyGrowth = async () => {
+const loadPolicyGrowth = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/policy-growth')
     policyGrowth.value = response.data
@@ -539,7 +639,7 @@ const loadPolicyGrowth = async () => {
   }
 }
 
-const loadAvgPolicyValue = async () => {
+const loadAvgPolicyValue = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/avg-policy-value')
     avgPolicyValue.value = response.data
@@ -548,7 +648,7 @@ const loadAvgPolicyValue = async () => {
   }
 }
 
-const loadClientAcquisition = async () => {
+const loadClientAcquisition = async (): Promise<void> => {
   try {
     const response = await api.get('analytics/client-acquisition')
     clientAcquisition.value = response.data
@@ -558,7 +658,7 @@ const loadClientAcquisition = async () => {
 }
 
 // Client-Focused loading functions
-const loadInactiveClients = async () => {
+const loadInactiveClients = async (): Promise<void> => {
   try {
     const response = await clientApi.getAll({
       page: 1,
@@ -571,7 +671,7 @@ const loadInactiveClients = async () => {
   }
 }
 
-const loadVIPClients = async () => {
+const loadVIPClients = async (): Promise<void> => {
   try {
     const response = await api.get('/dashboard/vip-clients')
     vipClients.value = response.data || []
@@ -581,7 +681,7 @@ const loadVIPClients = async () => {
 }
 
 // Operational loading functions
-const loadRecentDocuments = async () => {
+const loadRecentDocuments = async (): Promise<void> => {
   try {
     const response = await api.get('documents', {
       params: { page: 1, per_page: 5, sort: 'upload_date', order: 'desc' }
@@ -593,7 +693,7 @@ const loadRecentDocuments = async () => {
   }
 }
 
-const loadPolicyTransactions = async () => {
+const loadPolicyTransactions = async (): Promise<void> => {
   try {
     const response = await api.get('policy-events', {
       params: { page: 1, per_page: 5, sort: 'event_date', order: 'desc' }
@@ -606,7 +706,7 @@ const loadPolicyTransactions = async () => {
 }
 
 // Comparative/Analytics loading functions
-const loadMonthOverMonth = async () => {
+const loadMonthOverMonth = async (): Promise<void> => {
   try {
     const now = new Date()
     const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -622,14 +722,14 @@ const loadMonthOverMonth = async () => {
       previous: lastMo.data,
       change: thisMo.data?.totalcommission && lastMo.data?.totalcommission
         ? ((thisMo.data.totalcommission - lastMo.data.totalcommission) / lastMo.data.totalcommission * 100).toFixed(1)
-        : 0
+        : '0'
     }
   } catch (error) {
     console.error('Error loading month over month:', error)
   }
 }
 
-const loadYearOverYear = async () => {
+const loadYearOverYear = async (): Promise<void> => {
   try {
     const now = new Date()
     const thisYear = now.getFullYear()
@@ -645,7 +745,7 @@ const loadYearOverYear = async () => {
       previous: lastYr.data,
       change: thisYr.data?.totalcommission && lastYr.data?.totalcommission
         ? ((thisYr.data.totalcommission - lastYr.data.totalcommission) / lastYr.data.totalcommission * 100).toFixed(1)
-        : 0
+        : '0'
     }
   } catch (error) {
     console.error('Error loading year over year:', error)
@@ -654,18 +754,18 @@ const loadYearOverYear = async () => {
 
 
 
-const priorityColor = priority => {
-  const colors = {
+const priorityColor = (priority?: string): string => {
+  const colors: Record<string, string> = {
     urgent: 'error',
     high: 'warning',
     normal: 'info',
     low: 'default',
   }
 
-  return colors[priority] || 'default'
+  return colors[priority || ''] || 'default'
 }
 
-const formatCurrency = (value) => {
+const formatCurrency = (value?: number | string): string => {
   if (!value) return '0.00'
   return Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

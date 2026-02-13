@@ -1,10 +1,13 @@
-<script setup>
-const props = defineProps({
-  item: {
-    type: null,
-    required: true,
-  },
-})
+<script setup lang="ts">
+interface SectionItem {
+  heading: string
+}
+
+interface Props {
+  item: SectionItem
+}
+
+defineProps<Props>()
 </script>
 
 <template>

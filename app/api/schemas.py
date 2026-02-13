@@ -1161,7 +1161,7 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
         
         steps = models.WizardStep.query.filter(
             models.WizardStep.id.in_(enabled),
-            models.WizardStep.is_active == True
+            models.WizardStep.is_active
         ).all()
         
         return [{

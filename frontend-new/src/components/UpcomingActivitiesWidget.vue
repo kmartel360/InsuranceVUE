@@ -1,26 +1,27 @@
-<script setup>
-import { ref, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import activitiesApi from '@/services/activitiesApi'
 import { formatDate } from '@/utils/dateFormat'
+import type { ClientActivity } from '@/types'
 
 const router = useRouter()
 
-const upcomingActivities = ref([])
-const loading = ref(false)
+const upcomingActivities: Ref<ClientActivity[]> = ref([])
+const loading: Ref<boolean> = ref(false)
 
-const priorityColor = priority => {
-  const colors = {
+const priorityColor = (priority?: string): string => {
+  const colors: Record<string, string> = {
     urgent: 'error',
     high: 'warning',
     medium: 'info',
     low: 'success',
   }
-  return colors[priority] || 'default'
+  return colors[priority || ''] || 'default'
 }
 
-const activityTypeDisplay = type => {
-  const types = {
+const activityTypeDisplay = (type?: string): string => {
+  const types: Record<string, string> = {
     manual: 'Manual',
     policy_change: 'Policy Change',
     policy_renewal: 'Policy Renewal',
@@ -34,14 +35,19 @@ const activityTypeDisplay = type => {
     meeting: 'Meeting',
     note: 'Note',
   }
-  return types[type] || type
+  return types[type || ''] || type || ''
 }
 
-const loadUpcomingActivities = async () => {
+const loadUpcomingActivities = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await activitiesApi.getUpcomingFollowUps()
-    upcomingActivities.value = response.data.items.slice(0, 5) // Top 5
+    const response = await activitiesApi.getAll({
+      'filter[status_eq]': 'open',
+      sort: 'follow_up_date',
+      order: 'asc',
+      limit: 5
+    })
+    upcomingActivities.value = response.data.data || []
   } catch (error) {
     console.error('Error loading upcoming activities:', error)
   } finally {
@@ -49,11 +55,11 @@ const loadUpcomingActivities = async () => {
   }
 }
 
-const viewActivity = activity => {
+const viewActivity = (_activity: ClientActivity): void => {
   router.push('/activities')
 }
 
-const viewClient = customerCode => {
+const viewClient = (customerCode?: string): void => {
   if (customerCode) {
     router.push(`/clients/${customerCode}`)
   }
@@ -110,7 +116,7 @@ onMounted(() => {
 
         <VListItemSubtitle class="text-caption">
           <span class="text-primary cursor-pointer" @click.stop="viewClient(activity.client_customer_code)">
-            {{ activity.client_name || activity.client_customer_code }}
+            {{ activity.client_customer_code }}
           </span>
           <span class="mx-1">•</span>
           <span>{{ activity.related_document_category || activityTypeDisplay(activity.activity_type) }}</span>

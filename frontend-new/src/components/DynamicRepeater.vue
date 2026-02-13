@@ -91,41 +91,63 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, watch, onMounted, type Ref } from 'vue'
 
-const props = defineProps({
-  schema: {
-    type: Object,
-    required: true
-  },
-  modelValue: {
-    type: Array,
-    default: () => []
-  }
+interface FieldSchema {
+  name: string
+  label: string
+  type: 'text' | 'number' | 'currency' | 'date' | 'textarea' | 'select'
+  required?: boolean
+  width?: string
+  prefix?: string
+  placeholder?: string
+  rows?: number
+  options?: string[] | { value: string; title: string }[]
+}
+
+interface RepeaterSchema {
+  fields: FieldSchema[]
+  min_rows?: number
+  max_rows?: number
+  default_rows?: number
+  add_button_text?: string
+}
+
+interface Props {
+  schema: RepeaterSchema
+  modelValue?: Record<string, any>[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: Record<string, any>[]): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: () => [],
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<Emits>()
 
-const localData = ref([])
+const localData: Ref<Record<string, any>[]> = ref([])
 
 onMounted(() => {
     init()
 })
 
-watch(() => props.modelValue, (newVal) => {
+watch(() => props.modelValue, (newVal: Record<string, any>[]) => {
     if (newVal && JSON.stringify(newVal) !== JSON.stringify(localData.value)) {
         localData.value = [...newVal]
     }
 }, { deep: true })
 
-const init = () => {
+const init = (): void => {
     if (props.modelValue && props.modelValue.length > 0) {
         localData.value = [...props.modelValue]
     } else {
         // Init default rows
         const defRows = props.schema.default_rows || 1
-        const initial = []
+        const initial: Record<string, any>[] = []
         for(let i=0; i<defRows; i++) {
             initial.push({})
         }
@@ -134,17 +156,17 @@ const init = () => {
     }
 }
 
-const addRow = () => {
+const addRow = (): void => {
     localData.value.push({})
     update()
 }
 
-const removeRow = (idx) => {
+const removeRow = (idx: number): void => {
     localData.value.splice(idx, 1)
     update()
 }
 
-const update = () => {
+const update = (): void => {
     emit('update:modelValue', localData.value)
 }
 </script>

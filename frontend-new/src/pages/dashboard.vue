@@ -1,11 +1,23 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
+import type { Client, TodoItem } from '@/types'
 
-const loading = ref(true)
+interface DashboardStats {
+  totalClients: number
+  activeClients: number
+  totalPolicies: number
+  activePolicies: number
+  pendingTodos: number
+  urgentTodos: number
+}
 
-const stats = ref({
+type PriorityColor = 'error' | 'warning' | 'info' | 'default'
+
+const loading = ref<boolean>(true)
+
+const stats = ref<DashboardStats>({
   totalClients: 0,
   activeClients: 0,
   totalPolicies: 0,
@@ -14,31 +26,23 @@ const stats = ref({
   urgentTodos: 0,
 })
 
-const recentClients = ref([])
-const recentTodos = ref([])
+const recentClients = ref<Client[]>([])
+const recentTodos = ref<TodoItem[]>([])
 
 onMounted(async () => {
   loading.value = true
   try {
     // Load stats
     const [clientsRes, policiesRes, todosRes] = await Promise.all([
-      clientApi.getAll({ page: 1, per_page: 5 }),
-      policyApi.getAll({ page: 1, per_page: 5 }),
-      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false }),
+      clientApi.getAll({ page: 1, limit: 5 }),
+      policyApi.getAll({ page: 1, limit: 5 }),
+      todoApi.getAll({ page: 1, limit: 5, 'filter[completed_eq]': false }),
     ])
 
     // Calculate stats
-    if (clientsRes.data.meta) {
-      stats.value.totalClients = clientsRes.data.meta.total || 0
-    }
-    
-    if (policiesRes.data.meta) {
-      stats.value.totalPolicies = policiesRes.data.meta.total || 0
-    }
-    
-    if (todosRes.data.meta) {
-      stats.value.pendingTodos = todosRes.data.meta.total || 0
-    }
+    stats.value.totalClients = clientsRes.data.total || 0
+    stats.value.totalPolicies = policiesRes.data.total || 0
+    stats.value.pendingTodos = todosRes.data.total || 0
 
     // Get recent data
     recentClients.value = clientsRes.data.data || []
@@ -47,36 +51,30 @@ onMounted(async () => {
     // Count active clients
     const activeClientsRes = await clientApi.getAll({ 
       page: 1, 
-      per_page: 1,
+      limit: 1,
       'filter[active_eq]': true 
     })
 
-    if (activeClientsRes.data.meta) {
-      stats.value.activeClients = activeClientsRes.data.meta.total || 0
-    }
+    stats.value.activeClients = activeClientsRes.data.total || 0
 
     // Count active policies
     const activePoliciesRes = await policyApi.getAll({ 
       page: 1, 
-      per_page: 1,
+      limit: 1,
       'filter[is_active_eq]': true 
     })
 
-    if (activePoliciesRes.data.meta) {
-      stats.value.activePolicies = activePoliciesRes.data.meta.total || 0
-    }
+    stats.value.activePolicies = activePoliciesRes.data.total || 0
 
     // Count urgent todos
     const urgentTodosRes = await todoApi.getAll({ 
       page: 1, 
-      per_page: 1,
+      limit: 1,
       'filter[completed_eq]': false,
       'filter[priority_eq]': 'urgent'
     })
 
-    if (urgentTodosRes.data.meta) {
-      stats.value.urgentTodos = urgentTodosRes.data.meta.total || 0
-    }
+    stats.value.urgentTodos = urgentTodosRes.data.total || 0
 
   } catch (error) {
     console.error('Error loading dashboard:', error)
@@ -85,8 +83,8 @@ onMounted(async () => {
   }
 })
 
-const priorityColor = priority => {
-  const colors = {
+const priorityColor = (priority: string): PriorityColor => {
+  const colors: Record<string, PriorityColor> = {
     urgent: 'error',
     high: 'warning',
     normal: 'info',
@@ -246,16 +244,16 @@ const priorityColor = priority => {
                 :key="client.id"
                 :to="`/clients/${client.customer_code}`"
               >
-                <VListItemTitle>{{ client.name }}</VListItemTitle>
+                <VListItemTitle>{{ `${client.first_name} ${client.last_name}` }}</VListItemTitle>
                 <VListItemSubtitle>
                   {{ client.customer_code }} • {{ client.email || 'No email' }}
                 </VListItemSubtitle>
                 <template #append>
                   <VChip
-                    :color="client.active ? 'success' : 'error'"
+                    color="success"
                     size="small"
                   >
-                    {{ client.active ? 'Active' : 'Inactive' }}
+                    Active
                   </VChip>
                 </template>
               </VListItem>
@@ -301,9 +299,9 @@ const priorityColor = priority => {
                 v-for="todo in recentTodos"
                 :key="todo.id"
               >
-                <VListItemTitle>{{ todo.task }}</VListItemTitle>
+                <VListItemTitle>{{ todo.note }}</VListItemTitle>
                 <VListItemSubtitle>
-                  Client: {{ todo.customer_code }}
+                  Client: {{ todo.client_customer_code }}
                   <span v-if="todo.follow_up_date">
                     • Due: {{ formatDate(todo.follow_up_date) }}
                   </span>

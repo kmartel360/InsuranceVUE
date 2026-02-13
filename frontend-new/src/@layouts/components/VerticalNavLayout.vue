@@ -1,9 +1,12 @@
-<script>
+<script lang="ts">
+import { h, ref, defineComponent } from 'vue'
+import { useRoute } from 'vue-router'
+import { syncRef, useToggle } from '@vueuse/core'
 import VerticalNav from '@layouts/components/VerticalNav.vue'
 import { useDisplay } from 'vuetify'
 
 export default defineComponent({
-  setup(props, { slots }) {
+  setup(_props, { slots }) {
     const isOverlayNavActive = ref(false)
     const isLayoutOverlayVisible = ref(false)
     const toggleIsOverlayNavActive = useToggle(isOverlayNavActive)

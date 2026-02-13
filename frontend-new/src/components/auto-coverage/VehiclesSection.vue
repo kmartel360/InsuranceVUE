@@ -335,7 +335,7 @@
                   />
                 </VCol>
 
-                <VCol cols="12" md="6" :md="editingVehicle.usage === 'commute' ? 6 : 12">
+                <VCol cols="12" :md="editingVehicle.usage === 'commute' ? 6 : 12">
                   <VSelect
                     v-model="editingVehicle.ownership"
                     label="Ownership"
@@ -471,7 +471,7 @@
                       <VRow>
                         <VCol cols="12" md="4">
                           <VSelect
-                            v-model="editingVehicle.accident_benefits.type"
+                            v-model="editingVehicle.accident_benefits!.type"
                             label="Coverage Type"
                             :items="[
                               { title: 'Standard', value: 'standard' },
@@ -483,7 +483,7 @@
                         </VCol>
                         <VCol cols="12" md="4">
                           <VTextField
-                            v-model.number="editingVehicle.accident_benefits.medical_limit"
+                            v-model.number="editingVehicle.accident_benefits!.medical_limit"
                             label="Medical Limit"
                             type="number"
                             prefix="$"
@@ -492,7 +492,7 @@
                         </VCol>
                         <VCol cols="12" md="4">
                           <VCheckbox
-                            v-model="editingVehicle.accident_benefits.income_replacement"
+                            v-model="editingVehicle.accident_benefits!.income_replacement"
                             label="Income Replacement"
                             density="compact"
                             hide-details
@@ -500,7 +500,7 @@
                         </VCol>
                         <VCol cols="12" md="4">
                           <VTextField
-                            v-model.number="editingVehicle.accident_benefits.premium"
+                            v-model.number="editingVehicle.accident_benefits!.premium"
                             label="Premium"
                             type="number"
                             prefix="$"
@@ -520,7 +520,7 @@
                       <VRow>
                         <VCol cols="12" md="4">
                           <VTextField
-                            v-model.number="editingVehicle.dcpd.deductible"
+                            v-model.number="editingVehicle.dcpd!.deductible"
                             label="Deductible"
                             type="number"
                             prefix="$"
@@ -529,7 +529,7 @@
                         </VCol>
                         <VCol cols="12" md="4">
                           <VTextField
-                            v-model.number="editingVehicle.dcpd.premium"
+                            v-model.number="editingVehicle.dcpd!.premium"
                             label="Premium"
                             type="number"
                             prefix="$"
@@ -549,24 +549,24 @@
                       <VRow>
                         <VCol cols="12" class="d-flex align-center">
                           <VCheckbox
-                            v-model="editingVehicle.uninsured_auto.included"
+                            v-model="editingVehicle.uninsured_auto!.included"
                             label="Include Uninsured Auto Coverage"
                             density="compact"
                             hide-details
                           />
                         </VCol>
-                        <VCol v-if="editingVehicle.uninsured_auto.included" cols="12" md="4">
+                        <VCol v-if="editingVehicle.uninsured_auto!.included" cols="12" md="6">
                           <VTextField
-                            v-model.number="editingVehicle.uninsured_auto.limit"
+                            v-model.number="editingVehicle.uninsured_auto!.limit"
                             label="Limit"
                             type="number"
                             prefix="$"
                             density="compact"
                           />
                         </VCol>
-                        <VCol v-if="editingVehicle.uninsured_auto.included" cols="12" md="4">
+                        <VCol v-if="editingVehicle.uninsured_auto!.included" cols="12" md="6">
                           <VTextField
-                            v-model.number="editingVehicle.uninsured_auto.premium"
+                            v-model.number="editingVehicle.uninsured_auto!.premium"
                             label="Premium"
                             type="number"
                             prefix="$"
@@ -586,24 +586,24 @@
                       <VRow>
                         <VCol cols="12" class="d-flex align-center">
                           <VCheckbox
-                            v-model="editingVehicle.family_protection.included"
+                            v-model="editingVehicle.family_protection!.included"
                             label="Include Family Protection Coverage"
                             density="compact"
                             hide-details
                           />
                         </VCol>
-                        <VCol v-if="editingVehicle.family_protection.included" cols="12" md="4">
+                        <VCol v-if="editingVehicle.family_protection!.included" cols="12" md="6">
                           <VTextField
-                            v-model.number="editingVehicle.family_protection.limit"
+                            v-model.number="editingVehicle.family_protection!.limit"
                             label="Limit"
                             type="number"
                             prefix="$"
                             density="compact"
                           />
                         </VCol>
-                        <VCol v-if="editingVehicle.family_protection.included" cols="12" md="4">
+                        <VCol v-if="editingVehicle.family_protection!.included" cols="12" md="6">
                           <VTextField
-                            v-model.number="editingVehicle.family_protection.premium"
+                            v-model.number="editingVehicle.family_protection!.premium"
                             label="Premium"
                             type="number"
                             prefix="$"
@@ -733,32 +733,41 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
+<script setup lang="ts">
+import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
 import { VEHICLE_USAGE_TYPES } from '@/types/auto-coverage'
+import type { Vehicle, Driver, VehicleCoverage, Endorsement } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Array,
-    default: () => []
-  },
-  drivers: {
-    type: Array,
-    default: () => []
-  }
+interface Props {
+  modelValue?: Vehicle[]
+  drivers?: Driver[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: Vehicle[]): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: () => [],
+  drivers: () => [],
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<Emits>()
+
+interface SelectOption {
+  label: string
+  value: string
+}
 
 // Local state
-const localVehicles = ref([])
-const showDialog = ref(false)
-const dialogTab = ref('details')
-const editingIndex = ref(null)
-const editingVehicle = ref({})
+const localVehicles: Ref<Vehicle[]> = ref([])
+const showDialog: Ref<boolean> = ref(false)
+const dialogTab: Ref<string> = ref('details')
+const editingIndex: Ref<number | null> = ref(null)
+const editingVehicle: Ref<Partial<Vehicle>> = ref({})
 
 // Options
-const vehicleTypes = [
+const vehicleTypes: SelectOption[] = [
   { label: 'Private Passenger', value: 'private_passenger' },
   { label: 'Commercial', value: 'commercial' },
   { label: 'Motorcycle', value: 'motorcycle' },
@@ -768,113 +777,113 @@ const vehicleTypes = [
 
 const usageTypes = VEHICLE_USAGE_TYPES
 
-const ownershipTypes = [
+const ownershipTypes: SelectOption[] = [
   { label: 'Owned', value: 'owned' },
   { label: 'Leased', value: 'leased' },
   { label: 'Financed', value: 'financed' }
 ]
 
 // Default physical damage coverages for new vehicle
-const defaultPhysicalDamageCoverages = [
-  { code: 'collision', name: 'Collision', included: false, limit: null, deductible: 500, premium: null },
-  { code: 'comprehensive', name: 'Comprehensive', included: false, limit: null, deductible: 300, premium: null },
-  { code: 'specified_perils', name: 'Specified Perils', included: false, limit: null, deductible: 300, premium: null },
-  { code: 'all_perils', name: 'All Perils', included: false, limit: null, deductible: 500, premium: null }
+const defaultPhysicalDamageCoverages: VehicleCoverage[] = [
+  { code: 'collision', name: 'Collision', included: false, limit: undefined, deductible: 500, premium: undefined },
+  { code: 'comprehensive', name: 'Comprehensive', included: false, limit: undefined, deductible: 300, premium: undefined },
+  { code: 'specified_perils', name: 'Specified Perils', included: false, limit: undefined, deductible: 300, premium: undefined },
+  { code: 'all_perils', name: 'All Perils', included: false, limit: undefined, deductible: 500, premium: undefined }
 ]
 
 // Default liability coverage
 const defaultLiability = {
   limit: 1000000,
-  premium: null
+  premium: undefined
 }
 
 // Default accident benefits
 const defaultAccidentBenefits = {
-  type: 'standard',
+  type: 'standard' as const,
   medical_limit: 65000,
   income_replacement: false,
-  premium: null
+  premium: undefined
 }
 
 // Default DCPD
 const defaultDCPD = {
   included: true,
   deductible: 0,
-  premium: null
+  premium: undefined
 }
 
 // Default uninsured auto
 const defaultUninsuredAuto = {
   included: false,
   limit: 200000,
-  premium: null
+  premium: undefined
 }
 
 // Default family protection
 const defaultFamilyProtection = {
   included: false,
   limit: 1000000,
-  premium: null
+  premium: undefined
 }
 
 // Default endorsements list
-const defaultEndorsements = [
-  { id: 'opcf20', code: 'OPCF 20', name: 'OPCF 20 - Transportation Replacement', included: false, limit: null, premium: null },
-  { id: 'opcf27', code: 'OPCF 27', name: 'OPCF 27 - Non-Owned Auto', included: false, limit: null, premium: null },
-  { id: 'opcf43', code: 'OPCF 43', name: 'OPCF 43 - Remove Depreciation', included: false, limit: null, premium: null },
-  { id: 'accident_forgiveness', code: 'Accident Forgiveness', name: 'Accident Forgiveness', included: false, limit: null, premium: null },
-  { id: 'conviction_protection', code: 'Conviction Protection', name: 'Conviction Protection', included: false, limit: null, premium: null }
+const defaultEndorsements: Endorsement[] = [
+  { id: 'opcf20', code: 'OPCF 20', name: 'OPCF 20 - Transportation Replacement', included: false, limit: undefined, premium: undefined },
+  { id: 'opcf27', code: 'OPCF 27', name: 'OPCF 27 - Non-Owned Auto', included: false, limit: undefined, premium: undefined },
+  { id: 'opcf43', code: 'OPCF 43', name: 'OPCF 43 - Remove Depreciation', included: false, limit: undefined, premium: undefined },
+  { id: 'accident_forgiveness', code: 'Accident Forgiveness', name: 'Accident Forgiveness', included: false, limit: undefined, premium: undefined },
+  { id: 'conviction_protection', code: 'Conviction Protection', name: 'Conviction Protection', included: false, limit: undefined, premium: undefined }
 ]
 
 // Driver options for select
-const driverOptions = computed(() => {
-  return props.drivers.map(d => ({
+const driverOptions: ComputedRef<SelectOption[]> = computed(() => {
+  return props.drivers.map((d: Driver) => ({
     label: d.name || 'Unnamed Driver',
-    value: d.id
+    value: d.id!
   }))
 })
 
 // Generate unique ID
-const generateId = () => {
+const generateId = (): string => {
   return `vehicle-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
 }
 
 // Format display text
-const formatVehicleType = (type) => {
+const formatVehicleType = (type?: string): string => {
   const found = vehicleTypes.find(t => t.value === type)
   return found ? found.label : type || 'Not specified'
 }
 
-const formatUsage = (usage) => {
+const formatUsage = (usage?: string): string => {
   const found = usageTypes.find(t => t.value === usage)
   return found ? found.label : usage || 'Not specified'
 }
 
-const formatOwnership = (ownership) => {
+const formatOwnership = (ownership?: string): string => {
   const found = ownershipTypes.find(t => t.value === ownership)
   return found ? found.label : ownership || 'Not specified'
 }
 
 // Check if vehicle has any coverages configured
-const hasAnyCoverages = (vehicle) => {
+const hasAnyCoverages = (vehicle?: Partial<Vehicle>): boolean => {
   if (!vehicle) return false
   
   // Check physical damage coverages
-  const hasPhysicalDamage = vehicle.physical_damage_coverages?.some(c => c.included)
+  const hasPhysicalDamage = vehicle.physical_damage_coverages?.some((c: VehicleCoverage) => c.included)
   
   // Check endorsements
-  const hasEndorsements = vehicle.endorsements?.some(e => e.included)
+  const hasEndorsements = vehicle.endorsements?.some((e: Endorsement) => e.included)
   
   // Check optional coverages
   const hasUninsured = vehicle.uninsured_auto?.included
   const hasFamilyProtection = vehicle.family_protection?.included
   
-  return hasPhysicalDamage || hasEndorsements || hasUninsured || hasFamilyProtection
+  return !!(hasPhysicalDamage || hasEndorsements || hasUninsured || hasFamilyProtection)
 }
 
 // Normalize vehicle data to ensure all coverage objects exist
-const normalizeVehicle = (vehicle) => {
-  if (!vehicle) return vehicle
+const normalizeVehicle = (vehicle: Partial<Vehicle>): Vehicle => {
+  if (!vehicle) return vehicle as Vehicle
   
   return {
     ...vehicle,
@@ -885,14 +894,14 @@ const normalizeVehicle = (vehicle) => {
     uninsured_auto: vehicle.uninsured_auto || { ...defaultUninsuredAuto },
     family_protection: vehicle.family_protection || { ...defaultFamilyProtection },
     endorsements: vehicle.endorsements || []
-  }
+  } as Vehicle
 }
 
 // Initialize localVehicles with normalized data
 localVehicles.value = props.modelValue.map(normalizeVehicle)
 
 // Add new vehicle
-const addVehicle = () => {
+const addVehicle = (): void => {
   editingVehicle.value = {
     id: generateId(),
     vin: '',
@@ -918,7 +927,7 @@ const addVehicle = () => {
 }
 
 // Edit existing vehicle
-const editVehicle = (index) => {
+const editVehicle = (index: number): void => {
   // Use normalizeVehicle to ensure all coverage objects exist
   const vehicle = normalizeVehicle({ ...localVehicles.value[index] })
   
@@ -929,7 +938,7 @@ const editVehicle = (index) => {
 }
 
 // Save vehicle
-const saveVehicle = () => {
+const saveVehicle = (): void => {
   // Normalize the vehicle before saving
   const normalizedVehicle = normalizeVehicle({ ...editingVehicle.value })
   
@@ -950,14 +959,14 @@ const saveVehicle = () => {
 }
 
 // Cancel edit
-const cancelEdit = () => {
+const cancelEdit = (): void => {
   showDialog.value = false
   editingVehicle.value = {}
   editingIndex.value = null
 }
 
 // Remove vehicle
-const removeVehicle = (index) => {
+const removeVehicle = (index: number): void => {
   if (confirm('Are you sure you want to remove this vehicle?')) {
     localVehicles.value.splice(index, 1)
     emit('update:modelValue', localVehicles.value)
@@ -965,7 +974,7 @@ const removeVehicle = (index) => {
 }
 
 // Watch for external changes
-watch(() => props.modelValue, (newVal) => {
+watch(() => props.modelValue, (newVal: Vehicle[]) => {
   localVehicles.value = newVal.map(normalizeVehicle)
 }, { deep: true })
 </script>

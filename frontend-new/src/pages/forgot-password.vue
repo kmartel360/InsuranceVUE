@@ -1,37 +1,51 @@
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import type { Ref, ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { getApiUrl } from '@/config/api'
-import axios from 'axios'
+import axios, { type AxiosError } from 'axios'
 import logo from '@images/logo.svg?raw'
 import authV1MaskDark from '@images/pages/auth-v1-mask-dark.png'
 import authV1MaskLight from '@images/pages/auth-v1-mask-light.png'
 import authV1Tree2 from '@images/pages/auth-v1-tree-2.png'
 import authV1Tree from '@images/pages/auth-v1-tree.png'
 
+interface ForgotPasswordForm {
+  email: string
+}
+
+interface ResetPasswordResponse {
+  reset_token?: string
+  message?: string
+}
+
+interface ErrorResponse {
+  error?: string
+}
+
 const router = useRouter()
 
-const form = ref({
+const form: Ref<ForgotPasswordForm> = ref({
   email: '',
 })
 
-const loading = ref(false)
-const errorMessage = ref('')
-const successMessage = ref('')
-const showResetForm = ref(false)
-const resetToken = ref('')
-const newPassword = ref('')
-const confirmPassword = ref('')
-const isPasswordVisible = ref(false)
+const loading: Ref<boolean> = ref(false)
+const errorMessage: Ref<string> = ref('')
+const successMessage: Ref<string> = ref('')
+const showResetForm: Ref<boolean> = ref(false)
+const resetToken: Ref<string> = ref('')
+const newPassword: Ref<string> = ref('')
+const confirmPassword: Ref<string> = ref('')
+const isPasswordVisible: Ref<boolean> = ref(false)
 
 const vuetifyTheme = useTheme()
 
-const authThemeMask = computed(() => {
+const authThemeMask: ComputedRef<string> = computed(() => {
   return vuetifyTheme.global.name.value === 'light' ? authV1MaskLight : authV1MaskDark
 })
 
-const handleForgotPassword = async () => {
+const handleForgotPassword = async (): Promise<void> => {
   if (!form.value.email) {
     errorMessage.value = 'Please enter your email address'
     return
@@ -42,7 +56,7 @@ const handleForgotPassword = async () => {
   successMessage.value = ''
 
   try {
-    const response = await axios.post(getApiUrl('auth/forgot-password'), {
+    const response = await axios.post<ResetPasswordResponse>(getApiUrl('auth/forgot-password'), {
       email: form.value.email
     })
     
@@ -56,13 +70,14 @@ const handleForgotPassword = async () => {
     }
   } catch (error) {
     console.error('Forgot password error:', error)
-    errorMessage.value = error.response?.data?.error || 'An error occurred. Please try again.'
+    const axiosError = error as AxiosError<ErrorResponse>
+    errorMessage.value = axiosError.response?.data?.error || 'An error occurred. Please try again.'
   } finally {
     loading.value = false
   }
 }
 
-const handleResetPassword = async () => {
+const handleResetPassword = async (): Promise<void> => {
   if (!newPassword.value) {
     errorMessage.value = 'Please enter a new password'
     return
@@ -95,7 +110,8 @@ const handleResetPassword = async () => {
     }, 2000)
   } catch (error) {
     console.error('Reset password error:', error)
-    errorMessage.value = error.response?.data?.error || 'Failed to reset password. Please try again.'
+    const axiosError = error as AxiosError<ErrorResponse>
+    errorMessage.value = axiosError.response?.data?.error || 'Failed to reset password. Please try again.'
   } finally {
     loading.value = false
   }

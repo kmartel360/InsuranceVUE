@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import NavItems from '@/layouts/components/NavItems.vue'
 import GlobalClientSearch from '@/components/GlobalClientSearch.vue'
 import logo from '@images/logo.svg?raw'

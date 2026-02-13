@@ -1,33 +1,61 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import type { Ref } from 'vue'
+import type { Document, Policy, DocumentCategory } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  document: {
-    type: Object,
-    default: null,
-  },
-  categories: {
-    type: Array,
-    default: () => [],
-  },
-  policies: {
-    type: Array,
-    default: () => [],
-  },
+interface Props {
+  modelValue: boolean
+  document: Document | null
+  categories?: DocumentCategory[]
+  policies?: Policy[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'save', data: UpdateData): void
+}
+
+interface UpdateData {
+  document_category_id: number | null
+  policy_id: number | null
+  notes: string | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  document: null,
+  categories: () => [],
+  policies: () => [],
 })
 
-const emit = defineEmits(['update:modelValue', 'save'])
+const emit = defineEmits<Emits>()
 
-const localValue = ref(props.modelValue)
-const selectedCategory = ref(null)
-const selectedPolicy = ref(null)
-const notes = ref('')
+const localValue: Ref<boolean> = ref(props.modelValue)
+const selectedCategory: Ref<number | null> = ref(null)
+const selectedPolicy: Ref<number | string | null> = ref(null)
+const notes: Ref<string> = ref('')
 
-watch(() => props.modelValue, (newVal) => {
+// File icon helper
+const getFileIcon = (filename: string): string => {
+  const ext = filename.split('.').pop()?.toLowerCase() || ''
+  const iconMap: Record<string, string> = {
+    pdf: 'ri-file-pdf-line',
+    doc: 'ri-file-word-line',
+    docx: 'ri-file-word-line',
+    xls: 'ri-file-excel-line',
+    xlsx: 'ri-file-excel-line',
+    jpg: 'ri-image-line',
+    jpeg: 'ri-image-line',
+    png: 'ri-image-line',
+    gif: 'ri-image-line',
+    bmp: 'ri-image-line',
+    webp: 'ri-image-line',
+    txt: 'ri-file-text-line',
+    csv: 'ri-file-excel-line',
+  }
+  return iconMap[ext] || 'ri-file-line'
+}
+
+watch(() => props.modelValue, (newVal: boolean) => {
   localValue.value = newVal
   if (newVal && props.document) {
     // Populate form with current document values
@@ -38,37 +66,37 @@ watch(() => props.modelValue, (newVal) => {
   }
 })
 
-watch(localValue, (newVal) => {
+watch(localValue, (newVal: boolean) => {
   emit('update:modelValue', newVal)
 })
 
 const categoryOptions = computed(() => {
   return props.categories
-    .filter(c => c.is_active)
-    .map(c => ({ title: c.name, value: c.id }))
+    .filter((c: DocumentCategory) => c.is_active)
+    .map((c: DocumentCategory) => ({ title: c.name, value: c.id }))
 })
 
 const policyOptions = computed(() => {
   return [
     { title: 'General (No Policy)', value: 'general' },
-    ...props.policies.map(p => ({
-      title: `${p.policy_number} - ${p.line_of_business}`,
+    ...props.policies.map((p: Policy) => ({
+      title: `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),
   ]
 })
 
-const handleSave = () => {
-  const updateData = {
+const handleSave = (): void => {
+  const updateData: UpdateData = {
     document_category_id: selectedCategory.value,
-    policy_id: selectedPolicy.value === 'general' ? null : selectedPolicy.value,
+    policy_id: selectedPolicy.value === 'general' ? null : (selectedPolicy.value as number),
     notes: notes.value || null,
   }
   emit('save', updateData)
   localValue.value = false
 }
 
-const handleCancel = () => {
+const handleCancel = (): void => {
   localValue.value = false
 }
 </script>
@@ -160,28 +188,3 @@ const handleCancel = () => {
     </VCard>
   </VDialog>
 </template>
-
-<script>
-// File icon helper (same as DocumentsTab)
-const getFileIcon = (filename) => {
-  const ext = filename.split('.').pop().toLowerCase()
-  const iconMap = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
-  }
-  return iconMap[ext] || 'ri-file-line'
-}
-
-export { getFileIcon }
-</script>

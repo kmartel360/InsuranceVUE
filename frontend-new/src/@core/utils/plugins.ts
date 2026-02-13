@@ -1,3 +1,5 @@
+import type { App } from 'vue'
+
 /**
  * This is helper function to register plugins like a nuxt
  * To register a plugin just export a const function `defineVuePlugin` that takes `app` as argument and call `app.use`
@@ -38,13 +40,18 @@
  * app.mount('#app')
  * ```
  */
-export const registerPlugins = app => {
-  const imports = import.meta.glob(['../../plugins/*.{ts,js}', '../../plugins/*/index.{ts,js}'], { eager: true })
+
+interface PluginModule {
+  default?: (app: App) => void
+}
+
+export const registerPlugins = (app: App): void => {
+  const imports = import.meta.glob<PluginModule>(['../../plugins/*.{ts,js}', '../../plugins/*/index.{ts,js}'], { eager: true })
   const importPaths = Object.keys(imports).sort()
 
   importPaths.forEach(path => {
     const pluginImportModule = imports[path]
 
-    pluginImportModule.default?.(app)
+    pluginImportModule?.default?.(app)
   })
 }

@@ -1,4 +1,6 @@
-<script setup>
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useTheme } from 'vuetify'
 import misc404 from '@images/pages/404.png'
 import miscMaskDark from '@images/pages/misc-mask-dark.png'
@@ -7,7 +9,7 @@ import tree from '@images/pages/tree.png'
 
 const vuetifyTheme = useTheme()
 
-const authThemeMask = computed(() => {
+const authThemeMask: ComputedRef<string> = computed(() => {
   return vuetifyTheme.global.name.value === 'light' ? miscMaskLight : miscMaskDark
 })
 </script>

@@ -1,16 +1,54 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
-import { useTheme } from 'vuetify'
 
-const theme = useTheme()
+interface Summary {
+  new_business: number
+  renewal: number
+  total: number
+  policy_count: number
+}
+
+interface MonthlyData {
+  month: string
+  new_business: number
+  renewal: number
+  total: number
+  policy_count: number
+}
+
+interface LineOfBusinessData {
+  name: string
+  new_business: number
+  renewal: number
+  total: number
+}
+
+interface CompanyData {
+  name: string
+  new_business: number
+  renewal: number
+  total: number
+  count: number
+}
+
+interface EarningsData {
+  fiscal_year: number
+  period: string
+  summary: Summary
+  monthly: MonthlyData[]
+  by_line_of_business: LineOfBusinessData[]
+  by_company: CompanyData[]
+}
+
 const router = useRouter()
 
-const loading = ref(false)
-const fiscalYear = ref(new Date().getMonth() === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear())
+const loading = ref<boolean>(false)
+const fiscalYear = ref<number>(new Date().getMonth() === 12 ? new Date().getFullYear() + 1 : new Date().getFullYear())
 
-const data = ref({
+const data = ref<EarningsData>({
   fiscal_year: fiscalYear.value,
   period: '',
   summary: {
@@ -24,13 +62,13 @@ const data = ref({
   by_company: [],
 })
 
-const fiscalYears = computed(() => {
+const fiscalYears: ComputedRef<number[]> = computed(() => {
   const currentYear = new Date().getFullYear()
   const currentFY = new Date().getMonth() === 12 ? currentYear + 1 : currentYear
   return Array.from({ length: 10 }, (_, i) => currentFY - i)
 })
 
-const monthlyChartOptions = computed(() => ({
+const monthlyChartOptions: ComputedRef<any> = computed(() => ({
   chart: {
     type: 'bar',
     stacked: true,
@@ -51,15 +89,15 @@ const monthlyChartOptions = computed(() => ({
   },
   xaxis: {
     categories: data.value.monthly.map(m => {
-      const [year, month] = m.month.split('-')
-      const date = new Date(year, parseInt(month) - 1)
+      const [year = '', month = '1'] = m.month.split('-')
+      const date = new Date(parseInt(year), parseInt(month) - 1)
       return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     }),
   },
   yaxis: {
     title: { text: 'Earnings ($)' },
     labels: {
-      formatter: value => '$' + (value / 1000).toFixed(0) + 'k',
+      formatter: (value: number) => '$' + (value / 1000).toFixed(0) + 'k',
     },
   },
   fill: { opacity: 1 },
@@ -67,10 +105,9 @@ const monthlyChartOptions = computed(() => ({
     shared: true,
     intersect: false,
     y: {
-      formatter: val => formatCurrency(val),
+      formatter: (val: number) => formatCurrency(val),
     },
-    custom: function({ series, seriesIndex, dataPointIndex, w }) {
-      const monthData = data.value.monthly[dataPointIndex]
+    custom: function({ series, dataPointIndex, w }: any) {
       const newBusiness = series[0][dataPointIndex]
       const renewal = series[1][dataPointIndex]
       const total = newBusiness + renewal
@@ -88,7 +125,7 @@ const monthlyChartOptions = computed(() => ({
   },
 }))
 
-const monthlySeries = computed(() => [
+const monthlySeries: ComputedRef<any[]> = computed(() => [
   {
     name: 'New Business',
     data: data.value.monthly.map(m => m.new_business),
@@ -99,7 +136,7 @@ const monthlySeries = computed(() => [
   },
 ])
 
-const lobChartOptions = computed(() => ({
+const lobChartOptions: ComputedRef<any> = computed(() => ({
   chart: {
     type: 'bar',
     stacked: true,
@@ -120,7 +157,7 @@ const lobChartOptions = computed(() => ({
   xaxis: {
     title: { text: 'Earnings ($)' },
     labels: {
-      formatter: value => '$' + (value / 1000).toFixed(0) + 'k',
+      formatter: (value: number) => '$' + (value / 1000).toFixed(0) + 'k',
     },
   },
   yaxis: {
@@ -128,7 +165,7 @@ const lobChartOptions = computed(() => ({
   },
   tooltip: {
     y: {
-      formatter: val => formatCurrency(val),
+      formatter: (val: number) => formatCurrency(val),
     },
   },
   fill: { opacity: 1 },
@@ -137,7 +174,7 @@ const lobChartOptions = computed(() => ({
   },
 }))
 
-const lobSeries = computed(() => [
+const lobSeries: ComputedRef<any[]> = computed(() => [
   {
     name: 'New Business',
     data: data.value.by_line_of_business.map(lob => lob.new_business),
@@ -148,9 +185,9 @@ const lobSeries = computed(() => [
   },
 ])
 
-const lobCategories = computed(() => data.value.by_line_of_business.map(lob => lob.name))
+const lobCategories: ComputedRef<string[]> = computed(() => data.value.by_line_of_business.map(lob => lob.name))
 
-const loadData = async () => {
+const loadData = async (): Promise<void> => {
   loading.value = true
   try {
     const response = await axios.get('/api/analytics/earnings', {
@@ -159,30 +196,30 @@ const loadData = async () => {
       },
     })
     data.value = response.data
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading earnings:', error)
   } finally {
     loading.value = false
   }
 }
 
-const formatCurrency = value => {
+const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
   }).format(value)
 }
 
-const formatPercent = (part, total) => {
+const formatPercent = (part: number, total: number): string => {
   if (!total) return '0%'
   return ((part / total) * 100).toFixed(1) + '%'
 }
 
-const viewMonthDetails = (month) => {
+const viewMonthDetails = (month: MonthlyData): void => {
   router.push({
     name: 'earnings-month-detail',
     params: { month: month.month },
-    query: { fiscal_year: fiscalYear.value }
+    query: { fiscal_year: fiscalYear.value.toString() }
   })
 }
 

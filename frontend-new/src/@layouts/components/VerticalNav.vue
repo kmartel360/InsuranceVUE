@@ -1,26 +1,22 @@
-<script setup>
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { PerfectScrollbar } from 'vue3-perfect-scrollbar'
 import { useDisplay } from 'vuetify'
 import logo from '@images/logo.svg?raw'
 
-const props = defineProps({
-  tag: {
-    type: null,
-    required: false,
-    default: 'aside',
-  },
-  isOverlayNavActive: {
-    type: Boolean,
-    required: true,
-  },
-  toggleIsOverlayNavActive: {
-    type: Function,
-    required: true,
-  },
+interface Props {
+  tag?: string
+  isOverlayNavActive: boolean
+  toggleIsOverlayNavActive: (value: boolean) => void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  tag: 'aside',
 })
 
 const { mdAndDown } = useDisplay()
-const refNav = ref()
+const refNav = ref<HTMLElement>()
 
 /*ℹ️ Close overlay side when route is changed
 Close overlay vertical nav when link is clicked
@@ -32,10 +28,10 @@ watch(() => route.path, () => {
 })
 
 const isVerticalNavScrolled = ref(false)
-const updateIsVerticalNavScrolled = val => isVerticalNavScrolled.value = val
+const updateIsVerticalNavScrolled = (val: boolean) => isVerticalNavScrolled.value = val
 
-const handleNavScroll = evt => {
-  isVerticalNavScrolled.value = evt.target.scrollTop > 0
+const handleNavScroll = (evt: Event) => {
+  isVerticalNavScrolled.value = (evt.target as HTMLElement).scrollTop > 0
 }
 </script>
 

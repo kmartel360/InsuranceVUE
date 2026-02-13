@@ -1,50 +1,90 @@
-<script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted, watch, type Ref, type ComputedRef } from 'vue'
 import {
   getTemplate,
   getAvailableTables,
   getTableFields,
   updateFieldMappings,
+  type DatabaseFieldMapping,
+  type CustomFieldMapping,
+  type FieldMappingsPayload,
 } from '@/services/templateApi'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  templateId: {
-    type: Number,
-    required: false,
-    default: null,
-  },
+interface Props {
+  modelValue: boolean
+  templateId?: number | null
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'saved', mappings: FieldMappingsPayload): void
+}
+
+// Use exported types from API
+type DatabaseField = DatabaseFieldMapping
+type CustomField = CustomFieldMapping
+
+// Internal type for parsing field mappings (includes extracted_variables)
+interface FieldMappings extends FieldMappingsPayload {
+  extracted_variables?: string[]
+}
+
+interface TableInfo {
+  name: string
+  label: string
+  description?: string
+}
+
+interface FieldInfo {
+  name: string
+  type: string
+  description?: string
+}
+
+interface FieldSelectOption {
+  value: string
+  title: string
+}
+
+interface TemplateData {
+  id: number
+  name: string
+  category?: string
+  template_filename?: string
+  field_mappings?: string | FieldMappingsPayload
+  custom_fields?: string | { fields: CustomField[] } | CustomField[]
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  templateId: null,
 })
 
-const emit = defineEmits(['update:modelValue', 'saved'])
+const emit = defineEmits<Emits>()
 
-const show = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
+const show: ComputedRef<boolean> = computed({
+  get: (): boolean => props.modelValue,
+  set: (value: boolean): void => emit('update:modelValue', value),
 })
 
 // State
-const loading = ref(false)
-const saving = ref(false)
-const error = ref('')
-const template = ref(null)
-const availableTables = ref([])
-const tableFieldsCache = ref({})
-const databaseFieldsTableFields = ref({}) // Store fields for each database field row
+const loading: Ref<boolean> = ref(false)
+const saving: Ref<boolean> = ref(false)
+const error: Ref<string> = ref('')
+const template: Ref<TemplateData | null> = ref(null)
+const availableTables: Ref<TableInfo[]> = ref([])
+const tableFieldsCache: Ref<Record<string, FieldInfo[]>> = ref({})
+const databaseFieldsTableFields: Ref<Record<number, FieldSelectOption[]>> = ref({}) // Store fields for each database field row
 
 // Tabs
-const currentTab = ref('database')
+const currentTab: Ref<string> = ref('database')
 
 // Field mappings
-const databaseFields = ref([])
-const customFields = ref([])
-const unmappedVariables = ref([])
+const databaseFields: Ref<DatabaseField[]> = ref([])
+const customFields: Ref<CustomField[]> = ref([])
+const unmappedVariables: Ref<string[]> = ref([])
 
 // Load template data
-const loadTemplateData = async () => {
+const loadTemplateData = async (): Promise<void> => {
   if (!props.templateId) return
 
   loading.value = true
@@ -52,7 +92,7 @@ const loadTemplateData = async () => {
 
   try {
     // Load template
-    const templateData = await getTemplate(props.templateId)
+    const templateData = await getTemplate(props.templateId) as TemplateData
     template.value = templateData
 
     // Load available tables
@@ -60,7 +100,7 @@ const loadTemplateData = async () => {
     availableTables.value = tables
 
     // Parse field mappings (handle both string and object)
-    let mappings = { database_fields: [], custom_fields: [], extracted_variables: [] }
+    let mappings: FieldMappings = { database_fields: [], custom_fields: [], extracted_variables: [] }
     if (templateData.field_mappings) {
       try {
         mappings = typeof templateData.field_mappings === 'string' 
@@ -76,13 +116,13 @@ const loadTemplateData = async () => {
     // Load fields for existing database field mappings
     for (let i = 0; i < databaseFields.value.length; i++) {
       const field = databaseFields.value[i]
-      if (field.source_table) {
+      if (field && field.source_table) {
         await onTableSelected(i, field.source_table)
       }
     }
     
     // Ensure customFields is always an array
-    let customFieldsData = templateData.custom_fields || mappings.custom_fields || []
+    let customFieldsData: any = templateData.custom_fields || mappings.custom_fields || []
     if (typeof customFieldsData === 'string') {
       try {
         customFieldsData = JSON.parse(customFieldsData)
@@ -108,7 +148,7 @@ const loadTemplateData = async () => {
     ])
     
     // Filter out system fields and already mapped variables
-    unmappedVariables.value = extractedVars.filter(v => 
+    unmappedVariables.value = extractedVars.filter((v: string) => 
       !systemFields.includes(v) && !mappedVars.has(v)
     )
     
@@ -120,7 +160,8 @@ const loadTemplateData = async () => {
     })
   }
   catch (err) {
-    error.value = err.response?.data?.message || 'Failed to load template'
+    const error_obj = err as { response?: { data?: { message?: string } } }
+    error.value = error_obj.response?.data?.message || 'Failed to load template'
   }
   finally {
     loading.value = false
@@ -128,7 +169,7 @@ const loadTemplateData = async () => {
 }
 
 // Load table fields
-const loadTableFields = async tableName => {
+const loadTableFields = async (tableName: string): Promise<FieldInfo[]> => {
   if (tableFieldsCache.value[tableName]) {
     return tableFieldsCache.value[tableName]
   }
@@ -147,7 +188,7 @@ const loadTableFields = async tableName => {
 }
 
 // Add database field mapping
-const addDatabaseField = (variableName = '') => {
+const addDatabaseField = (variableName: string = ''): void => {
   databaseFields.value.push({
     variable_name: variableName,
     source_table: '',
@@ -161,14 +202,14 @@ const addDatabaseField = (variableName = '') => {
 }
 
 // Remove database field mapping
-const removeDatabaseField = index => {
+const removeDatabaseField = (index: number): void => {
   databaseFields.value.splice(index, 1)
 }
 
 // Add custom field
-const addCustomField = (variableName = '') => {
+const addCustomField = (variableName: string = ''): void => {
   // Auto-detect field type from name
-  let fieldType = 'text'
+  let fieldType: 'text' | 'checkbox' | 'date' = 'text'
   if (variableName.toLowerCase().startsWith('chk_') || variableName.toLowerCase().includes('checkbox')) {
     fieldType = 'checkbox'
   } else if (variableName.toLowerCase().includes('date')) {
@@ -193,12 +234,12 @@ const addCustomField = (variableName = '') => {
 }
 
 // Remove custom field
-const removeCustomField = index => {
+const removeCustomField = (index: number): void => {
   customFields.value.splice(index, 1)
 }
 
 // Load fields for a specific database field row when table is selected
-const onTableSelected = async (index, tableName) => {
+const onTableSelected = async (index: number, tableName: string): Promise<void> => {
   if (!tableName) {
     databaseFieldsTableFields.value[index] = []
     return
@@ -213,14 +254,14 @@ const onTableSelected = async (index, tableName) => {
 }
 
 // Get fields for selected table (for rendering)
-const getFieldsForTable = index => {
+const getFieldsForTable = (index: number): FieldSelectOption[] => {
   return databaseFieldsTableFields.value[index] || []
 }
 
 // Save field mappings
-const handleSave = async () => {
+const handleSave = async (): Promise<void> => {
   // Validate
-  const errors = []
+  const errors: string[] = []
 
   // Ensure arrays exist before forEach
   if (Array.isArray(databaseFields.value)) {
@@ -247,18 +288,12 @@ const handleSave = async () => {
   error.value = ''
 
   try {
-    // Normalize database fields to ensure source_field is a string
-    const normalizedDatabaseFields = databaseFields.value.map(field => ({
-      variable_name: field.variable_name,
-      source_table: field.source_table,
-      // Extract value if source_field is an object, otherwise use as-is
-      source_field: typeof field.source_field === 'object' && field.source_field?.value 
-        ? field.source_field.value 
-        : field.source_field
-    }))
-    
     const mappings = {
-      database_fields: normalizedDatabaseFields,
+      database_fields: databaseFields.value.map(field => ({
+        variable_name: field.variable_name,
+        source_table: field.source_table,
+        source_field: field.source_field
+      })),
       custom_fields: customFields.value,
     }
 
@@ -269,7 +304,7 @@ const handleSave = async () => {
       mappings: JSON.stringify(mappings, null, 2)
     })
 
-    await updateFieldMappings(props.templateId, mappings)
+    await updateFieldMappings(props.templateId!, mappings)
     
     console.log('Field mappings saved successfully')
     emit('saved', mappings)
@@ -277,23 +312,27 @@ const handleSave = async () => {
   }
   catch (err) {
     console.error('Failed to save field mappings:', err)
-    error.value = err.response?.data?.message || 'Failed to save field mappings'
+    const error_obj = err as { response?: { data?: { message?: string } } }
+    error.value = error_obj.response?.data?.message || 'Failed to save field mappings'
   }
   finally {
     saving.value = false
   }
 }
 
-const closeDialog = () => {
-  show.value = false
+const closeDialog = (): void => {
+  emit('update:modelValue', false)
 }
 
 // Watch for dialog open/template change
-watch(() => [show.value, props.templateId], ([isOpen, templateId]) => {
-  if (isOpen && templateId) {
-    loadTemplateData()
+watch(
+  () => [show.value, props.templateId] as const,
+  ([isOpen, templateId]: readonly [boolean, number | null | undefined]) => {
+    if (isOpen && templateId) {
+      loadTemplateData()
+    }
   }
-})
+)
 
 // Load on mount if dialog is already open
 onMounted(() => {
@@ -533,6 +572,7 @@ onMounted(() => {
                             persistent-hint
                             :disabled="!field.source_table"
                             clearable
+                            @update:model-value="(val: any) => field.source_field = typeof val === 'object' && val?.value ? val.value : (val || '')"
                           >
                             <template #no-data>
                               <div class="pa-2 text-caption text-medium-emphasis">

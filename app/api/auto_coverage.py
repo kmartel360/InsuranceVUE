@@ -7,6 +7,9 @@ from app.utils.pagination import paginate
 from . import api_bp
 from .schemas import AutoCoverageSchema
 import models
+import tempfile
+import os
+from pathlib import Path
 
 ## This is auto coverage management API for storing and retrieving auto insurance coverage details.
 ## Triggger Build
@@ -108,3 +111,67 @@ def list_auto_coverages():
 
     coverages = query.all()
     return jsonify({'data': auto_coverages_schema.dump(coverages), 'total': len(coverages)})
+
+
+@api_bp.route('/auto-coverage/extract-pdf', methods=['POST'])
+@other_responses({400: 'Invalid file or extraction failed'})
+def extract_auto_coverage_from_pdf():
+    """
+    Extract auto coverage details from uploaded PDF document.
+    
+    Accepts a PDF file (declarations page, coverage schedule, etc.) and extracts:
+    - Driver information (name, DOB, license)
+    - Vehicle details (VIN, year, make, model)
+    - Coverage details (liability, collision, comprehensive, etc.)
+    - Endorsements (OPCF forms)
+    
+    Returns structured JSON data ready to populate auto coverage form.
+    """
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file provided'}), 400
+    
+    file = request.files['file']
+    
+    if file.filename == '':
+        return jsonify({'error': 'No file selected'}), 400
+    
+    if not file.filename.lower().endswith('.pdf'):
+        return jsonify({'error': 'File must be a PDF'}), 400
+    
+    try:
+        # Save uploaded file to temporary location
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False) as temp_file:
+            temp_path = temp_file.name
+            file.save(temp_path)
+        
+        # Extract data from PDF
+        from app.services.pdf_extractor import InsurancePDFExtractor
+        
+        extractor = InsurancePDFExtractor(temp_path)
+        extracted_data = extractor.extract_all()
+        
+        # Clean up temp file
+        os.remove(temp_path)
+        
+        current_app.logger.info(f"[PDF Extract] Successfully extracted data from {file.filename}")
+        current_app.logger.debug(f"[PDF Extract] Found {len(extracted_data.get('drivers', []))} drivers, "
+                                f"{len(extracted_data.get('vehicles', []))} vehicles")
+        
+        return jsonify({
+            'success': True,
+            'data': extracted_data,
+            'message': f'Extracted {len(extracted_data.get("drivers", []))} driver(s) and '
+                       f'{len(extracted_data.get("vehicles", []))} vehicle(s)'
+        })
+        
+    except Exception as e:
+        # Clean up temp file on error
+        if 'temp_path' in locals() and os.path.exists(temp_path):
+            os.remove(temp_path)
+        
+        current_app.logger.exception(f"[PDF Extract] Failed to extract from PDF: {e}")
+        return jsonify({
+            'error': 'Failed to extract data from PDF',
+            'details': str(e)
+        }), 500
+

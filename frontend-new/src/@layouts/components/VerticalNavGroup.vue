@@ -1,11 +1,18 @@
-<script setup>
-const props = defineProps({
-  item: {
-    type: Object,
-    required: true,
-  },
-})
+<script setup lang="ts">
+import { ref } from 'vue'
 
+interface NavGroupItem {
+  title: string
+  icon?: string
+  badgeContent?: string
+  badgeClass?: string
+}
+
+interface Props {
+  item: NavGroupItem
+}
+
+defineProps<Props>()
 const isOpen = ref(false)
 </script>
 

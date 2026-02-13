@@ -1,7 +1,7 @@
-import axios from 'axios'
+import axios, { type AxiosInstance, type AxiosResponse } from 'axios'
 import { API_BASE_URL } from '@/config/api'
 
-const api = axios.create({
+const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
   headers: {
     'Content-Type': 'application/json'
@@ -16,24 +16,41 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`
     }
     
-    const operator = localStorage.getItem('operator') || 'system'
+   const operator = localStorage.getItem('operator') || 'system'
     config.headers['X-Operator'] = operator
     return config
   },
   error => Promise.reject(error)
 )
 
+interface SystemSetting {
+  id: number
+  key: string
+  value: string | number | boolean
+  value_type: 'string' | 'integer' | 'boolean' | 'select'
+  category: string
+  description?: string
+  is_editable: boolean
+  select_options?: string[]
+}
+
+interface SystemSettingSearchParams {
+  category?: string
+  include_non_editable?: boolean
+  search?: string
+}
+
+interface SystemSettingCategory {
+  category: string
+  count: number
+}
+
 // System Settings API
 export const systemSettingsApi = {
   /**
    * Get all system settings or filter by category
-   * @param {Object} params - Query parameters
-   * @param {string} params.category - Filter by category (documents, certificates, system, pagination, categories)
-   * @param {boolean} params.include_non_editable - Include read-only settings (default: true)
-   * @param {string} params.search - Search in key, description
-   * @returns {Promise} API response with settings data
    */
-  getAll(params = {}) {
+  getAll(params: SystemSettingSearchParams = {}): Promise<AxiosResponse<SystemSetting[]>> {
     const queryParams = new URLSearchParams()
     
     if (params.category) {
@@ -41,7 +58,7 @@ export const systemSettingsApi = {
     }
     
     if (params.include_non_editable !== undefined) {
-      queryParams.append('include_non_editable', params.include_non_editable)
+      queryParams.append('include_non_editable', String(params.include_non_editable))
     }
     
     if (params.search) {
@@ -54,37 +71,29 @@ export const systemSettingsApi = {
 
   /**
    * Get a single system setting by ID
-   * @param {number} settingId - Setting ID
-   * @returns {Promise} API response with setting data
    */
-  getOne(settingId) {
+  getOne(settingId: number): Promise<AxiosResponse<SystemSetting>> {
     return api.get(`/system-settings/${settingId}`)
   },
 
   /**
    * Update a system setting value
-   * @param {number} settingId - Setting ID
-   * @param {Object} data - Update data
-   * @param {*} data.value - New value (will be converted to appropriate type)
-   * @returns {Promise} API response with updated setting
    */
-  update(settingId, data) {
+  update(settingId: number, data: { value: string | number | boolean }): Promise<AxiosResponse<SystemSetting>> {
     return api.put(`/system-settings/${settingId}`, data)
   },
 
   /**
    * Clear settings cache
-   * @returns {Promise} API response
    */
-  clearCache() {
+  clearCache(): Promise<AxiosResponse<{ message: string }>> {
     return api.post('/system-settings/cache/clear')
   },
 
   /**
    * Get list of all setting categories with counts
-   * @returns {Promise} API response with categories
    */
-  getCategories() {
+  getCategories(): Promise<AxiosResponse<SystemSettingCategory[]>> {
     return api.get('/system-settings/categories')
   }
 }

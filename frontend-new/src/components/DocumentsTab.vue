@@ -1,52 +1,72 @@
-<script setup>
-import { ref, onMounted, computed } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted, computed, type Ref, type ComputedRef } from 'vue'
 import documentApi from '@/services/documentApi'
+import type { Document, Policy, DocumentCategory } from '@/types'
 import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
 import EditDocumentDialog from '@/components/EditDocumentDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 import DocumentMergeDialog from '@/components/DocumentMergeDialog.vue'
 import ImportDocumentsDialog from '@/components/ImportDocumentsDialog.vue'
 
-const props = defineProps({
-  customerCode: {
-    type: String,
-    required: true,
-  },
-  policies: {
-    type: Array,
-    default: () => [],
-  },
-  categories: {
-    type: Array,
-    default: null, // null means we need to fetch, empty array means already loaded
-  },
+interface Props {
+  customerCode: string
+  policies?: Policy[]
+  categories?: DocumentCategory[] | null
+}
+
+interface FilterOption {
+  title: string
+  value: number | string | null
+}
+
+interface UpdateData {
+  category_id?: number
+  policy_id?: number | null
+  notes?: string | null
+}
+
+interface LoadDocumentsParams {
+  category_id?: number
+  policy_id?: number
+}
+
+interface Header {
+  title: string
+  key: string
+  sortable: boolean
+  align?: 'start' | 'center' | 'end'
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  policies: () => [],
+  categories: null,
 })
 
-const documents = ref([])
-const categories = ref([])
-const loading = ref(false)
-const showUploadDialog = ref(false)
-const showDeleteDialog = ref(false)
-const documentToDelete = ref(null)
-const showEditDialog = ref(false)
-const documentToEdit = ref(null)
-const showGenerateDialog = ref(false)
-const showMergeDialog = ref(false)
-const showViewDialog = ref(false)
-const documentToView = ref(null)
-const showImportDialog = ref(false)
+const documents: Ref<Document[]> = ref([])
+const categories: Ref<DocumentCategory[]> = ref([])
+const loading: Ref<boolean> = ref(false)
+const showUploadDialog: Ref<boolean> = ref(false)
+const showDeleteDialog: Ref<boolean> = ref(false)
+const documentToDelete: Ref<Document | null> = ref(null)
+const showEditDialog: Ref<boolean> = ref(false)
+const documentToEdit: Ref<Document | null> = ref(null)
+const showGenerateDialog: Ref<boolean> = ref(false)
+const showMergeDialog: Ref<boolean> = ref(false)
+const showViewDialog: Ref<boolean> = ref(false)
+const documentToView: Ref<Document | null> = ref(null)
+const showImportDialog: Ref<boolean> = ref(false)
 
 // Filters
-const selectedCategoryFilter = ref(null)
-const selectedPolicyFilter = ref(null)
-const searchQuery = ref('')
+const selectedCategoryFilter: Ref<number | null> = ref(null)
+const selectedPolicyFilter: Ref<number | string | null> = ref(null)
+const searchQuery: Ref<string> = ref('')
 
 // Snackbar
-const snackbar = ref(false)
-const snackbarMessage = ref('')
-const snackbarColor = ref('success')
+const snackbar: Ref<boolean> = ref(false)
+const snackbarMessage: Ref<string> = ref('')
+const snackbarColor: Ref<string> = ref('success')
 
-const headers = [
+const headers: Header[] = [
   { title: 'Policy', key: 'policy_number', sortable: true },
   { title: 'Category', key: 'category_name', sortable: true },
   { title: 'File Name', key: 'filename', sortable: true },
@@ -54,7 +74,7 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' },
 ]
 
-const loadCategories = async () => {
+const loadCategories = async (): Promise<void> => {
   // If categories provided as prop, use them instead of fetching
   if (props.categories !== null) {
     categories.value = props.categories
@@ -64,26 +84,26 @@ const loadCategories = async () => {
   try {
     // Only load client document categories
     const data = await documentApi.getCategories('client_document')
-    categories.value = data.data || []
+    categories.value = data || []
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')
   }
 }
 
-const loadDocuments = async () => {
+const loadDocuments = async (): Promise<void> => {
   loading.value = true
   try {
-    const params = {}
+    const params: LoadDocumentsParams = {}
     if (selectedCategoryFilter.value) {
       params.category_id = selectedCategoryFilter.value
     }
-    if (selectedPolicyFilter.value) {
-      params.policy_id = selectedPolicyFilter.value
+    if (selectedPolicyFilter.value && selectedPolicyFilter.value !== 'general') {
+      params.policy_id = selectedPolicyFilter.value as number
     }
 
     const data = await documentApi.getClientDocuments(props.customerCode, params)
-    documents.value = data.data || []
+    documents.value = data || []
   } catch (error) {
     console.error('Failed to load documents:', error)
     showError('Failed to load documents')
@@ -92,43 +112,43 @@ const loadDocuments = async () => {
   }
 }
 
-const handleUpload = async (formData) => {
+const handleUpload = async (formData: FormData): Promise<void> => {
   try {
     await documentApi.uploadDocument(props.customerCode, formData)
     showSuccess('Document uploaded successfully')
     await loadDocuments()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Upload failed:', error)
     showError(error.response?.data?.error || 'Upload failed')
   }
 }
 
-const onDocumentGenerated = async () => {
+const onDocumentGenerated = async (): Promise<void> => {
   showGenerateDialog.value = false
   showSuccess('Document generated successfully')
   await loadDocuments()
 }
 
-const handleMerge = async () => {
+const handleMerge = async (): Promise<void> => {
   showMergeDialog.value = false
   await loadDocuments()
 }
 
-const handleMergeSuccess = (message) => {
+const handleMergeSuccess = (message: string): void => {
   showSuccess(message)
 }
 
-const handleMergeError = (message) => {
+const handleMergeError = (message: string): void => {
   showError(message)
 }
 
-const handleImported = async () => {
+const handleImported = async (): Promise<void> => {
   showImportDialog.value = false
   await loadDocuments()
   showSuccess('Documents imported successfully')
 }
 
-const handleView = (document) => {
+const handleView = (document: Document): void => {
   // Open document in new tab to bypass CSP frame-src restrictions
   const viewUrl = `/api/documents/${document.id}/view`
   window.open(viewUrl, '_blank')
@@ -138,7 +158,7 @@ const handleView = (document) => {
   // showViewDialog.value = true
 }
 
-const handleDownload = async (document) => {
+const handleDownload = async (document: Document): Promise<void> => {
   try {
     const blob = await documentApi.downloadDocument(document.id)
     
@@ -159,12 +179,12 @@ const handleDownload = async (document) => {
   }
 }
 
-const viewerUrl = computed(() => {
-  if (!documentToView.value) return null
+const viewerUrl: ComputedRef<string | undefined> = computed(() => {
+  if (!documentToView.value) return undefined
   return `/api/documents/${documentToView.value.id}/view`
 })
 
-const isViewableInline = computed(() => {
+const isViewableInline: ComputedRef<string | false> = computed(() => {
   if (!documentToView.value) return false
   const mimeType = documentToView.value.mime_type?.toLowerCase() || ''
   const filename = documentToView.value.filename?.toLowerCase() || ''
@@ -188,12 +208,12 @@ const isViewableInline = computed(() => {
   return false
 })
 
-const confirmDelete = (document) => {
+const confirmDelete = (document: Document): void => {
   documentToDelete.value = document
   showDeleteDialog.value = true
 }
 
-const handleDelete = async () => {
+const handleDelete = async (): Promise<void> => {
   if (!documentToDelete.value) return
 
   try {
@@ -209,27 +229,27 @@ const handleDelete = async () => {
   }
 }
 
-const openEditDialog = (document) => {
+const openEditDialog = (document: Document): void => {
   documentToEdit.value = document
   showEditDialog.value = true
 }
 
-const handleUpdate = async (updateData) => {
+const handleUpdate = async (updateData: UpdateData): Promise<void> => {
   if (!documentToEdit.value) return
 
   try {
-    await documentApi.updateDocument(documentToEdit.value.id, updateData)
+    await documentApi.updateDocument(documentToEdit.value.id, updateData as Partial<Document>)
     showSuccess('Document updated successfully')
     await loadDocuments()
     showEditDialog.value = false
     documentToEdit.value = null
-  } catch (error) {
+  } catch (error: any) {
     console.error('Update failed:', error)
     showError(error.response?.data?.error || 'Failed to update document')
   }
 }
 
-const formatFileSize = (bytes) => {
+const formatFileSize = (bytes?: number): string => {
   if (!bytes) return '—'
   const kb = bytes / 1024
   if (kb < 1024) {
@@ -237,8 +257,10 @@ const formatFileSize = (bytes) => {
   }
   return `${(kb / 1024).toFixed(2)} MB`
 }
+// @ts-ignore - Used in template but TypeScript doesn't detect it
+const _unusedFormatFileSize = formatFileSize
 
-const formatDate = (dateString) => {
+const formatDate = (dateString?: string): string => {
   if (!dateString) return '—'
   return new Date(dateString).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -247,51 +269,72 @@ const formatDate = (dateString) => {
   })
 }
 
-const showSuccess = (message) => {
+const showSuccess = (message: string): void => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = (message) => {
+const showError = (message: string): void => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
 }
 
-const categoryFilterOptions = computed(() => {
+const categoryFilterOptions: ComputedRef<FilterOption[]> = computed(() => {
   return [
     { title: 'All Categories', value: null },
     ...categories.value
-      .filter(c => c.is_active)
-      .map(c => ({ title: c.name, value: c.id })),
+      .filter((c: DocumentCategory) => c.is_active)
+      .map((c: DocumentCategory) => ({ title: c.name, value: c.id })),
   ]
 })
 
-const policyFilterOptions = computed(() => {
+const policyFilterOptions: ComputedRef<FilterOption[]> = computed(() => {
   return [
     { title: 'All Policies', value: null },
     { title: 'General (No Policy)', value: 'general' },
-    ...props.policies.map(p => ({
-      title: `${p.policy_number} - ${p.line_of_business}`,
+    ...props.policies.map((p: Policy) => ({
+      title: `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),
   ]
 })
 
-const filteredDocuments = computed(() => {
+const filteredDocuments: ComputedRef<Document[]> = computed(() => {
   if (!searchQuery.value) {
     return documents.value
   }
   
   const query = searchQuery.value.toLowerCase()
-  return documents.value.filter(doc => {
+  return documents.value.filter((doc: Document) => {
     return doc.filename?.toLowerCase().includes(query) ||
            doc.notes?.toLowerCase().includes(query) ||
-           doc.category_name?.toLowerCase().includes(query) ||
-           doc.policy_number?.toLowerCase().includes(query)
+           doc.category?.name?.toLowerCase().includes(query) ||
+           doc.policy?.policy_number?.toLowerCase().includes(query)
   })
 })
+
+// File icon helper
+const getFileIcon = (filename: string): string => {
+  const ext = filename.split('.').pop()?.toLowerCase() || ''
+  const iconMap: Record<string, string> = {
+    pdf: 'ri-file-pdf-line',
+    doc: 'ri-file-word-line',
+    docx: 'ri-file-word-line',
+    xls: 'ri-file-excel-line',
+    xlsx: 'ri-file-excel-line',
+    jpg: 'ri-image-line',
+    jpeg: 'ri-image-line',
+    png: 'ri-image-line',
+    gif: 'ri-image-line',
+    bmp: 'ri-image-line',
+    webp: 'ri-image-line',
+    txt: 'ri-file-text-line',
+    csv: 'ri-file-excel-line',
+  }
+  return iconMap[ext] || 'ri-file-line'
+}
 
 onMounted(async () => {
   await Promise.all([loadCategories(), loadDocuments()])
@@ -396,23 +439,23 @@ onMounted(async () => {
 
           <template #item.category_name="{ item }">
             <VChip
-              v-if="item.category_name"
+              v-if="item.category?.name"
               size="small"
               variant="tonal"
               color="primary"
             >
-              {{ item.category_name }}
+              {{ item.category.name }}
             </VChip>
             <span v-else class="text-disabled">—</span>
           </template>
 
           <template #item.policy_number="{ item }">
-            <span v-if="item.policy_number">{{ item.policy_number }}</span>
+            <span v-if="item.policy?.policy_number">{{ item.policy.policy_number }}</span>
             <VChip v-else size="small" variant="tonal">General</VChip>
           </template>
 
           <template #item.created_at="{ item }">
-            {{ formatDate(item.created_at) }}
+            {{ formatDate(item.uploaded_at) }}
           </template>
 
           <template #item.notes="{ item }">
@@ -544,7 +587,7 @@ onMounted(async () => {
       v-model="showMergeDialog"
       :documents="documents"
       :client-customer-code="customerCode"
-      :policies="policies"
+      :policies="policies as any"
       :category-id="selectedCategoryFilter"
       @merged="handleMerge"
       @success="handleMergeSuccess"
@@ -646,9 +689,9 @@ onMounted(async () => {
         
         <VCardActions class="d-flex justify-space-between">
           <div class="text-caption text-disabled px-2">
-            <span v-if="documentToView.category_name">{{ documentToView.category_name }}</span>
-            <span v-if="documentToView.category_name && documentToView.policy_number"> • </span>
-            <span v-if="documentToView.policy_number">{{ documentToView.policy_number }}</span>
+            <span v-if="documentToView?.category?.name">{{ documentToView.category.name }}</span>
+            <span v-if="documentToView?.category?.name && documentToView?.policy?.policy_number"> • </span>
+            <span v-if="documentToView?.policy?.policy_number">{{ documentToView.policy.policy_number }}</span>
           </div>
           <div class="d-flex gap-2">
             <VBtn
@@ -712,30 +755,6 @@ onMounted(async () => {
   </div>
 </template>
 
-<script>
-// File icon helper
-const getFileIcon = (filename) => {
-  const ext = filename.split('.').pop().toLowerCase()
-  const iconMap = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
-  }
-  return iconMap[ext] || 'ri-file-line'
-}
-
-export { getFileIcon }
-</script>
 
 <style scoped>
 .cursor-pointer {

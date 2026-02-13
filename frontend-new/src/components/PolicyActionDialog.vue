@@ -1,27 +1,51 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import type { Ref, ComputedRef } from 'vue'
 import { policyApi } from '@/services/api'
+import type { Policy } from '@/types'
+import type { AxiosError } from 'axios'
 import ActivityFieldsSection from './ActivityFieldsSection.vue'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  policy: {
-    type: Object,
-    default: null,
-  },
-  action: {
-    type: String,
-    default: 'renewal', // renewal, policy_change, cancel, reinstate
-  },
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+
+interface ActivityData {
+  status: 'open' | 'closed'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  description: string
+  follow_up_date: string | null
+}
+
+interface FormData {
+  start_date: string
+  premium: number | null
+  commission_rate: number | null
+  statement_month: string
+  transaction_date: string
+  expiry_date: string
+  activity: ActivityData
+}
+
+interface Props {
+  modelValue: boolean
+  policy: Policy | null
+  action?: PolicyAction
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'success', data: { action: PolicyAction, policy: Policy }): void
+  (e: 'error', message: string): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  policy: null,
+  action: 'renewal',
 })
 
-const emit = defineEmits(['update:modelValue', 'success', 'error'])
+const emit = defineEmits<Emits>()
 
-const loading = ref(false)
-const formData = ref({
+const loading: Ref<boolean> = ref(false)
+const formData: Ref<FormData> = ref({
   start_date: '',
   premium: null,
   commission_rate: null,
@@ -41,7 +65,7 @@ const formData = ref({
 watch(() => [props.modelValue, props.policy, props.action], () => {
   if (props.modelValue && props.policy) {
     // Pre-fill with current policy data
-    let startDate = new Date().toISOString().split('T')[0]
+    let startDate = new Date().toISOString().split('T')[0] || ''
     let expiryDate = ''
     
     // For renewals, start_date should be the old expiry_date
@@ -50,7 +74,7 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
       // New expiry is one year after the start date (old expiry)
       const newExpiry = new Date(props.policy.expiry_date)
       newExpiry.setFullYear(newExpiry.getFullYear() + 1)
-      expiryDate = newExpiry.toISOString().split('T')[0]
+      expiryDate = newExpiry.toISOString().split('T')[0] || ''
     }
     
     // For policy changes, don't set start_date (it's not used)
@@ -61,7 +85,7 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
     formData.value = {
       start_date: startDate,
       premium: props.action === 'renewal' ? (props.policy.latest_premium || props.policy.premium) : null,
-      commission_rate: props.policy.commission_rate ? parseFloat(props.policy.commission_rate) * 100 : null,
+      commission_rate: props.policy.commission_rate ? parseFloat(String(props.policy.commission_rate)) * 100 : null,
       statement_month: '',
       transaction_date: '',
       expiry_date: expiryDate,
@@ -76,8 +100,8 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
   }
 }, { immediate: true })
 
-const dialogTitle = computed(() => {
-  const titles = {
+const dialogTitle: ComputedRef<string> = computed(() => {
+  const titles: Record<PolicyAction, string> = {
     renewal: 'Renew Policy',
     policy_change: 'Policy Change',
     cancel: 'Cancel Policy',
@@ -86,8 +110,8 @@ const dialogTitle = computed(() => {
   return titles[props.action] || 'Policy Action'
 })
 
-const actionColor = computed(() => {
-  const colors = {
+const actionColor: ComputedRef<string> = computed(() => {
+  const colors: Record<PolicyAction, string> = {
     renewal: 'success',
     policy_change: 'warning',
     cancel: 'error',
@@ -96,21 +120,21 @@ const actionColor = computed(() => {
   return colors[props.action] || 'primary'
 })
 
-const requiresPremium = computed(() => {
+const requiresPremium: ComputedRef<boolean> = computed(() => {
   // Show premium field for renewals, policy changes, and cancellations (XLC)
   return ['renewal', 'policy_change', 'cancel'].includes(props.action)
 })
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   emit('update:modelValue', false)
 }
 
-const submitAction = async () => {
+const submitAction = async (): Promise<void> => {
   if (!props.policy) return
 
   loading.value = true
   try {
-    const payload = {
+    const payload: Record<string, any> = {
       action: props.action,
     }
 
@@ -119,11 +143,11 @@ const submitAction = async () => {
       payload.start_date = formData.value.start_date
     }
     if (formData.value.premium) {
-      payload.premium = parseFloat(formData.value.premium)
+      payload.premium = parseFloat(String(formData.value.premium))
     }
     if (formData.value.commission_rate) {
       // Convert from percentage (12.5) to decimal (0.125) for backend
-      payload.commission_rate = parseFloat(formData.value.commission_rate) / 100
+      payload.commission_rate = parseFloat(String(formData.value.commission_rate)) / 100
     }
     if (formData.value.statement_month) {
       // Convert YYYY-MM to YYYY-MM-18 for database storage
@@ -152,7 +176,8 @@ const submitAction = async () => {
     closeDialog()
   } catch (error) {
     console.error('Error performing policy action:', error)
-    emit('error', error.response?.data?.error || 'Failed to perform action')
+    const axiosError = error as AxiosError<{ error?: string }>
+    emit('error', axiosError.response?.data?.error || 'Failed to perform action')
   } finally {
     loading.value = false
   }

@@ -62,10 +62,10 @@
           :rules="getRules(field)"
         >
             <v-radio 
-                v-for="opt in field.options" 
-                :key="opt" 
-                :label="opt" 
-                :value="opt"
+                v-for="(opt, optIndex) in field.options" 
+                :key="optIndex" 
+                :label="typeof opt === 'string' ? opt : opt.title" 
+                :value="typeof opt === 'string' ? opt : opt.value"
             />
         </v-radio-group>
 
@@ -110,42 +110,82 @@
   </v-form>
 </template>
 
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { } from 'vue'
 
-const props = defineProps({
-  schema: {
-    type: Object,
-    required: true,
-    default: () => ({ fields: [] })
-  },
-  modelValue: {
-    type: Object,
-    required: true
-  }
+interface FieldValidation {
+  min_length?: number
+  max_length?: number
+  pattern?: string
+}
+
+interface FieldConditional {
+  field: string
+  operator?: 'equals' | 'not_equals' | 'truthy' | 'falsy'
+  value?: any
+}
+
+interface Field {
+  name: string
+  key?: string
+  label?: string
+  type: 'text' | 'number' | 'email' | 'date' | 'tel' | 'password' | 'currency' | 
+        'checkbox' | 'switch' | 'radio' | 'textarea' | 'select' | 'label'
+  placeholder?: string
+  prefix?: string
+  suffix?: string
+  helper?: string
+  required?: boolean
+  validation?: FieldValidation
+  conditional?: FieldConditional
+  options?: string[] | { value: string; title: string }[]
+  default?: any
+  cols?: number
+  md?: number
+  fullWidth?: boolean
+}
+
+interface FormSchema {
+  type?: 'checkbox_group' | 'form'
+  fields: Field[]
+}
+
+interface Props {
+  schema: FormSchema
+  modelValue: Record<string, any>
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: Record<string, any>): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  schema: () => ({ fields: [] }),
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<Emits>()
 
 
-const getRules = (field) => {
-  const rules = []
+const getRules = (field: Field): Array<(v: any) => boolean | string> => {
+  const rules: Array<(v: any) => boolean | string> = []
   
   if (field.required) {
-    rules.push(v => !!v || (field.label ? `${field.label} is required` : 'Required'))
+    rules.push((v: any) => !!v || (field.label ? `${field.label} is required` : 'Required'))
   }
 
   if (field.validation) {
     if (field.validation.min_length) {
-      rules.push(v => !v || v.length >= field.validation.min_length || `Min ${field.validation.min_length} characters`)
+      const minLen = field.validation.min_length
+      rules.push((v: any) => !v || v.length >= minLen || `Min ${minLen} characters`)
     }
     if (field.validation.max_length) {
-      rules.push(v => !v || v.length <= field.validation.max_length || `Max ${field.validation.max_length} characters`)
+      const maxLen = field.validation.max_length
+      rules.push((v: any) => !v || v.length <= maxLen || `Max ${maxLen} characters`)
     }
     if (field.validation.pattern) {
       try {
         const re = new RegExp(field.validation.pattern)
-        rules.push(v => !v || re.test(v) || 'Invalid format')
+        rules.push((v: any) => !v || re.test(v) || 'Invalid format')
       } catch (e) {
         console.warn('Invalid regex pattern', field.validation.pattern)
       }
@@ -158,11 +198,11 @@ const getRules = (field) => {
 /**
  * Check conditional visibility
  */
-const isVisible = (field) => {
+const isVisible = (field: Field): boolean => {
   if (!field.conditional) return true
   
   const dependencyName = field.conditional.field
-  const currentValue = getValue({ name: dependencyName })
+  const currentValue = getValue({ name: dependencyName } as Field)
   const operator = field.conditional.operator || 'equals'
   const expectedValue = field.conditional.value
   
@@ -195,11 +235,11 @@ const isVisible = (field) => {
 /**
  * Get value from nested object using dot notation path
  */
-const getValue = (field) => {
+const getValue = (field: Field): any => {
   const path = field.key || field.name
   if (!path) return null
   
-  const val = path.split('.').reduce((obj, key) => obj?.[key], props.modelValue)
+  const val = path.split('.').reduce((obj: any, key: string) => obj?.[key], props.modelValue)
   
   // Handle default value if value is undefined
   if (val === undefined && field.default !== undefined) {
@@ -225,7 +265,7 @@ const getValue = (field) => {
  * Set value in nested object using dot notation path
  * Creates structure if missing
  */
-const setValue = (field, value) => {
+const setValue = (field: Field, value: any): void => {
   const path = field.key || field.name
   if (!path) return
   
@@ -235,7 +275,9 @@ const setValue = (field, value) => {
   
   const keys = path.split('.')
   const lastKey = keys.pop()
-  const target = keys.reduce((obj, key) => {
+  if (!lastKey) return
+  
+  const target = keys.reduce((obj: any, key: string) => {
     if (!obj[key]) obj[key] = {}
     return obj[key]
   }, props.modelValue)

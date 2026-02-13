@@ -114,46 +114,59 @@
   </VCard>
 </template>
 
-<script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, watch, onMounted, type Ref } from 'vue'
 import axios from 'axios'
 import DriversSection from './auto-coverage/DriversSection.vue'
 import VehiclesSection from './auto-coverage/VehiclesSection.vue'
 
-const props = defineProps({
-  policyId: {
-    type: Number,
-    required: true
-  }
-})
+// Import types from types/index.ts
+import type { Driver, Vehicle } from '@/types'
 
-const emit = defineEmits(['saved', 'error'])
+interface AutoCoverage {
+  policy_id: number
+  drivers: Driver[]
+  vehicles: Vehicle[]
+}
+
+interface Props {
+  policyId: number
+}
+
+interface Emits {
+  (e: 'saved', data: AutoCoverage): void
+  (e: 'error', error: any): void
+}
+
+const props = defineProps<Props>()
+
+const emit = defineEmits<Emits>()
 
 // State
-const currentTab = ref('drivers')
-const loading = ref(false)
-const saving = ref(false)
-const error = ref(null)
-const success = ref(null)
-const hasChanges = ref(false)
+const currentTab: Ref<string> = ref('drivers')
+const loading: Ref<boolean> = ref(false)
+const saving: Ref<boolean> = ref(false)
+const error: Ref<string | null> = ref(null)
+const success: Ref<string | null> = ref(null)
+const hasChanges: Ref<boolean> = ref(false)
 
 // Default empty coverage structure
-const defaultCoverage = {
+const defaultCoverage: AutoCoverage = {
   policy_id: props.policyId,
   drivers: [],
   vehicles: []
 }
 
-const localCoverage = ref({ ...defaultCoverage })
-const originalCoverage = ref(null)
+const localCoverage: Ref<AutoCoverage> = ref({ ...defaultCoverage })
+const originalCoverage: Ref<AutoCoverage | null> = ref(null)
 
 // Load existing coverage
-const loadCoverage = async () => {
+const loadCoverage = async (): Promise<void> => {
   loading.value = true
   error.value = null
   
   try {
-    const response = await axios.get(`/api/policies/${props.policyId}/auto-coverage`)
+    const response = await axios.get<AutoCoverage>(`/api/policies/${props.policyId}/auto-coverage`)
     
     if (response.data && Object.keys(response.data).length > 0) {
       localCoverage.value = response.data
@@ -165,7 +178,7 @@ const loadCoverage = async () => {
     }
     
     hasChanges.value = false
-  } catch (err) {
+  } catch (err: any) {
     console.error('Failed to load auto coverage:', err)
     error.value = 'Failed to load auto coverage data'
     emit('error', err)
@@ -175,18 +188,18 @@ const loadCoverage = async () => {
 }
 
 // Save coverage
-const saveCoverage = async () => {
+const saveCoverage = async (): Promise<void> => {
   saving.value = true
   error.value = null
   success.value = null
   
   try {
-    const payload = {
+    const payload: AutoCoverage = {
       ...localCoverage.value,
       policy_id: props.policyId
     }
     
-    const response = await axios.post(`/api/policies/${props.policyId}/auto-coverage`, payload)
+    const response = await axios.post<AutoCoverage>(`/api/policies/${props.policyId}/auto-coverage`, payload)
     
     localCoverage.value = response.data
     originalCoverage.value = JSON.parse(JSON.stringify(response.data))
@@ -199,14 +212,14 @@ const saveCoverage = async () => {
     setTimeout(() => {
       success.value = null
     }, 3000)
-  } catch (err) {
+  } catch (err: any) {
     console.error('Failed to save auto coverage:', err)
     
     if (err.response?.data?.details) {
       // Validation errors
       const details = err.response.data.details
       const errorMessages = Object.entries(details)
-        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+        .map(([field, msgs]: [string, any]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
         .join('; ')
       error.value = `Validation errors: ${errorMessages}`
     } else {
@@ -220,7 +233,7 @@ const saveCoverage = async () => {
 }
 
 // Reset to original
-const resetChanges = () => {
+const resetChanges = (): void => {
   if (originalCoverage.value) {
     localCoverage.value = JSON.parse(JSON.stringify(originalCoverage.value))
   } else {
@@ -232,7 +245,7 @@ const resetChanges = () => {
 }
 
 // Mark as changed
-const markAsChanged = () => {
+const markAsChanged = (): void => {
   hasChanges.value = true
 }
 

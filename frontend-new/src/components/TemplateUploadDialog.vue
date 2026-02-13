@@ -1,51 +1,99 @@
-<script setup>
-import { ref, computed, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue'
 import { uploadTemplate } from '@/services/templateApi'
 import { getCategories } from '@/services/documentApi'
+import type { DocumentCategory } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-})
+interface Props {
+  modelValue: boolean
+}
 
-const emit = defineEmits(['update:modelValue', 'upload-complete'])
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'upload-complete', template: UploadedTemplate): void
+}
 
-const show = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
+interface CategoryOption {
+  value: string
+  title: string
+  subtitle?: string
+  type?: string
+  requiresPolicy?: boolean
+}
+
+interface UploadMetadata {
+  name: string
+  description: string
+  category: string
+  requires_policy: boolean
+  show_coverages: boolean
+  show_certificate_holder: boolean
+  show_named_insured: boolean
+}
+
+interface UploadedTemplate {
+  id: number
+  name: string
+  description?: string
+  category?: string
+  file_path: string
+  requires_policy: boolean
+  show_coverages?: boolean
+  show_certificate_holder?: boolean
+  show_named_insured?: boolean
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+interface UploadResponse {
+  template: UploadedTemplate
+  extracted_variables?: string[]
+}
+
+const props = defineProps<Props>()
+
+const emit = defineEmits<Emits>()
+
+const show: ComputedRef<boolean> = computed({
+  get: (): boolean => props.modelValue,
+  set: (value: boolean): void => emit('update:modelValue', value),
 })
 
 // Form state
-const selectedFile = ref(null)
-const templateName = ref('')
-const description = ref('')
-const category = ref('')
-const requiresPolicy = ref(true)
-const showCoverages = ref(false)
-const showCertificateHolder = ref(false)
-const showNamedInsured = ref(false)
-const dragging = ref(false)
-const uploading = ref(false)
-const loadingCategories = ref(false)
-const error = ref('')
-const extractedVariables = ref([])
+const selectedFile: Ref<File | null> = ref(null)
+const templateName: Ref<string> = ref('')
+const description: Ref<string> = ref('')
+const category: Ref<string> = ref('')
+const requiresPolicy: Ref<boolean> = ref(true)
+const showCoverages: Ref<boolean> = ref(false)
+const showCertificateHolder: Ref<boolean> = ref(false)
+const showNamedInsured: Ref<boolean> = ref(false)
+const dragging: Ref<boolean> = ref(false)
+const uploading: Ref<boolean> = ref(false)
+const loadingCategories: Ref<boolean> = ref(false)
+const error: Ref<string> = ref('')
+const extractedVariables: Ref<string[]> = ref([])
 
 // Categories - loaded from database
-const categories = ref([])
+const categories: Ref<CategoryOption[]> = ref([])
+const fileInput: Ref<HTMLInputElement | null> = ref(null)
 
 // Load categories from database
 onMounted(async () => {
   await loadCategories()
 })
 
-const loadCategories = async () => {
+const loadCategories = async (): Promise<void> => {
   try {
     loadingCategories.value = true
     const response = await getCategories() // Get all active categories
     
-    categories.value = response.data.map(cat => ({
+    // Handle both direct array and wrapped response
+    const responseData = (response as any).data || response
+    const categoriesArray = Array.isArray(responseData) ? responseData : []
+    
+    categories.value = categoriesArray.map((cat: DocumentCategory) => ({
       value: cat.name,
       title: cat.name,
       subtitle: cat.description,
@@ -64,8 +112,8 @@ const loadCategories = async () => {
 const ALLOWED_EXTENSIONS = ['docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 
-const isValidFile = file => {
-  const extension = file.name.split('.').pop().toLowerCase()
+const isValidFile = (file: File): string | null => {
+  const extension = file.name.split('.').pop()?.toLowerCase() || ''
   if (!ALLOWED_EXTENSIONS.includes(extension)) {
     return `Only .docx files are allowed`
   }
@@ -76,8 +124,9 @@ const isValidFile = file => {
   return null
 }
 
-const handleFileSelect = event => {
-  const file = event.target.files[0]
+const handleFileSelect = (event: Event): void => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
   if (file) {
     const validationError = isValidFile(file)
     if (validationError) {
@@ -94,9 +143,9 @@ const handleFileSelect = event => {
   }
 }
 
-const handleDrop = event => {
+const handleDrop = (event: DragEvent): void => {
   dragging.value = false
-  const file = event.dataTransfer.files[0]
+  const file = event.dataTransfer?.files[0]
   if (file) {
     const validationError = isValidFile(file)
     if (validationError) {
@@ -112,21 +161,25 @@ const handleDrop = event => {
   }
 }
 
-const handleDragOver = event => {
+const handleDragOver = (event: DragEvent): void => {
   event.preventDefault()
   dragging.value = true
 }
 
-const handleDragLeave = () => {
+const handleDragLeave = (): void => {
   dragging.value = false
 }
 
-const removeFile = () => {
+const removeFile = (): void => {
   selectedFile.value = null
   error.value = ''
 }
 
-const handleUpload = async () => {
+const openFileDialog = (): void => {
+  fileInput.value?.click()
+}
+
+const handleUpload = async (): Promise<void> => {
   if (!selectedFile.value) {
     error.value = 'Please select a file'
 
@@ -147,7 +200,7 @@ const handleUpload = async () => {
   error.value = ''
 
   try {
-    const metadata = {
+    const metadata: UploadMetadata = {
       name: templateName.value,
       description: description.value,
       category: category.value,
@@ -157,7 +210,7 @@ const handleUpload = async () => {
       show_named_insured: showNamedInsured.value,
     }
 
-    const response = await uploadTemplate(selectedFile.value, metadata)
+    const response = await uploadTemplate(selectedFile.value, metadata) as unknown as UploadResponse
     
     extractedVariables.value = response.extracted_variables || []
     
@@ -166,14 +219,15 @@ const handleUpload = async () => {
     emit('upload-complete', response.template)
   }
   catch (err) {
-    error.value = err.response?.data?.message || err.message || 'Upload failed'
+    const error_obj = err as { response?: { data?: { message?: string } }; message?: string }
+    error.value = error_obj.response?.data?.message || error_obj.message || 'Upload failed'
   }
   finally {
     uploading.value = false
   }
 }
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   selectedFile.value = null
   templateName.value = ''
   description.value = ''
@@ -184,10 +238,10 @@ const closeDialog = () => {
   showNamedInsured.value = false
   error.value = ''
   extractedVariables.value = []
-  show.value = false
+  emit('update:modelValue', false)
 }
 
-const formatFileSize = bytes => {
+const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 Bytes'
   const k = 1024
   const sizes = ['Bytes', 'KB', 'MB', 'GB']
@@ -274,7 +328,7 @@ const formatFileSize = bytes => {
           </div>
           <VBtn
             color="primary"
-            @click="$refs.fileInput.click()"
+            @click="openFileDialog"
           >
             Select File
           </VBtn>

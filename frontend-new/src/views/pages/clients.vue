@@ -1,18 +1,59 @@
-<script setup>
-import { ref, inject, onMounted, watch, computed } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted, watch, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { clientApi } from '@/services/api'
+import type { Client } from '@/types'
+
+interface ClientFilters {
+  name: string
+  phone: string
+  active: boolean | null
+}
+
+interface PhoneContact {
+  type: string
+  number: string
+}
+
+interface EmailContact {
+  type: string
+  email: string
+}
+
+interface ClientForm {
+  customer_code: string
+  customer_type: 'personal' | 'commercial'
+  name: string
+  first_name: string
+  last_name: string
+  first_name_2: string
+  last_name_2: string
+  company_name: string
+  contact: string
+  phone: string
+  email: string
+  phones: PhoneContact[]
+  emails: EmailContact[]
+  address: string
+  address1: string
+  address2: string
+  city: string
+  province: string
+  postal_code: string
+  active: boolean
+}
 
 const router = useRouter()
 
-const loading = ref(false)
-const clients = ref([])
-const totalItems = ref(0)
-const page = ref(1)
-const itemsPerPage = ref(10)
-const sortBy = ref([{ key: 'name', order: 'asc' }])
+const loading = ref<boolean>(false)
+const clients = ref<Client[]>([])
+const totalItems = ref<number>(0)
+const page = ref<number>(1)
+const itemsPerPage = ref<number>(10)
+const sortBy = ref<any>([{ key: 'name', order: 'asc' }])
 
-const filters = ref({
+const filters = ref<ClientFilters>({
   name: '',
   phone: '',
   active: null,
@@ -27,11 +68,11 @@ const headers = [
 ]
 
 // Form state
-const showCreateDialog = ref(false)
-const editingClient = ref(null)
-const formValid = ref(false)
+const showCreateDialog = ref<boolean>(false)
+const editingClient = ref<Client | null>(null)
+const formValid = ref<boolean>(false)
 
-const clientForm = ref({
+const clientForm = ref<ClientForm>({
   customer_code: '',
   customer_type: 'personal',
   name: '',
@@ -55,13 +96,13 @@ const clientForm = ref({
 })
 
 // Temp fields for adding phones/emails
-const newPhone = ref({ type: 'mobile', number: '' })
-const newEmail = ref({ type: 'personal', email: '' })
+const newPhone = ref<PhoneContact>({ type: 'mobile', number: '' })
+const newEmail = ref<EmailContact>({ type: 'personal', email: '' })
 
-const phoneTypes = ['mobile', 'home', 'work', 'fax', 'other']
-const emailTypes = ['personal', 'work', 'other']
+const phoneTypes: string[] = ['mobile', 'home', 'work', 'fax', 'other']
+const emailTypes: string[] = ['personal', 'work', 'other']
 
-const addPhone = () => {
+const addPhone = (): void => {
   if (newPhone.value.number) {
     if (!clientForm.value.phones) {
       clientForm.value.phones = []
@@ -71,11 +112,11 @@ const addPhone = () => {
   }
 }
 
-const removePhone = (index) => {
+const removePhone = (index: number): void => {
   clientForm.value.phones.splice(index, 1)
 }
 
-const addEmail = () => {
+const addEmail = (): void => {
   if (newEmail.value.email) {
     if (!clientForm.value.emails) {
       clientForm.value.emails = []
@@ -85,22 +126,22 @@ const addEmail = () => {
   }
 }
 
-const removeEmail = (index) => {
+const removeEmail = (index: number): void => {
   clientForm.value.emails.splice(index, 1)
 }
 
 const rules = {
-  required: v => !!v || 'Required',
-  customerCode: v => /^\d{6}$/.test(v) || 'Must be exactly 6 digits',
-  email: v => !v || /.+@.+\..+/.test(v) || 'Invalid email',
+  required: (v: any) => !!v || 'Required',
+  customerCode: (v: string) => /^\d{6}$/.test(v) || 'Must be exactly 6 digits',
+  email: (v: string) => !v || /.+@.+\..+/.test(v) || 'Invalid email',
 }
 
-const provinces = [
+const provinces: string[] = [
   'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
 ]
 
 // Computed property for auto-generated display name
-const displayName = computed(() => {
+const displayName: ComputedRef<string> = computed(() => {
   if (clientForm.value.customer_type === 'commercial') {
     return clientForm.value.company_name || ''
   } else {
@@ -162,18 +203,18 @@ watch(
 )
 
 // Delete state
-const showDeleteDialog = ref(false)
-const deletingClient = ref(null)
+const showDeleteDialog = ref<boolean>(false)
+const deletingClient = ref<Client | null>(null)
 
-const loadClients = async () => {
+const loadClients = async (): Promise<void> => {
   loading.value = true
   try {
-    const params = {
+    const params: Record<string, any> = {
       page: page.value,
       limit: itemsPerPage.value,
     }
 
-    if (sortBy.value.length > 0) {
+    if (sortBy.value.length > 0 && sortBy.value[0]) {
       params.sort = sortBy.value[0].key
       params.order = sortBy.value[0].order
     }
@@ -190,45 +231,62 @@ const loadClients = async () => {
 
     const response = await clientApi.getAll(params)
 
-    if (response.data.pagination) {
+    if (response.data && 'data' in response.data && 'pagination' in response.data) {
       clients.value = response.data.data
-      totalItems.value = response.data.pagination.total
+      totalItems.value = (response.data.pagination as any).total
     } else {
-      clients.value = response.data
-      totalItems.value = response.data.length
+      clients.value = Array.isArray(response.data) ? response.data : []
+      totalItems.value = clients.value.length
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading clients:', error)
   } finally {
     loading.value = false
   }
 }
 
-const applyFilters = () => {
+const applyFilters = (): void => {
   page.value = 1
   loadClients()
 }
 
-const viewClient = customerCode => {
+const viewClient = (customerCode: string): void => {
   router.push(`/clients/${customerCode}`)
 }
 
-const editClient = client => {
+const editClient = (client: Client): void => {
   editingClient.value = client
   clientForm.value = { 
-    ...client,
+    customer_code: client.customer_code,
+    customer_type: (client.customer_type as 'personal' | 'commercial') || 'personal',
+    name: client.name || '',
+    first_name: client.first_name || '',
+    last_name: client.last_name || '',
+    first_name_2: client.first_name_2 || '',
+    last_name_2: client.last_name_2 || '',
+    company_name: client.company_name || '',
+    contact: client.contact || '',
+    phone: client.phone || '',
+    email: client.email || '',
     phones: client.phones ? JSON.parse(JSON.stringify(client.phones)) : [],
     emails: client.emails ? JSON.parse(JSON.stringify(client.emails)) : [],
+    address: client.address || '',
+    address1: client.address1 || '',
+    address2: client.address2 || '',
+    city: client.city || '',
+    province: client.province || 'ON',
+    postal_code: client.postal_code || '',
+    active: client.active ?? true,
   }
   showCreateDialog.value = true
 }
 
-const generateCustomerCode = () => {
+const generateCustomerCode = (): string => {
   // Generate a random 6-digit code
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
-const openCreateDialog = () => {
+const openCreateDialog = (): void => {
   // Reset form and generate new customer code
   editingClient.value = null
   clientForm.value = {
@@ -258,7 +316,7 @@ const openCreateDialog = () => {
   showCreateDialog.value = true
 }
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   showCreateDialog.value = false
   editingClient.value = null
   clientForm.value = {
@@ -287,39 +345,44 @@ const closeDialog = () => {
   newEmail.value = { type: 'personal', email: '' }
 }
 
-const saveClient = async () => {
+const saveClient = async (): Promise<void> => {
   if (!formValid.value)
     return
 
   try {
     if (editingClient.value) {
-      await clientApi.update(clientForm.value.customer_code, clientForm.value)
+      // Build update payload
+      const updateData: any = {
+        ...clientForm.value,
+        id: editingClient.value.id,  // Include ID for update
+      }
+      await clientApi.update(clientForm.value.customer_code, updateData)
       closeDialog()
       loadClients()
     }
     else {
-      const response = await clientApi.create(clientForm.value)
+      await clientApi.create(clientForm.value)
       const customerCode = clientForm.value.customer_code
       closeDialog()
       // Navigate to the new client's detail page
       router.push(`/clients/${customerCode}`)
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving client:', error)
   }
 }
 
-const confirmDelete = client => {
+const confirmDelete = (client: Client): void => {
   deletingClient.value = client
   showDeleteDialog.value = true
 }
 
-const deleteClient = async () => {
+const deleteClient = async (): Promise<void> => {
   try {
-    await clientApi.delete(deletingClient.value.customer_code)
+    await clientApi.delete(deletingClient.value!.customer_code)
     showDeleteDialog.value = false
     loadClients()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error deleting client:', error)
   }
 }
@@ -387,12 +450,12 @@ onMounted(() => {
         :items-length="totalItems"
         :loading="loading"
         @update:options="loadClients"
-        @click:row="(event, { item }) => viewClient(item.customer_code)"
+        @click:row="(_event: any, { item }: any) => viewClient(item.customer_code)"
         hover
       >
         <template #item.email="{ item }">
           <span v-if="item.emails && item.emails.length > 0">
-            {{ item.emails[0].email }}
+            {{ item.emails[0]?.email }}
             <VChip v-if="item.emails.length > 1" size="x-small" class="ml-1">+{{ item.emails.length - 1 }}</VChip>
           </span>
           <span v-else-if="item.email" class="text-medium-emphasis">{{ item.email }}</span>
@@ -401,7 +464,7 @@ onMounted(() => {
 
         <template #item.phone="{ item }">
           <span v-if="item.phones && item.phones.length > 0">
-            {{ item.phones[0].number }}
+            {{ item.phones[0]?.number }}
             <VChip v-if="item.phones.length > 1" size="x-small" class="ml-1">+{{ item.phones.length - 1 }}</VChip>
           </span>
           <span v-else-if="item.phone" class="text-medium-emphasis">{{ item.phone }}</span>

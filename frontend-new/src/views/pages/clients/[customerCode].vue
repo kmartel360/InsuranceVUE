@@ -1,5 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { clientApi, policyApi, emailTemplateApi } from '@/services/api'
@@ -13,68 +14,120 @@ import DocumentsTab from '@/components/DocumentsTab.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
-import { formatDate, formatDateTime } from '@/utils/dateFormat'
+import { formatDate } from '@/utils/dateFormat'
+import type { Client, Policy, EmailContact, PhoneContact, ClientActivity } from '@/types'
+
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+
+interface MergePreview {
+  source_client: any
+  target_client: any
+  policies_to_transfer: any[]
+  activities_to_transfer: any[]
+  message?: string
+  affected_records?: {
+    policies_count?: number
+    policies?: number
+    activities_count?: number
+    documents_count?: number
+    policy_events?: number
+    todos?: number
+  }
+}
+
+interface EmailTemplate {
+  key: string
+  name?: string
+  subject: string
+  body: string
+}
+
+interface DocumentCategory {
+  id: number
+  name: string
+}
+
+interface ClientForm {
+  customer_code: string
+  customer_type: 'personal' | 'commercial'
+  name: string
+  first_name: string
+  last_name: string
+  first_name_2: string
+  last_name_2: string
+  company_name: string
+  contact: string
+  phones: PhoneContact[]
+  emails: EmailContact[]
+  address: string
+  address1: string
+  address2: string
+  city: string
+  province: string
+  postal_code: string
+  active: boolean
+}
 
 const route = useRoute()
 const router = useRouter()
 const { smAndDown, mdAndUp } = useDisplay()
 
-const loading = ref(false)
-const showMobileMenu = ref(false)
-const client = ref(null)
-const tab = ref('policies')
+const loading = ref<boolean>(false)
+const showMobileMenu = ref<boolean>(false)
+const client = ref<Client | null>(null)
+const tab = ref<string>('policies')
 
-const policies = ref([])
-const loadingPolicies = ref(false)
+const policies = ref<Policy[]>([])
+const loadingPolicies = ref<boolean>(false)
 
-const activities = ref([])
-const loadingActivities = ref(false)
-const activityStatusFilter = ref('all')
-const activityTypeFilter = ref('all')
-const showActivityDialog = ref(false)
-const editingActivity = ref(null)
+const activities = ref<ClientActivity[]>([])
+const loadingActivities = ref<boolean>(false)
+const activityStatusFilter = ref<string>('all')
+const activityTypeFilter = ref<string>('all')
+const showActivityDialog = ref<boolean>(false)
+const editingActivity = ref<ClientActivity | null>(null)
 
-const commercialApplications = ref([])
-const loadingApplications = ref(false)
+const commercialApplications = ref<any[]>([])
+const loadingApplications = ref<boolean>(false)
 
-const inactivePoliciesExpanded = ref(false)
+const inactivePoliciesExpanded = ref<boolean>(false)
 
 // Merge dialog
-const showMergeDialog = ref(false)
-const mergeSourceCode = ref('')
-const mergeDryRun = ref(true)
-const mergePreview = ref(null)
+const showMergeDialog = ref<boolean>(false)
+const mergeSourceCode = ref<string>('')
+const mergeDryRun = ref<boolean>(true)
+const mergePreview = ref<MergePreview | null>(null)
 
 // Policy action dialog
-const showActionDialog = ref(false)
-const selectedPolicy = ref(null)
-const selectedAction = ref('renewal')
-const actionSuccess = ref(false)
-const actionError = ref(false)
-const actionMessage = ref('')
+const showActionDialog = ref<boolean>(false)
+const selectedPolicy = ref<Policy | null>(null)
+const selectedAction = ref<PolicyAction>('renewal')
+const actionSuccess = ref<boolean>(false)
+const actionError = ref<boolean>(false)
+const actionMessage = ref<string>('')
 
 // New policy dialog
-const showNewPolicyDialog = ref(false)
+const showNewPolicyDialog = ref<boolean>(false)
 
 // Edit event dialog
-const showEditEventDialog = ref(false)
-const selectedEvent = ref(null)
+const showEditEventDialog = ref<boolean>(false)
+const selectedEvent = ref<any>(null)
 
 // Document dialogs
-const showGenerateDialog = ref(false)
-const showUploadDialog = ref(false)
-const documentCategories = ref([])
+const showGenerateDialog = ref<boolean>(false)
+const showUploadDialog = ref<boolean>(false)
+const documentCategories = ref<DocumentCategory[]>([])
 
 // Email dialog
-const showEmailDialog = ref(false)
-const emailTemplates = ref({})
-const selectedEmailTemplate = ref('renewal')
-const loadingEmailTemplates = ref(false)
+const showEmailDialog = ref<boolean>(false)
+const emailTemplates = ref<Record<string, EmailTemplate>>({})
+const selectedEmailTemplate = ref<string | null>('renewal')
+const loadingEmailTemplates = ref<boolean>(false)
 
 // Edit client dialog
-const showEditClientDialog = ref(false)
-const formValid = ref(false)
-const clientForm = ref({
+const showEditClientDialog = ref<boolean>(false)
+const formValid = ref<boolean>(false)
+const clientForm = ref<ClientForm>({
   customer_code: '',
   customer_type: 'personal',
   name: '',
@@ -96,33 +149,33 @@ const clientForm = ref({
 })
 
 const rules = {
-  required: v => !!v || 'Required',
-  customerCode: v => /^\d{6}$/.test(v) || 'Must be exactly 6 digits',
-  email: v => !v || /.+@.+\..+/.test(v) || 'Invalid email',
+  required: (v: any) => !!v || 'Required',
+  customerCode: (v: string) => /^\d{6}$/.test(v) || 'Must be exactly 6 digits',
+  email: (v: string) => !v || /.+@.+\..+/.test(v) || 'Invalid email',
 }
 
-const provinces = [
+const provinces: string[] = [
   'AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'
 ]
 
-const addPhone = () => {
+const addPhone = (): void => {
   clientForm.value.phones.push({ type: 'mobile', number: '' })
 }
 
-const removePhone = (index) => {
+const removePhone = (index: number): void => {
   clientForm.value.phones.splice(index, 1)
 }
 
-const addEmail = () => {
+const addEmail = (): void => {
   clientForm.value.emails.push({ type: 'personal', email: '' })
 }
 
-const removeEmail = (index) => {
+const removeEmail = (index: number): void => {
   clientForm.value.emails.splice(index, 1)
 }
 
 // Computed property for auto-generated display name
-const displayName = computed(() => {
+const displayName: ComputedRef<string> = computed(() => {
   if (clientForm.value.customer_type === 'commercial') {
     return clientForm.value.company_name || ''
   } else {
@@ -170,7 +223,7 @@ const displayName = computed(() => {
   }
 })
 
-const policyHeaders = [
+const policyHeaders: any[] = [
   { title: 'Policy Number', key: 'policy_number', sortable: true },
   { title: 'Carrier', key: 'insurance_company', sortable: true },
   { title: 'Line of Business', key: 'line_of_business', sortable: true },
@@ -182,7 +235,7 @@ const policyHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const activityHeaders = [
+const activityHeaders: any[] = [
   { title: 'Created', key: 'created_at', sortable: true },
   { title: 'Type', key: 'activity_type', sortable: true },
   { title: 'Policy', key: 'policy', sortable: false },
@@ -193,14 +246,7 @@ const activityHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const priorityOptions = [
-  { title: 'Urgent', value: 'urgent' },
-  { title: 'High', value: 'high' },
-  { title: 'Normal', value: 'normal' },
-  { title: 'Low', value: 'low' },
-]
-
-const eventHeaders = [
+const eventHeaders: any[] = [
   { title: 'Type', key: 'transaction_type' },
   { title: 'Date', key: 'start_date' },
   { title: 'Premium', key: 'premium' },
@@ -208,8 +254,9 @@ const eventHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const priorityColor = priority => {
-  const colors = {
+const priorityColor = (priority?: string): string => {
+  if (!priority) return 'default'
+  const colors: Record<string, string> = {
     urgent: 'error',
     high: 'warning',
     normal: 'info',
@@ -219,8 +266,8 @@ const priorityColor = priority => {
   return colors[priority] || 'default'
 }
 
-const activityTypeDisplay = (type) => {
-  const types = {
+const activityTypeDisplay = (type: string): string => {
+  const types: Record<string, string> = {
     manual: 'Manual',
     policy_change: 'Policy Change',
     policy_renewal: 'Policy Renewal',
@@ -237,34 +284,34 @@ const activityTypeDisplay = (type) => {
   return types[type] || type
 }
 
-const statusColor = (status) => {
+const statusColor = (status: string): string => {
   return status === 'open' ? 'success' : 'default'
 }
 
 // Check if policy is commercial (LOB 1, 2, or 3)
-const isCommercialPolicy = (policy) => {
+const isCommercialPolicy = (policy: Policy): boolean => {
   // Convert to number since API may return as string
   const lobId = Number(policy.line_of_business_id)
-  return policy.line_of_business_id && [1, 2, 3].includes(lobId)
+  return !!(policy.line_of_business_id && [1, 2, 3].includes(lobId))
 }
 
 // Check if policy is auto (LOB 4 or line_of_business === 'AUTO')
-const isAutoPolicy = (policy) => {
+const isAutoPolicy = (policy: Policy): boolean => {
   const lobId = Number(policy.line_of_business_id)
   const lobName = policy.line_of_business?.toUpperCase()
   return (policy.line_of_business_id && lobId === 4) || lobName === 'AUTO'
 }
 
-const navigateToCommercialCoverage = (policy) => {
+const navigateToCommercialCoverage = (policy: Policy): void => {
   router.push(`/policies/${policy.id}/commercial-coverage`)
 }
 
-const navigateToAutoCoverage = (policy) => {
+const navigateToAutoCoverage = (policy: Policy): void => {
   router.push(`/policies/${policy.id}/auto-coverage`)
 }
 
-const transactionTypeColor = type => {
-  const colors = {
+const transactionTypeColor = (type: string): string => {
+  const colors: Record<string, string> = {
     NBS: 'primary',
     RWL: 'success',
     REW: 'success',
@@ -277,8 +324,8 @@ const transactionTypeColor = type => {
   return colors[type] || 'default'
 }
 
-const transactionTypeLabel = type => {
-  const labels = {
+const transactionTypeLabel = (type: string): string => {
+  const labels: Record<string, string> = {
     NBS: 'New Business',
     RWL: 'Renewal',
     REW: 'Rewrite',
@@ -291,16 +338,16 @@ const transactionTypeLabel = type => {
   return labels[type] || type
 }
 
-const openActionDialog = (policy, action) => {
+const openActionDialog = (policy: Policy, action: string): void => {
   selectedPolicy.value = policy
-  selectedAction.value = action
+  selectedAction.value = action as PolicyAction
   showActionDialog.value = true
   actionSuccess.value = false
   actionError.value = false
   actionMessage.value = ''
 }
 
-const handleActionSuccess = async () => {
+const handleActionSuccess = async (): Promise<void> => {
   actionSuccess.value = true
   actionError.value = false
   actionMessage.value = `Policy action completed successfully`
@@ -313,7 +360,7 @@ const handleActionSuccess = async () => {
   }, 3000)
 }
 
-const handleActionError = (error) => {
+const handleActionError = (error: string): void => {
   actionSuccess.value = false
   actionError.value = true
   actionMessage.value = error || 'Failed to perform action'
@@ -323,7 +370,7 @@ const handleActionError = (error) => {
   }, 5000)
 }
 
-const handleNewPolicySuccess = async () => {
+const handleNewPolicySuccess = async (): Promise<void> => {
   actionSuccess.value = true
   actionError.value = false
   actionMessage.value = 'Policy created successfully'
@@ -336,7 +383,7 @@ const handleNewPolicySuccess = async () => {
   }, 3000)
 }
 
-const handleNewPolicyError = (error) => {
+const handleNewPolicyError = (error: string): void => {
   actionSuccess.value = false
   actionError.value = true
   actionMessage.value = error || 'Failed to create policy'
@@ -346,12 +393,12 @@ const handleNewPolicyError = (error) => {
   }, 5000)
 }
 
-const editEvent = (event) => {
+const editEvent = (event: any): void => {
   selectedEvent.value = event
   showEditEventDialog.value = true
 }
 
-const handleEditEventSuccess = async () => {
+const handleEditEventSuccess = async (): Promise<void> => {
   actionSuccess.value = true
   actionError.value = false
   actionMessage.value = 'Event updated successfully'
@@ -365,7 +412,7 @@ const handleEditEventSuccess = async () => {
   }, 3000)
 }
 
-const handleEditEventError = (error) => {
+const handleEditEventError = (error: string): void => {
   actionSuccess.value = false
   actionError.value = true
   actionMessage.value = error || 'Failed to update event'
@@ -375,7 +422,7 @@ const handleEditEventError = (error) => {
   }, 5000)
 }
 
-const deleteEvent = async (event, policy) => {
+const deleteEvent = async (event: any, _policy: Policy): Promise<void> => {
   if (!confirm(`Are you sure you want to delete this ${transactionTypeLabel(event.transaction_type)} event?${event.transaction_type === 'NBS' ? '\n\nWarning: This will also delete the entire policy record.' : ''}`)) {
     return
   }
@@ -385,7 +432,7 @@ const deleteEvent = async (event, policy) => {
     actionSuccess.value = true
     actionError.value = false
     
-    if (response.data.policy_deleted) {
+    if ((response as any).data?.policy_deleted) {
       actionMessage.value = `${event.transaction_type} event and policy deleted successfully`
     } else {
       actionMessage.value = 'Event deleted successfully'
@@ -397,7 +444,7 @@ const deleteEvent = async (event, policy) => {
       actionSuccess.value = false
       actionMessage.value = ''
     }, 3000)
-  } catch (error) {
+  } catch (error: any) {
     actionSuccess.value = false
     actionError.value = true
     // Show both error and message if available
@@ -412,15 +459,15 @@ const deleteEvent = async (event, policy) => {
 }
 
 // Computed properties for active/inactive policies
-const activePolicies = computed(() => {
+const activePolicies: ComputedRef<Policy[]> = computed(() => {
   return policies.value.filter(p => p.is_active)
 })
 
-const inactivePolicies = computed(() => {
+const inactivePolicies: ComputedRef<Policy[]> = computed(() => {
   return policies.value.filter(p => !p.is_active)
 })
 
-const loadEmailTemplates = async () => {
+const loadEmailTemplates = async (): Promise<void> => {
   loadingEmailTemplates.value = true
   try {
     const response = await emailTemplateApi.getAll()
@@ -431,17 +478,19 @@ const loadEmailTemplates = async () => {
     // Set default to renewal if available, otherwise first template
     const keys = Object.keys(emailTemplates.value)
     if (keys.length > 0) {
-      selectedEmailTemplate.value = emailTemplates.value['renewal'] ? 'renewal' : keys[0]
+      selectedEmailTemplate.value = emailTemplates.value['renewal'] ? 'renewal' : (keys[0] || null)
+    } else {
+      selectedEmailTemplate.value = null
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading email templates:', error)
   } finally {
     loadingEmailTemplates.value = false
   }
 }
 
-const openEmailDialog = () => {
-  if (!client.value.emails || client.value.emails.length === 0) {
+const openEmailDialog = (): void => {
+  if (!client.value || !client.value.emails || client.value.emails.length === 0) {
     actionError.value = true
     actionMessage.value = 'This client does not have an email address on file.'
     return
@@ -449,7 +498,9 @@ const openEmailDialog = () => {
   showEmailDialog.value = true
 }
 
-const sendEmail = async (templateKey = null) => {
+const sendEmail = async (templateKey: string | null = null): Promise<void> => {
+  if (!client.value) return
+  
   // Get primary email or first email
   const primaryEmail = client.value.emails?.find(e => e.type === 'primary')?.email || client.value.emails?.[0]?.email
   
@@ -469,7 +520,7 @@ const sendEmail = async (templateKey = null) => {
     body = template.body
     
     // Simple variable replacement (can be enhanced to use backend rendering)
-    const replacements = {
+    const replacements: Record<string, string> = {
       client_name: client.value.name || '',
       name: client.value.name || '',
       first_name: client.value.first_name || '',
@@ -489,8 +540,8 @@ const sendEmail = async (templateKey = null) => {
     
     Object.keys(replacements).forEach(key => {
       const regex = new RegExp(`\\{${key}\\}`, 'g')
-      subject = subject.replace(regex, replacements[key])
-      body = body.replace(regex, replacements[key])
+      subject = subject.replace(regex, replacements[key] || '')
+      body = body.replace(regex, replacements[key] || '')
     })
   }
   
@@ -505,10 +556,10 @@ const sendEmail = async (templateKey = null) => {
   showEmailDialog.value = false
 }
 
-const loadClient = async () => {
+const loadClient = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await clientApi.getOne(route.params.customerCode, {
+    const response = await clientApi.getOne(route.params.customerCode as string, {
       include: 'policies'
     })
     client.value = response.data
@@ -517,14 +568,14 @@ const loadClient = async () => {
     if (response.data.policies) {
       policies.value = response.data.policies
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading client:', error)
   } finally {
     loading.value = false
   }
 }
 
-const loadPolicies = async () => {
+const loadPolicies = async (): Promise<void> => {
   // If policies were already loaded with client, skip
   if (policies.value.length > 0) {
     return
@@ -536,18 +587,18 @@ const loadPolicies = async () => {
       'filter[client_customer_code_eq]': route.params.customerCode,
     })
     policies.value = response.data.data || response.data
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading policies:', error)
   } finally {
     loadingPolicies.value = false
   }
 }
 
-const loadActivities = async () => {
+const loadActivities = async (): Promise<void> => {
   loadingActivities.value = true
   try {
-    const params = {
-      'filter[client_customer_code_eq]': route.params.customerCode,
+    const params: Record<string, any> = {
+      'filter[client_customer_code_eq]': route.params.customerCode as string,
       sort: 'created_at',
       order: 'desc',
       include: 'policy,document'
@@ -567,27 +618,27 @@ const loadActivities = async () => {
     }
     
     const response = await activitiesApi.getAll(params)
-    activities.value = response.data.data || response.data
+    activities.value = (response.data.data || response.data) as ClientActivity[]
     console.log('Loaded activities:', activities.value)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error loading activities:', error)
   } finally {
     loadingActivities.value = false
   }
 }
 
-const toggleActivityStatus = async (activity) => {
+const toggleActivityStatus = async (activity: ClientActivity): Promise<void> => {
   try {
     const newStatus = activity.status === 'open' ? 'closed' : 'open'
     await activitiesApi.update(activity.id, { status: newStatus })
     await loadActivities()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error toggling activity status:', error)
     alert('Failed to update activity status')
   }
 }
 
-const downloadActivityDocument = async (activity) => {
+const downloadActivityDocument = async (activity: ClientActivity): Promise<void> => {
   if (!activity.related_document_id) return
   
   try {
@@ -601,55 +652,64 @@ const downloadActivityDocument = async (activity) => {
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error downloading document:', error)
     alert('Failed to download document')
   }
 }
 
-const openActivityDialog = (activity = null) => {
+const openActivityDialog = (activity: ClientActivity | null = null): void => {
   editingActivity.value = activity
   showActivityDialog.value = true
 }
 
-const handleActivitySaved = async () => {
+const handleActivitySaved = async (): Promise<void> => {
   showActivityDialog.value = false
   await loadActivities()
 }
 
-const handleDocumentGenerated = async () => {
+const handleDocumentGenerated = async (): Promise<void> => {
   showGenerateDialog.value = false
   await loadActivities()
 }
 
-const handleDocumentUploaded = async (formData) => {
+const handleDocumentUploaded = async (formData: FormData): Promise<void> => {
+  if (!client.value) return
+  
   try {
     await documentApi.uploadDocument(client.value.customer_code, formData)
     showUploadDialog.value = false
     await loadActivities()
-  } catch (error) {
+  } catch (error: any) {
     console.error('Upload failed:', error)
     alert(error.response?.data?.error || 'Upload failed')
   }
 }
 
-const loadDocumentCategories = async () => {
+const loadDocumentCategories = async (): Promise<void> => {
   try {
-    const data = await documentApi.getCategories('client_document')
-    documentCategories.value = data.data || []
-  } catch (error) {
+    const response = await documentApi.getCategories('client_document')
+    // Handle both direct array and data-wrapped response
+    if (Array.isArray(response)) {
+      documentCategories.value = response as DocumentCategory[]
+    } else if (response && typeof response === 'object' && 'data' in response) {
+      documentCategories.value = ((response as any).data || []) as DocumentCategory[]
+    } else {
+      documentCategories.value = []
+    }
+  } catch (error: any) {
     console.error('Failed to load document categories:', error)
   }
 }
 
-const performMerge = async () => {
+const performMerge = async (): Promise<void> => {
   if (!mergeSourceCode.value) {
     return
   }
 
   try {
     const response = await clientApi.merge(
-      route.params.customerCode,
+      route.params.customerCode as string,
       mergeSourceCode.value,
       mergeDryRun.value,
     )
@@ -661,14 +721,16 @@ const performMerge = async () => {
       showMergeDialog.value = false
       loadClient()
       loadPolicies()
-      loadTodos()
+      // loadTodos() // TODO: Implement if needed
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error merging clients:', error)
   }
 }
 
-const editClient = () => {
+const editClient = (): void => {
+  if (!client.value) return
+  
   // Initialize phones array - use JSON array if exists, otherwise migrate from legacy
   let phonesArray = []
   if (client.value.phones && client.value.phones.length > 0) {
@@ -688,7 +750,7 @@ const editClient = () => {
   // Copy all editable fields from the client
   clientForm.value = {
     customer_code: client.value.customer_code,
-    customer_type: client.value.customer_type || 'personal',
+    customer_type: (client.value.customer_type as 'personal' | 'commercial') || 'personal',
     name: client.value.name || '',
     first_name: client.value.first_name || '',
     last_name: client.value.last_name || '',
@@ -704,12 +766,12 @@ const editClient = () => {
     city: client.value.city || '',
     province: client.value.province || 'ON',
     postal_code: client.value.postal_code || '',
-    active: client.value.active !== undefined ? client.value.active : true,
+    active: client.value.active ?? true,
   }
   showEditClientDialog.value = true
 }
 
-const closeEditClientDialog = () => {
+const closeEditClientDialog = (): void => {
   showEditClientDialog.value = false
   clientForm.value = {
     customer_code: '',
@@ -733,8 +795,8 @@ const closeEditClientDialog = () => {
   }
 }
 
-const saveClient = async () => {
-  if (!formValid.value)
+const saveClient = async (): Promise<void> => {
+  if (!formValid.value || !client.value)
     return
 
   try {
@@ -763,7 +825,7 @@ const saveClient = async () => {
     } else {
       // Normal update (no customer code change)
       // Build update data with all fields
-      const updateData = {
+      const updateData: any = {
         customer_code: clientForm.value.customer_code,
         customer_type: clientForm.value.customer_type,
         name: displayName.value || clientForm.value.name,
@@ -795,7 +857,7 @@ const saveClient = async () => {
         actionMessage.value = ''
       }, 3000)
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error saving client:', error)
     actionSuccess.value = false
     actionError.value = true
@@ -808,22 +870,22 @@ const saveClient = async () => {
 }
 
 // Create commercial application using dynamic wizard
-const createNewCommercialApplication = () => {
+const createNewCommercialApplication = (): void => {
   router.push({
     name: 'commercial-application-wizard',
     params: { 
-      clientCode: route.params.customerCode,
+      clientCode: route.params.customerCode as string,
       id: 'new' 
     }
   })
 }
 
-const loadCommercialApplications = async () => {
+const loadCommercialApplications = async (): Promise<void> => {
   loadingApplications.value = true
   try {
-    const response = await api.get(`/commercial-applications?client_code=${route.params.customerCode}`)
+    const response = await api.get(`/commercial-applications?client_code=${route.params.customerCode as string}`)
     commercialApplications.value = response.data.data || []
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to load commercial applications:', error)
     console.error('Error details:', error.response?.data)
   } finally {
@@ -831,12 +893,12 @@ const loadCommercialApplications = async () => {
   }
 }
 
-const openCommercialApplication = (app) => {
-  router.push(`/clients/${route.params.customerCode}/commercial-applications/${app.id}`)
+const openCommercialApplication = (app: any): void => {
+  router.push(`/clients/${route.params.customerCode as string}/commercial-applications/${app.id}`)
 }
 
-const applicationStatusColor = (status) => {
-  const colors = {
+const applicationStatusColor = (status: string): string => {
+  const colors: Record<string, string> = {
     draft: 'grey',
     completed: 'blue',
     submitted: 'orange',
@@ -845,8 +907,8 @@ const applicationStatusColor = (status) => {
   return colors[status] || 'grey'
 }
 
-const applicationTypeLabel = (type) => {
-  const labels = {
+const applicationTypeLabel = (type: string): string => {
+  const labels: Record<string, string> = {
     contractor_no_location: 'Contractors (No Business Location)',
     contractor_with_location: 'Contractors (With Business Location)',
     business_services: 'Business Services'
@@ -1100,7 +1162,7 @@ onMounted(async () => {
                       :items-per-page="-1"
                       hide-default-footer
                     >
-                    <template #item.is_active="{ item }">
+                    <template #item.is_active>
                       <VChip
                         color="success"
                         size="small"
@@ -1346,7 +1408,7 @@ onMounted(async () => {
                     density="comfortable"
                     show-expand
                   >
-                    <template #item.is_active="{ item }">
+                    <template #item.is_active>
                       <VChip
                         color="error"
                         size="small"
@@ -1735,7 +1797,7 @@ onMounted(async () => {
 
                   <template #item.status="{ item }">
                     <VChip
-                      :color="statusColor(item.status)"
+                      :color="statusColor(item.status || 'open')"
                       size="small"
                       @click="toggleActivityStatus(item)"
                       style="cursor: pointer;"
@@ -1797,7 +1859,7 @@ onMounted(async () => {
 
           <VWindowItem value="documents">
             <DocumentsTab
-              :customer-code="route.params.customerCode"
+              :customer-code="(route.params.customerCode as string)"
               :policies="policies"
               :categories="documentCategories"
             />
@@ -1913,7 +1975,7 @@ onMounted(async () => {
                   persistent-hint
                 />
                 <VAlert
-                  v-if="clientForm.customer_code !== client.customer_code"
+                  v-if="client && clientForm.customer_code !== client.customer_code"
                   type="warning"
                   variant="tonal"
                   class="mt-2"
@@ -2279,7 +2341,7 @@ onMounted(async () => {
     <!-- Generate Document Dialog -->
     <GenerateDocumentDialog
       v-model="showGenerateDialog"
-      :preSelectedClient="route.params.customerCode"
+      :preSelectedClient="(route.params.customerCode as string)"
       @generated="handleDocumentGenerated"
     />
 

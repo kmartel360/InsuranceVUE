@@ -242,29 +242,40 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue'
+<script setup lang="ts">
+import { ref, watch, type Ref } from 'vue'
 import { LICENSE_CLASSES, RELATIONSHIP_TYPES } from '@/types/auto-coverage'
+import type { Driver } from '@/types'
 
-const props = defineProps({
-  modelValue: {
-    type: Array,
-    default: () => []
-  }
+interface Props {
+  modelValue?: Driver[]
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: Driver[]): void
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: () => [],
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<Emits>()
+
+interface GenderOption {
+  title: string
+  value: string
+}
 
 // Local state
-const localDrivers = ref([...props.modelValue])
-const showDialog = ref(false)
-const editingIndex = ref(null)
-const editingDriver = ref({})
+const localDrivers: Ref<Driver[]> = ref([...props.modelValue])
+const showDialog: Ref<boolean> = ref(false)
+const editingIndex: Ref<number | null> = ref(null)
+const editingDriver: Ref<Partial<Driver>> = ref({})
 
 // Options
 const licenseClasses = LICENSE_CLASSES
 const relationshipTypes = RELATIONSHIP_TYPES
-const genderOptions = [
+const genderOptions: GenderOption[] = [
   { title: 'Male', value: 'M' },
   { title: 'Female', value: 'F' },
   { title: 'Non-binary', value: 'X' },
@@ -272,12 +283,12 @@ const genderOptions = [
 ]
 
 // Generate unique ID
-const generateId = () => {
+const generateId = (): string => {
   return `driver-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
 }
 
 // Add new driver
-const addDriver = () => {
+const addDriver = (): void => {
   editingDriver.value = {
     id: generateId(),
     name: '',
@@ -294,20 +305,20 @@ const addDriver = () => {
 }
 
 // Edit existing driver
-const editDriver = (index) => {
+const editDriver = (index: number): void => {
   editingDriver.value = { ...localDrivers.value[index] }
   editingIndex.value = index
   showDialog.value = true
 }
 
 // Save driver
-const saveDriver = () => {
+const saveDriver = (): void => {
   if (editingIndex.value !== null) {
     // Update existing driver
-    localDrivers.value[editingIndex.value] = { ...editingDriver.value }
+    localDrivers.value[editingIndex.value] = { ...editingDriver.value } as Driver
   } else {
     // Add new driver
-    localDrivers.value.push({ ...editingDriver.value })
+    localDrivers.value.push({ ...editingDriver.value } as Driver)
   }
   
   emit('update:modelValue', localDrivers.value)
@@ -317,14 +328,14 @@ const saveDriver = () => {
 }
 
 // Cancel edit
-const cancelEdit = () => {
+const cancelEdit = (): void => {
   showDialog.value = false
   editingDriver.value = {}
   editingIndex.value = null
 }
 
 // Remove driver
-const removeDriver = (index) => {
+const removeDriver = (index: number): void => {
   if (confirm('Are you sure you want to remove this driver?')) {
     localDrivers.value.splice(index, 1)
     emit('update:modelValue', localDrivers.value)
@@ -332,7 +343,7 @@ const removeDriver = (index) => {
 }
 
 // Watch for external changes
-watch(() => props.modelValue, (newVal) => {
+watch(() => props.modelValue, (newVal: Driver[]) => {
   localDrivers.value = [...newVal]
 }, { deep: true })
 </script>

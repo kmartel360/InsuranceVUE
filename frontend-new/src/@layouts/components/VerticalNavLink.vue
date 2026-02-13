@@ -1,10 +1,20 @@
-<script setup>
-const props = defineProps({
-  item: {
-    type: null,
-    required: true,
-  },
-})
+<script setup lang="ts">
+interface NavItem {
+  title: string
+  to?: string
+  href?: string
+  target?: string
+  icon?: string
+  badgeContent?: string
+  badgeClass?: string
+  disable?: boolean
+}
+
+interface Props {
+  item: NavItem
+}
+
+defineProps<Props>()
 </script>
 
 <template>

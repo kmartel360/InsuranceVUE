@@ -1,28 +1,64 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
+import type { Ref } from 'vue'
 import { clientApi, insuranceCompanyApi } from '@/services/api'
+import type { Client } from '@/types'
+import type { AxiosError, AxiosResponse } from 'axios'
 import axios from 'axios'
 import ActivityFieldsSection from './ActivityFieldsSection.vue'
 
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-  },
-  client: {
-    type: Object,
-    required: true,
-  },
-})
+interface InsuranceCompany {
+  id: number
+  name: string
+}
 
-const emit = defineEmits(['update:modelValue', 'success', 'error'])
+interface LineOfBusiness {
+  id: number
+  name: string
+  commission_rate?: string | number
+}
 
-const loading = ref(false)
-const insuranceCompanies = ref([])
-const linesOfBusiness = ref([])
-const loadingData = ref(false)
+interface ActivityData {
+  status: 'open' | 'closed'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  description: string
+  follow_up_date: string | null
+}
 
-const formData = ref({
+interface FormData {
+  policy_number: string
+  insurance_company_id: number | null
+  line_of_business_id: number | null
+  start_date: string
+  expiry_date: string
+  premium: number | null
+  commission_rate: number | null
+  statement_month: string
+  transaction_date: string
+  activity: ActivityData
+}
+
+interface Props {
+  modelValue: boolean
+  client: Client
+}
+
+interface Emits {
+  (e: 'update:modelValue', value: boolean): void
+  (e: 'success'): void
+  (e: 'error', message: string): void
+}
+
+const props = defineProps<Props>()
+
+const emit = defineEmits<Emits>()
+
+const loading: Ref<boolean> = ref(false)
+const insuranceCompanies: Ref<InsuranceCompany[]> = ref([])
+const linesOfBusiness: Ref<LineOfBusiness[]> = ref([])
+const loadingData: Ref<boolean> = ref(false)
+
+const formData: Ref<FormData> = ref({
   policy_number: '',
   insurance_company_id: null,
   line_of_business_id: null,
@@ -42,7 +78,7 @@ const formData = ref({
 })
 
 // Reset form when dialog opens/closes
-watch(() => props.modelValue, (newVal) => {
+watch(() => props.modelValue, (newVal: boolean) => {
   if (newVal) {
     // Set default dates
     const today = new Date()
@@ -53,12 +89,12 @@ watch(() => props.modelValue, (newVal) => {
       policy_number: '',
       insurance_company_id: null,
       line_of_business_id: null,
-      start_date: today.toISOString().split('T')[0],
-      expiry_date: oneYearLater.toISOString().split('T')[0],
+      start_date: today.toISOString().split('T')[0] || '',
+      expiry_date: oneYearLater.toISOString().split('T')[0] || '',
       premium: null,
       commission_rate: null, // Will be auto-filled when LOB is selected
-      statement_month: today.toISOString().substring(0, 7), // YYYY-MM
-      transaction_date: today.toISOString().split('T')[0],
+      statement_month: today.toISOString().substring(0, 7) || '', // YYYY-MM
+      transaction_date: today.toISOString().split('T')[0] || '',
       // Activity tracking
       activity: {
         status: 'closed',
@@ -71,10 +107,10 @@ watch(() => props.modelValue, (newVal) => {
 })
 
 // Load insurance companies and lines of business
-const loadLookupData = async () => {
+const loadLookupData = async (): Promise<void> => {
   loadingData.value = true
   try {
-    const [companiesRes, lobRes] = await Promise.all([
+    const [companiesRes, lobRes]: [AxiosResponse<any>, AxiosResponse<any>] = await Promise.all([
       insuranceCompanyApi.getAll(),
       axios.get('/api/policy-types')
     ])
@@ -105,11 +141,11 @@ onMounted(() => {
   loadLookupData()
 })
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   emit('update:modelValue', false)
 }
 
-const validateForm = () => {
+const validateForm = (): string | null => {
   if (!formData.value.policy_number?.trim()) {
     return 'Policy number is required'
   }
@@ -145,7 +181,7 @@ const validateForm = () => {
   return null
 }
 
-const submitPolicy = async () => {
+const submitPolicy = async (): Promise<void> => {
   const error = validateForm()
   if (error) {
     emit('error', error)
@@ -155,7 +191,7 @@ const submitPolicy = async () => {
   loading.value = true
   try {
     // Prepare data, removing empty optional fields
-    const payload = { ...formData.value }
+    const payload: any = { ...formData.value }
     if (!payload.transaction_date || payload.transaction_date === '') {
       delete payload.transaction_date
     }
@@ -181,29 +217,30 @@ const submitPolicy = async () => {
     closeDialog()
   } catch (error) {
     console.error('Error creating policy:', error)
-    emit('error', error.response?.data?.error || 'Failed to create policy')
+    const axiosError = error as AxiosError<{ error?: string }>
+    emit('error', axiosError.response?.data?.error || 'Failed to create policy')
   } finally {
     loading.value = false
   }
 }
 
 // Auto-calculate expiry date when start date changes
-watch(() => formData.value.start_date, (newDate) => {
+watch(() => formData.value.start_date, (newDate: string) => {
   if (newDate) {
     const start = new Date(newDate)
     const expiry = new Date(start)
     expiry.setFullYear(expiry.getFullYear() + 1)
-    formData.value.expiry_date = expiry.toISOString().split('T')[0]
+    formData.value.expiry_date = expiry.toISOString().split('T')[0] || ''
   }
 })
 
 // Auto-fill commission rate when line of business is selected
-watch(() => formData.value.line_of_business_id, (newLobId) => {
+watch(() => formData.value.line_of_business_id, (newLobId: number | null) => {
   if (newLobId) {
-    const lob = linesOfBusiness.value.find(l => l.id === newLobId)
+    const lob = linesOfBusiness.value.find((l: LineOfBusiness) => l.id === newLobId)
     if (lob && lob.commission_rate) {
       // Convert commission_rate from decimal (e.g., 0.15) to percentage (e.g., 15)
-      formData.value.commission_rate = parseFloat(lob.commission_rate) * 100
+      formData.value.commission_rate = parseFloat(String(lob.commission_rate)) * 100
     }
   }
 })
@@ -223,7 +260,7 @@ watch(() => formData.value.line_of_business_id, (newLobId) => {
           color="primary"
           class="me-2"
         />
-        New Policy for {{ client.name }}
+        New Policy for {{ client.first_name }} {{ client.last_name }}
       </VCardTitle>
 
       <VCardText>

@@ -1,5 +1,5 @@
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import avatar1 from '@images/avatars/avatar-1.png'
@@ -7,19 +7,19 @@ import avatar1 from '@images/avatars/avatar-1.png'
 const router = useRouter()
 const authStore = useAuthStore()
 
-const userName = computed(() => {
+const userName: ComputedRef<string> = computed(() => {
   return authStore.user?.username || authStore.user?.email || 'User'
 })
 
-const userRole = computed(() => {
+const userRole: ComputedRef<string> = computed(() => {
   const roles = authStore.user?.roles || []
   if (roles.length > 0) {
-    return roles[0].name || 'User'
+    return roles[0]?.name || 'User'
   }
   return authStore.user?.is_admin ? 'Admin' : 'User'
 })
 
-const handleLogout = async () => {
+const handleLogout = async (): Promise<void> => {
   await authStore.logout()
   router.push('/login')
 }
