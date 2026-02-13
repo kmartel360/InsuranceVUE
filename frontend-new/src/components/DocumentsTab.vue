@@ -291,10 +291,11 @@ const categoryFilterOptions: ComputedRef<FilterOption[]> = computed(() => {
 })
 
 const policyFilterOptions: ComputedRef<FilterOption[]> = computed(() => {
+  const policiesArray = Array.isArray(props.policies) ? props.policies : []
   return [
     { title: 'All Policies', value: null },
     { title: 'General (No Policy)', value: 'general' },
-    ...props.policies.map((p: Policy) => ({
+    ...policiesArray.map((p: Policy) => ({
       title: `${p.policy_number} - ${p.policy_type}`,
       value: p.id,
     })),

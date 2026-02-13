@@ -566,7 +566,7 @@ const loadClient = async (): Promise<void> => {
     
     // If client has policies included, use them
     if (response.data.policies) {
-      policies.value = response.data.policies
+      policies.value = Array.isArray(response.data.policies) ? response.data.policies : []
     }
   } catch (error: any) {
     console.error('Error loading client:', error)
@@ -586,7 +586,8 @@ const loadPolicies = async (): Promise<void> => {
     const response = await policyApi.getAll({
       'filter[client_customer_code_eq]': route.params.customerCode,
     })
-    policies.value = response.data.data || response.data
+    const data = response.data.data || response.data
+    policies.value = Array.isArray(data) ? data : []
   } catch (error: any) {
     console.error('Error loading policies:', error)
   } finally {
