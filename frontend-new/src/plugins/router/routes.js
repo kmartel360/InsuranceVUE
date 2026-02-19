@@ -178,6 +178,12 @@ export const routes = [
         component: () => import('@/views/admin/organizations/BranchDetails.vue'),
         meta: { requiresAdmin: true },
       },
+      {
+        path: 'admin/organizations/line-of-business',
+        name: 'LineOfBusinessList',
+        component: () => import('@/views/admin/organizations/LineOfBusinessList.vue'),
+        meta: { requiresAdmin: true },
+      },
       // Commission System
       {
         path: 'admin/commissions/structures',

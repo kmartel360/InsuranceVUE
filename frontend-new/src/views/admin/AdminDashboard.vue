@@ -18,6 +18,7 @@ const sections: AdminCard[] = [
       { label: 'User Management', to: '/admin/user-management', icon: 'ri-user-settings-line' },
       { label: 'Brokerages', to: '/admin/organizations/brokerages', icon: 'ri-building-line' },
       { label: 'Branches', to: '/admin/organizations/branches', icon: 'ri-building-2-line' },
+      { label: 'Lines of Business', to: '/admin/organizations/line-of-business', icon: 'ri-file-list-3-line' },
     ],
   },
   {
