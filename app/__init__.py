@@ -92,8 +92,8 @@ def create_app(config_object=Config):
                 print('  - Insurance companies seeded')
                 app_models.seed_contacts()
                 print('  - Contacts seeded')
-                app_models.seed_policy_types()
-                print('  - Policy types seeded')
+                app_models.seed_lines_of_business()
+                print('  - Lines of business seeded')
                 print('Reference data seeding complete.')
 
     # CLI helper: seed reference data
@@ -108,8 +108,8 @@ def create_app(config_object=Config):
             print('  - Insurance companies seeded')
             app_models.seed_contacts()
             print('  - Contacts seeded')
-            app_models.seed_policy_types()
-            print('  - Policy types seeded')
+            app_models.seed_lines_of_business()
+            print('  - Lines of business seeded')
             print('Reference data seeding complete.')
 
     # CLI helper: create an admin user

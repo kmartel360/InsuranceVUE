@@ -1,45 +1,30 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
+import organizationsApi from '@/services/organizationsApi'
 import { formatDate as formatDateUtil } from '@/utils/dateFormat'
+
+const router = useRouter()
 
 // State
 const users = ref([])
 const roles = ref([])
+const brokerages = ref([])
+const branches = ref([])
 const loading = ref(false)
 const searchQuery = ref('')
 const activeFilter = ref('')
 const roleFilter = ref('')
+const brokerageFilter = ref('')
 const page = ref(1)
 const perPage = ref(25)
 const totalUsers = ref(0)
 const totalPages = ref(1)
 
 // Dialogs
-const showCreateDialog = ref(false)
-const showEditDialog = ref(false)
 const showPasswordDialog = ref(false)
 const showDeleteDialog = ref(false)
-
-// Form data
-const createForm = ref({
-  email: '',
-  username: '',
-  password: '',
-  confirmPassword: '',
-  active: true,
-  is_admin: false,
-  role_ids: []
-})
-
-const editForm = ref({
-  id: null,
-  email: '',
-  username: '',
-  active: true,
-  is_admin: false,
-  role_ids: []
-})
 
 const passwordForm = ref({
   userId: null,
@@ -62,14 +47,20 @@ const filteredUsersCount = computed(() => totalUsers.value)
 
 const paginationOptions = computed(() => [10, 25, 50, 100])
 
+const selectedBrokerageBranches = computed(() => {
+  const brokerageId = editForm.value.brokerage_id || createForm.value.brokerage_id
+  if (!brokerageId) return []
+  return branches.value.filter(b => b.brokerage_id === brokerageId)
+})
+
 // Table headers
 const headers = [
-  { title: 'Email', key: 'email', sortable: true },
-  { title: 'Username', key: 'username', sortable: true },
-  { title: 'Roles', key: 'roles', sortable: false },
-  { title: 'Admin', key: 'is_admin', sortable: true },
+  { title: 'Name/Email', key: 'email', sortable: true },
+  { title: 'Employee #', key: 'employee_number', sortable: true },
+  { title: 'Branch', key: 'branch', sortable: false },
+  { title: 'Role/Level', key: 'role', sortable: false },
+  { title: 'License', key: 'license', sortable: false },
   { title: 'Status', key: 'active', sortable: true },
-  { title: 'Created', key: 'created_at', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false, align: 'end' }
 ]
 
@@ -92,6 +83,10 @@ const loadUsers = async () => {
     
     if (roleFilter.value) {
       params.role = roleFilter.value
+    }
+    
+    if (brokerageFilter.value) {
+      params.brokerage_id = brokerageFilter.value
     }
     
     const response = await userManagementApi.getUsers(params)
@@ -132,29 +127,30 @@ const loadRoles = async () => {
   }
 }
 
-const openCreateDialog = () => {
-  createForm.value = {
-    email: '',
-    username: '',
-    password: '',
-    confirmPassword: '',
-    active: true,
-    is_admin: false,
-    role_ids: []
+const loadBrokerages = async () => {
+  try {
+    const response = await organizationsApi.getBrokerages({ is_active: true })
+    brokerages.value = response.brokerages || []
+  } catch (error) {
+    console.error('Error loading brokerages:', error)
   }
-  showCreateDialog.value = true
 }
 
-const openEditDialog = (user) => {
-  editForm.value = {
-    id: user.id,
-    email: user.email,
-    username: user.username || '',
-    active: user.active,
-    is_admin: user.is_admin,
-    role_ids: user.roles.map(r => r.id)
+const loadBranches = async () => {
+  try {
+    const response = await organizationsApi.getBranches({ is_active: true })
+    branches.value = response.branches || []
+  } catch (error) {
+    console.error('Error loading branches:', error)
   }
-  showEditDialog.value = true
+}
+
+const createNewUser = () => {
+  router.push('/admin/user-management/new')
+}
+
+const editUser = (userId) => {
+  router.push(`/admin/user-management/${userId}/edit`)
 }
 
 const openPasswordDialog = (user) => {
@@ -170,56 +166,6 @@ const openPasswordDialog = (user) => {
 const openDeleteDialog = (user) => {
   deleteTarget.value = user
   showDeleteDialog.value = true
-}
-
-const createUser = async () => {
-  if (!validateCreateForm()) return
-  
-  loading.value = true
-  try {
-    await userManagementApi.createUser({
-      email: createForm.value.email,
-      username: createForm.value.username || null,
-      password: createForm.value.password,
-      active: createForm.value.active,
-      is_admin: createForm.value.is_admin,
-      role_ids: createForm.value.role_ids,
-      confirmed: true
-    })
-    
-    showSnackbar('User created successfully', 'success')
-    showCreateDialog.value = false
-    loadUsers()
-  } catch (error) {
-    console.error('Error creating user:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to create user', 'error')
-  } finally {
-    loading.value = false
-  }
-}
-
-const updateUser = async () => {
-  if (!validateEditForm()) return
-  
-  loading.value = true
-  try {
-    await userManagementApi.updateUser(editForm.value.id, {
-      email: editForm.value.email,
-      username: editForm.value.username || null,
-      active: editForm.value.active,
-      is_admin: editForm.value.is_admin,
-      role_ids: editForm.value.role_ids
-    })
-    
-    showSnackbar('User updated successfully', 'success')
-    showEditDialog.value = false
-    loadUsers()
-  } catch (error) {
-    console.error('Error updating user:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to update user', 'error')
-  } finally {
-    loading.value = false
-  }
 }
 
 const resetPassword = async () => {
@@ -260,34 +206,6 @@ const deleteUser = async () => {
   }
 }
 
-const validateCreateForm = () => {
-  if (!createForm.value.email) {
-    showSnackbar('Email is required', 'error')
-    return false
-  }
-  if (!createForm.value.password) {
-    showSnackbar('Password is required', 'error')
-    return false
-  }
-  if (createForm.value.password !== createForm.value.confirmPassword) {
-    showSnackbar('Passwords do not match', 'error')
-    return false
-  }
-  if (createForm.value.password.length < 6) {
-    showSnackbar('Password must be at least 6 characters', 'error')
-    return false
-  }
-  return true
-}
-
-const validateEditForm = () => {
-  if (!editForm.value.email) {
-    showSnackbar('Email is required', 'error')
-    return false
-  }
-  return true
-}
-
 const validatePasswordForm = () => {
   if (!passwordForm.value.newPassword) {
     showSnackbar('New password is required', 'error')
@@ -321,10 +239,28 @@ const getRoleNames = (userRoles) => {
   return userRoles.map(r => r.name).join(', ') || 'None'
 }
 
+const getUserFullName = (user) => {
+  const first = user.personal_info?.first_name || ''
+  const last = user.personal_info?.last_name || ''
+  return `${first} ${last}`.trim() || user.username || user.email
+}
+
+const getBrokerageName = (brokerageId) => {
+  const brokerage = brokerages.value.find(b => b.id === brokerageId)
+  return brokerage?.name || ''
+}
+
+const getBranchName = (branchId) => {
+  const branch = branches.value.find(b => b.id === branchId)
+  return branch?.name || ''
+}
+
 // Lifecycle
 onMounted(() => {
   loadUsers()
   loadRoles()
+  loadBrokerages()
+  loadBranches()
 })
 </script>
 
@@ -339,7 +275,7 @@ onMounted(() => {
           </div>
           <VBtn
             color="primary"
-            @click="openCreateDialog"
+            @click="createNewUser"
             prepend-icon="ri-user-add-line"
           >
             Create User
@@ -349,16 +285,16 @@ onMounted(() => {
         <VCardText>
           <!-- Filters -->
           <VRow class="mb-4">
-            <VCol cols="12" md="4">
+            <VCol cols="12" md="3">
               <VTextField
                 v-model="searchQuery"
-                placeholder="Search by email or username..."
+                placeholder="Search..."
                 prepend-inner-icon="ri-search-line"
                 clearable
                 @update:model-value="loadUsers"
               />
             </VCol>
-            <VCol cols="12" md="3">
+            <VCol cols="12" md="2">
               <VSelect
                 v-model="activeFilter"
                 :items="[
@@ -366,19 +302,30 @@ onMounted(() => {
                   { title: 'Active', value: 'true' },
                   { title: 'Inactive', value: 'false' }
                 ]"
-                placeholder="Filter by status"
+                placeholder="Status"
                 clearable
                 @update:model-value="loadUsers"
               />
             </VCol>
-            <VCol cols="12" md="3">
+            <VCol cols="12" md="2">
               <VSelect
                 v-model="roleFilter"
                 :items="[
                   { title: 'All Roles', value: '' },
                   ...roles.map(r => ({ title: r.name, value: r.name }))
                 ]"
-                placeholder="Filter by role"
+                placeholder="Role"
+                clearable
+                @update:model-value="loadUsers"
+              />
+            </VCol>
+            <VCol cols="12" md="3">
+              <VSelect
+                v-model="brokerageFilter"
+                :items="brokerages"
+                item-title="name"
+                item-value="id"
+                placeholder="Brokerage"
                 clearable
                 @update:model-value="loadUsers"
               />
@@ -404,26 +351,67 @@ onMounted(() => {
             :items-per-page="perPage"
             hide-default-footer
           >
-            <template #item.roles="{ item }">
-              <VChip
-                v-for="role in item.roles"
-                :key="role.id"
-                size="small"
-                class="mr-1"
-                color="info"
-              >
-                {{ role.name }}
-              </VChip>
-              <span v-if="item.roles.length === 0" class="text-grey">None</span>
+            <template #item.email="{ item }">
+              <div>
+                <div class="font-weight-medium">
+                  {{ getUserFullName(item) }}
+                </div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ item.email }}
+                </div>
+              </div>
             </template>
 
-            <template #item.is_admin="{ item }">
+            <template #item.employee_number="{ item }">
               <VChip
-                :color="item.is_admin ? 'success' : 'default'"
+                v-if="item.employee_number"
                 size="small"
+                variant="outlined"
               >
-                {{ item.is_admin ? 'Yes' : 'No' }}
+                {{ item.employee_number }}
               </VChip>
+              <span v-else class="text-grey">-</span>
+            </template>
+
+            <template #item.branch="{ item }">
+              <div v-if="item.branch_id">
+                <div class="text-body-2">
+                  {{ getBranchName(item.branch_id) }}
+                </div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ getBrokerageName(item.brokerage_id) }}
+                </div>
+              </div>
+              <span v-else class="text-grey">Not assigned</span>
+            </template>
+
+            <template #item.role="{ item }">
+              <div>
+                <VChip
+                  v-for="role in item.roles"
+                  :key="role.id"
+                  size="small"
+                  class="mr-1 mb-1"
+                  color="info"
+                >
+                  {{ role.name }}
+                </VChip>
+                <div v-if="item.user_level" class="text-caption text-medium-emphasis mt-1">
+                  {{ item.user_level.replace('_', ' ').toUpperCase() }}
+                </div>
+              </div>
+            </template>
+
+            <template #item.license="{ item }">
+              <div v-if="item.license_number">
+                <div class="text-body-2">
+                  {{ item.license_number }}
+                </div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ item.license_province }} • Exp: {{ formatDate(item.license_expiry) }}
+                </div>
+              </div>
+              <span v-else class="text-grey">-</span>
             </template>
 
             <template #item.active="{ item }">
@@ -435,28 +423,28 @@ onMounted(() => {
               </VChip>
             </template>
 
-            <template #item.created_at="{ item }">
-              {{ formatDate(item.created_at) }}
-            </template>
-
             <template #item.actions="{ item }">
               <VBtn
                 icon
                 size="small"
                 variant="text"
-                @click="openEditDialog(item)"
-                title="Edit user"
+                @click="editUser(item.id)"
               >
                 <VIcon icon="ri-pencil-line" />
+                <VTooltip activator="parent">
+                  Edit
+                </VTooltip>
               </VBtn>
               <VBtn
                 icon
                 size="small"
                 variant="text"
                 @click="openPasswordDialog(item)"
-                title="Reset password"
               >
                 <VIcon icon="ri-lock-password-line" />
+                <VTooltip activator="parent">
+                  Reset Password
+                </VTooltip>
               </VBtn>
               <VBtn
                 icon
@@ -464,9 +452,11 @@ onMounted(() => {
                 variant="text"
                 color="error"
                 @click="openDeleteDialog(item)"
-                title="Deactivate user"
               >
                 <VIcon icon="ri-user-unfollow-line" />
+                <VTooltip activator="parent">
+                  Deactivate
+                </VTooltip>
               </VBtn>
             </template>
           </VDataTable>
@@ -494,114 +484,6 @@ onMounted(() => {
       </VCard>
     </VCol>
   </VRow>
-
-  <!-- Create User Dialog -->
-  <VDialog v-model="showCreateDialog" max-width="600">
-    <VCard>
-      <VCardTitle>Create New User</VCardTitle>
-      <VCardText>
-        <VForm @submit.prevent="createUser">
-          <VTextField
-            v-model="createForm.email"
-            label="Email *"
-            type="email"
-            required
-            class="mb-3"
-          />
-          <VTextField
-            v-model="createForm.username"
-            label="Username"
-            class="mb-3"
-          />
-          <VTextField
-            v-model="createForm.password"
-            label="Password *"
-            type="password"
-            required
-            class="mb-3"
-          />
-          <VTextField
-            v-model="createForm.confirmPassword"
-            label="Confirm Password *"
-            type="password"
-            required
-            class="mb-3"
-          />
-          <VSelect
-            v-model="createForm.role_ids"
-            :items="roles"
-            item-title="name"
-            item-value="id"
-            label="Roles"
-            multiple
-            chips
-            class="mb-3"
-          />
-          <VCheckbox
-            v-model="createForm.is_admin"
-            label="Admin User"
-            class="mb-2"
-          />
-          <VCheckbox
-            v-model="createForm.active"
-            label="Active"
-          />
-        </VForm>
-      </VCardText>
-      <VCardActions>
-        <VSpacer />
-        <VBtn variant="text" @click="showCreateDialog = false">Cancel</VBtn>
-        <VBtn color="primary" @click="createUser">Create</VBtn>
-      </VCardActions>
-    </VCard>
-  </VDialog>
-
-  <!-- Edit User Dialog -->
-  <VDialog v-model="showEditDialog" max-width="600">
-    <VCard>
-      <VCardTitle>Edit User</VCardTitle>
-      <VCardText>
-        <VForm @submit.prevent="updateUser">
-          <VTextField
-            v-model="editForm.email"
-            label="Email *"
-            type="email"
-            required
-            class="mb-3"
-          />
-          <VTextField
-            v-model="editForm.username"
-            label="Username"
-            class="mb-3"
-          />
-          <VSelect
-            v-model="editForm.role_ids"
-            :items="roles"
-            item-title="name"
-            item-value="id"
-            label="Roles"
-            multiple
-            chips
-            class="mb-3"
-          />
-          <VCheckbox
-            v-model="editForm.is_admin"
-            label="Admin User"
-            class="mb-2"
-          />
-          <VCheckbox
-            v-model="editForm.active"
-            label="Active"
-          />
-        </VForm>
-      </VCardText>
-      <VCardActions>
-        <VSpacer />
-        <VBtn variant="text" @click="showEditDialog = false">Cancel</VBtn>
-        <VBtn color="primary" @click="updateUser">Update</VBtn>
-      </VCardActions>
-    </VCard>
-  </VDialog>
 
   <!-- Password Reset Dialog -->
   <VDialog v-model="showPasswordDialog" max-width="500">

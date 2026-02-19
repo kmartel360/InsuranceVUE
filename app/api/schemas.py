@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields, validate, pre_load
+from marshmallow import Schema, fields, validate, pre_load, EXCLUDE
 from app.extensions import ma
 import models
 
@@ -175,15 +175,20 @@ class InsuranceCompanySchema(ma.SQLAlchemySchema):
     created_at = ma.auto_field(dump_only=True)
 
 
-class PolicyTypeSchema(ma.SQLAlchemySchema):
+class LineOfBusinessSchema(ma.SQLAlchemySchema):
     class Meta:
-        model = models.Policy_Type
+        model = models.LineOfBusiness
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
     name = ma.auto_field(required=True)
-    commission_rate = ma.auto_field(required=True)
+    commission_rate = ma.auto_field(required=False, allow_none=True)
     raw_lobs = ma.auto_field()
+    is_active = ma.auto_field()
+
+
+# Backward-compat alias
+PolicyTypeSchema = LineOfBusinessSchema
 
 
 class ContactSchema(ma.SQLAlchemySchema):
@@ -331,7 +336,10 @@ class PersonalInfoSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     user_id = ma.auto_field(dump_only=True)
-    full_name = ma.auto_field(validate=validate.Length(max=200))
+    first_name = ma.auto_field(validate=validate.Length(max=128))
+    middle_name = ma.auto_field(validate=validate.Length(max=128))
+    last_name = ma.auto_field(validate=validate.Length(max=128))
+    full_name = fields.String(dump_only=True)  # computed @property
     business_name = ma.auto_field(validate=validate.Length(max=200))
     phone = ma.auto_field(validate=validate.Length(max=20))
     address = ma.auto_field(validate=validate.Length(max=200))
@@ -348,6 +356,7 @@ class UserSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.User
         load_instance = True
+        unknown = EXCLUDE  # ignore extra fields sent by the frontend
 
     id = ma.auto_field(dump_only=True)
     email = ma.auto_field(required=True, validate=validate.Email())
@@ -356,7 +365,19 @@ class UserSchema(ma.SQLAlchemySchema):
     confirmed_at = ma.auto_field(dump_only=True)
     is_admin = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
-    
+
+    # Organisational / employment / licensing fields (dump only — updates go via raw JSON)
+    brokerage_id = ma.auto_field(dump_only=True)
+    branch_id = ma.auto_field(dump_only=True)
+    user_level = ma.auto_field(dump_only=True)
+    department = ma.auto_field(dump_only=True)
+    employment_type = ma.auto_field(dump_only=True)
+    employee_number = ma.auto_field(dump_only=True)
+    hire_date = ma.auto_field(dump_only=True)
+    license_number = ma.auto_field(dump_only=True)
+    license_expiry = ma.auto_field(dump_only=True)
+    license_province = ma.auto_field(dump_only=True)
+
     # Nested personal_info relationship
     personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)
 

@@ -5,7 +5,7 @@ from flask import Blueprint, request, jsonify
 from apifairy import other_responses
 from datetime import datetime, date
 from sqlalchemy import and_, or_
-from models import Policy, Client, Policy_Type
+from models import Policy, Client, LineOfBusiness
 from app.extensions import db
 from app.api.schemas import PolicySchema
 

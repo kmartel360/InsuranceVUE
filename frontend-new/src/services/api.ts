@@ -4,7 +4,7 @@ import type {
   Client,
   Policy,
   TodoItem,
-  PolicyType,
+  LineOfBusiness,
   Budget,
   VehicleExpense,
   AutoCoverage,
@@ -203,22 +203,46 @@ export const todoApi = {
   }
 }
 
-// Policy Type API (Lines of Business)
+// Line of Business API (formerly Policy Type)
+export const lineOfBusinessApi = {
+  getAll(params: PaginationParams = {}): Promise<AxiosResponse<PaginatedResponse<LineOfBusiness>>> {
+    const query = buildQueryString(params)
+    return api.get(`/line-of-business${query ? '?' + query : ''}`)
+  },
+
+  getOne(id: number): Promise<AxiosResponse<LineOfBusiness>> {
+    return api.get(`/line-of-business/${id}`)
+  },
+
+  create(data: Partial<LineOfBusiness>): Promise<AxiosResponse<LineOfBusiness>> {
+    return api.post('/line-of-business', data)
+  },
+
+  update(id: number, data: Partial<LineOfBusiness>): Promise<AxiosResponse<LineOfBusiness>> {
+    return api.put(`/line-of-business/${id}`, data)
+  },
+
+  delete(id: number): Promise<AxiosResponse<void>> {
+    return api.delete(`/line-of-business/${id}`)
+  }
+}
+
+// Policy Type API (Lines of Business) — legacy alias kept for backward compatibility
 export const policyTypeApi = {
-  getAll(params: PaginationParams = {}): Promise<AxiosResponse<PaginatedResponse<PolicyType>>> {
+  getAll(params: PaginationParams = {}): Promise<AxiosResponse<PaginatedResponse<LineOfBusiness>>> {
     const query = buildQueryString(params)
     return api.get(`/policy-types${query ? '?' + query : ''}`)
   },
   
-  getOne(id: number): Promise<AxiosResponse<PolicyType>> {
+  getOne(id: number): Promise<AxiosResponse<LineOfBusiness>> {
     return api.get(`/policy-types/${id}`)
   },
   
-  create(data: Partial<PolicyType>): Promise<AxiosResponse<PolicyType>> {
+  create(data: Partial<LineOfBusiness>): Promise<AxiosResponse<LineOfBusiness>> {
     return api.post('/policy-types', data)
   },
   
-  update(id: number, data: Partial<PolicyType>): Promise<AxiosResponse<PolicyType>> {
+  update(id: number, data: Partial<LineOfBusiness>): Promise<AxiosResponse<LineOfBusiness>> {
     return api.put(`/policy-types/${id}`, data)
   },
   

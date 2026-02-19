@@ -277,12 +277,18 @@ export interface Endorsement {
 
 // ==================== Policy Type / Line of Business ====================
 
-export interface PolicyType {
+export interface LineOfBusiness {
   id: number
   name: string
-  commission_rate: number
-  raw_lobs?: string  // Comma-separated LOB aliases
+  commission_rate?: number | null  // Nullable — preferred rate lives on CommissionCompanyAgreement
+  raw_lobs?: string                // Comma-separated import aliases
+  is_active: boolean
 }
+
+/** @deprecated Use LineOfBusiness */
+export type PolicyType = LineOfBusiness
+/** @deprecated Use LineOfBusiness */
+export type Policy_Type = LineOfBusiness
 
 // Common carriers from seed data
 export const INSURANCE_CARRIERS = [
@@ -510,6 +516,125 @@ export type ActivityType =
   | 'document_uploaded'
   | 'email_sent'
   | 'certificate_issued'
+
+// ==================== Commission System Types ====================
+
+export interface Brokerage {
+  id: number
+  name: string
+  code: string
+  legal_name?: string
+  address?: string
+  city?: string
+  province?: string
+  postal_code?: string
+  phone?: string
+  email?: string
+  website?: string
+  license_number?: string
+  license_province?: string
+  is_active: boolean
+  default_commission_brokerage_percentage?: number
+  default_commission_branch_percentage?: number
+  default_commission_user_percentage?: number
+  created_at: string
+  updated_at: string
+}
+
+export interface Branch {
+  id: number
+  brokerage_id: number
+  name: string
+  code: string
+  office_code: string
+  manager_user_id?: number
+  parent_branch_id?: number
+  address1?: string
+  address2?: string
+  city?: string
+  province?: string
+  postal_code?: string
+  phone?: string
+  email?: string
+  is_active: boolean
+  commission_brokerage_percentage?: number
+  commission_branch_percentage?: number
+  commission_user_percentage?: number
+  created_at: string
+  updated_at: string
+  // Relationships
+  brokerage?: Brokerage
+  manager?: User
+  parent_branch?: Branch
+}
+
+export interface CommissionStructure {
+  id: number
+  code: string
+  name: string
+  brokerage_percentage: number
+  branch_percentage: number
+  user_percentage: number
+  effective_date?: string
+  end_date?: string
+  transaction_types?: string
+  is_active: boolean
+  is_default: boolean
+  user_id?: number
+  branch_id?: number
+  notes?: string
+  created_at: string
+  updated_at: string
+  // Relationships
+  user?: User
+  branch?: Branch
+}
+
+export interface CompanyAgreement {
+  id: number
+  insurance_company_id: number
+  line_of_business_id: number
+  label?: string
+  commission_rate: number
+  effective_date: string
+  end_date?: string
+  transaction_types?: string
+  notes?: string
+  priority?: number
+  created_at: string
+  updated_at: string
+  // Relationships
+  insurance_company?: InsuranceCompany
+  line_of_business?: LineOfBusiness
+}
+
+export interface CommissionCalculation {
+  id: number
+  policy_event_id: number
+  user_id: number
+  structure_id: number
+  agreement_id?: number
+  calculation_date: string
+  premium: number
+  commission_rate: number
+  total_commission: number
+  brokerage_percentage: number
+  branch_percentage: number
+  user_percentage: number
+  brokerage_amount: number
+  branch_amount: number
+  user_amount: number
+  notes?: string
+  created_at: string
+  updated_at: string
+  // Relationships
+  policy_event?: any
+  user?: User
+  structure?: CommissionStructure
+  agreement?: CompanyAgreement
+}
+
+export type TransactionType = 'NBS' | 'RWL' | 'END' | 'CNC' | 'CHG'
 
 // ==================== User, Role & Auth Types ====================
 

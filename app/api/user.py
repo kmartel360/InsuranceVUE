@@ -47,7 +47,8 @@ def update_current_user():
     # Separate user fields from personal_info fields
     user_fields = {k: v for k, v in data.items() if k in ['email', 'username', 'active']}
     personal_info_fields = {k: v for k, v in data.items() if k in [
-        'full_name', 'business_name', 'phone', 'address', 
+        'first_name', 'middle_name', 'last_name',
+        'business_name', 'phone', 'address',
         'city', 'province', 'postal_code', 'country', 'timezone',
         'has_spouse', 'num_dependent_children'
     ]}
@@ -123,28 +124,55 @@ def get_user(id):
 
 
 @api_bp.route('/users/<int:id>', methods=['PUT'])
-@body(user_schema)
-@response(user_schema)
 @other_responses({404: 'User not found'})
-def update_user(id, user):
+def update_user(id):
     """Update a user"""
-    current_app.logger.info(f"[USER UPDATE] Updating user {id}")
-    current_app.logger.info(f"[USER UPDATE] Request data: {request.get_json()}")
-    current_app.logger.info(f"[USER UPDATE] Parsed user object: email={getattr(user, 'email', None)}, username={getattr(user, 'username', None)}, active={getattr(user, 'active', None)}")
-    
     existing = models.User.query.get_or_404(id)
-    
-    # Only update fields that exist on the User model
+    raw = request.get_json() or {}
+
+    # Core fields
     for field in ['email', 'username', 'active', 'is_admin']:
-        if hasattr(user, field):
-            value = getattr(user, field)
-            if value is not None:  # Only update if value is provided
-                current_app.logger.info(f"[USER UPDATE] Setting {field} = {value}")
-                setattr(existing, field, value)
-    
+        if field in raw and raw[field] is not None:
+            setattr(existing, field, raw[field])
+
+    # Organisational / employment / licensing fields
+    direct_fields = [
+        'brokerage_id', 'branch_id', 'user_level', 'department',
+        'employment_type', 'employee_number', 'hire_date',
+        'license_number', 'license_expiry', 'license_province',
+    ]
+    from datetime import date as _date
+    date_fields = {'hire_date', 'license_expiry'}
+    for field in direct_fields:
+        if field in raw:
+            val = raw[field]
+            if val and field in date_fields:
+                try:
+                    val = _date.fromisoformat(val)
+                except (ValueError, TypeError):
+                    val = None
+            setattr(existing, field, val)
+
+    # role_ids
+    if 'role_ids' in raw:
+        from models import Role
+        existing.roles = Role.query.filter(Role.id.in_(raw['role_ids'])).all()
+
+    # PersonalInfo: write first/middle/last name fields
+    if 'first_name' in raw or 'middle_name' in raw or 'last_name' in raw:
+        pi = existing.personal_info
+        if pi is None:
+            pi = models.PersonalInfo(user_id=existing.id)
+            db.session.add(pi)
+        if 'first_name' in raw:
+            pi.first_name = (raw.get('first_name') or '').strip() or None
+        if 'middle_name' in raw:
+            pi.middle_name = (raw.get('middle_name') or '').strip() or None
+        if 'last_name' in raw:
+            pi.last_name = (raw.get('last_name') or '').strip() or None
+
     db.session.commit()
-    current_app.logger.info(f"[USER UPDATE] User {id} updated successfully")
-    return existing
+    return jsonify(user_schema.dump(existing))
 
 
 @api_bp.route('/users/<int:id>', methods=['DELETE'])

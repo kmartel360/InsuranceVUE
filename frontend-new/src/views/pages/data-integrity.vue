@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import { policyTypeApi, insuranceCompanyApi } from '@/services/api'
+import { lineOfBusinessApi, insuranceCompanyApi } from '@/services/api'
 import axios from 'axios'
 import { API_BASE_URL } from '@/config/api'
 
@@ -94,7 +94,7 @@ const loadReferenceData = async (): Promise<void> => {
   loadingRefData.value = true
   try {
     const [lobResponse, icResponse] = await Promise.all([
-      policyTypeApi.getAll(),
+      lineOfBusinessApi.getAll(),
       insuranceCompanyApi.getAll()
     ])
     

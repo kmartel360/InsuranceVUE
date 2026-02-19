@@ -210,4 +210,73 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       to: '/admin/template-management',
     }"
   />
+
+  <!-- 👉 Organizations -->
+  <VerticalNavSectionTitle
+    :item="{
+      heading: 'Organizations',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Brokerages',
+      icon: 'ri-building-line',
+      to: '/admin/organizations/brokerages',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Branches',
+      icon: 'ri-building-2-line',
+      to: '/admin/organizations/branches',
+    }"
+  />
+
+  <!-- 👉 Commissions -->
+  <VerticalNavSectionTitle
+    :item="{
+      heading: 'Commissions',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Commission Structures',
+      icon: 'ri-percent-line',
+      to: '/admin/commissions/structures',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Company Agreements',
+      icon: 'ri-file-text-line',
+      to: '/admin/commissions/agreements',
+    }"
+  />
+  
+  <VerticalNavLink
+    :item="{
+      title: 'Commission Reports',
+      icon: 'ri-bar-chart-box-line',
+      to: '/admin/commissions/reports',
+    }"
+  />
+
+  <!-- 👉 Billing -->
+  <VerticalNavSectionTitle
+    :item="{
+      heading: 'Billing',
+    }"
+  />
+
+  <VerticalNavLink
+    :item="{
+      title: 'Insurer Statements',
+      icon: 'ri-file-list-2-line',
+      to: '/admin/billing/statements',
+    }"
+  />
 </template>

@@ -48,9 +48,10 @@ class InsuranceCompanyAdminView(ModelView):
     form_excluded_columns = ()
 
 
-class PolicyTypeAdminView(ModelView):
-    column_list = ('id', 'name', 'commission_rate', 'raw_lobs')
+class LineOfBusinessAdminView(ModelView):
+    column_list = ('id', 'name', 'commission_rate', 'raw_lobs', 'is_active')
     column_searchable_list = ('name',)
+    column_filters = ('is_active',)
     form_excluded_columns = ()
 
 
@@ -75,8 +76,8 @@ class BudgetAdminView(ModelView):
 
 
 class PersonalInfoAdminView(ModelView):
-    column_list = ('id', 'full_name', 'business_name', 'email', 'phone', 'user_id')
-    column_searchable_list = ('full_name', 'business_name', 'email')
+    column_list = ('id', 'first_name', 'middle_name', 'last_name', 'business_name', 'email', 'phone', 'user_id')
+    column_searchable_list = ('first_name', 'last_name', 'business_name', 'email')
     form_excluded_columns = ('user',)
 
 
@@ -116,6 +117,34 @@ class RefreshTokenAdminView(ModelView):
     form_excluded_columns = ('user',)
 
 
+class BillingLedgerAdminView(ModelView):
+    column_list = ('id', 'policy_id', 'entry_type', 'amount', 'entry_date',
+                   'statement_month', 'insurance_company_id', 'reconciled', 'created_at')
+    column_searchable_list = ('entry_type', 'notes')
+    column_filters = ('entry_type', 'reconciled', 'entry_date', 'statement_month')
+    column_default_sort = ('entry_date', True)
+    can_create = False  # entries are created by the system, not manually
+    form_excluded_columns = ('policy', 'policy_event_rel', 'insurance_company_rel')
+
+
+class InsurerStatementAdminView(ModelView):
+    column_list = ('id', 'insurance_company_id', 'statement_month', 'status',
+                   'reported_commission', 'created_at', 'reconciled_at')
+    column_searchable_list = ('statement_month', 'file_name')
+    column_filters = ('status', 'statement_month', 'insurance_company_id')
+    column_default_sort = ('statement_month', True)
+    form_excluded_columns = ('items', 'insurance_company')
+
+
+class StatementItemAdminView(ModelView):
+    column_list = ('id', 'statement_id', 'raw_policy_number', 'raw_transaction_type',
+                   'raw_commission', 'match_status', 'discrepancy_amount')
+    column_searchable_list = ('raw_policy_number', 'raw_insured_name')
+    column_filters = ('match_status', 'statement_id')
+    can_create = False
+    form_excluded_columns = ('statement', 'policy_rel', 'policy_event_rel', 'ledger_entry_rel')
+
+
 def init_admin(app, admin_ext, db):
     # Import models lazily to ensure they are defined with the shared `db`
     import models as app_models
@@ -137,8 +166,13 @@ def init_admin(app, admin_ext, db):
     
     # Reference
     admin_ext.add_view(InsuranceCompanyAdminView(app_models.InsuranceCompany, db.session, category='Reference'))
-    admin_ext.add_view(PolicyTypeAdminView(app_models.Policy_Type, db.session, category='Reference'))
+    admin_ext.add_view(LineOfBusinessAdminView(app_models.LineOfBusiness, db.session, category='Reference'))
     admin_ext.add_view(ContactAdminView(app_models.Contact, db.session, category='Reference'))
+    
+    # Billing & Ledger
+    admin_ext.add_view(BillingLedgerAdminView(app_models.BillingLedger, db.session, category='Billing'))
+    admin_ext.add_view(InsurerStatementAdminView(app_models.InsurerStatement, db.session, category='Billing'))
+    admin_ext.add_view(StatementItemAdminView(app_models.StatementItem, db.session, category='Billing'))
     
     # Tax & Budget
     admin_ext.add_view(BudgetAdminView(app_models.Budget, db.session, category='Tax & Budget'))

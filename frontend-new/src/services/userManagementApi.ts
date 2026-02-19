@@ -28,6 +28,7 @@ interface UserSearchParams extends PaginationParams {
   search?: string
   active?: boolean
   role?: string
+  brokerage_id?: number
 }
 
 interface CreateUserRequest {
@@ -37,6 +38,19 @@ interface CreateUserRequest {
   active?: boolean
   is_admin?: boolean
   role_ids?: number[]
+  confirmed?: boolean
+  first_name?: string
+  last_name?: string
+  brokerage_id?: number | null
+  branch_id?: number | null
+  user_level?: string
+  department?: string
+  employment_type?: string
+  employee_number?: string
+  hire_date?: string | null
+  license_number?: string
+  license_expiry?: string | null
+  license_province?: string
 }
 
 interface UpdateUserRequest {
@@ -45,6 +59,18 @@ interface UpdateUserRequest {
   active?: boolean
   is_admin?: boolean
   role_ids?: number[]
+  first_name?: string
+  last_name?: string
+  brokerage_id?: number | null
+  branch_id?: number | null
+  user_level?: string
+  department?: string
+  employment_type?: string
+  employee_number?: string
+  hire_date?: string | null
+  license_number?: string
+  license_expiry?: string | null
+  license_province?: string
 }
 
 const userManagementApi = {
@@ -60,24 +86,24 @@ const userManagementApi = {
    * Get a single user by ID
    */
   async getUser(userId: number): Promise<User> {
-    const response = await api.get<User>(`/users/${userId}`)
-    return response.data
+    const response = await api.get<{ data: User }>(`/users/${userId}`)
+    return response.data.data
   },
 
   /**
    * Create a new user
    */
   async createUser(userData: CreateUserRequest): Promise<User> {
-    const response = await api.post<User>('/users', userData)
-    return response.data
+    const response = await api.post<{ message: string; data: User }>('/users', userData)
+    return response.data.data
   },
 
   /**
    * Update an existing user
    */
   async updateUser(userId: number, userData: UpdateUserRequest): Promise<User> {
-    const response = await api.put<User>(`/users/${userId}`, userData)
-    return response.data
+    const response = await api.put<{ message: string; data: User }>(`/users/${userId}`, userData)
+    return response.data.data
   },
 
   /**
@@ -101,8 +127,8 @@ const userManagementApi = {
   /**
    * Get all available roles
    */
-  async getRoles(): Promise<Role[]> {
-    const response = await api.get<Role[]>('/users/roles')
+  async getRoles(): Promise<{ data: Role[] }> {
+    const response = await api.get<{ data: Role[] }>('/users/roles')
     return response.data
   },
 }

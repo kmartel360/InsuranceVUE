@@ -103,6 +103,14 @@ export const routes = [
         path: 'admin/user-management',
         component: () => import('@/views/pages/admin/UserManagement.vue'),
       },
+      {
+        path: 'admin/user-management/new',
+        component: () => import('@/views/pages/admin/UserForm.vue'),
+      },
+      {
+        path: 'admin/user-management/:id/edit',
+        component: () => import('@/views/pages/admin/UserForm.vue'),
+      },
       // Template Management System (Phase 2)
       {
         path: 'admin/template-management',
@@ -133,6 +141,65 @@ export const routes = [
       {
         path: 'admin/template-management/application-types',
         component: () => import('@/views/admin/template-management/application-types-simple.vue'),
+      },
+      // Organization Management
+      {
+        path: 'admin/organizations/brokerages',
+        name: 'BrokeragesList',
+        component: () => import('@/views/admin/organizations/BrokeragesList.vue'),
+      },
+      {
+        path: 'admin/organizations/branches',
+        name: 'BranchesList',
+        component: () => import('@/views/admin/organizations/BranchesList.vue'),
+      },
+      {
+        path: 'admin/organizations/branches/:id',
+        name: 'BranchDetails',
+        component: () => import('@/views/admin/organizations/BranchDetails.vue'),
+      },
+      // Commission System
+      {
+        path: 'admin/commissions/structures',
+        name: 'CommissionStructures',
+        component: () => import('@/views/admin/commissions/CommissionStructureDesigner.vue'),
+      },
+      {
+        path: 'admin/commissions/structures/new',
+        name: 'CreateCommissionStructure',
+        component: () => import('@/views/admin/commissions/CommissionStructureDesigner.vue'),
+      },
+      {
+        path: 'admin/commissions/structures/:id/edit',
+        name: 'EditCommissionStructure',
+        component: () => import('@/views/admin/commissions/CommissionStructureDesigner.vue'),
+      },
+      {
+        path: 'admin/commissions/agreements',
+        name: 'CompanyAgreements',
+        component: () => import('@/views/admin/commissions/CompanyAgreements.vue'),
+      },
+      {
+        path: 'admin/commissions/reports',
+        name: 'CommissionReports',
+        component: () => import('@/views/admin/commissions/CommissionReports.vue'),
+      },
+      // User Performance
+      {
+        path: 'admin/users/:id/performance',
+        name: 'UserPerformance',
+        component: () => import('@/views/admin/users/UserPerformance.vue'),
+      },
+      // Billing / Statement Reconciliation
+      {
+        path: 'admin/billing/statements',
+        name: 'InsurerStatements',
+        component: () => import('@/views/admin/billing/Statements.vue'),
+      },
+      {
+        path: 'admin/billing/statements/:id',
+        name: 'StatementDetail',
+        component: () => import('@/views/admin/billing/StatementDetail.vue'),
       },
     ],
   },

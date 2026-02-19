@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
+
+const router = useRouter()
+
+const viewCompany = (company: InsuranceCompany): void => {
+  router.push(`/insurance-companies/${company.id}`)
+}
 
 interface Phone {
   type: string
@@ -307,8 +314,8 @@ onMounted(() => {
           >
             <VExpansionPanelTitle>
               <div class="d-flex align-center w-100">
-                <div class="flex-grow-1">
-                  <div class="text-h6">{{ company.name }}</div>
+                <div class="flex-grow-1" style="cursor: pointer" @click.stop="viewCompany(company)">
+                  <div class="text-h6 text-primary">{{ company.name }}</div>
                   <div class="text-caption text-medium-emphasis">
                     {{ company.city }}{{ company.province ? ', ' + company.province : '' }}
                   </div>
@@ -318,9 +325,20 @@ onMounted(() => {
                     size="small"
                     variant="text"
                     icon
+                    color="primary"
+                    @click.stop="viewCompany(company)"
+                  >
+                    <VIcon icon="ri-eye-line" />
+                    <VTooltip activator="parent">View Details</VTooltip>
+                  </VBtn>
+                  <VBtn
+                    size="small"
+                    variant="text"
+                    icon
                     @click.stop="editCompany(company)"
                   >
                     <VIcon icon="ri-edit-line" />
+                    <VTooltip activator="parent">Quick Edit</VTooltip>
                   </VBtn>
                   <VBtn
                     size="small"
@@ -330,6 +348,7 @@ onMounted(() => {
                     @click.stop="deleteCompany(company)"
                   >
                     <VIcon icon="ri-delete-bin-line" />
+                    <VTooltip activator="parent">Delete</VTooltip>
                   </VBtn>
                 </div>
               </div>

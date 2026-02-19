@@ -1,0 +1,128 @@
+"""
+Line of Business API
+
+Serves the `policy_type` table under both `/api/line-of-business` (new) and
+`/api/policy-types` (legacy backwards-compat alias) paths.
+"""
+from apifairy import body, response, other_responses
+from app.extensions import db
+from . import api_bp
+from .schemas import LineOfBusinessSchema
+import models
+
+lob_schema = LineOfBusinessSchema()
+lobs_schema = LineOfBusinessSchema(many=True)
+
+# Backward-compat aliases
+policy_type_schema = lob_schema
+policy_types_schema = lobs_schema
+
+
+# ── GET all ──────────────────────────────────────────────────────────────────
+
+@api_bp.route('/line-of-business', methods=['GET'], endpoint='get_lines_of_business')
+@response(lobs_schema)
+def get_lines_of_business():
+    """Get all lines of business"""
+    return models.LineOfBusiness.query.filter_by(is_active=True).all()
+
+
+@api_bp.route('/policy-types', methods=['GET'], endpoint='get_policy_types')
+@response(lobs_schema)
+def get_policy_types():
+    """Get all lines of business (legacy alias)"""
+    return models.LineOfBusiness.query.filter_by(is_active=True).all()
+
+
+# ── GET single ───────────────────────────────────────────────────────────────
+
+@api_bp.route('/line-of-business/<int:id>', methods=['GET'], endpoint='get_line_of_business')
+@response(lob_schema)
+@other_responses({404: 'Line of business not found'})
+def get_line_of_business(id):
+    """Get a line of business by ID"""
+    return models.LineOfBusiness.query.get_or_404(id)
+
+
+@api_bp.route('/policy-types/<int:id>', methods=['GET'], endpoint='get_policy_type')
+@response(lob_schema)
+@other_responses({404: 'Line of business not found'})
+def get_policy_type(id):
+    """Get a line of business by ID (legacy alias)"""
+    return models.LineOfBusiness.query.get_or_404(id)
+
+
+# ── POST ─────────────────────────────────────────────────────────────────────
+
+@api_bp.route('/line-of-business', methods=['POST'], endpoint='create_line_of_business')
+@body(lob_schema)
+@response(lob_schema, 201)
+def create_line_of_business(lob):
+    """Create a new line of business"""
+    db.session.add(lob)
+    db.session.commit()
+    return lob
+
+
+@api_bp.route('/policy-types', methods=['POST'], endpoint='create_policy_type')
+@body(lob_schema)
+@response(lob_schema, 201)
+def create_policy_type(lob):
+    """Create a new line of business (legacy alias)"""
+    db.session.add(lob)
+    db.session.commit()
+    return lob
+
+
+# ── PUT ──────────────────────────────────────────────────────────────────────
+
+@api_bp.route('/line-of-business/<int:id>', methods=['PUT'], endpoint='update_line_of_business')
+@body(lob_schema)
+@response(lob_schema)
+@other_responses({404: 'Line of business not found'})
+def update_line_of_business(lob, id):
+    """Update a line of business"""
+    existing = models.LineOfBusiness.query.get_or_404(id)
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active']:
+        val = getattr(lob, field, None)
+        if val is not None:
+            setattr(existing, field, val)
+    db.session.commit()
+    return existing
+
+
+@api_bp.route('/policy-types/<int:id>', methods=['PUT'], endpoint='update_policy_type')
+@body(lob_schema)
+@response(lob_schema)
+@other_responses({404: 'Line of business not found'})
+def update_policy_type(lob, id):
+    """Update a line of business (legacy alias)"""
+    existing = models.LineOfBusiness.query.get_or_404(id)
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active']:
+        val = getattr(lob, field, None)
+        if val is not None:
+            setattr(existing, field, val)
+    db.session.commit()
+    return existing
+
+
+# ── DELETE ───────────────────────────────────────────────────────────────────
+
+@api_bp.route('/line-of-business/<int:id>', methods=['DELETE'], endpoint='delete_line_of_business')
+@other_responses({404: 'Line of business not found'})
+def delete_line_of_business(id):
+    """Delete a line of business"""
+    lob = models.LineOfBusiness.query.get_or_404(id)
+    db.session.delete(lob)
+    db.session.commit()
+    return '', 204
+
+
+@api_bp.route('/policy-types/<int:id>', methods=['DELETE'], endpoint='delete_policy_type')
+@other_responses({404: 'Line of business not found'})
+def delete_policy_type(id):
+    """Delete a line of business (legacy alias)"""
+    lob = models.LineOfBusiness.query.get_or_404(id)
+    db.session.delete(lob)
+    db.session.commit()
+    return '', 204

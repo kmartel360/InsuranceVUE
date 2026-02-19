@@ -1,0 +1,29 @@
+Loaded .env from D:\Insurance Client Management\.env
+[CONFIG] MAX_CONTENT_LENGTH: 52428800
+[CONFIG] TEMPLATE_FOLDER: instance/document_templates
+
+================================================================================
+SEEDING DEFAULT ORGANIZATIONAL STRUCTURE
+================================================================================
+
+Traceback (most recent call last):
+  File "D:\Insurance Client Management\scripts\database\seed_default_organization.py", line 48, in seed_default_organization
+    print("\U0001f4cb STEP 1: Creating default brokerage...")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kevin\AppData\Local\Programs\Python\Python313\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\U0001f4cb' in position 0: character maps to <undefined>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Insurance Client Management\scripts\database\seed_default_organization.py", line 203, in <module>
+    success = seed_default_organization()
+  File "D:\Insurance Client Management\scripts\database\seed_default_organization.py", line 192, in seed_default_organization
+    print(f"\n\u274c ERROR: {str(e)}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kevin\AppData\Local\Programs\Python\Python313\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u274c' in position 2: character maps to <undefined>

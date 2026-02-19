@@ -5,6 +5,7 @@ from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
+from app.services import ledger_service
 from decimal import Decimal
 from datetime import date
 import models
@@ -21,8 +22,30 @@ policy_schema = PolicySchema()
 @response(policy_events_schema)
 @other_responses({500: 'Internal server error'})
 def get_policy_events():
-    """Get all policy events"""
-    events = models.PolicyEvent.query.all()
+    """Get all policy events.
+
+    Optional query parameters for filtering and manual-match search:
+    - search: filter by policy_number (case-insensitive substring)
+    - statement_month: filter by statement_month (YYYY-MM)
+    - policy_id: filter by policy_id
+    - per_page: limit results (default 100)
+    """
+    query = models.PolicyEvent.query.filter_by(deleted_at=None) if hasattr(models.PolicyEvent, 'deleted_at') else models.PolicyEvent.query
+
+    search = request.args.get('search')
+    if search:
+        query = query.filter(models.PolicyEvent.policy_number.ilike(f'%{search}%'))
+
+    statement_month = request.args.get('statement_month')
+    if statement_month:
+        query = query.filter(models.PolicyEvent.statement_month == statement_month)
+
+    policy_id = request.args.get('policy_id', type=int)
+    if policy_id:
+        query = query.filter(models.PolicyEvent.policy_id == policy_id)
+
+    per_page = request.args.get('per_page', 100, type=int)
+    events = query.order_by(models.PolicyEvent.transaction_date.desc()).limit(per_page).all()
     return events
 
 
@@ -149,7 +172,7 @@ def create_policy_event():
             # Get commission rate from line_of_business if not provided
             commission_rate = data.get('commission_rate')
             if not commission_rate:
-                lob = models.Policy_Type.query.get(data['line_of_business_id'])
+                lob = models.LineOfBusiness.query.get(data['line_of_business_id'])
                 if lob and lob.commission_rate:
                     commission_rate = float(lob.commission_rate)
                 else:
@@ -197,7 +220,10 @@ def create_policy_event():
                 event_data['activity_params'] = data['activity']
             
             event = handler.create_event(policy=policy, event_data=event_data)
-            
+
+            # Write ledger entries for this transaction (same DB transaction)
+            ledger_service.write_transaction_entries(policy, event)
+
             db.session.commit()
             
             # Create directory structure for the new policy
@@ -241,9 +267,12 @@ def create_policy_event():
                     'statement_month': data['statement_month']
                 }
             )
-            
+
+            # Write ledger entries for this transaction (same DB transaction)
+            ledger_service.write_transaction_entries(policy, event)
+
             db.session.commit()
-            
+
             # Return created event with updated policy state using schemas
             return jsonify({
                 'message': f'{transaction_type} event created successfully',

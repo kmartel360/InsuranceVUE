@@ -1,0 +1,528 @@
+"""
+API Error Handlers and Utilities
+
+Common error handling, response formatting, and utilities for commission system APIs
+"""
+from functools import wraps
+from flask import jsonify, request
+from werkzeug.exceptions import HTTPException
+from decimal import Decimal, InvalidOperation
+from datetime import date, datetime
+
+
+# ============================================================================
+# ERROR HANDLERS
+# ============================================================================
+
+def register_error_handlers(bp):
+    """Register error handlers for a blueprint"""
+    
+    @bp.errorhandler(400)
+    def handle_bad_request(e):
+        """Handle 400 Bad Request errors"""
+        return jsonify({
+            'success': False,
+            'error': 'Bad Request',
+            'message': str(e.description) if hasattr(e, 'description') else 'Invalid request'
+        }), 400
+    
+    @bp.errorhandler(404)
+    def handle_not_found(e):
+        """Handle 404 Not Found errors"""
+        return jsonify({
+            'success': False,
+            'error': 'Not Found',
+            'message': str(e.description) if hasattr(e, 'description') else 'Resource not found'
+        }), 404
+    
+    @bp.errorhandler(500)
+    def handle_internal_error(e):
+        """Handle 500 Internal Server errors"""
+        return jsonify({
+            'success': False,
+            'error': 'Internal Server Error',
+            'message': 'An unexpected error occurred'
+        }), 500
+    
+    @bp.errorhandler(Exception)
+    def handle_exception(e):
+        """Handle all other exceptions"""
+        # If it's an HTTP exception, pass it through
+        if isinstance(e, HTTPException):
+            return jsonify({
+                'success': False,
+                'error': e.name,
+                'message': e.description
+            }), e.code
+        
+        # For non-HTTP exceptions, return 500
+        return jsonify({
+            'success': False,
+            'error': 'Internal Server Error',
+            'message': str(e)
+        }), 500
+
+
+# ============================================================================
+# REQUEST VALIDATION UTILITIES
+# ============================================================================
+
+class RequestValidator:
+    """Utilities for validating API request data"""
+    
+    @staticmethod
+    def validate_required_fields(data, required_fields):
+        """
+        Validate that required fields are present in data
+        
+        Args:
+            data: Dictionary of request data
+            required_fields: List of required field names
+            
+        Returns:
+            Tuple of (is_valid, error_message)
+        """
+        missing = [field for field in required_fields if not data.get(field)]
+        
+        if missing:
+            return False, f"Missing required fields: {', '.join(missing)}"
+        
+        return True, None
+    
+    @staticmethod
+    def parse_decimal(value, field_name="value"):
+        """
+        Parse value to Decimal with error handling
+        
+        Args:
+            value: Value to parse
+            field_name: Name of field for error message
+            
+        Returns:
+            Decimal value
+            
+        Raises:
+            ValueError: If value cannot be parsed
+        """
+        try:
+            return Decimal(str(value))
+        except (InvalidOperation, ValueError, TypeError):
+            raise ValueError(f"Invalid decimal value for {field_name}: {value}")
+    
+    @staticmethod
+    def parse_date(value, field_name="date"):
+        """
+        Parse value to date with error handling
+        
+        Args:
+            value: Value to parse (ISO format string)
+            field_name: Name of field for error message
+            
+        Returns:
+            date object
+            
+        Raises:
+            ValueError: If value cannot be parsed
+        """
+        if not value:
+            return None
+        
+        try:
+            if isinstance(value, date):
+                return value
+            if isinstance(value, datetime):
+                return value.date()
+            return date.fromisoformat(str(value))
+        except (ValueError, AttributeError):
+            raise ValueError(f"Invalid date format for {field_name}: {value}. Expected YYYY-MM-DD")
+    
+    @staticmethod
+    def parse_boolean(value, field_name="value"):
+        """
+        Parse value to boolean
+        
+        Args:
+            value: Value to parse
+            field_name: Name of field for error message
+            
+        Returns:
+            Boolean value
+        """
+        if isinstance(value, bool):
+            return value
+        
+        if isinstance(value, str):
+            return value.lower() in ('true', '1', 'yes', 'on')
+        
+        return bool(value)
+    
+    @staticmethod
+    def parse_integer(value, field_name="value", min_value=None, max_value=None):
+        """
+        Parse value to integer with optional range validation
+        
+        Args:
+            value: Value to parse
+            field_name: Name of field for error message
+            min_value: Optional minimum value
+            max_value: Optional maximum value
+            
+        Returns:
+            Integer value
+            
+        Raises:
+            ValueError: If value cannot be parsed or is out of range
+        """
+        try:
+            int_value = int(value)
+            
+            if min_value is not None and int_value < min_value:
+                raise ValueError(f"{field_name} must be at least {min_value}")
+            
+            if max_value is not None and int_value > max_value:
+                raise ValueError(f"{field_name} must be at most {max_value}")
+            
+            return int_value
+            
+        except (ValueError, TypeError) as e:
+            if "must be" in str(e):
+                raise
+            raise ValueError(f"Invalid integer value for {field_name}: {value}")
+
+
+# ============================================================================
+# RESPONSE FORMATTING UTILITIES
+# ============================================================================
+
+class ResponseFormatter:
+    """Utilities for formatting API responses"""
+    
+    @staticmethod
+    def success(data=None, message=None, **kwargs):
+        """
+        Format a success response
+        
+        Args:
+            data: Response data (dict or list)
+            message: Success message
+            **kwargs: Additional fields to include in response
+            
+        Returns:
+            Tuple of (response_dict, status_code)
+        """
+        response = {'success': True}
+        
+        if data is not None:
+            if isinstance(data, dict):
+                response.update(data)
+            else:
+                response['data'] = data
+        
+        if message:
+            response['message'] = message
+        
+        response.update(kwargs)
+        
+        return jsonify(response), 200
+    
+    @staticmethod
+    def created(data=None, message=None, **kwargs):
+        """
+        Format a 201 Created response
+        
+        Args:
+            data: Response data
+            message: Success message
+            **kwargs: Additional fields
+            
+        Returns:
+            Tuple of (response_dict, status_code)
+        """
+        response = {'success': True}
+        
+        if data is not None:
+            response.update(data if isinstance(data, dict) else {'data': data})
+        
+        if message:
+            response['message'] = message
+        
+        response.update(kwargs)
+        
+        return jsonify(response), 201
+    
+    @staticmethod
+    def error(message, status_code=400, error_type=None, **kwargs):
+        """
+        Format an error response
+        
+        Args:
+            message: Error message
+            status_code: HTTP status code
+            error_type: Optional error type/category
+            **kwargs: Additional fields
+            
+        Returns:
+            Tuple of (response_dict, status_code)
+        """
+        response = {
+            'success': False,
+            'error': error_type or 'Error',
+            'message': message
+        }
+        
+        response.update(kwargs)
+        
+        return jsonify(response), status_code
+
+
+# ============================================================================
+# AUTHENTICATION/AUTHORIZATION DECORATORS
+# ============================================================================
+
+def require_user_level(allowed_levels):
+    """
+    Decorator to require specific user levels
+    
+    Args:
+        allowed_levels: List of allowed user levels (e.g., ['admin', 'branch_manager'])
+    """
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            # TODO: Implement actual authentication check
+            # For now, this is a placeholder
+            # In production, check current_user.user_level against allowed_levels
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
+
+
+def require_branch_access(f):
+    """
+    Decorator to require branch access for operations
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        # TODO: Implement actual branch access check
+        # For now, this is a placeholder
+        # In production, verify user can access the specified branch
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+# ============================================================================
+# PAGINATION UTILITIES
+# ============================================================================
+
+class Paginator:
+    """Utilities for paginating API responses"""
+    
+    @staticmethod
+    def paginate(query, page=1, per_page=50, max_per_page=100):
+        """
+        Paginate a SQLAlchemy query
+        
+        Args:
+            query: SQLAlchemy query object
+            page: Page number (1-indexed)
+            per_page: Items per page
+            max_per_page: Maximum items per page
+            
+        Returns:
+            Dictionary with pagination info and items
+        """
+        # Validate pagination params
+        page = max(1, page)
+        per_page = min(max(1, per_page), max_per_page)
+        
+        # Get total count
+        total = query.count()
+        
+        # Calculate pagination
+        total_pages = (total + per_page - 1) // per_page
+        offset = (page - 1) * per_page
+        
+        # Get items
+        items = query.limit(per_page).offset(offset).all()
+        
+        return {
+            'items': items,
+            'page': page,
+            'per_page': per_page,
+            'total': total,
+            'total_pages': total_pages,
+            'has_next': page < total_pages,
+            'has_prev': page > 1
+        }
+    
+    @staticmethod
+    def format_paginated_response(pagination, item_serializer=None):
+        """
+        Format a paginated response for JSON output
+        
+        Args:
+            pagination: Dictionary from paginate()
+            item_serializer: Optional function to serialize each item
+            
+        Returns:
+            Dictionary ready for jsonify()
+        """
+        items = pagination['items']
+        
+        if item_serializer:
+            items = [item_serializer(item) for item in items]
+        elif hasattr(items[0] if items else None, 'to_dict'):
+            items = [item.to_dict() for item in items]
+        
+        return {
+            'success': True,
+            'items': items,
+            'pagination': {
+                'page': pagination['page'],
+                'per_page': pagination['per_page'],
+                'total': pagination['total'],
+                'total_pages': pagination['total_pages'],
+                'has_next': pagination['has_next'],
+                'has_prev': pagination['has_prev']
+            }
+        }
+
+
+# ============================================================================
+# QUERY PARAMETER PARSING
+# ============================================================================
+
+class QueryParser:
+    """Utilities for parsing query parameters"""
+    
+    @staticmethod
+    def get_pagination_params(default_per_page=50):
+        """
+        Get pagination parameters from request
+        
+        Returns:
+            Tuple of (page, per_page)
+        """
+        page = RequestValidator.parse_integer(
+            request.args.get('page', 1),
+            'page',
+            min_value=1
+        )
+        
+        per_page = RequestValidator.parse_integer(
+            request.args.get('per_page', default_per_page),
+            'per_page',
+            min_value=1,
+            max_value=100
+        )
+        
+        return page, per_page
+    
+    @staticmethod
+    def get_date_range_params():
+        """
+        Get date range parameters from request
+        
+        Returns:
+            Tuple of (start_date, end_date)
+        """
+        start_date = request.args.get('start_date')
+        end_date = request.args.get('end_date')
+        
+        if start_date:
+            start_date = RequestValidator.parse_date(start_date, 'start_date')
+        
+        if end_date:
+            end_date = RequestValidator.parse_date(end_date, 'end_date')
+        
+        return start_date, end_date
+    
+    @staticmethod
+    def get_boolean_param(param_name, default=None):
+        """
+        Get boolean parameter from request
+        
+        Args:
+            param_name: Name of parameter
+            default: Default value if not provided
+            
+        Returns:
+            Boolean value or None
+        """
+        value = request.args.get(param_name)
+        
+        if value is None:
+            return default
+        
+        return RequestValidator.parse_boolean(value, param_name)
+    
+    @staticmethod
+    def get_integer_param(param_name, default=None, min_value=None, max_value=None):
+        """
+        Get integer parameter from request
+        
+        Args:
+            param_name: Name of parameter
+            default: Default value if not provided
+            min_value: Optional minimum value
+            max_value: Optional maximum value
+            
+        Returns:
+            Integer value or None
+        """
+        value = request.args.get(param_name)
+        
+        if value is None:
+            return default
+        
+        return RequestValidator.parse_integer(value, param_name, min_value, max_value)
+
+
+# ============================================================================
+# DATA SERIALIZATION HELPERS
+# ============================================================================
+
+class DataSerializer:
+    """Utilities for serializing data to JSON-safe formats"""
+    
+    @staticmethod
+    def serialize_decimal(value):
+        """Convert Decimal to float for JSON"""
+        return float(value) if value is not None else None
+    
+    @staticmethod
+    def serialize_date(value):
+        """Convert date/datetime to ISO format string"""
+        if value is None:
+            return None
+        if isinstance(value, datetime):
+            return value.isoformat()
+        if isinstance(value, date):
+            return value.isoformat()
+        return str(value)
+    
+    @staticmethod
+    def serialize_model(model, include_fields=None, exclude_fields=None):
+        """
+        Serialize a SQLAlchemy model to dictionary
+        
+        Args:
+            model: SQLAlchemy model instance
+            include_fields: Optional list of fields to include
+            exclude_fields: Optional list of fields to exclude
+            
+        Returns:
+            Dictionary representation
+        """
+        if hasattr(model, 'to_dict'):
+            data = model.to_dict()
+        else:
+            data = {c.name: getattr(model, c.name) for c in model.__table__.columns}
+        
+        if include_fields:
+            data = {k: v for k, v in data.items() if k in include_fields}
+        
+        if exclude_fields:
+            data = {k: v for k, v in data.items() if k not in exclude_fields}
+        
+        return data

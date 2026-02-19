@@ -12,7 +12,7 @@ from sqlalchemy.orm import class_mapper
 from app.extensions import db
 from models import (
     Client, Policy, Contact, InsuranceCompany, 
-    CommercialCoverage, Policy_Type, User
+    CommercialCoverage, LineOfBusiness, User
 )
 
 
@@ -26,7 +26,7 @@ class FieldResolver:
         'contact': Contact,
         'insurance_company': InsuranceCompany,
         'commercial_coverage': CommercialCoverage,
-        'policy_type': Policy_Type,
+        'policy_type': LineOfBusiness,
         'user': User,
     }
     
