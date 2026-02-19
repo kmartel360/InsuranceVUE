@@ -97,12 +97,17 @@ class CommissionCalculator:
             # Calculate transaction date (use transaction_date or start_date)
             transaction_date = event.transaction_date or event.start_date or date.today()
             
-            # 1. Get commission rate (company agreement or policy type default)
+            # 1. Get commission rate — use explicit per-policy agreement first, else auto-match
+            _explicit_agreement_id = (
+                event.commission_agreement_id
+                or policy.commission_agreement_id
+            )
             commission_rate = CommissionCalculator._get_commission_rate(
                 insurance_company_id=event.insurance_company_id or policy.insurance_company_id,
                 line_of_business_id=event.line_of_business_id or policy.line_of_business_id,
                 transaction_type=event.transaction_type,
-                date=transaction_date
+                date=transaction_date,
+                commission_agreement_id=_explicit_agreement_id
             )
             
             # 2. Calculate total commission
@@ -138,13 +143,16 @@ class CommissionCalculator:
             
             db.session.add(calculation)
             
-            if commit:
-                db.session.flush()
+            # Always flush so calculation.id is populated (caller controls the commit)
+            db.session.flush()
             
             # 6. Update event with user amount and link to calculation
             event.actual_commission = split['user_amount']
             event.commission_calculation_id = calculation.id
             event.processed_by_user_id = user_id
+            # Propagate the explicit agreement ID from policy → event if not already set
+            if _explicit_agreement_id and not event.commission_agreement_id:
+                event.commission_agreement_id = _explicit_agreement_id
             
             if commit:
                 db.session.commit()
@@ -161,13 +169,15 @@ class CommissionCalculator:
         insurance_company_id: Optional[int],
         line_of_business_id: Optional[int],
         transaction_type: str,
-        date: date
+        date: date,
+        commission_agreement_id: Optional[int] = None
     ) -> Decimal:
         """
         Lookup commission rate from company agreement or line of business default
         
         Priority:
-        1. Company-specific agreement (highest priority)
+        0. Explicitly assigned agreement on the policy (commission_agreement_id)
+        1. Company-specific agreement (auto-matched by date/type/priority)
         2. Line of business default commission_rate (fallback)
         
         Args:
@@ -175,10 +185,17 @@ class CommissionCalculator:
             line_of_business_id: Line of business ID
             transaction_type: Transaction type (NBS, RWL, etc.)
             date: Effective date for lookup
+            commission_agreement_id: Explicitly assigned agreement ID on the policy (highest priority)
             
         Returns:
             Commission rate as Decimal (e.g., 0.125 for 12.5%)
         """
+        # Priority 0: Use the explicitly assigned agreement on the policy
+        if commission_agreement_id:
+            explicit_agreement = CommissionCompanyAgreement.query.get(commission_agreement_id)
+            if explicit_agreement:
+                return explicit_agreement.commission_rate
+
         # Try to find company agreement
         if insurance_company_id and line_of_business_id:
             # transaction_types is nullable (None = applies to all)

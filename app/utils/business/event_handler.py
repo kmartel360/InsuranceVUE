@@ -8,7 +8,13 @@ Adapted for current schema:
 - Client uses customer_code (String(6)) as primary key, not integer id
 - PolicyEvent.statement_month is String(7) in YYYY-MM format
 - Policy model fields: latest_premium, is_active, actual_commission, events_json, is_renewal
-"""
+Commission System Integration:
+- When a PolicyEvent is created, CommissionCalculator is invoked to apply the three-way
+  split (brokerage / branch / user) using ConfiguredStructures and CompanyAgreements.
+- If no CommissionStructure is configured yet (new install / incomplete setup), the handler
+  falls back to the legacy AGENT_SHARE = 65% flat calculation so nothing breaks.
+- Pass `user_id` in event_data to credit the writing agent; falls back to
+  policy.writing_user_id / policy.servicing_user_id automatically."""
 
 from decimal import Decimal
 from datetime import date, datetime
@@ -39,7 +45,7 @@ class PolicyEventHandler:
     CANCEL_TYPES = {'XLC', 'CANCEL'}  # Mark policy as inactive
     REINSTATE_TYPES = {'REI', 'REINSTATE', 'REINSTATEMENT'}  # Mark policy as active
     
-    # Agent commission share (65%)
+    # Legacy fallback commission share (65%) — used only when no CommissionStructure is configured
     AGENT_SHARE = Decimal('0.65')
     
     def __init__(self):
@@ -140,7 +146,9 @@ class PolicyEventHandler:
                 except:
                     commission_rate = None
         
-        # 6. Calculate actual_commission if not provided
+        # 6. Preserve explicitly-provided actual_commission; the new commission calculator
+        #    (called after flush below) will override this with a structured calculation.
+        #    We keep the 65% legacy formula ONLY as a last-resort fallback in step 10.
         actual_commission = event_data.get('actual_commission')
         if actual_commission is not None:
             if isinstance(actual_commission, (int, float)):
@@ -150,9 +158,7 @@ class PolicyEventHandler:
                     actual_commission = Decimal(str(actual_commission))
                 except:
                     actual_commission = None
-        elif premium_val is not None and commission_rate is not None:
-            # Calculate: premium × commission_rate × agent_share (65%)
-            actual_commission = premium_val * commission_rate * self.AGENT_SHARE
+        # Do NOT apply the flat 65% here — CommissionCalculator handles the split in step 10.
         
         # 7. Handle transaction_date
         transaction_date = event_data.get('transaction_date')
@@ -195,7 +201,39 @@ class PolicyEventHandler:
         db.session.add(event)
         db.session.flush()  # Get event.id before using it
         
-        # 9. Create activity for this policy event
+        # 9. Run the new three-way commission calculator.
+        #     Priority: CompanyAgreement rate → LOB default rate
+        #               CommissionStructure: user-specific > branch-specific > default
+        #     Falls back to legacy 65% flat calc if no structure is configured.
+        _commission_applied = False
+        try:
+            from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+            # Prefer explicit user_id in event_data, then fall back to policy fields
+            _calc_user_id = (
+                event_data.get('user_id')
+                or event_data.get('writing_user_id')
+                or policy.writing_user_id
+                or policy.servicing_user_id
+            )
+            CommissionCalculator.calculate_for_policy_event(
+                event=event,
+                user_id=_calc_user_id,
+                commit=False  # caller owns the transaction
+            )
+            _commission_applied = True
+        except Exception as _calc_err:
+            # Structured calculator failed (e.g. no CommissionStructure configured yet).
+            # Fall back to legacy: premium × rate × 65%
+            print(f"CommissionCalculator unavailable, using legacy 65% fallback: {_calc_err}")
+        
+        # Legacy fallback if calculator did not run
+        if not _commission_applied:
+            if premium_val is not None and commission_rate is not None:
+                event.actual_commission = premium_val * commission_rate * self.AGENT_SHARE
+            elif actual_commission is not None:
+                event.actual_commission = actual_commission
+        
+        # 10. Create activity for this policy event
         try:
             activity_params = event_data.get('activity_params')
             create_activity_for_policy_event(policy, event, transaction_type, activity_params)

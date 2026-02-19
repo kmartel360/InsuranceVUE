@@ -405,8 +405,8 @@ onMounted(() => {
 
             <VTextField
               v-model="editingAgreement.label"
-              label="Label (optional)"
-              hint="e.g. Standard, Young Driver, Fleet-5+"
+              label="Label"
+              hint="Recommended when you have multiple rates for the same company/LOB — e.g. 'Client ABC Rate', 'Standard', 'Fleet-5+'"
               persistent-hint
               class="mt-4"
             />
@@ -481,26 +481,28 @@ onMounted(() => {
       </VCard>
     </VDialog>
 
-    <!-- Conflicts Dialog -->
+    <!-- Existing Agreements Info Dialog -->
     <VDialog
       v-model="conflictDialog"
       max-width="700"
     >
       <VCard>
-        <VCardTitle class="text-h5 bg-warning">
+        <VCardTitle class="text-h5 bg-info-lighten">
           <VIcon
-            icon="ri-alert-line"
+            icon="ri-information-line"
             class="me-2"
           />
-          Conflicting Agreements Found
+          Other Agreements for This Company / LOB
         </VCardTitle>
         <VCardText class="pt-4">
           <VAlert
-            type="warning"
+            type="info"
             variant="tonal"
             class="mb-4"
           >
-            The following agreements overlap with your new agreement. Proceeding may result in ambiguous commission calculations.
+            The following agreements already cover the same company, line of business, and date range.
+            This is perfectly fine — each policy is assigned its own specific agreement at creation time,
+            so multiple rates for the same company/LOB are intentional (e.g. different negotiated rates for different clients).
           </VAlert>
 
           <div
@@ -517,16 +519,17 @@ onMounted(() => {
                     </div>
                     <div class="text-body-2">
                       Rate: {{ formatRate(conflict.commission_rate) }}
+                      <span v-if="conflict.label" class="ms-2 text-medium-emphasis">({{ conflict.label }})</span>
                     </div>
                     <div class="text-caption text-medium-emphasis">
                       {{ formatDate(conflict.effective_date) }} to {{ conflict.end_date ? formatDate(conflict.end_date) : 'Ongoing' }}
                     </div>
                   </div>
                   <VChip
-                    color="warning"
+                    color="info"
                     size="small"
                   >
-                    Conflict
+                    Existing
                   </VChip>
                 </div>
               </VCardText>
@@ -542,10 +545,10 @@ onMounted(() => {
             Cancel
           </VBtn>
           <VBtn
-            color="warning"
+            color="primary"
             @click="saveAgreement(true); conflictDialog = false"
           >
-            Save Anyway
+            Save
           </VBtn>
         </VCardActions>
       </VCard>

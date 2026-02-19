@@ -463,7 +463,7 @@ def create_agreement():
             end_date=date.fromisoformat(data['end_date']) if data.get('end_date') else None,
             priority=data.get('priority', 1),
             notes=data.get('notes'),
-            check_conflicts=data.get('check_conflicts', True),
+            check_conflicts=data.get('check_conflicts', False),
             commit=True
         )
         

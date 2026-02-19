@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import type { Ref } from 'vue'
 import { clientApi, insuranceCompanyApi } from '@/services/api'
+import commissionsApi from '@/services/commissionsApi'
 import type { Client } from '@/types'
 import type { AxiosError, AxiosResponse } from 'axios'
 import axios from 'axios'
 import ActivityFieldsSection from './ActivityFieldsSection.vue'
+
+interface CommissionAgreement {
+  id: number
+  label?: string
+  commission_rate: number
+  effective_date: string
+  end_date?: string | null
+  transaction_types?: string | null
+}
 
 interface InsuranceCompany {
   id: number
@@ -29,6 +39,7 @@ interface FormData {
   policy_number: string
   insurance_company_id: number | null
   line_of_business_id: number | null
+  commission_agreement_id: number | null
   start_date: string
   expiry_date: string
   premium: number | null
@@ -56,12 +67,15 @@ const emit = defineEmits<Emits>()
 const loading: Ref<boolean> = ref(false)
 const insuranceCompanies: Ref<InsuranceCompany[]> = ref([])
 const linesOfBusiness: Ref<LineOfBusiness[]> = ref([])
+const policyAgreements: Ref<CommissionAgreement[]> = ref([])
 const loadingData: Ref<boolean> = ref(false)
+const loadingAgreements: Ref<boolean> = ref(false)
 
 const formData: Ref<FormData> = ref({
   policy_number: '',
   insurance_company_id: null,
   line_of_business_id: null,
+  commission_agreement_id: null,
   start_date: '',
   expiry_date: '',
   premium: null,
@@ -89,10 +103,11 @@ watch(() => props.modelValue, (newVal: boolean) => {
       policy_number: '',
       insurance_company_id: null,
       line_of_business_id: null,
+      commission_agreement_id: null,
       start_date: today.toISOString().split('T')[0] || '',
       expiry_date: oneYearLater.toISOString().split('T')[0] || '',
       premium: null,
-      commission_rate: null, // Will be auto-filled when LOB is selected
+      commission_rate: null,
       statement_month: today.toISOString().substring(0, 7) || '', // YYYY-MM
       transaction_date: today.toISOString().split('T')[0] || '',
       // Activity tracking
@@ -103,6 +118,7 @@ watch(() => props.modelValue, (newVal: boolean) => {
         follow_up_date: null,
       },
     }
+    policyAgreements.value = []
   }
 })
 
@@ -164,8 +180,15 @@ const validateForm = (): string | null => {
   if (!formData.value.premium || formData.value.premium <= 0) {
     return 'Premium must be greater than 0'
   }
-  if (!formData.value.commission_rate || formData.value.commission_rate < 0 || formData.value.commission_rate > 100) {
-    return 'Commission rate must be between 0 and 100'
+  // When agreements are available, one must be selected
+  if (policyAgreements.value.length > 0 && !formData.value.commission_agreement_id) {
+    return 'Please select a commission agreement'
+  }
+  // When no agreements are configured, require manual rate entry
+  if (policyAgreements.value.length === 0) {
+    if (formData.value.commission_rate === null || formData.value.commission_rate < 0 || formData.value.commission_rate > 100) {
+      return 'Commission rate must be between 0 and 100'
+    }
   }
   if (!formData.value.statement_month) {
     return 'Statement month is required'
@@ -234,14 +257,55 @@ watch(() => formData.value.start_date, (newDate: string) => {
   }
 })
 
-// Auto-fill commission rate when line of business is selected
-watch(() => formData.value.line_of_business_id, (newLobId: number | null) => {
-  if (newLobId) {
-    const lob = linesOfBusiness.value.find((l: LineOfBusiness) => l.id === newLobId)
-    if (lob && lob.commission_rate) {
-      // Convert commission_rate from decimal (e.g., 0.15) to percentage (e.g., 15)
-      formData.value.commission_rate = parseFloat(String(lob.commission_rate)) * 100
+// Agreement items for the dropdown
+const agreementItems = computed(() =>
+  policyAgreements.value.map(a => ({
+    title: a.label
+      ? `${a.label} — ${(a.commission_rate * 100).toFixed(2)}%`
+      : `${(a.commission_rate * 100).toFixed(2)}%${a.end_date ? ` (ends ${a.end_date})` : ''}`,
+    value: a.id,
+  }))
+)
+
+// Load commission agreements when both company and line of business are selected
+watch(
+  [() => formData.value.insurance_company_id, () => formData.value.line_of_business_id],
+  async ([companyId, lobId]) => {
+    policyAgreements.value = []
+    formData.value.commission_agreement_id = null
+    formData.value.commission_rate = null
+
+    if (!companyId || !lobId) return
+
+    try {
+      loadingAgreements.value = true
+      policyAgreements.value = await commissionsApi.getForPolicy(companyId as number, lobId as number)
+
+      // Auto-select when only one agreement exists for this combination
+      if (policyAgreements.value.length === 1) {
+        const only = policyAgreements.value[0]
+        if (only) {
+          formData.value.commission_agreement_id = only.id
+          formData.value.commission_rate = parseFloat(String(only.commission_rate)) * 100
+        }
+      }
+    } catch (e) {
+      console.error('Error loading commission agreements:', e)
+    } finally {
+      loadingAgreements.value = false
     }
+  }
+)
+
+// Auto-fill commission rate when an agreement is selected
+watch(() => formData.value.commission_agreement_id, (agreementId: number | null) => {
+  if (!agreementId) {
+    formData.value.commission_rate = null
+    return
+  }
+  const agreement = policyAgreements.value.find(a => a.id === agreementId)
+  if (agreement) {
+    formData.value.commission_rate = parseFloat(String(agreement.commission_rate)) * 100
   }
 })
 </script>
@@ -315,6 +379,49 @@ watch(() => formData.value.line_of_business_id, (newLobId: number | null) => {
               />
             </VCol>
 
+            <!-- Commission Agreement -->
+            <VCol cols="12">
+              <VSelect
+                v-if="policyAgreements.length > 0 || loadingAgreements"
+                v-model="formData.commission_agreement_id"
+                :items="agreementItems"
+                item-title="title"
+                item-value="value"
+                label="Commission Agreement *"
+                :loading="loadingAgreements"
+                :disabled="loading || !formData.line_of_business_id"
+                hint="Select the commission rate that applies to this specific policy"
+                persistent-hint
+                required
+              />
+              <VAlert
+                v-else-if="formData.insurance_company_id && formData.line_of_business_id && !loadingAgreements"
+                type="warning"
+                variant="tonal"
+                density="compact"
+              >
+                No commission agreements configured for this company/line of business.
+                <RouterLink to="/admin/commissions/agreements" class="ms-1">Set one up first</RouterLink>
+                or enter a rate manually below.
+              </VAlert>
+            </VCol>
+
+            <!-- Commission Rate (auto-filled from agreement, or manual if no agreements) -->
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="formData.commission_rate"
+                label="Commission Rate"
+                type="number"
+                step="0.01"
+                suffix="%"
+                :hint="formData.commission_agreement_id ? 'Auto-filled from selected agreement' : 'Enter manually — no agreements configured'"
+                persistent-hint
+                :disabled="loading"
+                :readonly="!!formData.commission_agreement_id"
+                :required="policyAgreements.length === 0"
+              />
+            </VCol>
+
             <!-- Premium -->
             <VCol cols="12" md="6">
               <VTextField
@@ -346,22 +453,6 @@ watch(() => formData.value.line_of_business_id, (newLobId: number | null) => {
                 label="Expiry Date *"
                 type="date"
                 :disabled="loading"
-                required
-              />
-            </VCol>
-
-            <!-- Commission Rate -->
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="formData.commission_rate"
-                label="Commission Rate *"
-                type="number"
-                step="0.01"
-                suffix="%"
-                hint="Auto-filled from Line of Business"
-                persistent-hint
-                :disabled="loading"
-                readonly
                 required
               />
             </VCol>

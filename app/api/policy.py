@@ -7,6 +7,7 @@ from app.utils.query_optimization import optimize_policy_query
 from app.utils.optimistic_locking import check_version, increment_version, VersionMismatchError
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
+from app.auth import get_current_user
 from . import api_bp
 from .schemas import PolicySchema, PolicyActionSchema
 from marshmallow import ValidationError
@@ -244,6 +245,11 @@ def perform_policy_action(id):
     
     try:
         handler = PolicyEventHandler()
+        
+        # Get current user for commission attribution
+        _current_user = get_current_user()
+        _current_user_id = _current_user.id if _current_user else None
+        event_data['user_id'] = _current_user_id
         
         # RENEWAL: Create a new policy record for the new term
         if action == 'renewal':

@@ -300,6 +300,21 @@ const commissionsApi = {
     return response.data
   },
 
+  /**
+   * Get active agreements available for a specific policy (company + line of business).
+   * Used to populate the agreement selector when creating or editing a policy.
+   */
+  async getForPolicy(companyId: number, lobId: number): Promise<CompanyAgreement[]> {
+    const response = await api.get('/agreements', {
+      params: {
+        insurance_company_id: companyId,
+        line_of_business_id: lobId,
+        is_active: 'true',
+      },
+    })
+    return response.data.agreements || []
+  },
+
   // ==================== COMMISSION CALCULATIONS ====================
   
   /**

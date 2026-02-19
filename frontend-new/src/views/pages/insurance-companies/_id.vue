@@ -574,8 +574,8 @@ onMounted(async () => {
           />
           <VTextField
             v-model="editingAgreement.label"
-            label="Label (optional)"
-            hint="e.g. Standard, Young Driver, Fleet-5+"
+            label="Label"
+            hint="Recommended when you have multiple rates for the same LOB — e.g. 'Client ABC Rate', 'Standard', 'Fleet-5+'"
             persistent-hint
             class="mt-4"
           />
@@ -637,29 +637,34 @@ onMounted(async () => {
       </VCard>
     </VDialog>
 
-    <!-- ─── Conflicts Dialog ───────────────────────────────────────────── -->
+    <!-- ─── Existing Agreements Info Dialog ─────────────────────────── -->
     <VDialog v-model="conflictDialog" max-width="680">
       <VCard>
         <VCardTitle class="d-flex align-center px-6 py-4">
-          <VIcon icon="ri-alert-line" color="warning" class="me-2" />
-          Conflicting Agreements Found
+          <VIcon icon="ri-information-line" color="info" class="me-2" />
+          Other Agreements for This Line of Business
         </VCardTitle>
         <VDivider />
         <VCardText class="pa-6">
-          <VAlert type="warning" variant="tonal" class="mb-4">
-            The following agreements overlap. Proceeding may cause ambiguous commission calculations.
+          <VAlert type="info" variant="tonal" class="mb-4">
+            The following agreements already cover the same date range and line of business.
+            Multiple rates are intentional — each policy is assigned its own agreement at creation,
+            so different clients can have different negotiated rates.
           </VAlert>
           <div v-for="conflict in conflictResults" :key="conflict.id" class="mb-3">
             <VCard variant="outlined">
               <VCardText class="d-flex justify-space-between align-center">
                 <div>
-                  <div class="font-weight-bold">{{ getLobName(conflict.line_of_business_id) }}</div>
+                  <div class="font-weight-bold">
+                    {{ getLobName(conflict.line_of_business_id) }}
+                    <span v-if="conflict.label" class="text-medium-emphasis ms-1">({{ conflict.label }})</span>
+                  </div>
                   <div class="text-body-2">Rate: {{ formatRate(conflict.commission_rate) }}</div>
                   <div class="text-caption text-medium-emphasis">
                     {{ formatDate(conflict.effective_date) }} → {{ conflict.end_date ? formatDate(conflict.end_date) : 'Ongoing' }}
                   </div>
                 </div>
-                <VChip color="warning" size="small">Conflict</VChip>
+                <VChip color="info" size="small">Existing</VChip>
               </VCardText>
             </VCard>
           </div>
@@ -667,7 +672,7 @@ onMounted(async () => {
         <VCardActions class="px-6 pb-4">
           <VSpacer />
           <VBtn variant="text" @click="conflictDialog = false">Cancel</VBtn>
-          <VBtn color="warning" @click="saveAgreement(true); conflictDialog = false">Save Anyway</VBtn>
+          <VBtn color="primary" @click="saveAgreement(true); conflictDialog = false">Save</VBtn>
         </VCardActions>
       </VCard>
     </VDialog>

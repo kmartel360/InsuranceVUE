@@ -58,7 +58,7 @@ class CompanyAgreementService:
         end_date: Optional[date] = None,
         priority: int = 1,
         notes: Optional[str] = None,
-        check_conflicts: bool = True,
+        check_conflicts: bool = False,
         commit: bool = True
     ) -> CommissionCompanyAgreement:
         """

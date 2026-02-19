@@ -6,6 +6,7 @@ from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
 from app.services import ledger_service
+from app.auth import get_current_user
 from decimal import Decimal
 from datetime import date
 import models
@@ -120,6 +121,10 @@ def create_policy_event():
         
         handler = PolicyEventHandler()
         
+        # Get current user for commission attribution
+        _current_user = get_current_user()
+        _current_user_id = _current_user.id if _current_user else None
+        
         # Handle NBS (New Business) - creates new policy
         # Also handle renewals flagged with is_renewal=True
         if transaction_type == 'NBS':
@@ -212,7 +217,8 @@ def create_policy_event():
                 'transaction_date': transaction_date,
                 'premium': float(data['premium']),
                 'commission_rate': commission_rate,
-                'statement_month': data['statement_month']
+                'statement_month': data['statement_month'],
+                'user_id': _current_user_id,  # for commission attribution
             }
             
             # Include activity tracking parameters if provided
@@ -264,7 +270,8 @@ def create_policy_event():
                     'transaction_date': transaction_date,
                     'premium': float(data['premium']),
                     'commission_rate': float(data['commission_rate']),
-                    'statement_month': data['statement_month']
+                    'statement_month': data['statement_month'],
+                    'user_id': _current_user_id,  # for commission attribution
                 }
             )
 
