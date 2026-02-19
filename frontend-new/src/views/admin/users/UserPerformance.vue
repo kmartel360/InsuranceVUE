@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import usersExtendedApi, { type PerformanceVsTargets, type MonthlyPerformance } from '@/services/usersExtendedApi'
-import type { User } from '@/types'
+import usersExtendedApi, { type PerformanceVsTargets } from '@/services/usersExtendedApi'
 
 const route = useRoute()
 
 // State
 const loading = ref(false)
-const user = ref<User | null>(null)
 const performance = ref<PerformanceVsTargets | null>(null)
 const selectedYear = ref(new Date().getFullYear())
 

@@ -177,8 +177,6 @@ onBeforeUnmount(() => {
 </template>
 
 <script lang="ts">
-import { onBeforeUnmount } from 'vue'
-
 export default {
   name: 'MonthlyCommissionSummary',
 }

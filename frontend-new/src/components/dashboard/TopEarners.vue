@@ -7,7 +7,7 @@ interface Props {
   limit?: number
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   period: 'month',
   limit: 5,
 })

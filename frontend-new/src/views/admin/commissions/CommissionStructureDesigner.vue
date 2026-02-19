@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import commissionsApi, { type CreateStructureRequest, type UpdateStructureRequest } from '@/services/commissionsApi'
 import organizationsApi from '@/services/organizationsApi'
@@ -87,7 +87,7 @@ const previewCommission = computed(() => {
 const fetchBranches = async () => {
   try {
     const response = await organizationsApi.getBranches({ is_active: true })
-    branches.value = response.data
+    branches.value = response.branches
   } catch (error) {
     console.error('Error fetching branches:', error)
   }
@@ -118,9 +118,6 @@ const handleSave = async () => {
   saving.value = true
   try {
     // Build transaction_types string
-    const transactionTypesString = selectedTransactionTypes.value.length > 0
-      ? selectedTransactionTypes.value.join(',')
-      : undefined
 
     if (isEditMode.value) {
       const data: UpdateStructureRequest = {

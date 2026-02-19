@@ -80,7 +80,7 @@ const saveBrokerage = async () => {
     if (editingBrokerage.value.id) {
       await organizationsApi.updateBrokerage(editingBrokerage.value.id, editingBrokerage.value)
     } else {
-      await organizationsApi.createBrokerage(editingBrokerage.value)
+      await organizationsApi.createBrokerage(editingBrokerage.value as import('@/services/organizationsApi').CreateBrokerageRequest)
     }
     await fetchBrokerages()
     closeDialog()

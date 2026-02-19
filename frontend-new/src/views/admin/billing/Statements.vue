@@ -31,7 +31,7 @@ const creating = ref(false)
 const createForm = ref<CreateStatementRequest>({
   insurance_company_id: 0,
   statement_month: '',
-  statement_date: new Date().toISOString().split('T')[0],
+  statement_date: new Date().toISOString().split('T')[0]!,
   reported_premium: 0,
   reported_commission: 0,
   file_name: '',
@@ -138,7 +138,7 @@ const openCreateDialog = () => {
   createForm.value = {
     insurance_company_id: 0,
     statement_month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
-    statement_date: now.toISOString().split('T')[0],
+    statement_date: now.toISOString().split('T')[0]!,
     reported_premium: 0,
     reported_commission: 0,
     file_name: '',
@@ -214,7 +214,7 @@ const formatCurrency = (v: number) =>
 const formatMonth = (ym: string) => {
   if (!ym) return ''
   const [year, month] = ym.split('-')
-  const d = new Date(parseInt(year), parseInt(month) - 1, 1)
+  const d = new Date(parseInt(year ?? '0'), parseInt(month ?? '0') - 1, 1)
   return d.toLocaleString('default', { month: 'long', year: 'numeric' })
 }
 

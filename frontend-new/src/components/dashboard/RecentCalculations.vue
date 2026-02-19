@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import commissionsApi from '@/services/commissionsApi'
 import type { CommissionCalculation } from '@/types'
 
 // Props
@@ -156,8 +155,6 @@ onBeforeUnmount(() => {
 </template>
 
 <script lang="ts">
-import { onBeforeUnmount } from 'vue'
-
 export default {
   name: 'RecentCalculations',
 }

@@ -153,7 +153,7 @@ const confirmReconcile = async () => {
   try {
     const resp = await statementsApi.reconcile(statementId.value, reconcileAllowUnmatched.value)
     reconcileDialog.value = false
-    const entriesWritten = resp.data.ledger_entries_written ?? resp.data.entries_created ?? 0
+    const entriesWritten = resp.data.ledger_entries_written ?? (resp.data as any).entries_created ?? 0
     showSnackbar(
       `Statement ${resp.data.status ?? 'reconciled'} — ${entriesWritten} ledger entries written`,
       'success',
@@ -257,9 +257,9 @@ const parseAndAddItems = async () => {
       raw_policy_number: cols[0] || '',
       raw_transaction_type: cols[1] || '',
       raw_insured_name: cols[2] || '',
-      raw_premium: parseFloat(cols[3]) || undefined,
-      raw_commission_rate: parseFloat(cols[4]) || undefined,
-      raw_commission: parseFloat(cols[5]) || undefined,
+      raw_premium: parseFloat(cols[3] ?? '') || undefined,
+      raw_commission_rate: parseFloat(cols[4] ?? '') || undefined,
+      raw_commission: parseFloat(cols[5] ?? '') || undefined,
     })
   }
 
@@ -301,7 +301,7 @@ const formatPct = (v?: number | null) => {
 const formatMonth = (ym: string) => {
   if (!ym) return ''
   const [year, month] = ym.split('-')
-  return new Date(parseInt(year), parseInt(month) - 1, 1).toLocaleString(
+  return new Date(parseInt(year ?? '0'), parseInt(month ?? '0') - 1, 1).toLocaleString(
     'default', { month: 'long', year: 'numeric' },
   )
 }

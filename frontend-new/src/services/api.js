@@ -195,6 +195,30 @@ export const policyTypeApi = {
   }
 }
 
+// Line of Business API
+export const lineOfBusinessApi = {
+  getAll(params = {}) {
+    const query = buildQueryString(params)
+    return api.get(`/line-of-business${query ? '?' + query : ''}`)
+  },
+
+  getOne(id) {
+    return api.get(`/line-of-business/${id}`)
+  },
+
+  create(data) {
+    return api.post('/line-of-business', data)
+  },
+
+  update(id, data) {
+    return api.put(`/line-of-business/${id}`, data)
+  },
+
+  delete(id) {
+    return api.delete(`/line-of-business/${id}`)
+  }
+}
+
 // Insurance Company API
 export const insuranceCompanyApi = {
   getAll(params = {}) {

@@ -41,7 +41,7 @@ const dialogTitle = computed(() => editingAgreement.value?.id ? 'Edit Agreement'
 const hasConflicts = computed(() => conflictResults.value.length > 0)
 
 const filteredAgreements = computed(() => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = new Date().toISOString().split('T')[0]!
   if (activeFilter.value === undefined) return agreements.value
   return agreements.value.filter(a => {
     const active = a.effective_date <= today && (!a.end_date || a.end_date >= today)
@@ -229,7 +229,7 @@ const saveAgreement = async (ignoreConflicts = false) => {
 const endAgreement = async (agreement: CompanyAgreement) => {
   if (!confirm(`End agreement for ${getLobName(agreement.line_of_business_id)}?`)) return
   try {
-    await commissionsApi.endAgreement(agreement.id, new Date().toISOString().split('T')[0])
+    await commissionsApi.endAgreement(agreement.id, new Date().toISOString().split('T')[0]!)
     fetchAgreements()
   } catch (error) {
     console.error('Error ending agreement:', error)
@@ -247,7 +247,7 @@ const formatRate = (rate: number) => `${(rate * 100).toFixed(2)}%`
 const formatDate = (date: string) => new Date(date).toLocaleDateString('en-CA')
 
 const isActive = (agreement: CompanyAgreement) => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = new Date().toISOString().split('T')[0]!
   return agreement.effective_date <= today && (!agreement.end_date || agreement.end_date >= today)
 }
 

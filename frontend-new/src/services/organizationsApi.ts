@@ -3,7 +3,6 @@ import { API_BASE_URL } from '@/config/api'
 import type { 
   Brokerage, 
   Branch, 
-  PaginatedResponse, 
   PaginationParams 
 } from '@/types'
 
@@ -223,6 +222,8 @@ const organizationsApi = {
     brokerage: Brokerage; 
     users: any[]; 
     stats: BranchStats; 
+    brokerage_agreements: any[];
+    user_agreements: any[];
     success: boolean 
   }> {
     const response = await api.get(`/branches/${id}`)
@@ -240,7 +241,7 @@ const organizationsApi = {
   /**
    * Update an existing branch
    */
-  async updateBranch(id: number, data: UpdateBranchRequest): Promise<{ branch: Branch; success: boolean; message: string }> {
+  async updateBranch(id: number, data: UpdateBranchRequest): Promise<{ branch: Branch; success: boolean; message: string; error?: string }> {
     const response = await api.put(`/branches/${id}`, data)
     return response.data
   },

@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import commissionsApi, { type AgreementSearchParams, type ConflictCheckRequest } from '@/services/commissionsApi'
 import type { CompanyAgreement, InsuranceCompany, LineOfBusiness } from '@/types'
-
-const router = useRouter()
 
 // State
 const agreements = ref<CompanyAgreement[]>([])
@@ -142,7 +139,7 @@ const saveAgreement = async (ignoreConflicts: boolean = false) => {
 }
 
 const endAgreement = async (agreement: CompanyAgreement) => {
-  const endDate = new Date().toISOString().split('T')[0]
+  const endDate = new Date().toISOString().split('T')[0]!
   
   try {
     await commissionsApi.endAgreement(agreement.id, endDate)
@@ -171,7 +168,7 @@ const formatDate = (date: string) => {
 }
 
 const isActive = (agreement: CompanyAgreement) => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = new Date().toISOString().split('T')[0]!
   return agreement.effective_date <= today && (!agreement.end_date || agreement.end_date >= today)
 }
 

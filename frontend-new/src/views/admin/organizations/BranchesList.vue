@@ -105,7 +105,7 @@ const saveBranch = async () => {
     if (editingBranch.value.id) {
       await organizationsApi.updateBranch(editingBranch.value.id, editingBranch.value)
     } else {
-      await organizationsApi.createBranch(editingBranch.value)
+      await organizationsApi.createBranch(editingBranch.value as import('@/services/organizationsApi').CreateBranchRequest)
     }
     await fetchBranches()
     closeDialog()
@@ -445,7 +445,7 @@ onMounted(async () => {
               required
             />
             <VTextField
-              v-model="editingBranch.address"
+              v-model="editingBranch.address1"
               label="Address"
               class="mt-4"
             />

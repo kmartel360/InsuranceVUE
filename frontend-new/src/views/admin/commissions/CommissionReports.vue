@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import commissionsApi from '@/services/commissionsApi'
 import usersExtendedApi, { type CommissionSummary } from '@/services/usersExtendedApi'
 import type { User } from '@/types'
 
