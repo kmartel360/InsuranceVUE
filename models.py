@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from app.extensions import db
 from sqlalchemy import CheckConstraint
-from sqlalchemy.orm import validates
+from sqlalchemy.orm import validates, backref as sa_backref
 
 # `db` is provided by `app.extensions` to ensure a single SQLAlchemy instance
 # is shared across the application and models.
@@ -2069,7 +2069,7 @@ class CommercialApplication(db.Model):
     submitted_at = db.Column(db.DateTime, nullable=True)
     
     # Relationships
-    client = db.relationship("Client", backref="commercial_applications")
+    client = db.relationship("Client", backref=sa_backref("commercial_applications", passive_deletes=True))
     document = db.relationship("Document", foreign_keys=[generated_document_id])
     app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
     template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
@@ -2386,7 +2386,7 @@ class CommissionCalculation(db.Model):
     # Relationships
     policy_event = db.relationship('PolicyEvent', backref='commission_calculation_detail', 
                                    foreign_keys=[policy_event_id])
-    policy = db.relationship('Policy', backref='commission_calculations', foreign_keys=[policy_id])
+    policy = db.relationship('Policy', backref=sa_backref('commission_calculations', passive_deletes=True), foreign_keys=[policy_id])
     
     def __repr__(self):
         return f'<CommissionCalculation {self.id} - ${self.total_commission}>'
@@ -2752,7 +2752,7 @@ class BillingLedger(db.Model):
     )
 
     # Relationships
-    policy = db.relationship('Policy', backref='ledger_entries', foreign_keys=[policy_id])
+    policy = db.relationship('Policy', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
     policy_event_rel = db.relationship('PolicyEvent', backref='ledger_entries', foreign_keys=[policy_event_id])
     insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
 
