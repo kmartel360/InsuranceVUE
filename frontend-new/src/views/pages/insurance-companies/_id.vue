@@ -3,6 +3,10 @@ import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+const isAdmin = computed(() => authStore.user?.is_admin === true)
 import commissionsApi, { type CreateAgreementRequest, type ConflictCheckRequest } from '@/services/commissionsApi'
 import type { CompanyAgreement, LineOfBusiness } from '@/types'
 
@@ -296,6 +300,7 @@ onMounted(async () => {
             </div>
           </div>
           <VBtn
+            v-if="isAdmin"
             color="error"
             variant="tonal"
             size="small"
@@ -312,7 +317,10 @@ onMounted(async () => {
             <VIcon start icon="ri-contacts-line" />
             Contact Information
           </VTab>
-          <VTab value="agreements">
+          <VTab
+            v-if="isAdmin"
+            value="agreements"
+          >
             <VIcon start icon="ri-file-list-3-line" />
             Commission Agreements
             <VChip
@@ -333,8 +341,8 @@ onMounted(async () => {
         <VWindowItem value="contact">
           <VCard>
             <VCardTitle class="d-flex align-center px-6 py-4">
-              <VIcon icon="ri-edit-line" class="me-2" />
-              Edit Company Details
+              <VIcon :icon="isAdmin ? 'ri-edit-line' : 'ri-information-line'" class="me-2" />
+              {{ isAdmin ? 'Edit Company Details' : 'Company Details' }}
             </VCardTitle>
             <VDivider />
             <VCardText class="pa-6">
@@ -408,7 +416,7 @@ onMounted(async () => {
                 </VCol>
               </VRow>
             </VCardText>
-            <VCardActions class="px-6 pb-6">
+            <VCardActions v-if="isAdmin" class="px-6 pb-6">
               <VSpacer />
               <VBtn
                 variant="text"
@@ -417,6 +425,7 @@ onMounted(async () => {
                 Reset
               </VBtn>
               <VBtn
+                v-if="isAdmin"
                 color="primary"
                 :loading="saving"
                 @click="saveCompany"

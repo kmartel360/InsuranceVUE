@@ -4,6 +4,10 @@ import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import PhoneEmailEditor from '@/components/PhoneEmailEditor.vue'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+const isAdmin = computed(() => authStore.user?.is_admin === true)
 
 const router = useRouter()
 
@@ -273,6 +277,7 @@ onMounted(() => {
         <span class="ms-2">Insurance Companies</span>
         <VSpacer />
         <VBtn
+          v-if="isAdmin"
           color="primary"
           @click="newCompany"
         >
@@ -332,6 +337,7 @@ onMounted(() => {
                     <VTooltip activator="parent">View Details</VTooltip>
                   </VBtn>
                   <VBtn
+                    v-if="isAdmin"
                     size="small"
                     variant="text"
                     icon
@@ -341,6 +347,7 @@ onMounted(() => {
                     <VTooltip activator="parent">Quick Edit</VTooltip>
                   </VBtn>
                   <VBtn
+                    v-if="isAdmin"
                     size="small"
                     variant="text"
                     icon

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import VerticalNavSectionTitle from '@/@layouts/components/VerticalNavSectionTitle.vue'
-import VerticalNavGroup from '@layouts/components/VerticalNavGroup.vue'
 import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
+import { computed } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+const isAdmin = computed(() => authStore.user?.is_admin === true)
 </script>
 
-<template>  <!-- 👉 Dashboard -->
+<template>
+  <!-- 👉 Dashboard -->
   <VerticalNavLink
     :item="{
       title: 'Dashboard',
@@ -12,13 +17,11 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-dashboard-line',
     }"
   />
+
   <!-- 👉 Insurance Management -->
   <VerticalNavSectionTitle
-    :item="{
-      heading: 'Insurance Management',
-    }"
+    :item="{ heading: 'Insurance Management' }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Clients',
@@ -26,7 +29,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-group-line',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Activities',
@@ -34,7 +36,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-list-check-2',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Renewals',
@@ -42,7 +43,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-restart-line',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Marketing',
@@ -53,11 +53,8 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
 
   <!-- 👉 Analytics -->
   <VerticalNavSectionTitle
-    :item="{
-      heading: 'Analytics',
-    }"
+    :item="{ heading: 'Analytics' }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Book of Business',
@@ -65,7 +62,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-building-line',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Earnings',
@@ -76,11 +72,8 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
 
   <!-- 👉 Financials -->
   <VerticalNavSectionTitle
-    :item="{
-      heading: 'Financials',
-    }"
+    :item="{ heading: 'Financials' }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Budget',
@@ -88,7 +81,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-money-dollar-box-line',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Tax Estimator',
@@ -97,13 +89,10 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     }"
   />
 
-  <!-- 👉 Reference Data -->
+  <!-- 👉 Reference -->
   <VerticalNavSectionTitle
-    :item="{
-      heading: 'Contact Management',
-    }"
+    :item="{ heading: 'Reference' }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Insurance Companies',
@@ -111,7 +100,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       icon: 'ri-building-4-line',
     }"
   />
-  
   <VerticalNavLink
     :item="{
       title: 'Contacts',
@@ -120,21 +108,10 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     }"
   />
 
-  <!-- 👉 Settings -->
+  <!-- 👉 Account -->
   <VerticalNavSectionTitle
-    :item="{
-      heading: 'Settings',
-    }"
+    :item="{ heading: 'Account' }"
   />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Data Integrity',
-      icon: 'ri-database-2-line',
-      to: '/data-integrity',
-    }"
-  />
-  
   <VerticalNavLink
     :item="{
       title: 'Email Templates',
@@ -142,28 +119,6 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
       to: '/email-templates',
     }"
   />
-
-  <VerticalNavGroup
-    :item="{
-      title: 'Template Builder',
-      icon: 'ri-brush-line',
-    }"
-  >
-    <VerticalNavLink
-      :item="{
-        title: 'Visual Builder',
-        to: '/admin/template-management/builder',
-      }"
-    />
-    <VerticalNavLink
-      :item="{
-        title: 'Application Builder',
-        to: '/admin/template-management/application-builder',
-      }"
-    />
-  </VerticalNavGroup>
-
-  
   <VerticalNavLink
     :item="{
       title: 'Account Settings',
@@ -172,111 +127,17 @@ import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
     }"
   />
 
-  <!-- 👉 Administration -->
-  <VerticalNavSectionTitle
-    :item="{
-      heading: 'Administration',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'System Settings',
-      icon: 'ri-settings-3-line',
-      to: '/admin/system-settings',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'User Management',
-      icon: 'ri-user-settings-line',
-      to: '/admin/user-management',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Templates & Categories',
-      icon: 'ri-file-list-3-line',
-      to: '/admin/templates',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Template Management',
-      icon: 'ri-file-settings-line',
-      to: '/admin/template-management',
-    }"
-  />
-
-  <!-- 👉 Organizations -->
-  <VerticalNavSectionTitle
-    :item="{
-      heading: 'Organizations',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Brokerages',
-      icon: 'ri-building-line',
-      to: '/admin/organizations/brokerages',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Branches',
-      icon: 'ri-building-2-line',
-      to: '/admin/organizations/branches',
-    }"
-  />
-
-  <!-- 👉 Commissions -->
-  <VerticalNavSectionTitle
-    :item="{
-      heading: 'Commissions',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Commission Structures',
-      icon: 'ri-percent-line',
-      to: '/admin/commissions/structures',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Company Agreements',
-      icon: 'ri-file-text-line',
-      to: '/admin/commissions/agreements',
-    }"
-  />
-  
-  <VerticalNavLink
-    :item="{
-      title: 'Commission Reports',
-      icon: 'ri-bar-chart-box-line',
-      to: '/admin/commissions/reports',
-    }"
-  />
-
-  <!-- 👉 Billing -->
-  <VerticalNavSectionTitle
-    :item="{
-      heading: 'Billing',
-    }"
-  />
-
-  <VerticalNavLink
-    :item="{
-      title: 'Insurer Statements',
-      icon: 'ri-file-list-2-line',
-      to: '/admin/billing/statements',
-    }"
-  />
+  <!-- 👉 Admin — visible to admins only -->
+  <template v-if="isAdmin">
+    <VerticalNavSectionTitle
+      :item="{ heading: 'Administration' }"
+    />
+    <VerticalNavLink
+      :item="{
+        title: 'Admin Panel',
+        icon: 'ri-shield-user-line',
+        to: '/admin/dashboard',
+      }"
+    />
+  </template>
 </template>

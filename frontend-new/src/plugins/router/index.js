@@ -21,6 +21,14 @@ router.beforeEach((to, from, next) => {
     return next('/')
   }
 
+  // Admin-only route guard
+  if (to.meta?.requiresAdmin) {
+    const user = JSON.parse(localStorage.getItem('user') || 'null')
+    if (!user?.is_admin) {
+      return next('/dashboard')
+    }
+  }
+
   next()
 })
 
