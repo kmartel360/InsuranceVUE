@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { DialogDescription } from 'reka-ui'
 import axios from '@/config/api'
 
 interface Contact {
@@ -227,7 +226,6 @@ onMounted(loadContacts)
       :options="{ title: edited.id ? 'Edit Contact' : 'New Contact', size: 'md' }"
     >
       <template #body-content>
-        <DialogDescription class="sr-only">Fill in the contact fields below</DialogDescription>
         <div class="space-y-3">
           <div v-if="errorMsg" class="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
             {{ errorMsg }}
@@ -235,59 +233,31 @@ onMounted(loadContacts)
 
           <div>
             <label class="block text-xs font-medium text-gray-700 mb-1">Name <span class="text-red-500">*</span></label>
-            <input
-              v-model="edited.name"
-              type="text"
-              placeholder="Full name"
-              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+            <TextInput v-model="edited.name" type="text" placeholder="Full name" class="w-full" />
           </div>
 
           <div>
             <label class="block text-xs font-medium text-gray-700 mb-1">Address Line 1</label>
-            <input
-              v-model="edited.address1"
-              type="text"
-              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+            <TextInput v-model="edited.address1" type="text" class="w-full" />
           </div>
 
           <div>
             <label class="block text-xs font-medium text-gray-700 mb-1">Address Line 2</label>
-            <input
-              v-model="edited.address2"
-              type="text"
-              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+            <TextInput v-model="edited.address2" type="text" class="w-full" />
           </div>
 
           <div class="grid grid-cols-3 gap-3">
             <div class="col-span-1">
               <label class="block text-xs font-medium text-gray-700 mb-1">City</label>
-              <input
-                v-model="edited.city"
-                type="text"
-                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+              <TextInput v-model="edited.city" type="text" class="w-full" />
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-700 mb-1">Province</label>
-              <input
-                v-model="edited.province"
-                type="text"
-                maxlength="2"
-                placeholder="ON"
-                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase"
-              />
+              <TextInput v-model="edited.province" type="text" placeholder="ON" class="w-full uppercase" />
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-700 mb-1">Postal Code</label>
-              <input
-                v-model="edited.postal_code"
-                type="text"
-                placeholder="A1A 1A1"
-                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
+              <TextInput v-model="edited.postal_code" type="text" placeholder="A1A 1A1" class="w-full" />
             </div>
           </div>
         </div>
