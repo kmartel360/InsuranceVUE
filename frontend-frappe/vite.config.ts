@@ -14,7 +14,18 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['highlight.js', 'feather-icons'],
+    // frappe-ui and its deps ship as CJS — force esbuild to pre-bundle them
+    // so Vite can synthesise the missing `default` exports
+    include: [
+      'highlight.js',
+      'highlight.js/lib/core',
+      'feather-icons',
+      'interactjs',
+      'debug',
+      'debug/src/browser',
+      'dayjs',
+      'slugify',
+    ],
   },
   server: {
     port: 5174,

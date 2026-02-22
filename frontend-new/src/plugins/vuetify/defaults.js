@@ -18,11 +18,15 @@ export default {
     color: 'primary',
   },
   VBtn: {
-    // set v-btn default color to primary
     color: 'primary',
+    size: 'small',
+  },
+  VCard: {
+    elevation: 0,
   },
   VChip: {
     elevation: 0,
+    size: 'small',
   },
   VMenu: {
     offset: '2px',
@@ -62,7 +66,7 @@ export default {
     hideDetails: 'auto',
   },
   VSelect: {
-    variant: 'outlined',
+    variant: 'filled',
     color: 'primary',
     hideDetails: 'auto',
     density: 'comfortable',
@@ -102,31 +106,31 @@ export default {
     },
   },
   VTextField: {
-    variant: 'outlined',
+    variant: 'filled',
     density: 'comfortable',
     color: 'primary',
     hideDetails: 'auto',
   },
   VAutocomplete: {
-    variant: 'outlined',
+    variant: 'filled',
     color: 'primary',
     density: 'comfortable',
     hideDetails: 'auto',
   },
   VCombobox: {
-    variant: 'outlined',
+    variant: 'filled',
     color: 'primary',
     hideDetails: 'auto',
     density: 'comfortable',
   },
   VFileInput: {
-    variant: 'outlined',
+    variant: 'filled',
     color: 'primary',
     hideDetails: 'auto',
     density: 'comfortable',
   },
   VTextarea: {
-    variant: 'outlined',
+    variant: 'filled',
     color: 'primary',
     hideDetails: 'auto',
     density: 'comfortable',
