@@ -8,6 +8,7 @@ from app.utils.optimistic_locking import check_version, increment_version, Versi
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
 from app.auth import get_current_user
+from models import UserCommissionAgreement
 from . import api_bp
 from .schemas import PolicySchema, PolicyActionSchema
 from marshmallow import ValidationError
@@ -105,8 +106,16 @@ def create_policy(policy):
     # Auto-fill branch_id / writing_user_id from the logged-in user when not provided
     current_user = get_current_user()
     if current_user:
-        if not policy.branch_id and current_user.branch_id:
-            policy.branch_id = current_user.branch_id
+        # Resolve branch_id: prefer current_user.branch_id, fall back to UCA table
+        resolved_branch_id = current_user.branch_id
+        if not resolved_branch_id:
+            uca = UserCommissionAgreement.query.filter_by(
+                user_id=current_user.id, is_active=True
+            ).order_by(UserCommissionAgreement.id.desc()).first()
+            if uca:
+                resolved_branch_id = uca.branch_id
+        if not policy.branch_id and resolved_branch_id:
+            policy.branch_id = resolved_branch_id
         if not policy.writing_user_id:
             policy.writing_user_id = current_user.id
     db.session.add(policy)
@@ -257,6 +266,15 @@ def perform_policy_action(id):
         _current_user = get_current_user()
         _current_user_id = _current_user.id if _current_user else None
         event_data['user_id'] = _current_user_id
+
+        # Resolve current user's branch (User.branch_id → UCA fallback)
+        _resolved_branch_id = (_current_user.branch_id if _current_user else None)
+        if not _resolved_branch_id and _current_user:
+            _uca = UserCommissionAgreement.query.filter_by(
+                user_id=_current_user.id, is_active=True
+            ).order_by(UserCommissionAgreement.id.desc()).first()
+            if _uca:
+                _resolved_branch_id = _uca.branch_id
         
         # RENEWAL: Create a new policy record for the new term
         if action == 'renewal':
@@ -317,7 +335,7 @@ def perform_policy_action(id):
                 'is_active': True,
                 'statement_month': statement_month_date,
                 # Carry forward assignment/billing fields from the previous term
-                'branch_id': policy.branch_id,
+                'branch_id': policy.branch_id or _resolved_branch_id,
                 'writing_user_id': _current_user_id or policy.writing_user_id,
                 'servicing_user_id': policy.servicing_user_id,
                 'billing_type': policy.billing_type or 'company_bill',
