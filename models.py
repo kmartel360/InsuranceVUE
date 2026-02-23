@@ -1276,6 +1276,28 @@ class RefreshToken(db.Model):
         return f"<RefreshToken {self.id} user={self.user_id} revoked={self.revoked}>"
 
 
+class TokenBlacklist(db.Model):
+    """Server-side JWT blacklist.  One row per revoked token (identified by jti claim).
+
+    On logout the token's jti is inserted here.  verify_token() rejects any
+    token whose jti is present in this table even if the signature is valid.
+    Rows are safe to delete once expires_at has passed.
+    """
+    __tablename__ = "token_blacklist"
+    id = db.Column(db.Integer, primary_key=True)
+    # UUID stored as string; indexed for O(1) look-up on every request
+    jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    revoked_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Copy of the JWT exp claim — used by purge-token-blacklist CLI to prune old rows
+    expires_at = db.Column(db.DateTime, nullable=False)
+
+    user = db.relationship("User", foreign_keys=[user_id], backref="revoked_tokens")
+
+    def __repr__(self):
+        return f"<TokenBlacklist jti={self.jti} user={self.user_id}>"
+
+
 class AuditLog(db.Model):
     """Audit trail for tracking changes to entities."""
     __tablename__ = "audit_logs"

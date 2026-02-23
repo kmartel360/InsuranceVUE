@@ -41,8 +41,9 @@ class Config:
     APIFAIRY_UI_PATH = '/apidocs'
     # Keep explicit for clarity (APIFairy default is '/apispec.json')
     APIFAIRY_APISPEC_PATH = '/apispec.json'    
-    # File upload configuration
-    MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB max file upload
+    # File upload configuration — matches DocumentService.MAX_FILE_SIZE (10 MB).
+    # Flask rejects uploads larger than this before they reach any handler.
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10MB max file upload
     UPLOAD_FOLDER = os.getenv('UPLOAD_FOLDER', 'instance/uploads')
     TEMPLATE_FOLDER = os.getenv('TEMPLATE_FOLDER', 'instance/document_templates')
     # Email template broker information

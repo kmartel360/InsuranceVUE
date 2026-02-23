@@ -1,6 +1,6 @@
 from flask import Flask
 from .config import Config
-from .extensions import db, migrate, ma, cors, admin, sess, apifairy
+from .extensions import db, migrate, ma, cors, admin, sess, apifairy, limiter
 import click
 
 
@@ -23,9 +23,9 @@ def create_app(config_object=Config):
     sess.init_app(app)
     
     apifairy.init_app(app)
+    limiter.init_app(app)
 
     # Import models and admin helpers lazily to ensure db metadata is available
-    from flask_admin.contrib.sqla import ModelView
     # application models (project root)
     import models as app_models
 
@@ -63,17 +63,30 @@ def create_app(config_object=Config):
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
 
-    # Add security headers (excluding CSP which is handled by web server/CDN)
     @app.after_request
     def add_security_headers(response):
         """Add security headers to all responses."""
-        # Other security headers
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'DENY'
-        response.headers['X-XSS-Protection'] = '1; mode=block'
+        # X-XSS-Protection is deprecated and can cause issues in modern browsers;
+        # CSP (set below / by nginx) is the correct replacement.
+        response.headers.discard('X-XSS-Protection')
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-        
+        response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()'
+        # HSTS: tell browsers to use HTTPS for 1 year, include subdomains.
+        # Only effective over HTTPS — harmless on HTTP dev traffic.
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
+
+    @app.before_request
+    def protect_api_docs():
+        """Require admin authentication to access the Swagger UI and OpenAPI spec."""
+        from flask import request as _req, g as _g, jsonify as _jsonify
+        protected = ('/apidocs', '/apispec.json')
+        if _req.path.startswith(protected):
+            user = getattr(_g, 'current_user', None)
+            if user is None or not (user.is_admin or any(r.name == 'admin' for r in user.roles)):
+                return _jsonify({'error': 'Admin authentication required to view API docs'}), 401
 
     # CLI helper: create DB tables
     @app.cli.command('init-db')
@@ -140,6 +153,18 @@ def create_app(config_object=Config):
 
             db.session.commit()
             print(f'Admin user {email} created/updated.')
+
+    # CLI helper: purge expired token blacklist rows
+    @app.cli.command('purge-token-blacklist')
+    def purge_token_blacklist():
+        """Delete expired rows from the token_blacklist table."""
+        with app.app_context():
+            from datetime import datetime as _dt
+            count = app_models.TokenBlacklist.query.filter(
+                app_models.TokenBlacklist.expires_at < _dt.utcnow()
+            ).delete()
+            db.session.commit()
+            print(f'Purged {count} expired token blacklist entries.')
 
     # CLI helper: update expired policies
     @app.cli.command('update-expired-policies')

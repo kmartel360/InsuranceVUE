@@ -105,9 +105,14 @@ def update_current_user():
 
 @api_bp.route('/users/<int:id>', methods=['GET'])
 @response(user_schema)
-@other_responses({404: 'User not found'})
+@other_responses({401: 'Not authenticated', 403: 'Forbidden', 404: 'User not found'})
 def get_user(id):
-    """Get a user by ID"""
+    """Get a user by ID (admin only, or own record)"""
+    requester = getattr(g, 'current_user', None)
+    if not requester:
+        return jsonify({'error': 'Not authenticated'}), 401
+    if requester.id != id and not (requester.is_admin or any(r.name == 'admin' for r in requester.roles)):
+        return jsonify({'error': 'Forbidden'}), 403
     user = models.User.query.get_or_404(id)
     return user
 
@@ -124,9 +129,16 @@ def get_user(id):
 
 
 @api_bp.route('/users/<int:id>', methods=['PUT'])
-@other_responses({404: 'User not found'})
+@other_responses({401: 'Not authenticated', 403: 'Forbidden', 404: 'User not found'})
 def update_user(id):
-    """Update a user"""
+    """Update a user (admin only)"""
+    requester = getattr(g, 'current_user', None)
+    if not requester:
+        return jsonify({'error': 'Not authenticated'}), 401
+    is_admin_user = requester.is_admin or any(r.name == 'admin' for r in requester.roles)
+    if not is_admin_user:
+        return jsonify({'error': 'Forbidden — admin access required'}), 403
+
     existing = models.User.query.get_or_404(id)
     raw = request.get_json() or {}
 
@@ -177,9 +189,17 @@ def update_user(id):
 
 
 @api_bp.route('/users/<int:id>', methods=['DELETE'])
-@other_responses({404: 'User not found'})
+@other_responses({401: 'Not authenticated', 403: 'Forbidden', 404: 'User not found'})
 def delete_user(id):
-    """Delete a user"""
+    """Delete a user (admin only)"""
+    requester = getattr(g, 'current_user', None)
+    if not requester:
+        return jsonify({'error': 'Not authenticated'}), 401
+    is_admin_user = requester.is_admin or any(r.name == 'admin' for r in requester.roles)
+    if not is_admin_user:
+        return jsonify({'error': 'Forbidden — admin access required'}), 403
+    if requester.id == id:
+        return jsonify({'error': 'Cannot delete your own account'}), 403
     user = models.User.query.get_or_404(id)
     db.session.delete(user)
     db.session.commit()

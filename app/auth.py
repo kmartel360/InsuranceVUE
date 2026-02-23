@@ -2,10 +2,11 @@ from flask import Blueprint, request, jsonify, g
 from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
-from app.extensions import db
+from app.extensions import db, limiter
 import models
 import jwt
 import os
+import uuid
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
@@ -22,19 +23,23 @@ token_auth = HTTPTokenAuth(scheme='Bearer')
 def verify_bearer_token(token):
     """
     Verify JWT token for APIFairy @authenticate decorator.
-    
+
     This function is called by HTTPTokenAuth when @authenticate(token_auth) is used.
     Returns the user object if token is valid, None otherwise.
     """
     if not token:
         return None
-    
+
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+
+        # Reject tokens that have been explicitly revoked (logout blacklist)
+        jti = payload.get('jti')
+        if jti and models.TokenBlacklist.query.filter_by(jti=jti).first():
+            return None
+
         user = models.User.query.get(payload['user_id'])
-        
         if user and user.active:
-            # Store user in flask g object for access in route handlers
             g.current_user = user
             return user
         return None
@@ -63,13 +68,20 @@ def token_auth_error(status):
     }), 401
 
 
-def generate_token(user):
-    """Generate JWT token for a user"""
+def generate_token(user, expiration_hours=None):
+    """Generate JWT token for a user.
+
+    Args:
+        user: User model instance
+        expiration_hours: Override the default expiry (e.g. 1 for password-reset tokens)
+    """
+    hours = expiration_hours if expiration_hours is not None else JWT_EXPIRATION_HOURS
     payload = {
+        'jti': str(uuid.uuid4()),  # Unique token ID — used for server-side blacklisting
         'user_id': user.id,
         'email': user.email,
         'username': user.username,
-        'exp': datetime.utcnow() + timedelta(hours=JWT_EXPIRATION_HOURS),
+        'exp': datetime.utcnow() + timedelta(hours=hours),
         'iat': datetime.utcnow()
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
@@ -77,9 +89,13 @@ def generate_token(user):
 
 
 def verify_token(token):
-    """Verify JWT token and return user data"""
+    """Verify JWT token and return payload, or None if invalid/blacklisted."""
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        # Reject blacklisted tokens
+        jti = payload.get('jti')
+        if jti and models.TokenBlacklist.query.filter_by(jti=jti).first():
+            return None
         return payload
     except jwt.ExpiredSignatureError:
         return None
@@ -89,75 +105,14 @@ def verify_token(token):
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
-    """Register a new user"""
-    data = request.get_json()
-    
-    if not data:
-        return jsonify({'error': 'No data provided'}), 400
-    
-    email = data.get('email', '').strip()
-    username = data.get('username', '').strip()
-    password = data.get('password', '')
-    
-    # Validation
-    if not email or not password:
-        return jsonify({'error': 'Email and password are required'}), 400
-    
-    if not username:
-        username = email.split('@')[0]  # Use email prefix as default username
-    
-    # Check if user already exists
-    existing_user = models.User.query.filter(
-        (models.User.email == email) | (models.User.username == username)
-    ).first()
-    
-    if existing_user:
-        if existing_user.email == email:
-            return jsonify({'error': 'Email already registered'}), 400
-        else:
-            return jsonify({'error': 'Username already taken'}), 400
-    
-    try:
-        # Create new user
-        hashed_password = hash_password(password)
-        new_user = models.User(
-            email=email,
-            username=username,
-            password=hashed_password,
-            active=True,
-            confirmed_at=datetime.utcnow(),
-            fs_uniquifier=f"{email}_{datetime.utcnow().timestamp()}"
-        )
-        
-        db.session.add(new_user)
-        db.session.commit()
-        
-        # Generate token
-        token = generate_token(new_user)
-        
-        # Return user data
-        user_data = {
-            'id': new_user.id,
-            'email': new_user.email,
-            'username': new_user.username,
-            'active': new_user.active,
-            'is_admin': new_user.is_admin,
-            'roles': [{'id': role.id, 'name': role.name} for role in new_user.roles]
-        }
-        
-        return jsonify({
-            'access_token': token,
-            'user': user_data,
-            'message': 'Registration successful'
-        }), 201
-        
-    except Exception as e:
-        db.session.rollback()
-        print(f"Registration error: {e}")
-        return jsonify({'error': 'Registration failed. Please try again.'}), 500
+    """Self-registration is disabled. Users must be created by an administrator."""
+    return jsonify({
+        'error': 'Registration is disabled. Contact your administrator to create an account.'
+    }), 403
 
 
 @auth_bp.route('/login', methods=['POST'])
+@limiter.limit('20 per minute; 100 per hour')
 def login():
     """Login user and return JWT token"""
     data = request.get_json()
@@ -209,13 +164,37 @@ def login():
 
 @auth_bp.route('/logout', methods=['POST'])
 def logout():
-    """Logout user (client-side token removal)"""
-    # With JWT, logout is primarily handled client-side by removing the token
-    # This endpoint exists for consistency and can be used for cleanup if needed
+    """Logout user — blacklists the current JWT so it cannot be reused."""
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Bearer '):
+        token = auth_header.split(' ', 1)[1]
+        try:
+            # Decode without blacklist check so we can read the jti before revoking
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+            jti = payload.get('jti')
+            if jti:
+                exp_ts = payload.get('exp')
+                expires_at = (
+                    datetime.utcfromtimestamp(exp_ts) if exp_ts
+                    else datetime.utcnow() + timedelta(hours=JWT_EXPIRATION_HOURS)
+                )
+                # Only insert if not already revoked
+                if not models.TokenBlacklist.query.filter_by(jti=jti).first():
+                    entry = models.TokenBlacklist(
+                        jti=jti,
+                        user_id=payload['user_id'],
+                        expires_at=expires_at,
+                    )
+                    db.session.add(entry)
+                    db.session.commit()
+        except (jwt.InvalidTokenError, KeyError):
+            # Expired or malformed token — nothing to blacklist
+            pass
     return jsonify({'message': 'Logout successful'}), 200
 
 
 @auth_bp.route('/forgot-password', methods=['POST'])
+@limiter.limit('5 per minute; 20 per hour')
 def forgot_password():
     """Generate password reset token for user"""
     data = request.get_json()
@@ -238,17 +217,17 @@ def forgot_password():
     # Generate reset token (valid for 1 hour)
     reset_token = generate_token(user, expiration_hours=1)
     
-    # In production, you would send this via email
-    # For now, we'll return it directly for testing
-    print(f"🔑 Password reset token for {email}: {reset_token}")
-    
+    # TODO: send reset_token via email in production.
+    # Log to server console only — never expose the token in the API response.
+    print(f"[PASSWORD-RESET] Token for {email} (send via email, do not expose in response): {reset_token}")
+
     return jsonify({
-        'message': 'Password reset token generated',
-        'reset_token': reset_token  # Remove this in production, send via email instead
+        'message': 'If that email is registered, a password reset link has been sent.'
     }), 200
 
 
 @auth_bp.route('/reset-password', methods=['POST'])
+@limiter.limit('10 per minute')
 def reset_password():
     """Reset password using reset token"""
     data = request.get_json()
@@ -349,13 +328,13 @@ def get_current_user():
 # Public endpoints that don't require authentication
 PUBLIC_ENDPOINTS = [
     '/auth/login',
-    '/auth/register',
+    # /auth/register is disabled — users are created by admins only
     '/auth/forgot-password',
     '/auth/reset-password',
     '/health',
     '/static',  # Static files
-    '/admin',   # Admin interface (has its own auth)
-    '/api/policy-types',  # Reference data for forms
+    # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).
+    # NOTE: /api/policy-types removed from public list; authenticated users only.
 ]
 
 def is_public_endpoint(path):
@@ -369,11 +348,9 @@ def is_public_endpoint(path):
         if path.startswith(public_path):
             return True
     
-    # Allow document downloads with public tokens
-    # Path format: /api/clients/{customer_code}/documents/{doc_id}?public_token=...
-    if '/documents/' in path and request.args.get('public_token'):
-        return True
-    
+    # NOTE: public_token bypass removed — no endpoint currently validates the token,
+    # so it was an unconditional authentication bypass. Re-add only after
+    # implementing proper HMAC-signed token validation in the handler.
     return False
 
 

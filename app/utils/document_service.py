@@ -8,6 +8,15 @@ from werkzeug.datastructures import FileStorage
 from app.extensions import db
 from models import Document, DocumentCategory
 
+# python-magic is available in Linux/Docker (needs libmagic1 system package).
+# On Windows dev machines without libmagic it degrades gracefully: MIME sniffing
+# is skipped and only extension-based validation is used.
+try:
+    import magic as _magic
+    _MAGIC_AVAILABLE = True
+except (ImportError, OSError):
+    _MAGIC_AVAILABLE = False
+
 class DocumentService:
     """Service for handling document upload, storage, and retrieval."""
     
@@ -17,6 +26,38 @@ class DocumentService:
         'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'odt', 'ods'  # Documents
     }
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+
+    # Permitted MIME types for each extension.
+    # Multiple MIME types per extension handle OS/library variation.
+    EXTENSION_MIME_MAP: dict[str, set[str]] = {
+        'pdf':  {'application/pdf'},
+        'jpg':  {'image/jpeg'},
+        'jpeg': {'image/jpeg'},
+        'png':  {'image/png'},
+        'gif':  {'image/gif'},
+        'bmp':  {'image/bmp', 'image/x-bmp', 'image/x-ms-bmp'},
+        'webp': {'image/webp'},
+        'doc':  {'application/msword'},
+        'docx': {
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/zip',  # some magic libs report OOXML as zip
+        },
+        'xls':  {'application/vnd.ms-excel', 'application/x-cfb'},
+        'xlsx': {
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/zip',
+        },
+        'txt':  {'text/plain'},
+        'csv':  {'text/plain', 'text/csv', 'application/csv'},
+        'odt':  {
+            'application/vnd.oasis.opendocument.text',
+            'application/zip',
+        },
+        'ods':  {
+            'application/vnd.oasis.opendocument.spreadsheet',
+            'application/zip',
+        },
+    }
     
     # Get project root (parent of app directory)
     PROJECT_ROOT = Path(__file__).parent.parent.parent
@@ -144,16 +185,29 @@ class DocumentService:
         if not extension or extension not in cls.ALLOWED_EXTENSIONS:
             allowed = ', '.join(sorted(cls.ALLOWED_EXTENSIONS))
             raise ValueError(f"File type not allowed. Allowed types: {allowed}")
-        
-        # Check file size (if possible)
+
+        # Check file size
         file.seek(0, os.SEEK_END)
         file_size = file.tell()
         file.seek(0)  # Reset to beginning
-        
+
         if file_size > cls.MAX_FILE_SIZE:
             max_mb = cls.MAX_FILE_SIZE / (1024 * 1024)
             raise ValueError(f"File too large. Maximum size: {max_mb}MB")
-        
+
+        # MIME type sniffing — verify actual file content matches declared extension.
+        # Requires libmagic (available in Docker; gracefully skipped on Windows dev).
+        if _MAGIC_AVAILABLE:
+            header = file.read(2048)  # Read first 2 KB for magic detection
+            file.seek(0)
+            detected_mime = _magic.from_buffer(header, mime=True)
+            allowed_mimes = cls.EXTENSION_MIME_MAP.get(extension, set())
+            if allowed_mimes and detected_mime not in allowed_mimes:
+                raise ValueError(
+                    f"File content does not match the declared extension '.{extension}'. "
+                    f"Detected type: {detected_mime}"
+                )
+
         return original_filename, extension
     
     @classmethod

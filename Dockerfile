@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y \
     libreoffice-calc \
     libreoffice-java-common \
     default-jre-headless \
+    libmagic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements and install Python dependencies

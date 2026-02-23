@@ -1,35 +1,29 @@
 """Audit logging utilities for tracking changes."""
 from datetime import datetime
-from flask import request
 import json
 
 
 def get_operator():
     """
     Get the current operator/user from request context.
-    
+
+    Always derives identity from the verified JWT user stored in Flask g.
+    X-Operator / X-User headers are NOT trusted — callers could spoof them
+    to falsify audit trails.
+
     Returns:
         String identifier for the current user
     """
-    # Try to get from headers first
-    operator = request.headers.get('X-Operator')
-    if operator:
-        return operator
-        
-    operator = request.headers.get('X-User')
-    if operator:
-        return operator
-        
-    # Try to get from Flask g object (set by our JWT middleware)
+    # Primary source: authenticated user set by JWT middleware
     try:
         from flask import g
         if hasattr(g, 'current_user') and g.current_user:
             return g.current_user.email
     except Exception:
         pass
-        
-    # Default to 'web' for anonymous requests
-    return 'web'
+
+    # Default to 'anonymous' for unauthenticated requests (public endpoints)
+    return 'anonymous'
 
 
 def create_audit_log(db, operation, entity_type, entity_id, changes=None, note=None):
