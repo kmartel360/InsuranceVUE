@@ -4,6 +4,7 @@ Line of Business API
 Serves the `policy_type` table under both `/api/line-of-business` (new) and
 `/api/policy-types` (legacy backwards-compat alias) paths.
 """
+from flask import request
 from apifairy import body, response, other_responses
 from app.extensions import db
 from . import api_bp
@@ -77,31 +78,29 @@ def create_policy_type(lob):
 # ── PUT ──────────────────────────────────────────────────────────────────────
 
 @api_bp.route('/line-of-business/<int:id>', methods=['PUT'], endpoint='update_line_of_business')
-@body(lob_schema)
 @response(lob_schema)
 @other_responses({404: 'Line of business not found'})
-def update_line_of_business(lob, id):
+def update_line_of_business(id):
     """Update a line of business"""
     existing = models.LineOfBusiness.query.get_or_404(id)
+    data = request.get_json() or {}
     for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
-        val = getattr(lob, field, None)
-        if val is not None:
-            setattr(existing, field, val)
+        if field in data:
+            setattr(existing, field, data[field])
     db.session.commit()
     return existing
 
 
 @api_bp.route('/policy-types/<int:id>', methods=['PUT'], endpoint='update_policy_type')
-@body(lob_schema)
 @response(lob_schema)
 @other_responses({404: 'Line of business not found'})
-def update_policy_type(lob, id):
+def update_policy_type(id):
     """Update a line of business (legacy alias)"""
     existing = models.LineOfBusiness.query.get_or_404(id)
+    data = request.get_json() or {}
     for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
-        val = getattr(lob, field, None)
-        if val is not None:
-            setattr(existing, field, val)
+        if field in data:
+            setattr(existing, field, data[field])
     db.session.commit()
     return existing
 
