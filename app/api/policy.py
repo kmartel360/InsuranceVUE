@@ -102,6 +102,13 @@ def get_policy(id):
 @response(policy_schema, 201)
 def create_policy(policy):
     """Create a new policy"""
+    # Auto-fill branch_id / writing_user_id from the logged-in user when not provided
+    current_user = get_current_user()
+    if current_user:
+        if not policy.branch_id and current_user.branch_id:
+            policy.branch_id = current_user.branch_id
+        if not policy.writing_user_id:
+            policy.writing_user_id = current_user.id
     db.session.add(policy)
     db.session.commit()
     
@@ -308,7 +315,13 @@ def perform_policy_action(id):
                 'commission_rate': commission_rate,
                 'is_renewal': True,
                 'is_active': True,
-                'statement_month': statement_month_date
+                'statement_month': statement_month_date,
+                # Carry forward assignment/billing fields from the previous term
+                'branch_id': policy.branch_id,
+                'writing_user_id': _current_user_id or policy.writing_user_id,
+                'servicing_user_id': policy.servicing_user_id,
+                'billing_type': policy.billing_type or 'company_bill',
+                'commission_agreement_id': data.get('commission_agreement_id') or policy.commission_agreement_id,
             }
             new_policy = policy_schema.load(new_policy_data, session=db.session)
             db.session.add(new_policy)

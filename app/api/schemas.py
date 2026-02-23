@@ -111,7 +111,14 @@ class PolicySchema(ma.SQLAlchemySchema):
     has_auto_coverage = fields.Method('get_has_auto_coverage', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
-    
+
+    # Assignment / billing fields
+    branch_id = ma.auto_field()
+    writing_user_id = ma.auto_field()
+    servicing_user_id = ma.auto_field()
+    commission_agreement_id = ma.auto_field()
+    billing_type = ma.auto_field()
+
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
     
