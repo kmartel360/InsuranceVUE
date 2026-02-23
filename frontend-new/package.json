@@ -38,6 +38,7 @@
   "devDependencies": {
     "@antfu/eslint-config-vue": "0.43.1",
     "@antfu/utils": "0.7.10",
+    "@iconify-json/lucide": "^1.2.93",
     "@iconify-json/ri": "1.2.1",
     "@iconify/tools": "4.0.7",
     "@iconify/utils": "2.1.13",
