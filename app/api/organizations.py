@@ -1012,17 +1012,19 @@ def get_unassigned_users():
 
 @organizations_bp.route('/branches/<int:branch_id>/users/<int:user_id>/assign', methods=['POST'])
 def assign_user_to_branch(branch_id, user_id):
-    """Assign a user to a branch (sets User.branch_id)."""
+    """Assign a user to a branch (sets User.branch_id and User.brokerage_id)."""
     try:
-        Branch.query.get_or_404(branch_id)
+        branch = Branch.query.get_or_404(branch_id)
         user = User.query.get_or_404(user_id)
         user.branch_id = branch_id
+        user.brokerage_id = branch.brokerage_id
         db.session.commit()
         return jsonify({
             'success': True,
             'message': 'User assigned to branch',
             'user_id': user_id,
             'branch_id': branch_id,
+            'brokerage_id': branch.brokerage_id,
         })
     except Exception as e:
         db.session.rollback()
@@ -1031,10 +1033,11 @@ def assign_user_to_branch(branch_id, user_id):
 
 @organizations_bp.route('/branches/<int:branch_id>/users/<int:user_id>/remove', methods=['DELETE'])
 def remove_user_from_branch(branch_id, user_id):
-    """Remove a user from a branch (sets User.branch_id = None)."""
+    """Remove a user from a branch (sets User.branch_id and brokerage_id to None)."""
     try:
         user = User.query.filter_by(id=user_id, branch_id=branch_id).first_or_404()
         user.branch_id = None
+        user.brokerage_id = None
         db.session.commit()
         return jsonify({
             'success': True,

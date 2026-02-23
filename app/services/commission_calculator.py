@@ -117,8 +117,18 @@ class CommissionCalculator:
                 # Try to get from policy first
                 user_id = policy.writing_user_id or policy.servicing_user_id
             
-            # Get branch_id for structure lookup
+            # Get branch_id for structure lookup.
+            # If NULL on the policy (e.g. created before the auto-fill fix was deployed),
+            # resolve from the user's most-recent active UserCommissionAgreement.
             branch_id = policy.branch_id
+            if not branch_id and user_id:
+                uca_fallback = UserCommissionAgreement.query.filter_by(
+                    user_id=user_id, is_active=True
+                ).order_by(UserCommissionAgreement.id.desc()).first()
+                if uca_fallback:
+                    branch_id = uca_fallback.branch_id
+                    # Back-fill the policy so future calculations don't need this fallback
+                    policy.branch_id = branch_id
             
             # Calculate transaction date (use transaction_date or start_date)
             transaction_date = event.transaction_date or event.start_date or date.today()
@@ -299,12 +309,23 @@ class CommissionCalculator:
         # Priority 0: New-style BrokerageBranchAgreement + UserCommissionAgreement
         # These tables are populated by the current UI. When they exist they take
         # precedence over the legacy CommissionStructure monolith.
-        if branch_id:
-            branch_obj = Branch.query.get(branch_id)
+        #
+        # If branch_id is still NULL here but user_id is known, try to resolve
+        # branch from UCA (handles legacy policies created before auto-fill fix).
+        resolved_branch_id = branch_id
+        if not resolved_branch_id and user_id:
+            uca_for_branch = UserCommissionAgreement.query.filter_by(
+                user_id=user_id, is_active=True
+            ).order_by(UserCommissionAgreement.id.desc()).first()
+            if uca_for_branch:
+                resolved_branch_id = uca_for_branch.branch_id
+
+        if resolved_branch_id:
+            branch_obj = Branch.query.get(resolved_branch_id)
             if branch_obj and branch_obj.brokerage_id:
                 bba = BrokerageBranchAgreement.query.filter(
                     BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
-                    BrokerageBranchAgreement.branch_id == branch_id,
+                    BrokerageBranchAgreement.branch_id == resolved_branch_id,
                     BrokerageBranchAgreement.transaction_type == transaction_type,
                     BrokerageBranchAgreement.is_active == True,
                     or_(
@@ -322,7 +343,7 @@ class CommissionCalculator:
                     if user_id:
                         uca = UserCommissionAgreement.query.filter(
                             UserCommissionAgreement.user_id == user_id,
-                            UserCommissionAgreement.branch_id == branch_id,
+                            UserCommissionAgreement.branch_id == resolved_branch_id,
                             UserCommissionAgreement.transaction_type == transaction_type,
                             UserCommissionAgreement.is_active == True,
                             or_(
@@ -369,9 +390,9 @@ class CommissionCalculator:
                 return structure
         
         # Priority 2: Branch-specific structure
-        if branch_id:
+        if resolved_branch_id:
             # First check if branch has a linked commission_structure_id
-            branch = Branch.query.get(branch_id)
+            branch = Branch.query.get(resolved_branch_id)
             if branch and branch.commission_structure_id:
                 structure = CommissionStructure.query.filter(
                     CommissionStructure.id == branch.commission_structure_id,
@@ -385,7 +406,7 @@ class CommissionCalculator:
             
             # Fallback: Look for branch-specific structures
             structure = CommissionStructure.query.filter(
-                CommissionStructure.branch_id == branch_id,
+                CommissionStructure.branch_id == resolved_branch_id,
                 CommissionStructure.is_active == True,
                 or_(
                     CommissionStructure.effective_date.is_(None),

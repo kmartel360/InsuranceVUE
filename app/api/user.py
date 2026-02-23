@@ -160,7 +160,8 @@ def update_user(id):
 
     # PersonalInfo: write first/middle/last name fields
     if 'first_name' in raw or 'middle_name' in raw or 'last_name' in raw:
-        pi = existing.personal_info
+        # Explicitly query to avoid stale relationship cache returning None when a row exists
+        pi = models.PersonalInfo.query.filter_by(user_id=existing.id).first()
         if pi is None:
             pi = models.PersonalInfo(user_id=existing.id)
             db.session.add(pi)
