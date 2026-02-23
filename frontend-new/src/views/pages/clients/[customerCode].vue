@@ -288,18 +288,23 @@ const statusColor = (status: string): string => {
   return status === 'open' ? 'success' : 'default'
 }
 
-// Check if policy is commercial (LOB 1, 2, or 3)
+// Check if policy is commercial
 const isCommercialPolicy = (policy: Policy): boolean => {
-  // Convert to number since API may return as string
+  // Prefer the LOB's coverage_type field; fall back to hardcoded IDs for legacy data
+  if (policy.lob_coverage_type !== undefined && policy.lob_coverage_type !== null)
+    return policy.lob_coverage_type === 'commercial'
   const lobId = Number(policy.line_of_business_id)
   return !!(policy.line_of_business_id && [1, 2, 3].includes(lobId))
 }
 
-// Check if policy is auto (LOB 4 or line_of_business === 'AUTO')
+// Check if policy is auto
 const isAutoPolicy = (policy: Policy): boolean => {
+  // Prefer the LOB's coverage_type field; fall back to hardcoded IDs for legacy data
+  if (policy.lob_coverage_type !== undefined && policy.lob_coverage_type !== null)
+    return policy.lob_coverage_type === 'auto'
   const lobId = Number(policy.line_of_business_id)
   const lobName = policy.line_of_business?.toUpperCase()
-  return (policy.line_of_business_id && lobId === 4) || lobName === 'AUTO'
+  return !!(policy.line_of_business_id && lobId === 4) || lobName === 'AUTO'
 }
 
 const navigateToCommercialCoverage = (policy: Policy): void => {

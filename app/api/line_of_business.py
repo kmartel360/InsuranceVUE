@@ -84,7 +84,7 @@ def update_line_of_business(id):
     """Update a line of business"""
     existing = models.LineOfBusiness.query.get_or_404(id)
     data = request.get_json() or {}
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment', 'coverage_type']:
         if field in data:
             setattr(existing, field, data[field])
     db.session.commit()
@@ -98,7 +98,7 @@ def update_policy_type(id):
     """Update a line of business (legacy alias)"""
     existing = models.LineOfBusiness.query.get_or_404(id)
     data = request.get_json() or {}
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment', 'coverage_type']:
         if field in data:
             setattr(existing, field, data[field])
     db.session.commit()

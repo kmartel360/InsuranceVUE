@@ -76,6 +76,7 @@ export interface Policy {
   is_active?: boolean  // Active/inactive status (can be number for legacy compatibility)
   line_of_business?: string  // Line of business name (e.g., 'AUTO', 'COMMERCIAL')
   line_of_business_id?: number  // Line of business ID
+  lob_coverage_type?: 'auto' | 'commercial' | null  // Coverage form type from LOB
   insurance_company?: string  // Insurance company name
   insurance_company_id?: number  // Insurance company ID
   client_customer_code?: string  // Client's customer code (for navigation)
@@ -284,6 +285,7 @@ export interface LineOfBusiness {
   raw_lobs?: string                // Comma-separated import aliases
   is_active: boolean
   business_segment?: 'personal' | 'commercial' | null  // Personal lines vs commercial lines
+  coverage_type?: 'auto' | 'commercial' | null  // Which coverage form applies
 }
 
 /** @deprecated Use LineOfBusiness */

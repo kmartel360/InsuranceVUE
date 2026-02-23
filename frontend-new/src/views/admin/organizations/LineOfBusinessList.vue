@@ -21,11 +21,17 @@ const form = ref({
   raw_lobs: '',
   is_active: true,
   business_segment: null,
+  coverage_type: null,
 })
 
 const segmentOptions = [
   { title: 'Personal Lines', value: 'personal' },
   { title: 'Commercial Lines', value: 'commercial' },
+]
+
+const coverageTypeOptions = [
+  { title: 'Auto Coverage Form', value: 'auto' },
+  { title: 'Commercial Coverage Form', value: 'commercial' },
 ]
 
 const formErrors = ref({})
@@ -34,6 +40,7 @@ const formErrors = ref({})
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Segment', key: 'business_segment', sortable: true, align: 'center' },
+  { title: 'Coverage Form', key: 'coverage_type', sortable: true, align: 'center' },
   { title: 'Commission Rate', key: 'commission_rate', sortable: true, align: 'end' },
   { title: 'Raw LOBs', key: 'raw_lobs', sortable: false },
   { title: 'Active', key: 'is_active', sortable: true, align: 'center' },
@@ -69,7 +76,7 @@ async function fetchItems() {
 // ── Dialog open helpers ────────────────────────────────────────────────────
 function openNew() {
   editingId.value = null
-  form.value = { name: '', commission_rate: '', raw_lobs: '', is_active: true, business_segment: null }
+  form.value = { name: '', commission_rate: '', raw_lobs: '', is_active: true, business_segment: null, coverage_type: null }
   formErrors.value = {}
   dialog.value = true
 }
@@ -82,6 +89,7 @@ function openEdit(item) {
     raw_lobs: item.raw_lobs ?? '',
     is_active: item.is_active,
     business_segment: item.business_segment ?? null,
+    coverage_type: item.coverage_type ?? null,
   }
   formErrors.value = {}
   dialog.value = true
@@ -106,6 +114,7 @@ async function save() {
     raw_lobs: form.value.raw_lobs.trim() || null,
     is_active: form.value.is_active,
     business_segment: form.value.business_segment || null,
+    coverage_type: form.value.coverage_type || null,
   }
 
   saving.value = true
@@ -211,6 +220,27 @@ onMounted(fetchItems)
           <span v-else class="text-medium-emphasis text-caption">—</span>
         </template>
 
+        <!-- Coverage type chip -->
+        <template #item.coverage_type="{ item }">
+          <VChip
+            v-if="item.coverage_type === 'auto'"
+            color="blue"
+            size="small"
+            variant="tonal"
+          >
+            Auto
+          </VChip>
+          <VChip
+            v-else-if="item.coverage_type === 'commercial'"
+            color="deep-orange"
+            size="small"
+            variant="tonal"
+          >
+            Commercial
+          </VChip>
+          <span v-else class="text-medium-emphasis text-caption">—</span>
+        </template>
+
         <!-- Active chip -->
         <template #item.is_active="{ item }">
           <VChip
@@ -293,6 +323,18 @@ onMounted(fetchItems)
                 density="compact"
                 clearable
                 hint="Personal lines or commercial lines"
+                persistent-hint
+              />
+            </VCol>
+            <VCol cols="12" sm="6">
+              <VSelect
+                v-model="form.coverage_type"
+                label="Coverage Form"
+                :items="coverageTypeOptions"
+                variant="outlined"
+                density="compact"
+                clearable
+                hint="Which coverage form this LOB uses"
                 persistent-hint
               />
             </VCol>

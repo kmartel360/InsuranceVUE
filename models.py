@@ -20,6 +20,8 @@ class LineOfBusiness(db.Model):
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     # Whether this LOB belongs to personal lines or commercial lines
     business_segment = db.Column(db.String(20), nullable=True)  # 'personal' | 'commercial'
+    # Which coverage form applies: 'auto', 'commercial', or NULL (none/generic)
+    coverage_type = db.Column(db.String(20), nullable=True)  # 'auto' | 'commercial' | None
 
     def __repr__(self):
         return f"<LineOfBusiness {self.name}>"

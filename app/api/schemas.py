@@ -109,6 +109,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     actual_commission = ma.auto_field()
     has_commercial_coverage = fields.Method('get_has_commercial_coverage', dump_only=True)
     has_auto_coverage = fields.Method('get_has_auto_coverage', dump_only=True)
+    lob_coverage_type = fields.Method('get_lob_coverage_type', dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -141,6 +142,12 @@ class PolicySchema(ma.SQLAlchemySchema):
     def get_has_auto_coverage(self, obj):
         """Check if policy has auto coverage"""
         return obj.has_auto_coverage
+
+    def get_lob_coverage_type(self, obj):
+        """Return the coverage_type of the policy's line of business ('auto', 'commercial', or None)"""
+        if obj.line_of_business_rel:
+            return obj.line_of_business_rel.coverage_type
+        return None
 
 
 class PolicyEventSchema(ma.SQLAlchemySchema):
@@ -193,6 +200,7 @@ class LineOfBusinessSchema(ma.SQLAlchemySchema):
     raw_lobs = ma.auto_field()
     is_active = ma.auto_field()
     business_segment = ma.auto_field(required=False, allow_none=True)
+    coverage_type = ma.auto_field(required=False, allow_none=True)
 
 
 # Backward-compat alias
