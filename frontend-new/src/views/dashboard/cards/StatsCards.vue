@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 defineOptions({
   inheritAttrs: false
 })
@@ -15,25 +15,25 @@ const props = defineProps({
     <div class="d-flex align-center justify-space-between mb-2">
       <VIcon
         v-if="cardId === 'stats-clients'"
-        icon="ri-group-line"
+        icon="lucide:users"
         size="40"
         color="primary"
       />
       <VIcon
         v-else-if="cardId === 'stats-policies'"
-        icon="ri-file-list-3-line"
+        icon="lucide:files"
         size="40"
         color="success"
       />
       <VIcon
         v-else-if="cardId === 'stats-todos'"
-        icon="ri-checkbox-circle-line"
+        icon="lucide:check-circle"
         size="40"
         color="warning"
       />
       <VIcon
         v-else-if="cardId === 'stats-activity'"
-        icon="ri-line-chart-line"
+        icon="lucide:trending-up"
         size="40"
         color="info"
       />

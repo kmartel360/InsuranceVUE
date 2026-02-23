@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
@@ -30,40 +30,40 @@ const dataIssues = ref([])
 // Available card types
 const availableCards = [
   // Stats Cards (3 cols each on desktop)
-  { id: 'stats-clients', title: 'Client Stats', icon: 'ri-group-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-policies', title: 'Policy Stats', icon: 'ri-file-text-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-todos', title: 'Todo Stats', icon: 'ri-checkbox-circle-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-activity', title: 'Activity Rate', icon: 'ri-line-chart-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-clients', title: 'Client Stats', icon: 'lucide:users', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-policies', title: 'Policy Stats', icon: 'lucide:file-text', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-todos', title: 'Todo Stats', icon: 'lucide:check-circle', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-activity', title: 'Activity Rate', icon: 'lucide:trending-up', cols: 12, sm: 6, md: 3 },
   
   // Monthly Earnings (6 cols)
-  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'ri-money-dollar-circle-line', cols: 12, md: 6 },
+  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'lucide:circle-dollar-sign', cols: 12, md: 6 },
   
   // Upcoming Renewals (6 cols)
-  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'ri-calendar-event-line', cols: 12, md: 6 },
+  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'lucide:calendar-days', cols: 12, md: 6 },
   
   // Line of Business Breakdown (6 cols)
-  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'ri-pie-chart-line', cols: 12, md: 6 },
+  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'lucide:pie-chart', cols: 12, md: 6 },
   
   // Top Insurance Companies (6 cols)
-  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'ri-building-line', cols: 12, md: 6 },
+  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'lucide:building', cols: 12, md: 6 },
   
   // Recent Clients (6 cols)
-  { id: 'recent-clients', title: 'Recent Clients', icon: 'ri-user-line', cols: 12, md: 6 },
+  { id: 'recent-clients', title: 'Recent Clients', icon: 'lucide:user', cols: 12, md: 6 },
   
   // Pending Todos (6 cols)
-  { id: 'pending-todos', title: 'Pending Todos', icon: 'ri-list-check', cols: 12, md: 6 },
+  { id: 'pending-todos', title: 'Pending Todos', icon: 'lucide:list-checks', cols: 12, md: 6 },
   
   // Urgent Todos Only (4 cols)
-  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'ri-error-warning-line', cols: 12, sm: 6, md: 4 },
+  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'lucide:alert-circle', cols: 12, sm: 6, md: 4 },
   
   // Commercial Applications (4 cols)
-  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'ri-briefcase-line', cols: 12, sm: 6, md: 4 },
+  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'lucide:briefcase', cols: 12, sm: 6, md: 4 },
   
   // Data Integrity Issues (4 cols)
-  { id: 'data-integrity', title: 'Data Quality', icon: 'ri-database-2-line', cols: 12, sm: 6, md: 4 },
+  { id: 'data-integrity', title: 'Data Quality', icon: 'lucide:database', cols: 12, sm: 6, md: 4 },
   
   // Quick Actions (full width)
-  { id: 'quick-actions', title: 'Quick Actions', icon: 'ri-flashlight-line', cols: 12 },
+  { id: 'quick-actions', title: 'Quick Actions', icon: 'lucide:zap', cols: 12 },
 ]
 
 // Active cards configuration
@@ -307,7 +307,7 @@ const formatCurrency = (value) => {
             >
               <VIcon
                 start
-                :icon="editMode ? 'ri-check-line' : 'ri-settings-line'"
+                :icon="editMode ? 'lucide:check' : 'lucide:settings'"
               />
               {{ editMode ? 'Done' : 'Customize' }}
             </VBtn>
@@ -319,7 +319,7 @@ const formatCurrency = (value) => {
             >
               <VIcon
                 start
-                icon="ri-add-line"
+                icon="lucide:plus"
               />
               Add Card
             </VBtn>
@@ -346,7 +346,7 @@ const formatCurrency = (value) => {
         <VCard :class="{ 'dashboard-card-edit': editMode }">
           <!-- Edit Mode Header -->
           <div v-if="editMode" class="edit-mode-controls">
-            <VIcon class="drag-handle" icon="ri-draggable" size="20" />
+            <VIcon class="drag-handle" icon="lucide:grip-vertical" size="20" />
             <VSpacer />
             <VBtn
               icon
@@ -355,7 +355,7 @@ const formatCurrency = (value) => {
               color="error"
               @click="toggleCard(cardId)"
             >
-              <VIcon icon="ri-close-line" size="20" />
+              <VIcon icon="lucide:x" size="20" />
             </VBtn>
           </div>
 
@@ -364,7 +364,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="ri-group-line"
+                  icon="lucide:users"
                   size="40"
                   color="primary"
                 />
@@ -385,7 +385,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="ri-file-text-line"
+                  icon="lucide:file-text"
                   size="40"
                   color="success"
                 />
@@ -406,7 +406,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="ri-checkbox-circle-line"
+                  icon="lucide:check-circle"
                   size="40"
                   color="warning"
                 />
@@ -427,7 +427,7 @@ const formatCurrency = (value) => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-2">
                 <VIcon
-                  icon="ri-line-chart-line"
+                  icon="lucide:trending-up"
                   size="40"
                   color="info"
                 />
@@ -648,7 +648,7 @@ const formatCurrency = (value) => {
           <!-- Urgent Todos Only -->
           <template v-else-if="cardId === 'urgent-todos'">
             <VCardTitle class="d-flex align-center">
-              <VIcon icon="ri-error-warning-line" color="error" class="me-2" />
+              <VIcon icon="lucide:alert-circle" color="error" class="me-2" />
               Urgent Tasks
             </VCardTitle>
             <VDivider />
@@ -665,7 +665,7 @@ const formatCurrency = (value) => {
                 </VListItem>
               </VList>
               <div v-else class="text-center py-4">
-                <VIcon icon="ri-checkbox-circle-line" size="32" color="success" />
+                <VIcon icon="lucide:check-circle" size="32" color="success" />
                 <div class="text-caption mt-2">No urgent tasks</div>
               </div>
             </VCardText>
@@ -715,7 +715,7 @@ const formatCurrency = (value) => {
                 </VAlert>
               </div>
               <div v-else class="text-center py-4">
-                <VIcon icon="ri-verified-badge-line" size="32" color="success" />
+                <VIcon icon="lucide:badge-check" size="32" color="success" />
                 <div class="text-caption mt-2">All good!</div>
               </div>
             </VCardText>
@@ -738,7 +738,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="ri-user-add-line"
+                      icon="lucide:user-plus"
                     />
                     Add Client
                   </VBtn>
@@ -755,7 +755,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="ri-file-add-line"
+                      icon="lucide:file-plus"
                     />
                     Add Policy
                   </VBtn>
@@ -772,7 +772,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="ri-add-circle-line"
+                      icon="lucide:circle-plus"
                     />
                     Add Todo
                   </VBtn>
@@ -789,7 +789,7 @@ const formatCurrency = (value) => {
                   >
                     <VIcon
                       start
-                      icon="ri-search-line"
+                      icon="lucide:search"
                     />
                     Search Clients
                   </VBtn>

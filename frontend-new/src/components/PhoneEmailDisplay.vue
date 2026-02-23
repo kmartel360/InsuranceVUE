@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="phone-email-display">
     <!-- Phones -->
     <div v-if="phones && phones.length > 0" class="mb-2">
@@ -7,7 +7,7 @@
         :key="`phone-${index}`"
         class="d-flex align-center mb-1"
       >
-        <VIcon icon="ri-phone-line" size="18" class="me-2" />
+        <VIcon icon="lucide:phone" size="18" class="me-2" />
         <span class="text-body-2">{{ phone.number }}</span>
         <VChip
           v-if="phone.type"
@@ -21,7 +21,7 @@
       </div>
     </div>
     <div v-else-if="fallbackPhone" class="d-flex align-center mb-2">
-      <VIcon icon="ri-phone-line" size="18" class="me-2" />
+      <VIcon icon="lucide:phone" size="18" class="me-2" />
       <span class="text-body-2">{{ fallbackPhone }}</span>
     </div>
 
@@ -32,7 +32,7 @@
         :key="`email-${index}`"
         class="d-flex align-center mb-1"
       >
-        <VIcon icon="ri-mail-line" size="18" class="me-2" />
+        <VIcon icon="lucide:mail" size="18" class="me-2" />
         <a :href="`mailto:${email.email}`" class="text-body-2 text-decoration-none">
           {{ email.email }}
         </a>
@@ -48,7 +48,7 @@
       </div>
     </div>
     <div v-else-if="fallbackEmail" class="d-flex align-center">
-      <VIcon icon="ri-mail-line" size="18" class="me-2" />
+      <VIcon icon="lucide:mail" size="18" class="me-2" />
       <a :href="`mailto:${fallbackEmail}`" class="text-body-2 text-decoration-none">
         {{ fallbackEmail }}
       </a>

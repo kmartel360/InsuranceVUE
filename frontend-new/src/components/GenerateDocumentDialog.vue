@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import { generateDocument, getTemplate, getTemplates } from '@/services/templateApi'
@@ -393,28 +393,28 @@ const wizardSteps: ComputedRef<WizardStep[]> = computed(() => {
   
   // Always start with template selection (unless template is pre-selected via prop)
   if (!props.template) {
-    steps.push({ number: stepNumber++, key: 'template', title: 'Select Template', icon: 'ri-file-list-line' })
+    steps.push({ number: stepNumber++, key: 'template', title: 'Select Template', icon: 'lucide:file-text' })
   }
   
   // Only show client selection if needed and not pre-selected
   if (needsClient.value && !props.preSelectedClient) {
-    steps.push({ number: stepNumber++, key: 'client', title: 'Select Client', icon: 'ri-user-line' })
+    steps.push({ number: stepNumber++, key: 'client', title: 'Select Client', icon: 'lucide:user' })
   }
   
   if (needsPolicy.value) {
-    steps.push({ number: stepNumber++, key: 'policy', title: 'Select Policy', icon: 'ri-file-text-line' })
+    steps.push({ number: stepNumber++, key: 'policy', title: 'Select Policy', icon: 'lucide:file-text' })
   }
   
   // Add certificate step if any certificate fields are needed
   if (needsCertificateHolder.value || needsNamedInsured.value || needsCoverages.value) {
-    steps.push({ number: stepNumber++, key: 'certificate', title: 'Certificate Details', icon: 'ri-file-shield-line' })
+    steps.push({ number: stepNumber++, key: 'certificate', title: 'Certificate Details', icon: 'lucide:file-lock' })
   }
   
   if (customFields.value.length > 0) {
-    steps.push({ number: stepNumber++, key: 'custom', title: 'Custom Fields', icon: 'ri-edit-line' })
+    steps.push({ number: stepNumber++, key: 'custom', title: 'Custom Fields', icon: 'lucide:pencil' })
   }
   
-  steps.push({ number: stepNumber++, key: 'review', title: 'Review & Generate', icon: 'ri-checkbox-multiple-line' })
+  steps.push({ number: stepNumber++, key: 'review', title: 'Review & Generate', icon: 'lucide:list-checks' })
   
   return steps
 })
@@ -733,7 +733,7 @@ onMounted(async () => {
       <VCardTitle class="d-flex align-center justify-space-between">
         <div class="d-flex align-center">
           <VIcon
-            icon="ri-file-add-line"
+            icon="lucide:file-plus"
             class="me-2"
           />
           Generate Document
@@ -746,7 +746,7 @@ onMounted(async () => {
             @click="resetWizard"
           >
             <VIcon
-              icon="ri-restart-line"
+              icon="lucide:rotate-ccw"
               class="me-1"
             />
             Start Over
@@ -756,7 +756,7 @@ onMounted(async () => {
             variant="text"
             @click="closeDialog"
           >
-            <VIcon>ri-close-line</VIcon>
+            <VIcon>lucide:x</VIcon>
           </VBtn>
         </div>
       </VCardTitle>
@@ -775,7 +775,7 @@ onMounted(async () => {
               color="primary"
               class="me-3"
             >
-              ri-file-text-line
+              lucide:file-text
             </VIcon>
             <div>
               <div class="font-weight-medium">
@@ -810,7 +810,7 @@ onMounted(async () => {
           <template v-for="(step, index) in wizardSteps" :key="step.key">
             <VStepperStepIcon
               :complete="currentStep > step.number"
-              :icon="currentStep > step.number ? 'ri-checkbox-circle-line' : step.icon"
+              :icon="currentStep > step.number ? 'lucide:check-circle' : step.icon"
               :step="step.number"
             >
               {{ step.title }}
@@ -837,7 +837,7 @@ onMounted(async () => {
             >
               <div class="d-flex align-center gap-2">
                 <VIcon
-                  icon="ri-user-line"
+                  icon="lucide:user"
                   size="24"
                 />
                 <div>
@@ -864,7 +864,7 @@ onMounted(async () => {
             >
               <div class="d-flex align-center gap-2">
                 <VIcon
-                  icon="ri-file-text-line"
+                  icon="lucide:file-text"
                   size="24"
                 />
                 <div>
@@ -906,7 +906,7 @@ onMounted(async () => {
                       density="compact"
                       clearable
                       :loading="loadingCategories"
-                      prepend-inner-icon="ri-folder-line"
+                      prepend-inner-icon="lucide:folder"
                     >
                       <template #item="{ props: itemProps, item }">
                         <VListItem v-bind="itemProps">
@@ -928,7 +928,7 @@ onMounted(async () => {
                       density="compact"
                       :loading="loadingTemplates"
                       :disabled="!selectedCategory"
-                      prepend-inner-icon="ri-file-text-line"
+                      prepend-inner-icon="lucide:file-text"
                     >
                       <template #item="{ props: itemProps, item }">
                         <VListItem v-bind="itemProps">
@@ -979,7 +979,7 @@ onMounted(async () => {
                   label="Search Clients"
                   placeholder="Search by name, code, or company..."
                   density="compact"
-                  prepend-inner-icon="ri-search-line"
+                  prepend-inner-icon="lucide:search"
                   clearable
                   @update:model-value="handleClientSearch"
                   @keyup.enter="handleClientSearch"
@@ -997,7 +997,7 @@ onMounted(async () => {
                     @click="selectClient(client)"
                   >
                     <template #prepend>
-                      <VIcon icon="ri-user-line" />
+                      <VIcon icon="lucide:user" />
                     </template>
                     <VListItemTitle>{{ client.display_name }}</VListItemTitle>
                     <VListItemSubtitle>{{ client.customer_code }}</VListItemSubtitle>
@@ -1044,14 +1044,14 @@ onMounted(async () => {
                     @click="selectPolicy(policy)"
                   >
                     <template #prepend>
-                      <VIcon icon="ri-file-text-line" />
+                      <VIcon icon="lucide:file-text" />
                     </template>
                     <VListItemTitle>{{ policy.policy_number }}</VListItemTitle>
                     <VListItemSubtitle>
                       {{ policy.insurance_company_name }} • {{ policy.policy_type_name }}
                     </VListItemSubtitle>
                     <VListItemSubtitle class="text-caption mt-1">
-                      <VIcon icon="ri-calendar-line" size="x-small" class="me-1" />
+                      <VIcon icon="lucide:calendar" size="x-small" class="me-1" />
                       {{ policy.start_date }} to {{ policy.expiry_date }}
                     </VListItemSubtitle>
                   </VListItem>
@@ -1085,7 +1085,7 @@ onMounted(async () => {
                 <!-- Certificate Holder -->
                 <VCard v-if="needsCertificateHolder" variant="outlined" class="mb-4">
                   <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
-                    <VIcon icon="ri-briefcase-line" class="me-2" />
+                    <VIcon icon="lucide:briefcase" class="me-2" />
                     Certificate Holder
                     <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
                   </VCardTitle>
@@ -1096,7 +1096,7 @@ onMounted(async () => {
                       item-title="full_name"
                       item-value="id"
                       label="Select Certificate Holder"
-                      prepend-inner-icon="ri-briefcase-line"
+                      prepend-inner-icon="lucide:briefcase"
                       :loading="loadingContacts"
                       clearable
                       variant="outlined"
@@ -1120,7 +1120,7 @@ onMounted(async () => {
                 <!-- Named Insured -->
                 <VCard v-if="needsNamedInsured" variant="outlined" class="mb-4">
                   <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
-                    <VIcon icon="ri-user-star-line" class="me-2" />
+                    <VIcon icon="lucide:user-check" class="me-2" />
                     Named Insured
                     <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
                   </VCardTitle>
@@ -1140,7 +1140,7 @@ onMounted(async () => {
                       item-title="full_name"
                       item-value="id"
                       label="Select Named Insured"
-                      prepend-inner-icon="ri-user-star-line"
+                      prepend-inner-icon="lucide:user-check"
                       :loading="loadingContacts"
                       clearable
                       variant="outlined"
@@ -1161,7 +1161,7 @@ onMounted(async () => {
                     
                     <VAlert v-if="sameAsHolder && certificateHolderDetails" type="info" variant="tonal" class="mt-3">
                       <div class="d-flex align-center">
-                        <VIcon icon="ri-information-line" class="me-2" />
+                        <VIcon icon="lucide:info" class="me-2" />
                         <div>
                           <strong>{{ certificateHolderDetails.name }}</strong> will be used as the Named Insured.
                         </div>
@@ -1173,7 +1173,7 @@ onMounted(async () => {
                 <!-- Commercial Coverage Display -->
                 <VCard v-if="needsCoverages" variant="outlined" class="mb-4">
                   <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
-                    <VIcon icon="ri-shield-check-line" class="me-2" />
+                    <VIcon icon="lucide:shield-check" class="me-2" />
                     Commercial Coverages
                   </VCardTitle>
                   <VCardText>
@@ -1190,7 +1190,7 @@ onMounted(async () => {
                       <!-- Liability Coverage -->
                       <div v-if="commercialCoverage.liability_data" class="mb-4">
                         <div class="text-subtitle-2 font-weight-bold mb-2">
-                          <VIcon icon="ri-shield-line" class="me-1" size="18" />
+                          <VIcon icon="lucide:shield" class="me-1" size="18" />
                           Liability Coverage
                         </div>
                         <VList density="compact" class="bg-grey-lighten-5 rounded">
@@ -1224,7 +1224,7 @@ onMounted(async () => {
                       <!-- Property Coverage -->
                       <div v-if="commercialCoverage.property_data" class="mb-4">
                         <div class="text-subtitle-2 font-weight-bold mb-2">
-                          <VIcon icon="ri-building-line" class="me-1" size="18" />
+                          <VIcon icon="lucide:building" class="me-1" size="18" />
                           Property Coverage
                         </div>
                         <VList density="compact" class="bg-grey-lighten-5 rounded">
@@ -1316,7 +1316,7 @@ onMounted(async () => {
                 <VList>
                   <VListItem>
                     <template #prepend>
-                      <VIcon icon="ri-file-text-line" />
+                      <VIcon icon="lucide:file-text" />
                     </template>
                     <VListItemTitle>Template</VListItemTitle>
                     <VListItemSubtitle>{{ template?.name }}</VListItemSubtitle>
@@ -1324,7 +1324,7 @@ onMounted(async () => {
 
                   <VListItem v-if="needsClient && selectedClient">
                     <template #prepend>
-                      <VIcon icon="ri-user-line" />
+                      <VIcon icon="lucide:user" />
                     </template>
                     <VListItemTitle>Client</VListItemTitle>
                     <VListItemSubtitle>{{ selectedClientDetails?.display_name }}</VListItemSubtitle>
@@ -1332,7 +1332,7 @@ onMounted(async () => {
 
                   <VListItem v-if="needsPolicy && selectedPolicy">
                     <template #prepend>
-                      <VIcon icon="ri-file-text-line" />
+                      <VIcon icon="lucide:file-text" />
                     </template>
                     <VListItemTitle>Policy</VListItemTitle>
                     <VListItemSubtitle>{{ selectedPolicyDetails?.policy_number }}</VListItemSubtitle>
@@ -1340,7 +1340,7 @@ onMounted(async () => {
 
                   <VListItem v-if="customFields.length > 0">
                     <template #prepend>
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                     </template>
                     <VListItemTitle>Custom Fields</VListItemTitle>
                     <VListItemSubtitle>
@@ -1374,7 +1374,7 @@ onMounted(async () => {
         >
           <VIcon
             start
-            icon="ri-arrow-left-line"
+            icon="lucide:arrow-left"
           />
           Back
         </VBtn>
@@ -1394,7 +1394,7 @@ onMounted(async () => {
           Next
           <VIcon
             end
-            icon="ri-arrow-right-line"
+            icon="lucide:arrow-right"
           />
         </VBtn>
         <VBtn
@@ -1405,7 +1405,7 @@ onMounted(async () => {
         >
           <VIcon
             start
-            icon="ri-file-add-line"
+            icon="lucide:file-plus"
           />
           Generate Document
         </VBtn>

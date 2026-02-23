@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import organizationsApi, { type BranchSearchParams } from '@/services/organizationsApi'
@@ -158,7 +158,7 @@ onMounted(async () => {
           </div>
           <VBtn
             color="primary"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="openCreateDialog"
           >
             New Branch
@@ -178,7 +178,7 @@ onMounted(async () => {
         >
           <div class="d-flex align-center">
             <VIcon
-              icon="ri-filter-line"
+              icon="lucide:filter"
               class="me-2"
             />
             <span>Showing branches for: <strong>{{ filteredBrokerageName }}</strong></span>
@@ -195,7 +195,7 @@ onMounted(async () => {
       >
         <VTextField
           v-model="searchQuery"
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           label="Search by name or code"
           clearable
           @keyup.enter="handleSearch"
@@ -243,7 +243,7 @@ onMounted(async () => {
         >
           <VIcon
             start
-            icon="ri-refresh-line"
+            icon="lucide:refresh-cw"
           />
           Refresh
         </VBtn>
@@ -329,7 +329,7 @@ onMounted(async () => {
                   >
                     <VIcon
                       size="x-small"
-                      icon="ri-phone-line"
+                      icon="lucide:phone"
                       class="me-1"
                     />
                     {{ branch.phone }}
@@ -340,7 +340,7 @@ onMounted(async () => {
                   >
                     <VIcon
                       size="x-small"
-                      icon="ri-mail-line"
+                      icon="lucide:mail"
                       class="me-1"
                     />
                     {{ branch.email }}
@@ -362,7 +362,7 @@ onMounted(async () => {
                       variant="text"
                       @click.stop="viewBranch(branch.id)"
                     >
-                      <VIcon icon="ri-eye-line" />
+                      <VIcon icon="lucide:eye" />
                       <VTooltip activator="parent">
                         View Details
                       </VTooltip>
@@ -374,7 +374,7 @@ onMounted(async () => {
                       color="primary"
                       @click.stop="openEditDialog(branch)"
                     >
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent">
                         Edit
                       </VTooltip>
@@ -393,7 +393,7 @@ onMounted(async () => {
       <VCol cols="12">
         <VCard class="text-center py-12">
           <VIcon
-            icon="ri-map-pin-line"
+            icon="lucide:map-pin"
             size="64"
             color="grey-lighten-2"
             class="mb-4"

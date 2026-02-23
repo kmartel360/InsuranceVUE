@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -120,7 +120,7 @@ onMounted(() => {
 
       <VBtn
         :loading="loading"
-        prepend-icon="ri-refresh-line"
+        prepend-icon="lucide:refresh-cw"
         @click="loadData"
       >
         Refresh
@@ -159,7 +159,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-building-line" size="24" color="primary" />
+              <VIcon icon="lucide:building" size="24" color="primary" />
               <span class="text-caption text-medium-emphasis">Companies</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -173,7 +173,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-file-list-3-line" size="24" color="info" />
+              <VIcon icon="lucide:files" size="24" color="info" />
               <span class="text-caption text-medium-emphasis">Policies</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -187,7 +187,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-money-dollar-circle-line" size="24" color="success" />
+              <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
               <span class="text-caption text-medium-emphasis">Total Premium</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -201,7 +201,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-percent-line" size="24" color="warning" />
+              <VIcon icon="lucide:percent" size="24" color="warning" />
               <span class="text-caption text-medium-emphasis">Total Commission</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -220,7 +220,7 @@ onMounted(() => {
             <div class="d-flex align-center justify-space-between mb-4">
               <div>
                 <div class="d-flex align-center mb-2">
-                  <VIcon icon="ri-user-line" size="28" color="primary" class="me-2" />
+                  <VIcon icon="lucide:user" size="28" color="primary" class="me-2" />
                   <span class="text-h6 font-weight-bold">Personal Lines</span>
                 </div>
                 <div class="text-caption text-medium-emphasis">
@@ -268,7 +268,7 @@ onMounted(() => {
             <div class="d-flex align-center justify-space-between mb-4">
               <div>
                 <div class="d-flex align-center mb-2">
-                  <VIcon icon="ri-building-2-line" size="28" color="success" class="me-2" />
+                  <VIcon icon="lucide:building-2" size="28" color="success" class="me-2" />
                   <span class="text-h6 font-weight-bold">Commercial Lines</span>
                 </div>
                 <div class="text-caption text-medium-emphasis">
@@ -314,7 +314,7 @@ onMounted(() => {
     <!-- Companies Table -->
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-building-line" class="me-2" />
+        <VIcon icon="lucide:building" class="me-2" />
         Insurance Companies
       </VCardTitle>
 
@@ -322,7 +322,7 @@ onMounted(() => {
         <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" />
 
         <div v-if="!loading && data.companies.length === 0" class="text-center py-8">
-          <VIcon icon="ri-inbox-line" size="64" color="grey" class="mb-4" />
+          <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
           <p class="text-body-1 text-medium-emphasis">
             No policies found in the last 12 months
           </p>
@@ -338,7 +338,7 @@ onMounted(() => {
                 <div class="d-flex align-center justify-space-between" style="width: 100%;">
                   <div class="d-flex align-center">
                     <VIcon
-                      :icon="company.id ? 'ri-building-line' : 'ri-question-line'"
+                      :icon="company.id ? 'lucide:building' : 'lucide:circle-help'"
                       class="me-3"
                       :color="company.id ? 'primary' : 'grey'"
                     />

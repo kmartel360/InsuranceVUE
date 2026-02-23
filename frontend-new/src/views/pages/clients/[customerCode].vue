@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -940,7 +940,7 @@ onMounted(async () => {
           variant="text"
           @click="router.push('/clients')"
         >
-          <VIcon icon="ri-arrow-left-line" />
+          <VIcon icon="lucide:arrow-left" />
         </VBtn>
         <span :class="smAndDown ? 'text-body-1' : ''">Client Details</span>
         <VSpacer />
@@ -948,51 +948,51 @@ onMounted(async () => {
         <!-- Actions Menu -->
         <VMenu v-model="showMobileMenu">
           <template #activator="{ props }">
-            <VBtn v-bind="props" color="primary" :prepend-icon="mdAndUp ? 'ri-menu-line' : ''">
-              <VIcon v-if="smAndDown" icon="ri-menu-line" />
+            <VBtn v-bind="props" color="primary" :prepend-icon="mdAndUp ? 'lucide:menu' : ''">
+              <VIcon v-if="smAndDown" icon="lucide:menu" />
               <span v-if="mdAndUp">Actions</span>
             </VBtn>
           </template>
           <VList>
             <VListItem @click="openEmailDialog" :disabled="!client?.email">
               <template #prepend>
-                <VIcon icon="ri-mail-send-line" color="info" />
+                <VIcon icon="lucide:send" color="info" />
               </template>
               <VListItemTitle>Send Email</VListItemTitle>
             </VListItem>
             <VListItem @click="editClient">
               <template #prepend>
-                <VIcon icon="ri-edit-line" color="warning" />
+                <VIcon icon="lucide:pencil" color="warning" />
               </template>
               <VListItemTitle>Edit Client</VListItemTitle>
             </VListItem>
             <VListItem @click="showNewPolicyDialog = true">
               <template #prepend>
-                <VIcon icon="ri-file-add-line" color="success" />
+                <VIcon icon="lucide:file-plus" color="success" />
               </template>
               <VListItemTitle>New Policy</VListItemTitle>
             </VListItem>
             <VListItem @click="createNewCommercialApplication">
               <template #prepend>
-                <VIcon icon="ri-file-list-3-line" color="secondary" />
+                <VIcon icon="lucide:files" color="secondary" />
               </template>
               <VListItemTitle>Commercial Application</VListItemTitle>
             </VListItem>
             <VListItem @click="showGenerateDialog = true">
               <template #prepend>
-                <VIcon icon="ri-file-text-line" color="success" />
+                <VIcon icon="lucide:file-text" color="success" />
               </template>
               <VListItemTitle>Generate Document</VListItemTitle>
             </VListItem>
             <VListItem @click="showUploadDialog = true">
               <template #prepend>
-                <VIcon icon="ri-upload-cloud-line" color="primary" />
+                <VIcon icon="lucide:upload-cloud" color="primary" />
               </template>
               <VListItemTitle>Upload Document</VListItemTitle>
             </VListItem>
             <VListItem @click="showMergeDialog = true">
               <template #prepend>
-                <VIcon icon="ri-git-merge-line" color="primary" />
+                <VIcon icon="lucide:git-merge" color="primary" />
               </template>
               <VListItemTitle>Merge Client</VListItemTitle>
             </VListItem>
@@ -1124,19 +1124,19 @@ onMounted(async () => {
           :center-active="smAndDown"
         >
           <VTab value="policies">
-            <VIcon :start="mdAndUp" icon="ri-file-shield-line" :size="smAndDown ? 20 : undefined" />
+            <VIcon :start="mdAndUp" icon="lucide:file-lock" :size="smAndDown ? 20 : undefined" />
             <span v-if="mdAndUp">Policies</span>
           </VTab>
           <VTab value="commercial-apps">
-            <VIcon :start="mdAndUp" icon="ri-file-list-3-line" :size="smAndDown ? 20 : undefined" />
+            <VIcon :start="mdAndUp" icon="lucide:files" :size="smAndDown ? 20 : undefined" />
             <span v-if="mdAndUp">Commercial Applications</span>
           </VTab>
           <VTab value="activities">
-            <VIcon :start="mdAndUp" icon="ri-list-check-2" :size="smAndDown ? 20 : undefined" />
+            <VIcon :start="mdAndUp" icon="lucide:list-checks-2" :size="smAndDown ? 20 : undefined" />
             <span v-if="mdAndUp">Activities</span>
           </VTab>
           <VTab value="documents">
-            <VIcon :start="mdAndUp" icon="ri-folder-line" :size="smAndDown ? 20 : undefined" />
+            <VIcon :start="mdAndUp" icon="lucide:folder" :size="smAndDown ? 20 : undefined" />
             <span v-if="mdAndUp">Documents</span>
           </VTab>
         </VTabs>
@@ -1147,7 +1147,7 @@ onMounted(async () => {
             <div class="mb-6">
               <VCard flat>
                 <VCardTitle class="text-h6 d-flex align-center">
-                  <VIcon icon="ri-checkbox-circle-line" color="success" class="me-2" />
+                  <VIcon icon="lucide:check-circle" color="success" class="me-2" />
                   Active Policies
                   <VChip size="small" class="ms-2">{{ activePolicies.length }}</VChip>
                 </VCardTitle>
@@ -1223,7 +1223,7 @@ onMounted(async () => {
                               color="info"
                               @click="navigateToCommercialCoverage(item)"
                             >
-                              <VIcon icon="ri-shield-check-line" size="20" />
+                              <VIcon icon="lucide:shield-check" size="20" />
                             </VBtn>
                           </template>
                           <span>Manage Commercial Coverage</span>
@@ -1238,7 +1238,7 @@ onMounted(async () => {
                               color="info"
                               @click="navigateToAutoCoverage(item)"
                             >
-                              <VIcon icon="ri-car-line" size="20" />
+                              <VIcon icon="lucide:car" size="20" />
                             </VBtn>
                           </template>
                           <span>Manage Auto Coverage</span>
@@ -1254,7 +1254,7 @@ onMounted(async () => {
                               color="success"
                               @click="openActionDialog(item, 'renewal')"
                             >
-                              <VIcon icon="ri-refresh-line" size="20" />
+                              <VIcon icon="lucide:refresh-cw" size="20" />
                             </VBtn>
                           </template>
                           <span>Renew Policy</span>
@@ -1270,7 +1270,7 @@ onMounted(async () => {
                               color="warning"
                               @click="openActionDialog(item, 'policy_change')"
                             >
-                              <VIcon icon="ri-edit-line" size="20" />
+                              <VIcon icon="lucide:pencil" size="20" />
                             </VBtn>
                           </template>
                           <span>Policy Change</span>
@@ -1286,7 +1286,7 @@ onMounted(async () => {
                               color="error"
                               @click="openActionDialog(item, 'cancel')"
                             >
-                              <VIcon icon="ri-close-circle-line" size="20" />
+                              <VIcon icon="lucide:x-circle" size="20" />
                             </VBtn>
                           </template>
                           <span>Cancel Policy</span>
@@ -1300,7 +1300,7 @@ onMounted(async () => {
                         <td :colspan="columns.length">
                           <div class="pa-4">
                             <div class="text-subtitle-2 mb-2 d-flex align-center">
-                              <VIcon icon="ri-history-line" size="small" class="me-2" />
+                              <VIcon icon="lucide:history" size="small" class="me-2" />
                               Policy Events
                             </div>
                             <VDataTable
@@ -1350,7 +1350,7 @@ onMounted(async () => {
                                     color="primary"
                                     @click="editEvent(event)"
                                   >
-                                    <VIcon icon="ri-edit-line" size="16" />
+                                    <VIcon icon="lucide:pencil" size="16" />
                                     <VTooltip activator="parent" location="top">
                                       Edit Event
                                     </VTooltip>
@@ -1362,7 +1362,7 @@ onMounted(async () => {
                                     color="error"
                                     @click="deleteEvent(event, item)"
                                   >
-                                    <VIcon icon="ri-delete-bin-line" size="16" />
+                                    <VIcon icon="lucide:trash-2" size="16" />
                                     <VTooltip activator="parent" location="top">
                                       Delete Event
                                     </VTooltip>
@@ -1393,10 +1393,10 @@ onMounted(async () => {
                 @click="inactivePoliciesExpanded = !inactivePoliciesExpanded"
               >
                 <VIcon 
-                  :icon="inactivePoliciesExpanded ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'" 
+                  :icon="inactivePoliciesExpanded ? 'lucide:chevron-down' : 'lucide:chevron-right'" 
                   class="me-2" 
                 />
-                <VIcon icon="ri-close-circle-line" color="error" class="me-2" />
+                <VIcon icon="lucide:x-circle" color="error" class="me-2" />
                 Inactive Policies
                 <VChip size="small" class="ms-2">{{ inactivePolicies.length }}</VChip>
               </VCardTitle>
@@ -1469,7 +1469,7 @@ onMounted(async () => {
                               color="info"
                               @click="navigateToCommercialCoverage(item)"
                             >
-                              <VIcon icon="ri-shield-check-line" size="20" />
+                              <VIcon icon="lucide:shield-check" size="20" />
                             </VBtn>
                           </template>
                           <span>Manage Commercial Coverage</span>
@@ -1484,7 +1484,7 @@ onMounted(async () => {
                               color="info"
                               @click="navigateToAutoCoverage(item)"
                             >
-                              <VIcon icon="ri-car-line" size="20" />
+                              <VIcon icon="lucide:car" size="20" />
                             </VBtn>
                           </template>
                           <span>Manage Auto Coverage</span>
@@ -1499,7 +1499,7 @@ onMounted(async () => {
                               color="success"
                               @click="openActionDialog(item, 'renewal')"
                             >
-                              <VIcon icon="ri-refresh-line" size="20" />
+                              <VIcon icon="lucide:refresh-cw" size="20" />
                             </VBtn>
                           </template>
                           <span>Renew for New Term</span>
@@ -1515,7 +1515,7 @@ onMounted(async () => {
                               color="warning"
                               @click="openActionDialog(item, 'policy_change')"
                             >
-                              <VIcon icon="ri-edit-line" size="20" />
+                              <VIcon icon="lucide:pencil" size="20" />
                             </VBtn>
                           </template>
                           <span>Policy Change</span>
@@ -1531,7 +1531,7 @@ onMounted(async () => {
                               color="info"
                               @click="openActionDialog(item, 'reinstate')"
                             >
-                              <VIcon icon="ri-arrow-go-back-line" size="20" />
+                              <VIcon icon="lucide:undo-2" size="20" />
                             </VBtn>
                           </template>
                           <span>Reinstate Policy</span>
@@ -1545,7 +1545,7 @@ onMounted(async () => {
                         <td :colspan="columns.length">
                           <div class="pa-4">
                             <div class="text-subtitle-2 mb-2 d-flex align-center">
-                              <VIcon icon="ri-history-line" size="small" class="me-2" />
+                              <VIcon icon="lucide:history" size="small" class="me-2" />
                               Policy Events
                             </div>
                             <VDataTable
@@ -1595,7 +1595,7 @@ onMounted(async () => {
                                     color="primary"
                                     @click="editEvent(event)"
                                   >
-                                    <VIcon icon="ri-edit-line" size="16" />
+                                    <VIcon icon="lucide:pencil" size="16" />
                                     <VTooltip activator="parent" location="top">
                                       Edit Event
                                     </VTooltip>
@@ -1607,7 +1607,7 @@ onMounted(async () => {
                                     color="error"
                                     @click="deleteEvent(event, item)"
                                   >
-                                    <VIcon icon="ri-delete-bin-line" size="16" />
+                                    <VIcon icon="lucide:trash-2" size="16" />
                                     <VTooltip activator="parent" location="top">
                                       Delete Event
                                     </VTooltip>
@@ -1632,18 +1632,18 @@ onMounted(async () => {
           <VWindowItem value="commercial-apps">
             <VCard flat>
               <VCardTitle class="text-h6 d-flex align-center flex-wrap">
-                <VIcon icon="ri-file-list-3-line" class="me-2" />
+                <VIcon icon="lucide:files" class="me-2" />
                 <span class="me-2">Commercial Applications</span>
                 <VChip size="small" class="me-2">{{ commercialApplications.length }}</VChip>
                 <VSpacer v-if="mdAndUp" />
                 <VBtn
                   color="primary"
                   :size="smAndDown ? 'small' : 'default'"
-                  :prepend-icon="mdAndUp ? 'ri-add-line' : ''"
+                  :prepend-icon="mdAndUp ? 'lucide:plus' : ''"
                   class="mt-2 mt-md-0"
                   @click="router.push(`/clients/${route.params.customerCode}/commercial-applications/new`)"
                 >
-                  <VIcon v-if="smAndDown" icon="ri-add-line" />
+                  <VIcon v-if="smAndDown" icon="lucide:plus" />
                   <span v-if="mdAndUp">New Commercial Application</span>
                   <span v-else>New</span>
                 </VBtn>
@@ -1689,13 +1689,13 @@ onMounted(async () => {
                       variant="text"
                       @click="openCommercialApplication(item)"
                     >
-                      <VIcon icon="ri-eye-line" />
+                      <VIcon icon="lucide:eye" />
                       Open
                     </VBtn>
                   </template>
                 </VDataTable>
                 <div v-else class="text-center py-8 text-disabled">
-                  <VIcon icon="ri-file-list-3-line" size="48" class="mb-4" />
+                  <VIcon icon="lucide:files" size="48" class="mb-4" />
                   <p>No commercial applications yet.</p>
                   <p class="text-body-2">Create one using the button above.</p>
                 </div>
@@ -1710,14 +1710,14 @@ onMounted(async () => {
                 <!-- Header and Filters -->
                 <div class="d-flex flex-column flex-md-row justify-space-between align-start align-md-center gap-3 pb-2">
                   <div class="text-h6">
-                    <VIcon icon="ri-list-check-2" class="me-2" />
+                    <VIcon icon="lucide:list-checks-2" class="me-2" />
                     Activities
                   </div>
                   <div class="d-flex flex-column flex-md-row gap-2 align-stretch align-md-center" style="width: 100%; max-width: 100%;">
                     <VBtn
                       color="primary"
                       size="small"
-                      prepend-icon="ri-add-line"
+                      prepend-icon="lucide:plus"
                       @click="openActivityDialog()"
                       class="flex-shrink-0"
                     >
@@ -1803,7 +1803,7 @@ onMounted(async () => {
                       @click="toggleActivityStatus(item)"
                       style="cursor: pointer;"
                     >
-                      <VIcon :icon="item.status === 'open' ? 'ri-checkbox-blank-circle-line' : 'ri-checkbox-circle-fill'" size="14" class="me-1" />
+                      <VIcon :icon="item.status === 'open' ? 'lucide:circle' : 'lucide:check-circle-2'" size="14" class="me-1" />
                       {{ item.status?.toUpperCase() }}
                     </VChip>
                   </template>
@@ -1824,7 +1824,7 @@ onMounted(async () => {
                       color="primary"
                       @click="downloadActivityDocument(item)"
                     >
-                      <VIcon icon="ri-download-line" />
+                      <VIcon icon="lucide:download" />
                       <VTooltip activator="parent" location="top">
                         Download Document
                       </VTooltip>
@@ -1835,7 +1835,7 @@ onMounted(async () => {
                       variant="text"
                       @click="openActivityDialog(item)"
                     >
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent" location="top">
                         Edit Activity
                       </VTooltip>
@@ -1846,7 +1846,7 @@ onMounted(async () => {
                       variant="text"
                       @click="openActivityDialog(item)"
                     >
-                      <VIcon icon="ri-eye-line" />
+                      <VIcon icon="lucide:eye" />
                       <VTooltip activator="parent" location="top">
                         View Details
                       </VTooltip>
@@ -1957,7 +1957,7 @@ onMounted(async () => {
     >
       <VCard>
         <VCardTitle class="d-flex align-center">
-          <VIcon icon="ri-edit-line" color="warning" class="me-2" />
+          <VIcon icon="lucide:pencil" color="warning" class="me-2" />
           Edit Client
         </VCardTitle>
         <VCardText>
@@ -2072,7 +2072,7 @@ onMounted(async () => {
                     color="primary"
                     @click="addPhone"
                   >
-                    <VIcon start icon="ri-add-line" />
+                    <VIcon start icon="lucide:plus" />
                     Add Phone
                   </VBtn>
                 </div>
@@ -2109,7 +2109,7 @@ onMounted(async () => {
                         color="error"
                         @click="removePhone(idx)"
                       >
-                        <VIcon icon="ri-delete-bin-line" />
+                        <VIcon icon="lucide:trash-2" />
                       </VBtn>
                     </VCol>
                   </VRow>
@@ -2127,7 +2127,7 @@ onMounted(async () => {
                     color="primary"
                     @click="addEmail"
                   >
-                    <VIcon start icon="ri-add-line" />
+                    <VIcon start icon="lucide:plus" />
                     Add Email
                   </VBtn>
                 </div>
@@ -2165,7 +2165,7 @@ onMounted(async () => {
                         color="error"
                         @click="removeEmail(idx)"
                       >
-                        <VIcon icon="ri-delete-bin-line" />
+                        <VIcon icon="lucide:trash-2" />
                       </VBtn>
                     </VCol>
                   </VRow>
@@ -2261,7 +2261,7 @@ onMounted(async () => {
     >
       <VCard>
         <VCardTitle>
-          <VIcon icon="ri-mail-send-line" class="me-2" />
+          <VIcon icon="lucide:send" class="me-2" />
           Send Email to {{ client?.name }}
         </VCardTitle>
         <VCardText>
@@ -2273,7 +2273,7 @@ onMounted(async () => {
                 class="mb-4"
               >
                 <div class="d-flex align-center">
-                  <VIcon icon="ri-information-line" class="me-2" />
+                  <VIcon icon="lucide:info" class="me-2" />
                   <div>
                     <div class="font-weight-medium">Email Address: {{ client?.email }}</div>
                     <div class="text-caption">This will open your default email client</div>
@@ -2324,7 +2324,7 @@ onMounted(async () => {
             color="primary"
             @click="sendEmail(selectedEmailTemplate === 'blank' ? null : selectedEmailTemplate)"
           >
-            <VIcon start icon="ri-mail-send-line" />
+            <VIcon start icon="lucide:send" />
             Open Email Client
           </VBtn>
         </VCardActions>

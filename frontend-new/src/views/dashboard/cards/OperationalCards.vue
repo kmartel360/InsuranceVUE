@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { useRouter } from 'vue-router'
 
 defineOptions({
@@ -65,7 +65,7 @@ const navigateToClient = (customerCode) => {
   <!-- Urgent Todos -->
   <template v-else-if="cardId === 'urgent-todos'">
     <VCardTitle class="d-flex align-center">
-      <VIcon icon="ri-alarm-warning-line" color="error" class="me-2" />
+      <VIcon icon="lucide:bell-ring" color="error" class="me-2" />
       Urgent Tasks
     </VCardTitle>
     <VDivider />
@@ -84,7 +84,7 @@ const navigateToClient = (customerCode) => {
         </VListItem>
       </VList>
       <div v-else class="text-center py-4">
-        <VIcon icon="ri-checkbox-circle-line" size="32" color="success" />
+        <VIcon icon="lucide:check-circle" size="32" color="success" />
         <div class="text-caption mt-2">No urgent tasks</div>
       </div>
     </VCardText>
@@ -101,7 +101,7 @@ const navigateToClient = (customerCode) => {
       <VList v-if="recentDocuments.length" lines="two">
         <VListItem v-for="doc in recentDocuments" :key="doc.id">
           <template #prepend>
-            <VIcon icon="ri-file-text-line" />
+            <VIcon icon="lucide:file-text" />
           </template>
           <VListItemTitle class="text-body-2">{{ doc.file_name }}</VListItemTitle>
           <VListItemSubtitle class="text-caption">
@@ -127,7 +127,7 @@ const navigateToClient = (customerCode) => {
         >
           <template #prepend>
             <VIcon
-              icon="ri-history-line"
+              icon="lucide:history"
               size="20"
             />
           </template>

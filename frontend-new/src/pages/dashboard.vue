@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
@@ -118,7 +118,7 @@ const priorityColor = (priority: string): PriorityColor => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="ri-group-line"
+                icon="lucide:users"
                 size="40"
                 color="primary"
               />
@@ -145,7 +145,7 @@ const priorityColor = (priority: string): PriorityColor => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="ri-file-text-line"
+                icon="lucide:file-text"
                 size="40"
                 color="success"
               />
@@ -172,7 +172,7 @@ const priorityColor = (priority: string): PriorityColor => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="ri-checkbox-circle-line"
+                icon="lucide:check-circle"
                 size="40"
                 color="warning"
               />
@@ -199,7 +199,7 @@ const priorityColor = (priority: string): PriorityColor => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon
-                icon="ri-line-chart-line"
+                icon="lucide:trending-up"
                 size="40"
                 color="info"
               />
@@ -350,7 +350,7 @@ const priorityColor = (priority: string): PriorityColor => {
                 >
                   <VIcon
                     start
-                    icon="ri-user-add-line"
+                    icon="lucide:user-plus"
                   />
                   Add Client
                 </VBtn>
@@ -367,7 +367,7 @@ const priorityColor = (priority: string): PriorityColor => {
                 >
                   <VIcon
                     start
-                    icon="ri-file-add-line"
+                    icon="lucide:file-plus"
                   />
                   Add Policy
                 </VBtn>
@@ -384,7 +384,7 @@ const priorityColor = (priority: string): PriorityColor => {
                 >
                   <VIcon
                     start
-                    icon="ri-add-circle-line"
+                    icon="lucide:circle-plus"
                   />
                   Add Todo
                 </VBtn>
@@ -401,7 +401,7 @@ const priorityColor = (priority: string): PriorityColor => {
                 >
                   <VIcon
                     start
-                    icon="ri-search-line"
+                    icon="lucide:search"
                   />
                   Search Clients
                 </VBtn>

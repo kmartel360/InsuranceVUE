@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
 
 interface NavGroupItem {
@@ -26,7 +26,7 @@ const isOpen = ref(false)
       @click="isOpen = !isOpen"
     >
       <VIcon
-        :icon="item.icon || 'ri-checkbox-blank-circle-line'"
+        :icon="item.icon || 'lucide:circle'"
         class="nav-item-icon"
       />
       <span class="nav-item-title">{{ item.title }}</span>
@@ -37,7 +37,7 @@ const isOpen = ref(false)
         {{ item.badgeContent }}
       </span>
       <VIcon
-        icon="ri-arrow-right-s-line"
+        icon="lucide:chevron-right"
         class="nav-group-arrow"
       />
     </div>

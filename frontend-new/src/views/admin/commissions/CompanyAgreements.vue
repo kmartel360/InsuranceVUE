@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import commissionsApi, { type AgreementSearchParams, type ConflictCheckRequest } from '@/services/commissionsApi'
 import type { CompanyAgreement, InsuranceCompany, LineOfBusiness } from '@/types'
@@ -195,7 +195,7 @@ onMounted(() => {
           </div>
           <VBtn
             color="primary"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="openCreateDialog"
           >
             New Agreement
@@ -320,7 +320,7 @@ onMounted(() => {
                       variant="text"
                       @click="openEditDialog(agreement)"
                     >
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent">
                         Edit
                       </VTooltip>
@@ -333,7 +333,7 @@ onMounted(() => {
                       color="error"
                       @click="endAgreement(agreement)"
                     >
-                      <VIcon icon="ri-close-line" />
+                      <VIcon icon="lucide:x" />
                       <VTooltip activator="parent">
                         End Agreement
                       </VTooltip>
@@ -352,7 +352,7 @@ onMounted(() => {
       <VCol cols="12">
         <VCard class="text-center py-12">
           <VIcon
-            icon="ri-hand-heart-line"
+            icon="lucide:heart-handshake"
             size="64"
             color="grey-lighten-2"
             class="mb-4"
@@ -489,7 +489,7 @@ onMounted(() => {
       <VCard>
         <VCardTitle class="text-h5 bg-info-lighten">
           <VIcon
-            icon="ri-information-line"
+            icon="lucide:info"
             class="me-2"
           />
           Other Agreements for This Company / LOB

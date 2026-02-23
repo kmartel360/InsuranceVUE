@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import { vehicleExpenseApi } from '@/services/api'
 
@@ -79,10 +79,10 @@ onMounted(() => {
   <div>
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-car-line" class="me-2" />
+        <VIcon icon="lucide:car" class="me-2" />
         Vehicle Expenses
         <VSpacer />
-        <VBtn color="primary" prepend-icon="ri-add-line">
+        <VBtn color="primary" prepend-icon="lucide:plus">
           Add Vehicle
         </VBtn>
       </VCardTitle>
@@ -120,13 +120,13 @@ onMounted(() => {
           
           <template #item.actions="{ item }">
             <VBtn
-              icon="ri-pencil-line"
+              icon="lucide:pencil"
               size="small"
               variant="text"
               @click="() => {}"
             />
             <VBtn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"

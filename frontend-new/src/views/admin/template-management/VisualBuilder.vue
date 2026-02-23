@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <v-card v-if="loading" class="d-flex justify-center align-center" height="400">
         <v-progress-circular indeterminate color="primary" />
@@ -7,13 +7,13 @@
     <v-card v-else>
       <!-- Mode Toggle Header -->
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
-        <v-icon class="mr-2" color="secondary">ri-pencil-ruler-2-line</v-icon>
+        <v-icon class="mr-2" color="secondary">lucide:ruler</v-icon>
         <span class="text-h6">Wizard Visual Editor</span>
         <v-spacer />
         <v-btn
             color="primary"
             variant="text"
-            prepend-icon="ri-eye-line"
+            prepend-icon="lucide:eye"
             @click="togglePreviewMode"
         >
             {{ previewMode ? 'Exit Preview' : 'Preview Mode' }}
@@ -33,7 +33,7 @@
                 {{ step.name }}
              </v-tab>
           </v-tabs>
-           <v-btn icon="ri-add-line" variant="text" color="success" class="ml-2" @click="openStepDialog()" title="Add Step" />
+           <v-btn icon="lucide:plus" variant="text" color="success" class="ml-2" @click="openStepDialog()" title="Add Step" />
       </div>
 
       <v-divider />
@@ -54,8 +54,8 @@
                         <p class="text-caption text-grey">{{ step.description }}</p>
                     </div>
                     <div>
-                        <v-btn size="small" variant="text" prepend-icon="ri-pencil-line" @click="openStepDialog(step)">Edit Step</v-btn>
-                        <v-btn size="small" variant="text" prepend-icon="ri-delete-bin-line" color="error" @click="deleteStep(step)">Delete Step</v-btn>
+                        <v-btn size="small" variant="text" prepend-icon="lucide:pencil" @click="openStepDialog(step)">Edit Step</v-btn>
+                        <v-btn size="small" variant="text" prepend-icon="lucide:trash-2" color="error" @click="deleteStep(step)">Delete Step</v-btn>
                     </div>
                 </div>
 
@@ -68,7 +68,7 @@
                     @drop="onDrop($event, step)"
                 >
                     <div v-if="isDragOver" class="d-flex flex-column align-center text-primary">
-                        <v-icon size="large" class="mb-2">ri-download-2-line</v-icon>
+                        <v-icon size="large" class="mb-2">lucide:download</v-icon>
                         <h3 class="text-h6">Drop Component Here</h3>
                     </div>
 
@@ -83,7 +83,7 @@
                     />
                     
                     <div v-if="!isDragOver && !previewMode" class="text-center mt-4">
-                        <v-btn variant="tonal" prepend-icon="ri-add-line" @click="drawer = true">Add Component from Library</v-btn>
+                        <v-btn variant="tonal" prepend-icon="lucide:plus" @click="drawer = true">Add Component from Library</v-btn>
                     </div>
                 </div>
             </v-window-item>
@@ -101,7 +101,7 @@
         class="elevation-3"
     >
         <v-toolbar density="compact" title="Component Library">
-             <v-btn icon="ri-close-line" @click="drawer = false" />
+             <v-btn icon="lucide:x" @click="drawer = false" />
         </v-toolbar>
         
         <v-divider />
@@ -109,7 +109,7 @@
         <div class="pa-4">
             <v-text-field
                 v-model="searchQuery"
-                prepend-inner-icon="ri-search-line"
+                prepend-inner-icon="lucide:search"
                 label="Search components..."
                 density="compact"
                 hide-details
@@ -130,20 +130,20 @@
                     @dblclick="linkFormToStep(form, activeStep)"
                 >
                     <v-card-text class="py-2 px-3 d-flex align-center">
-                         <v-icon :icon="form.icon || 'ri-file-text-line'" size="small" class="mr-3 text-grey" />
+                         <v-icon :icon="form.icon || 'lucide:file-text'" size="small" class="mr-3 text-grey" />
                          <div class="flex-grow-1">
                              <div class="text-body-2 font-weight-medium">{{ form.name }}</div>
                              <div class="text-caption text-grey">{{ form.section_type }}</div>
                          </div>
                          <div class="d-flex">
-                             <v-btn icon="ri-pencil-line" size="x-small" variant="text" color="grey-darken-1" class="mr-1" @click.stop="openFormDialog(form)" title="Edit definition" />
-                             <v-btn icon="ri-add-circle-line" size="small" variant="text" color="primary" @click.stop="linkFormToStep(form, activeStep)" title="Add to step" />
+                             <v-btn icon="lucide:pencil" size="x-small" variant="text" color="grey-darken-1" class="mr-1" @click.stop="openFormDialog(form)" title="Edit definition" />
+                             <v-btn icon="lucide:circle-plus" size="small" variant="text" color="primary" @click.stop="linkFormToStep(form, activeStep)" title="Add to step" />
                          </div>
                     </v-card-text>
                 </v-card>
             </div>
             
-             <v-btn block class="mt-4" variant="outlined" prepend-icon="ri-add-line" @click="openFormDialog()">Create New Component</v-btn>
+             <v-btn block class="mt-4" variant="outlined" prepend-icon="lucide:plus" @click="openFormDialog()">Create New Component</v-btn>
         </div>
     </v-navigation-drawer>
 
@@ -194,7 +194,7 @@
             <v-card-title class="d-flex align-center">
                 {{ componentData.id ? 'Edit Component' : 'Create New Component' }}
                 <v-spacer />
-                <v-btn icon="ri-close-line" variant="text" @click="componentDialog = false" />
+                <v-btn icon="lucide:x" variant="text" @click="componentDialog = false" />
             </v-card-title>
             <v-card-text>
                 <v-row>
@@ -218,7 +218,7 @@
                          <div class="d-flex align-center mb-2">
                             <span class="text-subtitle-1">Fields</span>
                             <v-spacer />
-                            <v-btn size="small" prepend-icon="ri-add-line" color="secondary" @click="addFieldToComponent">Add Field</v-btn>
+                            <v-btn size="small" prepend-icon="lucide:plus" color="secondary" @click="addFieldToComponent">Add Field</v-btn>
                          </div>
                          
                          <v-table density="compact" class="border">
@@ -288,14 +288,14 @@
                                                 class="text-caption"
                                                 @click="field.showConditions = !field.showConditions"
                                             >
-                                                <v-icon size="x-small" start>ri-eye-off-line</v-icon>
+                                                <v-icon size="x-small" start>lucide:eye-off</v-icon>
                                                 Conditional
                                             </v-chip>
                                             <v-btn 
                                                 v-else
                                                 size="x-small" 
                                                 variant="text" 
-                                                prepend-icon="ri-add-line"
+                                                prepend-icon="lucide:plus"
                                                 @click="addCondition(field)"
                                             >
                                                 Add Rule
@@ -303,7 +303,7 @@
                                         </td>
                                         <td>
                                             <v-btn 
-                                                icon="ri-arrow-up-s-line" 
+                                                icon="lucide:chevron-up" 
                                                 size="x-small" 
                                                 variant="text" 
                                                 color="grey-darken-1" 
@@ -312,7 +312,7 @@
                                                 title="Move Up"
                                             />
                                             <v-btn 
-                                                icon="ri-arrow-down-s-line" 
+                                                icon="lucide:chevron-down" 
                                                 size="x-small" 
                                                 variant="text" 
                                                 color="grey-darken-1" 
@@ -322,14 +322,14 @@
                                             />
                                         </td>
                                         <td>
-                                            <v-btn icon="ri-delete-bin-line" size="small" variant="text" color="error" @click="removeFieldFromComponent(idx)" />
+                                            <v-btn icon="lucide:trash-2" size="small" variant="text" color="error" @click="removeFieldFromComponent(idx)" />
                                         </td>
                                     </tr>
                                     <!-- Conditional Visibility Configuration Row -->
                                     <tr v-if="field.conditional && field.showConditions">
                                         <td colspan="9" class="pa-3" style="background-color: #f5f5f5;">
                                             <div class="d-flex align-center gap-2">
-                                                <v-icon size="small" color="warning">ri-eye-off-line</v-icon>
+                                                <v-icon size="small" color="warning">lucide:eye-off</v-icon>
                                                 <span class="text-caption font-weight-bold">Show this field only when:</span>
                                                 
                                                 <v-select
@@ -369,7 +369,7 @@
                                                 />
                                                 
                                                 <v-btn
-                                                    icon="ri-delete-bin-line"
+                                                    icon="lucide:trash-2"
                                                     size="small"
                                                     variant="text"
                                                     color="error"

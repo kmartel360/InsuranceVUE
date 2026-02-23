@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import systemSettingsApi from '@/services/systemSettingsApi'
 
@@ -252,7 +252,7 @@ onMounted(() => {
       <VCard>
         <VCardTitle class="d-flex align-center justify-space-between">
           <div class="d-flex align-center gap-2">
-            <VIcon icon="ri-settings-line" />
+            <VIcon icon="lucide:settings" />
             <span>System Settings</span>
           </div>
           
@@ -260,7 +260,7 @@ onMounted(() => {
             <VBtn
               color="warning"
               variant="tonal"
-              prepend-icon="ri-loop-left-line"
+              prepend-icon="lucide:refresh-ccw"
               @click="clearCache"
               :loading="loading"
             >
@@ -270,7 +270,7 @@ onMounted(() => {
             <VBtn
               color="primary"
               variant="tonal"
-              prepend-icon="ri-refresh-line"
+              prepend-icon="lucide:refresh-cw"
               @click="loadSettings"
               :loading="loading"
             >
@@ -307,7 +307,7 @@ onMounted(() => {
             <VCol cols="12" md="6">
               <VTextField
                 v-model="searchQuery"
-                prepend-inner-icon="ri-search-line"
+                prepend-inner-icon="lucide:search"
                 label="Search settings..."
                 placeholder="Search by key, value, or description"
                 clearable
@@ -368,7 +368,7 @@ onMounted(() => {
             <!-- Editable column -->
             <template #item.is_editable="{ item }">
               <VIcon
-                :icon="item.is_editable ? 'ri-pencil-line' : 'ri-lock-line'"
+                :icon="item.is_editable ? 'lucide:pencil' : 'lucide:lock'"
                 :color="item.is_editable ? 'success' : 'error'"
                 size="small"
               />
@@ -377,7 +377,7 @@ onMounted(() => {
             <!-- Actions column -->
             <template #item.actions="{ item }">
               <VBtn
-                icon="ri-pencil-line"
+                icon="lucide:pencil"
                 size="small"
                 variant="text"
                 :disabled="!item.is_editable"

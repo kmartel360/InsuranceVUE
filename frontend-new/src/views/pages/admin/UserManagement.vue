@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
@@ -270,13 +270,13 @@ onMounted(() => {
       <VCard>
         <VCardTitle class="d-flex align-center justify-space-between">
           <div class="d-flex align-center gap-2">
-            <VIcon icon="ri-user-settings-line" />
+            <VIcon icon="lucide:user-cog" />
             <span>User Management</span>
           </div>
           <VBtn
             color="primary"
             @click="createNewUser"
-            prepend-icon="ri-user-add-line"
+            prepend-icon="lucide:user-plus"
           >
             Create User
           </VBtn>
@@ -289,7 +289,7 @@ onMounted(() => {
               <VTextField
                 v-model="searchQuery"
                 placeholder="Search..."
-                prepend-inner-icon="ri-search-line"
+                prepend-inner-icon="lucide:search"
                 clearable
                 @update:model-value="loadUsers"
               />
@@ -336,7 +336,7 @@ onMounted(() => {
                 variant="outlined"
                 block
                 @click="loadUsers"
-                prepend-icon="ri-refresh-line"
+                prepend-icon="lucide:refresh-cw"
               >
                 Refresh
               </VBtn>
@@ -430,7 +430,7 @@ onMounted(() => {
                 variant="text"
                 @click="editUser(item.id)"
               >
-                <VIcon icon="ri-pencil-line" />
+                <VIcon icon="lucide:pencil" />
                 <VTooltip activator="parent">
                   Edit
                 </VTooltip>
@@ -441,7 +441,7 @@ onMounted(() => {
                 variant="text"
                 @click="openPasswordDialog(item)"
               >
-                <VIcon icon="ri-lock-password-line" />
+                <VIcon icon="lucide:key-round" />
                 <VTooltip activator="parent">
                   Reset Password
                 </VTooltip>
@@ -453,7 +453,7 @@ onMounted(() => {
                 color="error"
                 @click="openDeleteDialog(item)"
               >
-                <VIcon icon="ri-user-unfollow-line" />
+                <VIcon icon="lucide:user-x" />
                 <VTooltip activator="parent">
                   Deactivate
                 </VTooltip>

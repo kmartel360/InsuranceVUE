@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="phone-email-editor">
     <!-- Phones Section -->
     <div class="mb-4">
@@ -7,7 +7,7 @@
         <VBtn
           size="small"
           variant="tonal"
-          prepend-icon="ri-add-line"
+          prepend-icon="lucide:plus"
           @click="addPhone"
         >
           Add Phone
@@ -34,7 +34,7 @@
           </VCol>
           <VCol cols="12" md="2" class="d-flex align-center">
             <VBtn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"
@@ -56,7 +56,7 @@
         <VBtn
           size="small"
           variant="tonal"
-          prepend-icon="ri-add-line"
+          prepend-icon="lucide:plus"
           @click="addEmail"
         >
           Add Email
@@ -84,7 +84,7 @@
           </VCol>
           <VCol cols="12" md="2" class="d-flex align-center">
             <VBtn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"

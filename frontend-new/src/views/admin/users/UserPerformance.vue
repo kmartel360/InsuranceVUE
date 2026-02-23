@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import usersExtendedApi, { type PerformanceVsTargets } from '@/services/usersExtendedApi'
@@ -124,7 +124,7 @@ onMounted(() => {
                   {{ ytdSummary?.total_policies || 0 }}
                 </h3>
                 <VIcon
-                  icon="ri-file-list-line"
+                  icon="lucide:file-text"
                   color="primary"
                   size="32"
                 />
@@ -150,7 +150,7 @@ onMounted(() => {
                   {{ formatCurrency(ytdSummary?.total_revenue) }}
                 </h3>
                 <VIcon
-                  icon="ri-hand-coin-line"
+                  icon="lucide:coins"
                   color="success"
                   size="32"
                 />
@@ -179,7 +179,7 @@ onMounted(() => {
                   {{ formatPercentage(ytdSummary?.achievement_policies) }}
                 </h3>
                 <VIcon
-                  icon="ri-focus-3-line"
+                  icon="lucide:crosshair"
                   :color="achievementColor(ytdSummary?.achievement_policies || 0)"
                   size="32"
                 />
@@ -212,7 +212,7 @@ onMounted(() => {
                   {{ formatPercentage(ytdSummary?.achievement_revenue) }}
                 </h3>
                 <VIcon
-                  icon="ri-line-chart-line"
+                  icon="lucide:trending-up"
                   :color="achievementColor(ytdSummary?.achievement_revenue || 0)"
                   size="32"
                 />
@@ -348,7 +348,7 @@ onMounted(() => {
             <VCardText>
               <div class="text-center py-12">
                 <VIcon
-                  icon="ri-line-chart-line"
+                  icon="lucide:trending-up"
                   size="64"
                   color="grey-lighten-2"
                 />

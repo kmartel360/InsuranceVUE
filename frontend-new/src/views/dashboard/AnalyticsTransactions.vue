@@ -1,27 +1,27 @@
-<script setup>
+﻿<script setup>
 const statistics = [
   {
     title: 'Sales',
     stats: '245k',
-    icon: 'ri-pie-chart-2-line',
+    icon: 'lucide:pie-chart',
     color: 'primary',
   },
   {
     title: 'Customers',
     stats: '12.5k',
-    icon: 'ri-group-line',
+    icon: 'lucide:users',
     color: 'success',
   },
   {
     title: 'Product',
     stats: '1.54k',
-    icon: 'ri-macbook-line',
+    icon: 'lucide:laptop',
     color: 'warning',
   },
   {
     title: 'Revenue',
     stats: '$88k',
-    icon: 'ri-money-dollar-circle-line',
+    icon: 'lucide:circle-dollar-sign',
     color: 'info',
   },
 ]

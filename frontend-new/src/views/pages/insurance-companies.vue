@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -273,7 +273,7 @@ onMounted(() => {
     
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="ri-building-4-line" />
+        <VIcon icon="lucide:building" />
         <span class="ms-2">Insurance Companies</span>
         <VSpacer />
         <VBtn
@@ -283,7 +283,7 @@ onMounted(() => {
         >
           <VIcon
             start
-            icon="ri-add-line"
+            icon="lucide:plus"
           />
           New Company
         </VBtn>
@@ -295,7 +295,7 @@ onMounted(() => {
         <VTextField
           v-model="searchQuery"
           placeholder="Search companies..."
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           clearable
           density="compact"
           class="mb-4"
@@ -333,7 +333,7 @@ onMounted(() => {
                     color="primary"
                     @click.stop="viewCompany(company)"
                   >
-                    <VIcon icon="ri-eye-line" />
+                    <VIcon icon="lucide:eye" />
                     <VTooltip activator="parent">View Details</VTooltip>
                   </VBtn>
                   <VBtn
@@ -343,7 +343,7 @@ onMounted(() => {
                     icon
                     @click.stop="editCompany(company)"
                   >
-                    <VIcon icon="ri-edit-line" />
+                    <VIcon icon="lucide:pencil" />
                     <VTooltip activator="parent">Quick Edit</VTooltip>
                   </VBtn>
                   <VBtn
@@ -354,7 +354,7 @@ onMounted(() => {
                     color="error"
                     @click.stop="deleteCompany(company)"
                   >
-                    <VIcon icon="ri-delete-bin-line" />
+                    <VIcon icon="lucide:trash-2" />
                     <VTooltip activator="parent">Delete</VTooltip>
                   </VBtn>
                 </div>
@@ -366,7 +366,7 @@ onMounted(() => {
                 <!-- Address -->
                 <VCol cols="12" md="6">
                   <div class="text-subtitle-2 mb-2">
-                    <VIcon icon="ri-map-pin-line" size="small" class="me-1" />
+                    <VIcon icon="lucide:map-pin" size="small" class="me-1" />
                     Address
                   </div>
                   <div v-if="company.address1 || company.address2 || company.city" v-html="getFullAddress(company)" />
@@ -376,7 +376,7 @@ onMounted(() => {
                 <!-- Phone Numbers -->
                 <VCol cols="12" md="6">
                   <div class="text-subtitle-2 mb-2">
-                    <VIcon icon="ri-phone-line" size="small" class="me-1" />
+                    <VIcon icon="lucide:phone" size="small" class="me-1" />
                     Phone Numbers
                   </div>
                   <div v-if="company.phones && company.phones.length > 0">
@@ -395,7 +395,7 @@ onMounted(() => {
                 <!-- Email Addresses -->
                 <VCol cols="12" md="6">
                   <div class="text-subtitle-2 mb-2">
-                    <VIcon icon="ri-mail-line" size="small" class="me-1" />
+                    <VIcon icon="lucide:mail" size="small" class="me-1" />
                     Email Addresses
                   </div>
                   <div v-if="company.emails && company.emails.length > 0">

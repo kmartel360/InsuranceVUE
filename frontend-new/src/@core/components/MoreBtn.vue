@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 const props = defineProps({
   menuList: {
     type: Array,
@@ -19,7 +19,7 @@ const props = defineProps({
   <IconBtn>
     <VIcon
       :size="iconSize"
-      icon="ri-more-2-line"
+      icon="lucide:more-vertical"
     />
 
     <VMenu

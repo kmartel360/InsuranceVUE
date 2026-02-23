@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, watch, type Ref, type ComputedRef } from 'vue'
 import {
   getTemplate,
@@ -356,7 +356,7 @@ onMounted(() => {
           variant="text"
           @click="closeDialog"
         >
-          <VIcon>ri-close-line</VIcon>
+          <VIcon>lucide:x</VIcon>
         </VBtn>
       </VCardTitle>
 
@@ -401,7 +401,7 @@ onMounted(() => {
                   color="primary"
                   class="me-3"
                 >
-                  ri-file-text-line
+                  lucide:file-text
                 </VIcon>
                 <div>
                   <div class="font-weight-medium text-h6">
@@ -425,14 +425,14 @@ onMounted(() => {
           <VTab value="database">
             <VIcon
               start
-              icon="ri-database-2-line"
+              icon="lucide:database"
             />
             Database Fields ({{ databaseFields.length }})
           </VTab>
           <VTab value="custom">
             <VIcon
               start
-              icon="ri-pencil-line"
+              icon="lucide:pencil"
             />
             Custom Fields ({{ customFields.length }})
           </VTab>
@@ -473,7 +473,7 @@ onMounted(() => {
                         class="ms-1"
                         @click="addDatabaseField(variable)"
                       >
-                        <VIcon size="14">ri-database-2-line</VIcon>
+                        <VIcon size="14">lucide:database</VIcon>
                       </VBtn>
                       <VBtn
                         icon
@@ -481,7 +481,7 @@ onMounted(() => {
                         variant="text"
                         @click="addCustomField(variable)"
                       >
-                        <VIcon size="14">ri-pencil-line</VIcon>
+                        <VIcon size="14">lucide:pencil</VIcon>
                       </VBtn>
                     </VChip>
                   </div>
@@ -496,7 +496,7 @@ onMounted(() => {
                 </div>
                 <VBtn
                   size="small"
-                  prepend-icon="ri-add-line"
+                  prepend-icon="lucide:plus"
                   @click.stop="addDatabaseField('')"
                 >
                   Add Field
@@ -514,7 +514,7 @@ onMounted(() => {
                   color="grey"
                   class="mb-2"
                 >
-                  ri-database-2-line
+                  lucide:database
                 </VIcon>
                 <div class="text-body-1 text-medium-emphasis">
                   No database field mappings configured
@@ -593,7 +593,7 @@ onMounted(() => {
                             size="small"
                             @click="removeDatabaseField(index)"
                           >
-                            <VIcon>ri-delete-bin-line</VIcon>
+                            <VIcon>lucide:trash-2</VIcon>
                           </VBtn>
                         </VCol>
                       </VRow>
@@ -637,7 +637,7 @@ onMounted(() => {
                         class="ms-1"
                         @click="addDatabaseField(variable)"
                       >
-                        <VIcon size="14">ri-database-2-line</VIcon>
+                        <VIcon size="14">lucide:database</VIcon>
                       </VBtn>
                       <VBtn
                         icon
@@ -645,7 +645,7 @@ onMounted(() => {
                         variant="text"
                         @click="addCustomField(variable)"
                       >
-                        <VIcon size="14">ri-pencil-line</VIcon>
+                        <VIcon size="14">lucide:pencil</VIcon>
                       </VBtn>
                     </VChip>
                   </div>
@@ -660,7 +660,7 @@ onMounted(() => {
                 </div>
                 <VBtn
                   size="small"
-                  prepend-icon="ri-add-line"
+                  prepend-icon="lucide:plus"
                   @click.stop="addCustomField('')"
                 >
                   Add Field
@@ -678,7 +678,7 @@ onMounted(() => {
                   color="grey"
                   class="mb-2"
                 >
-                  ri-pencil-line
+                  lucide:pencil
                 </VIcon>
                 <div class="text-body-1 text-medium-emphasis">
                   No custom fields configured
@@ -756,7 +756,7 @@ onMounted(() => {
                             size="small"
                             @click="removeCustomField(index)"
                           >
-                            <VIcon>ri-delete-bin-line</VIcon>
+                            <VIcon>lucide:trash-2</VIcon>
                           </VBtn>
                         </VCol>
                       </VRow>

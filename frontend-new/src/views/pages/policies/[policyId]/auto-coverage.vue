@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -93,9 +93,9 @@ onMounted(async (): Promise<void> => {
           variant="text"
           @click="goBack"
         >
-          <VIcon icon="ri-arrow-left-line" />
+          <VIcon icon="lucide:arrow-left" />
         </VBtn>
-        <VIcon icon="ri-car-line" class="me-2" color="primary" />
+        <VIcon icon="lucide:car" class="me-2" color="primary" />
         Auto Coverage
         <VChip v-if="policy" size="small" class="ms-2">
           Policy {{ policy.policy_number }}

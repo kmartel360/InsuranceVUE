@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -101,7 +101,7 @@ onMounted(() => {
       <div>
         <div class="d-flex align-center mb-2">
           <VBtn
-            icon="ri-arrow-left-line"
+            icon="lucide:arrow-left"
             variant="text"
             size="small"
             @click="goBack"
@@ -118,7 +118,7 @@ onMounted(() => {
 
       <VBtn
         :loading="loading"
-        prepend-icon="ri-refresh-line"
+        prepend-icon="lucide:refresh-cw"
         @click="loadData"
       >
         Refresh
@@ -131,7 +131,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-money-dollar-circle-line" size="24" color="success" />
+              <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
               <span class="text-caption text-medium-emphasis">Total Commission</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -145,7 +145,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-currency-line" size="24" color="primary" />
+              <VIcon icon="lucide:circle-dollar-sign" size="24" color="primary" />
               <span class="text-caption text-medium-emphasis">Total Premium</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -159,7 +159,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-file-list-3-line" size="24" color="info" />
+              <VIcon icon="lucide:files" size="24" color="info" />
               <span class="text-caption text-medium-emphasis">Transactions</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -173,7 +173,7 @@ onMounted(() => {
     <!-- Transactions Table -->
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-exchange-line" class="me-2" />
+        <VIcon icon="lucide:arrow-left-right" class="me-2" />
         Transactions
       </VCardTitle>
 
@@ -181,7 +181,7 @@ onMounted(() => {
         <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" />
         
         <div v-else-if="monthData.transactions.length === 0" class="text-center py-8">
-          <VIcon icon="ri-inbox-line" size="64" color="grey" class="mb-4" />
+          <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
           <p class="text-body-1 text-medium-emphasis">
             No transactions found for this month
           </p>

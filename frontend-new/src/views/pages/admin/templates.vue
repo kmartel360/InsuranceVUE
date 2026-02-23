@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import { getTemplates, deleteTemplate, generateDocument } from '@/services/templateApi'
 import { getCategories } from '@/services/documentApi'
@@ -275,7 +275,7 @@ onMounted(() => {
         </div>
         <VBtn
           color="primary"
-          prepend-icon="ri-upload-line"
+          prepend-icon="lucide:upload"
           @click="showUploadDialog = true"
         >
           Upload Template
@@ -294,7 +294,7 @@ onMounted(() => {
             <VTextField
               v-model="searchQuery"
               label="Search"
-              prepend-inner-icon="ri-search-line"
+              prepend-inner-icon="lucide:search"
               placeholder="Search templates..."
               clearable
               density="compact"
@@ -378,7 +378,7 @@ onMounted(() => {
             color="primary"
             @click="openGenerate(item)"
           >
-            <VIcon>ri-file-add-line</VIcon>
+            <VIcon>lucide:file-plus</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -393,7 +393,7 @@ onMounted(() => {
             variant="text"
             @click="openFieldMapping(item)"
           >
-            <VIcon>ri-settings-line</VIcon>
+            <VIcon>lucide:settings</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -408,7 +408,7 @@ onMounted(() => {
             variant="text"
             @click="openEdit(item)"
           >
-            <VIcon>ri-edit-line</VIcon>
+            <VIcon>lucide:pencil</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -424,7 +424,7 @@ onMounted(() => {
             color="error"
             @click="confirmDelete(item)"
           >
-            <VIcon>ri-delete-bin-line</VIcon>
+            <VIcon>lucide:trash-2</VIcon>
             <VTooltip
               activator="parent"
               location="top"
@@ -442,7 +442,7 @@ onMounted(() => {
               color="grey"
               class="mb-4"
             >
-              ri-file-text-line
+              lucide:file-text
             </VIcon>
             <div class="text-h6 text-medium-emphasis mb-2">
               No templates found
@@ -494,7 +494,7 @@ onMounted(() => {
             variant="text"
             @click="showEditDialog = false"
           >
-            <VIcon>ri-close-line</VIcon>
+            <VIcon>lucide:x</VIcon>
           </VBtn>
         </VCardTitle>
         <VCardText>
@@ -532,7 +532,7 @@ onMounted(() => {
           <VDivider class="my-4" />
 
           <div class="text-subtitle-2 mb-3">
-            <VIcon icon="ri-file-shield-line" class="me-2" size="20" />
+            <VIcon icon="lucide:file-lock" class="me-2" size="20" />
             Certificate Options
             <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>
           </div>

@@ -1,8 +1,8 @@
-<template>
+﻿<template>
   <v-dialog v-model="dialog" max-width="800" persistent>
     <v-card>
       <v-card-title class="d-flex align-center">
-        <v-icon icon="ri-file-text-line" class="mr-2"></v-icon>
+        <v-icon icon="lucide:file-text" class="mr-2"></v-icon>
         Merge Documents
       </v-card-title>
 
@@ -137,7 +137,7 @@
                     <v-list-item>
                       <template #prepend>
                         <v-icon 
-                          icon="ri-draggable" 
+                          icon="lucide:grip-vertical" 
                           class="drag-handle" 
                           style="cursor: grab;"
                         ></v-icon>
@@ -145,7 +145,7 @@
                       </template>
 
                       <v-list-item-title>
-                        <v-icon icon="ri-file-pdf-line" size="small" class="mr-2" color="red"></v-icon>
+                        <v-icon icon="lucide:file-type" size="small" class="mr-2" color="red"></v-icon>
                         {{ element.filename }}
                       </v-list-item-title>
 
@@ -155,7 +155,7 @@
 
                       <template #append>
                         <v-btn
-                          icon="ri-close-line"
+                          icon="lucide:x"
                           size="small"
                           variant="text"
                           @click="removeDocument(element.id)"
@@ -295,19 +295,19 @@ const availableDocs: ComputedRef<Document[]> = computed(() => {
 
 // Get icon for document type
 const getDocumentIcon = (doc: Document): string => {
-  if (!doc.mime_type) return 'ri-file-line'
+  if (!doc.mime_type) return 'lucide:file'
   const mime = doc.mime_type.toLowerCase()
   const filename = doc.filename ? doc.filename.toLowerCase() : ''
   
-  if (mime.includes('pdf')) return 'ri-file-pdf-line'
+  if (mime.includes('pdf')) return 'lucide:file-type'
   if (mime.includes('image') || mime.includes('jpeg') || mime.includes('png') || 
       filename.endsWith('.jpg') || filename.endsWith('.jpeg') || filename.endsWith('.png')) {
-    return 'ri-image-line'
+    return 'lucide:image'
   }
   if (mime.includes('wordprocessingml') || filename.endsWith('.docx') || filename.endsWith('.doc')) {
-    return 'ri-file-word-line'
+    return 'lucide:file-type-2'
   }
-  return 'ri-file-line'
+  return 'lucide:file'
 }
 
 // Get icon color for document type

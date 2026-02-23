@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { clientApi, referralApi, emailTemplateApi } from '@/services/api'
 
@@ -25,7 +25,7 @@ const segments = [
     id: 'all',
     name: 'All Active Clients',
     description: 'All clients with active policies',
-    icon: 'ri-group-line',
+    icon: 'lucide:users',
     color: 'primary',
     filters: { 'filter[active_eq]': 'true' }
   },
@@ -33,7 +33,7 @@ const segments = [
     id: 'renewals-30',
     name: 'Renewals (30 days)',
     description: 'Policies expiring in next 30 days',
-    icon: 'ri-calendar-check-line',
+    icon: 'lucide:calendar-check',
     color: 'warning',
     filters: { 'filter[renewal_window]': '30' }
   },
@@ -41,7 +41,7 @@ const segments = [
     id: 'renewals-60',
     name: 'Renewals (60 days)',
     description: 'Policies expiring in next 60 days',
-    icon: 'ri-calendar-line',
+    icon: 'lucide:calendar',
     color: 'info',
     filters: { 'filter[renewal_window]': '60' }
   },
@@ -49,7 +49,7 @@ const segments = [
     id: 'high-premium',
     name: 'High Premium Clients',
     description: 'Premium over $5,000',
-    icon: 'ri-vip-crown-line',
+    icon: 'lucide:crown',
     color: 'success',
     filters: { 'filter[total_premium_gte]': '5000' }
   },
@@ -57,7 +57,7 @@ const segments = [
     id: 'commercial',
     name: 'Commercial Only',
     description: 'Clients with commercial policies',
-    icon: 'ri-building-line',
+    icon: 'lucide:building',
     color: 'purple',
     filters: { 'filter[customer_type_eq]': 'commercial' }
   },
@@ -65,7 +65,7 @@ const segments = [
     id: 'missing-email',
     name: 'Missing Email',
     description: 'Clients without email addresses',
-    icon: 'ri-mail-close-line',
+    icon: 'lucide:mail-x',
     color: 'error',
     filters: { 'filter[email_isnull]': 'true', 'filter[active_eq]': 'true' }
   },
@@ -73,7 +73,7 @@ const segments = [
     id: 'inactive-recent',
     name: 'Recently Inactive',
     description: 'Inactive clients from last 6 months',
-    icon: 'ri-user-unfollow-line',
+    icon: 'lucide:user-x',
     color: 'grey',
     filters: { 'filter[active_eq]': 'false', 'filter[updated_at_gte]': new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] }
   },
@@ -81,7 +81,7 @@ const segments = [
     id: 'auto-home',
     name: 'Auto + Home Cross-Sell',
     description: 'Has auto but no home, or home but no auto',
-    icon: 'ri-home-2-line',
+    icon: 'lucide:home',
     color: 'teal',
     filters: { 'filter[missing_auto_or_home]': 'true', 'filter[active_eq]': 'true', 'filter[customer_type_eq]': 'personal' }
   }
@@ -397,7 +397,7 @@ onMounted(async () => {
   <div>
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-megaphone-line" class="me-2" />
+        <VIcon icon="lucide:megaphone" class="me-2" />
         Marketing & Outreach
       </VCardTitle>
       
@@ -459,7 +459,7 @@ onMounted(async () => {
                         color="primary"
                         variant="tonal"
                         size="small"
-                        prepend-icon="ri-file-copy-line"
+                        prepend-icon="lucide:copy"
                         @click="copyEmails"
                       >
                         Copy Emails
@@ -468,7 +468,7 @@ onMounted(async () => {
                         color="success"
                         variant="tonal"
                         size="small"
-                        prepend-icon="ri-download-line"
+                        prepend-icon="lucide:download"
                         @click="exportCSV"
                       >
                         Export CSV
@@ -503,7 +503,7 @@ onMounted(async () => {
                           variant="text"
                           @click="viewClient(item)"
                         >
-                          <VIcon icon="ri-eye-line" />
+                          <VIcon icon="lucide:eye" />
                           <VTooltip activator="parent" location="top">View Client</VTooltip>
                         </VBtn>
                         <VBtn
@@ -514,7 +514,7 @@ onMounted(async () => {
                           :disabled="!item.email"
                           @click="sendSegmentEmail(item)"
                         >
-                          <VIcon icon="ri-mail-send-line" />
+                          <VIcon icon="lucide:send" />
                           <VTooltip activator="parent" location="top">Send Email</VTooltip>
                         </VBtn>
                         <VBtn
@@ -524,7 +524,7 @@ onMounted(async () => {
                           color="success"
                           @click="createReferralRequest(item)"
                         >
-                          <VIcon icon="ri-user-add-line" />
+                          <VIcon icon="lucide:user-plus" />
                           <VTooltip activator="parent" location="top">Request Referral</VTooltip>
                         </VBtn>
                       </div>
@@ -540,13 +540,13 @@ onMounted(async () => {
             <VCard flat>
               <VCardTitle class="d-flex align-center justify-space-between">
                 <div>
-                  <VIcon icon="ri-user-star-line" class="me-2" />
+                  <VIcon icon="lucide:user-check" class="me-2" />
                   Referral Pipeline
                   <VChip size="small" class="ms-2">{{ totalReferrals }}</VChip>
                 </div>
                 <VBtn
                   color="primary"
-                  prepend-icon="ri-add-line"
+                  prepend-icon="lucide:plus"
                   @click="openNewReferral"
                 >
                   New Referral
@@ -587,7 +587,7 @@ onMounted(async () => {
                       variant="text"
                       @click="editReferral(item)"
                     >
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent" location="top">Edit</VTooltip>
                     </VBtn>
                     <VBtn
@@ -597,7 +597,7 @@ onMounted(async () => {
                       color="error"
                       @click="deleteReferral(item)"
                     >
-                      <VIcon icon="ri-delete-bin-line" />
+                      <VIcon icon="lucide:trash-2" />
                       <VTooltip activator="parent" location="top">Delete</VTooltip>
                     </VBtn>
                   </div>
@@ -613,7 +613,7 @@ onMounted(async () => {
     <VDialog v-model="showReferralDialog" max-width="600">
       <VCard>
         <VCardTitle>
-          <VIcon icon="ri-user-star-line" class="me-2" />
+          <VIcon icon="lucide:user-check" class="me-2" />
           {{ editingReferral ? 'Edit Referral' : 'New Referral' }}
         </VCardTitle>
         

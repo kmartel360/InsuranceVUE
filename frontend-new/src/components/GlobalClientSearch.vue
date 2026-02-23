@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
@@ -137,7 +137,7 @@ defineExpose({ openSearch })
           v-model="searchQuery"
           v-bind="props"
           placeholder="Search clients..."
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           density="compact"
           variant="solo"
           hide-details
@@ -154,7 +154,7 @@ defineExpose({ openSearch })
                 variant="text"
                 @click.stop="closeSearch"
               >
-                <VIcon icon="ri-close-line" size="16" />
+                <VIcon icon="lucide:x" size="16" />
               </VBtn>
 
             </div>
@@ -194,7 +194,7 @@ defineExpose({ openSearch })
               variant="tonal"
               size="40"
             >
-              <VIcon icon="ri-user-line" />
+              <VIcon icon="lucide:user" />
             </VAvatar>
           </template>
 
@@ -229,7 +229,7 @@ defineExpose({ openSearch })
 
           <template #append>
             <VIcon
-              icon="ri-arrow-right-line"
+              icon="lucide:arrow-right"
               size="20"
             />
           </template>
@@ -242,7 +242,7 @@ defineExpose({ openSearch })
         class="pa-6 text-center text-medium-emphasis"
       >
         <VIcon
-          icon="ri-search-line"
+          icon="lucide:search"
           size="32"
           class="mb-2"
         />

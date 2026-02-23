@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 interface NavItem {
   title: string
   to?: string
@@ -29,7 +29,7 @@ defineProps<Props>()
       :target="item.target"
     >
       <VIcon
-        :icon="item.icon || 'ri-checkbox-blank-circle-line'"
+        :icon="item.icon || 'lucide:circle'"
         class="nav-item-icon"
       />
       <!-- 👉 Title -->

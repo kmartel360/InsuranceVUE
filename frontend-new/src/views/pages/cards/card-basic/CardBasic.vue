@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import avatar1 from '@images/avatars/avatar-1.png'
 import avatar2 from '@images/avatars/avatar-2.png'
 import avatar3 from '@images/avatars/avatar-3.png'
@@ -120,7 +120,7 @@ const isCardDetailsVisible = ref(false)
             size="small"
             @click="isCardDetailsVisible = !isCardDetailsVisible"
           >
-            <VIcon :icon="isCardDetailsVisible ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" />
+            <VIcon :icon="isCardDetailsVisible ? 'lucide:chevron-up' : 'lucide:chevron-down'" />
           </VBtn>
         </VCardActions>
 
@@ -167,13 +167,13 @@ const isCardDetailsVisible = ref(false)
 
             <VCardActions class="justify-space-between">
               <VBtn>
-                <VIcon icon="ri-shopping-cart-line" />
+                <VIcon icon="lucide:shopping-cart" />
                 <span class="ms-2">Add to cart</span>
               </VBtn>
 
               <VBtn
                 color="secondary"
-                icon="ri-share-line"
+                icon="lucide:share-2"
               />
             </VCardActions>
           </div>
@@ -289,7 +289,7 @@ const isCardDetailsVisible = ref(false)
                 <p class="d-flex align-center mb-6">
                   <VIcon
                     color="primary"
-                    icon="ri-lock-unlock-line"
+                    icon="lucide:lock-open"
                   />
                   <span class="ms-3">Full Access</span>
                 </p>
@@ -298,7 +298,7 @@ const isCardDetailsVisible = ref(false)
                   <VIcon
                     color="primary"
 
-                    icon="ri-user-line"
+                    icon="lucide:user"
                   />
                   <span class="ms-3">15 Members</span>
                 </p>
@@ -314,7 +314,7 @@ const isCardDetailsVisible = ref(false)
                 <p class="d-flex align-center mb-6">
                   <VIcon
                     color="primary"
-                    icon="ri-star-line"
+                    icon="lucide:star"
                   />
                   <span class="ms-3">Access all Features</span>
                 </p>
@@ -322,7 +322,7 @@ const isCardDetailsVisible = ref(false)
                 <p class="d-flex align-center mb-0">
                   <VIcon
                     color="primary"
-                    icon="ri-pie-chart-2-line"
+                    icon="lucide:pie-chart"
                   />
                   <span class="ms-3">Lifetime Free Update</span>
                 </p>
@@ -428,7 +428,7 @@ const isCardDetailsVisible = ref(false)
           >
             <VIcon
               size="2rem"
-              icon="ri-question-line"
+              icon="lucide:circle-help"
             />
           </VAvatar>
 

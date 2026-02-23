@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import avatar1 from '@images/avatars/avatar-1.png'
 import avatar2 from '@images/avatars/avatar-2.png'
 import avatar3 from '@images/avatars/avatar-3.png'
@@ -139,32 +139,32 @@ const resolveUserRoleVariant = role => {
   if (roleLowerCase === 'subscriber')
     return {
       color: 'success',
-      icon: 'ri-user-line',
+      icon: 'lucide:user',
     }
   if (roleLowerCase === 'author')
     return {
       color: 'error',
-      icon: 'ri-computer-line',
+      icon: 'lucide:monitor',
     }
   if (roleLowerCase === 'maintainer')
     return {
       color: 'info',
-      icon: 'ri-pie-chart-line',
+      icon: 'lucide:pie-chart',
     }
   if (roleLowerCase === 'editor')
     return {
       color: 'warning',
-      icon: 'ri-edit-box-line',
+      icon: 'lucide:square-pen',
     }
   if (roleLowerCase === 'admin')
     return {
       color: 'primary',
-      icon: 'ri-vip-crown-line',
+      icon: 'lucide:crown',
     }
   
   return {
     color: 'success',
-    icon: 'ri-user-line',
+    icon: 'lucide:user',
   }
 }
 

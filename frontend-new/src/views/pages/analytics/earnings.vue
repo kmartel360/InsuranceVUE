@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -243,7 +243,7 @@ onMounted(() => {
 
       <VBtn
         :loading="loading"
-        prepend-icon="ri-refresh-line"
+        prepend-icon="lucide:refresh-cw"
         @click="loadData"
       >
         Refresh
@@ -268,7 +268,7 @@ onMounted(() => {
           <VCol cols="12" md="8" class="d-flex align-center">
             <VAlert type="info" variant="tonal" density="compact" class="mb-0">
               <template #prepend>
-                <VIcon icon="ri-information-line" />
+                <VIcon icon="lucide:info" />
               </template>
               <span class="text-caption">
                 <strong>Fiscal Year Logic:</strong> Statement month determines payment.
@@ -286,7 +286,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-money-dollar-circle-line" size="24" color="success" />
+              <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
               <span class="text-caption text-medium-emphasis">Total Earnings</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -300,7 +300,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-star-line" size="24" color="primary" />
+              <VIcon icon="lucide:star" size="24" color="primary" />
               <span class="text-caption text-medium-emphasis">New Business</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -317,7 +317,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-repeat-line" size="24" color="info" />
+              <VIcon icon="lucide:repeat" size="24" color="info" />
               <span class="text-caption text-medium-emphasis">Renewals</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -334,7 +334,7 @@ onMounted(() => {
         <VCard>
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
-              <VIcon icon="ri-file-list-3-line" size="24" color="warning" />
+              <VIcon icon="lucide:files" size="24" color="warning" />
               <span class="text-caption text-medium-emphasis">Policies</span>
             </div>
             <div class="text-h5 font-weight-bold">
@@ -388,7 +388,7 @@ onMounted(() => {
     <!-- Monthly Breakdown Table -->
     <VCard class="mb-6">
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-calendar-line" class="me-2" />
+        <VIcon icon="lucide:calendar" class="me-2" />
         Monthly Breakdown
       </VCardTitle>
 
@@ -396,7 +396,7 @@ onMounted(() => {
         <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" />
 
         <div v-else-if="data.monthly.length === 0" class="text-center py-8">
-          <VIcon icon="ri-inbox-line" size="64" color="grey" class="mb-4" />
+          <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
           <p class="text-body-1 text-medium-emphasis">
             No earnings data for fiscal year {{ fiscalYear }}
           </p>
@@ -421,7 +421,7 @@ onMounted(() => {
             >
               <td style="cursor: pointer;">
                 <div class="d-flex align-center">
-                  <VIcon icon="ri-calendar-line" size="small" class="me-2" color="primary" />
+                  <VIcon icon="lucide:calendar" size="small" class="me-2" color="primary" />
                   <span class="font-weight-medium text-primary">
                     {{ new Date(month.month + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) }}
                   </span>
@@ -459,7 +459,7 @@ onMounted(() => {
     <!-- Company Breakdown -->
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-building-line" class="me-2" />
+        <VIcon icon="lucide:building" class="me-2" />
         By Insurance Company
       </VCardTitle>
 
@@ -482,7 +482,7 @@ onMounted(() => {
               <td>
                 <div class="d-flex align-center">
                   <VIcon
-                    :icon="company.name === 'Unassigned' ? 'ri-question-line' : 'ri-building-line'"
+                    :icon="company.name === 'Unassigned' ? 'lucide:circle-help' : 'lucide:building'"
                     :color="company.name === 'Unassigned' ? 'grey' : 'primary'"
                     class="me-2"
                     size="20"

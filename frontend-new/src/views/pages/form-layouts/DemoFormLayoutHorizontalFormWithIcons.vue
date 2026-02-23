@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 const firstName = ref('')
 const email = ref('')
 const mobile = ref()
@@ -26,7 +26,7 @@ const checkbox = ref(false)
             <VTextField
               id="firstNameHorizontalIcons"
               v-model="firstName"
-              prepend-inner-icon="ri-user-line"
+              prepend-inner-icon="lucide:user"
               placeholder="John"
               persistent-placeholder
             />
@@ -51,7 +51,7 @@ const checkbox = ref(false)
             <VTextField
               id="emailHorizontalIcons"
               v-model="email"
-              prepend-inner-icon="ri-mail-line"
+              prepend-inner-icon="lucide:mail"
               placeholder="johndoe@email.com"
               persistent-placeholder
             />
@@ -77,7 +77,7 @@ const checkbox = ref(false)
               id="mobileHorizontalIcons"
               v-model="mobile"
               type="number"
-              prepend-inner-icon="ri-smartphone-line"
+              prepend-inner-icon="lucide:smartphone"
               placeholder="+1 123 456 7890"
               persistent-placeholder
             />
@@ -102,7 +102,7 @@ const checkbox = ref(false)
             <VTextField
               id="passwordHorizontalIcons"
               v-model="password"
-              prepend-inner-icon="ri-lock-line"
+              prepend-inner-icon="lucide:lock"
               autocomplete="on"
               type="password"
               placeholder="············"

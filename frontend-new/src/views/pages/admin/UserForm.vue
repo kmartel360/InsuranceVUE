@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
@@ -296,20 +296,20 @@ onMounted(() => {
       <VCard :loading="loading">
         <VCardTitle class="d-flex align-center">
           <VBtn icon variant="text" @click="cancel" class="mr-2">
-            <VIcon icon="ri-arrow-left-line" />
+            <VIcon icon="lucide:arrow-left" />
           </VBtn>
           <div class="d-flex align-center gap-2">
-            <VIcon icon="ri-user-settings-line" />
+            <VIcon icon="lucide:user-cog" />
             <span>{{ pageTitle }}</span>
           </div>
         </VCardTitle>
 
         <VTabs v-model="activeTab" bg-color="transparent" class="px-4">
           <VTab value="0">
-            <VIcon start icon="ri-user-3-line" />Profile
+            <VIcon start icon="lucide:user" />Profile
           </VTab>
           <VTab v-if="isEditMode" value="1">
-            <VIcon start icon="ri-money-dollar-circle-line" />Commission Agreements
+            <VIcon start icon="lucide:circle-dollar-sign" />Commission Agreements
           </VTab>
         </VTabs>
         <VDivider />
@@ -323,24 +323,24 @@ onMounted(() => {
                   <!-- Account Information -->
                   <VCol cols="12">
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-lock-line" class="mr-2" />
+                      <VIcon icon="lucide:lock" class="mr-2" />
                       <h3 class="text-h6">Account Information</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
                     <VTextField v-model="form.email" label="Email *" type="email" required
-                      prepend-inner-icon="ri-mail-line" />
+                      prepend-inner-icon="lucide:mail" />
                   </VCol>
                   <VCol cols="12" md="6">
-                    <VTextField v-model="form.username" label="Username" prepend-inner-icon="ri-user-line" />
+                    <VTextField v-model="form.username" label="Username" prepend-inner-icon="lucide:user" />
                   </VCol>
                   <VCol v-if="!isEditMode" cols="12" md="6">
                     <VTextField v-model="form.password" label="Password *" type="password" required
-                      prepend-inner-icon="ri-lock-password-line" hint="Minimum 6 characters" />
+                      prepend-inner-icon="lucide:key-round" hint="Minimum 6 characters" />
                   </VCol>
                   <VCol v-if="!isEditMode" cols="12" md="6">
                     <VTextField v-model="form.confirmPassword" label="Confirm Password *" type="password" required
-                      prepend-inner-icon="ri-lock-password-line"
+                      prepend-inner-icon="lucide:key-round"
                       :error="form.password !== form.confirmPassword"
                       :error-messages="form.password !== form.confirmPassword ? ['Passwords do not match'] : []" />
                   </VCol>
@@ -349,96 +349,96 @@ onMounted(() => {
                   <VCol cols="12">
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-user-3-line" class="mr-2" />
+                      <VIcon icon="lucide:user" class="mr-2" />
                       <h3 class="text-h6">Personal Information</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="4">
-                    <VTextField v-model="form.first_name" label="First Name" prepend-inner-icon="ri-user-line" />
+                    <VTextField v-model="form.first_name" label="First Name" prepend-inner-icon="lucide:user" />
                   </VCol>
                   <VCol cols="12" md="4">
-                    <VTextField v-model="form.middle_name" label="Middle Name" prepend-inner-icon="ri-user-line" />
+                    <VTextField v-model="form.middle_name" label="Middle Name" prepend-inner-icon="lucide:user" />
                   </VCol>
                   <VCol cols="12" md="4">
-                    <VTextField v-model="form.last_name" label="Last Name" prepend-inner-icon="ri-user-line" />
+                    <VTextField v-model="form.last_name" label="Last Name" prepend-inner-icon="lucide:user" />
                   </VCol>
 
                   <!-- Organization -->
                   <VCol cols="12">
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-building-line" class="mr-2" />
+                      <VIcon icon="lucide:building" class="mr-2" />
                       <h3 class="text-h6">Organization</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
                     <VSelect v-model="form.brokerage_id" :items="brokerages" item-title="name" item-value="id"
-                      label="Brokerage" clearable prepend-inner-icon="ri-building-2-line" />
+                      label="Brokerage" clearable prepend-inner-icon="lucide:building-2" />
                   </VCol>
                   <VCol cols="12" md="6">
                     <VSelect v-model="form.branch_id" :items="selectedBrokerageBranches" item-title="name" item-value="id"
-                      label="Branch" clearable :disabled="!form.brokerage_id" prepend-inner-icon="ri-map-pin-line" />
+                      label="Branch" clearable :disabled="!form.brokerage_id" prepend-inner-icon="lucide:map-pin" />
                   </VCol>
                   <VCol cols="12" md="6">
                     <VSelect v-model="form.user_level" :items="userLevels" label="User Level"
-                      prepend-inner-icon="ri-shield-user-line" />
+                      prepend-inner-icon="lucide:shield-check" />
                   </VCol>
                   <VCol cols="12" md="6">
-                    <VTextField v-model="form.department" label="Department" prepend-inner-icon="ri-team-line" />
+                    <VTextField v-model="form.department" label="Department" prepend-inner-icon="lucide:users" />
                   </VCol>
 
                   <!-- Employment -->
                   <VCol cols="12">
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-briefcase-line" class="mr-2" />
+                      <VIcon icon="lucide:briefcase" class="mr-2" />
                       <h3 class="text-h6">Employment</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
-                    <VTextField v-model="form.employee_number" label="Employee Number" prepend-inner-icon="ri-number-1" />
+                    <VTextField v-model="form.employee_number" label="Employee Number" prepend-inner-icon="lucide:hash" />
                   </VCol>
                   <VCol cols="12" md="6">
                     <VSelect v-model="form.employment_type" :items="employmentTypes" label="Employment Type"
-                      prepend-inner-icon="ri-calendar-line" />
+                      prepend-inner-icon="lucide:calendar" />
                   </VCol>
                   <VCol cols="12" md="6">
                     <VTextField v-model="form.hire_date" label="Hire Date" type="date"
-                      prepend-inner-icon="ri-calendar-check-line" />
+                      prepend-inner-icon="lucide:calendar-check" />
                   </VCol>
 
                   <!-- Licensing -->
                   <VCol cols="12">
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-file-shield-line" class="mr-2" />
+                      <VIcon icon="lucide:file-lock" class="mr-2" />
                       <h3 class="text-h6">Licensing</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="4">
                     <VTextField v-model="form.license_number" label="License Number"
-                      prepend-inner-icon="ri-file-list-line" />
+                      prepend-inner-icon="lucide:file-text" />
                   </VCol>
                   <VCol cols="12" md="4">
                     <VSelect v-model="form.license_province" :items="provinces" label="License Province"
-                      clearable prepend-inner-icon="ri-map-pin-2-line" />
+                      clearable prepend-inner-icon="lucide:map-pin" />
                   </VCol>
                   <VCol cols="12" md="4">
                     <VTextField v-model="form.license_expiry" label="License Expiry" type="date"
-                      prepend-inner-icon="ri-calendar-event-line" />
+                      prepend-inner-icon="lucide:calendar-days" />
                   </VCol>
 
                   <!-- Roles & Permissions -->
                   <VCol cols="12">
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
-                      <VIcon icon="ri-shield-check-line" class="mr-2" />
+                      <VIcon icon="lucide:shield-check" class="mr-2" />
                       <h3 class="text-h6">Roles & Permissions</h3>
                     </div>
                   </VCol>
                   <VCol cols="12">
                     <VSelect v-model="form.role_ids" :items="roles" item-title="name" item-value="id"
-                      label="Roles" multiple chips prepend-inner-icon="ri-user-settings-line" />
+                      label="Roles" multiple chips prepend-inner-icon="lucide:user-cog" />
                   </VCol>
                   <VCol cols="12" md="6">
                     <VCheckbox v-model="form.is_admin" label="Admin User" color="primary" />
@@ -452,9 +452,9 @@ onMounted(() => {
 
             <VCardActions class="pa-4">
               <VSpacer />
-              <VBtn variant="outlined" @click="cancel" prepend-icon="ri-close-line">Cancel</VBtn>
+              <VBtn variant="outlined" @click="cancel" prepend-icon="lucide:x">Cancel</VBtn>
               <VBtn color="primary" @click="saveUser" :disabled="!formValid" :loading="loading"
-                prepend-icon="ri-save-line">
+                prepend-icon="lucide:save">
                 {{ isEditMode ? 'Update User' : 'Create User' }}
               </VBtn>
             </VCardActions>

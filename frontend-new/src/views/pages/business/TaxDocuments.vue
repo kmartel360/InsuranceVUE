@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -260,17 +260,17 @@ const formatFileSize = (bytes) => {
 const getFileIcon = (filename) => {
   const ext = filename.split('.').pop().toLowerCase()
   const iconMap = {
-    pdf: 'ri-file-pdf-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line'
+    pdf: 'lucide:file-type',
+    jpg: 'lucide:image',
+    jpeg: 'lucide:image',
+    png: 'lucide:image',
+    gif: 'lucide:image',
+    doc: 'lucide:file-type-2',
+    docx: 'lucide:file-type-2',
+    xls: 'lucide:file-spreadsheet',
+    xlsx: 'lucide:file-spreadsheet'
   }
-  return iconMap[ext] || 'ri-file-line'
+  return iconMap[ext] || 'lucide:file'
 }
 
 const getTaxCategoryName = (id) => {
@@ -381,7 +381,7 @@ onMounted(async () => {
     <VCard class="mb-6">
       <VCardTitle class="d-flex justify-space-between align-center">
         <div class="d-flex align-center">
-          <VIcon icon="ri-receipt-line" class="me-2" />
+          <VIcon icon="lucide:receipt" class="me-2" />
           <span>Tax Receipts - {{ selectedYear }}</span>
         </div>
         <div class="d-flex align-center gap-3">
@@ -394,7 +394,7 @@ onMounted(async () => {
           />
           <VBtn
             color="primary"
-            prepend-icon="ri-upload-2-line"
+            prepend-icon="lucide:upload"
             @click="openUploadDialog"
           >
             Upload Receipt
@@ -406,7 +406,7 @@ onMounted(async () => {
     <!-- Tax Summary -->
     <VCard v-if="taxSummary" class="mb-6">
       <VCardTitle>
-        <VIcon icon="ri-bar-chart-box-line" class="me-2" />
+        <VIcon icon="lucide:bar-chart-3" class="me-2" />
         Tax Summary - {{ selectedYear }}
       </VCardTitle>
       <VCardText>
@@ -440,7 +440,7 @@ onMounted(async () => {
               <VBtn
                 color="success"
                 variant="tonal"
-                prepend-icon="ri-file-excel-line"
+                prepend-icon="lucide:file-spreadsheet"
                 block
                 @click="exportToCSV"
               >
@@ -487,13 +487,13 @@ onMounted(async () => {
                     </VListItemSubtitle>
                     <template #append>
                       <VBtn
-                        icon="ri-download-line"
+                        icon="lucide:download"
                         size="small"
                         variant="text"
                         @click="downloadDocument(doc)"
                       />
                       <VBtn
-                        icon="ri-delete-bin-line"
+                        icon="lucide:trash-2"
                         size="small"
                         variant="text"
                         color="error"
@@ -516,7 +516,7 @@ onMounted(async () => {
     <VDialog v-model="showUploadDialog" max-width="600">
       <VCard>
         <VCardTitle>
-          <VIcon icon="ri-upload-2-line" class="me-2" />
+          <VIcon icon="lucide:upload" class="me-2" />
           Upload Business Receipt
         </VCardTitle>
         <VCardText>
@@ -525,7 +525,7 @@ onMounted(async () => {
               <VFileInput
                 label="Receipt File *"
                 prepend-icon=""
-                prepend-inner-icon="ri-file-line"
+                prepend-inner-icon="lucide:file"
                 :error-messages="uploadErrors.file"
                 accept=".pdf,.jpg,.jpeg,.png,.gif"
                 @change="onFileSelected"
@@ -539,7 +539,7 @@ onMounted(async () => {
                 item-title="name"
                 item-value="id"
                 label="Document Type *"
-                prepend-inner-icon="ri-folder-line"
+                prepend-inner-icon="lucide:folder"
                 :error-messages="uploadErrors.document_category_id"
               />
             </VCol>
@@ -551,7 +551,7 @@ onMounted(async () => {
                 item-title="label"
                 item-value="id"
                 label="Tax Category *"
-                prepend-inner-icon="ri-price-tag-3-line"
+                prepend-inner-icon="lucide:tag"
                 :error-messages="uploadErrors.tax_category_id"
               />
             </VCol>
@@ -561,7 +561,7 @@ onMounted(async () => {
                 v-model="uploadForm.expense_date"
                 type="date"
                 label="Expense Date *"
-                prepend-inner-icon="ri-calendar-line"
+                prepend-inner-icon="lucide:calendar"
                 :error-messages="uploadErrors.expense_date"
               />
             </VCol>
@@ -572,7 +572,7 @@ onMounted(async () => {
                 type="number"
                 step="0.01"
                 label="Amount *"
-                prepend-inner-icon="ri-money-dollar-circle-line"
+                prepend-inner-icon="lucide:circle-dollar-sign"
                 prefix="$"
                 :error-messages="uploadErrors.expense_amount"
               />
@@ -582,7 +582,7 @@ onMounted(async () => {
               <VTextarea
                 v-model="uploadForm.notes"
                 label="Notes (optional)"
-                prepend-inner-icon="ri-file-text-line"
+                prepend-inner-icon="lucide:file-text"
                 rows="3"
               />
             </VCol>

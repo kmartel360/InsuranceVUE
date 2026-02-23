@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -199,7 +199,7 @@ const handleResetPassword = async (): Promise<void> => {
                 to="/login"
               >
                 <VIcon
-                  icon="ri-arrow-left-s-line"
+                  icon="lucide:chevron-left"
                   class="flip-in-rtl"
                 />
                 <span>Back to login</span>
@@ -235,7 +235,7 @@ const handleResetPassword = async (): Promise<void> => {
                 v-model="newPassword"
                 label="New Password"
                 :type="isPasswordVisible ? 'text' : 'password'"
-                :append-inner-icon="isPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
+                :append-inner-icon="isPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'"
                 @click:append-inner="isPasswordVisible = !isPasswordVisible"
                 placeholder="············"
               />
@@ -269,7 +269,7 @@ const handleResetPassword = async (): Promise<void> => {
                 to="/login"
               >
                 <VIcon
-                  icon="ri-arrow-left-s-line"
+                  icon="lucide:chevron-left"
                   class="flip-in-rtl"
                 />
                 <span>Back to login</span>

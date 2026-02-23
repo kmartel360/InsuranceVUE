@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import axios from 'axios'
@@ -300,11 +300,11 @@ onMounted(() => {
     <!-- Tabs -->
     <VTabs v-model="activeTab" class="mb-6">
       <VTab value="budget">
-        <VIcon icon="ri-money-dollar-circle-line" class="me-2" />
+        <VIcon icon="lucide:circle-dollar-sign" class="me-2" />
         Budget Planning
       </VTab>
       <VTab value="tax-documents">
-        <VIcon icon="ri-receipt-line" class="me-2" />
+        <VIcon icon="lucide:receipt" class="me-2" />
         Tax Documents
       </VTab>
     </VTabs>
@@ -360,7 +360,7 @@ onMounted(() => {
 
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="ri-money-dollar-circle-line" />
+        <VIcon icon="lucide:circle-dollar-sign" />
         <span class="ms-2">Budget Management</span>
         <VSpacer />
         <VBtn
@@ -369,7 +369,7 @@ onMounted(() => {
         >
           <VIcon
             start
-            icon="ri-add-line"
+            icon="lucide:plus"
           />
           New Budget Item
         </VBtn>
@@ -406,7 +406,7 @@ onMounted(() => {
             icon
             @click="editBudget((item as any).raw || item)"
           >
-            <VIcon icon="ri-edit-line" />
+            <VIcon icon="lucide:pencil" />
           </VBtn>
           <VBtn
             size="small"
@@ -415,7 +415,7 @@ onMounted(() => {
             color="error"
             @click="deleteBudget((item as any).raw || item)"
           >
-            <VIcon icon="ri-delete-bin-line" />
+            <VIcon icon="lucide:trash-2" />
           </VBtn>
         </template>
 

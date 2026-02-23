@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import NavItems from '@/layouts/components/NavItems.vue'
 import GlobalClientSearch from '@/components/GlobalClientSearch.vue'
 import logo from '@images/logo.svg?raw'
@@ -20,7 +20,7 @@ import UserProfile from '@/layouts/components/UserProfile.vue'
           class="ms-n3 d-lg-none"
           @click="toggleVerticalOverlayNavActive(true)"
         >
-          <VIcon icon="ri-menu-line" />
+          <VIcon icon="lucide:menu" />
         </IconBtn>
 
         <!-- 👉 Global Client Search -->
@@ -29,7 +29,7 @@ import UserProfile from '@/layouts/components/UserProfile.vue'
         <VSpacer />
 
         <IconBtn>
-          <VIcon icon="ri-notification-line" />
+          <VIcon icon="lucide:bell" />
         </IconBtn>
 
         <NavbarThemeSwitcher class="me-2" />
@@ -59,7 +59,7 @@ import UserProfile from '@/layouts/components/UserProfile.vue'
         class="d-block d-lg-none"
         @click="toggleIsOverlayNavActive(false)"
       >
-        <VIcon icon="ri-close-line" />
+        <VIcon icon="lucide:x" />
       </IconBtn>
     </template>
 

@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <VCard>
     <VCardTitle class="d-flex align-center">
-      <VIcon icon="ri-car-line" class="me-2" />
+      <VIcon icon="lucide:car" class="me-2" />
       Auto Coverage
       <VSpacer />
       <VBtn
@@ -10,7 +10,7 @@
         :loading="saving"
         @click="saveCoverage"
       >
-        <VIcon start icon="ri-save-line" />
+        <VIcon start icon="lucide:save" />
         Save Changes
       </VBtn>
     </VCardTitle>
@@ -23,7 +23,7 @@
       class="px-4"
     >
       <VTab value="drivers">
-        <VIcon start icon="ri-user-line" />
+        <VIcon start icon="lucide:user" />
         Drivers
         <VChip
           v-if="localCoverage.drivers && localCoverage.drivers.length > 0"
@@ -34,7 +34,7 @@
         </VChip>
       </VTab>
       <VTab value="vehicles">
-        <VIcon start icon="ri-car-line" />
+        <VIcon start icon="lucide:car" />
         Vehicles
         <VChip
           v-if="localCoverage.vehicles && localCoverage.vehicles.length > 0"

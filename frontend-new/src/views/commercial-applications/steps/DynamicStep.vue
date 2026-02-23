@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <h3 class="text-h5 mb-4">{{ stepConfig.name }}</h3>
     <p class="text-body-1 mb-6 text-grey-darken-1">{{ stepConfig.description }}</p>
@@ -8,7 +8,7 @@
     </div>
 
     <div v-else-if="sections.length === 0" class="pa-4 text-center text-grey-darken-1 border-dashed rounded pa-8">
-      <v-icon size="large" color="grey" class="mb-2">ri-file-list-3-line</v-icon>
+      <v-icon size="large" color="grey" class="mb-2">lucide:files</v-icon>
       <div>No forms in this step.</div>
       <div v-if="isBuilderMode" class="text-caption mt-2">
         Drag forms from the library on the right to add them here.
@@ -36,14 +36,14 @@
           <v-expansion-panel-title>
             <div class="d-flex align-center w-100">
               <!-- Drag Handle -->
-              <v-icon class="drag-handle mr-2 cursor-move" color="grey">ri-draggable</v-icon>
+              <v-icon class="drag-handle mr-2 cursor-move" color="grey">lucide:grip-vertical</v-icon>
               
-              <v-icon start color="primary">{{ section.icon || 'ri-file-list-3-line' }}</v-icon>
+              <v-icon start color="primary">{{ section.icon || 'lucide:files' }}</v-icon>
               <span class="font-weight-medium">{{ section.name }}</span>
               <v-spacer />
               <div class="d-flex align-center mr-2">
                 <v-btn
-                  icon="ri-pencil-line"
+                  icon="lucide:pencil"
                   size="x-small"
                   variant="text"
                   color="secondary"
@@ -52,7 +52,7 @@
                   title="Edit Form"
                 />
                 <v-btn
-                  icon="ri-delete-bin-line"
+                  icon="lucide:trash-2"
                   size="x-small"
                   variant="text"
                   color="error"

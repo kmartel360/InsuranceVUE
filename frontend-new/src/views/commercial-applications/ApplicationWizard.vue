@@ -1,9 +1,9 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <!-- Application Type Selection (for new applications) -->
     <v-card v-if="!selectedApplicationType && isNew">
       <v-card-title class="pa-4">
-        <v-icon class="mr-2" color="primary">ri-file-add-line</v-icon>
+        <v-icon class="mr-2" color="primary">lucide:file-plus</v-icon>
         <span class="text-h5">New Commercial Application</span>
       </v-card-title>
       <v-divider />
@@ -25,7 +25,7 @@
             >
               <v-card-text class="pa-4">
                 <div class="d-flex align-center mb-2">
-                  <v-icon size="32" class="mr-3" color="primary">ri-file-text-line</v-icon>
+                  <v-icon size="32" class="mr-3" color="primary">lucide:file-text</v-icon>
                   <h4 class="text-h6">{{ appType.name }}</h4>
                 </div>
                 <p class="text-body-2 text-grey mb-0">{{ appType.description }}</p>
@@ -51,9 +51,9 @@
     <v-card v-else-if="selectedApplicationType" :loading="loading">
       <v-card-title class="d-flex align-center pa-4">
         <v-btn icon variant="text" @click="router.back()" class="mr-2">
-          <v-icon>ri-arrow-left-line</v-icon>
+          <v-icon>lucide:arrow-left</v-icon>
         </v-btn>
-        <v-icon class="mr-2" color="primary">ri-file-document-line</v-icon>
+        <v-icon class="mr-2" color="primary">lucide:file-text</v-icon>
         <span class="text-h5">{{ selectedApplicationType.name }}</span>
         <v-spacer />
         <v-chip
@@ -122,7 +122,7 @@
         <v-btn
           v-if="currentStepIndex > 1"
           variant="text"
-          prepend-icon="ri-arrow-left-line"
+          prepend-icon="lucide:arrow-left"
           @click="currentStepIndex--"
         >
           Previous
@@ -130,7 +130,7 @@
         <v-btn
           v-if="currentStepIndex < wizardSteps.length"
           color="primary"
-          append-icon="ri-arrow-right-line"
+          append-icon="lucide:arrow-right"
           @click="currentStepIndex++"
         >
           Next
@@ -138,7 +138,7 @@
         <v-btn
           v-else
           color="success"
-          prepend-icon="ri-check-line"
+          prepend-icon="lucide:check"
           @click="submitApplication"
           :loading="saving"
         >

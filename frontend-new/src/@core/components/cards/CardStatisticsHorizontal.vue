@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 const props = defineProps({
   title: {
     type: String,
@@ -51,7 +51,7 @@ const isPositive = controlledComputed(() => props.change, () => Math.sign(props.
             :class="`${isPositive ? 'text-success' : 'text-error'} mt-1`"
           >
             <VIcon
-              :icon="isPositive ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'"
+              :icon="isPositive ? 'lucide:chevron-up' : 'lucide:chevron-down'"
               size="24"
             />
             <span class="text-base">

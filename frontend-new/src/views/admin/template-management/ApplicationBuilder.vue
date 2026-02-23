@@ -1,15 +1,15 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <!-- List View -->
     <v-card v-if="!wizardMode">
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
-        <v-icon class="mr-2" color="secondary">ri-settings-3-line</v-icon>
+        <v-icon class="mr-2" color="secondary">lucide:settings-2</v-icon>
         <span class="text-h6">Application Type Builder</span>
         <v-spacer></v-spacer>
         <v-btn
           color="primary"
           variant="text"
-          prepend-icon="ri-add-line"
+          prepend-icon="lucide:plus"
           @click="openNewApplicationDialog()"
         >
           New Application Type
@@ -33,7 +33,7 @@
 
           <template #item.actions="{ item }">
             <v-btn
-              icon="ri-file-text-line"
+              icon="lucide:file-text"
               size="small"
               variant="text"
               color="info"
@@ -41,13 +41,13 @@
               title="Generate Placeholder Reference"
             ></v-btn>
             <v-btn
-              icon="ri-pencil-line"
+              icon="lucide:pencil"
               size="small"
               variant="text"
               @click="editApplication(item)"
             ></v-btn>
             <v-btn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"
@@ -62,20 +62,20 @@
     <v-card v-else>
       <!-- Wizard Header -->
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
-        <v-icon class="mr-2" color="secondary">ri-pencil-ruler-2-line</v-icon>
+        <v-icon class="mr-2" color="secondary">lucide:ruler</v-icon>
         <span class="text-h6">Configure: {{ editingApplication?.name }}</span>
         <v-spacer></v-spacer>
         <v-btn
           color="primary"
           variant="text"
-          prepend-icon="ri-eye-line"
+          prepend-icon="lucide:eye"
           @click="togglePreviewMode"
         >
           {{ previewMode ? 'Exit Preview' : 'Preview Mode' }}
         </v-btn>
         <v-btn
           variant="text"
-          prepend-icon="ri-close-line"
+          prepend-icon="lucide:x"
           @click="closeWizard"
         >
           Close
@@ -92,8 +92,8 @@
             :key="step.id"
             :value="index"
           >
-            <v-icon v-if="step.included" size="small" class="mr-1" color="success">ri-checkbox-circle-fill</v-icon>
-            <v-icon v-else size="small" class="mr-1" color="grey">ri-checkbox-blank-circle-line</v-icon>
+            <v-icon v-if="step.included" size="small" class="mr-1" color="success">lucide:check-circle-2</v-icon>
+            <v-icon v-else size="small" class="mr-1" color="grey">lucide:circle</v-icon>
             {{ step.name }}
           </v-tab>
         </v-tabs>
@@ -106,7 +106,7 @@
           @click="reorderDialog = true"
           class="ml-2"
         >
-          <v-icon>ri-drag-move-2-line</v-icon>
+          <v-icon>lucide:move</v-icon>
           <v-tooltip activator="parent" location="bottom">Reorder Steps</v-tooltip>
         </v-btn>
       </div>
@@ -244,7 +244,7 @@
                     :class="{ 'bg-grey-lighten-4': !component.included }"
                   >
                     <v-card-text class="d-flex align-center py-3">
-                      <v-icon class="mr-3 cursor-grab" color="grey">ri-draggable</v-icon>
+                      <v-icon class="mr-3 cursor-grab" color="grey">lucide:grip-vertical</v-icon>
                       <v-checkbox
                         v-model="component.included"
                         hide-details
@@ -284,7 +284,7 @@
         <v-btn
           v-if="currentStepIndex > 0"
           variant="text"
-          prepend-icon="ri-arrow-left-line"
+          prepend-icon="lucide:arrow-left"
           @click="currentStepIndex--"
         >
           Previous
@@ -292,7 +292,7 @@
         <v-btn
           v-if="currentStepIndex < availableSteps.length - 1"
           color="primary"
-          append-icon="ri-arrow-right-line"
+          append-icon="lucide:arrow-right"
           @click="currentStepIndex++"
         >
           Next
@@ -300,7 +300,7 @@
         <v-btn
           v-else
           color="success"
-          prepend-icon="ri-save-line"
+          prepend-icon="lucide:save"
           @click="saveConfiguration"
         >
           Save Configuration
@@ -343,7 +343,7 @@
               label="Upload Word Template (.docx) *"
               accept=".docx"
               variant="outlined"
-              prepend-icon="ri-file-word-line"
+              prepend-icon="lucide:file-type-2"
               show-size
               :rules="[rules.required]"
               hint="Required for document generation"
@@ -381,7 +381,7 @@
     <v-dialog v-model="reorderDialog" max-width="600">
       <v-card>
         <v-card-title class="d-flex align-center">
-          <v-icon class="mr-2">ri-drag-move-2-line</v-icon>
+          <v-icon class="mr-2">lucide:move</v-icon>
           Reorder Wizard Steps
         </v-card-title>
         <v-card-text>
@@ -402,7 +402,7 @@
                   :class="{ 'bg-grey-lighten-4': index >= availableSteps.length - 2 }"
                 >
                   <template #prepend>
-                    <v-icon class="drag-handle" style="cursor: move">ri-draggable</v-icon>
+                    <v-icon class="drag-handle" style="cursor: move">lucide:grip-vertical</v-icon>
                   </template>
                   <v-list-item-title>
                     {{ index + 1 }}. {{ step.name }}

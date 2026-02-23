@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 defineOptions({
   inheritAttrs: false
 })
@@ -19,7 +19,7 @@ const props = defineProps({
   <template v-if="cardId === 'retention-rate'">
     <VCardText>
       <div class="d-flex align-center justify-space-between mb-2">
-        <VIcon icon="ri-heart-pulse-line" size="40" color="success" />
+        <VIcon icon="lucide:activity" size="40" color="success" />
       </div>
       <h3 class="text-h3">{{ retentionRate?.rate || 0 }}%</h3>
       <p class="text-body-2 mb-0">Retention Rate</p>
@@ -33,7 +33,7 @@ const props = defineProps({
   <template v-else-if="cardId === 'policy-growth'">
     <VCardText>
       <div class="d-flex align-center justify-space-between mb-2">
-        <VIcon icon="ri-stock-line" size="40" color="primary" />
+        <VIcon icon="lucide:trending-up" size="40" color="primary" />
       </div>
       <h3 class="text-h3" :class="policyGrowth?.net >= 0 ? 'text-success' : 'text-error'">
         {{ policyGrowth?.net >= 0 ? '+' : '' }}{{ policyGrowth?.net || 0 }}
@@ -49,7 +49,7 @@ const props = defineProps({
   <template v-else-if="cardId === 'avg-policy-value'">
     <VCardText>
       <div class="d-flex align-center justify-space-between mb-2">
-        <VIcon icon="ri-calculator-line" size="40" color="warning" />
+        <VIcon icon="lucide:calculator" size="40" color="warning" />
       </div>
       <div class="d-flex align-center justify-space-between">
         <div>
@@ -72,7 +72,7 @@ const props = defineProps({
   <template v-else-if="cardId === 'client-acquisition'">
     <VCardText>
       <div class="d-flex align-center justify-space-between mb-2">
-        <VIcon icon="ri-user-follow-line" size="40" color="info" />
+        <VIcon icon="lucide:user-check" size="40" color="info" />
       </div>
       <h3 class="text-h3">{{ clientAcquisition?.thisMonth || 0 }}</h3>
       <p class="text-body-2 mb-0">New This Month</p>

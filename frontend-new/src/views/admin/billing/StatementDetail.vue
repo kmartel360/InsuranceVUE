@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import statementsApi, {
@@ -315,7 +315,7 @@ onMounted(fetchStatement)
     <!-- Back button -->
     <VBtn
       variant="text"
-      prepend-icon="ri-arrow-left-line"
+      prepend-icon="lucide:arrow-left"
       class="mb-4"
       @click="router.push('/admin/billing/statements')"
     >
@@ -412,7 +412,7 @@ onMounted(fetchStatement)
           v-if="!isReconciled"
           color="secondary"
           variant="tonal"
-          prepend-icon="ri-add-line"
+          prepend-icon="lucide:plus"
           @click="openAddItemsDialog"
         >
           Add Items
@@ -421,7 +421,7 @@ onMounted(fetchStatement)
           v-if="!isReconciled"
           color="info"
           variant="tonal"
-          prepend-icon="ri-magic-line"
+          prepend-icon="lucide:wand-2"
           :loading="autoMatchLoading"
           :disabled="!canAutoMatch || items.length === 0"
           @click="runAutoMatch"
@@ -432,7 +432,7 @@ onMounted(fetchStatement)
         <VBtn
           v-if="!isReconciled"
           color="success"
-          prepend-icon="ri-check-double-line"
+          prepend-icon="lucide:check-check"
           :disabled="!canReconcile"
           @click="openReconcileDialog"
         >
@@ -442,7 +442,7 @@ onMounted(fetchStatement)
           v-else
           color="success"
           label
-          prepend-icon="ri-check-double-line"
+          prepend-icon="lucide:check-check"
         >
           Reconciled {{ statement.reconciled_at?.split('T')[0] ?? '' }}
         </VChip>
@@ -526,7 +526,7 @@ onMounted(fetchStatement)
                       color="primary"
                       @click="openMatchDialog(item)"
                     >
-                      <VIcon icon="ri-link-m" />
+                      <VIcon icon="lucide:link" />
                     </VBtn>
                   </template>
                 </VTooltip>
@@ -543,7 +543,7 @@ onMounted(fetchStatement)
                       color="warning"
                       @click="unmatchItem(item)"
                     >
-                      <VIcon icon="ri-link-unlink-m" />
+                      <VIcon icon="lucide:unlink" />
                     </VBtn>
                   </template>
                 </VTooltip>
@@ -554,7 +554,7 @@ onMounted(fetchStatement)
           <!-- Empty state -->
           <template #no-data>
             <div class="text-center pa-8">
-              <VIcon icon="ri-file-list-line" size="56" color="primary" class="mb-3 opacity-40" />
+              <VIcon icon="lucide:file-text" size="56" color="primary" class="mb-3 opacity-40" />
               <p class="text-body-1 text-medium-emphasis">No line items yet</p>
               <VBtn
                 v-if="!isReconciled"
@@ -575,7 +575,7 @@ onMounted(fetchStatement)
     <VDialog v-model="addItemsDialog" max-width="680" persistent>
       <VCard>
         <VCardTitle class="pt-6 px-6">
-          <VIcon icon="ri-table-line" class="me-2" />
+          <VIcon icon="lucide:table" class="me-2" />
           Add Statement Items
         </VCardTitle>
         <VDivider />
@@ -607,7 +607,7 @@ onMounted(fetchStatement)
     <VDialog v-model="matchDialog" max-width="720" persistent>
       <VCard>
         <VCardTitle class="pt-6 px-6">
-          <VIcon icon="ri-link-m" class="me-2" />
+          <VIcon icon="lucide:link" class="me-2" />
           Match to Policy Event
           <span v-if="matchingItem" class="ms-2 text-body-2 text-medium-emphasis font-weight-regular">
             — {{ matchingItem.raw_policy_number }}
@@ -619,7 +619,7 @@ onMounted(fetchStatement)
             v-model="matchSearchQuery"
             label="Search by policy number or insured name"
             clearable
-            prepend-inner-icon="ri-search-line"
+            prepend-inner-icon="lucide:search"
             @keyup.enter="searchPolicyEvents"
             @click:clear="matchSearchResults = []"
           />
@@ -653,7 +653,7 @@ onMounted(fetchStatement)
               @click="selectMatchEvent(event)"
             >
               <template #prepend>
-                <VIcon icon="ri-file-text-line" color="primary" size="20" class="me-1" />
+                <VIcon icon="lucide:file-text" color="primary" size="20" class="me-1" />
               </template>
               <template #append>
                 <VBtn size="x-small" color="primary" variant="tonal" :loading="matchingLoading">
@@ -681,7 +681,7 @@ onMounted(fetchStatement)
     <VDialog v-model="reconcileDialog" max-width="480" persistent>
       <VCard>
         <VCardTitle class="pt-6 px-6">
-          <VIcon icon="ri-check-double-line" class="me-2" color="success" />
+          <VIcon icon="lucide:check-check" class="me-2" color="success" />
           Reconcile Statement?
         </VCardTitle>
         <VCardText>

@@ -1,9 +1,14 @@
 /* eslint-disable regex/invalid */
+import { Icon, addCollection } from '@iconify/vue'
+import lucideIcons from '@iconify-json/lucide/icons.json'
 import checkboxChecked from '@images/svg/checkbox-checked.svg'
 import checkboxIndeterminate from '@images/svg/checkbox-indeterminate.svg'
 import checkboxUnchecked from '@images/svg/checkbox-unchecked.svg'
 import radioChecked from '@images/svg/radio-checked.svg'
 import radioUnchecked from '@images/svg/radio-unchecked.svg'
+
+// Pre-load Lucide icon data so icons render offline without CDN requests
+addCollection(lucideIcons)
 
 const customIcons = {
   'mdi-checkbox-blank-outline': checkboxUnchecked,
@@ -14,59 +19,57 @@ const customIcons = {
 }
 
 const aliases = {
-  info: 'ri-error-warning-line',
-  success: 'ri-checkbox-circle-line',
-  warning: 'ri-alert-line',
-  error: 'ri-error-warning-line',
-  calendar: 'ri-calendar-2-line',
-  collapse: 'ri-arrow-up-s-line',
-  complete: 'ri-check-line',
-  cancel: 'ri-close-line',
-  close: 'ri-close-line',
-  delete: 'ri-close-circle-fill',
-  clear: 'ri-close-line',
-  prev: 'ri-arrow-left-s-line',
-  next: 'ri-arrow-right-s-line',
-  delimiter: 'ri-circle-line',
-  sort: 'ri-arrow-up-line',
-  expand: 'ri-arrow-down-s-line',
-  menu: 'ri-menu-line',
-  subgroup: 'ri-arrow-down-s-fill',
-  dropdown: 'ri-arrow-down-s-line',
-  edit: 'ri-pencil-line',
-  ratingEmpty: 'ri-star-line',
-  ratingFull: 'ri-star-fill',
-  ratingHalf: 'ri-star-half-line',
-  loading: 'ri-refresh-line',
-  first: 'ri-skip-back-mini-line',
-  last: 'ri-skip-forward-mini-line',
-  unfold: 'ri-split-cells-vertical',
-  file: 'ri-attachment-2',
-  plus: 'ri-add-line',
-  minus: 'ri-subtract-line',
-  sortAsc: 'ri-arrow-up-line',
-  sortDesc: 'ri-arrow-down-line',
+  info: 'lucide:info',
+  success: 'lucide:check-circle',
+  warning: 'lucide:triangle-alert',
+  error: 'lucide:alert-circle',
+  calendar: 'lucide:calendar',
+  collapse: 'lucide:chevron-up',
+  complete: 'lucide:check',
+  cancel: 'lucide:x',
+  close: 'lucide:x',
+  delete: 'lucide:x-circle',
+  clear: 'lucide:x',
+  prev: 'lucide:chevron-left',
+  next: 'lucide:chevron-right',
+  delimiter: 'lucide:circle',
+  sort: 'lucide:arrow-up',
+  expand: 'lucide:chevron-down',
+  menu: 'lucide:menu',
+  subgroup: 'lucide:chevron-down',
+  dropdown: 'lucide:chevron-down',
+  edit: 'lucide:pencil',
+  ratingEmpty: 'lucide:star',
+  ratingFull: 'lucide:star',
+  ratingHalf: 'lucide:star-half',
+  loading: 'lucide:refresh-cw',
+  first: 'lucide:chevrons-left',
+  last: 'lucide:chevrons-right',
+  unfold: 'lucide:unfold-vertical',
+  file: 'lucide:paperclip',
+  plus: 'lucide:plus',
+  minus: 'lucide:minus',
+  sortAsc: 'lucide:arrow-up',
+  sortDesc: 'lucide:arrow-down',
 }
 
 /* eslint-enable */
 export const iconify = {
   component: props => {
-    // Load custom SVG directly instead of going through icon component
+    // Load custom SVG directly for checkbox/radio overrides
     if (typeof props.icon === 'string') {
       const iconComponent = customIcons[props.icon]
       if (iconComponent)
         return h(iconComponent)
     }
-    
-    return h(props.tag, {
-      ...props,
 
-      // As we are using class based icons
-      class: [props.icon],
-
-      // Remove used props from DOM rendering
-      tag: undefined,
-      icon: undefined,
+    // Render all other icons via @iconify/vue (inline SVG)
+    return h(Icon, {
+      icon: props.icon ?? 'lucide:circle-help',
+      class: props.class,
+      style: props.style,
+      width: '1.125em',
+      height: '1.125em',
     })
   },
 }

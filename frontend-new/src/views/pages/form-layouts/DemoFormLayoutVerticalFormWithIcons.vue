@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 const firstName = ref('')
 const email = ref('')
 const mobile = ref()
@@ -12,7 +12,7 @@ const checkbox = ref(false)
       <VCol cols="12">
         <VTextField
           v-model="firstName"
-          prepend-inner-icon="ri-user-line"
+          prepend-inner-icon="lucide:user"
           label="First Name"
           placeholder="John"
         />
@@ -21,7 +21,7 @@ const checkbox = ref(false)
       <VCol cols="12">
         <VTextField
           v-model="email"
-          prepend-inner-icon="ri-mail-line"
+          prepend-inner-icon="lucide:mail"
           label="Email"
           type="email"
           placeholder="johndoe@example.com"
@@ -31,7 +31,7 @@ const checkbox = ref(false)
       <VCol cols="12">
         <VTextField
           v-model="mobile"
-          prepend-inner-icon="ri-smartphone-line"
+          prepend-inner-icon="lucide:smartphone"
           label="Mobile"
           placeholder="+1 123 456 7890"
           type="number"
@@ -41,7 +41,7 @@ const checkbox = ref(false)
       <VCol cols="12">
         <VTextField
           v-model="password"
-          prepend-inner-icon="ri-lock-line"
+          prepend-inner-icon="lucide:lock"
           label="Password"
           autocomplete="on"
           type="password"

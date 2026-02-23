@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -213,7 +213,7 @@ onMounted(() => {
     
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="ri-contacts-line" />
+        <VIcon icon="lucide:contact-2" />
         <span class="ms-2">Contacts</span>
         <VSpacer />
         <VBtn
@@ -222,7 +222,7 @@ onMounted(() => {
         >
           <VIcon
             start
-            icon="ri-add-line"
+            icon="lucide:plus"
           />
           New Contact
         </VBtn>
@@ -245,7 +245,7 @@ onMounted(() => {
             icon
             @click="editContact(item)"
           >
-            <VIcon icon="ri-edit-line" />
+            <VIcon icon="lucide:pencil" />
           </VBtn>
           <VBtn
             size="small"
@@ -254,7 +254,7 @@ onMounted(() => {
             color="error"
             @click="deleteContact(item)"
           >
-            <VIcon icon="ri-delete-bin-line" />
+            <VIcon icon="lucide:trash-2" />
           </VBtn>
         </template>
       </VDataTable>

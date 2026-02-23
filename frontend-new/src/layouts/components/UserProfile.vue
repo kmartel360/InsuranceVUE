@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, type ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -82,7 +82,7 @@ const handleLogout = async (): Promise<void> => {
             <template #prepend>
               <VIcon
                 class="me-2"
-                icon="ri-user-line"
+                icon="lucide:user"
                 size="22"
               />
             </template>
@@ -98,7 +98,7 @@ const handleLogout = async (): Promise<void> => {
             <template #prepend>
               <VIcon
                 class="me-2"
-                icon="ri-logout-box-r-line"
+                icon="lucide:log-out"
                 size="22"
               />
             </template>

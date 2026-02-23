@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 interface AdminCard {
   title: string
@@ -12,63 +12,63 @@ const sections: AdminCard[] = [
   {
     title: 'People & Organization',
     description: 'Manage users, brokerages, and branches.',
-    icon: 'ri-team-line',
+    icon: 'lucide:users',
     color: 'primary',
     links: [
-      { label: 'User Management', to: '/admin/user-management', icon: 'ri-user-settings-line' },
-      { label: 'Brokerages', to: '/admin/organizations/brokerages', icon: 'ri-building-line' },
-      { label: 'Branches', to: '/admin/organizations/branches', icon: 'ri-building-2-line' },
-      { label: 'Lines of Business', to: '/admin/organizations/line-of-business', icon: 'ri-file-list-3-line' },
+      { label: 'User Management', to: '/admin/user-management', icon: 'lucide:user-cog' },
+      { label: 'Brokerages', to: '/admin/organizations/brokerages', icon: 'lucide:building' },
+      { label: 'Branches', to: '/admin/organizations/branches', icon: 'lucide:building-2' },
+      { label: 'Lines of Business', to: '/admin/organizations/line-of-business', icon: 'lucide:files' },
     ],
   },
   {
     title: 'Templates & Categories',
     description: 'Manage document templates, application types, and categories.',
-    icon: 'ri-file-settings-line',
+    icon: 'lucide:file-cog',
     color: 'success',
     links: [
-      { label: 'System Templates', to: '/admin/templates', icon: 'ri-file-list-3-line' },
-      { label: 'Visual Builder', to: '/admin/template-management/builder', icon: 'ri-brush-line' },
-      { label: 'Application Builder', to: '/admin/template-management/application-builder', icon: 'ri-layout-masonry-line' },
-      { label: 'Application Types', to: '/admin/template-management/application-types', icon: 'ri-apps-line' },
+      { label: 'System Templates', to: '/admin/templates', icon: 'lucide:files' },
+      { label: 'Visual Builder', to: '/admin/template-management/builder', icon: 'lucide:paintbrush' },
+      { label: 'Application Builder', to: '/admin/template-management/application-builder', icon: 'lucide:layout-panel-top' },
+      { label: 'Application Types', to: '/admin/template-management/application-types', icon: 'lucide:grid-2x2' },
     ],
   },
   {
     title: 'Insurance Companies',
     description: 'Update company information and configure commission agreements per company.',
-    icon: 'ri-building-4-line',
+    icon: 'lucide:building',
     color: 'warning',
     links: [
-      { label: 'Manage Companies', to: '/insurance-companies', icon: 'ri-building-4-line' },
+      { label: 'Manage Companies', to: '/insurance-companies', icon: 'lucide:building' },
     ],
   },
   {
     title: 'Commission System',
     description: 'View commission reports and track earnings.',
-    icon: 'ri-percent-line',
+    icon: 'lucide:percent',
     color: 'info',
     links: [
-      { label: 'Commission Reports', to: '/admin/commissions/reports', icon: 'ri-bar-chart-box-line' },
+      { label: 'Commission Reports', to: '/admin/commissions/reports', icon: 'lucide:bar-chart-3' },
     ],
   },
   {
     title: 'Billing & Statements',
     description: 'Reconcile insurer statements and track billing ledger entries.',
-    icon: 'ri-file-list-2-line',
+    icon: 'lucide:file-text',
     color: 'secondary',
     links: [
-      { label: 'Insurer Statements', to: '/admin/billing/statements', icon: 'ri-file-list-2-line' },
+      { label: 'Insurer Statements', to: '/admin/billing/statements', icon: 'lucide:file-text' },
     ],
   },
   {
     title: 'System',
     description: 'System settings, data integrity tools, and email templates.',
-    icon: 'ri-settings-3-line',
+    icon: 'lucide:settings-2',
     color: 'error',
     links: [
-      { label: 'System Settings', to: '/admin/system-settings', icon: 'ri-settings-3-line' },
-      { label: 'Data Integrity', to: '/data-integrity', icon: 'ri-database-2-line' },
-      { label: 'Email Templates', to: '/email-templates', icon: 'ri-mail-settings-line' },
+      { label: 'System Settings', to: '/admin/system-settings', icon: 'lucide:settings-2' },
+      { label: 'Data Integrity', to: '/data-integrity', icon: 'lucide:database' },
+      { label: 'Email Templates', to: '/email-templates', icon: 'lucide:mail' },
     ],
   },
 ]
@@ -87,7 +87,7 @@ const colorMap: Record<string, string> = {
   <VContainer fluid class="pa-6">
     <!-- Header -->
     <div class="d-flex align-center mb-6">
-      <VIcon icon="ri-shield-user-line" size="32" color="primary" class="me-3" />
+      <VIcon icon="lucide:shield-check" size="32" color="primary" class="me-3" />
       <div>
         <h1 class="text-h4 font-weight-bold mb-0">
           Admin Dashboard
@@ -139,7 +139,7 @@ const colorMap: Record<string, string> = {
             >
               <template #prepend>
                 <VIcon
-                  :icon="link.icon || 'ri-arrow-right-s-line'"
+                  :icon="link.icon || 'lucide:chevron-right'"
                   size="18"
                   :color="section.color"
                   class="me-1"
@@ -149,7 +149,7 @@ const colorMap: Record<string, string> = {
                 {{ link.label }}
               </VListItemTitle>
               <template #append>
-                <VIcon icon="ri-arrow-right-s-line" size="16" color="medium-emphasis" />
+                <VIcon icon="lucide:chevron-right" size="16" color="medium-emphasis" />
               </template>
             </VListItem>
           </VList>

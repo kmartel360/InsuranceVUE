@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
@@ -290,9 +290,9 @@ onMounted(async () => {
             class="me-2"
             @click="router.push('/insurance-companies')"
           >
-            <VIcon icon="ri-arrow-left-line" />
+            <VIcon icon="lucide:arrow-left" />
           </VBtn>
-          <VIcon icon="ri-building-4-line" size="28" class="me-3" color="primary" />
+          <VIcon icon="lucide:building" size="28" class="me-3" color="primary" />
           <div class="flex-grow-1">
             <div class="text-h5 font-weight-bold">{{ company.name }}</div>
             <div class="text-caption text-medium-emphasis">
@@ -306,7 +306,7 @@ onMounted(async () => {
             size="small"
             @click="showDeleteDialog = true"
           >
-            <VIcon start icon="ri-delete-bin-line" />
+            <VIcon start icon="lucide:trash-2" />
             Delete
           </VBtn>
         </VCardTitle>
@@ -314,14 +314,14 @@ onMounted(async () => {
         <!-- Tabs -->
         <VTabs v-model="activeTab" color="primary">
           <VTab value="contact">
-            <VIcon start icon="ri-contacts-line" />
+            <VIcon start icon="lucide:contact-2" />
             Contact Information
           </VTab>
           <VTab
             v-if="isAdmin"
             value="agreements"
           >
-            <VIcon start icon="ri-file-list-3-line" />
+            <VIcon start icon="lucide:files" />
             Commission Agreements
             <VChip
               v-if="agreements.length > 0"
@@ -341,7 +341,7 @@ onMounted(async () => {
         <VWindowItem value="contact">
           <VCard>
             <VCardTitle class="d-flex align-center px-6 py-4">
-              <VIcon :icon="isAdmin ? 'ri-edit-line' : 'ri-information-line'" class="me-2" />
+              <VIcon :icon="isAdmin ? 'lucide:pencil' : 'lucide:info'" class="me-2" />
               {{ isAdmin ? 'Edit Company Details' : 'Company Details' }}
             </VCardTitle>
             <VDivider />
@@ -351,7 +351,7 @@ onMounted(async () => {
                   <VTextField
                     v-model="editForm.name"
                     label="Company Name"
-                    prepend-inner-icon="ri-building-4-line"
+                    prepend-inner-icon="lucide:building"
                     required
                     :rules="[(v: string) => !!v || 'Required']"
                   />
@@ -359,7 +359,7 @@ onMounted(async () => {
 
                 <VCol cols="12">
                   <div class="text-subtitle-2 text-medium-emphasis mb-3 d-flex align-center">
-                    <VIcon icon="ri-map-pin-line" size="16" class="me-1" />
+                    <VIcon icon="lucide:map-pin" size="16" class="me-1" />
                     Address
                   </div>
                 </VCol>
@@ -410,7 +410,7 @@ onMounted(async () => {
                 <VCol cols="12">
                   <VDivider class="my-2" />
                   <div class="text-caption text-medium-emphasis">
-                    <VIcon icon="ri-calendar-line" size="14" class="me-1" />
+                    <VIcon icon="lucide:calendar" size="14" class="me-1" />
                     Created: {{ company.created_at || '—' }}
                   </div>
                 </VCol>
@@ -430,7 +430,7 @@ onMounted(async () => {
                 :loading="saving"
                 @click="saveCompany"
               >
-                <VIcon start icon="ri-save-line" />
+                <VIcon start icon="lucide:save" />
                 Save Changes
               </VBtn>
             </VCardActions>
@@ -441,7 +441,7 @@ onMounted(async () => {
         <VWindowItem value="agreements">
           <VCard>
             <VCardTitle class="d-flex align-center px-6 py-4">
-              <VIcon icon="ri-file-list-3-line" class="me-2" />
+              <VIcon icon="lucide:files" class="me-2" />
               Commission Agreements
               <VSpacer />
               <VSelect
@@ -458,7 +458,7 @@ onMounted(async () => {
                 hide-details
               />
               <VBtn color="primary" @click="openCreateAgreement">
-                <VIcon start icon="ri-add-line" />
+                <VIcon start icon="lucide:plus" />
                 New Agreement
               </VBtn>
             </VCardTitle>
@@ -508,11 +508,11 @@ onMounted(async () => {
                   </td>
                   <td class="text-right">
                     <VBtn size="small" icon variant="text" @click="openEditAgreement(agreement)">
-                      <VIcon icon="ri-edit-line" />
+                      <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent">Edit</VTooltip>
                     </VBtn>
                     <VBtn v-if="isActive(agreement)" size="small" icon variant="text" color="error" @click="endAgreement(agreement)">
-                      <VIcon icon="ri-close-circle-line" />
+                      <VIcon icon="lucide:x-circle" />
                       <VTooltip activator="parent">End Agreement</VTooltip>
                     </VBtn>
                   </td>
@@ -521,13 +521,13 @@ onMounted(async () => {
             </VTable>
 
             <VCardText v-else class="text-center py-12">
-              <VIcon icon="ri-file-list-3-line" size="56" color="grey-lighten-2" class="mb-3" />
+              <VIcon icon="lucide:files" size="56" color="grey-lighten-2" class="mb-3" />
               <div class="text-h6 mb-1">No Agreements Found</div>
               <div class="text-body-2 text-medium-emphasis mb-4">
                 Create commission rate agreements for {{ company.name }}
               </div>
               <VBtn color="primary" @click="openCreateAgreement">
-                <VIcon start icon="ri-add-line" />
+                <VIcon start icon="lucide:plus" />
                 Create Agreement
               </VBtn>
             </VCardText>
@@ -540,7 +540,7 @@ onMounted(async () => {
     <VDialog v-model="showDeleteDialog" max-width="400">
       <VCard>
         <VCardTitle class="d-flex align-center">
-          <VIcon icon="ri-alert-line" color="error" class="me-2" />
+          <VIcon icon="lucide:triangle-alert" color="error" class="me-2" />
           Confirm Delete
         </VCardTitle>
         <VCardText>
@@ -558,7 +558,7 @@ onMounted(async () => {
     <VDialog v-model="agreementDialog" max-width="580">
       <VCard v-if="editingAgreement">
         <VCardTitle class="d-flex align-center px-6 py-4">
-          <VIcon icon="ri-file-list-3-line" class="me-2" />
+          <VIcon icon="lucide:files" class="me-2" />
           {{ dialogTitle }}
         </VCardTitle>
         <VDivider />
@@ -650,7 +650,7 @@ onMounted(async () => {
     <VDialog v-model="conflictDialog" max-width="680">
       <VCard>
         <VCardTitle class="d-flex align-center px-6 py-4">
-          <VIcon icon="ri-information-line" color="info" class="me-2" />
+          <VIcon icon="lucide:info" color="info" class="me-2" />
           Other Agreements for This Line of Business
         </VCardTitle>
         <VDivider />

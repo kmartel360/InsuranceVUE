@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import axios from 'axios'
@@ -697,7 +697,7 @@ onMounted(() => {
   <div>
     <VCard class="mb-4">
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-calculator-line" class="me-2" />
+        <VIcon icon="lucide:calculator" class="me-2" />
         Tax Estimator
         <VSpacer />
         <VChip 
@@ -706,7 +706,7 @@ onMounted(() => {
           size="small" 
           class="me-2"
         >
-          <VIcon icon="ri-check-line" class="me-1" size="small" />
+          <VIcon icon="lucide:check" class="me-1" size="small" />
           Saved
         </VChip>
         <VChip 
@@ -715,7 +715,7 @@ onMounted(() => {
           size="small" 
           class="me-2"
         >
-          <VIcon icon="ri-loader-4-line" class="me-1 rotating" size="small" />
+          <VIcon icon="lucide:loader-2" class="me-1 rotating" size="small" />
           Saving...
         </VChip>
         <VChip 
@@ -724,7 +724,7 @@ onMounted(() => {
           size="small" 
           class="me-2"
         >
-          <VIcon icon="ri-error-warning-line" class="me-1" size="small" />
+          <VIcon icon="lucide:alert-circle" class="me-1" size="small" />
           Error
         </VChip>
         <VSelect
@@ -739,7 +739,7 @@ onMounted(() => {
           color="primary"
           @click="loadBudgetData"
           :loading="loading"
-          prepend-icon="ri-download-line"
+          prepend-icon="lucide:download"
           class="me-2"
         >
           Load from Budget
@@ -748,7 +748,7 @@ onMounted(() => {
           color="success"
           @click="saveTaxProfile"
           :loading="saveStatus === 'saving'"
-          prepend-icon="ri-save-line"
+          prepend-icon="lucide:save"
         >
           Save
         </VBtn>
@@ -763,7 +763,7 @@ onMounted(() => {
           <strong>Loading budget data...</strong>
         </VAlert>
         <VAlert color="warning" variant="tonal" v-if="isProjection" class="mt-2">
-          <VIcon icon="ri-lightbulb-line" class="me-2" />
+          <VIcon icon="lucide:lightbulb" class="me-2" />
           <strong>Projection Mode:</strong> This year's data is projected based on {{ taxYear - 1 }}. 
           Add actual budget items and expenses to see real numbers.
         </VAlert>
@@ -852,7 +852,7 @@ onMounted(() => {
               <!-- Operating Expenses -->
               <VExpansionPanel>
                 <VExpansionPanelTitle>
-                  <VIcon icon="ri-store-line" class="me-2" />
+                  <VIcon icon="lucide:store" class="me-2" />
                   Operating Expenses
                 </VExpansionPanelTitle>
                 <VExpansionPanelText>
@@ -930,7 +930,7 @@ onMounted(() => {
               <!-- Meals & Travel -->
               <VExpansionPanel>
                 <VExpansionPanelTitle>
-                  <VIcon icon="ri-restaurant-line" class="me-2" />
+                  <VIcon icon="lucide:utensils" class="me-2" />
                   Meals & Travel
                 </VExpansionPanelTitle>
                 <VExpansionPanelText>
@@ -962,7 +962,7 @@ onMounted(() => {
               <!-- Vehicle Expenses -->
               <VExpansionPanel>
                 <VExpansionPanelTitle>
-                  <VIcon icon="ri-car-line" class="me-2" />
+                  <VIcon icon="lucide:car" class="me-2" />
                   Vehicle Expenses (Motor Vehicle - T2125)
                   <VSpacer />
                   <VChip size="small" color="primary" v-if="totalVehicleExpenses > 0">
@@ -1063,7 +1063,7 @@ onMounted(() => {
               <!-- Home Office -->
               <VExpansionPanel>
                 <VExpansionPanelTitle>
-                  <VIcon icon="ri-home-office-line" class="me-2" />
+                  <VIcon icon="lucide:home" class="me-2" />
                   Home Office Expenses (Business Use of Home - T2125)
                   <VSpacer />
                   <VChip size="small" color="primary" v-if="totalHomeOfficeExpenses > 0">
@@ -1187,7 +1187,7 @@ onMounted(() => {
               <!-- Other -->
               <VExpansionPanel>
                 <VExpansionPanelTitle>
-                  <VIcon icon="ri-more-line" class="me-2" />
+                  <VIcon icon="lucide:more-horizontal" class="me-2" />
                   Other Deductions
                 </VExpansionPanelTitle>
                 <VExpansionPanelText>
@@ -1412,26 +1412,26 @@ onMounted(() => {
             <VList density="compact">
               <VListItem v-if="rrspRoom - rrspContributions > 1000">
                 <VListItemTitle class="text-wrap">
-                  <VIcon icon="ri-lightbulb-line" color="warning" size="small" class="me-1" />
+                  <VIcon icon="lucide:lightbulb" color="warning" size="small" class="me-1" />
                   Additional RRSP contribution of ${{ (rrspRoom - rrspContributions).toLocaleString() }} 
                   could save ~${{ ((rrspRoom - rrspContributions) * marginalTaxRate / 100).toLocaleString() }}
                 </VListItemTitle>
               </VListItem>
               <VListItem v-if="totalVehicleExpenses === 0 && grossRevenue > 50000">
                 <VListItemTitle class="text-wrap">
-                  <VIcon icon="ri-car-line" color="info" size="small" class="me-1" />
+                  <VIcon icon="lucide:car" color="info" size="small" class="me-1" />
                   Consider tracking vehicle expenses if you drive for business
                 </VListItemTitle>
               </VListItem>
               <VListItem v-if="totalHomeOfficeExpenses === 0">
                 <VListItemTitle class="text-wrap">
-                  <VIcon icon="ri-home-office-line" color="info" size="small" class="me-1" />
+                  <VIcon icon="lucide:home" color="info" size="small" class="me-1" />
                   If you work from home, consider claiming home office expenses
                 </VListItemTitle>
               </VListItem>
               <VListItem>
                 <VListItemTitle class="text-wrap">
-                  <VIcon icon="ri-file-list-line" color="success" size="small" class="me-1" />
+                  <VIcon icon="lucide:file-text" color="success" size="small" class="me-1" />
                   Keep all receipts and records for 6 years
                 </VListItemTitle>
               </VListItem>

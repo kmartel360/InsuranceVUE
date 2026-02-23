@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { getTemplates, deleteTemplate } from '@/services/templateApi'
@@ -421,16 +421,16 @@ const getFieldCount = template => {
 
 const getCategoryIcon = (categoryName) => {
   const iconMap = {
-    'CERTIFICATE': 'ri-medal-line',
-    'BINDER': 'ri-file-text-line',
-    'INVOICE': 'ri-bill-line',
-    'POLICY': 'ri-file-shield-line',
-    'COMMERCIAL': 'ri-building-line',
-    'AUTO': 'ri-car-line',
-    'HOME': 'ri-home-line',
-    'UNCATEGORIZED': 'ri-folder-unknow-line'
+    'CERTIFICATE': 'lucide:medal',
+    'BINDER': 'lucide:file-text',
+    'INVOICE': 'lucide:receipt',
+    'POLICY': 'lucide:file-lock',
+    'COMMERCIAL': 'lucide:building',
+    'AUTO': 'lucide:car',
+    'HOME': 'lucide:home',
+    'UNCATEGORIZED': 'lucide:folder-question'
   }
-  return iconMap[categoryName] || 'ri-folder-line'
+  return iconMap[categoryName] || 'lucide:folder'
 }
 
 const getCategoryColor = (categoryName) => {
@@ -469,14 +469,14 @@ onMounted(() => {
           <VBtn
             color="info"
             variant="outlined"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="openCreateCategory"
           >
             New Category
           </VBtn>
           <VBtn
             color="primary"
-            prepend-icon="ri-upload-line"
+            prepend-icon="lucide:upload"
             @click="showUploadDialog = true"
           >
             Upload Template
@@ -493,7 +493,7 @@ onMounted(() => {
             <VTextField
               v-model="searchQuery"
               label="Search Templates"
-              prepend-inner-icon="ri-search-line"
+              prepend-inner-icon="lucide:search"
               placeholder="Search by template name or description..."
               clearable
               density="compact"
@@ -537,7 +537,7 @@ onMounted(() => {
           >
               <VCardTitle class="d-flex align-center py-3">
                 <VIcon
-                  icon="ri-draggable"
+                  icon="lucide:grip-vertical"
                   class="drag-handle me-3 cursor-move"
                   size="small"
                 />
@@ -568,7 +568,7 @@ onMounted(() => {
                   variant="text"
                   @click.stop="toggleCategory(category.id)"
                 >
-                  <VIcon :icon="expandedCategories.includes(category.id) ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" />
+                  <VIcon :icon="expandedCategories.includes(category.id) ? 'lucide:chevron-up' : 'lucide:chevron-down'" />
                 </VBtn>
                 <VBtn
                   icon
@@ -576,7 +576,7 @@ onMounted(() => {
                   variant="text"
                   @click.stop="openEditCategory(category)"
                 >
-                  <VIcon icon="ri-edit-line" />
+                  <VIcon icon="lucide:pencil" />
                   <VTooltip activator="parent">Edit Category</VTooltip>
                 </VBtn>
                 <VBtn
@@ -587,7 +587,7 @@ onMounted(() => {
                   color="error"
                   @click.stop="confirmDeleteCategory(category)"
                 >
-                  <VIcon icon="ri-delete-bin-line" />
+                  <VIcon icon="lucide:trash-2" />
                   <VTooltip activator="parent">Delete Category</VTooltip>
                 </VBtn>
               </VCardTitle>
@@ -603,7 +603,7 @@ onMounted(() => {
                   >
                     <template #prepend>
                       <VIcon
-                        :icon="template.is_active ? 'ri-file-text-line' : 'ri-file-forbid-line'"
+                        :icon="template.is_active ? 'lucide:file-text' : 'lucide:file-x'"
                         :color="template.is_active ? 'primary' : 'grey'"
                       />
                     </template>
@@ -635,7 +635,7 @@ onMounted(() => {
                           color="success"
                           @click="openGenerate(template)"
                         >
-                          <VIcon icon="ri-file-add-line" />
+                          <VIcon icon="lucide:file-plus" />
                           <VTooltip activator="parent">Generate Document</VTooltip>
                         </VBtn>
                         <VBtn
@@ -645,7 +645,7 @@ onMounted(() => {
                           color="info"
                           @click="openFieldMapping(template)"
                         >
-                          <VIcon icon="ri-settings-3-line" />
+                          <VIcon icon="lucide:settings-2" />
                           <VTooltip activator="parent">Field Mappings</VTooltip>
                         </VBtn>
                         <VBtn
@@ -655,7 +655,7 @@ onMounted(() => {
                           color="warning"
                           @click="openEditTemplate(template)"
                         >
-                          <VIcon icon="ri-edit-line" />
+                          <VIcon icon="lucide:pencil" />
                           <VTooltip activator="parent">Edit Template</VTooltip>
                         </VBtn>
                         <VBtn
@@ -665,7 +665,7 @@ onMounted(() => {
                           color="error"
                           @click="confirmDeleteTemplate(template)"
                         >
-                          <VIcon icon="ri-delete-bin-line" />
+                          <VIcon icon="lucide:trash-2" />
                           <VTooltip activator="parent">Delete Template</VTooltip>
                         </VBtn>
                       </div>
@@ -693,7 +693,7 @@ onMounted(() => {
         >
           <VCardTitle class="d-flex align-center py-3">
             <VIcon
-              icon="ri-folder-unknow-line"
+              icon="lucide:folder-question"
               color="grey"
               class="me-3 ms-8"
             />
@@ -709,7 +709,7 @@ onMounted(() => {
               variant="text"
               @click.stop="toggleCategory('UNCATEGORIZED')"
             >
-              <VIcon :icon="expandedCategories.includes('UNCATEGORIZED') ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" />
+              <VIcon :icon="expandedCategories.includes('UNCATEGORIZED') ? 'lucide:chevron-up' : 'lucide:chevron-down'" />
             </VBtn>
           </VCardTitle>
 
@@ -724,7 +724,7 @@ onMounted(() => {
                 >
                   <template #prepend>
                     <VIcon
-                      :icon="template.is_active ? 'ri-file-text-line' : 'ri-file-forbid-line'"
+                      :icon="template.is_active ? 'lucide:file-text' : 'lucide:file-x'"
                       :color="template.is_active ? 'primary' : 'grey'"
                     />
                   </template>
@@ -756,7 +756,7 @@ onMounted(() => {
                         color="success"
                         @click="openGenerate(template)"
                       >
-                        <VIcon icon="ri-file-add-line" />
+                        <VIcon icon="lucide:file-plus" />
                         <VTooltip activator="parent">Generate Document</VTooltip>
                       </VBtn>
                       <VBtn
@@ -766,7 +766,7 @@ onMounted(() => {
                         color="info"
                         @click="openFieldMapping(template)"
                       >
-                        <VIcon icon="ri-settings-3-line" />
+                        <VIcon icon="lucide:settings-2" />
                         <VTooltip activator="parent">Field Mappings</VTooltip>
                       </VBtn>
                       <VBtn
@@ -776,7 +776,7 @@ onMounted(() => {
                         color="warning"
                         @click="openEditTemplate(template)"
                       >
-                        <VIcon icon="ri-edit-line" />
+                        <VIcon icon="lucide:pencil" />
                         <VTooltip activator="parent">Edit Template</VTooltip>
                       </VBtn>
                       <VBtn
@@ -786,7 +786,7 @@ onMounted(() => {
                         color="error"
                         @click="confirmDeleteTemplate(template)"
                       >
-                        <VIcon icon="ri-delete-bin-line" />
+                        <VIcon icon="lucide:trash-2" />
                         <VTooltip activator="parent">Delete Template</VTooltip>
                       </VBtn>
                     </div>

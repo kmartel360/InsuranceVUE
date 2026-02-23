@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue'
 import { emailTemplateApi } from '@/services/api'
 
@@ -43,9 +43,9 @@ const selectedModel: Ref<string> = ref('Client')
 const searchQuery: Ref<string> = ref('')
 
 const modelOptions: ModelOption[] = [
-  { title: 'Client', value: 'Client', icon: 'ri-user-line', color: 'primary' },
-  { title: 'Policy', value: 'Policy', icon: 'ri-file-shield-line', color: 'success' },
-  { title: 'Insurance Company', value: 'InsuranceCompany', icon: 'ri-building-line', color: 'warning' }
+  { title: 'Client', value: 'Client', icon: 'lucide:user', color: 'primary' },
+  { title: 'Policy', value: 'Policy', icon: 'lucide:file-lock', color: 'success' },
+  { title: 'Insurance Company', value: 'InsuranceCompany', icon: 'lucide:building', color: 'warning' }
 ]
 
 const filteredVariables: ComputedRef<Variable[]> = computed(() => {
@@ -102,7 +102,7 @@ onMounted(() => {
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between bg-surface">
         <div class="d-flex align-center">
-          <VIcon icon="ri-code-s-slash-line" class="me-2" />
+          <VIcon icon="lucide:code-2" class="me-2" />
           <span>Available Template Variables</span>
         </div>
         <VBtn
@@ -110,7 +110,7 @@ onMounted(() => {
           variant="text"
           @click="dialogVisible = false"
         >
-          <VIcon icon="ri-close-line" />
+          <VIcon icon="lucide:x" />
         </VBtn>
       </VCardTitle>
       
@@ -146,7 +146,7 @@ onMounted(() => {
               <!-- Search -->
               <VTextField
                 v-model="searchQuery"
-                prepend-inner-icon="ri-search-line"
+                prepend-inner-icon="lucide:search"
                 placeholder="Search variables..."
                 variant="outlined"
                 density="compact"
@@ -175,7 +175,7 @@ onMounted(() => {
                         variant="text"
                         @click="copyVariable(variable.variable)"
                       >
-                        <VIcon icon="ri-file-copy-line" size="small" />
+                        <VIcon icon="lucide:copy" size="small" />
                         <VTooltip activator="parent" location="top">Copy</VTooltip>
                       </VBtn>
                       <VBtn
@@ -185,7 +185,7 @@ onMounted(() => {
                         color="primary"
                         @click="insertVariable(variable.variable)"
                       >
-                        <VIcon icon="ri-add-circle-line" size="small" />
+                        <VIcon icon="lucide:circle-plus" size="small" />
                         <VTooltip activator="parent" location="top">Insert</VTooltip>
                       </VBtn>
                     </div>
@@ -197,7 +197,7 @@ onMounted(() => {
               </VList>
               
               <div v-if="!loading && filteredVariables.length === 0" class="text-center text-medium-emphasis py-8">
-                <VIcon icon="ri-search-line" size="48" class="mb-2 opacity-50" />
+                <VIcon icon="lucide:search" size="48" class="mb-2 opacity-50" />
                 <div>No variables found matching "{{ searchQuery }}"</div>
               </div>
             </div>

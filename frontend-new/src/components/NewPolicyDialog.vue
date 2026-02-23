@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue'
 import type { Ref } from 'vue'
 import { clientApi, insuranceCompanyApi } from '@/services/api'
@@ -320,7 +320,7 @@ watch(() => formData.value.commission_agreement_id, (agreementId: number | null)
     <VCard>
       <VCardTitle class="d-flex align-center">
         <VIcon
-          icon="ri-file-add-line"
+          icon="lucide:file-plus"
           color="primary"
           class="me-2"
         />

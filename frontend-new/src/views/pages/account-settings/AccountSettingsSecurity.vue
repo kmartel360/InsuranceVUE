@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref } from 'vue'
 import axios from 'axios'
 
@@ -121,7 +121,7 @@ const saveChanges = async () => {
                 <VTextField
                   v-model="currentPassword"
                   :type="isCurrentPasswordVisible ? 'text' : 'password'"
-                  :append-inner-icon="isCurrentPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
+                  :append-inner-icon="isCurrentPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'"
                   autocomplete="current-password"
                   label="Current Password *"
                   placeholder="············"
@@ -141,7 +141,7 @@ const saveChanges = async () => {
                 <VTextField
                   v-model="newPassword"
                   :type="isNewPasswordVisible ? 'text' : 'password'"
-                  :append-inner-icon="isNewPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
+                  :append-inner-icon="isNewPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'"
                   label="New Password *"
                   autocomplete="new-password"
                   placeholder="············"
@@ -158,7 +158,7 @@ const saveChanges = async () => {
                 <VTextField
                   v-model="confirmPassword"
                   :type="isConfirmPasswordVisible ? 'text' : 'password'"
-                  :append-inner-icon="isConfirmPasswordVisible ? 'ri-eye-off-line' : 'ri-eye-line'"
+                  :append-inner-icon="isConfirmPasswordVisible ? 'lucide:eye-off' : 'lucide:eye'"
                   autocomplete="new-password"
                   label="Confirm New Password *"
                   placeholder="············"
@@ -187,7 +187,7 @@ const saveChanges = async () => {
                 <div>
                   <VIcon
                     size="7"
-                    icon="ri-checkbox-blank-circle-fill"
+                    icon="lucide:circle"
                     class="me-3"
                   />
                 </div>
@@ -204,7 +204,7 @@ const saveChanges = async () => {
               :disabled="!formValid"
               color="primary"
             >
-              <VIcon start icon="ri-lock-password-line" />
+              <VIcon start icon="lucide:key-round" />
               Save changes
             </VBtn>
 
@@ -215,7 +215,7 @@ const saveChanges = async () => {
               @click="resetForm"
               :disabled="loading"
             >
-              <VIcon start icon="ri-refresh-line" />
+              <VIcon start icon="lucide:refresh-cw" />
               Reset
             </VBtn>
           </VCardText>

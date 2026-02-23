@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
@@ -46,7 +46,7 @@ onMounted(() => {
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>ri-arrow-left-line</VIcon>
+          <VIcon>lucide:arrow-left</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -60,7 +60,7 @@ onMounted(() => {
 
       <VBtn
         color="primary"
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
       >
         Upload Template
       </VBtn>
@@ -84,7 +84,7 @@ onMounted(() => {
                 variant="tonal"
               >
                 <VIcon size="24">
-                  ri-file-text-line
+                  lucide:file-text
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -107,13 +107,13 @@ onMounted(() => {
             <div class="mb-3">
               <VChip size="small" class="me-2">
                 <VIcon start size="16">
-                  ri-price-tag-3-line
+                  lucide:tag
                 </VIcon>
                 {{ getCategoryLabel(template.category) }}
               </VChip>
               <VChip size="small">
                 <VIcon start size="16">
-                  ri-code-s-slash-line
+                  lucide:code-2
                 </VIcon>
                 {{ template.placeholder_count || 0 }} placeholders
               </VChip>
@@ -127,7 +127,7 @@ onMounted(() => {
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              ri-file-list-line
+              lucide:file-text
             </VIcon>
             <h3 class="text-h6 mb-2">
               No templates found

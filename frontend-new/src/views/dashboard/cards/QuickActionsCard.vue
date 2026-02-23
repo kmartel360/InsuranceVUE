@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 defineOptions({
   inheritAttrs: false
 })
@@ -22,7 +22,7 @@ defineOptions({
         >
           <VIcon
             start
-            icon="ri-user-add-line"
+            icon="lucide:user-plus"
           />
           Add Client
         </VBtn>
@@ -39,7 +39,7 @@ defineOptions({
         >
           <VIcon
             start
-            icon="ri-file-add-line"
+            icon="lucide:file-plus"
           />
           Add Policy
         </VBtn>
@@ -56,7 +56,7 @@ defineOptions({
         >
           <VIcon
             start
-            icon="ri-add-circle-line"
+            icon="lucide:circle-plus"
           />
           Add Todo
         </VBtn>
@@ -73,7 +73,7 @@ defineOptions({
         >
           <VIcon
             start
-            icon="ri-search-line"
+            icon="lucide:search"
           />
           Search Clients
         </VBtn>

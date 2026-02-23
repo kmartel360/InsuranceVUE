@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, type ComputedRef } from 'vue'
 
 interface ActivityData {
@@ -70,7 +70,7 @@ const priorityOptions: PriorityOption[] = [
   >
     <VCardTitle class="text-body-1 d-flex align-center">
       <VIcon
-        icon="ri-file-list-3-line"
+        icon="lucide:files"
         size="20"
         class="me-2"
       />

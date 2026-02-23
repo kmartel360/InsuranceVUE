@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import { policyApi } from '@/services/api'
@@ -193,10 +193,10 @@ const submitAction = async (): Promise<void> => {
     <VCard>
       <VCardTitle class="d-flex align-center">
         <VIcon
-          :icon="action === 'renewal' ? 'ri-refresh-line' : 
-                 action === 'policy_change' ? 'ri-edit-line' :
-                 action === 'cancel' ? 'ri-close-circle-line' :
-                 'ri-arrow-go-back-line'"
+          :icon="action === 'renewal' ? 'lucide:refresh-cw' : 
+                 action === 'policy_change' ? 'lucide:pencil' :
+                 action === 'cancel' ? 'lucide:x-circle' :
+                 'lucide:undo-2'"
           :color="actionColor"
           class="me-2"
         />

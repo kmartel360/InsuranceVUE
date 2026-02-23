@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import api, { clientApi, policyApi, todoApi } from '@/services/api'
@@ -176,64 +176,64 @@ const yearOverYear = ref<ComparisonData | null>(null)
 // Available card types
 const availableCards: DashboardCard[] = [
   // Stats Cards (3 cols each on desktop)
-  { id: 'stats-clients', title: 'Client Stats', icon: 'ri-group-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-policies', title: 'Policy Stats', icon: 'ri-file-list-3-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-todos', title: 'Todo Stats', icon: 'ri-checkbox-circle-line', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-activity', title: 'Activity Rate', icon: 'ri-line-chart-line', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-clients', title: 'Client Stats', icon: 'lucide:users', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-policies', title: 'Policy Stats', icon: 'lucide:files', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-todos', title: 'Todo Stats', icon: 'lucide:check-circle', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-activity', title: 'Activity Rate', icon: 'lucide:trending-up', cols: 12, sm: 6, md: 3 },
   
   // Monthly Earnings (6 cols)
-  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'ri-money-dollar-circle-line', cols: 12, md: 6 },
+  { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'lucide:circle-dollar-sign', cols: 12, md: 6 },
   
   // Upcoming Renewals (6 cols)
-  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'ri-calendar-check-line', cols: 12, md: 6 },
+  { id: 'upcoming-renewals', title: 'Upcoming Renewals', icon: 'lucide:calendar-check', cols: 12, md: 6 },
   
   // Line of Business Breakdown (6 cols)
-  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'ri-pie-chart-line', cols: 12, md: 6 },
+  { id: 'lob-breakdown', title: 'Line of Business Breakdown', icon: 'lucide:pie-chart', cols: 12, md: 6 },
   
   // Top Insurance Companies (6 cols)
-  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'ri-building-line', cols: 12, md: 6 },
+  { id: 'top-companies', title: 'Top Insurance Companies', icon: 'lucide:building', cols: 12, md: 6 },
   
   // Recent Clients (6 cols)
-  { id: 'recent-clients', title: 'Recent Clients', icon: 'ri-user-line', cols: 12, md: 6 },
+  { id: 'recent-clients', title: 'Recent Clients', icon: 'lucide:user', cols: 12, md: 6 },
   
   // Pending Todos (6 cols)
-  { id: 'pending-todos', title: 'Pending Todos', icon: 'ri-todo-line', cols: 12, md: 6 },
+  { id: 'pending-todos', title: 'Pending Todos', icon: 'lucide:clipboard-list', cols: 12, md: 6 },
   
   // Urgent Todos Only (4 cols)
-  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'ri-alarm-warning-line', cols: 12, sm: 6, md: 4 },
+  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'lucide:bell-ring', cols: 12, sm: 6, md: 4 },
   
   // Commercial Applications (4 cols)
-  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'ri-briefcase-line', cols: 12, sm: 6, md: 4 },
+  { id: 'commercial-apps', title: 'Commercial Applications', icon: 'lucide:briefcase', cols: 12, sm: 6, md: 4 },
   
   // Data Integrity Issues (4 cols)
-  { id: 'data-integrity', title: 'Data Quality', icon: 'ri-database-2-line', cols: 12, sm: 6, md: 4 },
+  { id: 'data-integrity', title: 'Data Quality', icon: 'lucide:database', cols: 12, sm: 6, md: 4 },
   
   // Quick Actions (full width)
-  { id: 'quick-actions', title: 'Quick Actions', icon: 'ri-flashlight-line', cols: 12 },
+  { id: 'quick-actions', title: 'Quick Actions', icon: 'lucide:zap', cols: 12 },
   
   // Financial/Revenue Cards
-  { id: 'ytd-earnings', title: 'YTD Earnings', icon: 'ri-funds-line', cols: 12, md: 6 },
-  { id: 'book-value', title: 'Book Value', icon: 'ri-book-2-line', cols: 12, sm: 6, md: 4 },
-  { id: 'premium-volume-trend', title: 'Premium Trend', icon: 'ri-bar-chart-line', cols: 12, md: 6 },
-  { id: 'revenue-by-lob-chart', title: 'Revenue by LOB', icon: 'ri-donut-chart-line', cols: 12, md: 6 },
+  { id: 'ytd-earnings', title: 'YTD Earnings', icon: 'lucide:trending-up', cols: 12, md: 6 },
+  { id: 'book-value', title: 'Book Value', icon: 'lucide:book', cols: 12, sm: 6, md: 4 },
+  { id: 'premium-volume-trend', title: 'Premium Trend', icon: 'lucide:bar-chart-2', cols: 12, md: 6 },
+  { id: 'revenue-by-lob-chart', title: 'Revenue by LOB', icon: 'lucide:pie-chart', cols: 12, md: 6 },
   
   // Performance/Activity Cards
-  { id: 'retention-rate', title: 'Retention Rate', icon: 'ri-heart-pulse-line', cols: 12, sm: 6, md: 3 },
-  { id: 'policy-growth', title: 'Policy Growth', icon: 'ri-stock-line', cols: 12, sm: 6, md: 3 },
-  { id: 'avg-policy-value', title: 'Avg Policy Value', icon: 'ri-calculator-line', cols: 12, sm: 6, md: 3 },
-  { id: 'client-acquisition', title: 'New Clients', icon: 'ri-user-follow-line', cols: 12, sm: 6, md: 3 },
+  { id: 'retention-rate', title: 'Retention Rate', icon: 'lucide:activity', cols: 12, sm: 6, md: 3 },
+  { id: 'policy-growth', title: 'Policy Growth', icon: 'lucide:trending-up', cols: 12, sm: 6, md: 3 },
+  { id: 'avg-policy-value', title: 'Avg Policy Value', icon: 'lucide:calculator', cols: 12, sm: 6, md: 3 },
+  { id: 'client-acquisition', title: 'New Clients', icon: 'lucide:user-check', cols: 12, sm: 6, md: 3 },
   
   // Client-Focused Cards
-  { id: 'inactive-clients', title: 'Inactive Clients', icon: 'ri-user-unfollow-line', cols: 12, md: 6 },
-  { id: 'vip-clients', title: 'VIP Clients', icon: 'ri-vip-crown-line', cols: 12, md: 6 },
+  { id: 'inactive-clients', title: 'Inactive Clients', icon: 'lucide:user-x', cols: 12, md: 6 },
+  { id: 'vip-clients', title: 'VIP Clients', icon: 'lucide:crown', cols: 12, md: 6 },
   
   // Operational Cards
-  { id: 'recent-documents', title: 'Recent Documents', icon: 'ri-file-text-line', cols: 12, md: 6 },
-  { id: 'policy-transactions', title: 'Recent Policy Transactions', icon: 'ri-history-line', cols: 12, md: 6 },
+  { id: 'recent-documents', title: 'Recent Documents', icon: 'lucide:file-text', cols: 12, md: 6 },
+  { id: 'policy-transactions', title: 'Recent Policy Transactions', icon: 'lucide:history', cols: 12, md: 6 },
   
   // Comparative/Analytics Cards
-  { id: 'month-over-month', title: 'Month over Month', icon: 'ri-contrast-2-line', cols: 12, md: 6 },
-  { id: 'year-over-year', title: 'Year over Year', icon: 'ri-calendar-2-line', cols: 12, md: 6 },
+  { id: 'month-over-month', title: 'Month over Month', icon: 'lucide:contrast', cols: 12, md: 6 },
+  { id: 'year-over-year', title: 'Year over Year', icon: 'lucide:calendar', cols: 12, md: 6 },
 ]
 
 // Active cards configuration
@@ -250,10 +250,10 @@ const sections = ref<DashboardSection[]>([
 // Card size configurations (cols out of 12)
 const cardSizes = ref<Record<string, number>>({})
 const sizeOptions: SizeOption[] = [
-  { value: 3, label: 'Small', icon: 'ri-layout-column-line' },
-  { value: 4, label: 'Medium', icon: 'ri-layout-3-line' },
-  { value: 6, label: 'Large', icon: 'ri-layout-2-line' },
-  { value: 12, label: 'Full', icon: 'ri-layout-line' }
+  { value: 3, label: 'Small', icon: 'lucide:columns-2' },
+  { value: 4, label: 'Medium', icon: 'lucide:panel-left' },
+  { value: 6, label: 'Large', icon: 'lucide:layout-dashboard' },
+  { value: 12, label: 'Full', icon: 'lucide:layout-dashboard' }
 ]
 
 // Load dashboard configuration from localStorage
@@ -793,7 +793,7 @@ const formatCurrency = (value?: number | string): string => {
             >
               <VIcon
                 start
-                :icon="editMode ? 'ri-check-line' : 'ri-settings-3-line'"
+                :icon="editMode ? 'lucide:check' : 'lucide:settings-2'"
               />
               {{ editMode ? 'Done' : 'Customize' }}
             </VBtn>
@@ -805,7 +805,7 @@ const formatCurrency = (value?: number | string): string => {
             >
               <VIcon
                 start
-                icon="ri-add-line"
+                icon="lucide:plus"
               />
               Add Card
             </VBtn>
@@ -816,7 +816,7 @@ const formatCurrency = (value?: number | string): string => {
             >
               <VIcon
                 start
-                icon="ri-layout-grid-line"
+                icon="lucide:grid-3x3"
               />
               Add Section
             </VBtn>
@@ -838,7 +838,7 @@ const formatCurrency = (value?: number | string): string => {
               variant="text"
               @click="toggleSectionCollapse(section.id)"
             >
-              <VIcon :icon="section.collapsed ? 'ri-arrow-right-s-line' : 'ri-arrow-down-s-line'" />
+              <VIcon :icon="section.collapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'" />
             </VBtn>
             
             <VTextField
@@ -862,7 +862,7 @@ const formatCurrency = (value?: number | string): string => {
               color="error"
               @click="deleteSection(section.id)"
             >
-              <VIcon icon="ri-delete-bin-line" />
+              <VIcon icon="lucide:trash-2" />
             </VBtn>
           </div>
         </VCol>
@@ -887,7 +887,7 @@ const formatCurrency = (value?: number | string): string => {
             <VCard :class="{ 'dashboard-card-edit': editMode }" class="h-100">
               <!-- Edit Mode Controls -->
               <div v-if="editMode" class="edit-mode-controls pa-2">
-                <VIcon class="drag-handle cursor-move" icon="ri-draggable" size="20" />
+                <VIcon class="drag-handle cursor-move" icon="lucide:grip-vertical" size="20" />
                 <VSpacer />
                 <VBtn
                   icon
@@ -896,7 +896,7 @@ const formatCurrency = (value?: number | string): string => {
                   @click="cycleCardSize(cardId)"
                   class="me-1"
                 >
-                  <VIcon icon="ri-aspect-ratio-line" size="18" />
+                  <VIcon icon="lucide:maximize-2" size="18" />
                 </VBtn>
                 <VBtn
                   icon
@@ -905,7 +905,7 @@ const formatCurrency = (value?: number | string): string => {
                   color="error"
                   @click="toggleCard(cardId)"
                 >
-                  <VIcon icon="ri-close-line" size="18" />
+                  <VIcon icon="lucide:x" size="18" />
                 </VBtn>
               </div>
 

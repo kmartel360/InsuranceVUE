@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <v-table density="comfortable" class="border rounded mb-4">
       <thead>
@@ -8,7 +8,7 @@
             <span v-if="field.required" class="text-error">*</span>
           </th>
           <th class="text-center" style="width: 50px">
-            <v-icon icon="ri-delete-bin-line" color="grey" />
+            <v-icon icon="lucide:trash-2" color="grey" />
           </th>
         </tr>
       </thead>
@@ -63,7 +63,7 @@
             <span v-else class="text-caption text-grey">Unsupported type {{field.type}}</span>
           </td>
           <td class="text-center">
-            <v-btn icon="ri-subtract-line" variant="text" color="error" density="compact" @click="removeRow(idx)" :disabled="localData.length <= (schema.min_rows || 1)" />
+            <v-btn icon="lucide:minus" variant="text" color="error" density="compact" @click="removeRow(idx)" :disabled="localData.length <= (schema.min_rows || 1)" />
           </td>
         </tr>
         
@@ -78,7 +78,7 @@
 
     <div class="d-flex justify-start">
       <v-btn
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
         variant="tonal"
         color="primary"
         size="small"

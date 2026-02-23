@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { useRouter } from 'vue-router'
 
 defineOptions({
@@ -62,7 +62,7 @@ const navigateToClient = (customerCode) => {
       <VList v-if="customerTypeBreakdown">
         <VListItem>
           <template #prepend>
-            <VIcon icon="ri-user-line" color="primary" />
+            <VIcon icon="lucide:user" color="primary" />
           </template>
           <VListItemTitle>Personal</VListItemTitle>
           <VListItemSubtitle>
@@ -74,7 +74,7 @@ const navigateToClient = (customerCode) => {
         </VListItem>
         <VListItem>
           <template #prepend>
-            <VIcon icon="ri-building-line" color="success" />
+            <VIcon icon="lucide:building" color="success" />
           </template>
           <VListItemTitle>Commercial</VListItemTitle>
           <VListItemSubtitle>

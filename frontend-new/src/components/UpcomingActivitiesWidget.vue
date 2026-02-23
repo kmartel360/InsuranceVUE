@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import activitiesApi from '@/services/activitiesApi'
@@ -74,13 +74,13 @@ onMounted(() => {
   <VCard>
     <VCardTitle class="d-flex justify-space-between align-center">
       <div class="d-flex align-center gap-2">
-        <VIcon icon="ri-alarm-warning-line" />
+        <VIcon icon="lucide:bell-ring" />
         <span>Upcoming Follow-ups</span>
       </div>
       <VBtn
         variant="text"
         size="small"
-        append-icon="ri-arrow-right-line"
+        append-icon="lucide:arrow-right"
         @click="router.push('/activities')"
       >
         View All
@@ -131,7 +131,7 @@ onMounted(() => {
     </VList>
 
     <VCardText v-else class="text-center py-8 text-disabled">
-      <VIcon icon="ri-check-double-line" size="48" class="mb-2" />
+      <VIcon icon="lucide:check-check" size="48" class="mb-2" />
       <p class="text-body-2">No upcoming follow-ups</p>
     </VCardText>
   </VCard>

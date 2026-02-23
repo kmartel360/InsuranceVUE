@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { policyApi } from '@/services/api'
@@ -130,7 +130,7 @@ const submitEvent = async (): Promise<void> => {
     <VCard>
       <VCardTitle class="d-flex align-center">
         <VIcon
-          icon="ri-edit-line"
+          icon="lucide:pencil"
           color="primary"
           class="me-2"
         />

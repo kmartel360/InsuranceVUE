@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -414,7 +414,7 @@ const timezones = [
                   :loading="saving"
                   color="primary"
                 >
-                  <VIcon start icon="ri-save-line" />
+                  <VIcon start icon="lucide:save" />
                   Save changes
                 </VBtn>
 
@@ -425,7 +425,7 @@ const timezones = [
                   @click.prevent="resetForm"
                   :disabled="saving"
                 >
-                  <VIcon start icon="ri-refresh-line" />
+                  <VIcon start icon="lucide:refresh-cw" />
                   Reset
                 </VBtn>
               </VCol>

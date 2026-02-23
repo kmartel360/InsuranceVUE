@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { useRouter } from 'vue-router'
 
 defineOptions({
@@ -83,7 +83,7 @@ const navigateToClient = (customerCode) => {
           @click="navigateToClient(client.customer_code)"
         >
           <template #prepend>
-            <VIcon icon="ri-vip-crown-line" color="warning" />
+            <VIcon icon="lucide:crown" color="warning" />
           </template>
           <VListItemTitle>{{ client.name || client.customer_code }}</VListItemTitle>
           <template #append>

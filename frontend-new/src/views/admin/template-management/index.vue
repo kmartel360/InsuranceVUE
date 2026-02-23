@@ -1,9 +1,9 @@
-<template>
+﻿<template>
   <VContainer fluid class="pa-6">
     <!-- Page Header -->
     <div class="d-flex align-center mb-6">
       <VIcon size="32" color="primary" class="me-3">
-        ri-settings-line
+        lucide:settings
       </VIcon>
       <div>
         <h2 class="text-h4 mb-1">
@@ -22,7 +22,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="primary" variant="tonal" class="me-3">
-                <VIcon>ri-file-text-line</VIcon>
+                <VIcon>lucide:file-text</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -42,7 +42,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="success" variant="tonal" class="me-3">
-                <VIcon>ri-layout-grid-line</VIcon>
+                <VIcon>lucide:grid-3x3</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -62,7 +62,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="warning" variant="tonal" class="me-3">
-                <VIcon>ri-list-ordered</VIcon>
+                <VIcon>lucide:list-ordered</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -82,7 +82,7 @@
           <VCardText>
             <div class="d-flex align-center">
               <VAvatar color="info" variant="tonal" class="me-3">
-                <VIcon>ri-apps-line</VIcon>
+                <VIcon>lucide:grid-2x2</VIcon>
               </VAvatar>
               <div>
                 <h4 class="text-h4 mb-0">
@@ -112,7 +112,7 @@
           <VCardText class="text-center pa-6">
             <VAvatar size="72" color="purple" variant="tonal" class="mb-4">
               <VIcon size="36">
-                ri-layout-masonry-line
+                lucide:layout-panel-top
               </VIcon>
             </VAvatar>
             <h3 class="text-h5 mb-2">
@@ -137,7 +137,7 @@
           <VCardText class="text-center pa-6">
             <VAvatar size="72" color="indigo" variant="tonal" class="mb-4">
               <VIcon size="36">
-                ri-file-settings-line
+                lucide:file-cog
               </VIcon>
             </VAvatar>
             <h3 class="text-h5 mb-2">
@@ -155,7 +155,7 @@
     <VCard class="mt-6">
       <VCardTitle>
         <VIcon class="me-2">
-          ri-history-line
+          lucide:history
         </VIcon>
         Recent Activity
       </VCardTitle>
@@ -201,21 +201,21 @@ const stats = ref({
 
 const recentActivity = ref([
   {
-    icon: 'ri-file-add-line',
+    icon: 'lucide:file-plus',
     title: 'Template uploaded',
     subtitle: 'Commercial Application Template',
     time: '2 hours ago',
     color: 'primary',
   },
   {
-    icon: 'ri-puzzle-line',
+    icon: 'lucide:puzzle',
     title: 'Component created',
     subtitle: 'Broker Information Form',
     time: '5 hours ago',
     color: 'success',
   },
   {
-    icon: 'ri-links-line',
+    icon: 'lucide:link',
     title: 'Section updated',
     subtitle: 'Linked 3 components to Business Info section',
     time: '1 day ago',

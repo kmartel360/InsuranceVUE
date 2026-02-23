@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -396,14 +396,14 @@ onMounted(() => {
   <div>
     <VCard>
       <VCardTitle class="d-flex align-center pe-2">
-        <VIcon icon="ri-group-line" class="me-2" />
+        <VIcon icon="lucide:users" class="me-2" />
         Clients
         <VSpacer />
         <VBtn
           color="primary"
           @click="openCreateDialog"
         >
-          <VIcon start icon="ri-add-line" />
+          <VIcon start icon="lucide:plus" />
           Add Client
         </VBtn>
       </VCardTitle>
@@ -488,7 +488,7 @@ onMounted(() => {
               variant="text"
               @click="viewClient(item.customer_code)"
             >
-              <VIcon icon="ri-eye-line" />
+              <VIcon icon="lucide:eye" />
             </VBtn>
             <VBtn
               icon
@@ -496,7 +496,7 @@ onMounted(() => {
               variant="text"
               @click="editClient(item)"
             >
-              <VIcon icon="ri-edit-line" />
+              <VIcon icon="lucide:pencil" />
             </VBtn>
             <VBtn
               icon
@@ -505,7 +505,7 @@ onMounted(() => {
               variant="text"
               @click="confirmDelete(item)"
             >
-              <VIcon icon="ri-delete-bin-line" />
+              <VIcon icon="lucide:trash-2" />
             </VBtn>
           </div>
         </template>
@@ -654,7 +654,7 @@ onMounted(() => {
                       :disabled="!newPhone.number"
                       block
                     >
-                      <VIcon icon="ri-add-line" />
+                      <VIcon icon="lucide:plus" />
                       Add
                     </VBtn>
                   </VCol>
@@ -674,7 +674,7 @@ onMounted(() => {
                     @click:close="removeEmail(index)"
                     class="ma-1"
                   >
-                    <VIcon start icon="ri-mail-line" size="18" />
+                    <VIcon start icon="lucide:mail" size="18" />
                     {{ email.type }}: {{ email.email }}
                   </VChip>
                 </div>
@@ -708,7 +708,7 @@ onMounted(() => {
                       :disabled="!newEmail.email"
                       block
                     >
-                      <VIcon icon="ri-add-line" />
+                      <VIcon icon="lucide:plus" />
                       Add
                     </VBtn>
                   </VCol>

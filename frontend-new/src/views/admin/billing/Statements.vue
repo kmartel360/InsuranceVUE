@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import statementsApi, {
@@ -237,7 +237,7 @@ onMounted(() => {
       </div>
       <VBtn
         color="primary"
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
         @click="openCreateDialog"
       >
         New Statement
@@ -282,7 +282,7 @@ onMounted(() => {
           </VCol>
           <VCol cols="12" md="3" class="d-flex gap-2">
             <VBtn color="primary" variant="tonal" @click="applyFilters">
-              <VIcon icon="ri-search-line" />
+              <VIcon icon="lucide:search" />
               Filter
             </VBtn>
             <VBtn variant="text" @click="clearFilters">Clear</VBtn>
@@ -349,7 +349,7 @@ onMounted(() => {
                   color="primary"
                   @click="viewStatement(item)"
                 >
-                  <VIcon icon="ri-eye-line" />
+                  <VIcon icon="lucide:eye" />
                 </VBtn>
               </template>
             </VTooltip>
@@ -364,7 +364,7 @@ onMounted(() => {
                   :disabled="item.status === 'reconciled'"
                   @click="openDeleteDialog(item)"
                 >
-                  <VIcon icon="ri-delete-bin-line" />
+                  <VIcon icon="lucide:trash-2" />
                 </VBtn>
               </template>
             </VTooltip>
@@ -374,7 +374,7 @@ onMounted(() => {
         <!-- Empty state -->
         <template #no-data>
           <div class="text-center pa-8">
-            <VIcon icon="ri-file-list-3-line" size="64" color="primary" class="mb-4 opacity-40" />
+            <VIcon icon="lucide:files" size="64" color="primary" class="mb-4 opacity-40" />
             <p class="text-body-1 text-medium-emphasis">No statements found</p>
             <VBtn color="primary" variant="tonal" class="mt-2" @click="openCreateDialog">
               Create your first statement
@@ -399,7 +399,7 @@ onMounted(() => {
     <VDialog v-model="createDialog" max-width="560" persistent>
       <VCard>
         <VCardTitle class="pt-6 px-6">
-          <VIcon icon="ri-file-add-line" class="me-2" />
+          <VIcon icon="lucide:file-plus" class="me-2" />
           New Insurer Statement
         </VCardTitle>
         <VDivider />
@@ -488,7 +488,7 @@ onMounted(() => {
     <VDialog v-model="deleteDialog" max-width="440">
       <VCard>
         <VCardTitle class="pt-6 px-6 text-error">
-          <VIcon icon="ri-error-warning-line" class="me-2" />
+          <VIcon icon="lucide:alert-circle" class="me-2" />
           Delete Statement?
         </VCardTitle>
         <VCardText>

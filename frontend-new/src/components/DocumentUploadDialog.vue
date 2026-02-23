@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import ActivityFieldsSection from '@/components/ActivityFieldsSection.vue'
@@ -243,7 +243,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
   >
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-upload-cloud-line" class="me-2" />
+        <VIcon icon="lucide:upload-cloud" class="me-2" />
         Upload Document
       </VCardTitle>
 
@@ -260,7 +260,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
               @click="fileInput?.click()"
             >
               <VIcon
-                icon="ri-upload-cloud-2-line"
+                icon="lucide:upload-cloud"
                 size="48"
                 class="mb-2"
                 :color="dragging ? 'primary' : 'grey'"
@@ -295,7 +295,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
                 <VExpansionPanelTitle>
                   <div class="d-flex align-center" style="width: 100%;">
                     <VIcon 
-                      icon="ri-file-line" 
+                      icon="lucide:file" 
                       size="20" 
                       class="me-2"
                       :color="entry.category ? 'success' : 'grey'"
@@ -319,7 +319,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
                       color="error"
                       @click.stop="removeFile(index)"
                     >
-                      <VIcon icon="ri-close-line" size="16" />
+                      <VIcon icon="lucide:x" size="16" />
                     </VBtn>
                   </div>
                 </VExpansionPanelTitle>

@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 const salesByCountries = [
   {
     abbr: 'US',
@@ -95,7 +95,7 @@ const moreList = [
               :color="data.change.charAt(0) === '+' ? 'success' : 'error'"
               class="mx-1"
             >
-              {{ data.change.charAt(0) === '+' ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line' }}
+              {{ data.change.charAt(0) === '+' ? 'lucide:chevron-up' : 'lucide:chevron-down' }}
             </VIcon>
             <div
               :class="`${data.change.charAt(0) === '+' ? 'text-success' : 'text-error'}`"

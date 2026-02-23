@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
@@ -9,7 +9,7 @@
       </div>
       <VBtn
         color="primary"
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
         @click="addVehicle"
       >
         Add Vehicle
@@ -33,17 +33,17 @@
       >
         <VCard variant="outlined">
           <VCardTitle class="d-flex align-center">
-            <VIcon icon="ri-car-line" class="me-2" />
+            <VIcon icon="lucide:car" class="me-2" />
             {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
             <VSpacer />
             <VBtn
-              icon="ri-edit-line"
+              icon="lucide:pencil"
               size="small"
               variant="text"
               @click="editVehicle(index)"
             />
             <VBtn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"
@@ -84,7 +84,7 @@
               <VExpansionPanel>
                 <VExpansionPanelTitle>
                   <div class="d-flex align-center">
-                    <VIcon icon="ri-shield-check-line" class="me-2" />
+                    <VIcon icon="lucide:shield-check" class="me-2" />
                     <span class="font-weight-medium">Coverage Details</span>
                   </div>
                 </VExpansionPanelTitle>
@@ -248,7 +248,7 @@
                   <VTextField
                     v-model="editingVehicle.vin"
                     label="VIN (17 characters)"
-                    prepend-inner-icon="ri-barcode-line"
+                    prepend-inner-icon="lucide:barcode"
                     density="compact"
                     maxlength="17"
                     counter
@@ -262,7 +262,7 @@
                     type="number"
                     min="1900"
                     :max="new Date().getFullYear() + 1"
-                    prepend-inner-icon="ri-calendar-line"
+                    prepend-inner-icon="lucide:calendar"
                     density="compact"
                   />
                 </VCol>
@@ -271,7 +271,7 @@
                   <VTextField
                     v-model="editingVehicle.make"
                     label="Make"
-                    prepend-inner-icon="ri-car-line"
+                    prepend-inner-icon="lucide:car"
                     density="compact"
                   />
                 </VCol>
@@ -320,7 +320,7 @@
                     label="Annual Kilometers"
                     type="number"
                     min="0"
-                    prepend-inner-icon="ri-road-map-line"
+                    prepend-inner-icon="lucide:map"
                     density="compact"
                   />
                 </VCol>
@@ -350,7 +350,7 @@
                   <VTextField
                     v-model="editingVehicle.lienholder_name"
                     label="Lienholder/Lessor Name"
-                    prepend-inner-icon="ri-bank-line"
+                    prepend-inner-icon="lucide:landmark"
                     density="compact"
                   />
                 </VCol>
@@ -393,7 +393,7 @@
                     :items="driverOptions"
                     item-title="label"
                     item-value="value"
-                    prepend-inner-icon="ri-user-line"
+                    prepend-inner-icon="lucide:user"
                     density="compact"
                     clearable
                   />
@@ -406,7 +406,7 @@
                     :items="driverOptions"
                     item-title="label"
                     item-value="value"
-                    prepend-inner-icon="ri-group-line"
+                    prepend-inner-icon="lucide:users"
                     density="compact"
                     multiple
                     chips

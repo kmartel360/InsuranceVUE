@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import organizationsApi, { type BrokerageSearchParams } from '@/services/organizationsApi'
@@ -143,7 +143,7 @@ onMounted(() => {
           </div>
           <VBtn
             color="primary"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="openCreateDialog"
           >
             New Brokerage
@@ -160,7 +160,7 @@ onMounted(() => {
       >
         <VTextField
           v-model="searchQuery"
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           label="Search by name or code"
           clearable
           @keyup.enter="handleSearch"
@@ -194,7 +194,7 @@ onMounted(() => {
         >
           <VIcon
             start
-            icon="ri-refresh-line"
+            icon="lucide:refresh-cw"
           />
           Refresh
         </VBtn>
@@ -256,7 +256,7 @@ onMounted(() => {
               >
                 <VIcon
                   size="small"
-                  icon="ri-phone-line"
+                  icon="lucide:phone"
                   class="me-1"
                 />
                 {{ brokerage.phone }}
@@ -267,7 +267,7 @@ onMounted(() => {
               >
                 <VIcon
                   size="small"
-                  icon="ri-mail-line"
+                  icon="lucide:mail"
                   class="me-1"
                 />
                 {{ brokerage.email }}
@@ -279,7 +279,7 @@ onMounted(() => {
             >
               <VIcon
                 size="small"
-                icon="ri-map-pin-line"
+                icon="lucide:map-pin"
                 class="me-1"
               />
               {{ brokerage.city }}, {{ brokerage.province }}
@@ -303,7 +303,7 @@ onMounted(() => {
             >
               <VIcon
                 start
-                icon="ri-edit-line"
+                icon="lucide:pencil"
               />
               Edit
             </VBtn>
@@ -315,7 +315,7 @@ onMounted(() => {
             >
               <VIcon
                 start
-                icon="ri-delete-bin-line"
+                icon="lucide:trash-2"
               />
               Delete
             </VBtn>
@@ -329,7 +329,7 @@ onMounted(() => {
       <VCol cols="12">
         <VCard class="text-center py-12">
           <VIcon
-            icon="ri-building-line"
+            icon="lucide:building"
             size="64"
             color="grey-lighten-2"
             class="mb-4"

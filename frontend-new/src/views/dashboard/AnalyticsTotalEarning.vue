@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import aviato from '@images/logos/aviato.png'
 import bitbank from '@images/logos/bitbank.png'
 import zipcar from '@images/logos/zipcar.png'
@@ -63,7 +63,7 @@ const moreList = [
 
         <VIcon
           size="24"
-          icon="ri-arrow-up-s-line"
+          icon="lucide:chevron-up"
           color="success"
         />
         <div class="text-success">

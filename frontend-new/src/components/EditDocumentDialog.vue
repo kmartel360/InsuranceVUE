@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import type { Ref } from 'vue'
 import type { Document, Policy, DocumentCategory } from '@/types'
@@ -38,21 +38,21 @@ const notes: Ref<string> = ref('')
 const getFileIcon = (filename: string): string => {
   const ext = filename.split('.').pop()?.toLowerCase() || ''
   const iconMap: Record<string, string> = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
+    pdf: 'lucide:file-type',
+    doc: 'lucide:file-type-2',
+    docx: 'lucide:file-type-2',
+    xls: 'lucide:file-spreadsheet',
+    xlsx: 'lucide:file-spreadsheet',
+    jpg: 'lucide:image',
+    jpeg: 'lucide:image',
+    png: 'lucide:image',
+    gif: 'lucide:image',
+    bmp: 'lucide:image',
+    webp: 'lucide:image',
+    txt: 'lucide:file-text',
+    csv: 'lucide:file-spreadsheet',
   }
-  return iconMap[ext] || 'ri-file-line'
+  return iconMap[ext] || 'lucide:file'
 }
 
 watch(() => props.modelValue, (newVal: boolean) => {
@@ -109,7 +109,7 @@ const handleCancel = (): void => {
   >
     <VCard>
       <VCardTitle class="d-flex align-center">
-        <VIcon icon="ri-edit-line" class="me-2" />
+        <VIcon icon="lucide:pencil" class="me-2" />
         Edit Document
       </VCardTitle>
 

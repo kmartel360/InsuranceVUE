@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import documentApi from '@/services/documentApi'
@@ -237,7 +237,7 @@ onMounted(async () => {
           </div>
           <VBtn
             color="primary"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="openCreateDialog"
           >
             Add Category
@@ -262,7 +262,7 @@ onMounted(async () => {
           density="compact"
           class="mb-0"
         >
-          <VIcon icon="ri-draggable" size="16" class="me-2" />
+          <VIcon icon="lucide:grip-vertical" size="16" class="me-2" />
           Drag categories to reorder
         </VAlert>
       </VCol>
@@ -278,7 +278,7 @@ onMounted(async () => {
           density="compact"
           class="mb-4"
         >
-          <VIcon icon="ri-loader-4-line" class="animate-spin me-2" />
+          <VIcon icon="lucide:loader-2" class="animate-spin me-2" />
           Saving new order...
         </VAlert>
         
@@ -287,7 +287,7 @@ onMounted(async () => {
         </div>
         
         <div v-else-if="filteredCategories.length === 0" class="text-center pa-8">
-          <VIcon icon="ri-folder-line" size="64" color="grey" class="mb-4" />
+          <VIcon icon="lucide:folder" size="64" color="grey" class="mb-4" />
           <div class="text-h6 text-medium-emphasis">No categories found</div>
         </div>
         
@@ -310,7 +310,7 @@ onMounted(async () => {
                   <!-- Drag Handle -->
                   <VCol cols="auto">
                     <VIcon
-                      icon="ri-draggable"
+                      icon="lucide:grip-vertical"
                       size="20"
                       class="drag-handle cursor-move text-medium-emphasis"
                     />
@@ -375,7 +375,7 @@ onMounted(async () => {
                             color="primary"
                             @click="openEditDialog(item)"
                           >
-                            <VIcon icon="ri-edit-line" size="20" />
+                            <VIcon icon="lucide:pencil" size="20" />
                           </VBtn>
                         </template>
                         <span>Edit Category</span>
@@ -391,7 +391,7 @@ onMounted(async () => {
                             :color="item.is_active ? 'warning' : 'success'"
                             @click="toggleActive(item)"
                           >
-                            <VIcon :icon="item.is_active ? 'ri-eye-off-line' : 'ri-eye-line'" size="20" />
+                            <VIcon :icon="item.is_active ? 'lucide:eye-off' : 'lucide:eye'" size="20" />
                           </VBtn>
                         </template>
                         <span>{{ item.is_active ? 'Deactivate' : 'Activate' }}</span>
@@ -408,7 +408,7 @@ onMounted(async () => {
                             @click="confirmDelete(item)"
                             :disabled="item.document_count > 0"
                           >
-                            <VIcon icon="ri-delete-bin-line" size="20" />
+                            <VIcon icon="lucide:trash-2" size="20" />
                           </VBtn>
                         </template>
                         <span>{{ item.document_count > 0 ? 'Cannot delete - has documents' : 'Delete Category' }}</span>
@@ -430,7 +430,7 @@ onMounted(async () => {
     >
       <VCard>
         <VCardTitle class="d-flex align-center">
-          <VIcon icon="ri-folder-line" class="me-2" />
+          <VIcon icon="lucide:folder" class="me-2" />
           {{ editingCategory ? 'Edit Category' : 'Create Category' }}
         </VCardTitle>
 
@@ -521,7 +521,7 @@ onMounted(async () => {
     >
       <VCard>
         <VCardTitle class="d-flex align-center">
-          <VIcon icon="ri-alert-line" color="error" class="me-2" />
+          <VIcon icon="lucide:triangle-alert" color="error" class="me-2" />
           Confirm Delete
         </VCardTitle>
         <VCardText>

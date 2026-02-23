@@ -1,10 +1,31 @@
 // ─── Frappe-UI inspired overrides ───────────────────────────────────────────
 
-// Font smoothing & base size
+// Font: Inter variable font (rsms.me/inter)
 html {
+  font-family: 'Inter var', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-size: 14px;
+}
+
+// Enable optical size axis on all text elements
+html, body, button, input, select, textarea, p, span, div, h1, h2, h3, h4, h5, h6 {
+  font-variation-settings: 'opsz' 32;
+}
+
+// Iconify SVG icons: ensure they align with text baseline and inherit color
+.v-icon .iconify {
+  display: block;
+}
+
+svg.iconify {
+  vertical-align: middle;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 // ─── Cards: no elevation, subtle border + shadow ─────────────────────────────

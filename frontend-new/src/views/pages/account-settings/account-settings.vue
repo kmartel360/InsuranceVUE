@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref } from 'vue'
 import AccountSettingsAccount from '@/views/pages/account-settings/AccountSettingsAccount.vue'
 import AccountSettingsNotification from '@/views/pages/account-settings/AccountSettingsNotification.vue'
@@ -10,17 +10,17 @@ const activeTab = ref('account')
 const tabs = [
   {
     title: 'Account',
-    icon: 'ri-group-line',
+    icon: 'lucide:users',
     tab: 'account',
   },
   {
     title: 'Security',
-    icon: 'ri-lock-line',
+    icon: 'lucide:lock',
     tab: 'security',
   },
   {
     title: 'Notifications',
-    icon: 'ri-notification-3-line',
+    icon: 'lucide:bell-ring',
     tab: 'notification',
   },
 ]

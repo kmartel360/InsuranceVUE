@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -317,9 +317,9 @@ onMounted(async (): Promise<void> => {
           variant="text"
           @click="goBack"
         >
-          <VIcon icon="ri-arrow-left-line" />
+          <VIcon icon="lucide:arrow-left" />
         </VBtn>
-        <VIcon icon="ri-shield-check-line" class="me-2" color="primary" />
+        <VIcon icon="lucide:shield-check" class="me-2" color="primary" />
         Commercial Coverage
         <VChip v-if="policy" size="small" class="ms-2">
           Policy {{ policy.policy_number }}
@@ -331,7 +331,7 @@ onMounted(async (): Promise<void> => {
           :disabled="!formValid"
           @click="saveCoverage"
         >
-          <VIcon start icon="ri-save-line" />
+          <VIcon start icon="lucide:save" />
           Save Coverage
         </VBtn>
       </VCardTitle>
@@ -355,7 +355,7 @@ onMounted(async (): Promise<void> => {
           <!-- Description of Operations (Top Section) -->
           <VCard flat border class="mb-6">
             <VCardTitle class="bg-secondary-lighten">
-              <VIcon icon="ri-information-line" class="me-2" />
+              <VIcon icon="lucide:info" class="me-2" />
               Description of Operations
             </VCardTitle>
             <VCardText>
@@ -374,7 +374,7 @@ onMounted(async (): Promise<void> => {
           <!-- Liability Coverage Section -->
           <VCard flat border class="mb-6">
             <VCardTitle class="bg-primary-lighten">
-              <VIcon icon="ri-shield-line" class="me-2" />
+              <VIcon icon="lucide:shield" class="me-2" />
               Liability Coverage
             </VCardTitle>
             <VCardText>
@@ -623,7 +623,7 @@ onMounted(async (): Promise<void> => {
           <!-- Additional Coverage Options -->
           <VCard flat border class="mb-6">
             <VCardTitle class="bg-warning-lighten">
-              <VIcon icon="ri-checkbox-multiple-line" class="me-2" />
+              <VIcon icon="lucide:list-checks" class="me-2" />
               Additional Coverage Options
             </VCardTitle>
             <VCardText>
@@ -649,7 +649,7 @@ onMounted(async (): Promise<void> => {
           <!-- Excess Liability Section -->
           <VCard v-if="coverageForm.additional_coverages.checkboxes.chk_excess_liability" flat border class="mb-6">
             <VCardTitle class="bg-error-lighten">
-              <VIcon icon="ri-shield-star-line" class="me-2" />
+              <VIcon icon="lucide:shield-plus" class="me-2" />
               Excess Liability
             </VCardTitle>
             <VCardText>
@@ -687,7 +687,7 @@ onMounted(async (): Promise<void> => {
           <!-- Property Coverage Section -->
           <VCard flat border class="mb-6">
             <VCardTitle class="bg-success-lighten">
-              <VIcon icon="ri-building-line" class="me-2" />
+              <VIcon icon="lucide:building" class="me-2" />
               Property Coverage
             </VCardTitle>
             <VCardText>
@@ -736,7 +736,7 @@ onMounted(async (): Promise<void> => {
           <!-- Custom Coverages Section -->
           <VCard flat border class="mb-6">
             <VCardTitle class="bg-info-lighten d-flex align-center">
-              <VIcon icon="ri-add-box-line" class="me-2" />
+              <VIcon icon="lucide:square-plus" class="me-2" />
               Custom Coverages
               <VSpacer />
               <VBtn
@@ -744,7 +744,7 @@ onMounted(async (): Promise<void> => {
                 color="info"
                 @click="addCustomCoverage"
               >
-                <VIcon start icon="ri-add-line" />
+                <VIcon start icon="lucide:plus" />
                 Add Custom Coverage
               </VBtn>
             </VCardTitle>
@@ -793,7 +793,7 @@ onMounted(async (): Promise<void> => {
                     variant="text"
                     @click="removeCustomCoverage(index)"
                   >
-                    <VIcon icon="ri-delete-bin-line" />
+                    <VIcon icon="lucide:trash-2" />
                   </VBtn>
                 </VCol>
               </VRow>
@@ -814,7 +814,7 @@ onMounted(async (): Promise<void> => {
               :disabled="!formValid"
               @click="saveCoverage"
             >
-              <VIcon start icon="ri-save-line" />
+              <VIcon start icon="lucide:save" />
               Save Coverage
             </VBtn>
           </div>

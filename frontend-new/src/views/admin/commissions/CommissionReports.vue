@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import usersExtendedApi, { type CommissionSummary } from '@/services/usersExtendedApi'
@@ -148,7 +148,7 @@ onMounted(() => {
               @update:model-value="handleUserChange"
             >
               <template #prepend-inner>
-                <VIcon icon="ri-user-line" />
+                <VIcon icon="lucide:user" />
               </template>
             </VSelect>
           </VCardText>
@@ -167,7 +167,7 @@ onMounted(() => {
               @update:model-value="handlePeriodChange"
             >
               <template #prepend-inner>
-                <VIcon icon="ri-calendar-line" />
+                <VIcon icon="lucide:calendar" />
               </template>
             </VSelect>
           </VCardText>
@@ -196,7 +196,7 @@ onMounted(() => {
       <VCol cols="12">
         <VCard class="text-center py-12">
           <VIcon
-            icon="ri-bar-chart-line"
+            icon="lucide:bar-chart-2"
             size="64"
             color="grey-lighten-2"
             class="mb-4"
@@ -237,7 +237,7 @@ onMounted(() => {
                   size="48"
                 >
                   <VIcon
-                    icon="ri-file-list-line"
+                    icon="lucide:file-text"
                     size="24"
                   />
                 </VAvatar>
@@ -268,7 +268,7 @@ onMounted(() => {
                   size="48"
                 >
                   <VIcon
-                    icon="ri-money-dollar-circle-line"
+                    icon="lucide:circle-dollar-sign"
                     size="24"
                   />
                 </VAvatar>
@@ -299,7 +299,7 @@ onMounted(() => {
                   size="48"
                 >
                   <VIcon
-                    icon="ri-money-dollar-box-line"
+                    icon="lucide:dollar-sign"
                     size="24"
                   />
                 </VAvatar>
@@ -330,7 +330,7 @@ onMounted(() => {
                   size="48"
                 >
                   <VIcon
-                    icon="ri-exchange-dollar-line"
+                    icon="lucide:arrow-left-right"
                     size="24"
                   />
                 </VAvatar>
@@ -364,7 +364,7 @@ onMounted(() => {
                 >
                   <div class="stat-box">
                     <VIcon
-                      icon="ri-add-circle-line"
+                      icon="lucide:circle-plus"
                       color="success"
                       class="mb-2"
                     />
@@ -382,7 +382,7 @@ onMounted(() => {
                 >
                   <div class="stat-box">
                     <VIcon
-                      icon="ri-refresh-line"
+                      icon="lucide:refresh-cw"
                       color="primary"
                       class="mb-2"
                     />
@@ -400,7 +400,7 @@ onMounted(() => {
                 >
                   <div class="stat-box">
                     <VIcon
-                      icon="ri-close-circle-line"
+                      icon="lucide:x-circle"
                       color="error"
                       class="mb-2"
                     />
@@ -418,7 +418,7 @@ onMounted(() => {
                 >
                   <div class="stat-box">
                     <VIcon
-                      icon="ri-edit-line"
+                      icon="lucide:pencil"
                       color="warning"
                       class="mb-2"
                     />
@@ -504,7 +504,7 @@ onMounted(() => {
                 >
                   <div class="ytd-stat">
                     <VIcon
-                      icon="ri-line-chart-line"
+                      icon="lucide:trending-up"
                       color="primary"
                       class="me-2"
                     />
@@ -524,7 +524,7 @@ onMounted(() => {
                 >
                   <div class="ytd-stat">
                     <VIcon
-                      icon="ri-hand-coin-line"
+                      icon="lucide:coins"
                       color="success"
                       class="me-2"
                     />
@@ -551,7 +551,7 @@ onMounted(() => {
             <VCardActions class="justify-end pa-4">
               <VBtn
                 variant="outlined"
-                prepend-icon="ri-eye-line"
+                prepend-icon="lucide:eye"
                 @click="viewUserDetails(selectedUserId!)"
               >
                 View Full Performance Report

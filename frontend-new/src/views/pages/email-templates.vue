@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { emailTemplateApi } from '@/services/api'
 import VariableReference from '@/components/VariableReference.vue'
@@ -179,13 +179,13 @@ const templateList = computed(() => {
 
 const getTemplateIcon = (key) => {
   const iconMap = {
-    renewal: { icon: 'ri-notification-2-line', color: 'warning' },
-    crossSellAuto: { icon: 'ri-car-line', color: 'primary' },
-    crossSellHome: { icon: 'ri-home-2-line', color: 'success' },
-    commercial: { icon: 'ri-building-line', color: 'purple' },
-    referralRequest: { icon: 'ri-user-star-line', color: 'info' }
+    renewal: { icon: 'lucide:bell-ring', color: 'warning' },
+    crossSellAuto: { icon: 'lucide:car', color: 'primary' },
+    crossSellHome: { icon: 'lucide:home', color: 'success' },
+    commercial: { icon: 'lucide:building', color: 'purple' },
+    referralRequest: { icon: 'lucide:user-check', color: 'info' }
   }
-  return iconMap[key] || { icon: 'ri-mail-line', color: 'secondary' }
+  return iconMap[key] || { icon: 'lucide:mail', color: 'secondary' }
 }
 
 const insertVariable = (variable) => {
@@ -401,14 +401,14 @@ onMounted(() => {
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
         <div>
-          <VIcon icon="ri-mail-settings-line" class="me-2" />
+          <VIcon icon="lucide:mail" class="me-2" />
           Email Templates
         </div>
         <div class="d-flex gap-2">
           <VBtn
             color="success"
             variant="outlined"
-            prepend-icon="ri-add-line"
+            prepend-icon="lucide:plus"
             @click="showNewTemplateDialog = true"
           >
             New Template
@@ -416,14 +416,14 @@ onMounted(() => {
           <VBtn
             color="warning"
             variant="outlined"
-            prepend-icon="ri-restart-line"
+            prepend-icon="lucide:rotate-ccw"
             @click="resetAllTemplates"
           >
             Reset All
           </VBtn>
           <VBtn
             color="primary"
-            prepend-icon="ri-save-line"
+            prepend-icon="lucide:save"
             @click="saveTemplate"
             :loading="loading"
           >
@@ -459,7 +459,7 @@ onMounted(() => {
               block
               color="primary"
               variant="outlined"
-              prepend-icon="ri-code-s-slash-line"
+              prepend-icon="lucide:code-2"
               @click="showVariableReference = true"
             >
               View All Variables
@@ -481,7 +481,7 @@ onMounted(() => {
                     color="error"
                     variant="outlined"
                     size="small"
-                    prepend-icon="ri-delete-bin-line"
+                    prepend-icon="lucide:trash-2"
                     @click="deleteTemplate"
                   >
                     Delete
@@ -489,7 +489,7 @@ onMounted(() => {
                   <VBtn
                     color="info"
                     variant="outlined"
-                    prepend-icon="ri-eye-line"
+                    prepend-icon="lucide:eye"
                     @click="generatePreview"
                   >
                     Preview
@@ -498,14 +498,14 @@ onMounted(() => {
                     v-if="templates[activeTemplate].is_system"
                     color="warning"
                     variant="outlined"
-                    prepend-icon="ri-restart-line"
+                    prepend-icon="lucide:rotate-ccw"
                     @click="resetTemplate"
                   >
                     Reset
                   </VBtn>
                   <VBtn
                     color="primary"
-                    prepend-icon="ri-save-line"
+                    prepend-icon="lucide:save"
                     @click="saveTemplate"
                     :loading="loading"
                   >
@@ -528,7 +528,7 @@ onMounted(() => {
                   <VBtn
                     size="small"
                     variant="outlined"
-                    prepend-icon="ri-code-s-slash-line"
+                    prepend-icon="lucide:code-2"
                     @click="showVariableReference = true"
                   >
                     Insert Variable
@@ -555,7 +555,7 @@ onMounted(() => {
       <VCard>
         <VCardTitle class="d-flex align-center justify-space-between">
           <div>
-            <VIcon icon="ri-eye-line" class="me-2" />
+            <VIcon icon="lucide:eye" class="me-2" />
             Preview with Sample Data
           </div>
           <VBtn
@@ -563,7 +563,7 @@ onMounted(() => {
             variant="text"
             @click="showPreview = false"
           >
-            <VIcon icon="ri-close-line" />
+            <VIcon icon="lucide:x" />
           </VBtn>
         </VCardTitle>
         
@@ -593,7 +593,7 @@ onMounted(() => {
       <VCard>
         <VCardTitle class="d-flex align-center justify-space-between">
           <div>
-            <VIcon icon="ri-add-line" class="me-2" />
+            <VIcon icon="lucide:plus" class="me-2" />
             Create New Template
           </div>
           <VBtn
@@ -601,7 +601,7 @@ onMounted(() => {
             variant="text"
             @click="showNewTemplateDialog = false"
           >
-            <VIcon icon="ri-close-line" />
+            <VIcon icon="lucide:x" />
           </VBtn>
         </VCardTitle>
         

@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { getApiUrl } from '@/config/api'
@@ -152,7 +152,7 @@ onMounted(fetchItems)
         <p class="text-medium-emphasis mb-0">Manage available line of business types and their default commission rates.</p>
       </VCol>
       <VCol cols="auto">
-        <VBtn color="primary" prepend-icon="ri-add-line" @click="openNew">New Line of Business</VBtn>
+        <VBtn color="primary" prepend-icon="lucide:plus" @click="openNew">New Line of Business</VBtn>
       </VCol>
     </VRow>
 
@@ -162,7 +162,7 @@ onMounted(fetchItems)
         <VTextField
           v-model="search"
           placeholder="Search by name or raw LOBs…"
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           variant="outlined"
           density="compact"
           clearable
@@ -204,11 +204,11 @@ onMounted(fetchItems)
         <template #item.actions="{ item }">
           <div class="d-flex gap-1 justify-center">
             <VBtn icon variant="text" size="small" color="primary" @click="openEdit(item)">
-              <VIcon>ri-pencil-line</VIcon>
+              <VIcon>lucide:pencil</VIcon>
               <VTooltip activator="parent">Edit</VTooltip>
             </VBtn>
             <VBtn icon variant="text" size="small" color="error" @click="openDelete(item)">
-              <VIcon>ri-delete-bin-line</VIcon>
+              <VIcon>lucide:trash-2</VIcon>
               <VTooltip activator="parent">Delete</VTooltip>
             </VBtn>
           </div>

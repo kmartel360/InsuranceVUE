@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import activitiesApi from '@/services/activitiesApi'
 import ActivityDialog from '@/components/ActivityDialog.vue'
@@ -319,11 +319,11 @@ onMounted(() => {
     <VCard class="mb-4">
       <VCardTitle class="d-flex align-center justify-space-between">
         <div class="d-flex align-center">
-          <VIcon icon="ri-list-check-2" class="me-2" />
+          <VIcon icon="lucide:list-checks-2" class="me-2" />
           <span>Client Activities</span>
           <VChip v-if="totalItems > 0" size="small" class="ms-2">{{ totalItems }}</VChip>
         </div>
-        <VBtn color="primary" prepend-icon="ri-add-line" @click="newActivity">
+        <VBtn color="primary" prepend-icon="lucide:plus" @click="newActivity">
           New Activity
         </VBtn>
       </VCardTitle>
@@ -473,7 +473,7 @@ onMounted(() => {
             @click="toggleActivityStatus(item)"
             style="cursor: pointer;"
           >
-            <VIcon :icon="item.status === 'open' ? 'ri-checkbox-blank-circle-line' : 'ri-checkbox-circle-fill'" size="14" class="me-1" />
+            <VIcon :icon="item.status === 'open' ? 'lucide:circle' : 'lucide:check-circle-2'" size="14" class="me-1" />
             {{ item.status?.toUpperCase() }}
           </VChip>
         </template>
@@ -492,7 +492,7 @@ onMounted(() => {
               variant="text"
               @click="editActivity(item)"
             >
-              <VIcon icon="ri-edit-line" />
+              <VIcon icon="lucide:pencil" />
               <VTooltip activator="parent" location="top">
                 Edit Activity
               </VTooltip>
@@ -503,7 +503,7 @@ onMounted(() => {
               variant="text"
               @click="viewActivity(item)"
             >
-              <VIcon icon="ri-eye-line" />
+              <VIcon icon="lucide:eye" />
               <VTooltip activator="parent" location="top">
                 View Details
               </VTooltip>

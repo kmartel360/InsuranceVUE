@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
@@ -34,7 +34,7 @@ onMounted(() => {
           variant="text"
           @click="$router.push('/admin/template-management')"
         >
-          <VIcon>ri-arrow-left-line</VIcon>
+          <VIcon>lucide:arrow-left</VIcon>
         </VBtn>
         <div class="ms-3">
           <h2 class="text-h4 mb-1">
@@ -48,7 +48,7 @@ onMounted(() => {
 
       <VBtn
         color="primary"
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
       >
         New Application Type
       </VBtn>
@@ -72,7 +72,7 @@ onMounted(() => {
                 variant="tonal"
               >
                 <VIcon size="24">
-                  ri-apps-line
+                  lucide:grid-2x2
                 </VIcon>
               </VAvatar>
               <VSpacer />
@@ -95,13 +95,13 @@ onMounted(() => {
             <div class="mb-3">
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  ri-list-ordered
+                  lucide:list-ordered
                 </VIcon>
                 {{ (appType.enabled_sections || []).length }} sections
               </VChip>
               <VChip size="small" class="me-2 mb-2">
                 <VIcon start size="16">
-                  ri-shield-check-line
+                  lucide:shield-check
                 </VIcon>
                 {{ (appType.enabled_coverages || []).length }} coverages
               </VChip>
@@ -112,7 +112,7 @@ onMounted(() => {
                 class="mb-2"
               >
                 <VIcon start size="16">
-                  ri-file-text-line
+                  lucide:file-text
                 </VIcon>
                 Template assigned
               </VChip>
@@ -126,7 +126,7 @@ onMounted(() => {
         <VCard>
           <VCardText class="text-center pa-12">
             <VIcon size="64" color="grey" class="mb-4">
-              ri-apps-line
+              lucide:grid-2x2
             </VIcon>
             <h3 class="text-h6 mb-2">
               No application types found

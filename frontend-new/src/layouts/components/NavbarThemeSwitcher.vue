@@ -1,12 +1,12 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 const themes = [
   {
     name: 'light',
-    icon: 'ri-sun-line',
+    icon: 'lucide:sun',
   },
   {
     name: 'dark',
-    icon: 'ri-moon-clear-line',
+    icon: 'lucide:moon',
   },
 ]
 </script>

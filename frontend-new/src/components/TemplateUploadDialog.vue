@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, type Ref, type ComputedRef } from 'vue'
 import { uploadTemplate } from '@/services/templateApi'
 import { getCategories } from '@/services/documentApi'
@@ -264,7 +264,7 @@ const formatFileSize = (bytes: number): string => {
           variant="text"
           @click="closeDialog"
         >
-          <VIcon>ri-close-line</VIcon>
+          <VIcon>lucide:x</VIcon>
         </VBtn>
       </VCardTitle>
 
@@ -279,7 +279,7 @@ const formatFileSize = (bytes: number): string => {
           <div class="d-flex align-center">
             <VIcon
               class="me-2"
-              icon="ri-checkbox-circle-line"
+              icon="lucide:check-circle"
             />
             <div>
               <div class="font-weight-medium">
@@ -318,7 +318,7 @@ const formatFileSize = (bytes: number): string => {
             color="primary"
             class="mb-2"
           >
-            ri-cloud-line
+            lucide:cloud
           </VIcon>
           <div class="text-h6 mb-2">
             Drop .docx file here or click to browse
@@ -353,7 +353,7 @@ const formatFileSize = (bytes: number): string => {
               color="primary"
               class="me-3"
             >
-              ri-file-word-line
+              lucide:file-type-2
             </VIcon>
             <div class="flex-grow-1">
               <div class="font-weight-medium">
@@ -369,7 +369,7 @@ const formatFileSize = (bytes: number): string => {
               size="small"
               @click="removeFile"
             >
-              <VIcon>ri-close-line</VIcon>
+              <VIcon>lucide:x</VIcon>
             </VBtn>
           </VCardText>
         </VCard>
@@ -425,7 +425,7 @@ const formatFileSize = (bytes: number): string => {
           <VDivider class="my-4" />
 
           <div class="text-subtitle-2 mb-3">
-            <VIcon icon="ri-file-shield-line" class="me-2" size="20" />
+            <VIcon icon="lucide:file-lock" class="me-2" size="20" />
             Certificate Options
             <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>
           </div>

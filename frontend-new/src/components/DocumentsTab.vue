@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed, type Ref, type ComputedRef } from 'vue'
 import documentApi from '@/services/documentApi'
 import type { Document, Policy, DocumentCategory } from '@/types'
@@ -321,21 +321,21 @@ const filteredDocuments: ComputedRef<Document[]> = computed(() => {
 const getFileIcon = (filename: string): string => {
   const ext = filename.split('.').pop()?.toLowerCase() || ''
   const iconMap: Record<string, string> = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
+    pdf: 'lucide:file-type',
+    doc: 'lucide:file-type-2',
+    docx: 'lucide:file-type-2',
+    xls: 'lucide:file-spreadsheet',
+    xlsx: 'lucide:file-spreadsheet',
+    jpg: 'lucide:image',
+    jpeg: 'lucide:image',
+    png: 'lucide:image',
+    gif: 'lucide:image',
+    bmp: 'lucide:image',
+    webp: 'lucide:image',
+    txt: 'lucide:file-text',
+    csv: 'lucide:file-spreadsheet',
   }
-  return iconMap[ext] || 'ri-file-line'
+  return iconMap[ext] || 'lucide:file'
 }
 
 onMounted(async () => {
@@ -351,7 +351,7 @@ onMounted(async () => {
         <VTextField
           v-model="searchQuery"
           label="Search documents"
-          prepend-inner-icon="ri-search-line"
+          prepend-inner-icon="lucide:search"
           clearable
           density="compact"
           placeholder="Search by filename, notes, category..."
@@ -383,7 +383,7 @@ onMounted(async () => {
         <VBtn
           color="primary"
           variant="tonal"
-          prepend-icon="ri-file-copy-line"
+          prepend-icon="lucide:copy"
           @click="showMergeDialog = true"
           :disabled="documents.length < 2"
         >
@@ -392,7 +392,7 @@ onMounted(async () => {
         <VBtn
           color="secondary"
           variant="tonal"
-          prepend-icon="ri-folder-open-line"
+          prepend-icon="lucide:folder-open"
           @click="showImportDialog = true"
         >
           Import
@@ -400,7 +400,7 @@ onMounted(async () => {
         <VBtn
           color="primary"
           variant="tonal"
-          prepend-icon="ri-upload-cloud-line"
+          prepend-icon="lucide:upload-cloud"
           @click="showUploadDialog = true"
         >
           Upload
@@ -408,7 +408,7 @@ onMounted(async () => {
         <VBtn
           color="primary"
           variant="tonal"
-          prepend-icon="ri-file-add-line"
+          prepend-icon="lucide:file-plus"
           @click="showGenerateDialog = true"
         >
           Generate
@@ -477,7 +477,7 @@ onMounted(async () => {
                     color="info"
                     @click="handleView(item)"
                   >
-                    <VIcon icon="ri-eye-line" size="20" />
+                    <VIcon icon="lucide:eye" size="20" />
                   </VBtn>
                 </template>
                 <span>View</span>
@@ -493,7 +493,7 @@ onMounted(async () => {
                     color="primary"
                     @click="openEditDialog(item)"
                   >
-                    <VIcon icon="ri-edit-line" size="20" />
+                    <VIcon icon="lucide:pencil" size="20" />
                   </VBtn>
                 </template>
                 <span>Edit</span>
@@ -509,7 +509,7 @@ onMounted(async () => {
                     color="primary"
                     @click="handleDownload(item)"
                   >
-                    <VIcon icon="ri-download-line" size="20" />
+                    <VIcon icon="lucide:download" size="20" />
                   </VBtn>
                 </template>
                 <span>Download</span>
@@ -525,7 +525,7 @@ onMounted(async () => {
                     color="error"
                     @click="confirmDelete(item)"
                   >
-                    <VIcon icon="ri-delete-bin-line" size="20" />
+                    <VIcon icon="lucide:trash-2" size="20" />
                   </VBtn>
                 </template>
                 <span>Delete</span>
@@ -536,7 +536,7 @@ onMounted(async () => {
           <template #no-data>
             <div class="text-center py-8">
               <VIcon
-                icon="ri-file-list-3-line"
+                icon="lucide:files"
                 size="48"
                 color="grey"
                 class="mb-2"
@@ -548,7 +548,7 @@ onMounted(async () => {
               <VBtn
                 color="primary"
                 variant="tonal"
-                prepend-icon="ri-upload-cloud-line"
+                prepend-icon="lucide:upload-cloud"
                 @click="showUploadDialog = true"
               >
                 Upload Document
@@ -614,11 +614,11 @@ onMounted(async () => {
       <VCard v-if="documentToView">
         <VCardTitle class="d-flex align-center justify-space-between">
           <div class="d-flex align-items-center gap-2">
-            <VIcon icon="ri-file-line" />
+            <VIcon icon="lucide:file" />
             <span>{{ documentToView.filename }}</span>
           </div>
           <VBtn
-            icon="ri-close-line"
+            icon="lucide:x"
             variant="text"
             size="small"
             @click="showViewDialog = false"
@@ -641,7 +641,7 @@ onMounted(async () => {
           <template v-else-if="isViewableInline === 'docx'">
             <div class="d-flex align-center justify-center pa-2" style="background: #f5f5f5;">
               <VChip size="small" color="info" variant="tonal">
-                <VIcon icon="ri-information-line" size="16" class="me-1" />
+                <VIcon icon="lucide:info" size="16" class="me-1" />
                 Word document converted to PDF for viewing
               </VChip>
             </div>
@@ -667,7 +667,7 @@ onMounted(async () => {
           <template v-else>
             <div class="d-flex flex-column justify-center align-center pa-8" style="min-height: 600px;">
               <VIcon
-                icon="ri-file-unknow-line"
+                icon="lucide:file-question"
                 size="64"
                 color="grey"
                 class="mb-4"
@@ -678,7 +678,7 @@ onMounted(async () => {
               </div>
               <VBtn
                 color="primary"
-                prepend-icon="ri-download-line"
+                prepend-icon="lucide:download"
                 @click="handleDownload(documentToView); showViewDialog = false"
               >
                 Download to view
@@ -698,7 +698,7 @@ onMounted(async () => {
           <div class="d-flex gap-2">
             <VBtn
               variant="tonal"
-              prepend-icon="ri-download-line"
+              prepend-icon="lucide:download"
               @click="handleDownload(documentToView)"
             >
               Download
@@ -721,7 +721,7 @@ onMounted(async () => {
     >
       <VCard>
         <VCardTitle class="d-flex align-center">
-          <VIcon icon="ri-alert-line" color="error" class="me-2" />
+          <VIcon icon="lucide:triangle-alert" color="error" class="me-2" />
           Confirm Delete
         </VCardTitle>
         <VCardText>

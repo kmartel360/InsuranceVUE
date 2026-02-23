@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import VerticalNavSectionTitle from '@/@layouts/components/VerticalNavSectionTitle.vue'
 import VerticalNavLink from '@layouts/components/VerticalNavLink.vue'
 import { computed } from 'vue'
@@ -14,7 +14,7 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     :item="{
       title: 'Dashboard',
       to: '/dashboard',
-      icon: 'ri-dashboard-line',
+      icon: 'lucide:layout-dashboard',
     }"
   />
 
@@ -26,28 +26,28 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     :item="{
       title: 'Clients',
       to: '/clients',
-      icon: 'ri-group-line',
+      icon: 'lucide:users',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Activities',
       to: '/activities',
-      icon: 'ri-list-check-2',
+      icon: 'lucide:list-checks-2',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Renewals',
       to: '/renewals',
-      icon: 'ri-restart-line',
+      icon: 'lucide:rotate-ccw',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Marketing',
       to: '/marketing',
-      icon: 'ri-megaphone-line',
+      icon: 'lucide:megaphone',
     }"
   />
 
@@ -59,14 +59,14 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     :item="{
       title: 'Book of Business',
       to: '/analytics/book-of-business',
-      icon: 'ri-building-line',
+      icon: 'lucide:building',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Earnings',
       to: '/analytics/earnings',
-      icon: 'ri-money-dollar-circle-line',
+      icon: 'lucide:circle-dollar-sign',
     }"
   />
 
@@ -78,14 +78,14 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     :item="{
       title: 'Budget',
       to: '/budget',
-      icon: 'ri-money-dollar-box-line',
+      icon: 'lucide:dollar-sign',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Tax Estimator',
       to: '/tax-estimator',
-      icon: 'ri-calculator-line',
+      icon: 'lucide:calculator',
     }"
   />
 
@@ -97,14 +97,14 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     :item="{
       title: 'Insurance Companies',
       to: '/insurance-companies',
-      icon: 'ri-building-4-line',
+      icon: 'lucide:building',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Contacts',
       to: '/contacts',
-      icon: 'ri-contacts-line',
+      icon: 'lucide:contact-2',
     }"
   />
 
@@ -115,14 +115,14 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
   <VerticalNavLink
     :item="{
       title: 'Email Templates',
-      icon: 'ri-mail-settings-line',
+      icon: 'lucide:mail',
       to: '/email-templates',
     }"
   />
   <VerticalNavLink
     :item="{
       title: 'Account Settings',
-      icon: 'ri-user-settings-line',
+      icon: 'lucide:user-cog',
       to: '/account-settings',
     }"
   />
@@ -135,7 +135,7 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
     <VerticalNavLink
       :item="{
         title: 'Admin Panel',
-        icon: 'ri-shield-user-line',
+        icon: 'lucide:shield-check',
         to: '/admin/dashboard',
       }"
     />

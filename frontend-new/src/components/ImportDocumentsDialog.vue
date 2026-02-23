@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, computed, type Ref, type ComputedRef } from 'vue'
 import documentApi from '@/services/documentApi'
 import type { DocumentCategory, Policy } from '@/types'
@@ -196,21 +196,21 @@ const showInfo = (message: string): void => {
 const getFileIcon = (filename: string): string => {
   const ext = filename.split('.').pop()?.toLowerCase() || ''
   const iconMap: Record<string, string> = {
-    pdf: 'ri-file-pdf-line',
-    doc: 'ri-file-word-line',
-    docx: 'ri-file-word-line',
-    xls: 'ri-file-excel-line',
-    xlsx: 'ri-file-excel-line',
-    jpg: 'ri-image-line',
-    jpeg: 'ri-image-line',
-    png: 'ri-image-line',
-    gif: 'ri-image-line',
-    bmp: 'ri-image-line',
-    webp: 'ri-image-line',
-    txt: 'ri-file-text-line',
-    csv: 'ri-file-excel-line',
+    pdf: 'lucide:file-type',
+    doc: 'lucide:file-type-2',
+    docx: 'lucide:file-type-2',
+    xls: 'lucide:file-spreadsheet',
+    xlsx: 'lucide:file-spreadsheet',
+    jpg: 'lucide:image',
+    jpeg: 'lucide:image',
+    png: 'lucide:image',
+    gif: 'lucide:image',
+    bmp: 'lucide:image',
+    webp: 'lucide:image',
+    txt: 'lucide:file-text',
+    csv: 'lucide:file-spreadsheet',
   }
-  return iconMap[ext] || 'ri-file-line'
+  return iconMap[ext] || 'lucide:file'
 }
 </script>
 
@@ -224,11 +224,11 @@ const getFileIcon = (filename: string): string => {
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
         <div class="d-flex align-center">
-          <VIcon icon="ri-folder-open-line" class="me-2" />
+          <VIcon icon="lucide:folder-open" class="me-2" />
           Import Documents from Filesystem
         </div>
         <VBtn
-          icon="ri-close-line"
+          icon="lucide:x"
           variant="text"
           size="small"
           @click="handleCancel"
@@ -250,7 +250,7 @@ const getFileIcon = (filename: string): string => {
 
         <div v-else-if="untrackedFiles.length === 0" class="text-center pa-8">
           <VIcon
-            icon="ri-file-check-line"
+            icon="lucide:file-check"
             size="64"
             color="success"
             class="mb-4"

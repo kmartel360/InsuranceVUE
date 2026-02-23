@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
@@ -9,7 +9,7 @@
       </div>
       <VBtn
         color="primary"
-        prepend-icon="ri-add-line"
+        prepend-icon="lucide:plus"
         @click="addDriver"
       >
         Add Driver
@@ -33,7 +33,7 @@
       >
         <VCard variant="outlined">
           <VCardTitle class="d-flex align-center">
-            <VIcon icon="ri-user-line" class="me-2" />
+            <VIcon icon="lucide:user" class="me-2" />
             {{ driver.name || 'Unnamed Driver' }}
             <VChip
               v-if="driver.is_principal"
@@ -45,13 +45,13 @@
             </VChip>
             <VSpacer />
             <VBtn
-              icon="ri-edit-line"
+              icon="lucide:pencil"
               size="small"
               variant="text"
               @click="editDriver(index)"
             />
             <VBtn
-              icon="ri-delete-bin-line"
+              icon="lucide:trash-2"
               size="small"
               variant="text"
               color="error"
@@ -116,7 +116,7 @@
               <VTextField
                 v-model="editingDriver.name"
                 label="Full Legal Name"
-                prepend-inner-icon="ri-user-line"
+                prepend-inner-icon="lucide:user"
                 density="compact"
               />
             </VCol>
@@ -126,7 +126,7 @@
                 v-model="editingDriver.date_of_birth"
                 label="Date of Birth"
                 type="date"
-                prepend-inner-icon="ri-calendar-line"
+                prepend-inner-icon="lucide:calendar"
                 density="compact"
               />
             </VCol>
@@ -135,7 +135,7 @@
               <VTextField
                 v-model="editingDriver.license_number"
                 label="License Number"
-                prepend-inner-icon="ri-bank-card-line"
+                prepend-inner-icon="lucide:credit-card"
                 density="compact"
               />
             </VCol>
@@ -147,7 +147,7 @@
                 :items="licenseClasses"
                 item-title="label"
                 item-value="value"
-                prepend-inner-icon="ri-road-map-line"
+                prepend-inner-icon="lucide:map"
                 density="compact"
               />
             </VCol>
@@ -159,7 +159,7 @@
                 type="number"
                 min="0"
                 max="100"
-                prepend-inner-icon="ri-time-line"
+                prepend-inner-icon="lucide:clock"
                 density="compact"
               />
             </VCol>
@@ -171,7 +171,7 @@
                 :items="relationshipTypes"
                 item-title="label"
                 item-value="value"
-                prepend-inner-icon="ri-group-line"
+                prepend-inner-icon="lucide:users"
                 density="compact"
               />
             </VCol>

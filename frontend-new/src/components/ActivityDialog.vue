@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import activitiesApi from '@/services/activitiesApi'
@@ -331,11 +331,11 @@ function handleCancel(): void {
     <VCard>
       <VCardTitle class="d-flex justify-space-between align-center">
         <div class="d-flex align-center gap-2">
-          <VIcon icon="ri-file-list-3-line" />
+          <VIcon icon="lucide:files" />
           <span>{{ dialogTitle }}</span>
         </div>
         <VBtn
-          icon="ri-close-line"
+          icon="lucide:x"
           variant="text"
           size="small"
           @click="handleCancel"
