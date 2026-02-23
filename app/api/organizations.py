@@ -620,6 +620,14 @@ def delete_branch(branch_id):
                 'success': False,
                 'error': f'Cannot delete branch with {child_count} child branches. Delete or reassign them first.'
             }), 400
+
+        # Check if branch has linked policies (Postgres FK is RESTRICT by default)
+        policy_count = Policy.query.filter_by(branch_id=branch_id).count()
+        if policy_count > 0:
+            return jsonify({
+                'success': False,
+                'error': f'Cannot delete branch with {policy_count} linked policies. Reassign or remove policies first.'
+            }), 400
         
         db.session.delete(branch)
         db.session.commit()

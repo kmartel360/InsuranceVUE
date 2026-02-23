@@ -88,6 +88,27 @@ async function saveBranch() {
   }
 }
 
+// ─────────────────────────── Delete Branch ───────────────────────────────
+const deleteDialog = ref(false)
+const deleting = ref(false)
+
+async function deleteBranch() {
+  deleting.value = true
+  try {
+    const res = await organizationsApi.deleteBranch(branchId.value)
+    if (res.success) {
+      router.push('/admin/organizations/branches')
+    } else {
+      showSnack(res.error || res.message || 'Delete failed', 'error')
+    }
+  } catch (e: any) {
+    showSnack(e.response?.data?.error || 'Delete failed', 'error')
+  } finally {
+    deleting.value = false
+    deleteDialog.value = false
+  }
+}
+
 // ─────────────── Brokerage Agreement Dialog ───────────────────────────────
 const brokerageDialog = ref(false)
 const editingBrokerageAgreement = ref<BrokerageAgreement | null>(null)
@@ -285,7 +306,8 @@ onMounted(loadData)
           </div>
         </v-col>
         <v-col cols="auto">
-          <v-btn color="primary" prepend-icon="mdi-pencil" @click="openEditDialog">Edit Branch</v-btn>
+          <v-btn color="primary" prepend-icon="mdi-pencil" @click="openEditDialog" class="mr-2">Edit Branch</v-btn>
+          <v-btn color="error" variant="outlined" prepend-icon="mdi-delete" @click="deleteDialog = true">Delete Branch</v-btn>
         </v-col>
       </v-row>
 
@@ -544,6 +566,24 @@ onMounted(loadData)
           <v-btn color="primary" :loading="assigning" :disabled="!selectedUnassignedUserId" @click="assignUser">
             Assign
           </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Delete Branch Confirmation Dialog -->
+    <v-dialog v-model="deleteDialog" max-width="480">
+      <v-card>
+        <v-card-title class="pa-4">Delete Branch?</v-card-title>
+        <v-card-text>
+          <p>Are you sure you want to delete <strong>{{ branch?.name }}</strong>?</p>
+          <p class="text-body-2 text-medium-emphasis mt-2">
+            This action cannot be undone. The branch must have no users, policies, or child branches to be deleted.
+          </p>
+        </v-card-text>
+        <v-card-actions class="pa-4">
+          <v-spacer />
+          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn color="error" :loading="deleting" @click="deleteBranch">Delete</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

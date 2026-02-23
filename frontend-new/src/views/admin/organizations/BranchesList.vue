@@ -17,6 +17,9 @@ const activeFilter = ref<boolean | undefined>(undefined)
 const brokerageFilter = ref<number | undefined>(undefined)
 const branchDialog = ref(false)
 const editingBranch = ref<Partial<Branch> | null>(null)
+const deleteDialog = ref(false)
+const branchToDelete = ref<Branch | null>(null)
+const deleting = ref(false)
 
 // Computed
 const displayBranches = computed(() => {
@@ -122,6 +125,27 @@ const viewBranch = (branchId: number) => {
     name: 'BranchDetails',
     params: { id: branchId }
   })
+}
+
+const confirmDelete = (branch: Branch) => {
+  branchToDelete.value = branch
+  deleteDialog.value = true
+}
+
+const deleteBranch = async () => {
+  if (!branchToDelete.value) return
+  deleting.value = true
+  try {
+    await organizationsApi.deleteBranch(branchToDelete.value.id!)
+    await fetchBranches()
+    deleteDialog.value = false
+    branchToDelete.value = null
+  } catch (error: any) {
+    console.error('Error deleting branch:', error)
+    alert('Failed to delete branch: ' + (error.response?.data?.error || error.message))
+  } finally {
+    deleting.value = false
+  }
 }
 
 const getBrokerageName = (brokerageId: number) => {
@@ -379,6 +403,18 @@ onMounted(async () => {
                         Edit
                       </VTooltip>
                     </VBtn>
+                    <VBtn
+                      size="small"
+                      icon
+                      variant="text"
+                      color="error"
+                      @click.stop="confirmDelete(branch)"
+                    >
+                      <VIcon icon="lucide:trash-2" />
+                      <VTooltip activator="parent">
+                        Delete
+                      </VTooltip>
+                    </VBtn>
                   </div>
                 </td>
               </tr>
@@ -414,6 +450,40 @@ onMounted(async () => {
         </VCard>
       </VCol>
     </VRow>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog
+      v-model="deleteDialog"
+      max-width="480"
+    >
+      <VCard>
+        <VCardTitle class="pa-4">
+          Delete Branch?
+        </VCardTitle>
+        <VCardText>
+          <p>Are you sure you want to delete <strong>{{ branchToDelete?.name }}</strong>?</p>
+          <p class="text-body-2 text-medium-emphasis mt-2">
+            This action cannot be undone. The branch must have no users, policies, or child branches to be deleted.
+          </p>
+        </VCardText>
+        <VCardActions class="pa-4">
+          <VSpacer />
+          <VBtn
+            variant="text"
+            @click="deleteDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            :loading="deleting"
+            @click="deleteBranch"
+          >
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
 
     <!-- Branch Dialog -->
     <VDialog
