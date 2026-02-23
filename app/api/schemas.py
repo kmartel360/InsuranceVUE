@@ -185,6 +185,7 @@ class LineOfBusinessSchema(ma.SQLAlchemySchema):
     commission_rate = ma.auto_field(required=False, allow_none=True)
     raw_lobs = ma.auto_field()
     is_active = ma.auto_field()
+    business_segment = ma.auto_field(required=False, allow_none=True)
 
 
 # Backward-compat alias

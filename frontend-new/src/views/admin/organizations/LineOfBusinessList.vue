@@ -20,13 +20,20 @@ const form = ref({
   commission_rate: '',
   raw_lobs: '',
   is_active: true,
+  business_segment: null as 'personal' | 'commercial' | null,
 })
+
+const segmentOptions = [
+  { title: 'Personal Lines', value: 'personal' },
+  { title: 'Commercial Lines', value: 'commercial' },
+]
 
 const formErrors = ref({})
 
 // ── Table columns ──────────────────────────────────────────────────────────
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
+  { title: 'Segment', key: 'business_segment', sortable: true, align: 'center' },
   { title: 'Commission Rate', key: 'commission_rate', sortable: true, align: 'end' },
   { title: 'Raw LOBs', key: 'raw_lobs', sortable: false },
   { title: 'Active', key: 'is_active', sortable: true, align: 'center' },
@@ -62,7 +69,7 @@ async function fetchItems() {
 // ── Dialog open helpers ────────────────────────────────────────────────────
 function openNew() {
   editingId.value = null
-  form.value = { name: '', commission_rate: '', raw_lobs: '', is_active: true }
+  form.value = { name: '', commission_rate: '', raw_lobs: '', is_active: true, business_segment: null }
   formErrors.value = {}
   dialog.value = true
 }
@@ -74,6 +81,7 @@ function openEdit(item) {
     commission_rate: item.commission_rate ?? '',
     raw_lobs: item.raw_lobs ?? '',
     is_active: item.is_active,
+    business_segment: item.business_segment ?? null,
   }
   formErrors.value = {}
   dialog.value = true
@@ -97,6 +105,7 @@ async function save() {
     commission_rate: form.value.commission_rate === '' ? null : parseFloat(form.value.commission_rate),
     raw_lobs: form.value.raw_lobs.trim() || null,
     is_active: form.value.is_active,
+    business_segment: form.value.business_segment || null,
   }
 
   saving.value = true
@@ -189,6 +198,19 @@ onMounted(fetchItems)
           <span class="text-medium-emphasis text-caption">{{ item.raw_lobs || '—' }}</span>
         </template>
 
+        <!-- Segment chip -->
+        <template #item.business_segment="{ item }">
+          <VChip
+            v-if="item.business_segment"
+            :color="item.business_segment === 'commercial' ? 'warning' : 'info'"
+            size="small"
+            variant="tonal"
+          >
+            {{ item.business_segment === 'commercial' ? 'Commercial' : 'Personal' }}
+          </VChip>
+          <span v-else class="text-medium-emphasis text-caption">—</span>
+        </template>
+
         <!-- Active chip -->
         <template #item.is_active="{ item }">
           <VChip
@@ -259,6 +281,18 @@ onMounted(fetchItems)
                 max="1"
                 placeholder="e.g. 0.1500  (= 15%)"
                 hint="Enter as a decimal (0.15 = 15%)"
+                persistent-hint
+              />
+            </VCol>
+            <VCol cols="12" sm="6">
+              <VSelect
+                v-model="form.business_segment"
+                label="Business Segment"
+                :items="segmentOptions"
+                variant="outlined"
+                density="compact"
+                clearable
+                hint="Personal lines or commercial lines"
                 persistent-hint
               />
             </VCol>

@@ -83,7 +83,7 @@ def create_policy_type(lob):
 def update_line_of_business(lob, id):
     """Update a line of business"""
     existing = models.LineOfBusiness.query.get_or_404(id)
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active']:
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
         val = getattr(lob, field, None)
         if val is not None:
             setattr(existing, field, val)
@@ -98,7 +98,7 @@ def update_line_of_business(lob, id):
 def update_policy_type(lob, id):
     """Update a line of business (legacy alias)"""
     existing = models.LineOfBusiness.query.get_or_404(id)
-    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active']:
+    for field in ['name', 'commission_rate', 'raw_lobs', 'is_active', 'business_segment']:
         val = getattr(lob, field, None)
         if val is not None:
             setattr(existing, field, val)

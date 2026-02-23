@@ -204,23 +204,23 @@ def get_book_of_business():
     total_premium = sum(c['total_premium'] for c in companies.values())
     total_commission = sum(c['total_commission'] for c in companies.values())
     
-    # Get personal vs commercial breakdown
+    # Get personal vs commercial breakdown — driven by LOB business_segment, not client type
     personal_commercial_query = db.session.query(
-        models.Client.customer_type,
+        models.LineOfBusiness.business_segment,
         func.count(models.Policy.id).label('policy_count'),
         func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
         func.sum(
-            func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+            func.coalesce(models.Policy.latest_premium, models.Policy.premium) *
             func.coalesce(models.Policy.commission_rate, 0)
         ).label('total_commission')
     ).join(
-        models.Client,
-        models.Policy.client_customer_code == models.Client.customer_code
+        models.LineOfBusiness,
+        models.Policy.line_of_business_id == models.LineOfBusiness.id
     )
-    
+
     # ALWAYS exclude cancelled policies
     personal_commercial_query = personal_commercial_query.filter(models.Policy.is_active == True)
-    
+
     # Apply active_only filter (non-expired only)
     if active_only:
         personal_commercial_query = personal_commercial_query.filter(
@@ -229,7 +229,7 @@ def get_book_of_business():
                 models.Policy.expiry_date.is_(None)
             )
         )
-    
+
     # Filter: policy must have been active during last 12 months
     personal_commercial_query = personal_commercial_query.filter(
         models.Policy.start_date <= today
@@ -239,13 +239,13 @@ def get_book_of_business():
             models.Policy.expiry_date.is_(None)
         )
     )
-    
+
     personal_commercial_query = personal_commercial_query.group_by(
-        models.Client.customer_type
+        models.LineOfBusiness.business_segment
     )
-    
+
     pc_results = personal_commercial_query.all()
-    
+
     # Build personal/commercial breakdown
     personal_stats = {
         'policy_count': 0,
@@ -257,15 +257,15 @@ def get_book_of_business():
         'total_premium': 0,
         'total_commission': 0
     }
-    
+
     for row in pc_results:
-        if row.customer_type == 'personal':
+        if row.business_segment == 'personal':
             personal_stats = {
                 'policy_count': row.policy_count,
                 'total_premium': float(row.total_premium or 0),
                 'total_commission': float(row.total_commission or 0)
             }
-        elif row.customer_type == 'commercial':
+        elif row.business_segment == 'commercial':
             commercial_stats = {
                 'policy_count': row.policy_count,
                 'total_premium': float(row.total_premium or 0),
@@ -820,28 +820,28 @@ def get_customer_type_breakdown():
     - total: overall totals
     """
     try:
-        # Query active policies grouped by client customer_type
+        # Query active policies grouped by LOB business_segment (not client type)
         results = db.session.query(
-            models.Client.customer_type,
+            models.LineOfBusiness.business_segment,
             func.count(models.Policy.id).label('count'),
             func.sum(func.coalesce(models.Policy.latest_premium, models.Policy.premium)).label('total_premium'),
             func.sum(
-                func.coalesce(models.Policy.latest_premium, models.Policy.premium) * 
+                func.coalesce(models.Policy.latest_premium, models.Policy.premium) *
                 func.coalesce(models.Policy.commission_rate, 0)
             ).label('total_commission')
         ).join(
-            models.Policy,
-            models.Client.customer_code == models.Policy.client_customer_code
+            models.LineOfBusiness,
+            models.Policy.line_of_business_id == models.LineOfBusiness.id
         ).filter(
             models.Policy.is_active == True
         ).group_by(
-            models.Client.customer_type
+            models.LineOfBusiness.business_segment
         ).all()
-        
+
         # Initialize data
         personal = {'count': 0, 'premium': 0, 'commission': 0}
         commercial = {'count': 0, 'premium': 0, 'commission': 0}
-        
+
         # Process results
         for row in results:
             data = {
@@ -849,10 +849,10 @@ def get_customer_type_breakdown():
                 'premium': float(row.total_premium or 0),
                 'commission': float(row.total_commission or 0)
             }
-            
-            if row.customer_type == 'personal':
+
+            if row.business_segment == 'personal':
                 personal = data
-            elif row.customer_type == 'commercial':
+            elif row.business_segment == 'commercial':
                 commercial = data
         
         # Calculate totals

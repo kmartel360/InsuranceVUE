@@ -18,6 +18,8 @@ class LineOfBusiness(db.Model):
     # Comma-separated list of raw LOB aliases (e.g. "OAUTB,OAUTO,TENAN") used during import heuristics
     raw_lobs = db.Column(db.String(512), nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # Whether this LOB belongs to personal lines or commercial lines
+    business_segment = db.Column(db.String(20), nullable=True)  # 'personal' | 'commercial'
 
     def __repr__(self):
         return f"<LineOfBusiness {self.name}>"
@@ -2511,29 +2513,52 @@ class CommissionCompanyAgreement(db.Model):
 # =============================================================================
 
 LINE_OF_BUSINESS_SEED = [
-    {"name": "Commercial"},
-    {"name": "Auto"},
-    {"name": "Home"},
-    {"name": "Fleet"},
-    {"name": "Boat"},
-    {"name": "Rental"},
-    {"name": "Garage"},
+    {"name": "Commercial",  "business_segment": "commercial"},
+    {"name": "Auto",        "business_segment": "personal"},
+    {"name": "Home",        "business_segment": "personal"},
+    {"name": "Fleet",       "business_segment": "commercial"},
+    {"name": "Boat",        "business_segment": "personal"},
+    {"name": "Rental",      "business_segment": "personal"},
+    {"name": "Garage",      "business_segment": "commercial"},
 ]
 
 
 def seed_lines_of_business():
-    """Insert missing lines of business from LINE_OF_BUSINESS_SEED."""
+    """Insert missing lines of business from LINE_OF_BUSINESS_SEED.
+    Also back-fills business_segment for any existing rows whose segment is NULL,
+    using exact name matching first then substring fallback.
+    """
     existing = {
-        row.name for row in LineOfBusiness.query.with_entities(LineOfBusiness.name).all()
+        row.name: row
+        for row in LineOfBusiness.query.all()
     }
-    to_add = [
-        LineOfBusiness(name=item["name"])
-        for item in LINE_OF_BUSINESS_SEED
-        if item["name"] not in existing
-    ]
+    to_add = []
+    for item in LINE_OF_BUSINESS_SEED:
+        if item["name"] not in existing:
+            to_add.append(LineOfBusiness(
+                name=item["name"],
+                business_segment=item.get("business_segment"),
+            ))
+        else:
+            # Back-fill segment on existing rows if not yet set
+            lob = existing[item["name"]]
+            if lob.business_segment is None and item.get("business_segment"):
+                lob.business_segment = item["business_segment"]
+
+    # Substring fallback for any non-standard LOB names still unclassified
+    _commercial_subs = ('commercial', 'fleet', 'garage', 'cgl', 'bop')
+    _personal_subs = ('auto', 'home', 'boat', 'rental', 'tenant', 'life', 'travel')
+    for lob in existing.values():
+        if lob.business_segment is None:
+            n = lob.name.lower()
+            if any(s in n for s in _commercial_subs):
+                lob.business_segment = 'commercial'
+            elif any(s in n for s in _personal_subs):
+                lob.business_segment = 'personal'
+
     if to_add:
         db.session.add_all(to_add)
-        db.session.commit()
+    db.session.commit()
 
 
 # Keep old name for any code that hasn't been updated yet

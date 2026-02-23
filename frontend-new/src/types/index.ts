@@ -283,6 +283,7 @@ export interface LineOfBusiness {
   commission_rate?: number | null  // Nullable — preferred rate lives on CommissionCompanyAgreement
   raw_lobs?: string                // Comma-separated import aliases
   is_active: boolean
+  business_segment?: 'personal' | 'commercial' | null  // Personal lines vs commercial lines
 }
 
 /** @deprecated Use LineOfBusiness */
