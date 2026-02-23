@@ -20,7 +20,7 @@ const form = ref({
   commission_rate: '',
   raw_lobs: '',
   is_active: true,
-  business_segment: null as 'personal' | 'commercial' | null,
+  business_segment: null,
 })
 
 const segmentOptions = [
