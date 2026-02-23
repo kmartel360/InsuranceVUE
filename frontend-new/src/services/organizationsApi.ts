@@ -249,7 +249,7 @@ const organizationsApi = {
   /**
    * Delete a branch
    */
-  async deleteBranch(id: number): Promise<{ success: boolean; message: string }> {
+  async deleteBranch(id: number): Promise<{ success: boolean; message: string; error?: string }> {
     const response = await api.delete(`/branches/${id}`)
     return response.data
   },

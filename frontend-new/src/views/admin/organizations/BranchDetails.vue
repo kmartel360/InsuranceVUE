@@ -99,7 +99,7 @@ async function deleteBranch() {
     if (res.success) {
       router.push('/admin/organizations/branches')
     } else {
-      showSnack(res.error || res.message || 'Delete failed', 'error')
+    showSnack(res.error || res.message || 'Delete failed', 'error')
     }
   } catch (e: any) {
     showSnack(e.response?.data?.error || 'Delete failed', 'error')
