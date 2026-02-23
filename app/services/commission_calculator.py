@@ -31,9 +31,11 @@ from sqlalchemy import or_
 
 from app.extensions import db
 from models import (
-    CommissionStructure, 
+    CommissionStructure,
     CommissionCalculation,
     CommissionCompanyAgreement,
+    BrokerageBranchAgreement,
+    UserCommissionAgreement,
     Policy,
     PolicyEvent,
     Branch,
@@ -44,6 +46,30 @@ from models import (
 class CommissionCalculationError(Exception):
     """Custom exception for commission calculation errors"""
     pass
+
+
+class _SyntheticStructure:
+    """
+    Duck-typed CommissionStructure built on-the-fly from
+    BrokerageBranchAgreement + UserCommissionAgreement.
+
+    Has no database id — commission_structure_id will be NULL on the
+    CommissionCalculation audit record when this path is taken.
+    """
+    def __init__(self, brokerage_pct: Decimal, branch_pct: Decimal, user_pct: Decimal):
+        self.id = None
+        self.code = 'DYNAMIC'
+        self.name = 'Dynamic Agreement Split'
+        self.brokerage_percentage = brokerage_pct
+        self.branch_percentage = branch_pct
+        self.user_percentage = user_pct
+
+    def calculate_for_premium(self, total_commission: Decimal) -> dict:
+        return {
+            'brokerage_amount': total_commission * (self.brokerage_percentage / Decimal('100')),
+            'branch_amount':    total_commission * (self.branch_percentage    / Decimal('100')),
+            'user_amount':      total_commission * (self.user_percentage      / Decimal('100')),
+        }
 
 
 class CommissionCalculator:
@@ -129,7 +155,7 @@ class CommissionCalculator:
             calculation = CommissionCalculation(
                 policy_event_id=event.id,
                 policy_id=event.policy_id,
-                commission_structure_id=structure.id,
+                commission_structure_id=structure.id,  # None for _SyntheticStructure
                 premium=premium,
                 commission_rate=commission_rate,
                 total_commission=total_commission,
@@ -138,7 +164,14 @@ class CommissionCalculator:
                 user_amount=split['user_amount'],
                 calculated_at=datetime.utcnow(),
                 calculated_by=user_id,
-                notes=f"Calculated using structure: {structure.code}"
+                notes=(
+                    f"Calculated using dynamic agreements "
+                    f"(brokerage={structure.brokerage_percentage}% "
+                    f"branch={structure.branch_percentage}% "
+                    f"user={structure.user_percentage}%)"
+                    if structure.id is None
+                    else f"Calculated using structure: {structure.code}"
+                ),
             )
             
             db.session.add(calculation)
@@ -263,6 +296,51 @@ class CommissionCalculator:
         Raises:
             CommissionCalculationError: If no applicable structure found
         """
+        # Priority 0: New-style BrokerageBranchAgreement + UserCommissionAgreement
+        # These tables are populated by the current UI. When they exist they take
+        # precedence over the legacy CommissionStructure monolith.
+        if branch_id:
+            branch_obj = Branch.query.get(branch_id)
+            if branch_obj and branch_obj.brokerage_id:
+                bba = BrokerageBranchAgreement.query.filter(
+                    BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
+                    BrokerageBranchAgreement.branch_id == branch_id,
+                    BrokerageBranchAgreement.transaction_type == transaction_type,
+                    BrokerageBranchAgreement.is_active == True,
+                    or_(
+                        BrokerageBranchAgreement.effective_date.is_(None),
+                        BrokerageBranchAgreement.effective_date <= effective_date,
+                    ),
+                    or_(
+                        BrokerageBranchAgreement.end_date.is_(None),
+                        BrokerageBranchAgreement.end_date >= effective_date,
+                    ),
+                ).order_by(BrokerageBranchAgreement.effective_date.desc()).first()
+
+                if bba:
+                    user_pct = Decimal('0')
+                    if user_id:
+                        uca = UserCommissionAgreement.query.filter(
+                            UserCommissionAgreement.user_id == user_id,
+                            UserCommissionAgreement.branch_id == branch_id,
+                            UserCommissionAgreement.transaction_type == transaction_type,
+                            UserCommissionAgreement.is_active == True,
+                            or_(
+                                UserCommissionAgreement.effective_date.is_(None),
+                                UserCommissionAgreement.effective_date <= effective_date,
+                            ),
+                            or_(
+                                UserCommissionAgreement.end_date.is_(None),
+                                UserCommissionAgreement.end_date >= effective_date,
+                            ),
+                        ).order_by(UserCommissionAgreement.effective_date.desc()).first()
+                        if uca:
+                            user_pct = uca.user_percentage
+
+                    brokerage_pct = bba.brokerage_percentage
+                    branch_pct = Decimal('100') - brokerage_pct - user_pct
+                    return _SyntheticStructure(brokerage_pct, branch_pct, user_pct)
+
         # Priority 1: User-specific structure
         if user_id:
             structure = CommissionStructure.query.filter(

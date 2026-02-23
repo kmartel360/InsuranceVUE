@@ -2365,7 +2365,7 @@ class CommissionCalculation(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     policy_event_id = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), index=True)
     policy_id = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
-    commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=False)
+    commission_structure_id = db.Column(db.Integer, db.ForeignKey('commission_structures.id'), nullable=True)
     
     # Calculation inputs
     premium = db.Column(db.Numeric(12, 2), nullable=False)
