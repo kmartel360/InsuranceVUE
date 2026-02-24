@@ -4,8 +4,9 @@ Line of Business API
 Serves the `policy_type` table under both `/api/line-of-business` (new) and
 `/api/policy-types` (legacy backwards-compat alias) paths.
 """
-from flask import request
+from flask import request, jsonify
 from apifairy import body, response, other_responses
+from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from . import api_bp
 from .schemas import LineOfBusinessSchema
@@ -60,8 +61,17 @@ def get_policy_type(id):
 @response(lob_schema, 201)
 def create_line_of_business(lob):
     """Create a new line of business"""
+    existing = models.LineOfBusiness.query.filter(
+        db.func.lower(models.LineOfBusiness.name) == db.func.lower(lob.name)
+    ).first()
+    if existing:
+        return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
     db.session.add(lob)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
     return lob
 
 
@@ -70,8 +80,17 @@ def create_line_of_business(lob):
 @response(lob_schema, 201)
 def create_policy_type(lob):
     """Create a new line of business (legacy alias)"""
+    existing = models.LineOfBusiness.query.filter(
+        db.func.lower(models.LineOfBusiness.name) == db.func.lower(lob.name)
+    ).first()
+    if existing:
+        return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
     db.session.add(lob)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({'error': 'Duplicate name', 'message': f'A line of business named "{lob.name}" already exists.'}), 409
     return lob
 
 

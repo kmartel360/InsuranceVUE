@@ -485,9 +485,13 @@ def update_policy_lob(policy_id: int):
     Body: { "line_of_business_id": 15 }
     """
     data = request.get_json() or {}
-    new_lob_id = data.get("line_of_business_id")
-    if not new_lob_id:
+    raw_lob = data.get("line_of_business_id")
+    if not raw_lob:
         return jsonify({"error": "line_of_business_id is required"}), 400
+    try:
+        new_lob_id = int(raw_lob)
+    except (ValueError, TypeError):
+        return jsonify({"error": f"Invalid line_of_business_id: {raw_lob!r}"}), 400
 
     lob = db.session.get(LineOfBusiness, new_lob_id)
     if not lob:

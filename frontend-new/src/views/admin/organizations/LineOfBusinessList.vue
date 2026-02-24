@@ -129,7 +129,7 @@ async function save() {
     }
     dialog.value = false
   } catch (e) {
-    const msg = e.response?.data?.error || e.response?.data?.message || 'Save failed.'
+    const msg = e.response?.data?.error || e.response?.data?.message || e.message || e.error || 'Save failed.'
     formErrors.value.general = msg
   } finally {
     saving.value = false

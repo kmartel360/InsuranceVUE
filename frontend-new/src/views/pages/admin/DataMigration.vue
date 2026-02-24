@@ -582,6 +582,18 @@
                   </span>
                 </div>
 
+                <!-- LOB save error -->
+                <VAlert
+                  v-if="lobError"
+                  type="error"
+                  variant="tonal"
+                  closable
+                  class="mb-3"
+                  @click:close="lobError = null"
+                >
+                  {{ lobError }}
+                </VAlert>
+
                 <!-- Bulk action toolbar -->
                 <Transition name="slide-y-transition">
                   <VCard
@@ -762,13 +774,19 @@
                                 style="min-width:130px; max-width:170px"
                               />
                               <VBtn
-                                v-if="lobEdits[pol.policy_id] !== pol.line_of_business_id"
+                                v-if="Number(lobEdits[pol.policy_id]) !== Number(pol.line_of_business_id)"
                                 size="x-small"
                                 color="primary"
                                 variant="flat"
                                 icon="lucide:check"
                                 :loading="lobSaving[pol.policy_id]"
                                 @click="saveLobChange(pol)"
+                              />
+                              <VIcon
+                                v-else-if="lobSaved[pol.policy_id]"
+                                icon="lucide:check-circle"
+                                color="success"
+                                size="18"
                               />
                             </div>
                           </td>
@@ -852,8 +870,10 @@ const policyReview = ref({
 })
 const allPolicies = ref([])
 const availableLobs = ref([])
-const lobEdits = ref({})          // policy_id -> lob_id
+const lobEdits = ref({})          // policy_id -> lob_id (always Number)
 const lobSaving = ref({})         // policy_id -> bool
+const lobSaved = ref({})          // policy_id -> bool (flash indicator)
+const lobError = ref(null)        // error string to show in tab
 const agreementEdits = ref({})    // policy_id -> agreement_id
 const agreementSaving = ref({})   // policy_id -> bool
 const agreementSaved = ref({})    // policy_id -> bool (flash indicator)
@@ -1070,7 +1090,7 @@ async function applyBulkLob() {
   bulkSaving.value = true
   try {
     await Promise.all([...selectedPolicies.value].map(pid =>
-      axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: bulkLob.value })
+      axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: Number(bulkLob.value) })
     ))
     bulkLob.value = null
     bulkAgreement.value = null
@@ -1089,7 +1109,7 @@ async function applyBulkAgreement() {
   bulkSaving.value = true
   try {
     await Promise.all([...selectedPolicies.value].map(pid =>
-      axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: bulkAgreement.value })
+      axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: Number(bulkAgreement.value) })
     ))
     bulkAgreement.value = null
     bulkLob.value = null
@@ -1178,7 +1198,7 @@ async function loadPolicies() {
     const lobE = {}
     const agE = {}
     for (const p of r.data) {
-      lobE[p.policy_id] = p.line_of_business_id
+      lobE[p.policy_id] = p.line_of_business_id   // guaranteed integer from backend
       agE[p.policy_id] = p.commission_agreement_id ?? null
     }
     lobEdits.value = lobE
@@ -1191,18 +1211,25 @@ async function loadPolicies() {
 }
 
 async function saveLobChange(pol) {
-  const newLobId = lobEdits.value[pol.policy_id]
-  if (!newLobId || newLobId === pol.line_of_business_id) return
+  const newLobId = Number(lobEdits.value[pol.policy_id])
+  const oldLobId = Number(pol.line_of_business_id)
+  if (!newLobId || newLobId === oldLobId) return
   lobSaving.value[pol.policy_id] = true
+  lobError.value = null
   try {
     await axios.patch(`${API}/api/migration/policy/${pol.policy_id}/lob`, {
       line_of_business_id: newLobId,
     })
+    lobSaved.value[pol.policy_id] = true
+    setTimeout(() => { lobSaved.value[pol.policy_id] = false }, 2000)
     // Reload just this policy's data — full refresh is simplest here
     await loadPolicies()
     await fetchStatus()
   } catch (e) {
     console.error('Failed to save LOB change', e)
+    lobError.value = e.response?.data?.error || e.message || 'Failed to save LOB change'
+    // Revert edit
+    lobEdits.value[pol.policy_id] = pol.line_of_business_id
   } finally {
     lobSaving.value[pol.policy_id] = false
   }
