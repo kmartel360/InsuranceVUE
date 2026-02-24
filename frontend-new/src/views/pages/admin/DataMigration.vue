@@ -666,9 +666,14 @@
                       </VTooltip>
 
                       <VSpacer />
-                      <VBtn size="small" variant="text" @click="selectedPolicies = new Set()">
+                      <VBtn size="small" variant="text" @click="selectedPolicies = new Set(); bulkError = null">
                         Clear
                       </VBtn>
+                    </div>
+                    <div v-if="bulkError" class="px-3 pb-2">
+                      <VAlert type="error" variant="tonal" density="compact" closable @click:close="bulkError = null">
+                        {{ bulkError }}
+                      </VAlert>
                     </div>
                   </VCard>
                 </Transition>
@@ -884,6 +889,7 @@ const selectedPolicies = ref(new Set())  // set of policy_ids
 const bulkLob = ref(null)
 const bulkAgreement = ref(null)
 const bulkSaving = ref(false)
+const bulkError = ref(null)
 
 const activeStep = ref('user')
 const status = ref(null)
@@ -1007,15 +1013,9 @@ const bulkAgreementItems = computed(() => {
   }))
 })
 
-// LOBs available for bulk (union of all selected companies' agreement LOBs)
-const bulkLobItems = computed(() => {
-  const objs = selectedPolicyObjs.value
-  if (objs.length === 0) return availableLobs.value
-  const lobIds = new Set(
-    objs.flatMap(p => (p.company_agreements || []).map(a => a.line_of_business_id))
-  )
-  return availableLobs.value.filter(l => lobIds.has(l.id))
-})
+// LOBs available for bulk — all LOBs (user picks target type regardless of whether
+// agreements exist yet; agreements are a separate concern)
+const bulkLobItems = computed(() => availableLobs.value)
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1088,6 +1088,7 @@ function togglePolicySelection(policyId) {
 async function applyBulkLob() {
   if (!bulkLob.value || selectedPolicies.value.size === 0) return
   bulkSaving.value = true
+  bulkError.value = null
   try {
     await Promise.all([...selectedPolicies.value].map(pid =>
       axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: Number(bulkLob.value) })
@@ -1099,6 +1100,7 @@ async function applyBulkLob() {
     await fetchStatus()
   } catch (e) {
     console.error('Bulk LOB change failed', e)
+    bulkError.value = e.response?.data?.error || e.message || 'Bulk LOB update failed'
   } finally {
     bulkSaving.value = false
   }
@@ -1107,6 +1109,7 @@ async function applyBulkLob() {
 async function applyBulkAgreement() {
   if (!bulkAgreement.value || selectedPolicies.value.size === 0) return
   bulkSaving.value = true
+  bulkError.value = null
   try {
     await Promise.all([...selectedPolicies.value].map(pid =>
       axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: Number(bulkAgreement.value) })
@@ -1118,6 +1121,7 @@ async function applyBulkAgreement() {
     await fetchStatus()
   } catch (e) {
     console.error('Bulk agreement change failed', e)
+    bulkError.value = e.response?.data?.error || e.message || 'Bulk agreement update failed'
   } finally {
     bulkSaving.value = false
   }
