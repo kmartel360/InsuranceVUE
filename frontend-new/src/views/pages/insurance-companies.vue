@@ -102,7 +102,7 @@ const filteredCompanies: ComputedRef<InsuranceCompany[]> = computed(() => {
 const loadCompanies = async (): Promise<void> => {
   loading.value = true
   try {
-    const response = await axios.get('/api/insurance-companies')
+    const response = await axios.get('/api/insurance-companies?per_page=500')
     // Handle paginated response - extract the data array
     const data = response.data.data || response.data
     // Sort alphabetically by name

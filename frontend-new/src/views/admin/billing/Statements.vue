@@ -108,7 +108,7 @@ const fetchCompanies = async () => {
   try {
     const base = API_BASE_URL ? `${API_BASE_URL}/api` : '/api'
     const token = localStorage.getItem('auth_token')
-    const resp = await axios.get(`${base}/insurance-companies`, {
+    const resp = await axios.get(`${base}/insurance-companies?per_page=500`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     companies.value = (resp.data.companies ?? resp.data.data ?? resp.data ?? []).map((c: any) => ({

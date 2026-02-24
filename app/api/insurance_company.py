@@ -14,7 +14,7 @@ companies_schema = InsuranceCompanySchema(many=True)
 def get_insurance_companies():
     """Get all insurance companies with pagination"""
     page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 25, type=int)
+    per_page = request.args.get('per_page', 500, type=int)
     
     query = models.InsuranceCompany.query.order_by(models.InsuranceCompany.name)
     
