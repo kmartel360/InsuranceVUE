@@ -230,13 +230,14 @@ const saveAgreement = async (ignoreConflicts = false) => {
   }
 }
 
-const endAgreement = async (agreement: CompanyAgreement) => {
-  if (!confirm(`End agreement for ${getLobName(agreement.line_of_business_id)}?`)) return
+const deleteAgreement = async (agreement: CompanyAgreement) => {
+  if (!confirm(`Delete agreement "${agreement.label || getLobName(agreement.line_of_business_id)}"? This cannot be undone.`)) return
   try {
-    await commissionsApi.endAgreement(agreement.id, new Date().toISOString().split('T')[0]!)
+    await commissionsApi.deleteAgreement(agreement.id)
     fetchAgreements()
-  } catch (error) {
-    console.error('Error ending agreement:', error)
+  } catch (error: any) {
+    console.error('Error deleting agreement:', error)
+    alert(error.response?.data?.error || 'Failed to delete agreement')
   }
 }
 
@@ -511,9 +512,9 @@ onMounted(async () => {
                       <VIcon icon="lucide:pencil" />
                       <VTooltip activator="parent">Edit</VTooltip>
                     </VBtn>
-                    <VBtn v-if="isActive(agreement)" size="small" icon variant="text" color="error" @click="endAgreement(agreement)">
-                      <VIcon icon="lucide:x-circle" />
-                      <VTooltip activator="parent">End Agreement</VTooltip>
+                    <VBtn v-if="isAdmin" size="small" icon variant="text" color="error" @click="deleteAgreement(agreement)">
+                      <VIcon icon="lucide:trash-2" />
+                      <VTooltip activator="parent">Delete Agreement</VTooltip>
                     </VBtn>
                   </td>
                 </tr>

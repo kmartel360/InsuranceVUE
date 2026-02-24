@@ -149,6 +149,7 @@ class CompanyAgreementService:
     def update_agreement(
         agreement_id: int,
         commission_rate: Optional[Decimal] = None,
+        line_of_business_id: Optional[int] = None,
         effective_date: Optional[date] = None,
         end_date: Optional[date] = None,
         transaction_types: Optional[str] = None,
@@ -189,6 +190,9 @@ class CompanyAgreementService:
                     f"Commission rate must be between 0 and 1 (got {commission_rate})"
                 )
             agreement.commission_rate = commission_rate
+        
+        if line_of_business_id is not None:
+            agreement.line_of_business_id = line_of_business_id
         
         if effective_date is not None:
             agreement.effective_date = effective_date

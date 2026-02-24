@@ -582,6 +582,85 @@
                   </span>
                 </div>
 
+                <!-- Bulk action toolbar -->
+                <Transition name="slide-y-transition">
+                  <VCard
+                    v-if="selectedPolicies.size > 0"
+                    class="mb-4 pa-3"
+                    color="primary"
+                    variant="tonal"
+                    rounded="lg"
+                  >
+                    <div class="d-flex align-center flex-wrap gap-3">
+                      <VChip color="primary" variant="flat">{{ selectedPolicies.size }} selected</VChip>
+
+                      <VDivider vertical />
+
+                      <!-- Bulk LOB -->
+                      <VSelect
+                        v-model="bulkLob"
+                        :items="bulkLobItems"
+                        item-title="name"
+                        item-value="id"
+                        density="compact"
+                        placeholder="Set LOB for all…"
+                        hide-details
+                        clearable
+                        style="max-width:200px"
+                      />
+                      <VBtn
+                        :disabled="!bulkLob"
+                        :loading="bulkSaving"
+                        size="small"
+                        color="primary"
+                        variant="flat"
+                        prepend-icon="lucide:check"
+                        @click="applyBulkLob"
+                      >
+                        Apply LOB
+                      </VBtn>
+
+                      <VDivider vertical />
+
+                      <!-- Bulk Agreement (single-company only) -->
+                      <VTooltip :disabled="!!bulkSameCompany" text="Select policies from one company to bulk-assign agreements">
+                        <template #activator="{ props }">
+                          <div v-bind="props" class="d-flex align-center gap-2">
+                            <VSelect
+                              v-model="bulkAgreement"
+                              :items="bulkAgreementItems"
+                              item-title="label"
+                              item-value="id"
+                              density="compact"
+                              placeholder="Set agreement…"
+                              hide-details
+                              clearable
+                              :disabled="!bulkSameCompany"
+                              style="max-width:320px"
+                            />
+                            <VBtn
+                              :disabled="!bulkAgreement || !bulkSameCompany"
+                              :loading="bulkSaving"
+                              size="small"
+                              color="success"
+                              variant="flat"
+                              prepend-icon="lucide:check"
+                              @click="applyBulkAgreement"
+                            >
+                              Apply Agreement
+                            </VBtn>
+                          </div>
+                        </template>
+                      </VTooltip>
+
+                      <VSpacer />
+                      <VBtn size="small" variant="text" @click="selectedPolicies = new Set()">
+                        Clear
+                      </VBtn>
+                    </div>
+                  </VCard>
+                </Transition>
+
                 <VSkeletonLoader v-if="policyReview.loading" type="table-row@8" />
 
                 <template v-else-if="groupedPolicies.length">
@@ -593,9 +672,24 @@
                     <!-- Group header -->
                     <div
                       class="d-flex align-center gap-2 px-3 py-2 rounded-t-lg"
-                      style="background: rgba(var(--v-theme-primary), 0.08); cursor:pointer"
-                      @click="toggleGroup(group.company_id)"
+                      style="background: rgba(var(--v-theme-primary), 0.08)"
                     >
+                      <!-- Select-all checkbox for this group -->
+                      <VCheckbox
+                        :model-value="isGroupAllSelected(group)"
+                        :indeterminate="isGroupPartialSelected(group)"
+                        density="compact"
+                        hide-details
+                        color="primary"
+                        style="flex:0 0 auto"
+                        @update:modelValue="toggleGroupSelection(group)"
+                        @click.stop
+                      />
+                      <div
+                        class="d-flex align-center gap-2 flex-grow-1"
+                        style="cursor:pointer"
+                        @click="toggleGroup(group.company_id)"
+                      >
                       <VIcon
                         :icon="collapsedGroups.has(group.company_id) ? 'lucide:chevron-right' : 'lucide:chevron-down'"
                         size="18"
@@ -609,10 +703,11 @@
                         {{ group.mismatchCount }} LOB mismatch
                       </VChip>
                       <!-- Agreement count for this company -->
-                      <VSpacer />
-                      <span class="text-caption text-medium-emphasis">
-                        {{ group.agreementCount }} agreement{{ group.agreementCount !== 1 ? 's' : '' }} available
-                      </span>
+                        <VSpacer />
+                        <span class="text-caption text-medium-emphasis">
+                          {{ group.agreementCount }} agreement{{ group.agreementCount !== 1 ? 's' : '' }} available
+                        </span>
+                      </div>
                     </div>
 
                     <VTable
@@ -622,6 +717,7 @@
                     >
                       <thead>
                         <tr>
+                          <th style="width:40px; padding-right:0"></th>
                           <th style="min-width:120px">Policy #</th>
                           <th style="min-width:160px">Client</th>
                           <th>LOB</th>
@@ -637,6 +733,15 @@
                           :key="pol.policy_id"
                           :class="pol.suspected_mismatch ? 'bg-warning-subtle' : ''"
                         >
+                          <td style="padding-right:0">
+                            <VCheckbox
+                              :model-value="selectedPolicies.has(pol.policy_id)"
+                              density="compact"
+                              hide-details
+                              color="primary"
+                              @update:modelValue="togglePolicySelection(pol.policy_id)"
+                            />
+                          </td>
                           <td class="font-weight-medium text-no-wrap">{{ pol.policy_number }}</td>
                           <td>
                             <div class="text-body-2">{{ pol.client_name }}</div>
@@ -647,7 +752,7 @@
                             <div class="d-flex align-center gap-1">
                               <VSelect
                                 v-model="lobEdits[pol.policy_id]"
-                                :items="availableLobs"
+                                :items="lobsForPolicy(pol)"
                                 item-title="name"
                                 item-value="id"
                                 density="compact"
@@ -754,6 +859,12 @@ const agreementSaving = ref({})   // policy_id -> bool
 const agreementSaved = ref({})    // policy_id -> bool (flash indicator)
 const collapsedGroups = ref(new Set())
 
+// Multiselect
+const selectedPolicies = ref(new Set<number>())  // set of policy_ids
+const bulkLob = ref<number | null>(null)
+const bulkAgreement = ref<number | null>(null)
+const bulkSaving = ref(false)
+
 const activeStep = ref('user')
 const status = ref(null)
 
@@ -852,6 +963,40 @@ const filteredPreviewRows = computed(() => {
   )
 })
 
+const selectedPolicyObjs = computed(() =>
+  allPolicies.value.filter(p => selectedPolicies.value.has(p.policy_id))
+)
+
+// If all selected policies belong to the same company, return that company_id; else null
+const bulkSameCompany = computed(() => {
+  const objs = selectedPolicyObjs.value
+  if (objs.length === 0) return null
+  const firstId = objs[0].insurance_company_id
+  return objs.every(p => p.insurance_company_id === firstId) ? firstId : null
+})
+
+const bulkAgreementItems = computed(() => {
+  if (!bulkSameCompany.value) return []
+  const agreements = selectedPolicyObjs.value[0]?.company_agreements || []
+  const filtered = bulkLob.value
+    ? agreements.filter((a: any) => a.line_of_business_id === bulkLob.value)
+    : agreements
+  return filtered.map((ag: any) => ({
+    id: ag.id,
+    label: `${ag.label}  —  ${ag.line_of_business_name}  ·  ${(ag.commission_rate * 100).toFixed(2)}%`,
+  }))
+})
+
+// LOBs available for bulk (union of all selected companies' agreement LOBs)
+const bulkLobItems = computed(() => {
+  const objs = selectedPolicyObjs.value
+  if (objs.length === 0) return availableLobs.value
+  const lobIds = new Set(
+    objs.flatMap((p: any) => (p.company_agreements || []).map((a: any) => a.line_of_business_id))
+  )
+  return availableLobs.value.filter((l: any) => lobIds.has(l.id))
+})
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function matchTypeColor(mt) {
@@ -885,6 +1030,77 @@ function agreementItemsFor(pol) {
     }`,
   }))
 }
+
+// Return only LOBs for which this insurer has at least one agreement
+function lobsForPolicy(pol) {
+  const lobIds = new Set((pol.company_agreements || []).map((a: any) => a.line_of_business_id))
+  return availableLobs.value.filter((l: any) => lobIds.has(l.id))
+}
+
+function isGroupAllSelected(group) {
+  return group.policies.length > 0 && group.policies.every(p => selectedPolicies.value.has(p.policy_id))
+}
+
+function isGroupPartialSelected(group) {
+  return group.policies.some(p => selectedPolicies.value.has(p.policy_id)) && !isGroupAllSelected(group)
+}
+
+function toggleGroupSelection(group) {
+  const allSelected = isGroupAllSelected(group)
+  const newSet = new Set(selectedPolicies.value)
+  for (const p of group.policies) {
+    if (allSelected) newSet.delete(p.policy_id)
+    else newSet.add(p.policy_id)
+  }
+  selectedPolicies.value = newSet
+}
+
+function togglePolicySelection(policyId: number) {
+  const newSet = new Set(selectedPolicies.value)
+  if (newSet.has(policyId)) newSet.delete(policyId)
+  else newSet.add(policyId)
+  selectedPolicies.value = newSet
+}
+
+async function applyBulkLob() {
+  if (!bulkLob.value || selectedPolicies.value.size === 0) return
+  bulkSaving.value = true
+  try {
+    await Promise.all([...selectedPolicies.value].map(pid =>
+      axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: bulkLob.value })
+    ))
+    bulkLob.value = null
+    bulkAgreement.value = null
+    selectedPolicies.value = new Set()
+    await loadPolicies()
+    await fetchStatus()
+  } catch (e) {
+    console.error('Bulk LOB change failed', e)
+  } finally {
+    bulkSaving.value = false
+  }
+}
+
+async function applyBulkAgreement() {
+  if (!bulkAgreement.value || selectedPolicies.value.size === 0) return
+  bulkSaving.value = true
+  try {
+    await Promise.all([...selectedPolicies.value].map(pid =>
+      axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: bulkAgreement.value })
+    ))
+    bulkAgreement.value = null
+    bulkLob.value = null
+    selectedPolicies.value = new Set()
+    await loadPolicies()
+    await fetchStatus()
+  } catch (e) {
+    console.error('Bulk agreement change failed', e)
+  } finally {
+    bulkSaving.value = false
+  }
+}
+
+watch(bulkLob, () => { bulkAgreement.value = null })
 
 async function onAgreementSelected(pol, agreementId) {
   // null means cleared

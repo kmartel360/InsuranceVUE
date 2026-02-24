@@ -291,6 +291,10 @@ const commissionsApi = {
     return response.data.data
   },
 
+  async deleteAgreement(id: number): Promise<void> {
+    await api.delete(`/agreements/${id}`)
+  },
+
   /**
    * Check for conflicting agreements
    */

@@ -632,6 +632,8 @@ def update_agreement(agreement_id):
         
         if 'commission_rate' in data:
             update_params['commission_rate'] = Decimal(str(data['commission_rate']))
+        if 'line_of_business_id' in data:
+            update_params['line_of_business_id'] = data['line_of_business_id']
         if 'effective_date' in data:
             update_params['effective_date'] = date.fromisoformat(data['effective_date'])
         if 'end_date' in data:
@@ -669,6 +671,34 @@ def update_agreement(agreement_id):
         
     except CompanyAgreementError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@commissions_bp.route('/agreements/<int:agreement_id>', methods=['DELETE'])
+def delete_agreement(agreement_id):
+    """
+    Hard-delete a commission agreement.
+    Clears commission_agreement_id on any policies/events that reference it first.
+    """
+    try:
+        from models import Policy, PolicyEvent
+        agreement = CommissionCompanyAgreement.query.get(agreement_id)
+        if not agreement:
+            return jsonify({'success': False, 'error': 'Agreement not found'}), 404
+
+        # Clear FK references so the delete doesn't fail
+        Policy.query.filter_by(commission_agreement_id=agreement_id).update(
+            {'commission_agreement_id': None}, synchronize_session=False
+        )
+        PolicyEvent.query.filter_by(commission_agreement_id=agreement_id).update(
+            {'commission_agreement_id': None}, synchronize_session=False
+        )
+
+        db.session.delete(agreement)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Agreement deleted'})
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
