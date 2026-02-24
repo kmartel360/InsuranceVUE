@@ -1087,43 +1087,55 @@ function togglePolicySelection(policyId) {
 
 async function applyBulkLob() {
   if (!bulkLob.value || selectedPolicies.value.size === 0) return
+  const pids = Array.from(selectedPolicies.value)  // snapshot before any async
+  const lobId = Number(bulkLob.value)
+  if (!lobId) return
   bulkSaving.value = true
   bulkError.value = null
-  try {
-    await Promise.all([...selectedPolicies.value].map(pid =>
-      axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: Number(bulkLob.value) })
-    ))
+  const errors = []
+  for (const pid of pids) {
+    try {
+      await axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: lobId })
+    } catch (e) {
+      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+    }
+  }
+  bulkSaving.value = false
+  if (errors.length) {
+    bulkError.value = errors.join(' | ')
+  } else {
     bulkLob.value = null
     bulkAgreement.value = null
     selectedPolicies.value = new Set()
     await loadPolicies()
     await fetchStatus()
-  } catch (e) {
-    console.error('Bulk LOB change failed', e)
-    bulkError.value = e.response?.data?.error || e.message || 'Bulk LOB update failed'
-  } finally {
-    bulkSaving.value = false
   }
 }
 
 async function applyBulkAgreement() {
   if (!bulkAgreement.value || selectedPolicies.value.size === 0) return
+  const pids = Array.from(selectedPolicies.value)  // snapshot before any async
+  const agrId = Number(bulkAgreement.value)
+  if (!agrId) return
   bulkSaving.value = true
   bulkError.value = null
-  try {
-    await Promise.all([...selectedPolicies.value].map(pid =>
-      axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: Number(bulkAgreement.value) })
-    ))
+  const errors = []
+  for (const pid of pids) {
+    try {
+      await axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: agrId })
+    } catch (e) {
+      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+    }
+  }
+  bulkSaving.value = false
+  if (errors.length) {
+    bulkError.value = errors.join(' | ')
+  } else {
     bulkAgreement.value = null
     bulkLob.value = null
     selectedPolicies.value = new Set()
     await loadPolicies()
     await fetchStatus()
-  } catch (e) {
-    console.error('Bulk agreement change failed', e)
-    bulkError.value = e.response?.data?.error || e.message || 'Bulk agreement update failed'
-  } finally {
-    bulkSaving.value = false
   }
 }
 
