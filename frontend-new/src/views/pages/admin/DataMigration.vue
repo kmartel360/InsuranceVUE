@@ -665,6 +665,19 @@
                         </template>
                       </VTooltip>
 
+                      <!-- Apply Both -->
+                      <VBtn
+                        v-if="bulkLob && bulkAgreement && bulkSameCompany"
+                        :loading="bulkSaving"
+                        size="small"
+                        color="primary"
+                        variant="flat"
+                        prepend-icon="lucide:zap"
+                        @click="applyBulkBoth"
+                      >
+                        Apply Both
+                      </VBtn>
+
                       <VSpacer />
                       <VBtn size="small" variant="text" @click="selectedPolicies = new Set(); bulkError = null">
                         Clear
@@ -1140,6 +1153,35 @@ async function applyBulkAgreement() {
 }
 
 watch(bulkLob, () => { bulkAgreement.value = null })
+
+async function applyBulkBoth() {
+  if (!bulkLob.value || !bulkAgreement.value || selectedPolicies.value.size === 0) return
+  const pids = Array.from(selectedPolicies.value)
+  const lobId = Number(bulkLob.value)
+  const agrId = Number(bulkAgreement.value)
+  if (!lobId || !agrId) return
+  bulkSaving.value = true
+  bulkError.value = null
+  const errors = []
+  for (const pid of pids) {
+    try {
+      await axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: lobId })
+      await axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: agrId })
+    } catch (e) {
+      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+    }
+  }
+  bulkSaving.value = false
+  if (errors.length) {
+    bulkError.value = errors.join(' | ')
+  } else {
+    bulkLob.value = null
+    bulkAgreement.value = null
+    selectedPolicies.value = new Set()
+    await loadPolicies()
+    await fetchStatus()
+  }
+}
 
 async function onAgreementSelected(pol, agreementId) {
   // null means cleared
