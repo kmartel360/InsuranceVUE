@@ -313,6 +313,7 @@ class PolicyEventHandler:
             policy.events_json = {}
             # Check if another policy with same number exists with earlier date
             policy.is_renewal = self._determine_is_renewal(policy)
+            policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
             return
         
         # Initialize state
@@ -349,7 +350,8 @@ class PolicyEventHandler:
         
         # Determine is_renewal from event history
         policy.is_renewal = self._determine_is_renewal(policy, events)
-        
+        policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
+
         # Rebuild events_json cache
         self._rebuild_events_json(policy)
     

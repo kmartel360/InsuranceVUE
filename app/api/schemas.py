@@ -99,6 +99,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     start_date = ma.auto_field(required=True)
     expiry_date = ma.auto_field()
     is_renewal = ma.auto_field()
+    term_type = ma.auto_field()
     premium = ma.auto_field()
     latest_premium = ma.auto_field()
     is_active = ma.auto_field()

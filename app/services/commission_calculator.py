@@ -137,10 +137,13 @@ class CommissionCalculator:
             # transaction type (NBS for new business, RWL for renewals).  Use that origin
             # type for commission structure lookup so the split percentages are correct.
             _ORIGIN_TYPES = {'NBS', 'RWL', 'REW'}   # these look up themselves
+            # Use the explicit term_type field; fall back to deriving from is_renewal
+            # for policies not yet backfilled by the migration.
+            _policy_term = policy.term_type or ('RWL' if policy.is_renewal else 'NBS')
             _origin_tx_type = (
                 event.transaction_type
                 if event.transaction_type in _ORIGIN_TYPES
-                else ('RWL' if (policy.is_renewal) else 'NBS')
+                else _policy_term
             )
 
             # 1. Get commission rate — use explicit per-policy agreement first, else auto-match

@@ -197,7 +197,8 @@ def create_policy_event():
                 'latest_premium': data['premium'],
                 'commission_rate': commission_rate,
                 'is_active': True,
-                'is_renewal': is_renewal
+                'is_renewal': is_renewal,
+                'term_type': 'RWL' if is_renewal else 'NBS'
             }
             policy = policy_schema.load(policy_data, session=db.session)
             
