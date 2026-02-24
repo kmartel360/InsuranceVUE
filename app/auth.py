@@ -152,6 +152,8 @@ def login():
         'username': user.username,
         'active': user.active,
         'is_admin': user.is_admin,
+        'brokerage_id': user.brokerage_id,
+        'branch_id': user.branch_id,
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
     
@@ -296,6 +298,8 @@ def verify():
         'username': user.username,
         'active': user.active,
         'is_admin': user.is_admin,
+        'brokerage_id': user.brokerage_id,
+        'branch_id': user.branch_id,
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
     

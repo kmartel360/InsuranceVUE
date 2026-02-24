@@ -655,6 +655,8 @@ export interface User {
   active: boolean
   created_at: string
   confirmed_at?: string
+  brokerage_id?: number | null
+  branch_id?: number | null
   // Relationships
   roles?: Role[]
   personal_info?: PersonalInfo

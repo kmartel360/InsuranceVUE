@@ -3,6 +3,8 @@ import { ref, onMounted, watch, computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { clientApi } from '@/services/api'
+import organizationsApi from '@/services/organizationsApi'
+import { useAuthStore } from '@/stores/auth'
 import type { Client } from '@/types'
 
 interface ClientFilters {
@@ -42,9 +44,13 @@ interface ClientForm {
   province: string
   postal_code: string
   active: boolean
+  brokerage_id: number | null
+  branch_id: number | null
+  writing_user_id: number | null
 }
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const loading = ref<boolean>(false)
 const clients = ref<Client[]>([])
@@ -72,6 +78,45 @@ const showCreateDialog = ref<boolean>(false)
 const editingClient = ref<Client | null>(null)
 const formValid = ref<boolean>(false)
 
+// Broker assignment data
+const brokerages = ref<any[]>([])
+const branches = ref<any[]>([])
+const branchUsers = ref<any[]>([])
+
+const filteredBranches = computed(() =>
+  clientForm.value.brokerage_id
+    ? branches.value.filter((b: any) => b.brokerage_id === clientForm.value.brokerage_id)
+    : branches.value
+)
+
+const loadBrokeragesAndBranches = async () => {
+  try {
+    const [bRes, brRes] = await Promise.all([
+      organizationsApi.getBrokerages({ is_active: true }),
+      organizationsApi.getBranches({ is_active: true }),
+    ])
+    brokerages.value = bRes.brokerages || []
+    branches.value = brRes.branches || []
+  } catch (e) {
+    console.error('Failed to load brokerages/branches', e)
+  }
+}
+
+const onBranchChange = async (branchId: number | null) => {
+  branchUsers.value = []
+  clientForm.value.writing_user_id = null
+  if (!branchId) return
+  try {
+    const res = await organizationsApi.getBranch(branchId)
+    branchUsers.value = (res.users || []).map((u: any) => ({
+      ...u,
+      display_name: u.full_name || u.username || u.email,
+    }))
+  } catch (e) {
+    console.error('Failed to load branch users', e)
+  }
+}
+
 const clientForm = ref<ClientForm>({
   customer_code: '',
   customer_type: 'personal',
@@ -93,6 +138,9 @@ const clientForm = ref<ClientForm>({
   province: 'ON',
   postal_code: '',
   active: true,
+  brokerage_id: null,
+  branch_id: null,
+  writing_user_id: null,
 })
 
 // Temp fields for adding phones/emails
@@ -254,8 +302,9 @@ const viewClient = (customerCode: string): void => {
   router.push(`/clients/${customerCode}`)
 }
 
-const editClient = (client: Client): void => {
+const editClient = async (client: Client): Promise<void> => {
   editingClient.value = client
+  const branchId = (client as any).branch_id || null
   clientForm.value = { 
     customer_code: client.customer_code,
     customer_type: (client.customer_type as 'personal' | 'commercial') || 'personal',
@@ -277,6 +326,19 @@ const editClient = (client: Client): void => {
     province: client.province || 'ON',
     postal_code: client.postal_code || '',
     active: client.active ?? true,
+    brokerage_id: (client as any).brokerage_id || null,
+    branch_id: branchId,
+    writing_user_id: (client as any).writing_user_id || null,
+  }
+  // Pre-load users for the existing branch
+  if (branchId) {
+    try {
+      const res = await organizationsApi.getBranch(branchId)
+      branchUsers.value = (res.users || []).map((u: any) => ({
+        ...u,
+        display_name: u.full_name || u.username || u.email,
+      }))
+    } catch (e) { branchUsers.value = [] }
   }
   showCreateDialog.value = true
 }
@@ -286,9 +348,11 @@ const generateCustomerCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
 
-const openCreateDialog = (): void => {
+const openCreateDialog = async (): Promise<void> => {
+  const cu = authStore.user
   // Reset form and generate new customer code
   editingClient.value = null
+  branchUsers.value = []
   clientForm.value = {
     customer_code: generateCustomerCode(),
     customer_type: 'personal',
@@ -310,6 +374,14 @@ const openCreateDialog = (): void => {
     province: 'ON',
     postal_code: '',
     active: true,
+    brokerage_id: cu?.brokerage_id ?? null,
+    branch_id: cu?.branch_id ?? null,
+    writing_user_id: null,
+  }
+  // Pre-load branch users for the current user's branch, then default writing agent
+  if (cu?.branch_id) {
+    await onBranchChange(cu.branch_id)
+    clientForm.value.writing_user_id = cu.id
   }
   newPhone.value = { type: 'mobile', number: '' }
   newEmail.value = { type: 'personal', email: '' }
@@ -319,6 +391,7 @@ const openCreateDialog = (): void => {
 const closeDialog = (): void => {
   showCreateDialog.value = false
   editingClient.value = null
+  branchUsers.value = []
   clientForm.value = {
     customer_code: '',
     customer_type: 'personal',
@@ -340,6 +413,9 @@ const closeDialog = (): void => {
     province: 'ON',
     postal_code: '',
     active: true,
+    brokerage_id: null,
+    branch_id: null,
+    writing_user_id: null,
   }
   newPhone.value = { type: 'mobile', number: '' }
   newEmail.value = { type: 'personal', email: '' }
@@ -389,6 +465,7 @@ const deleteClient = async (): Promise<void> => {
 
 onMounted(() => {
   loadClients()
+  loadBrokeragesAndBranches()
 })
 </script>
 
@@ -748,6 +825,47 @@ onMounted(() => {
                 <VTextField
                   v-model="clientForm.postal_code"
                   label="Postal Code"
+                />
+              </VCol>
+
+              <!-- Broker Assignment -->
+              <VCol cols="12">
+                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Broker Assignment</div>
+              </VCol>
+              <VCol cols="12" md="4">
+                <VSelect
+                  v-model="clientForm.brokerage_id"
+                  label="Brokerage"
+                  :items="brokerages"
+                  item-title="name"
+                  item-value="id"
+                  clearable
+                  @update:model-value="clientForm.branch_id = null; onBranchChange(null)"
+                />
+              </VCol>
+              <VCol cols="12" md="4">
+                <VSelect
+                  v-model="clientForm.branch_id"
+                  label="Branch"
+                  :items="filteredBranches"
+                  item-title="name"
+                  item-value="id"
+                  clearable
+                  :disabled="!clientForm.brokerage_id"
+                  @update:model-value="onBranchChange($event)"
+                />
+              </VCol>
+              <VCol cols="12" md="4">
+                <VSelect
+                  v-model="clientForm.writing_user_id"
+                  label="Writing Agent"
+                  :items="branchUsers"
+                  item-title="display_name"
+                  item-value="id"
+                  clearable
+                  :disabled="!clientForm.branch_id"
+                  :hint="branchUsers.length === 0 && clientForm.branch_id ? 'No users in this branch' : ''"
+                  persistent-hint
                 />
               </VCol>
 
