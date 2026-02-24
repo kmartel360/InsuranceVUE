@@ -823,10 +823,12 @@ def data_reconciliation():
     steps = []
 
     # ── helpers ──────────────────────────────────────────────────────────────
-    def _first_of_month(ym_str: str):
-        """'2025-06' → date(2025, 6, 1)"""
+    def _first_of_month(ym_str):
+        """'2025-06' or date(2025,6,x) → date(2025, 6, 1)"""
         try:
-            return _date(int(ym_str[:4]), int(ym_str[5:7]), 1)
+            if hasattr(ym_str, 'year'):   # already a date/datetime object
+                return _date(ym_str.year, ym_str.month, 1)
+            return _date(int(str(ym_str)[:4]), int(str(ym_str)[5:7]), 1)
         except Exception:
             return None
 
@@ -1164,8 +1166,9 @@ def data_reconciliation():
                     ev.writing_user_id = p.writing_user_id
                     patched = True
                 if ev.transaction_date is None and ev.statement_month:
-                    from datetime import date as _date
-                    ev.transaction_date = _date(ev.statement_month.year, ev.statement_month.month, 1)
+                    _td = _first_of_month(ev.statement_month)
+                    if _td:
+                        ev.transaction_date = _td
                     patched = True
                 if patched:
                     s7_savepoint_backfilled += 1
