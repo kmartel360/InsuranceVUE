@@ -1,0 +1,947 @@
+"""
+Data Migration API
+==================
+Smart migration endpoints with auto-recommendation and per-group
+agreement confirmation before applying.
+
+Endpoints
+---------
+GET  /api/migration/status
+GET  /api/migration/recommend-user
+POST /api/migration/assign-user
+GET  /api/migration/preview-agreements
+POST /api/migration/assign-agreements
+POST /api/migration/recalculate-commissions
+POST /api/migration/run-all
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, datetime
+from decimal import Decimal
+
+from flask import Blueprint, jsonify, request
+from sqlalchemy import func
+
+from app.extensions import db
+from models import (
+    Branch,
+    Brokerage,
+    CommissionCalculation,
+    CommissionCompanyAgreement,
+    InsuranceCompany,
+    LineOfBusiness,
+    Policy,
+    PolicyEvent,
+    User,
+    UserCommissionAgreement,
+)
+from app.services.commission_calculator import CommissionCalculator
+
+migration_bp = Blueprint("migration", __name__, url_prefix="/migration")
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _user_summary(u: User) -> dict:
+    branch = db.session.get(Branch, u.branch_id) if u.branch_id else None
+    brokerage = db.session.get(Brokerage, u.brokerage_id) if u.brokerage_id else None
+    full_name = ""
+    if u.personal_info:
+        full_name = u.personal_info.full_name or ""
+    return {
+        "id": u.id,
+        "email": u.email,
+        "full_name": full_name,
+        "is_admin": u.is_admin,
+        "branch_id": u.branch_id,
+        "branch_name": branch.name if branch else None,
+        "brokerage_id": u.brokerage_id,
+        "brokerage_name": brokerage.name if brokerage else None,
+    }
+
+
+def _find_agreements_for(
+    insurance_company_id: int,
+    line_of_business_id: int,
+) -> list[CommissionCompanyAgreement]:
+    """All agreements for an insurer+LOB combo, sorted best-first (priority desc)."""
+    return (
+        CommissionCompanyAgreement.query
+        .filter_by(
+            insurance_company_id=insurance_company_id,
+            line_of_business_id=line_of_business_id,
+        )
+        .order_by(CommissionCompanyAgreement.priority.desc())
+        .all()
+    )
+
+
+def _pick_best_agreement(
+    agreements: list[CommissionCompanyAgreement],
+    transaction_type: str | None,
+    on_date: date | None,
+) -> CommissionCompanyAgreement | None:
+    on_date = on_date or date.today()
+    for ag in agreements:  # already priority-sorted
+        if ag.effective_date and ag.effective_date > on_date:
+            continue
+        if ag.end_date and ag.end_date < on_date:
+            continue
+        if ag.transaction_types and transaction_type:
+            types = [t.strip() for t in ag.transaction_types.split(",")]
+            if transaction_type not in types:
+                continue
+        return ag
+    return None
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/status
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/status", methods=["GET"])
+def migration_status():
+    """Current migration gap counts."""
+    total_policies = Policy.query.count()
+    null_branch = Policy.query.filter(Policy.branch_id.is_(None)).count()
+    null_writing_user = Policy.query.filter(Policy.writing_user_id.is_(None)).count()
+    null_agreement = Policy.query.filter(Policy.commission_agreement_id.is_(None)).count()
+
+    total_events = PolicyEvent.query.filter(PolicyEvent.deleted_at.is_(None)).count()
+    events_no_calc = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.commission_calculation_id.is_(None))
+        .count()
+    )
+    events_no_agreement = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.commission_agreement_id.is_(None))
+        .count()
+    )
+
+    return jsonify({
+        "policies": {
+            "total": total_policies,
+            "null_branch_id": null_branch,
+            "null_writing_user_id": null_writing_user,
+            "null_commission_agreement_id": null_agreement,
+            "has_commission_agreement_id": total_policies - null_agreement,
+        },
+        "events": {
+            "total": total_events,
+            "missing_commission_calculation": events_no_calc,
+            "missing_commission_agreement": events_no_agreement,
+        },
+        "complete": (
+            null_branch == 0
+            and null_writing_user == 0
+            and null_agreement == 0
+            and events_no_calc == 0
+        ),
+    })
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/recommend-user
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/recommend-user", methods=["GET"])
+def recommend_user():
+    """
+    Auto-detect and rank all active users as candidates for the primary
+    writing-user assignment.
+
+    Scoring (additive):
+      +30  user has active UserCommissionAgreement records
+      +20  user is an admin
+      +10  user belongs to the brokerage with the most existing policy assignments
+      +5   user already has branch_id set
+      +1   per active UserCommissionAgreement row (volume bonus)
+
+    Returns: { recommended: {...}, all_candidates: [...] }
+    """
+    users = User.query.filter_by(active=True).all()
+
+    # Brokerage with the most existing writing_user policy assignments
+    brokerage_policy_counts: dict[int, int] = defaultdict(int)
+    for p in Policy.query.all():
+        if p.writing_user_id:
+            u = db.session.get(User, p.writing_user_id)
+            if u and u.brokerage_id:
+                brokerage_policy_counts[u.brokerage_id] += 1
+        elif p.branch_id:
+            branch = db.session.get(Branch, p.branch_id)
+            if branch:
+                brokerage_policy_counts[branch.brokerage_id] += 1
+
+    # Fallback: biggest brokerage by branch count
+    if not brokerage_policy_counts:
+        for b in Branch.query.all():
+            brokerage_policy_counts[b.brokerage_id] += 1
+
+    top_brokerage_id = (
+        max(brokerage_policy_counts, key=lambda k: brokerage_policy_counts[k])
+        if brokerage_policy_counts else None
+    )
+
+    uca_counts: dict[int, int] = defaultdict(int)
+    for uca in UserCommissionAgreement.query.filter_by(is_active=True).all():
+        uca_counts[uca.user_id] += 1
+
+    candidates = []
+    for u in users:
+        score = 0
+        reasons = []
+
+        if uca_counts[u.id] > 0:
+            score += 30 + uca_counts[u.id]
+            reasons.append(f"{uca_counts[u.id]} commission agreement(s) configured")
+
+        if u.is_admin:
+            score += 20
+            reasons.append("Administrator")
+
+        if u.brokerage_id and u.brokerage_id == top_brokerage_id:
+            score += 10
+            reasons.append("Primary brokerage")
+
+        if u.branch_id:
+            score += 5
+            reasons.append("Branch assigned")
+
+        candidates.append({
+            "score": score,
+            "reasons": reasons,
+            **_user_summary(u),
+        })
+
+    candidates.sort(key=lambda c: -c["score"])
+    return jsonify({
+        "recommended": candidates[0] if candidates else None,
+        "all_candidates": candidates,
+    })
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/users  (kept for backwards compat)
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/users", methods=["GET"])
+def list_users():
+    users = User.query.filter_by(active=True).order_by(User.id).all()
+    return jsonify([_user_summary(u) for u in users])
+
+
+# ---------------------------------------------------------------------------
+# POST /api/migration/assign-user
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/assign-user", methods=["POST"])
+def assign_user():
+    """
+    Assign branch_id + writing_user_id to policies with NULL assignment.
+
+    Body:  { "user_id": 1, "dry_run": true, "overwrite_existing": false }
+    """
+    data = request.get_json() or {}
+    user_id = data.get("user_id")
+    dry_run = bool(data.get("dry_run", False))
+    overwrite = bool(data.get("overwrite_existing", False))
+
+    if not user_id:
+        return jsonify({"error": "user_id is required"}), 400
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": f"User {user_id} not found"}), 404
+    if not user.branch_id:
+        return jsonify({"error": f"User {user_id} has no branch_id — assign them to a branch first"}), 422
+
+    if overwrite:
+        policies_to_update = Policy.query.all()
+    else:
+        ids = {
+            p.id for p in
+            Policy.query.filter(
+                (Policy.branch_id.is_(None)) | (Policy.writing_user_id.is_(None))
+            ).all()
+        }
+        policies_to_update = Policy.query.filter(Policy.id.in_(ids)).all() if ids else []
+
+    branch_updated = user_updated = 0
+    sample: list[dict] = []
+
+    for p in policies_to_update:
+        changed = False
+        if p.branch_id is None or overwrite:
+            if not dry_run:
+                p.branch_id = user.branch_id
+            branch_updated += 1
+            changed = True
+        if p.writing_user_id is None or overwrite:
+            if not dry_run:
+                p.writing_user_id = user.id
+            user_updated += 1
+            changed = True
+        if changed and len(sample) < 5:
+            sample.append({
+                "policy_id": p.id,
+                "policy_number": p.policy_number,
+                "new_branch_id": user.branch_id,
+                "new_writing_user_id": user.id,
+            })
+
+    if not dry_run:
+        db.session.commit()
+
+    return jsonify({
+        "dry_run": dry_run,
+        "target_user": _user_summary(user),
+        "policies_evaluated": len(policies_to_update),
+        "branch_id_updated": branch_updated,
+        "writing_user_id_updated": user_updated,
+        "sample_changes": sample,
+    })
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/lobs
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/lobs", methods=["GET"])
+def list_lobs():
+    """List all Lines of Business for dropdown use."""
+    lobs = LineOfBusiness.query.order_by(LineOfBusiness.name).all()
+    return jsonify([{"id": l.id, "name": l.name} for l in lobs])
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/policies-by-company
+# ---------------------------------------------------------------------------
+
+# LOB names that are considered "personal" auto (not commercial)
+_PERSONAL_AUTO_LOBS = {"auto", "automobile", "personal auto"}
+# LOB names that are considered commercial
+_COMMERCIAL_LOBS = {"commercial auto", "fleet", "garage", "commercial"}
+
+
+def _client_display_name(client) -> str:
+    if not client:
+        return "(no client)"
+    if client.company_name:
+        return client.company_name
+    parts = [client.first_name, client.last_name]
+    name = " ".join(p for p in parts if p)
+    return name or client.name or "(unnamed)"
+
+
+def _is_suspected_mismatch(client, lob_name: str) -> bool:
+    """Flag commercial clients stuck in personal-auto LOBs."""
+    if not client or not lob_name:
+        return False
+    lob_lower = lob_name.strip().lower()
+    client_type = (client.customer_type or "").lower()
+    is_personal_auto = lob_lower in _PERSONAL_AUTO_LOBS
+    is_commercial_client = client_type == "commercial" or bool(client.company_name)
+    return is_personal_auto and is_commercial_client
+
+
+@migration_bp.route("/policies-by-company", methods=["GET"])
+def policies_by_company():
+    """
+    Return all policies sorted by insurance company → LOB → policy number.
+    Each policy row includes:
+      - client info + suspected LOB mismatch flag
+      - current commission_agreement_id / label
+      - company_agreements: all CommissionCompanyAgreements for that insurer
+        (across all LOBs) so the frontend can offer a per-policy picker
+
+    Query params:
+      ic_id           filter to a single insurance_company_id
+      mismatch_only=1 only return suspected mismatches
+    """
+    ic_filter = request.args.get("ic_id", type=int)
+    mismatch_only = request.args.get("mismatch_only", "0") == "1"
+
+    q = Policy.query
+    if ic_filter:
+        q = q.filter(Policy.insurance_company_id == ic_filter)
+    policies = q.order_by(
+        Policy.insurance_company_id,
+        Policy.line_of_business_id,
+        Policy.policy_number,
+    ).all()
+
+    # Pre-fetch lookups
+    ic_cache: dict[int, InsuranceCompany] = {}
+    lob_cache: dict[int, LineOfBusiness] = {}
+    # All agreements keyed by insurance_company_id
+    company_agreements_cache: dict[int, list] = {}
+
+    def _get_company_agreements(ic_id: int) -> list:
+        if ic_id not in company_agreements_cache:
+            ags = (
+                CommissionCompanyAgreement.query
+                .filter_by(insurance_company_id=ic_id)
+                .order_by(
+                    CommissionCompanyAgreement.line_of_business_id,
+                    CommissionCompanyAgreement.priority.desc(),
+                )
+                .all()
+            )
+            lob_ids = {ag.line_of_business_id for ag in ags if ag.line_of_business_id}
+            for lid in lob_ids:
+                if lid not in lob_cache:
+                    lob_cache[lid] = db.session.get(LineOfBusiness, lid)
+            company_agreements_cache[ic_id] = [
+                {
+                    "id": ag.id,
+                    "label": ag.label or f"Agreement #{ag.id}",
+                    "line_of_business_id": ag.line_of_business_id,
+                    "line_of_business_name": (
+                        lob_cache.get(ag.line_of_business_id).name
+                        if ag.line_of_business_id and lob_cache.get(ag.line_of_business_id)
+                        else "All LOBs"
+                    ),
+                    "commission_rate": float(ag.commission_rate),
+                    "transaction_types": ag.transaction_types or "All",
+                    "effective_date": ag.effective_date.isoformat() if ag.effective_date else None,
+                    "end_date": ag.end_date.isoformat() if ag.end_date else None,
+                    "priority": ag.priority,
+                }
+                for ag in ags
+            ]
+        return company_agreements_cache[ic_id]
+
+    rows = []
+    for p in policies:
+        ic_id = p.insurance_company_id
+        lob_id = p.line_of_business_id
+
+        if ic_id and ic_id not in ic_cache:
+            ic_cache[ic_id] = db.session.get(InsuranceCompany, ic_id)
+        if lob_id and lob_id not in lob_cache:
+            lob_cache[lob_id] = db.session.get(LineOfBusiness, lob_id)
+
+        ic = ic_cache.get(ic_id)
+        lob = lob_cache.get(lob_id)
+        client = p.client_rel
+
+        lob_name = lob.name if lob else "(unknown)"
+        mismatch = _is_suspected_mismatch(client, lob_name)
+
+        if mismatch_only and not mismatch:
+            continue
+
+        # Current agreement label
+        current_ag = None
+        if p.commission_agreement_id:
+            current_ag = db.session.get(CommissionCompanyAgreement, p.commission_agreement_id)
+
+        rows.append({
+            "policy_id": p.id,
+            "policy_number": p.policy_number,
+            "client_code": p.client_customer_code,
+            "client_name": _client_display_name(client),
+            "client_type": (client.customer_type or "").lower() if client else None,
+            "is_commercial_client": bool(
+                client and (
+                    (client.customer_type or "").lower() == "commercial"
+                    or client.company_name
+                )
+            ) if client else False,
+            "insurance_company_id": ic_id,
+            "insurance_company_name": ic.name if ic else "(unknown)",
+            "line_of_business_id": lob_id,
+            "line_of_business_name": lob_name,
+            "start_date": p.start_date.isoformat() if p.start_date else None,
+            "expiry_date": p.expiry_date.isoformat() if p.expiry_date else None,
+            "premium": float(p.premium) if p.premium else None,
+            "commission_rate": float(p.commission_rate) if p.commission_rate else None,
+            "commission_agreement_id": p.commission_agreement_id,
+            "commission_agreement_label": current_ag.label if current_ag else None,
+            "company_agreements": _get_company_agreements(ic_id) if ic_id else [],
+            "suspected_mismatch": mismatch,
+        })
+
+    return jsonify(rows)
+
+
+# ---------------------------------------------------------------------------
+# PATCH /api/migration/policy/<id>/lob
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/policy/<int:policy_id>/lob", methods=["PATCH"])
+def update_policy_lob(policy_id: int):
+    """
+    Change the line_of_business_id on a single policy.
+    Also clears commission_agreement_id so it gets re-matched on next run.
+
+    Body: { "line_of_business_id": 15 }
+    """
+    data = request.get_json() or {}
+    new_lob_id = data.get("line_of_business_id")
+    if not new_lob_id:
+        return jsonify({"error": "line_of_business_id is required"}), 400
+
+    lob = db.session.get(LineOfBusiness, new_lob_id)
+    if not lob:
+        return jsonify({"error": f"LOB {new_lob_id} not found"}), 404
+
+    policy = db.session.get(Policy, policy_id)
+    if not policy:
+        return jsonify({"error": f"Policy {policy_id} not found"}), 404
+
+    old_lob_id = policy.line_of_business_id
+    policy.line_of_business_id = new_lob_id
+    # Clear stale agreement so next assign-agreements gets a fresh match
+    policy.commission_agreement_id = None
+    db.session.commit()
+
+    return jsonify({
+        "policy_id": policy_id,
+        "old_line_of_business_id": old_lob_id,
+        "new_line_of_business_id": new_lob_id,
+        "new_line_of_business_name": lob.name,
+        "commission_agreement_cleared": True,
+    })
+
+
+# ---------------------------------------------------------------------------
+# PATCH /api/migration/policy/<id>/agreement
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/policy/<int:policy_id>/agreement", methods=["PATCH"])
+def update_policy_agreement(policy_id: int):
+    """
+    Directly set commission_agreement_id on a policy.
+    Pass null agreement_id to clear it.
+
+    Body: { "agreement_id": 12 }   or  { "agreement_id": null }
+    """
+    data = request.get_json() or {}
+    if "agreement_id" not in data:
+        return jsonify({"error": "agreement_id is required (send null to clear)"}), 400
+
+    agreement_id = data["agreement_id"]
+
+    policy = db.session.get(Policy, policy_id)
+    if not policy:
+        return jsonify({"error": f"Policy {policy_id} not found"}), 404
+
+    ag = None
+    if agreement_id is not None:
+        ag = db.session.get(CommissionCompanyAgreement, agreement_id)
+        if not ag:
+            return jsonify({"error": f"Agreement {agreement_id} not found"}), 404
+
+    old_id = policy.commission_agreement_id
+    policy.commission_agreement_id = agreement_id
+    db.session.commit()
+
+    return jsonify({
+        "policy_id": policy_id,
+        "old_agreement_id": old_id,
+        "new_agreement_id": agreement_id,
+        "new_agreement_label": ag.label if ag else None,
+        "new_commission_rate": float(ag.commission_rate) if ag else None,
+    })
+
+
+# ---------------------------------------------------------------------------
+# GET /api/migration/preview-agreements
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/preview-agreements", methods=["GET"])
+def preview_agreements():
+    """
+    Group all policies by (insurance_company, line_of_business) and for each
+    group return the auto-proposed agreement + fallback data so the frontend
+    can render a confirmation table.
+
+    Each row:
+      match_type       'agreement' | 'policy_rate' | 'no_data'
+      proposed_agreement_id  id of best CommissionCompanyAgreement, or null
+      proposed_rate    from the agreement, or avg of existing policy rates
+      fallback_rate    avg commission_rate across policies in this group
+      fallback_rate_count  how many policies have a non-null commission_rate
+      available_agreements  all agreements for this combo (may be empty)
+    """
+    rows = (
+        db.session.query(
+            Policy.insurance_company_id,
+            Policy.line_of_business_id,
+            func.count(Policy.id).label("policy_count"),
+        )
+        .group_by(Policy.insurance_company_id, Policy.line_of_business_id)
+        .all()
+    )
+
+    result = []
+    for row in rows:
+        ic_id = row.insurance_company_id
+        lob_id = row.line_of_business_id
+
+        ic = db.session.get(InsuranceCompany, ic_id) if ic_id else None
+        lob = db.session.get(LineOfBusiness, lob_id) if lob_id else None
+
+        # Average commission_rate for existing policies in this group
+        rate_rows = (
+            db.session.query(Policy.commission_rate)
+            .filter(
+                Policy.insurance_company_id == ic_id,
+                Policy.line_of_business_id == lob_id,
+                Policy.commission_rate.isnot(None),
+            )
+            .all()
+        )
+        rates = [float(r.commission_rate) for r in rate_rows if r.commission_rate]
+        fallback_rate = round(sum(rates) / len(rates), 4) if rates else None
+
+        agreements = _find_agreements_for(ic_id, lob_id) if ic_id and lob_id else []
+        proposed = _pick_best_agreement(agreements, None, date.today()) if agreements else None
+
+        if proposed:
+            match_type = "agreement"
+            proposed_rate = float(proposed.commission_rate)
+        elif fallback_rate is not None:
+            match_type = "policy_rate"
+            proposed_rate = fallback_rate
+        else:
+            match_type = "no_data"
+            proposed_rate = None
+
+        result.append({
+            "insurance_company_id": ic_id,
+            "insurance_company_name": ic.name if ic else "(unknown)",
+            "line_of_business_id": lob_id,
+            "line_of_business_name": lob.name if lob else "(unknown)",
+            "policy_count": row.policy_count,
+            "match_type": match_type,
+            "proposed_agreement_id": proposed.id if proposed else None,
+            "proposed_agreement_label": proposed.label if proposed else None,
+            "proposed_rate": proposed_rate,
+            "fallback_rate": fallback_rate,
+            "fallback_rate_count": len(rates),
+            "available_agreements": [
+                {
+                    "id": ag.id,
+                    "label": ag.label or f"Agreement #{ag.id}",
+                    "commission_rate": float(ag.commission_rate),
+                    "effective_date": ag.effective_date.isoformat() if ag.effective_date else None,
+                    "end_date": ag.end_date.isoformat() if ag.end_date else None,
+                    "transaction_types": ag.transaction_types,
+                    "priority": ag.priority,
+                }
+                for ag in agreements
+            ],
+        })
+
+    # Sort: formal agreements first, then by policy count
+    mt_order = {"agreement": 0, "policy_rate": 1, "no_data": 2}
+    result.sort(key=lambda r: (mt_order.get(r["match_type"], 9), -(r["policy_count"] or 0)))
+
+    return jsonify(result)
+
+
+# ---------------------------------------------------------------------------
+# POST /api/migration/assign-agreements
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/assign-agreements", methods=["POST"])
+def assign_agreements():
+    """
+    Apply company agreement assignments, respecting per-group user overrides.
+
+    Body
+    ----
+    {
+        "dry_run": false,
+        "overrides": [
+            {
+                "insurance_company_id": 5,
+                "line_of_business_id": 2,
+                "agreement_id": 12        // null = skip this group
+            }
+        ]
+    }
+    """
+    data = request.get_json() or {}
+    dry_run = bool(data.get("dry_run", False))
+    overrides_raw: list[dict] = data.get("overrides", [])
+
+    override_map: dict[tuple, int | None] = {
+        (o.get("insurance_company_id"), o.get("line_of_business_id")): o.get("agreement_id")
+        for o in overrides_raw
+        if o.get("insurance_company_id") and o.get("line_of_business_id")
+    }
+
+    def _resolve(ic_id, lob_id, tx_type, on_date) -> int | None:
+        key = (ic_id, lob_id)
+        if key in override_map:
+            return override_map[key]
+        ags = _find_agreements_for(ic_id, lob_id)
+        ag = _pick_best_agreement(ags, tx_type, on_date)
+        return ag.id if ag else None
+
+    pm = pu = pnd = em = eu = end_ = 0
+
+    for p in Policy.query.filter(Policy.commission_agreement_id.is_(None)).all():
+        if not p.insurance_company_id or not p.line_of_business_id:
+            pnd += 1; continue
+        ag_id = _resolve(p.insurance_company_id, p.line_of_business_id, None, p.start_date)
+        if ag_id:
+            if not dry_run: p.commission_agreement_id = ag_id
+            pm += 1
+        else:
+            pu += 1
+
+    for ev in (PolicyEvent.query
+               .filter(PolicyEvent.deleted_at.is_(None))
+               .filter(PolicyEvent.commission_agreement_id.is_(None)).all()):
+        ic_id = ev.insurance_company_id or (ev.policy.insurance_company_id if ev.policy else None)
+        lob_id = ev.line_of_business_id or (ev.policy.line_of_business_id if ev.policy else None)
+        if not ic_id or not lob_id:
+            end_ += 1; continue
+        ag_id = _resolve(ic_id, lob_id, ev.transaction_type,
+                         ev.start_date or (ev.policy.start_date if ev.policy else None))
+        if ag_id:
+            if not dry_run: ev.commission_agreement_id = ag_id
+            em += 1
+        else:
+            eu += 1
+
+    if not dry_run:
+        db.session.commit()
+
+    return jsonify({
+        "dry_run": dry_run,
+        "policies": {"evaluated": pm + pu + pnd, "matched": pm, "unmatched": pu, "skipped_no_data": pnd},
+        "events":   {"evaluated": em + eu + end_, "matched": em, "unmatched": eu, "skipped_no_data": end_},
+    })
+
+
+# ---------------------------------------------------------------------------
+# POST /api/migration/recalculate-commissions
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/recalculate-commissions", methods=["POST"])
+def recalculate_commissions():
+    """Run CommissionCalculator on events with no commission_calculation_id."""
+    data = request.get_json() or {}
+    dry_run = bool(data.get("dry_run", False))
+    override_user_id = data.get("user_id")
+
+    events = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.commission_calculation_id.is_(None))
+        .order_by(PolicyEvent.id)
+        .all()
+    )
+
+    calculated = skipped_zero = 0
+    errors: list[dict] = []
+    total_commission = Decimal("0")
+
+    for ev in events:
+        try:
+            premium = ev.premium or Decimal("0")
+            if premium == 0:
+                skipped_zero += 1; continue
+            if dry_run:
+                calculated += 1; continue
+            uid = override_user_id or (ev.policy.writing_user_id if ev.policy else None)
+            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
+            if calc:
+                calculated += 1
+                total_commission += calc.user_amount or Decimal("0")
+        except Exception as exc:
+            errors.append({"event_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
+
+    if not dry_run and calculated > 0:
+        db.session.commit()
+
+    return jsonify({
+        "dry_run": dry_run,
+        "events_evaluated": len(events),
+        "calculated": calculated,
+        "skipped_zero_premium": skipped_zero,
+        "error_count": len(errors),
+        "errors": errors[:20],
+        "total_user_commission": float(total_commission),
+    })
+
+
+# ---------------------------------------------------------------------------
+# POST /api/migration/run-all
+# ---------------------------------------------------------------------------
+
+@migration_bp.route("/run-all", methods=["POST"])
+def run_all():
+    """
+    Full pipeline with user-confirmed agreement overrides.
+
+    Body
+    ----
+    {
+        "user_id": 1,
+        "dry_run": false,
+        "overwrite_existing": false,
+        "agreement_overrides": [
+            { "insurance_company_id": 5, "line_of_business_id": 2, "agreement_id": 12 }
+        ]
+    }
+    """
+    data = request.get_json() or {}
+    user_id = data.get("user_id")
+    dry_run = bool(data.get("dry_run", False))
+    overwrite = bool(data.get("overwrite_existing", False))
+    agreement_overrides: list[dict] = data.get("agreement_overrides", [])
+
+    if not user_id:
+        return jsonify({"error": "user_id is required"}), 400
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": f"User {user_id} not found"}), 404
+    if not user.branch_id:
+        return jsonify({"error": f"User {user_id} has no branch_id"}), 422
+
+    results: dict = {"dry_run": dry_run, "steps": {}}
+
+    # Step 1 — assign user -----------------------------------------------
+    if overwrite:
+        policies = Policy.query.all()
+    else:
+        ids = {
+            p.id for p in
+            Policy.query.filter(
+                (Policy.branch_id.is_(None)) | (Policy.writing_user_id.is_(None))
+            ).all()
+        }
+        policies = Policy.query.filter(Policy.id.in_(ids)).all() if ids else []
+
+    b_set = u_set = 0
+    for p in policies:
+        if p.branch_id is None or overwrite:
+            if not dry_run: p.branch_id = user.branch_id
+            b_set += 1
+        if p.writing_user_id is None or overwrite:
+            if not dry_run: p.writing_user_id = user.id
+            u_set += 1
+
+    results["steps"]["assign_user"] = {
+        "target_user": _user_summary(user),
+        "policies_evaluated": len(policies),
+        "branch_id_set": b_set,
+        "writing_user_id_set": u_set,
+    }
+
+    # Step 2 — assign agreements -----------------------------------------
+    override_map: dict[tuple, int | None] = {
+        (o["insurance_company_id"], o["line_of_business_id"]): o.get("agreement_id")
+        for o in agreement_overrides
+        if o.get("insurance_company_id") and o.get("line_of_business_id")
+    }
+
+    def _res(ic, lb, tx, dt):
+        key = (ic, lb)
+        if key in override_map:
+            return override_map[key]
+        ag = _pick_best_agreement(_find_agreements_for(ic, lb), tx, dt)
+        return ag.id if ag else None
+
+    pm = pu = pnd = em = eu = end_ = 0
+    for p in Policy.query.filter(Policy.commission_agreement_id.is_(None)).all():
+        if not p.insurance_company_id or not p.line_of_business_id:
+            pnd += 1; continue
+        ag_id = _res(p.insurance_company_id, p.line_of_business_id, None, p.start_date)
+        if ag_id:
+            if not dry_run: p.commission_agreement_id = ag_id
+            pm += 1
+        else:
+            pu += 1
+
+    for ev in (PolicyEvent.query.filter(PolicyEvent.deleted_at.is_(None))
+               .filter(PolicyEvent.commission_agreement_id.is_(None)).all()):
+        ic = ev.insurance_company_id or (ev.policy.insurance_company_id if ev.policy else None)
+        lb = ev.line_of_business_id or (ev.policy.line_of_business_id if ev.policy else None)
+        if not ic or not lb:
+            end_ += 1; continue
+        ag_id = _res(ic, lb, ev.transaction_type,
+                     ev.start_date or (ev.policy.start_date if ev.policy else None))
+        if ag_id:
+            if not dry_run: ev.commission_agreement_id = ag_id
+            em += 1
+        else:
+            eu += 1
+
+    results["steps"]["assign_agreements"] = {
+        "policies_matched": pm, "policies_unmatched": pu, "policies_skipped_no_data": pnd,
+        "events_matched": em, "events_unmatched": eu, "events_skipped_no_data": end_,
+    }
+
+    if not dry_run:
+        db.session.flush()
+
+    # Step 3 — recalculate commissions -----------------------------------
+    all_events = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.commission_calculation_id.is_(None))
+        .order_by(PolicyEvent.id)
+        .all()
+    )
+
+    cd = cs = 0
+    cerr: list[dict] = []
+    total_uc = Decimal("0")
+
+    for ev in all_events:
+        try:
+            if (ev.premium or Decimal("0")) == 0:
+                cs += 1; continue
+            if dry_run:
+                cd += 1; continue
+            uid = (ev.policy.writing_user_id if ev.policy else None) or user_id
+            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
+            if calc:
+                cd += 1
+                total_uc += calc.user_amount or Decimal("0")
+        except Exception as exc:
+            cerr.append({"event_id": ev.id, "error": str(exc)})
+
+    results["steps"]["recalculate_commissions"] = {
+        "events_evaluated": len(all_events),
+        "calculated": cd,
+        "skipped_zero_premium": cs,
+        "errors": len(cerr),
+        "error_details": cerr[:10],
+        "total_user_commission": float(total_uc),
+    }
+
+    if not dry_run:
+        db.session.commit()
+
+    results["final_status"] = {
+        "policies_null_branch": Policy.query.filter(Policy.branch_id.is_(None)).count(),
+        "policies_null_writing_user": Policy.query.filter(Policy.writing_user_id.is_(None)).count(),
+        "policies_null_agreement": Policy.query.filter(Policy.commission_agreement_id.is_(None)).count(),
+        "events_no_calc": (
+            PolicyEvent.query
+            .filter(PolicyEvent.deleted_at.is_(None))
+            .filter(PolicyEvent.commission_calculation_id.is_(None))
+            .count()
+        ),
+    }
+    results["final_status"]["all_complete"] = all(
+        v == 0 for v in results["final_status"].values() if isinstance(v, int)
+    )
+    return jsonify(results)
+

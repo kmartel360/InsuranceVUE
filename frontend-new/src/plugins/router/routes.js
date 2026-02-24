@@ -123,6 +123,12 @@ export const routes = [
         component: () => import('@/views/pages/admin/UserForm.vue'),
         meta: { requiresAdmin: true },
       },
+      {
+        path: 'admin/data-migration',
+        name: 'DataMigration',
+        component: () => import('@/views/pages/admin/DataMigration.vue'),
+        meta: { requiresAdmin: true },
+      },
       // Template Management System (Phase 2)
       {
         path: 'admin/template-management',

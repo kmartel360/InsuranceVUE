@@ -10,8 +10,10 @@ from .organizations import organizations_bp
 from .commissions import commissions_bp
 from .users_extended import users_extended_bp
 from .statements import statements_bp
+from .migration import migration_bp
 
 api_bp.register_blueprint(organizations_bp)
 api_bp.register_blueprint(commissions_bp)
 api_bp.register_blueprint(users_extended_bp)
 api_bp.register_blueprint(statements_bp)
+api_bp.register_blueprint(migration_bp)

@@ -70,7 +70,7 @@ def create_app(config_object=Config):
         response.headers['X-Frame-Options'] = 'DENY'
         # X-XSS-Protection is deprecated and can cause issues in modern browsers;
         # CSP (set below / by nginx) is the correct replacement.
-        response.headers.discard('X-XSS-Protection')
+        response.headers.pop('X-XSS-Protection', None)
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
         response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=()'
         # HSTS: tell browsers to use HTTPS for 1 year, include subdomains.

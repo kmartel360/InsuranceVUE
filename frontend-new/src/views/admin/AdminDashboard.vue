@@ -68,6 +68,7 @@ const sections: AdminCard[] = [
     links: [
       { label: 'System Settings', to: '/admin/system-settings', icon: 'lucide:settings-2' },
       { label: 'Data Integrity', to: '/data-integrity', icon: 'lucide:database' },
+      { label: 'Data Migration', to: '/admin/data-migration', icon: 'lucide:database-zap' },
       { label: 'Email Templates', to: '/email-templates', icon: 'lucide:mail' },
     ],
   },
