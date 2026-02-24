@@ -67,6 +67,10 @@
                   {{ policyMismatchCount }}
                 </VChip>
               </VTab>
+              <VTab value="reconciliation">
+                <VIcon icon="lucide:refresh-cw" start />
+                Data Reconciliation
+              </VTab>
             </VTabs>
 
             <VDivider />
@@ -863,6 +867,135 @@
                 </VAlert>
               </VWindowItem>
 
+              <!-- ============================================================
+                   DATA RECONCILIATION TAB
+                   ============================================================ -->
+              <VWindowItem value="reconciliation">
+                <div class="d-flex align-center gap-3 mb-4">
+                  <VIcon icon="lucide:refresh-cw" color="primary" />
+                  <div>
+                    <div class="text-subtitle-1 font-weight-semibold">Data Reconciliation</div>
+                    <div class="text-body-2 text-medium-emphasis">
+                      Backfills missing event fields, sets transaction categories, syncs policy status, and recalculates commissions.
+                      Run a dry run first to preview before/after totals and any commission drift.
+                    </div>
+                  </div>
+                </div>
+
+                <VCard variant="outlined" rounded="lg" class="mb-5">
+                  <VCardText class="d-flex align-center justify-space-between flex-wrap gap-4">
+                    <div class="d-flex align-center gap-6 flex-wrap">
+                      <VSwitch
+                        v-model="reconciliation.dryRun"
+                        color="warning"
+                        label="Dry Run (preview only — no changes saved)"
+                        hide-details
+                      />
+                    </div>
+                    <VBtn
+                      :color="reconciliation.dryRun ? 'warning' : 'primary'"
+                      :loading="reconciliation.loading"
+                      :prepend-icon="reconciliation.dryRun ? 'lucide:eye' : 'lucide:play'"
+                      @click="runReconciliation"
+                    >
+                      {{ reconciliation.dryRun ? 'Preview (Dry Run)' : 'Run Reconciliation' }}
+                    </VBtn>
+                  </VCardText>
+                </VCard>
+
+                <VAlert v-if="reconciliation.error" type="error" variant="tonal" rounded="lg" class="mb-4" closable @click:close="reconciliation.error = null">
+                  {{ reconciliation.error }}
+                </VAlert>
+
+                <template v-if="reconciliation.result">
+                  <VAlert
+                    :type="reconciliation.dryRun ? 'info' : 'success'"
+                    variant="tonal"
+                    rounded="lg"
+                    class="mb-5"
+                  >
+                    {{ reconciliation.dryRun ? 'Dry run complete — no data was changed.' : 'Reconciliation applied successfully.' }}
+                  </VAlert>
+
+                  <!-- Before / After Totals -->
+                  <VRow class="mb-5">
+                    <VCol cols="12" sm="4">
+                      <VCard variant="tonal" color="secondary" rounded="lg">
+                        <VCardText class="text-center">
+                          <div class="text-caption text-medium-emphasis mb-1">Total Premium (events)</div>
+                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.premium_before) }}</div>
+                          <div class="text-body-2 text-medium-emphasis mt-1">unchanged</div>
+                        </VCardText>
+                      </VCard>
+                    </VCol>
+                    <VCol cols="12" sm="4">
+                      <VCard variant="tonal" :color="reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success'" rounded="lg">
+                        <VCardText class="text-center">
+                          <div class="text-caption text-medium-emphasis mb-1">Commission Before</div>
+                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_before) }}</div>
+                        </VCardText>
+                      </VCard>
+                    </VCol>
+                    <VCol cols="12" sm="4">
+                      <VCard variant="tonal" :color="reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success'" rounded="lg">
+                        <VCardText class="text-center">
+                          <div class="text-caption text-medium-emphasis mb-1">Commission After</div>
+                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_after) }}</div>
+                          <div class="text-body-2 mt-1" :class="reconciliation.result.totals.commission_delta !== 0 ? 'text-warning' : 'text-success'">
+                            {{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }} drift
+                          </div>
+                        </VCardText>
+                      </VCard>
+                    </VCol>
+                  </VRow>
+
+                  <!-- Drift table -->
+                  <template v-if="reconciliationDrift.length > 0">
+                    <div class="text-subtitle-2 font-weight-semibold mb-2 d-flex align-center gap-2">
+                      <VIcon icon="lucide:alert-triangle" color="warning" size="16" />
+                      Commission Drift Detected ({{ reconciliationDrift.length }} policies)
+                    </div>
+                    <VTable density="compact" class="mb-5 rounded-lg border">
+                      <thead>
+                        <tr>
+                          <th>Policy Number</th>
+                          <th class="text-right">Before</th>
+                          <th class="text-right">After</th>
+                          <th class="text-right">Delta</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="d in reconciliationDrift" :key="d.policy_id">
+                          <td>{{ d.policy_number }}</td>
+                          <td class="text-right">${{ fmtNum(d.commission_before) }}</td>
+                          <td class="text-right">${{ fmtNum(d.commission_after) }}</td>
+                          <td class="text-right" :class="d.delta < 0 ? 'text-error' : 'text-warning'">
+                            {{ d.delta >= 0 ? '+' : '' }}${{ fmtNum(d.delta) }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </VTable>
+                  </template>
+
+                  <!-- Step details -->
+                  <div class="text-subtitle-2 font-weight-semibold mb-3">Step Details</div>
+                  <VExpansionPanels variant="accordion" class="rounded-lg border">
+                    <VExpansionPanel
+                      v-for="step in reconciliation.result.steps"
+                      :key="step.step"
+                    >
+                      <VExpansionPanelTitle class="font-weight-medium">
+                        <VIcon icon="lucide:check-circle" size="16" color="success" class="mr-2" />
+                        Step {{ step.step }}: {{ step.name }}
+                      </VExpansionPanelTitle>
+                      <VExpansionPanelText>
+                        <pre class="text-body-2 text-medium-emphasis" style="white-space: pre-wrap; word-break: break-word;">{{ JSON.stringify(step, null, 2) }}</pre>
+                      </VExpansionPanelText>
+                    </VExpansionPanel>
+                  </VExpansionPanels>
+                </template>
+              </VWindowItem>
+
             </VWindow>
           </VCardText>
         </VCard>
@@ -929,6 +1062,9 @@ const commissionStep = ref({ dryRun: true, loading: false, result: null, error: 
 // Run all
 const runAll = ref({ dryRun: true, overwrite: false, loading: false, result: null, error: null })
 
+// Data Reconciliation
+const reconciliation = ref({ dryRun: true, loading: false, result: null, error: null })
+
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
@@ -940,6 +1076,12 @@ onMounted(async () => {
 const policyMismatchCount = computed(() =>
   allPolicies.value.filter(p => p.suspected_mismatch).length
 )
+
+const reconciliationDrift = computed(() => {
+  const steps = reconciliation.value.result?.steps || []
+  const step7 = steps.find(s => s.step === 7)
+  return step7?.drift_policies || []
+})
 
 const filteredPolicies = computed(() => {
   let rows = allPolicies.value
@@ -1409,6 +1551,28 @@ async function runAllSteps() {
   } finally {
     runAll.value.loading = false
   }
+}
+
+async function runReconciliation() {
+  reconciliation.value.loading = true
+  reconciliation.value.result = null
+  reconciliation.value.error = null
+  try {
+    const r = await axios.post(`${API}/api/migration/data-reconciliation`, {
+      dry_run: reconciliation.value.dryRun,
+    })
+    reconciliation.value.result = r.data
+    if (!reconciliation.value.dryRun) await fetchStatus()
+  } catch (e) {
+    reconciliation.value.error = e.response?.data?.error || e.message
+  } finally {
+    reconciliation.value.loading = false
+  }
+}
+
+function fmtNum(val) {
+  if (val == null) return '0.00'
+  return Number(val).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 </script>
 <style scoped>

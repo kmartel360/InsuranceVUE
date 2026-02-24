@@ -83,7 +83,7 @@ def render_email_template(template_text, client=None, policy=None, insurance_com
             'latest_premium': format_currency(policy.latest_premium),
             'is_active': 'Yes' if policy.is_active else 'No',
             'commission_rate': f'{float(policy.commission_rate or 0) * 100:.2f}%' if policy.commission_rate else '',
-            'statement_month': format_date(policy.statement_month),
+            'statement_month': format_date(policy.last_statement_date),
             'actual_commission': format_currency(policy.actual_commission),
         })
         

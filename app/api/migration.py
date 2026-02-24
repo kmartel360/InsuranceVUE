@@ -786,6 +786,408 @@ def recalculate_commissions():
 # POST /api/migration/run-all
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# POST /api/migration/data-reconciliation
+# ---------------------------------------------------------------------------
+
+# Maps transaction_type → transaction_category
+_TX_CATEGORY = {
+    'NBS': 'inception', 'RWL': 'inception', 'REW': 'inception',
+    'PCH': 'endorsement',
+    'RII': 'reinstatement', 'REI': 'reinstatement',
+    'XLC': 'cancellation',
+}
+
+
+@migration_bp.route("/data-reconciliation", methods=["POST"])
+def data_reconciliation():
+    """
+    Full data reconciliation pipeline with dry-run support.
+
+    Runs the following steps in order:
+      1. Backfill PolicyEvent LOB / insurance_company / commission_agreement from parent Policy
+      2. Backfill PolicyEvent.transaction_date (first of statement_month) where NULL
+      3. Backfill Policy.premium from earliest NBS/RWL event where Policy.premium is NULL
+      4. Backfill PolicyEvent.branch_id / writing_user_id from parent Policy
+      5. Set PolicyEvent.transaction_category from transaction_type
+      6. Set Policy.policy_status from event history (XLC → cancelled; lapsed if expired)
+      7. Recalculate CommissionCalculation records — reports before/after totals and drift
+
+    Body: { "dry_run": true }
+    """
+    from datetime import date as _date
+    import calendar
+
+    data = request.get_json() or {}
+    dry_run = bool(data.get("dry_run", True))
+    steps = []
+
+    # ── helpers ──────────────────────────────────────────────────────────────
+    def _first_of_month(ym_str: str):
+        """'2025-06' → date(2025, 6, 1)"""
+        try:
+            return _date(int(ym_str[:4]), int(ym_str[5:7]), 1)
+        except Exception:
+            return None
+
+    # ── capture commission totals BEFORE any changes ─────────────────────────
+    before_premium = db.session.query(
+        func.coalesce(func.sum(PolicyEvent.premium), 0)
+    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+
+    before_commission = db.session.query(
+        func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
+    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 1 – Backfill event LOB / insurance_company / commission_agreement
+    # ─────────────────────────────────────────────────────────────────────────
+    s1_lob = s1_ic = s1_ag = 0
+    s1_samples = []
+
+    events_missing = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(
+            (PolicyEvent.line_of_business_id.is_(None)) |
+            (PolicyEvent.insurance_company_id.is_(None)) |
+            (PolicyEvent.commission_agreement_id.is_(None))
+        )
+        .all()
+    )
+
+    for ev in events_missing:
+        p = ev.policy
+        if not p:
+            continue
+        changed = {}
+        if ev.line_of_business_id is None and p.line_of_business_id:
+            changed['line_of_business_id'] = (None, p.line_of_business_id)
+            if not dry_run:
+                ev.line_of_business_id = p.line_of_business_id
+            s1_lob += 1
+        if ev.insurance_company_id is None and p.insurance_company_id:
+            changed['insurance_company_id'] = (None, p.insurance_company_id)
+            if not dry_run:
+                ev.insurance_company_id = p.insurance_company_id
+            s1_ic += 1
+        if ev.commission_agreement_id is None and p.commission_agreement_id:
+            changed['commission_agreement_id'] = (None, p.commission_agreement_id)
+            if not dry_run:
+                ev.commission_agreement_id = p.commission_agreement_id
+            s1_ag += 1
+        if changed and len(s1_samples) < 5:
+            s1_samples.append({
+                "event_id": ev.id,
+                "policy_number": ev.policy_number,
+                "fields": {k: {"before": v[0], "after": v[1]} for k, v in changed.items()},
+            })
+
+    steps.append({
+        "step": 1,
+        "name": "Backfill event LOB / company / agreement",
+        "events_evaluated": len(events_missing),
+        "lob_filled": s1_lob,
+        "insurance_company_filled": s1_ic,
+        "agreement_filled": s1_ag,
+        "samples": s1_samples,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 2 – Backfill transaction_date from statement_month
+    # ─────────────────────────────────────────────────────────────────────────
+    events_no_tx_date = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.transaction_date.is_(None))
+        .filter(PolicyEvent.statement_month.isnot(None))
+        .all()
+    )
+
+    s2_filled = 0
+    s2_samples = []
+    for ev in events_no_tx_date:
+        td = _first_of_month(ev.statement_month)
+        if td:
+            if len(s2_samples) < 5:
+                s2_samples.append({
+                    "event_id": ev.id,
+                    "policy_number": ev.policy_number,
+                    "statement_month": ev.statement_month,
+                    "transaction_date_set": td.isoformat(),
+                })
+            if not dry_run:
+                ev.transaction_date = td
+            s2_filled += 1
+
+    steps.append({
+        "step": 2,
+        "name": "Backfill transaction_date from statement_month",
+        "events_evaluated": len(events_no_tx_date),
+        "filled": s2_filled,
+        "samples": s2_samples,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 3 – Backfill Policy.premium from earliest NBS/RWL event
+    # ─────────────────────────────────────────────────────────────────────────
+    policies_no_premium = Policy.query.filter(Policy.premium.is_(None)).all()
+    s3_filled = 0
+    s3_samples = []
+
+    for p in policies_no_premium:
+        earliest = (
+            PolicyEvent.query
+            .filter(
+                PolicyEvent.policy_id == p.id,
+                PolicyEvent.transaction_type.in_(['NBS', 'RWL']),
+                PolicyEvent.premium.isnot(None),
+                PolicyEvent.deleted_at.is_(None),
+            )
+            .order_by(PolicyEvent.start_date.asc(), PolicyEvent.id.asc())
+            .first()
+        )
+        if earliest and earliest.premium:
+            if len(s3_samples) < 5:
+                s3_samples.append({
+                    "policy_id": p.id,
+                    "policy_number": p.policy_number,
+                    "source_event_id": earliest.id,
+                    "premium_set": float(earliest.premium),
+                })
+            if not dry_run:
+                p.premium = earliest.premium
+            s3_filled += 1
+
+    steps.append({
+        "step": 3,
+        "name": "Backfill Policy.premium from earliest NBS/RWL event",
+        "policies_evaluated": len(policies_no_premium),
+        "filled": s3_filled,
+        "samples": s3_samples,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 4 – Backfill PolicyEvent.branch_id / writing_user_id
+    # ─────────────────────────────────────────────────────────────────────────
+    events_no_branch = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(
+            (PolicyEvent.branch_id.is_(None)) |
+            (PolicyEvent.writing_user_id.is_(None))
+        )
+        .all()
+    )
+
+    s4_branch = s4_user = 0
+    for ev in events_no_branch:
+        p = ev.policy
+        if not p:
+            continue
+        if ev.branch_id is None and p.branch_id:
+            if not dry_run:
+                ev.branch_id = p.branch_id
+            s4_branch += 1
+        if ev.writing_user_id is None and p.writing_user_id:
+            if not dry_run:
+                ev.writing_user_id = p.writing_user_id
+            s4_user += 1
+
+    steps.append({
+        "step": 4,
+        "name": "Backfill PolicyEvent branch_id / writing_user_id",
+        "events_evaluated": len(events_no_branch),
+        "branch_filled": s4_branch,
+        "writing_user_filled": s4_user,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 5 – Set PolicyEvent.transaction_category
+    # ─────────────────────────────────────────────────────────────────────────
+    events_no_cat = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.transaction_category.is_(None))
+        .all()
+    )
+
+    s5_filled = s5_unknown = 0
+    for ev in events_no_cat:
+        cat = _TX_CATEGORY.get((ev.transaction_type or '').upper())
+        if cat:
+            if not dry_run:
+                ev.transaction_category = cat
+            s5_filled += 1
+        else:
+            s5_unknown += 1
+
+    steps.append({
+        "step": 5,
+        "name": "Set transaction_category from transaction_type",
+        "events_evaluated": len(events_no_cat),
+        "filled": s5_filled,
+        "unknown_types": s5_unknown,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 6 – Set Policy.policy_status
+    # ─────────────────────────────────────────────────────────────────────────
+    policies_default = Policy.query.filter(Policy.policy_status == 'active').all()
+    today = _date.today()
+    s6_cancelled = s6_lapsed = s6_expired = s6_samples = 0
+    s6_sample_list = []
+
+    for p in policies_default:
+        # Check for XLC event → cancelled
+        xlc = (
+            PolicyEvent.query
+            .filter(
+                PolicyEvent.policy_id == p.id,
+                PolicyEvent.transaction_type == 'XLC',
+                PolicyEvent.deleted_at.is_(None),
+            )
+            .order_by(PolicyEvent.transaction_date.desc(), PolicyEvent.id.desc())
+            .first()
+        )
+        if xlc:
+            new_status = 'cancelled'
+            cancel_date = xlc.transaction_date or xlc.start_date
+            if not dry_run:
+                p.policy_status = new_status
+                p.cancellation_date = cancel_date
+            s6_cancelled += 1
+            if len(s6_sample_list) < 5:
+                s6_sample_list.append({
+                    "policy_id": p.id, "policy_number": p.policy_number,
+                    "new_status": new_status, "cancellation_date": cancel_date.isoformat() if cancel_date else None,
+                })
+            continue
+
+        # Check if past expiry with no renewal → lapsed
+        if p.expiry_date and p.expiry_date < today and not p.is_active:
+            # See if there's a successor policy (same number, later start)
+            successor = Policy.query.filter(
+                Policy.policy_number == p.policy_number,
+                Policy.id != p.id,
+                Policy.start_date > p.start_date,
+            ).first()
+            if not successor:
+                if not dry_run:
+                    p.policy_status = 'lapsed'
+                s6_lapsed += 1
+            else:
+                if not dry_run:
+                    p.policy_status = 'expired'
+                s6_expired += 1
+
+    steps.append({
+        "step": 6,
+        "name": "Set Policy.policy_status",
+        "policies_evaluated": len(policies_default),
+        "set_cancelled": s6_cancelled,
+        "set_lapsed": s6_lapsed,
+        "set_expired": s6_expired,
+        "samples": s6_sample_list,
+    })
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # STEP 7 – Recalculate CommissionCalculation records
+    # ─────────────────────────────────────────────────────────────────────────
+    events_for_calc = (
+        PolicyEvent.query
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(PolicyEvent.commission_calculation_id.is_(None))
+        .filter(PolicyEvent.premium.isnot(None))
+        .order_by(PolicyEvent.id)
+        .all()
+    )
+
+    s7_calculated = s7_skipped = 0
+    s7_errors = []
+    s7_new_commission = Decimal("0")
+    s7_drift_policies = []
+
+    # Per-policy before totals for drift detection
+    policy_before = {}
+    for ev in events_for_calc:
+        pid = ev.policy_id
+        amt = Decimal(str(ev.actual_commission or 0))
+        policy_before[pid] = policy_before.get(pid, Decimal("0")) + amt
+
+    for ev in events_for_calc:
+        try:
+            if (ev.premium or Decimal("0")) == 0:
+                s7_skipped += 1
+                continue
+            if dry_run:
+                # Estimate using commission_rate on event
+                rate = ev.commission_rate or Decimal("0")
+                est = (ev.premium or Decimal("0")) * rate
+                s7_new_commission += est
+                s7_calculated += 1
+                continue
+            uid = ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
+            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
+            if calc:
+                s7_calculated += 1
+                s7_new_commission += calc.user_amount or Decimal("0")
+        except Exception as exc:
+            s7_errors.append({"event_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
+
+    if not dry_run and s7_calculated > 0:
+        db.session.flush()
+        # After flush: collect per-policy after totals for drift
+        for pid in policy_before:
+            after_amt = db.session.query(
+                func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
+            ).filter(PolicyEvent.policy_id == pid, PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+            delta = after_amt - policy_before[pid]
+            if abs(delta) > Decimal("0.01"):
+                pol = db.session.get(Policy, pid)
+                s7_drift_policies.append({
+                    "policy_id": pid,
+                    "policy_number": pol.policy_number if pol else None,
+                    "commission_before": float(policy_before[pid]),
+                    "commission_after": float(after_amt),
+                    "delta": float(delta),
+                })
+
+    # Capture after-totals
+    after_premium = before_premium  # premium itself doesn't change
+    after_commission = db.session.query(
+        func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
+    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0") if not dry_run else (
+        before_commission + s7_new_commission
+    )
+
+    steps.append({
+        "step": 7,
+        "name": "Recalculate commission calculations",
+        "events_evaluated": len(events_for_calc),
+        "calculated": s7_calculated,
+        "skipped_zero_premium": s7_skipped,
+        "error_count": len(s7_errors),
+        "errors": s7_errors[:10],
+        "drift_policies": s7_drift_policies[:20],
+    })
+
+    if not dry_run:
+        db.session.commit()
+
+    return jsonify({
+        "dry_run": dry_run,
+        "totals": {
+            "premium_before": float(before_premium),
+            "premium_after": float(after_premium),
+            "commission_before": float(before_commission),
+            "commission_after": float(after_commission),
+            "commission_delta": float(after_commission - before_commission),
+        },
+        "steps": steps,
+    })
+
+
 @migration_bp.route("/run-all", methods=["POST"])
 def run_all():
     """

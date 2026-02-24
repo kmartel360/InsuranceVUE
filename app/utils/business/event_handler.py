@@ -44,6 +44,14 @@ class PolicyEventHandler:
     DELTA_TYPES = {'PCH'}  # Add delta to current premium
     CANCEL_TYPES = {'XLC', 'CANCEL'}  # Mark policy as inactive
     REINSTATE_TYPES = {'REI', 'REINSTATE', 'REINSTATEMENT'}  # Mark policy as active
+
+    # Maps transaction_type → transaction_category stored on PolicyEvent
+    TRANSACTION_CATEGORY_MAP = {
+        'NBS': 'inception', 'RWL': 'inception', 'REW': 'inception',
+        'PCH': 'endorsement',
+        'RII': 'reinstatement', 'REI': 'reinstatement',
+        'XLC': 'cancellation',
+    }
     
     # Legacy fallback commission share (65%) — used only when no CommissionStructure is configured
     AGENT_SHARE = Decimal('0.65')
@@ -187,6 +195,7 @@ class PolicyEventHandler:
             client_customer_code=policy.client_customer_code,
             policy_number=policy.policy_number,
             transaction_type=transaction_type,
+            transaction_category=self.TRANSACTION_CATEGORY_MAP.get(transaction_type),
             start_date=start_date,
             expiry_date=expiry_date,
             transaction_date=transaction_date,
@@ -195,7 +204,9 @@ class PolicyEventHandler:
             actual_commission=actual_commission,
             statement_month=statement_month_str,
             line_of_business_id=event_data.get('line_of_business_id') or policy.line_of_business_id,
-            insurance_company_id=event_data.get('insurance_company_id') or policy.insurance_company_id
+            insurance_company_id=event_data.get('insurance_company_id') or policy.insurance_company_id,
+            branch_id=policy.branch_id,
+            writing_user_id=policy.writing_user_id,
         )
         
         db.session.add(event)

@@ -671,7 +671,11 @@ class Policy(db.Model):
     # 'agency_bill' = client pays brokerage, brokerage remits net to insurer
     # 'company_bill' = client pays insurer directly, insurer pays commission to brokerage
     billing_type = db.Column(db.String(20), nullable=False, default='company_bill')
-    statement_month = db.Column(db.Date)
+    # Tracks the last month this policy appeared in a statement reconciliation
+    last_statement_date = db.Column(db.Date)
+    # Policy lifecycle: active | cancelled | lapsed | non_renewed | expired
+    policy_status = db.Column(db.String(20), nullable=False, default='active')
+    cancellation_date = db.Column(db.Date, nullable=True)  # Effective date for XLC events
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
     # Optimistic locking version
@@ -826,10 +830,17 @@ class PolicyEvent(db.Model):
     commission_agreement_id = db.Column(
         db.Integer, db.ForeignKey('commission_company_agreements.id', ondelete='SET NULL'), nullable=True
     )
+    # inception | endorsement | reinstatement | cancellation (derived from transaction_type at insert)
+    transaction_category = db.Column(db.String(20), nullable=True, index=True)
+    # Branch and agent at time of transaction (always mirrors parent policy; enables future transfer tracking)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
+    writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     # Relationships
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
     commission_agreement_rel = db.relationship("CommissionCompanyAgreement", foreign_keys=[commission_agreement_id])
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+    branch_rel = db.relationship("Branch", foreign_keys=[branch_id])
+    writing_user_rel = db.relationship("User", foreign_keys=[writing_user_id])
 
     def commission_amount(self):
         """Calculate total commission from premium and rate"""
