@@ -259,10 +259,6 @@ const openNonRenewDialog = (term: RenewalTerm): void => {
   showActionDialog.value = true
 }
 
-const confirmNonRenew = (term: RenewalTerm): void => {
-  openNonRenewDialog(term)
-}
-
 const showSnackbar = (text: string, color: string = 'success'): void => {
   snackbarText.value = text
   snackbarColor.value = color

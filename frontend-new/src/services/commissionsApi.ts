@@ -44,6 +44,7 @@ export interface AgreementSearchParams extends PaginationParams {
   insurance_company_id?: number
   line_of_business_id?: number
   is_active?: boolean
+  per_page?: number
 }
 
 export interface CalculationSearchParams {
