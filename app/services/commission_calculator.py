@@ -132,7 +132,17 @@ class CommissionCalculator:
             
             # Calculate transaction date (use transaction_date or start_date)
             transaction_date = event.transaction_date or event.start_date or date.today()
-            
+
+            # PCH / XLC / REI / RII / RNN etc. are derived from the parent term's origin
+            # transaction type (NBS for new business, RWL for renewals).  Use that origin
+            # type for commission structure lookup so the split percentages are correct.
+            _ORIGIN_TYPES = {'NBS', 'RWL', 'REW'}   # these look up themselves
+            _origin_tx_type = (
+                event.transaction_type
+                if event.transaction_type in _ORIGIN_TYPES
+                else ('RWL' if (policy.is_renewal) else 'NBS')
+            )
+
             # 1. Get commission rate — use explicit per-policy agreement first, else auto-match
             _explicit_agreement_id = (
                 event.commission_agreement_id
@@ -150,11 +160,11 @@ class CommissionCalculator:
             premium = event.premium or Decimal('0')
             total_commission = premium * commission_rate
             
-            # 3. Find applicable commission structure
+            # 3. Find applicable commission structure (use origin type for split lookup)
             structure = CommissionCalculator._find_structure(
                 user_id=user_id,
                 branch_id=branch_id,
-                transaction_type=event.transaction_type,
+                transaction_type=_origin_tx_type,
                 effective_date=transaction_date
             )
             
@@ -175,12 +185,20 @@ class CommissionCalculator:
                 calculated_at=datetime.utcnow(),
                 calculated_by=user_id,
                 notes=(
-                    f"Calculated using dynamic agreements "
-                    f"(brokerage={structure.brokerage_percentage}% "
-                    f"branch={structure.branch_percentage}% "
-                    f"user={structure.user_percentage}%)"
+                    (
+                        f"Calculated using dynamic agreements "
+                        f"(brokerage={structure.brokerage_percentage}% "
+                        f"branch={structure.branch_percentage}% "
+                        f"user={structure.user_percentage}%)"
+                        + (f"; structure resolved via parent term type {_origin_tx_type}"
+                           if _origin_tx_type != event.transaction_type else "")
+                    )
                     if structure.id is None
-                    else f"Calculated using structure: {structure.code}"
+                    else (
+                        f"Calculated using structure: {structure.code}"
+                        + (f" (resolved via parent term type {_origin_tx_type})"
+                           if _origin_tx_type != event.transaction_type else "")
+                    )
                 ),
             )
             
@@ -323,40 +341,53 @@ class CommissionCalculator:
         if resolved_branch_id:
             branch_obj = Branch.query.get(resolved_branch_id)
             if branch_obj and branch_obj.brokerage_id:
-                bba = BrokerageBranchAgreement.query.filter(
-                    BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
-                    BrokerageBranchAgreement.branch_id == resolved_branch_id,
-                    BrokerageBranchAgreement.transaction_type == transaction_type,
-                    BrokerageBranchAgreement.is_active == True,
-                    or_(
-                        BrokerageBranchAgreement.effective_date.is_(None),
-                        BrokerageBranchAgreement.effective_date <= effective_date,
-                    ),
-                    or_(
-                        BrokerageBranchAgreement.end_date.is_(None),
-                        BrokerageBranchAgreement.end_date >= effective_date,
-                    ),
-                ).order_by(BrokerageBranchAgreement.effective_date.desc()).first()
+                # The caller passes the origin transaction type (NBS/RWL) already resolved
+                # from policy.is_renewal for derived types (PCH/XLC/REI/RII etc.).
+                # Keep a secondary fallback in case the BBA row is still missing.
+                _bba_type_candidates = list(dict.fromkeys([transaction_type, 'NBS', 'RWL']))
+                bba = None
+                bba_type_used = transaction_type
+                for _tt in _bba_type_candidates:
+                    bba = BrokerageBranchAgreement.query.filter(
+                        BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
+                        BrokerageBranchAgreement.branch_id == resolved_branch_id,
+                        BrokerageBranchAgreement.transaction_type == _tt,
+                        BrokerageBranchAgreement.is_active == True,
+                        or_(
+                            BrokerageBranchAgreement.effective_date.is_(None),
+                            BrokerageBranchAgreement.effective_date <= effective_date,
+                        ),
+                        or_(
+                            BrokerageBranchAgreement.end_date.is_(None),
+                            BrokerageBranchAgreement.end_date >= effective_date,
+                        ),
+                    ).order_by(BrokerageBranchAgreement.effective_date.desc()).first()
+                    if bba:
+                        bba_type_used = _tt
+                        break
 
                 if bba:
                     user_pct = Decimal('0')
                     if user_id:
-                        uca = UserCommissionAgreement.query.filter(
-                            UserCommissionAgreement.user_id == user_id,
-                            UserCommissionAgreement.branch_id == resolved_branch_id,
-                            UserCommissionAgreement.transaction_type == transaction_type,
-                            UserCommissionAgreement.is_active == True,
-                            or_(
-                                UserCommissionAgreement.effective_date.is_(None),
-                                UserCommissionAgreement.effective_date <= effective_date,
-                            ),
-                            or_(
-                                UserCommissionAgreement.end_date.is_(None),
-                                UserCommissionAgreement.end_date >= effective_date,
-                            ),
-                        ).order_by(UserCommissionAgreement.effective_date.desc()).first()
-                        if uca:
-                            user_pct = uca.user_percentage
+                        _uca_type_candidates = list(dict.fromkeys([transaction_type, bba_type_used, 'NBS', 'RWL']))
+                        for _utt in _uca_type_candidates:
+                            uca = UserCommissionAgreement.query.filter(
+                                UserCommissionAgreement.user_id == user_id,
+                                UserCommissionAgreement.branch_id == resolved_branch_id,
+                                UserCommissionAgreement.transaction_type == _utt,
+                                UserCommissionAgreement.is_active == True,
+                                or_(
+                                    UserCommissionAgreement.effective_date.is_(None),
+                                    UserCommissionAgreement.effective_date <= effective_date,
+                                ),
+                                or_(
+                                    UserCommissionAgreement.end_date.is_(None),
+                                    UserCommissionAgreement.end_date >= effective_date,
+                                ),
+                            ).order_by(UserCommissionAgreement.effective_date.desc()).first()
+                            if uca:
+                                user_pct = uca.user_percentage
+                                break
 
                     brokerage_pct = bba.brokerage_percentage
                     branch_pct = Decimal('100') - brokerage_pct - user_pct
