@@ -1105,26 +1105,75 @@ def data_reconciliation():
 
     s7_calculated = s7_skipped = 0
     s7_errors = []
-    s7_new_commission = Decimal("0")
+    s7_new_commission = Decimal("0")   # live run: actual user_amount; dry run: gross estimate
     s7_drift_policies = []
 
-    # Per-policy before totals for drift detection
+    # Sum of actual_commission ON THE EVENTS BEING RECALCULATED (what will be replaced).
+    # These are already included in before_commission, so we must subtract them before
+    # adding new estimates to avoid double-counting.
+    s7_current_commission_on_targets = sum(
+        (ev.actual_commission or Decimal("0")) for ev in events_for_calc
+    )
+
+    # Gross ceiling for dry run: premium × rate (before brokerage/branch split)
+    s7_gross_estimate = sum(
+        (ev.premium or Decimal("0")) * (ev.commission_rate or Decimal("0"))
+        for ev in events_for_calc
+        if (ev.premium or Decimal("0")) != 0
+    )
+
+    # Per-policy before totals for drift detection (live run only)
     policy_before = {}
     for ev in events_for_calc:
         pid = ev.policy_id
         amt = Decimal(str(ev.actual_commission or 0))
         policy_before[pid] = policy_before.get(pid, Decimal("0")) + amt
 
+    # ── Dry run: run calculator inside a savepoint, collect exact user_amounts, rollback ──
+    s7_dry_run_user_commission = Decimal("0")
+    s7_dry_run_errors = []
+    s7_dry_run_policy_after = {}   # policy_id → projected user_amount total after recalc
+    if dry_run:
+        savepoint = db.session.begin_nested()
+        try:
+            for ev in events_for_calc:
+                if (ev.premium or Decimal("0")) == 0:
+                    continue
+                try:
+                    uid = ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
+                    calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
+                    if calc:
+                        ua = calc.user_amount or Decimal("0")
+                        s7_dry_run_user_commission += ua
+                        pid = ev.policy_id
+                        s7_dry_run_policy_after[pid] = s7_dry_run_policy_after.get(pid, Decimal("0")) + ua
+                except Exception as exc:
+                    s7_dry_run_errors.append({"event_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
+        finally:
+            savepoint.rollback()  # undo all session.add / flush / event mutations — DB untouched
+
+        # Build per-policy drift list for dry run
+        for pid, after_amt in s7_dry_run_policy_after.items():
+            before_amt = policy_before.get(pid, Decimal("0"))
+            delta = after_amt - before_amt
+            if abs(delta) > Decimal("0.01"):
+                pol = db.session.get(Policy, pid)
+                s7_drift_policies.append({
+                    "policy_id": pid,
+                    "policy_number": pol.policy_number if pol else None,
+                    "commission_before": float(before_amt),
+                    "commission_after": float(after_amt),
+                    "delta": float(delta),
+                })
+
     for ev in events_for_calc:
+        if dry_run:
+            break  # all dry-run work done in savepoint above
         try:
             if (ev.premium or Decimal("0")) == 0:
                 s7_skipped += 1
                 continue
             if dry_run:
-                # Estimate using commission_rate on event
-                rate = ev.commission_rate or Decimal("0")
-                est = (ev.premium or Decimal("0")) * rate
-                s7_new_commission += est
                 s7_calculated += 1
                 continue
             uid = ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
@@ -1155,11 +1204,14 @@ def data_reconciliation():
 
     # Capture after-totals
     after_premium = before_premium  # premium itself doesn't change
-    after_commission = db.session.query(
-        func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
-    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0") if not dry_run else (
-        before_commission + s7_new_commission
-    )
+    if dry_run:
+        # Use the exact user_amount from the savepoint calculator run.
+        # (before - what those events currently hold) + what the calculator will set them to.
+        after_commission = (before_commission - s7_current_commission_on_targets) + s7_dry_run_user_commission
+    else:
+        after_commission = db.session.query(
+            func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
+        ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
 
     steps.append({
         "step": 7,
@@ -1167,9 +1219,12 @@ def data_reconciliation():
         "events_evaluated": len(events_for_calc),
         "calculated": s7_calculated,
         "skipped_zero_premium": s7_skipped,
-        "error_count": len(s7_errors),
-        "errors": s7_errors[:10],
+        "error_count": len(s7_errors) + len(s7_dry_run_errors),
+        "errors": (s7_errors + s7_dry_run_errors)[:10],
         "drift_policies": s7_drift_policies[:20],
+        "current_commission_on_targets": float(s7_current_commission_on_targets),
+        "gross_estimate_on_targets": float(s7_gross_estimate),
+        "calculated_user_commission": float(s7_dry_run_user_commission) if dry_run else None,
     })
 
     if not dry_run:

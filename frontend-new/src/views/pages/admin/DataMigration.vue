@@ -929,25 +929,41 @@
                       </VCard>
                     </VCol>
                     <VCol cols="12" sm="4">
-                      <VCard variant="tonal" :color="reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success'" rounded="lg">
+                      <VCard variant="tonal" color="primary" rounded="lg">
                         <VCardText class="text-center">
                           <div class="text-caption text-medium-emphasis mb-1">Commission Before</div>
                           <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_before) }}</div>
+                          <div class="text-body-2 text-medium-emphasis mt-1">current agent share (all events)</div>
                         </VCardText>
                       </VCard>
                     </VCol>
                     <VCol cols="12" sm="4">
-                      <VCard variant="tonal" :color="reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success'" rounded="lg">
+                      <VCard variant="tonal" :color="reconciliation.result.dry_run ? (reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success') : (reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success')" rounded="lg">
                         <VCardText class="text-center">
                           <div class="text-caption text-medium-emphasis mb-1">Commission After</div>
                           <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_after) }}</div>
-                          <div class="text-body-2 mt-1" :class="reconciliation.result.totals.commission_delta !== 0 ? 'text-warning' : 'text-success'">
-                            {{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }} drift
+                          <div class="text-body-2 mt-1" :class="reconciliation.result.totals.commission_delta > 0 ? 'text-warning' : (reconciliation.result.totals.commission_delta < 0 ? 'text-error' : 'text-success')">
+                            {{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }}
+                            {{ reconciliation.result.dry_run ? '(projected)' : 'drift' }}
                           </div>
                         </VCardText>
                       </VCard>
                     </VCol>
                   </VRow>
+
+                  <!-- Dry run info note -->
+                  <VAlert v-if="reconciliation.result.dry_run && step7info" :type="reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success'" variant="tonal" rounded="lg" class="mb-4">
+                    <div class="font-weight-semibold mb-1">
+                      {{ reconciliation.result.totals.commission_delta !== 0 ? 'Commission drift detected' : 'No commission drift' }}
+                    </div>
+                    <div class="text-body-2">
+                      <strong>{{ step7info.events_evaluated }}</strong> events will receive a new commission calculation.
+                      Their current agent commission total is <strong>${{ fmtNum(step7info.current_commission_on_targets) }}</strong>.
+                      After recalculation using the configured commission structures, the projected total is <strong>${{ fmtNum(step7info.calculated_user_commission) }}</strong>
+                      (delta: <strong>{{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }}</strong>).
+                      These numbers are exact — calculated using the real commission calculator in a rollback-safe transaction.
+                    </div>
+                  </VAlert>
 
                   <!-- Drift table -->
                   <template v-if="reconciliationDrift.length > 0">
@@ -1081,6 +1097,11 @@ const reconciliationDrift = computed(() => {
   const steps = reconciliation.value.result?.steps || []
   const step7 = steps.find(s => s.step === 7)
   return step7?.drift_policies || []
+})
+
+const step7info = computed(() => {
+  const steps = reconciliation.value.result?.steps || []
+  return steps.find(s => s.step === 7) || null
 })
 
 const filteredPolicies = computed(() => {
