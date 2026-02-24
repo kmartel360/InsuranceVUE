@@ -280,6 +280,20 @@ class PolicyEventHandler:
         
         policy.actual_commission = total_actual_commission
         
+        # 13b. Auto-fill client broker ownership on NBS/RWL if not already set
+        if transaction_type in ('NBS', 'RWL', 'REW') and (policy.branch_id or policy.writing_user_id):
+            from models import Client as _Client, Brokerage as _Brokerage
+            _client = _Client.query.get(policy.client_customer_code)
+            if _client and _client.branch_id is None:
+                _client.branch_id       = policy.branch_id
+                _client.writing_user_id = policy.writing_user_id
+                # Resolve brokerage from branch
+                if policy.branch_id:
+                    from models import Branch as _Branch
+                    _br = _Branch.query.get(policy.branch_id)
+                    if _br:
+                        _client.brokerage_id = _br.brokerage_id
+
         # 14. Update policy.events_json cache
         self._rebuild_events_json(policy)
         

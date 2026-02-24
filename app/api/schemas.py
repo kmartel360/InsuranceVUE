@@ -41,7 +41,12 @@ class ClientSchema(ma.SQLAlchemySchema):
     active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
-    
+
+    # Broker ownership
+    brokerage_id    = ma.auto_field()
+    branch_id       = ma.auto_field()
+    writing_user_id = ma.auto_field()
+
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
     policies = fields.Nested('PolicySchema', many=True, dump_only=True)
     todos = fields.Nested('TodoItemSchema', many=True, dump_only=True)

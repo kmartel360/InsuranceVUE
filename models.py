@@ -586,6 +586,15 @@ class Client(db.Model):
     @version.setter
     def version(self, value):
         self._version = value
+    # Broker ownership — who manages this client
+    brokerage_id    = db.Column(db.Integer, db.ForeignKey('brokerages.id',  ondelete='SET NULL'), nullable=True, index=True)
+    branch_id       = db.Column(db.Integer, db.ForeignKey('branches.id',    ondelete='SET NULL'), nullable=True, index=True)
+    writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id',       ondelete='SET NULL'), nullable=True, index=True)
+
+    brokerage_rel    = db.relationship('Brokerage', foreign_keys=[brokerage_id])
+    branch_rel       = db.relationship('Branch',    foreign_keys=[branch_id])
+    writing_user_rel = db.relationship('User',      foreign_keys=[writing_user_id])
+
     # Relationships
     policies = db.relationship("Policy", backref="client_rel", foreign_keys="Policy.client_customer_code")
 
