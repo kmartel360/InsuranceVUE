@@ -237,8 +237,9 @@ def create_policy_event():
             
             event = handler.create_event(policy=policy, event_data=event_data)
 
-            # Write ledger entries for this transaction (same DB transaction)
-            ledger_service.write_transaction_entries(policy, event)
+            # Write ledger entries only for issued policies (not quotes)
+            if getattr(policy, 'issued_at', None) is not None:
+                ledger_service.write_transaction_entries(policy, event)
 
             db.session.commit()
             
@@ -339,7 +340,10 @@ def update_policy_event(id):
 
         # Re-run commission calculator when the event has an agreement tied to it.
         # This ensures actual_commission reflects any premium change.
-        if event.commission_agreement_id:
+        # Skip for unissued policies — commission runs at issue time.
+        _policy_for_check = models.Policy.query.get(event.policy_id)
+        _policy_is_issued = getattr(_policy_for_check, 'issued_at', None) is not None
+        if event.commission_agreement_id and _policy_is_issued:
             from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
             _pol = models.Policy.query.get(event.policy_id)
             _uid = _pol.writing_user_id if _pol else None

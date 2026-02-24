@@ -91,6 +91,7 @@ const commercialApplications = ref<any[]>([])
 const loadingApplications = ref<boolean>(false)
 
 const inactivePoliciesExpanded = ref<boolean>(false)
+const quotedPoliciesExpanded = ref<boolean>(false)
 
 // Merge dialog
 const showMergeDialog = ref<boolean>(false)
@@ -356,6 +357,30 @@ const openActionDialog = (policy: Policy, action: string): void => {
   actionMessage.value = ''
 }
 
+const issuePolicy = async (policy: Policy): Promise<void> => {
+  try {
+    await policyApi.issuePolicy(policy.id)
+    actionSuccess.value = true
+    actionError.value = false
+    actionMessage.value = `Policy ${policy.policy_number} has been issued.`
+    await loadClient()
+    setTimeout(() => {
+      actionSuccess.value = false
+      actionMessage.value = ''
+    }, 3000)
+  } catch (error: any) {
+    actionSuccess.value = false
+    actionError.value = true
+    const errMsg = error?.response?.data?.error || 'Failed to issue policy'
+    const detail = error?.response?.data?.message || ''
+    actionMessage.value = detail ? `${errMsg}: ${detail}` : errMsg
+    setTimeout(() => {
+      actionError.value = false
+      actionMessage.value = ''
+    }, 5000)
+  }
+}
+
 const handleActionSuccess = async (): Promise<void> => {
   actionSuccess.value = true
   actionError.value = false
@@ -467,9 +492,13 @@ const deleteEvent = async (event: any, _policy: Policy): Promise<void> => {
   }
 }
 
-// Computed properties for active/inactive policies
+// Computed properties for active/inactive/quoted policies
 const activePolicies: ComputedRef<Policy[]> = computed(() => {
-  return policies.value.filter(p => p.is_active)
+  return policies.value.filter(p => p.is_active && !!p.issued_at)
+})
+
+const quotedPolicies: ComputedRef<Policy[]> = computed(() => {
+  return policies.value.filter(p => p.is_active && !p.issued_at)
 })
 
 const inactivePolicies: ComputedRef<Policy[]> = computed(() => {
@@ -1152,6 +1181,142 @@ onMounted(async () => {
 
         <VWindow v-model="tab">
           <VWindowItem value="policies">
+            <!-- Quoted Policies (Collapsible) -->
+            <VCard v-if="quotedPolicies.length > 0" flat class="mb-4">
+              <VCardTitle
+                class="text-h6 d-flex align-center cursor-pointer"
+                @click="quotedPoliciesExpanded = !quotedPoliciesExpanded"
+              >
+                <VIcon
+                  :icon="quotedPoliciesExpanded ? 'lucide:chevron-down' : 'lucide:chevron-right'"
+                  size="small"
+                  class="me-2"
+                />
+                <VIcon icon="lucide:file-edit" color="warning" class="me-2" />
+                Quoted Policies
+                <VChip size="small" color="warning" class="ms-2">{{ quotedPolicies.length }}</VChip>
+              </VCardTitle>
+              <VCardText v-show="quotedPoliciesExpanded">
+                <div :style="smAndDown ? 'overflow-x: auto;' : ''">
+                  <VDataTable
+                    :headers="policyHeaders"
+                    :items="quotedPolicies"
+                    :loading="loadingPolicies"
+                    density="comfortable"
+                    show-expand
+                    :items-per-page="-1"
+                    hide-default-footer
+                  >
+                    <template #item.is_active>
+                      <VChip color="warning" size="small">Quoted</VChip>
+                    </template>
+                    <template #item.latest_premium="{ item }">
+                      <span v-if="item.latest_premium">
+                        ${{ Number(item.latest_premium).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                      </span>
+                      <span v-else class="text-disabled">—</span>
+                    </template>
+                    <template #item.actual_commission>
+                      <span class="text-disabled">—</span>
+                    </template>
+                    <template #item.line_of_business="{ item }">
+                      <span>{{ item.line_of_business || '—' }}</span>
+                    </template>
+                    <template #item.insurance_company="{ item }">
+                      <span>{{ item.insurance_company || '—' }}</span>
+                    </template>
+                    <template #item.start_date="{ item }">
+                      <span v-if="item.start_date">{{ formatDate(item.start_date) }}</span>
+                    </template>
+                    <template #item.expiry_date="{ item }">
+                      <span v-if="item.expiry_date">{{ formatDate(item.expiry_date) }}</span>
+                    </template>
+
+                    <!-- Actions column -->
+                    <template #item.actions="{ item }">
+                      <div class="d-flex gap-1">
+                        <!-- Issue button — primary CTA for quotes -->
+                        <VTooltip location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="success"
+                              @click="issuePolicy(item)"
+                            >
+                              <VIcon icon="lucide:check-circle-2" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Issue Policy</span>
+                        </VTooltip>
+                      </div>
+                    </template>
+
+                    <!-- Expanded row for events -->
+                    <template #expanded-row="{ columns, item }">
+                      <tr>
+                        <td :colspan="columns.length">
+                          <div class="pa-4">
+                            <div class="text-subtitle-2 mb-2 d-flex align-center">
+                              <VIcon icon="lucide:history" size="small" class="me-2" />
+                              Policy Events
+                            </div>
+                            <VDataTable
+                              v-if="item.events && item.events.length > 0"
+                              :headers="eventHeaders"
+                              :items="item.events"
+                              density="compact"
+                              hide-default-footer
+                              class="elevation-0"
+                            >
+                              <template #item.transaction_type="{ item: event }">
+                                <VChip
+                                  :color="transactionTypeColor(event.transaction_type)"
+                                  size="small"
+                                  variant="tonal"
+                                >
+                                  {{ event.transaction_type }}
+                                  <VTooltip activator="parent" location="top">
+                                    {{ transactionTypeLabel(event.transaction_type) }}
+                                  </VTooltip>
+                                </VChip>
+                              </template>
+                              <template #item.start_date="{ item: event }">
+                                <span v-if="event.start_date">{{ formatDate(event.start_date) }}</span>
+                                <span v-else class="text-disabled">—</span>
+                              </template>
+                              <template #item.premium="{ item: event }">
+                                <span v-if="event.premium">
+                                  ${{ Number(event.premium).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                                </span>
+                                <span v-else class="text-disabled">—</span>
+                              </template>
+                              <template #item.actual_commission>
+                                <span class="text-disabled">—</span>
+                              </template>
+                              <template #item.actions="{ item: event }">
+                                <div class="d-flex gap-1">
+                                  <VBtn icon size="x-small" variant="text" color="error" @click="deleteEvent(event, item)">
+                                    <VIcon icon="lucide:trash-2" size="16" />
+                                    <VTooltip activator="parent" location="top">Delete Event</VTooltip>
+                                  </VBtn>
+                                </div>
+                              </template>
+                            </VDataTable>
+                            <VAlert v-else type="info" variant="tonal" density="compact">
+                              No events recorded for this policy
+                            </VAlert>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
+                  </VDataTable>
+                </div>
+              </VCardText>
+            </VCard>
+
             <!-- Active Policies -->
             <div class="mb-6">
               <VCard flat>

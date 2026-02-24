@@ -166,6 +166,10 @@ export const policyApi = {
     return api.post(`/policies/${id}/actions`, actionData)
   },
 
+  issuePolicy(id: number): Promise<AxiosResponse<any>> {
+    return api.post(`/policies/${id}/issue`)
+  },
+
   deleteEvent(eventId: number): Promise<AxiosResponse<void>> {
     return api.delete(`/policy-events/${eventId}`)
   },

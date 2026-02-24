@@ -153,7 +153,17 @@ def update_policy(id):
     errors = policy_schema.validate(data, partial=True)
     if errors:
         return jsonify(errors), 400
-    
+
+    # Once a policy is issued, lock commission agreement / company / LOB to preserve ledger integrity
+    if existing_policy.issued_at is not None:
+        locked_fields = {'commission_agreement_id', 'insurance_company_id', 'line_of_business_id'}
+        changed_locked = locked_fields.intersection(data.keys())
+        if changed_locked:
+            return jsonify({
+                'error': 'Cannot modify issued policy',
+                'message': f'Fields {sorted(changed_locked)} cannot be changed after a policy has been issued.'
+            }), 400
+
     # Load validated data into the existing instance using Marshmallow
     policy_schema.load(data, instance=existing_policy, partial=True)
     
@@ -164,6 +174,63 @@ def update_policy(id):
         return jsonify({'error': str(e)}), 500
     
     return jsonify(policy_schema.dump(existing_policy))
+
+
+@api_bp.route('/policies/<int:id>/issue', methods=['POST'])
+@other_responses({404: 'Policy not found', 400: 'Policy already issued or no commission agreement', 500: 'Internal server error'})
+def issue_policy(id):
+    """
+    Issue a quoted policy.
+
+    Sets issued_at, syncs the NBS event fields from current policy state,
+    runs the commission calculator, and writes ledger entries.
+    """
+    from datetime import datetime
+    from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+    from app.services import ledger_service as _ledger_service
+
+    policy = models.Policy.query.get_or_404(id)
+
+    if policy.issued_at is not None:
+        return jsonify({'error': 'Policy is already issued'}), 400
+
+    policy.issued_at = datetime.utcnow()
+    db.session.flush()
+
+    # Find the original NBS event and sync current policy values into it
+    nbs_event = models.PolicyEvent.query.filter_by(
+        policy_id=policy.id, transaction_type='NBS'
+    ).first()
+
+    if nbs_event:
+        nbs_event.premium = policy.premium
+        nbs_event.commission_agreement_id = policy.commission_agreement_id
+        nbs_event.insurance_company_id = policy.insurance_company_id
+        nbs_event.line_of_business_id = policy.line_of_business_id
+        db.session.flush()
+
+        # Run commission calculation if there is an agreement
+        if policy.commission_agreement_id:
+            _current_user = get_current_user()
+            _uid = _current_user.id if _current_user else policy.writing_user_id
+            try:
+                CommissionCalculator.calculate_for_policy_event(
+                    event=nbs_event, user_id=_uid, commit=False
+                )
+            except CommissionCalculationError as ce:
+                db.session.rollback()
+                return jsonify({'error': f'Commission calculation failed: {str(ce)}'}), 400
+
+        # Write ledger entries now that the policy is issued
+        _ledger_service.write_transaction_entries(policy, nbs_event)
+
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+    return jsonify({'success': True, 'policy': policy_schema.dump(policy)})
 
 
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])

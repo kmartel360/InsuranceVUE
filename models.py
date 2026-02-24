@@ -688,6 +688,8 @@ class Policy(db.Model):
     # Policy lifecycle: active | cancelled | lapsed | non_renewed | expired
     policy_status = db.Column(db.String(20), nullable=False, default='active')
     cancellation_date = db.Column(db.Date, nullable=True)  # Effective date for XLC events
+    # Timestamp when the policy was officially issued (NULL = still a quote/unissued)
+    issued_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
     # Optimistic locking version
@@ -700,6 +702,12 @@ class Policy(db.Model):
     @version.setter
     def version(self, value):
         self._version = value
+
+    @property
+    def is_issued(self):
+        """True when the policy has been formally issued (issued_at is set)."""
+        return self.issued_at is not None
+
     # Foreign key to insurance company
     insurance_company_id = db.Column(
         db.Integer, db.ForeignKey("insurance_company.id"), nullable=True

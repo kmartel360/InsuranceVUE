@@ -85,6 +85,7 @@ export interface Policy {
   events?: any[]  // Policy events/transactions
   created_at: string
   updated_at: string
+  issued_at?: string | null  // NULL = unissued quote; SET = formally issued
   version?: number
   // Relationships
   client?: Client

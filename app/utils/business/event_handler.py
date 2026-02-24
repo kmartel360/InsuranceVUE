@@ -229,7 +229,9 @@ class PolicyEventHandler:
         #     If no CommissionCompanyAgreement is found for this company/LOB, raises
         #     CommissionCalculationError — callers must handle or let it propagate.
         #     NRW/LAP events carry no premium, skip the calculator entirely.
-        if transaction_type not in self.NO_COMMISSION_TYPES:
+        # Skip commission calc for unissued NBS events (quotes) — commission runs at issue time.
+        _is_unissued_nbs = (transaction_type == 'NBS' and getattr(policy, 'issued_at', None) is None)
+        if transaction_type not in self.NO_COMMISSION_TYPES and not _is_unissued_nbs:
             from app.services.commission_calculator import CommissionCalculator
             # Prefer explicit user_id in event_data, then fall back to policy fields
             _calc_user_id = (

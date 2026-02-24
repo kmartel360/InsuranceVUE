@@ -134,6 +134,10 @@ export const policyApi = {
     return api.post(`/policies/${id}/actions`, actionData)
   },
 
+  issuePolicy(id) {
+    return api.post(`/policies/${id}/issue`)
+  },
+
   deleteEvent(eventId) {
     return api.delete(`/policy-events/${eventId}`)
   },
