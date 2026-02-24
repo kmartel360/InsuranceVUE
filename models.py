@@ -842,8 +842,10 @@ class PolicyEvent(db.Model):
     commission_agreement_id = db.Column(
         db.Integer, db.ForeignKey('commission_company_agreements.id', ondelete='SET NULL'), nullable=True
     )
-    # inception | endorsement | reinstatement | cancellation (derived from transaction_type at insert)
+    # inception | endorsement | reinstatement | cancellation | non_renewal (derived from transaction_type at insert)
     transaction_category = db.Column(db.String(20), nullable=True, index=True)
+    # Optional free-text notes / reason (e.g. non-renewal reason, lapse reason)
+    notes = db.Column(db.Text, nullable=True)
     # Branch and agent at time of transaction (always mirrors parent policy; enables future transfer tracking)
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)

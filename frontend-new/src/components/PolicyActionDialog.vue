@@ -2,11 +2,12 @@
 import { ref, computed, watch } from 'vue'
 import type { Ref, ComputedRef } from 'vue'
 import { policyApi } from '@/services/api'
+import commissionsApi from '@/services/commissionsApi'
 import type { Policy } from '@/types'
 import type { AxiosError } from 'axios'
 import ActivityFieldsSection from './ActivityFieldsSection.vue'
 
-type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
 
 interface ActivityData {
   status: 'open' | 'closed'
@@ -15,13 +16,22 @@ interface ActivityData {
   follow_up_date: string | null
 }
 
+interface CommissionAgreement {
+  id: number
+  label?: string
+  commission_rate: number
+  end_date?: string | null
+}
+
 interface FormData {
   start_date: string
   premium: number | null
   commission_rate: number | null
+  commission_agreement_id: number | null
   statement_month: string
   transaction_date: string
   expiry_date: string
+  notes: string
   activity: ActivityData
 }
 
@@ -45,13 +55,28 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const loading: Ref<boolean> = ref(false)
+const agreements = ref<CommissionAgreement[]>([])
+const loadingAgreements = ref(false)
+
+const agreementItems = computed(() =>
+  agreements.value.map(a => ({
+    title: a.label
+      ? `${a.label} — ${(a.commission_rate * 100).toFixed(2)}%`
+      : `${(a.commission_rate * 100).toFixed(2)}%${a.end_date ? ` (ends ${a.end_date})` : ''}`,
+    value: a.id,
+    rate: a.commission_rate,
+  }))
+)
+
 const formData: Ref<FormData> = ref({
   start_date: '',
   premium: null,
   commission_rate: null,
+  commission_agreement_id: null,
   statement_month: '',
   transaction_date: '',
   expiry_date: '',
+  notes: '',
   // Activity tracking
   activity: {
     status: 'closed',
@@ -62,7 +87,7 @@ const formData: Ref<FormData> = ref({
 })
 
 // Reset form when dialog opens/closes or policy changes
-watch(() => [props.modelValue, props.policy, props.action], () => {
+watch(() => [props.modelValue, props.policy, props.action], async () => {
   if (props.modelValue && props.policy) {
     // Pre-fill with current policy data
     let startDate = new Date().toISOString().split('T')[0] || ''
@@ -76,6 +101,11 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
       newExpiry.setFullYear(newExpiry.getFullYear() + 1)
       expiryDate = newExpiry.toISOString().split('T')[0] || ''
     }
+
+    // For non-renewal / lapse, default effective date to policy expiry
+    if (['non_renew', 'lapse'].includes(props.action) && props.policy.expiry_date) {
+      startDate = props.policy.expiry_date
+    }
     
     // For policy changes, don't set start_date (it's not used)
     if (props.action === 'policy_change') {
@@ -85,10 +115,12 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
     formData.value = {
       start_date: startDate,
       premium: props.action === 'renewal' ? (props.policy.latest_premium || props.policy.premium) : null,
-      commission_rate: props.policy.commission_rate ? parseFloat(String(props.policy.commission_rate)) * 100 : null,
+      commission_rate: null,
+      commission_agreement_id: props.policy.commission_agreement_id ?? null,
       statement_month: '',
       transaction_date: '',
       expiry_date: expiryDate,
+      notes: '',
       // Activity tracking
       activity: {
         status: 'closed',
@@ -96,6 +128,30 @@ watch(() => [props.modelValue, props.policy, props.action], () => {
         description: '',
         follow_up_date: null,
       },
+    }
+
+    // Load agreements for actions where commission matters
+    if (['policy_change', 'renewal'].includes(props.action)
+        && props.policy.insurance_company_id
+        && props.policy.line_of_business_id) {
+      loadingAgreements.value = true
+      try {
+        agreements.value = await commissionsApi.getForPolicy(
+          props.policy.insurance_company_id,
+          props.policy.line_of_business_id
+        )
+        // Auto-fill rate from pre-selected agreement
+        const preSelected = agreements.value.find(a => a.id === formData.value.commission_agreement_id)
+        if (preSelected) {
+          formData.value.commission_rate = parseFloat(String(preSelected.commission_rate)) * 100
+        }
+      } catch (e) {
+        console.error('Failed to load agreements', e)
+      } finally {
+        loadingAgreements.value = false
+      }
+    } else {
+      agreements.value = []
     }
   }
 }, { immediate: true })
@@ -106,6 +162,8 @@ const dialogTitle: ComputedRef<string> = computed(() => {
     policy_change: 'Policy Change',
     cancel: 'Cancel Policy',
     reinstate: 'Reinstate Policy',
+    non_renew: 'Non-Renewal',
+    lapse: 'Mark as Lapsed',
   }
   return titles[props.action] || 'Policy Action'
 })
@@ -116,13 +174,19 @@ const actionColor: ComputedRef<string> = computed(() => {
     policy_change: 'warning',
     cancel: 'error',
     reinstate: 'info',
+    non_renew: 'warning',
+    lapse: 'secondary',
   }
   return colors[props.action] || 'primary'
 })
 
 const requiresPremium: ComputedRef<boolean> = computed(() => {
-  // Show premium field for renewals, policy changes, and cancellations (XLC)
+  // Non-renewal and lapse end a term with no new premium
   return ['renewal', 'policy_change', 'cancel'].includes(props.action)
+})
+
+const isEndOfTerm: ComputedRef<boolean> = computed(() => {
+  return ['non_renew', 'lapse'].includes(props.action)
 })
 
 const closeDialog = (): void => {
@@ -145,9 +209,8 @@ const submitAction = async (): Promise<void> => {
     if (formData.value.premium) {
       payload.premium = parseFloat(String(formData.value.premium))
     }
-    if (formData.value.commission_rate) {
-      // Convert from percentage (12.5) to decimal (0.125) for backend
-      payload.commission_rate = parseFloat(String(formData.value.commission_rate)) / 100
+    if (formData.value.commission_agreement_id) {
+      payload.commission_agreement_id = formData.value.commission_agreement_id
     }
     if (formData.value.statement_month) {
       // Convert YYYY-MM to YYYY-MM-18 for database storage
@@ -158,6 +221,9 @@ const submitAction = async (): Promise<void> => {
     }
     if (formData.value.expiry_date) {
       payload.expiry_date = formData.value.expiry_date
+    }
+    if (formData.value.notes && formData.value.notes.trim()) {
+      payload.notes = formData.value.notes.trim()
     }
 
     // Add activity tracking data
@@ -193,9 +259,11 @@ const submitAction = async (): Promise<void> => {
     <VCard>
       <VCardTitle class="d-flex align-center">
         <VIcon
-          :icon="action === 'renewal' ? 'lucide:refresh-cw' : 
+          :icon="action === 'renewal' ? 'lucide:refresh-cw' :
                  action === 'policy_change' ? 'lucide:pencil' :
                  action === 'cancel' ? 'lucide:x-circle' :
+                 action === 'non_renew' ? 'lucide:ban' :
+                 action === 'lapse' ? 'lucide:clock-x' :
                  'lucide:undo-2'"
           :color="actionColor"
           class="me-2"
@@ -221,9 +289,11 @@ const submitAction = async (): Promise<void> => {
             <VCol cols="12" v-if="action !== 'policy_change'">
               <VTextField
                 v-model="formData.start_date"
-                label="Effective Date *"
+                :label="isEndOfTerm ? 'Expiry / Effective Date *' : 'Effective Date *'"
                 type="date"
                 :rules="[v => !!v || 'Effective date is required']"
+                :hint="isEndOfTerm ? 'Date the policy expired or lapsed' : ''"
+                :persistent-hint="isEndOfTerm"
                 required
               />
             </VCol>
@@ -262,23 +332,43 @@ const submitAction = async (): Promise<void> => {
               />
             </VCol>
 
+            <!-- Notes / Reason (non-renewal + lapse) -->
             <VCol
-              v-if="requiresPremium"
+              v-if="isEndOfTerm"
               cols="12"
-              md="6"
             >
-              <VTextField
-                v-model="formData.commission_rate"
-                label="Commission Rate"
-                type="number"
-                step="0.01"
-                suffix="%"
-                hint="Optional - will use policy default if empty"
+              <VTextarea
+                v-model="formData.notes"
+                label="Reason / Notes"
+                rows="2"
+                auto-grow
+                hint="Optional — e.g. Non-payment, Client declined, Insurer withdrew"
                 persistent-hint
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <!-- Commission Agreement (PCH + renewal only) -->
+            <VCol
+              v-if="['policy_change', 'renewal'].includes(action)"
+              cols="12"
+            >
+              <VSelect
+                v-model="formData.commission_agreement_id"
+                :items="agreementItems"
+                item-title="title"
+                item-value="value"
+                label="Commission Agreement *"
+                :loading="loadingAgreements"
+                :hint="agreementItems.length === 0 && !loadingAgreements ? 'No agreements found for this company/LOB' : 'Rate applied to this transaction'"
+                persistent-hint
+                @update:model-value="(id) => {
+                  const a = agreementItems.find(x => x.value === id)
+                  formData.commission_rate = a ? a.rate * 100 : null
+                }"
+              />
+            </VCol>
+
+            <VCol v-if="!isEndOfTerm" cols="12" md="6">
               <VTextField
                 v-model="formData.statement_month"
                 :label="action === 'policy_change' ? 'Statement Month *' : 'Statement Month'"
@@ -290,7 +380,7 @@ const submitAction = async (): Promise<void> => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol v-if="!isEndOfTerm" cols="12" md="6">
               <VTextField
                 v-model="formData.transaction_date"
                 label="Transaction Date"
@@ -323,6 +413,8 @@ const submitAction = async (): Promise<void> => {
           {{ action === 'renewal' ? 'Renew Policy' :
              action === 'policy_change' ? 'Submit Change' :
              action === 'cancel' ? 'Cancel Policy' :
+             action === 'non_renew' ? 'Mark Non-Renewal' :
+             action === 'lapse' ? 'Mark as Lapsed' :
              'Reinstate Policy' }}
         </VBtn>
       </VCardActions>

@@ -10,9 +10,9 @@ Adapted for current schema:
 - Policy model fields: latest_premium, is_active, actual_commission, events_json, is_renewal
 Commission System Integration:
 - When a PolicyEvent is created, CommissionCalculator is invoked to apply the three-way
-  split (brokerage / branch / user) using ConfiguredStructures and CompanyAgreements.
-- If no CommissionStructure is configured yet (new install / incomplete setup), the handler
-  falls back to the legacy AGENT_SHARE = 65% flat calculation so nothing breaks.
+  split (brokerage / branch / user) using BrokerageBranchAgreements and UserCommissionAgreements.
+- Every event MUST be tied to a CommissionCompanyAgreement. If no agreement is configured
+  for the event's company/LOB combination, CommissionCalculationError is raised.
 - Pass `user_id` in event_data to credit the writing agent; falls back to
   policy.writing_user_id / policy.servicing_user_id automatically."""
 
@@ -42,8 +42,10 @@ class PolicyEventHandler:
     # Transaction type categories
     REPLACE_TYPES = {'NBS', 'RWL', 'RII', 'REW'}  # Replace baseline premium
     DELTA_TYPES = {'PCH'}  # Add delta to current premium
-    CANCEL_TYPES = {'XLC', 'CANCEL'}  # Mark policy as inactive
+    CANCEL_TYPES = {'XLC', 'CANCEL', 'NRW', 'LAP'}  # Mark policy as inactive
     REINSTATE_TYPES = {'REI', 'REINSTATE', 'REINSTATEMENT'}  # Mark policy as active
+    # These types create no premium/commission — skip the commission calculator
+    NO_COMMISSION_TYPES = {'NRW', 'LAP'}
 
     # Maps transaction_type → transaction_category stored on PolicyEvent
     TRANSACTION_CATEGORY_MAP = {
@@ -51,10 +53,17 @@ class PolicyEventHandler:
         'PCH': 'endorsement',
         'RII': 'reinstatement', 'REI': 'reinstatement',
         'XLC': 'cancellation',
+        'NRW': 'non_renewal',
+        'LAP': 'non_renewal',
     }
-    
-    # Legacy fallback commission share (65%) — used only when no CommissionStructure is configured
-    AGENT_SHARE = Decimal('0.65')
+
+    # Maps transaction_type → policy_status value
+    POLICY_STATUS_MAP = {
+        'XLC': 'cancelled', 'CANCEL': 'cancelled',
+        'NRW': 'non_renewed',
+        'LAP': 'lapsed',
+        'REI': 'active', 'REINSTATE': 'active', 'REINSTATEMENT': 'active',
+    }
     
     def __init__(self):
         """Initialize handler."""
@@ -205,20 +214,23 @@ class PolicyEventHandler:
             statement_month=statement_month_str,
             line_of_business_id=event_data.get('line_of_business_id') or policy.line_of_business_id,
             insurance_company_id=event_data.get('insurance_company_id') or policy.insurance_company_id,
-            branch_id=policy.branch_id,
-            writing_user_id=policy.writing_user_id,
+            commission_agreement_id=event_data.get('commission_agreement_id') or policy.commission_agreement_id,
+            branch_id=event_data.get('branch_id') or policy.branch_id,
+            writing_user_id=event_data.get('writing_user_id') or policy.writing_user_id,
+            notes=event_data.get('notes'),
         )
         
         db.session.add(event)
         db.session.flush()  # Get event.id before using it
         
-        # 9. Run the new three-way commission calculator.
-        #     Priority: CompanyAgreement rate → LOB default rate
-        #               CommissionStructure: user-specific > branch-specific > default
-        #     Falls back to legacy 65% flat calc if no structure is configured.
-        _commission_applied = False
-        try:
-            from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+        # 9. Run the three-way commission calculator.
+        #     Priority: explicit commission_agreement_id → auto-matched CompanyAgreement
+        #               Structure split: BrokerageBranchAgreement + UserCommissionAgreement
+        #     If no CommissionCompanyAgreement is found for this company/LOB, raises
+        #     CommissionCalculationError — callers must handle or let it propagate.
+        #     NRW/LAP events carry no premium, skip the calculator entirely.
+        if transaction_type not in self.NO_COMMISSION_TYPES:
+            from app.services.commission_calculator import CommissionCalculator
             # Prefer explicit user_id in event_data, then fall back to policy fields
             _calc_user_id = (
                 event_data.get('user_id')
@@ -231,18 +243,6 @@ class PolicyEventHandler:
                 user_id=_calc_user_id,
                 commit=False  # caller owns the transaction
             )
-            _commission_applied = True
-        except Exception as _calc_err:
-            # Structured calculator failed (e.g. no CommissionStructure configured yet).
-            # Fall back to legacy: premium × rate × 65%
-            print(f"CommissionCalculator unavailable, using legacy 65% fallback: {_calc_err}")
-        
-        # Legacy fallback if calculator did not run
-        if not _commission_applied:
-            if premium_val is not None and commission_rate is not None:
-                event.actual_commission = premium_val * commission_rate * self.AGENT_SHARE
-            elif actual_commission is not None:
-                event.actual_commission = actual_commission
         
         # 10. Create activity for this policy event
         try:
@@ -263,13 +263,15 @@ class PolicyEventHandler:
             if premium_val is not None:
                 policy.latest_premium = current + premium_val
         
-        # 12. Update policy.is_active based on transaction type
+        # 12. Update policy.is_active and policy_status based on transaction type
         if transaction_type in self.CANCEL_TYPES:
-            # XLC/CANCEL: Mark policy as inactive
+            # XLC/CANCEL/NRW/LAP: Mark policy as inactive
             policy.is_active = False
+            policy.policy_status = self.POLICY_STATUS_MAP.get(transaction_type, 'cancelled')
         elif transaction_type in self.REINSTATE_TYPES:
             # REI/REINSTATE/REINSTATEMENT: Mark policy as active again
             policy.is_active = True
+            policy.policy_status = 'active'
         
         # 13. Aggregate policy.actual_commission from all events
         total_actual_commission = db.session.query(
@@ -535,7 +537,8 @@ class PolicyEventHandler:
                 'actual_commission': float(event.actual_commission) if event.actual_commission else None,
                 'statement_month': statement_month_str,
                 'line_of_business_id': event.line_of_business_id,
-                'insurance_company_id': event.insurance_company_id
+                'insurance_company_id': event.insurance_company_id,
+                'notes': event.notes,
             })
         
         # Store as dict (JSON column will serialize it)

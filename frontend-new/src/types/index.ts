@@ -71,6 +71,7 @@ export interface Policy {
   actual_commission?: number  // Actual commission amount
   commission_rate?: number
   commission_amount?: number
+  commission_agreement_id?: number | null
   status: PolicyStatus
   notes?: string
   is_active?: boolean  // Active/inactive status (can be number for legacy compatibility)

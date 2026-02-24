@@ -85,7 +85,7 @@
                   <VBtn
                     color="warning"
                     size="small"
-                    @click="confirmNonRenew(term)"
+                    @click="openNonRenewDialog(term)"
                   >
                     Non-Renew
                   </VBtn>
@@ -106,19 +106,6 @@
       @error="handleActionError"
     />
 
-    <!-- Confirm Dialog -->
-    <VDialog v-model="confirmDialog" max-width="400">
-      <VCard>
-        <VCardTitle>Confirm Action</VCardTitle>
-        <VCardText>{{ confirmMessage }}</VCardText>
-        <VCardActions>
-          <VSpacer />
-          <VBtn @click="confirmDialog = false">Cancel</VBtn>
-          <VBtn color="warning" @click="executeConfirmAction">Confirm</VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
-
     <!-- Snackbar -->
     <VSnackbar
       v-model="snackbar"
@@ -138,7 +125,7 @@ import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import type { Policy } from '@/types'
 
-type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
 
 interface RenewalTerm {
   id: number
@@ -168,9 +155,6 @@ const loading = ref<boolean>(false)
 const showActionDialog = ref<boolean>(false)
 const selectedPolicy = ref<Policy | null>(null)
 const selectedAction = ref<PolicyAction>('renewal')
-const confirmDialog = ref<boolean>(false)
-const confirmMessage = ref<string>('')
-const confirmAction = ref<(() => Promise<void>) | null>(null)
 const snackbar = ref<boolean>(false)
 const snackbarText = ref<string>('')
 const snackbarColor = ref<string>('success')
@@ -235,41 +219,48 @@ const openRenewalDialog = (term: RenewalTerm): void => {
   showActionDialog.value = true
 }
 
-const handleActionSuccess = async ({ policy }: { action: PolicyAction; policy: Policy }): Promise<void> => {
-  showSnackbar('Renewal created successfully', 'success')
-  // Remove from list and reload
+const handleActionSuccess = async ({ action, policy }: { action: PolicyAction; policy: Policy }): Promise<void> => {
+  const messages: Partial<Record<PolicyAction, string>> = {
+    renewal: 'Renewal created successfully',
+    non_renew: 'Policy marked as Non-Renewal',
+    lapse: 'Policy marked as Lapsed',
+  }
+  showSnackbar(messages[action] || 'Action completed', 'success')
+  // Remove from renewals list and reload
   terms.value = terms.value.filter(t => t.id !== policy.id)
   await loadRenewals()
 }
 
 const handleActionError = (error?: string): void => {
-  showSnackbar(error || 'Failed to create renewal', 'error')
+  showSnackbar(error || 'Failed to perform action', 'error')
+}
+
+const openNonRenewDialog = (term: RenewalTerm): void => {
+  selectedPolicy.value = {
+    id: term.id,
+    policy_number: term.policy_number,
+    client_id: 0,
+    carrier: '',
+    policy_type: '',
+    effective_date: term.start_date || '',
+    expiry_date: term.expiry_date,
+    premium: term.premium || 0,
+    latest_premium: term.premium,
+    commission_rate: term.commission_rate,
+    status: 'active',
+    created_at: '',
+    updated_at: '',
+    client_customer_code: term.customer_code,
+    line_of_business_id: term.line_of_business_id,
+    insurance_company_id: term.insurance_company_id,
+    start_date: term.start_date,
+  }
+  selectedAction.value = 'non_renew'
+  showActionDialog.value = true
 }
 
 const confirmNonRenew = (term: RenewalTerm): void => {
-  confirmMessage.value = `Mark policy ${term.policy_number} for ${term.client_name || term.customer_code} as Non-Renew (set inactive)?`
-  confirmAction.value = () => nonRenew(term)
-  confirmDialog.value = true
-}
-
-const nonRenew = async (term: RenewalTerm): Promise<void> => {
-  try {
-    await axios.put(`/api/policies/${term.id}`, { is_active: false })
-    showSnackbar('Marked policy as Non-Renew (inactive)', 'success')
-    terms.value = terms.value.filter(t => t.id !== term.id)
-    await loadRenewals()
-  } catch (error: any) {
-    console.error('Failed to mark as non-renew:', error)
-    showSnackbar('Non-Renew failed: ' + (error.response?.data?.error || error.message), 'error')
-  } finally {
-    confirmDialog.value = false
-  }
-}
-
-const executeConfirmAction = async (): Promise<void> => {
-  if (confirmAction.value) {
-    await confirmAction.value()
-  }
+  openNonRenewDialog(term)
 }
 
 const showSnackbar = (text: string, color: string = 'success'): void => {

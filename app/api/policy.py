@@ -211,7 +211,9 @@ def perform_policy_action(id):
         'renewal': 'RWL',
         'policy_change': 'PCH',
         'cancel': 'XLC',
-        'reinstate': 'REI'
+        'reinstate': 'REI',
+        'non_renew': 'NRW',
+        'lapse': 'LAP',
     }
     
     transaction_type = action_map[action]
@@ -236,9 +238,14 @@ def perform_policy_action(id):
             return jsonify({'error': f'start_date is required for {action}'}), 400
     
     # For renewal and policy_change, premium is required
+    # non_renew and lapse end the term with no new premium
     if action in ['renewal', 'policy_change']:
         if 'premium' not in data or data['premium'] is None:
             return jsonify({'error': f'premium is required for {action}'}), 400
+
+    # For non_renew/lapse, default start_date to policy expiry_date if not provided
+    if action in ['non_renew', 'lapse'] and not start_date:
+        start_date = policy.expiry_date.isoformat() if policy.expiry_date else None
     
     # Prepare event data
     # For policy changes, if no start_date provided, use the policy's current start_date
@@ -250,9 +257,11 @@ def perform_policy_action(id):
         'start_date': start_date,
         'premium': data.get('premium'),
         'commission_rate': data.get('commission_rate'),
+        'commission_agreement_id': data.get('commission_agreement_id'),
         'statement_month': data.get('statement_month'),
         'transaction_date': data.get('transaction_date'),
-        'expiry_date': data.get('expiry_date')
+        'expiry_date': data.get('expiry_date'),
+        'notes': data.get('notes'),
     }
     
     # Extract activity tracking parameters if provided

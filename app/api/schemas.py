@@ -176,8 +176,12 @@ class PolicyEventSchema(ma.SQLAlchemySchema):
     commission_rate = ma.auto_field()
     actual_commission = ma.auto_field()
     statement_month = ma.auto_field()
+    commission_agreement_id = ma.auto_field()
+    line_of_business_id = ma.auto_field()
+    insurance_company_id = ma.auto_field()
     branch_id = ma.auto_field()
     writing_user_id = ma.auto_field()
+    notes = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -992,13 +996,17 @@ class ActivityParamsSchema(Schema):
 
 class PolicyActionSchema(Schema):
     """Schema for policy action requests"""
-    action = fields.String(required=True, validate=validate.OneOf(['renewal', 'policy_change', 'cancel', 'reinstate']))
+    action = fields.String(required=True, validate=validate.OneOf([
+        'renewal', 'policy_change', 'cancel', 'reinstate', 'non_renew', 'lapse'
+    ]))
     start_date = fields.Date(allow_none=True)
     premium = fields.Decimal(as_string=True, allow_none=True)
     commission_rate = fields.Decimal(as_string=True, allow_none=True)
+    commission_agreement_id = fields.Integer(allow_none=True)
     statement_month = fields.Date(allow_none=True)
     transaction_date = fields.Date(allow_none=True)
     expiry_date = fields.Date(allow_none=True)
+    notes = fields.String(allow_none=True)
     activity = fields.Nested(ActivityParamsSchema, allow_none=True)
 
 

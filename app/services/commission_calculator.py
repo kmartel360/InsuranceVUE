@@ -285,15 +285,13 @@ class CommissionCalculator:
             if agreement:
                 return agreement.commission_rate
         
-        # Fallback to line of business default commission_rate
-        if line_of_business_id:
-            from models import LineOfBusiness
-            lob = LineOfBusiness.query.get(line_of_business_id)
-            if lob and lob.commission_rate:
-                return lob.commission_rate
-        
-        # Last resort: return 0
-        return Decimal('0.00')
+        # No agreement found — raise so the caller knows to fix the setup
+        raise CommissionCalculationError(
+            f"No active CommissionCompanyAgreement found for "
+            f"company_id={insurance_company_id}, lob_id={line_of_business_id}, "
+            f"type={transaction_type}, date={date}. "
+            f"Please configure an agreement in Admin → Commissions → Company Agreements."
+        )
     
     @staticmethod
     def _find_structure(

@@ -71,6 +71,18 @@ const policyAgreements: Ref<CommissionAgreement[]> = ref([])
 const loadingData: Ref<boolean> = ref(false)
 const loadingAgreements: Ref<boolean> = ref(false)
 
+// LOB IDs that have active agreements for the selected company.
+// null = no company selected (show all); Set = filtered list.
+const companyLobIds = ref<Set<number> | null>(null)
+const loadingCompanyLobs = ref(false)
+
+// Filtered LOBs: all when no company selected, otherwise only those with agreements.
+const filteredLinesOfBusiness = computed(() =>
+  companyLobIds.value === null
+    ? linesOfBusiness.value
+    : linesOfBusiness.value.filter(lob => companyLobIds.value!.has(lob.id))
+)
+
 const formData: Ref<FormData> = ref({
   policy_number: '',
   insurance_company_id: null,
@@ -267,6 +279,26 @@ const agreementItems = computed(() =>
   }))
 )
 
+// When the insurance company changes, fetch its LOBs and reset downstream selections.
+watch(() => formData.value.insurance_company_id, async (companyId) => {
+  formData.value.line_of_business_id = null
+  if (!companyId) {
+    companyLobIds.value = null
+    return
+  }
+  companyLobIds.value = new Set() // empty while loading
+  try {
+    loadingCompanyLobs.value = true
+    const res = await commissionsApi.getAgreements({ insurance_company_id: companyId, per_page: 500 })
+    companyLobIds.value = new Set((res.data || []).map((a: any) => a.line_of_business_id as number))
+  } catch (e) {
+    console.error('Failed to load company LOBs', e)
+    companyLobIds.value = null // fallback: show all on error
+  } finally {
+    loadingCompanyLobs.value = false
+  }
+})
+
 // Load commission agreements when both company and line of business are selected
 watch(
   [() => formData.value.insurance_company_id, () => formData.value.line_of_business_id],
@@ -369,12 +401,14 @@ watch(() => formData.value.commission_agreement_id, (agreementId: number | null)
             <VCol cols="12" md="6">
               <VSelect
                 v-model="formData.line_of_business_id"
-                :items="linesOfBusiness"
+                :items="filteredLinesOfBusiness"
                 item-title="name"
                 item-value="id"
                 label="Line of Business *"
-                :loading="loadingData"
-                :disabled="loading"
+                :loading="loadingData || loadingCompanyLobs"
+                :disabled="loading || !formData.insurance_company_id"
+                :hint="formData.insurance_company_id && !loadingCompanyLobs && filteredLinesOfBusiness.length === 0 ? 'No agreements configured for this company' : ''"
+                persistent-hint
                 required
               />
             </VCol>

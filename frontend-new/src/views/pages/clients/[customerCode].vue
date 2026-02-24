@@ -17,7 +17,7 @@ import DocumentUploadDialog from '@/components/DocumentUploadDialog.vue'
 import { formatDate } from '@/utils/dateFormat'
 import type { Client, Policy, EmailContact, PhoneContact, ClientActivity } from '@/types'
 
-type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate'
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
 
 interface MergePreview {
   source_client: any
@@ -325,6 +325,8 @@ const transactionTypeColor = (type: string): string => {
     CANCEL: 'error',
     REI: 'info',
     REINSTATE: 'info',
+    NRW: 'warning',
+    LAP: 'secondary',
   }
   return colors[type] || 'default'
 }
@@ -339,6 +341,8 @@ const transactionTypeLabel = (type: string): string => {
     CANCEL: 'Cancel',
     REI: 'Reinstatement',
     REINSTATE: 'Reinstate',
+    NRW: 'Non-Renewal',
+    LAP: 'Lapsed',
   }
   return labels[type] || type
 }
@@ -1295,6 +1299,38 @@ onMounted(async () => {
                             </VBtn>
                           </template>
                           <span>Cancel Policy</span>
+                        </VTooltip>
+
+                        <VTooltip v-if="item.is_active" location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="warning"
+                              @click="openActionDialog(item, 'non_renew')"
+                            >
+                              <VIcon icon="lucide:ban" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Non-Renewal</span>
+                        </VTooltip>
+
+                        <VTooltip v-if="item.is_active" location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="secondary"
+                              @click="openActionDialog(item, 'lapse')"
+                            >
+                              <VIcon icon="lucide:clock-x" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Mark as Lapsed</span>
                         </VTooltip>
                       </div>
                     </template>

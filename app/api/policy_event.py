@@ -185,6 +185,11 @@ def create_policy_event():
             else:
                 commission_rate = float(commission_rate)
             
+            # Resolve branch/user: use explicit payload values, else fall back to current user
+            _branch_id = data.get('branch_id') or (_current_user.branch_id if _current_user else None)
+            _writing_user_id = data.get('writing_user_id') or (_current_user.id if _current_user else None)
+            _commission_agreement_id = data.get('commission_agreement_id')
+
             # Create the policy using schema
             policy_data = {
                 'policy_number': data['policy_number'],
@@ -196,6 +201,9 @@ def create_policy_event():
                 'premium': data['premium'],
                 'latest_premium': data['premium'],
                 'commission_rate': commission_rate,
+                'commission_agreement_id': _commission_agreement_id,
+                'branch_id': _branch_id,
+                'writing_user_id': _writing_user_id,
                 'is_active': True,
                 'is_renewal': is_renewal,
                 'term_type': 'RWL' if is_renewal else 'NBS'
@@ -218,6 +226,7 @@ def create_policy_event():
                 'transaction_date': transaction_date,
                 'premium': float(data['premium']),
                 'commission_rate': commission_rate,
+                'commission_agreement_id': _commission_agreement_id,
                 'statement_month': data['statement_month'],
                 'user_id': _current_user_id,  # for commission attribution
             }
@@ -270,7 +279,8 @@ def create_policy_event():
                     'expiry_date': expiry_date,
                     'transaction_date': transaction_date,
                     'premium': float(data['premium']),
-                    'commission_rate': float(data['commission_rate']),
+                    'commission_rate': float(data.get('commission_rate', 0)),
+                    'commission_agreement_id': data.get('commission_agreement_id'),
                     'statement_month': data['statement_month'],
                     'user_id': _current_user_id,  # for commission attribution
                 }
@@ -326,7 +336,19 @@ def update_policy_event(id):
                 policy.policy_number = event.policy_number
         
         db.session.flush()
-        
+
+        # Re-run commission calculator when the event has an agreement tied to it.
+        # This ensures actual_commission reflects any premium change.
+        if event.commission_agreement_id:
+            from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+            _pol = models.Policy.query.get(event.policy_id)
+            _uid = _pol.writing_user_id if _pol else None
+            try:
+                CommissionCalculator.calculate_for_policy_event(event=event, user_id=_uid, commit=False)
+            except CommissionCalculationError as _ce:
+                db.session.rollback()
+                return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
+
         # Rebuild policy state
         policy = models.Policy.query.get(event.policy_id)
         if policy:
