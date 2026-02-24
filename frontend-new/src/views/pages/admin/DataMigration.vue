@@ -962,6 +962,14 @@
                       After recalculation using the configured commission structures, the projected total is <strong>${{ fmtNum(step7info.calculated_user_commission) }}</strong>
                       (delta: <strong>{{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }}</strong>).
                       These numbers are exact — calculated using the real commission calculator in a rollback-safe transaction.
+                      <span v-if="step7info.savepoint_backfilled > 0" class="d-block mt-1 text-medium-emphasis">
+                        <VIcon icon="lucide:info" size="13" class="me-1" />
+                        {{ step7info.savepoint_backfilled }} events had missing fields (LOB / company / agreement / branch / user) filled from their parent policy inside the preview — these will also be fixed by running Steps 1–4 live.
+                      </span>
+                      <span v-if="step7info.error_count > 0" class="d-block mt-1 text-error">
+                        <VIcon icon="lucide:alert-circle" size="13" class="me-1" />
+                        {{ step7info.error_count }} events could not be calculated (see step detail below).
+                      </span>
                     </div>
                   </VAlert>
 

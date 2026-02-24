@@ -1130,12 +1130,46 @@ def data_reconciliation():
         policy_before[pid] = policy_before.get(pid, Decimal("0")) + amt
 
     # ── Dry run: run calculator inside a savepoint, collect exact user_amounts, rollback ──
+    # IMPORTANT: steps 1-4 are skipped in dry_run mode (no DB writes), so events may still
+    # have NULL insurance_company_id / line_of_business_id / commission_agreement_id /
+    # branch_id / writing_user_id.  We apply those backfills INSIDE the savepoint so the
+    # calculator sees fully-populated events — everything is rolled back afterwards.
     s7_dry_run_user_commission = Decimal("0")
     s7_dry_run_errors = []
     s7_dry_run_policy_after = {}   # policy_id → projected user_amount total after recalc
+    s7_savepoint_backfilled = 0
     if dry_run:
         savepoint = db.session.begin_nested()
         try:
+            # Apply steps 1-4 backfills within the savepoint so the calculator has full context
+            s7_savepoint_backfilled = 0
+            for ev in events_for_calc:
+                p = ev.policy
+                if not p:
+                    continue
+                patched = False
+                if ev.line_of_business_id is None and p.line_of_business_id:
+                    ev.line_of_business_id = p.line_of_business_id
+                    patched = True
+                if ev.insurance_company_id is None and p.insurance_company_id:
+                    ev.insurance_company_id = p.insurance_company_id
+                    patched = True
+                if ev.commission_agreement_id is None and p.commission_agreement_id:
+                    ev.commission_agreement_id = p.commission_agreement_id
+                    patched = True
+                if ev.branch_id is None and p.branch_id:
+                    ev.branch_id = p.branch_id
+                    patched = True
+                if ev.writing_user_id is None and p.writing_user_id:
+                    ev.writing_user_id = p.writing_user_id
+                    patched = True
+                if ev.transaction_date is None and ev.statement_month:
+                    from datetime import date as _date
+                    ev.transaction_date = _date(ev.statement_month.year, ev.statement_month.month, 1)
+                    patched = True
+                if patched:
+                    s7_savepoint_backfilled += 1
+
             for ev in events_for_calc:
                 if (ev.premium or Decimal("0")) == 0:
                     continue
@@ -1225,6 +1259,7 @@ def data_reconciliation():
         "current_commission_on_targets": float(s7_current_commission_on_targets),
         "gross_estimate_on_targets": float(s7_gross_estimate),
         "calculated_user_commission": float(s7_dry_run_user_commission) if dry_run else None,
+        "savepoint_backfilled": s7_savepoint_backfilled if dry_run else None,
     })
 
     if not dry_run:
