@@ -1034,6 +1034,9 @@ function agreementItemsFor(pol) {
 // Return only LOBs for which this insurer has at least one agreement
 function lobsForPolicy(pol) {
   const lobIds = new Set((pol.company_agreements || []).map(a => a.line_of_business_id))
+  // Always include the policy's current LOB so the name displays correctly
+  // even when no agreement exists for it
+  if (pol.line_of_business_id) lobIds.add(pol.line_of_business_id)
   return availableLobs.value.filter(l => lobIds.has(l.id))
 }
 
