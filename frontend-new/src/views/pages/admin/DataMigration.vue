@@ -860,9 +860,9 @@ const agreementSaved = ref({})    // policy_id -> bool (flash indicator)
 const collapsedGroups = ref(new Set())
 
 // Multiselect
-const selectedPolicies = ref(new Set<number>())  // set of policy_ids
-const bulkLob = ref<number | null>(null)
-const bulkAgreement = ref<number | null>(null)
+const selectedPolicies = ref(new Set())  // set of policy_ids
+const bulkLob = ref(null)
+const bulkAgreement = ref(null)
 const bulkSaving = ref(false)
 
 const activeStep = ref('user')
@@ -979,9 +979,9 @@ const bulkAgreementItems = computed(() => {
   if (!bulkSameCompany.value) return []
   const agreements = selectedPolicyObjs.value[0]?.company_agreements || []
   const filtered = bulkLob.value
-    ? agreements.filter((a: any) => a.line_of_business_id === bulkLob.value)
+    ? agreements.filter(a => a.line_of_business_id === bulkLob.value)
     : agreements
-  return filtered.map((ag: any) => ({
+  return filtered.map(ag => ({
     id: ag.id,
     label: `${ag.label}  —  ${ag.line_of_business_name}  ·  ${(ag.commission_rate * 100).toFixed(2)}%`,
   }))
@@ -992,9 +992,9 @@ const bulkLobItems = computed(() => {
   const objs = selectedPolicyObjs.value
   if (objs.length === 0) return availableLobs.value
   const lobIds = new Set(
-    objs.flatMap((p: any) => (p.company_agreements || []).map((a: any) => a.line_of_business_id))
+    objs.flatMap(p => (p.company_agreements || []).map(a => a.line_of_business_id))
   )
-  return availableLobs.value.filter((l: any) => lobIds.has(l.id))
+  return availableLobs.value.filter(l => lobIds.has(l.id))
 })
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -1033,8 +1033,8 @@ function agreementItemsFor(pol) {
 
 // Return only LOBs for which this insurer has at least one agreement
 function lobsForPolicy(pol) {
-  const lobIds = new Set((pol.company_agreements || []).map((a: any) => a.line_of_business_id))
-  return availableLobs.value.filter((l: any) => lobIds.has(l.id))
+  const lobIds = new Set((pol.company_agreements || []).map(a => a.line_of_business_id))
+  return availableLobs.value.filter(l => lobIds.has(l.id))
 }
 
 function isGroupAllSelected(group) {
@@ -1055,7 +1055,7 @@ function toggleGroupSelection(group) {
   selectedPolicies.value = newSet
 }
 
-function togglePolicySelection(policyId: number) {
+function togglePolicySelection(policyId) {
   const newSet = new Set(selectedPolicies.value)
   if (newSet.has(policyId)) newSet.delete(policyId)
   else newSet.add(policyId)
