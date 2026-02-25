@@ -21,6 +21,7 @@ declare module 'vue' {
     DynamicRepeater: typeof import('./src/components/DynamicRepeater.vue')['default']
     EditDocumentDialog: typeof import('./src/components/EditDocumentDialog.vue')['default']
     EditEventDialog: typeof import('./src/components/EditEventDialog.vue')['default']
+    EditPolicyDialog: typeof import('./src/components/EditPolicyDialog.vue')['default']
     ErrorHeader: typeof import('./src/components/ErrorHeader.vue')['default']
     FieldMappingDialog: typeof import('./src/components/FieldMappingDialog.vue')['default']
     GenerateDocumentDialog: typeof import('./src/components/GenerateDocumentDialog.vue')['default']

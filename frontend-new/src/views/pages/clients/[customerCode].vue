@@ -9,6 +9,7 @@ import documentApi from '@/services/documentApi'
 import api from '@/services/api'
 import PolicyActionDialog from '@/components/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/NewPolicyDialog.vue'
+import EditPolicyDialog from '@/components/EditPolicyDialog.vue'
 import EditEventDialog from '@/components/EditEventDialog.vue'
 import DocumentsTab from '@/components/DocumentsTab.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
@@ -91,7 +92,29 @@ const commercialApplications = ref<any[]>([])
 const loadingApplications = ref<boolean>(false)
 
 const inactivePoliciesExpanded = ref<boolean>(false)
-const quotedPoliciesExpanded = ref<boolean>(false)
+const quotedPoliciesExpanded = ref<boolean>(true) // open by default so quotes are visible
+
+// Edit-quote dialog state
+const showEditPolicyDialog = ref<boolean>(false)
+const editingPolicy = ref<Policy | null>(null)
+
+const openEditPolicyDialog = (policy: Policy): void => {
+  editingPolicy.value = policy
+  showEditPolicyDialog.value = true
+}
+
+const handleEditPolicySuccess = async (): Promise<void> => {
+  actionSuccess.value = true
+  actionMessage.value = 'Quote updated successfully'
+  await loadClient()
+  setTimeout(() => { actionSuccess.value = false; actionMessage.value = '' }, 3000)
+}
+
+const handleEditPolicyError = (msg: string): void => {
+  actionError.value = true
+  actionMessage.value = msg || 'Failed to update quote'
+  setTimeout(() => { actionError.value = false; actionMessage.value = '' }, 5000)
+}
 
 // Merge dialog
 const showMergeDialog = ref<boolean>(false)
@@ -1235,6 +1258,23 @@ onMounted(async () => {
                     <!-- Actions column -->
                     <template #item.actions="{ item }">
                       <div class="d-flex gap-1">
+                        <!-- Edit quote -->
+                        <VTooltip location="top">
+                          <template #activator="{ props }">
+                            <VBtn
+                              v-bind="props"
+                              icon
+                              size="small"
+                              variant="text"
+                              color="warning"
+                              @click="openEditPolicyDialog(item)"
+                            >
+                              <VIcon icon="lucide:pencil" size="20" />
+                            </VBtn>
+                          </template>
+                          <span>Edit Quote</span>
+                        </VTooltip>
+
                         <!-- Issue button — primary CTA for quotes -->
                         <VTooltip location="top">
                           <template #activator="{ props }">
@@ -2144,6 +2184,15 @@ onMounted(async () => {
       :client="client"
       @success="handleNewPolicySuccess"
       @error="handleNewPolicyError"
+    />
+
+    <!-- Edit Quote Dialog -->
+    <EditPolicyDialog
+      v-if="editingPolicy"
+      v-model="showEditPolicyDialog"
+      :policy="editingPolicy"
+      @success="handleEditPolicySuccess"
+      @error="handleEditPolicyError"
     />
 
     <!-- Edit Event Dialog -->
