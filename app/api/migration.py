@@ -834,14 +834,24 @@ def data_reconciliation():
         except Exception:
             return None
 
-    # ── capture commission totals BEFORE any changes ─────────────────────────
+    # ── capture commission totals BEFORE any changes (issued policies only) ──
+    _issued_events_q = (
+        db.session.query(PolicyEvent)
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
+        .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
+    )
     before_premium = db.session.query(
         func.coalesce(func.sum(PolicyEvent.premium), 0)
-    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+    ).select_from(PolicyEvent).join(Policy, Policy.id == PolicyEvent.policy_id)\
+     .filter(PolicyEvent.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
+     .scalar() or Decimal("0")
 
     before_commission = db.session.query(
         func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
-    ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+    ).select_from(PolicyEvent).join(Policy, Policy.id == PolicyEvent.policy_id)\
+     .filter(PolicyEvent.deleted_at.is_(None)).filter(Policy.issued_at.isnot(None))\
+     .scalar() or Decimal("0")
 
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 1 – Backfill event LOB / insurance_company / commission_agreement
@@ -851,7 +861,9 @@ def data_reconciliation():
 
     events_missing = (
         PolicyEvent.query
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
         .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
         .all()
     )
 
@@ -898,7 +910,9 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     events_no_tx_date = (
         PolicyEvent.query
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
         .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
         .filter(PolicyEvent.transaction_date.is_(None))
         .filter(PolicyEvent.statement_month.isnot(None))
         .all()
@@ -931,7 +945,7 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 3 – Backfill Policy.premium from earliest NBS/RWL event
     # ─────────────────────────────────────────────────────────────────────────
-    policies_no_premium = Policy.query.filter(Policy.premium.is_(None)).all()
+    policies_no_premium = Policy.query.filter(Policy.premium.is_(None)).filter(Policy.issued_at.isnot(None)).all()
     s3_filled = 0
     s3_samples = []
 
@@ -972,7 +986,9 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     events_no_branch = (
         PolicyEvent.query
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
         .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
         .filter(
             (PolicyEvent.branch_id.is_(None)) |
             (PolicyEvent.writing_user_id.is_(None))
@@ -1007,7 +1023,9 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     events_no_cat = (
         PolicyEvent.query
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
         .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
         .filter(PolicyEvent.transaction_category.is_(None))
         .all()
     )
@@ -1033,7 +1051,7 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     # STEP 6 – Set Policy.policy_status
     # ─────────────────────────────────────────────────────────────────────────
-    policies_default = Policy.query.filter(Policy.policy_status == 'active').all()
+    policies_default = Policy.query.filter(Policy.policy_status == 'active').filter(Policy.issued_at.isnot(None)).all()
     today = _date.today()
     s6_cancelled = s6_lapsed = s6_expired = s6_samples = 0
     s6_sample_list = []
@@ -1096,7 +1114,9 @@ def data_reconciliation():
     # ─────────────────────────────────────────────────────────────────────────
     events_for_calc = (
         PolicyEvent.query
+        .join(Policy, Policy.id == PolicyEvent.policy_id)
         .filter(PolicyEvent.deleted_at.is_(None))
+        .filter(Policy.issued_at.isnot(None))
         .filter(PolicyEvent.commission_calculation_id.is_(None))
         .filter(PolicyEvent.premium.isnot(None))
         .order_by(PolicyEvent.id)
