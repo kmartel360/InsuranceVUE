@@ -1,13 +1,17 @@
-"""sync policy line_of_business_id and insurance_company_id from events
+"""VOIDED - originally pushed event values onto policy records (wrong direction)
 
 Revision ID: 20260225_001
 Revises: 20260224_006
 Create Date: 2026-02-25
 
-Backfills policy.line_of_business_id and policy.insurance_company_id from the
-most recent non-deleted policy event that carries those values.
-This fixes cases where the policy record was out of sync with its events.
+THIS MIGRATION WAS INCORRECT and has been replaced by 20260225_002.
+It pushed event LOB/company onto policy records, overwriting corrections
+made via the Data Migration policy review tab.
 
+The correct direction is policy → events (policy is the source of truth).
+See 20260225_002_correct_event_lob_from_policy.py.
+
+This file is kept as a no-op to preserve the Alembic revision chain.
 """
 from alembic import op
 
@@ -18,42 +22,9 @@ depends_on = None
 
 
 def upgrade():
-    # Sync line_of_business_id: take the value from the most recent event
-    # (by start_date DESC, id DESC) that has a non-null line_of_business_id.
-    op.execute("""
-        UPDATE policy p
-        SET line_of_business_id = sub.line_of_business_id
-        FROM (
-            SELECT DISTINCT ON (pe.policy_id)
-                pe.policy_id,
-                pe.line_of_business_id
-            FROM policy_event pe
-            WHERE pe.line_of_business_id IS NOT NULL
-              AND pe.deleted_at IS NULL
-            ORDER BY pe.policy_id, pe.start_date DESC, pe.id DESC
-        ) sub
-        WHERE p.id = sub.policy_id
-          AND (p.line_of_business_id IS NULL OR p.line_of_business_id != sub.line_of_business_id)
-    """)
-
-    # Sync insurance_company_id from the most recent event that has it set.
-    op.execute("""
-        UPDATE policy p
-        SET insurance_company_id = sub.insurance_company_id
-        FROM (
-            SELECT DISTINCT ON (pe.policy_id)
-                pe.policy_id,
-                pe.insurance_company_id
-            FROM policy_event pe
-            WHERE pe.insurance_company_id IS NOT NULL
-              AND pe.deleted_at IS NULL
-            ORDER BY pe.policy_id, pe.start_date DESC, pe.id DESC
-        ) sub
-        WHERE p.id = sub.policy_id
-          AND (p.insurance_company_id IS NULL OR p.insurance_company_id != sub.insurance_company_id)
-    """)
+    # No-op — original logic was incorrect (pushed event→policy, wrong direction)
+    pass
 
 
 def downgrade():
-    # No safe downgrade — the original values were incorrect
     pass
