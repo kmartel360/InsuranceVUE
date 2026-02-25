@@ -805,7 +805,9 @@ def data_reconciliation():
     Full data reconciliation pipeline with dry-run support.
 
     Runs the following steps in order:
-      1. Backfill PolicyEvent LOB / insurance_company / commission_agreement from parent Policy
+      1. Sync PolicyEvent LOB / insurance_company from parent Policy (policy is authoritative;
+         overwrites stale event values, not just NULLs). Also backfills commission_agreement
+         from policy where event has none.
       2. Backfill PolicyEvent.transaction_date (first of statement_month) where NULL
       3. Backfill Policy.premium from earliest NBS/RWL event where Policy.premium is NULL
       4. Backfill PolicyEvent.branch_id / writing_user_id from parent Policy
@@ -850,11 +852,6 @@ def data_reconciliation():
     events_missing = (
         PolicyEvent.query
         .filter(PolicyEvent.deleted_at.is_(None))
-        .filter(
-            (PolicyEvent.line_of_business_id.is_(None)) |
-            (PolicyEvent.insurance_company_id.is_(None)) |
-            (PolicyEvent.commission_agreement_id.is_(None))
-        )
         .all()
     )
 
@@ -863,13 +860,14 @@ def data_reconciliation():
         if not p:
             continue
         changed = {}
-        if ev.line_of_business_id is None and p.line_of_business_id:
-            changed['line_of_business_id'] = (None, p.line_of_business_id)
+        # Policy is the source of truth — overwrite stale or missing event values
+        if p.line_of_business_id and ev.line_of_business_id != p.line_of_business_id:
+            changed['line_of_business_id'] = (ev.line_of_business_id, p.line_of_business_id)
             if not dry_run:
                 ev.line_of_business_id = p.line_of_business_id
             s1_lob += 1
-        if ev.insurance_company_id is None and p.insurance_company_id:
-            changed['insurance_company_id'] = (None, p.insurance_company_id)
+        if p.insurance_company_id and ev.insurance_company_id != p.insurance_company_id:
+            changed['insurance_company_id'] = (ev.insurance_company_id, p.insurance_company_id)
             if not dry_run:
                 ev.insurance_company_id = p.insurance_company_id
             s1_ic += 1
@@ -887,10 +885,10 @@ def data_reconciliation():
 
     steps.append({
         "step": 1,
-        "name": "Backfill event LOB / company / agreement",
+        "name": "Sync event LOB / company from policy (overwrites mismatches)",
         "events_evaluated": len(events_missing),
-        "lob_filled": s1_lob,
-        "insurance_company_filled": s1_ic,
+        "lob_synced": s1_lob,
+        "insurance_company_synced": s1_ic,
         "agreement_filled": s1_ag,
         "samples": s1_samples,
     })
