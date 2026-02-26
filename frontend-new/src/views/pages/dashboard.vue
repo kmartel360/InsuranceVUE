@@ -376,13 +376,40 @@ const cycleCardSize = (cardId: string): void => {
   }
 }
 
-// Toggle card visibility
+// Determine the default section for a card based on its category
+const getDefaultSectionForCard = (cardId: string): string => {
+  const statsCards = ['stats-clients', 'stats-policies', 'stats-activities', 'stats-activity']
+  const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
+  const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
+  if (statsCards.includes(cardId)) return 'stats'
+  if (financialCards.includes(cardId)) return 'financial'
+  if (performanceCards.includes(cardId)) return 'performance'
+  return 'operations'
+}
+
+// Toggle card visibility — syncs both activeCards and sections
 const toggleCard = (cardId: string): void => {
   const index = activeCards.value.indexOf(cardId)
   if (index >= 0) {
+    // Remove from activeCards
     activeCards.value.splice(index, 1)
+    // Remove from whichever section it currently lives in
+    for (const section of sections.value) {
+      const sectionIndex = section.cardIds.indexOf(cardId)
+      if (sectionIndex >= 0) {
+        section.cardIds.splice(sectionIndex, 1)
+        break
+      }
+    }
   } else {
+    // Add to activeCards
     activeCards.value.push(cardId)
+    // Add to the appropriate section (or first available)
+    const targetSectionId = getDefaultSectionForCard(cardId)
+    const section = sections.value.find(s => s.id === targetSectionId) ?? sections.value[0]
+    if (section && !section.cardIds.includes(cardId)) {
+      section.cardIds.push(cardId)
+    }
   }
   saveDashboardConfig()
 }
