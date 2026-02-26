@@ -1202,7 +1202,7 @@ onMounted(async () => {
           </VTab>
         </VTabs>
 
-        <VWindow v-model="tab">
+        <VWindow v-model="tab" :touch="false">
           <VWindowItem value="policies">
             <!-- Quoted Policies (Collapsible) -->
             <VCard v-if="quotedPolicies.length > 0" flat class="mb-4">
