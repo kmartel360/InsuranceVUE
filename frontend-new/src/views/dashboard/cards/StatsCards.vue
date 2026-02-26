@@ -26,16 +26,16 @@ const props = defineProps({
         color="success"
       />
       <VIcon
-        v-else-if="cardId === 'stats-todos'"
-        icon="lucide:check-circle"
+        v-else-if="cardId === 'stats-activities'"
+        icon="lucide:activity"
         size="40"
         color="warning"
       />
       <VIcon
         v-else-if="cardId === 'stats-activity'"
-        icon="lucide:trending-up"
+        icon="lucide:alarm-clock"
         size="40"
-        color="info"
+        color="error"
       />
     </div>
     <h3 class="text-h3">
@@ -45,11 +45,11 @@ const props = defineProps({
       <template v-else-if="cardId === 'stats-policies'">
         {{ stats.totalPolicies }}
       </template>
-      <template v-else-if="cardId === 'stats-todos'">
-        {{ stats.pendingTodos }}
+      <template v-else-if="cardId === 'stats-activities'">
+        {{ stats.openActivities }}
       </template>
       <template v-else-if="cardId === 'stats-activity'">
-        {{ stats.urgentTodos }}
+        {{ stats.overdueFollowups }}
       </template>
     </h3>
     <p class="text-body-2 mb-0">
@@ -59,11 +59,11 @@ const props = defineProps({
       <template v-else-if="cardId === 'stats-policies'">
         Active Policies
       </template>
-      <template v-else-if="cardId === 'stats-todos'">
-        Pending Tasks
+      <template v-else-if="cardId === 'stats-activities'">
+        Open Activities
       </template>
       <template v-else-if="cardId === 'stats-activity'">
-        Urgent Priority
+        Overdue Follow-ups
       </template>
     </p>
     <div class="text-caption text-medium-emphasis mt-1">

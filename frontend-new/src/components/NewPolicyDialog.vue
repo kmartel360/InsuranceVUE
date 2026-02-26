@@ -37,6 +37,7 @@ interface ActivityData {
 
 interface FormData {
   policy_number: string
+  billing_type: string
   insurance_company_id: number | null
   line_of_business_id: number | null
   commission_agreement_id: number | null
@@ -85,6 +86,7 @@ const filteredLinesOfBusiness = computed(() =>
 
 const formData: Ref<FormData> = ref({
   policy_number: '',
+  billing_type: 'company_bill',
   insurance_company_id: null,
   line_of_business_id: null,
   commission_agreement_id: null,
@@ -113,6 +115,7 @@ watch(() => props.modelValue, (newVal: boolean) => {
     
     formData.value = {
       policy_number: '',
+      billing_type: 'company_bill',
       insurance_company_id: null,
       line_of_business_id: null,
       commission_agreement_id: null,
@@ -383,7 +386,20 @@ watch(() => formData.value.commission_agreement_id, (agreementId: number | null)
               />
             </VCol>
 
-            <!-- Insurance Company -->
+            <!-- Billing Type -->
+            <VCol cols="12" md="6">
+              <VSelect
+                v-model="formData.billing_type"
+                :items="[
+                  { title: 'Direct Bill (Insurer Collects)', value: 'company_bill' },
+                  { title: 'Agency Bill (We Collect)', value: 'agency_bill' },
+                ]"
+                label="Billing Type *"
+                hint="Who collects the premium from the client"
+                persistent-hint
+                :disabled="loading"
+              />
+            </VCol>
             <VCol cols="12" md="6">
               <VSelect
                 v-model="formData.insurance_company_id"

@@ -9,8 +9,8 @@ const router = useRouter()
 
 const props = defineProps({
   cardId: String,
-  recentTodos: Array,
-  urgentTodos: Array,
+  recentActivities: Array,
+  overdueActivities: Array,
   recentDocuments: Array,
   policyTransactions: Array,
   priorityColor: Function,
@@ -24,31 +24,31 @@ const navigateToClient = (customerCode) => {
 
 <template>
   <div v-bind="$attrs">
-  <!-- Pending Todos -->
-  <template v-if="cardId === 'pending-todos'">
+  <!-- Recent Activities -->
+  <template v-if="cardId === 'recent-activities'">
     <VCardTitle class="d-flex align-center justify-space-between">
-      <span>Pending Todos</span>
-      <VBtn size="small" variant="text" to="/todos">View All</VBtn>
+      <span>Recent Activities</span>
+      <VBtn size="small" variant="text" to="/activities">View All</VBtn>
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="recentTodos.length" lines="two">
+      <VList v-if="recentActivities.length" lines="two">
         <VListItem
-          v-for="todo in recentTodos"
-          :key="todo.id"
+          v-for="activity in recentActivities"
+          :key="activity.id"
           class="cursor-pointer"
-          @click="navigateToClient(todo.client_customer_code)"
+          @click="navigateToClient(activity.client_customer_code)"
         >
-          <VListItemTitle>{{ todo.note }}</VListItemTitle>
+          <VListItemTitle>{{ activity.title }}</VListItemTitle>
           <VListItemSubtitle>
-            {{ todo.client_customer_code }}
+            {{ activity.client_customer_code }} · {{ activity.activity_type }}
           </VListItemSubtitle>
           <template #append>
             <VChip
               size="small"
-              :color="priorityColor(todo.priority)"
+              :color="priorityColor(activity.priority)"
             >
-              {{ todo.priority }}
+              {{ activity.priority }}
             </VChip>
           </template>
         </VListItem>
@@ -57,35 +57,35 @@ const navigateToClient = (customerCode) => {
         v-else
         class="text-body-2 text-medium-emphasis"
       >
-        No pending todos
+        No open activities
       </p>
     </VCardText>
   </template>
 
-  <!-- Urgent Todos -->
-  <template v-else-if="cardId === 'urgent-todos'">
+  <!-- Overdue Activities -->
+  <template v-else-if="cardId === 'overdue-activities'">
     <VCardTitle class="d-flex align-center">
       <VIcon icon="lucide:bell-ring" color="error" class="me-2" />
-      Urgent Tasks
+      Overdue Follow-ups
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="urgentTodos.length" density="compact">
+      <VList v-if="overdueActivities.length" density="compact">
         <VListItem
-          v-for="todo in urgentTodos"
-          :key="todo.id"
+          v-for="activity in overdueActivities"
+          :key="activity.id"
           class="cursor-pointer"
-          @click="navigateToClient(todo.client_customer_code)"
+          @click="navigateToClient(activity.client_customer_code)"
         >
-          <VListItemTitle class="text-body-2">{{ todo.note }}</VListItemTitle>
-          <VListItemSubtitle class="text-caption">
-            {{ todo.client_customer_code }}
+          <VListItemTitle class="text-body-2">{{ activity.title }}</VListItemTitle>
+          <VListItemSubtitle class="text-caption text-error">
+            {{ activity.client_customer_code }} · Due {{ formatDate(activity.follow_up_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
       <div v-else class="text-center py-4">
         <VIcon icon="lucide:check-circle" size="32" color="success" />
-        <div class="text-caption mt-2">No urgent tasks</div>
+        <div class="text-caption mt-2">No overdue follow-ups</div>
       </div>
     </VCardText>
   </template>

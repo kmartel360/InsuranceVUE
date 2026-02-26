@@ -39,6 +39,7 @@ interface Company {
 
 interface BookOfBusinessData {
   date_range: DateRange
+  agent: { id: number | null; name: string | null }
   summary: Summary
   companies: Company[]
 }
@@ -48,25 +49,15 @@ const activeOnly = ref<boolean>(true)
 const includeUnassigned = ref<boolean>(true)
 
 const data = ref<BookOfBusinessData>({
-  date_range: {
-    from: '',
-    to: ''
-  },
+  date_range: { from: '', to: '' },
+  agent: { id: null, name: null },
   summary: {
     total_policies: 0,
     total_premium: 0,
     total_commission: 0,
     company_count: 0,
-    personal: {
-      policy_count: 0,
-      total_premium: 0,
-      total_commission: 0
-    },
-    commercial: {
-      policy_count: 0,
-      total_premium: 0,
-      total_commission: 0
-    }
+    personal: { policy_count: 0, total_premium: 0, total_commission: 0 },
+    commercial: { policy_count: 0, total_premium: 0, total_commission: 0 }
   },
   companies: [],
 })
@@ -114,7 +105,7 @@ onMounted(() => {
           Book of Business
         </h1>
         <p class="text-body-1 text-medium-emphasis">
-          12-month rolling window • Policy distribution and premium breakdown by insurance company
+          12-month rolling window &bull; {{ data.agent.name ? data.agent.name + '\'s policies' : 'My policies' }} by insurance company
         </p>
       </div>
 
@@ -202,11 +193,12 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:percent" size="24" color="warning" />
-              <span class="text-caption text-medium-emphasis">Total Commission</span>
+              <span class="text-caption text-medium-emphasis">My Commission</span>
             </div>
             <div class="text-h5 font-weight-bold">
               {{ formatCurrency(data.summary.total_commission) }}
             </div>
+            <div class="text-caption text-medium-emphasis mt-1">Actual earned (agent share)</div>
           </VCardText>
         </VCard>
       </VCol>

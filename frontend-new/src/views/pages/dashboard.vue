@@ -1,10 +1,11 @@
 ﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import type { ComputedRef } from 'vue'
-import api, { clientApi, policyApi, todoApi } from '@/services/api'
+import api, { clientApi, policyApi } from '@/services/api'
+import activitiesApi from '@/services/activitiesApi'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
-import type { Client, Policy, TodoItem, Document } from '@/types'
+import type { Client, Policy, Document } from '@/types'
 
 // this is the correct dashboard file
 // Import card components
@@ -22,8 +23,8 @@ interface DashboardStats {
   activeClients: number
   totalPolicies: number
   activePolicies: number
-  pendingTodos: number
-  urgentTodos: number
+  openActivities: number
+  overdueFollowups: number
 }
 
 interface MonthlyEarnings {
@@ -130,17 +131,13 @@ const stats = ref<DashboardStats>({
   activeClients: 0,
   totalPolicies: 0,
   activePolicies: 0,
-  pendingTodos: 0,
-  urgentTodos: 0,
+  openActivities: 0,
+  overdueFollowups: 0,
 })
 
 const recentClients = ref<Client[]>([])
-const recentTodos = ref<TodoItem[]>([])
-const upcomingRenewals = ref<Policy[]>([])
-const monthlyEarnings = ref<MonthlyEarnings | null>(null)
-const customerTypeBreakdown = ref<CustomerTypeBreakdown | null>(null)
-const topCompanies = ref<TopCompany[]>([])
-const urgentTodos = ref<TodoItem[]>([])
+const recentActivities = ref<any[]>([])
+const overdueActivities = ref<any[]>([])
 
 // Financial/Revenue card data
 const ytdEarnings = ref<YTDEarnings | null>(null)
@@ -178,8 +175,8 @@ const availableCards: DashboardCard[] = [
   // Stats Cards (3 cols each on desktop)
   { id: 'stats-clients', title: 'Client Stats', icon: 'lucide:users', cols: 12, sm: 6, md: 3 },
   { id: 'stats-policies', title: 'Policy Stats', icon: 'lucide:files', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-todos', title: 'Todo Stats', icon: 'lucide:check-circle', cols: 12, sm: 6, md: 3 },
-  { id: 'stats-activity', title: 'Activity Rate', icon: 'lucide:trending-up', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-activities', title: 'Activity Stats', icon: 'lucide:activity', cols: 12, sm: 6, md: 3 },
+  { id: 'stats-activity', title: 'Overdue Follow-ups', icon: 'lucide:alarm-clock', cols: 12, sm: 6, md: 3 },
   
   // Monthly Earnings (6 cols)
   { id: 'monthly-earnings', title: 'This Month Earnings', icon: 'lucide:circle-dollar-sign', cols: 12, md: 6 },
@@ -196,11 +193,11 @@ const availableCards: DashboardCard[] = [
   // Recent Clients (6 cols)
   { id: 'recent-clients', title: 'Recent Clients', icon: 'lucide:user', cols: 12, md: 6 },
   
-  // Pending Todos (6 cols)
-  { id: 'pending-todos', title: 'Pending Todos', icon: 'lucide:clipboard-list', cols: 12, md: 6 },
-  
-  // Urgent Todos Only (4 cols)
-  { id: 'urgent-todos', title: 'Urgent Tasks', icon: 'lucide:bell-ring', cols: 12, sm: 6, md: 4 },
+  // Recent Activities (6 cols)
+  { id: 'recent-activities', title: 'Recent Activities', icon: 'lucide:clipboard-list', cols: 12, md: 6 },
+
+  // Overdue Activities (4 cols)
+  { id: 'overdue-activities', title: 'Overdue Follow-ups', icon: 'lucide:bell-ring', cols: 12, sm: 6, md: 4 },
   
   // Commercial Applications (4 cols)
   { id: 'commercial-apps', title: 'Commercial Applications', icon: 'lucide:briefcase', cols: 12, sm: 6, md: 4 },
@@ -295,10 +292,10 @@ const loadDashboardConfig = (): void => {
 
 // Initialize default sections with card assignments
 const initializeDefaultSections = (): void => {
-  const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
+  const statsCards = ['stats-clients', 'stats-policies', 'stats-activities', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
-  const operationsCards = ['recent-clients', 'pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions', 'upcoming-renewals', 'lob-breakdown', 'top-companies', 'inactive-clients', 'vip-clients', 'month-over-month', 'year-over-year', 'quick-actions']
+  const operationsCards = ['recent-clients', 'recent-activities', 'overdue-activities', 'recent-documents', 'policy-transactions', 'upcoming-renewals', 'lob-breakdown', 'top-companies', 'inactive-clients', 'vip-clients', 'month-over-month', 'year-over-year', 'quick-actions']
   
   sections.value = [
     { id: 'stats', title: 'Quick Stats', collapsed: false, cardIds: statsCards.filter(id => activeCards.value.includes(id)) },
@@ -393,11 +390,11 @@ const isCardActive = (cardId: string): boolean => {
 
 // Get component for card type
 const getCardComponent = (cardId: string): any => {
-  const statsCards = ['stats-clients', 'stats-policies', 'stats-todos', 'stats-activity']
+  const statsCards = ['stats-clients', 'stats-policies', 'stats-activities', 'stats-activity']
   const financialCards = ['monthly-earnings', 'ytd-earnings', 'book-value', 'premium-volume-trend', 'revenue-by-lob-chart']
   const performanceCards = ['retention-rate', 'policy-growth', 'avg-policy-value', 'client-acquisition']
   const clientCards = ['recent-clients', 'inactive-clients', 'vip-clients']
-  const operationalCards = ['pending-todos', 'urgent-todos', 'recent-documents', 'policy-transactions']
+  const operationalCards = ['recent-activities', 'overdue-activities', 'recent-documents', 'policy-transactions']
   const analyticsCards = ['upcoming-renewals', 'lob-breakdown', 'top-companies', 'month-over-month', 'year-over-year']
   
   if (statsCards.includes(cardId)) return StatsCards
@@ -426,15 +423,15 @@ onMounted(async (): Promise<void> => {
     stats.value = statsRes.data
 
     // Load recent data
-    const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
+    const [clientsRes, activitiesRes, overdueRes] = await Promise.all([
       clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),
-      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
-      todoApi.getAll({ page: 1, per_page: 5, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent', sort: 'follow_up_date', order: 'asc' }),
+      activitiesApi.getAll({ page: 1, per_page: 5, 'filter[status_eq]': 'open', sort: 'follow_up_date', order: 'asc' }),
+      activitiesApi.getAll({ page: 1, per_page: 5, 'filter[status_eq]': 'open', 'filter[overdue]': 'true', sort: 'follow_up_date', order: 'asc' }),
     ])
 
     recentClients.value = clientsRes.data.data || []
-    recentTodos.value = todosRes.data.data || []
-    urgentTodos.value = urgentTodosRes.data.data || []
+    recentActivities.value = activitiesRes.data.data || []
+    overdueActivities.value = overdueRes.data.data || []
 
     // Load monthly earnings
     await loadMonthlyEarnings()
@@ -926,8 +923,8 @@ const formatCurrency = (value?: number | string): string => {
             :recent-clients="recentClients"
             :inactive-clients="inactiveClients"
             :vip-clients="vipClients"
-            :recent-todos="recentTodos"
-            :urgent-todos="urgentTodos"
+            :recent-activities="recentActivities"
+            :overdue-activities="overdueActivities"
             :recent-documents="recentDocuments"
             :policy-transactions="policyTransactions"
             :upcoming-renewals="upcomingRenewals"

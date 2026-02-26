@@ -88,13 +88,6 @@ class ContactAdminView(SecureAdminMixin, ModelView):
     form_excluded_columns = ()
 
 
-class TodoItemAdminView(SecureAdminMixin, ModelView):
-    column_list = ('id', 'note', 'priority', 'category', 'follow_up_date', 'completed', 'client_customer_code')
-    column_searchable_list = ('note', 'description', 'client_customer_code')
-    column_filters = ('completed', 'priority', 'category')
-    form_excluded_columns = ()
-
-
 class BudgetAdminView(SecureAdminMixin, ModelView):
     column_list = ('id', 'user_id', 'category', 'tax_category_id', 'year', 'is_deductible')
     column_searchable_list = ('category', 'description')
@@ -206,7 +199,7 @@ def init_admin(app, admin_ext, db):
     secure_admin.add_view(ClientAdminView(app_models.Client, db.session, category='Core'))
     secure_admin.add_view(PolicyAdminView(app_models.Policy, db.session, category='Core'))
     secure_admin.add_view(PolicyEventAdminView(app_models.PolicyEvent, db.session, category='Core'))
-    secure_admin.add_view(TodoItemAdminView(app_models.TodoItem, db.session, category='Core'))
+    # TodoItem removed — replaced by ClientActivity
     secure_admin.add_view(ClientDocumentAdminView(app_models.ClientDocument, db.session, category='Core'))
     secure_admin.add_view(CommercialCoverageAdminView(app_models.CommercialCoverage, db.session, category='Core'))
 

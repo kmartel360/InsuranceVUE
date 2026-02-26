@@ -1,3 +1,4 @@
+import logging
 from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
@@ -19,6 +20,7 @@ from decimal import Decimal
 policy_schema = PolicySchema()
 policies_schema = PolicySchema(many=True)
 policy_action_schema = PolicyActionSchema()
+logger = logging.getLogger(__name__)
 
 
 @api_bp.route('/policies', methods=['GET'])
@@ -263,11 +265,6 @@ def perform_policy_action(id):
     # Validate request data with Marshmallow schema
     try:
         data = policy_action_schema.load(request.get_json())
-        print(f"=== Policy Action Request ===")
-        print(f"Action: {data['action']}")
-        print(f"Policy ID: {id}")
-        print(f"Activity params: {data.get('activity')}")
-        print(f"Full data: {data}")
     except ValidationError as err:
         return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     
@@ -389,12 +386,8 @@ def perform_policy_action(id):
                         # Log and skip invalid statement_month
                         statement_month_date = None
             
-            # Get commission rate from line_of_business if not provided
-            commission_rate = data.get('commission_rate')
-            if not commission_rate and policy.line_of_business_rel:
-                commission_rate = policy.line_of_business_rel.commission_rate
-            elif not commission_rate:
-                commission_rate = policy.commission_rate or 0
+            # commission_rate is informational only — actual commission is driven by CommissionCompanyAgreement
+            commission_rate = data.get('commission_rate') or policy.commission_rate or 0
             
             # Create new policy for the new term using schema
             new_policy_data = {
@@ -494,11 +487,9 @@ def perform_policy_action(id):
     
     except ValueError as e:
         db.session.rollback()
-        import traceback
-        traceback.print_exc()
+        logger.exception('Policy action validation error')
         return jsonify({'error': f'Validation error: {str(e)}'}), 400
     except Exception as e:
         db.session.rollback()
-        import traceback
-        traceback.print_exc()
+        logger.exception('Policy action failed')
         return jsonify({'error': f'Failed to perform action: {str(e)}'}), 500

@@ -31,7 +31,7 @@ def get_policy_events():
     - policy_id: filter by policy_id
     - per_page: limit results (default 100)
     """
-    query = models.PolicyEvent.query.filter_by(deleted_at=None) if hasattr(models.PolicyEvent, 'deleted_at') else models.PolicyEvent.query
+    query = models.PolicyEvent.query
 
     search = request.args.get('search')
     if search:
@@ -126,64 +126,25 @@ def create_policy_event():
         _current_user_id = _current_user.id if _current_user else None
         
         # Handle NBS (New Business) - creates new policy
-        # Also handle renewals flagged with is_renewal=True
         if transaction_type == 'NBS':
-            is_renewal = data.get('is_renewal', False)
-            
-            # For renewals, change transaction type to RWL
-            if is_renewal:
-                transaction_type = 'RWL'
-            
             # Validate NBS-specific fields
-            nbs_required = ['client_customer_code', 'policy_number', 'line_of_business_id']
-            
-            # For non-renewals, insurance_company_id is required
-            if not is_renewal:
-                nbs_required.append('insurance_company_id')
-            
+            nbs_required = ['client_customer_code', 'policy_number', 'insurance_company_id', 'line_of_business_id']
             missing_nbs = [f for f in nbs_required if f not in data]
             if missing_nbs:
-                return jsonify({'error': f'{"RWL" if is_renewal else "NBS"} requires: {", ".join(missing_nbs)}'}), 400
+                return jsonify({'error': f'NBS requires: {", ".join(missing_nbs)}'}), 400
             
             # Verify client exists
             client = models.Client.query.get(data['client_customer_code'])
             if not client:
                 return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
             
-            # For renewals, get insurance_company_id from previous policy with same policy_number
-            insurance_company_id = data.get('insurance_company_id')
-            previous_policy = None
-            if is_renewal and not insurance_company_id:
-                previous_policy = models.Policy.query.filter_by(
-                    policy_number=data['policy_number']
-                ).order_by(models.Policy.start_date.desc()).first()
-                
-                if previous_policy:
-                    insurance_company_id = previous_policy.insurance_company_id
-                else:
-                    return jsonify({'error': f'No previous policy found for renewal of {data["policy_number"]}'}), 400
-            elif is_renewal:
-                # If insurance_company_id was provided, still need to fetch previous policy to mark inactive
-                previous_policy = models.Policy.query.filter_by(
-                    policy_number=data['policy_number']
-                ).order_by(models.Policy.start_date.desc()).first()
+            # Check if policy number already exists
+            existing = models.Policy.query.filter_by(policy_number=data['policy_number']).first()
+            if existing:
+                return jsonify({'error': f'Policy number {data["policy_number"]} already exists'}), 400
             
-            # For non-renewals, check if policy number already exists
-            if not is_renewal:
-                existing = models.Policy.query.filter_by(policy_number=data['policy_number']).first()
-                if existing:
-                    return jsonify({'error': f'Policy number {data["policy_number"]} already exists'}), 400
-            
-            # Get commission rate from line_of_business if not provided
-            commission_rate = data.get('commission_rate')
-            if not commission_rate:
-                lob = models.LineOfBusiness.query.get(data['line_of_business_id'])
-                if lob and lob.commission_rate:
-                    commission_rate = float(lob.commission_rate)
-                else:
-                    commission_rate = 0
-            else:
-                commission_rate = float(commission_rate)
+            # commission_rate is informational only — actual commission is driven by CommissionCompanyAgreement
+            commission_rate = float(data.get('commission_rate') or 0)
             
             # Resolve branch/user: use explicit payload values, else fall back to current user
             _branch_id = data.get('branch_id') or (_current_user.branch_id if _current_user else None)
@@ -194,7 +155,7 @@ def create_policy_event():
             policy_data = {
                 'policy_number': data['policy_number'],
                 'client_customer_code': data['client_customer_code'],
-                'insurance_company_id': insurance_company_id,
+                'insurance_company_id': data['insurance_company_id'],
                 'line_of_business_id': data['line_of_business_id'],
                 'start_date': start_date,
                 'expiry_date': expiry_date,
@@ -205,20 +166,15 @@ def create_policy_event():
                 'branch_id': _branch_id,
                 'writing_user_id': _writing_user_id,
                 'is_active': True,
-                'is_renewal': is_renewal,
-                'term_type': 'RWL' if is_renewal else 'NBS'
+                'is_renewal': False,
+                'term_type': 'NBS'
             }
             policy = policy_schema.load(policy_data, session=db.session)
             
             db.session.add(policy)
             db.session.flush()  # Get policy ID
             
-            # Mark previous policy as inactive when creating a renewal
-            if is_renewal and previous_policy:
-                previous_policy.is_active = False
-                db.session.add(previous_policy)
-            
-            # Create event (NBS for new business, RWL for renewals)
+            # Create NBS event
             event_data = {
                 'transaction_type': transaction_type,  # 'NBS' or 'RWL'
                 'start_date': start_date,
@@ -283,7 +239,9 @@ def create_policy_event():
                     'commission_rate': float(data.get('commission_rate', 0)),
                     'commission_agreement_id': data.get('commission_agreement_id'),
                     'statement_month': data['statement_month'],
+                    'notes': data.get('notes'),
                     'user_id': _current_user_id,  # for commission attribution
+                    'activity_params': data.get('activity'),
                 }
             )
 
@@ -341,12 +299,11 @@ def update_policy_event(id):
         # Re-run commission calculator when the event has an agreement tied to it.
         # This ensures actual_commission reflects any premium change.
         # Skip for unissued policies — commission runs at issue time.
-        _policy_for_check = models.Policy.query.get(event.policy_id)
-        _policy_is_issued = getattr(_policy_for_check, 'issued_at', None) is not None
+        policy = models.Policy.query.get(event.policy_id)
+        _policy_is_issued = getattr(policy, 'issued_at', None) is not None
         if event.commission_agreement_id and _policy_is_issued:
             from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
-            _pol = models.Policy.query.get(event.policy_id)
-            _uid = _pol.writing_user_id if _pol else None
+            _uid = policy.writing_user_id if policy else None
             try:
                 CommissionCalculator.calculate_for_policy_event(event=event, user_id=_uid, commit=False)
             except CommissionCalculationError as _ce:
@@ -354,7 +311,6 @@ def update_policy_event(id):
                 return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
 
         # Rebuild policy state
-        policy = models.Policy.query.get(event.policy_id)
         if policy:
             handler = PolicyEventHandler()
             handler.rebuild_policy_state(policy)
@@ -388,11 +344,10 @@ def delete_policy_event(id):
     
     # Check if this is an NBS or RWL event
     if transaction_type in ['NBS', 'RWL']:
-        # Count other non-deleted events for this policy
+        # Count other events for this policy
         other_events_count = models.PolicyEvent.query.filter(
             models.PolicyEvent.policy_id == policy_id,
-            models.PolicyEvent.id != id,
-            models.PolicyEvent.deleted_at.is_(None)
+            models.PolicyEvent.id != id
         ).count()
         
         # If there are other events, prevent deletion

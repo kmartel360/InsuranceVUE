@@ -42,8 +42,8 @@ class PolicyEventHandler:
     # Transaction type categories
     REPLACE_TYPES = {'NBS', 'RWL', 'RII', 'REW'}  # Replace baseline premium
     DELTA_TYPES = {'PCH'}  # Add delta to current premium
-    CANCEL_TYPES = {'XLC', 'CANCEL', 'NRW', 'LAP'}  # Mark policy as inactive
-    REINSTATE_TYPES = {'REI', 'REINSTATE', 'REINSTATEMENT'}  # Mark policy as active
+    CANCEL_TYPES = {'XLC', 'NRW', 'LAP'}  # Mark policy as inactive
+    REINSTATE_TYPES = {'REI'}  # Mark policy as active
     # These types create no premium/commission — skip the commission calculator
     NO_COMMISSION_TYPES = {'NRW', 'LAP'}
 
@@ -51,7 +51,7 @@ class PolicyEventHandler:
     TRANSACTION_CATEGORY_MAP = {
         'NBS': 'inception', 'RWL': 'inception', 'REW': 'inception',
         'PCH': 'endorsement',
-        'RII': 'reinstatement', 'REI': 'reinstatement',
+        'RII': 'inception', 'REI': 'reinstatement',
         'XLC': 'cancellation',
         'NRW': 'non_renewal',
         'LAP': 'non_renewal',
@@ -59,10 +59,10 @@ class PolicyEventHandler:
 
     # Maps transaction_type → policy_status value
     POLICY_STATUS_MAP = {
-        'XLC': 'cancelled', 'CANCEL': 'cancelled',
+        'XLC': 'cancelled',
         'NRW': 'non_renewed',
         'LAP': 'lapsed',
-        'REI': 'active', 'REINSTATE': 'active', 'REINSTATEMENT': 'active',
+        'REI': 'active',
     }
     
     def __init__(self):
@@ -165,7 +165,6 @@ class PolicyEventHandler:
         
         # 6. Preserve explicitly-provided actual_commission; the new commission calculator
         #    (called after flush below) will override this with a structured calculation.
-        #    We keep the 65% legacy formula ONLY as a last-resort fallback in step 10.
         actual_commission = event_data.get('actual_commission')
         if actual_commission is not None:
             if isinstance(actual_commission, (int, float)):
@@ -175,8 +174,6 @@ class PolicyEventHandler:
                     actual_commission = Decimal(str(actual_commission))
                 except:
                     actual_commission = None
-        # Do NOT apply the flat 65% here — CommissionCalculator handles the split in step 10.
-        
         # 7. Handle transaction_date
         transaction_date = event_data.get('transaction_date')
         if transaction_date and isinstance(transaction_date, str):
@@ -576,8 +573,7 @@ def create_activity_for_policy_event(policy: Policy, event: PolicyEvent, transac
         activity_params: Optional dict with status, priority, description, follow_up_date
     """
     from models import ClientActivity
-    from app.auth import get_current_user
-    
+
     # Map transaction types to activity types and titles
     activity_mapping = {
         'NBS': {
@@ -654,8 +650,6 @@ def create_activity_for_policy_event(policy: Policy, event: PolicyEvent, transac
     if activity_params is None:
         activity_params = {}
     
-    print(f"Creating activity with params: {activity_params}")
-    
     # Create activity
     activity = ClientActivity(
         activity_type=mapping['activity_type'],
@@ -669,8 +663,6 @@ def create_activity_for_policy_event(policy: Policy, event: PolicyEvent, transac
         related_policy_id=policy.id,
         created_by_user_id=current_user.id if current_user else None
     )
-    
-    print(f"Created activity: {activity.id}, status={activity.status}, priority={activity.priority}, description={activity.description}")
     
     db.session.add(activity)
     # Note: Not committing here - let the caller commit the transaction

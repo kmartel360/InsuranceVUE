@@ -3,7 +3,6 @@ import { API_BASE_URL } from '@/config/api'
 import type {
   Client,
   Policy,
-  TodoItem,
   LineOfBusiness,
   Budget,
   VehicleExpense,
@@ -14,13 +13,10 @@ import type {
   PaginationParams,
   ClientSearchParams,
   PolicySearchParams,
-  TodoSearchParams,
   CreateClientRequest,
   UpdateClientRequest,
   CreatePolicyRequest,
   UpdatePolicyRequest,
-  CreateTodoRequest,
-  UpdateTodoRequest,
   CreateBudgetRequest,
   UpdateBudgetRequest,
   CreateVehicleExpenseRequest,
@@ -180,30 +176,6 @@ export const policyApi = {
 
   getCoverage(policyId: number): Promise<AxiosResponse<any>> {
     return api.get(`/policies/${policyId}/commercial-coverage`)
-  }
-}
-
-// Todo API
-export const todoApi = {
-  getAll(params: TodoSearchParams = {}): Promise<AxiosResponse<PaginatedResponse<TodoItem>>> {
-    const query = buildQueryString(params)
-    return api.get(`/todos${query ? '?' + query : ''}`)
-  },
-  
-  getOne(id: number): Promise<AxiosResponse<TodoItem>> {
-    return api.get(`/todos/${id}`)
-  },
-  
-  create(data: CreateTodoRequest): Promise<AxiosResponse<TodoItem>> {
-    return api.post('/todos', data)
-  },
-  
-  update(id: number, data: UpdateTodoRequest): Promise<AxiosResponse<TodoItem>> {
-    return api.put(`/todos/${id}`, data)
-  },
-  
-  delete(id: number): Promise<AxiosResponse<void>> {
-    return api.delete(`/todos/${id}`)
   }
 }
 

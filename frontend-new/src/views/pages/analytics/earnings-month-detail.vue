@@ -89,6 +89,12 @@ const goBack = (): void => {
   })
 }
 
+const navigateToClient = (customerCode?: string): void => {
+  if (customerCode) {
+    router.push(`/clients/${customerCode}`)
+  }
+}
+
 onMounted(() => {
   loadData()
 })
@@ -205,13 +211,21 @@ onMounted(() => {
           hover
         >
           <template #item.policy_number="{ item }">
-            <span class="font-weight-medium text-primary">
+            <span
+              class="font-weight-medium text-primary"
+              :class="{ 'cursor-pointer': !!item.client_customer_code }"
+              @click="navigateToClient(item.client_customer_code)"
+            >
               {{ item.policy_number }}
             </span>
           </template>
 
           <template #item.client_name="{ item }">
-            <span class="text-body-2">
+            <span
+              class="text-body-2"
+              :class="{ 'text-primary cursor-pointer': !!item.client_customer_code }"
+              @click="navigateToClient(item.client_customer_code)"
+            >
               {{ item.client_name || item.client_customer_code || '—' }}
             </span>
           </template>

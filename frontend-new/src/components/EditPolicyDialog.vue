@@ -324,10 +324,12 @@ const submitEdit = async () => {
               <VSelect
                 v-model="formData.billing_type"
                 :items="[
-                  { title: 'Company Bill', value: 'company_bill' },
-                  { title: 'Direct Bill', value: 'direct_bill' },
+                  { title: 'Direct Bill (Insurer Collects)', value: 'company_bill' },
+                  { title: 'Agency Bill (We Collect)', value: 'agency_bill' },
                 ]"
                 label="Billing Type"
+                hint="Who collects the premium from the client"
+                persistent-hint
                 :disabled="loading"
               />
             </VCol>

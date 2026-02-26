@@ -141,43 +141,44 @@ def calculate_stats_from_events(events):
 def get_card_stats():
     """
     Get statistics for dashboard stat cards.
-    
+
     Returns:
     - totalClients: Total number of clients
     - activeClients: Number of active clients
     - totalPolicies: Total number of policies
     - activePolicies: Number of active policies
-    - pendingTodos: Number of incomplete todos
-    - urgentTodos: Number of urgent priority todos
+    - openActivities: Number of open activities
+    - overdueFollowups: Open activities with a past follow_up_date
     """
+    from datetime import date
     try:
         # Client counts
         total_clients = db.session.query(models.Client).count()
         active_clients = db.session.query(models.Client).filter_by(active=True).count()
-        
+
         # Policy counts
         total_policies = db.session.query(models.Policy).count()
         active_policies = db.session.query(models.Policy).filter_by(is_active=True).count()
-        
-        # Todo counts
-        pending_todos = db.session.query(models.TodoItem).filter_by(completed=False).count()
-        urgent_todos = db.session.query(models.TodoItem).filter(
-            models.TodoItem.completed == False,
-            models.TodoItem.priority == 'urgent'
+
+        # Activity counts
+        open_activities = db.session.query(models.ClientActivity).filter_by(status='open').count()
+        overdue_followups = db.session.query(models.ClientActivity).filter(
+            models.ClientActivity.status == 'open',
+            models.ClientActivity.follow_up_date < date.today()
         ).count()
-        
+
         return jsonify({
             'totalClients': total_clients,
             'activeClients': active_clients,
             'totalPolicies': total_policies,
             'activePolicies': active_policies,
-            'pendingTodos': pending_todos,
-            'urgentTodos': urgent_todos
+            'openActivities': open_activities,
+            'overdueFollowups': overdue_followups,
         })
-        
+
     except Exception as e:
-        import traceback
-        traceback.print_exc()
+        import logging as _log
+        _log.getLogger(__name__).exception('card-stats failed')
         return jsonify({'error': str(e)}), 500
 
 

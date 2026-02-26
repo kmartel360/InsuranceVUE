@@ -69,14 +69,22 @@ def write_transaction_entries(policy, event, created_by: Optional[int] = None) -
     Returns:
         List of BillingLedger instances added to the session.
     """
-    from models import BillingLedger  # local import to avoid circular dep
+    from models import BillingLedger, CommissionCalculation  # local import to avoid circular dep
 
     billing_type = getattr(policy, 'billing_type', None) or 'company_bill'
     tx = (getattr(event, 'transaction_type', '') or '').upper()
 
     premium = _to_decimal(event.premium)
     commission_rate = _to_decimal(event.commission_rate)
-    commission = (premium * commission_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+    # Use the CommissionCalculation record's total if available — it reflects the
+    # actual agreement rate applied by the calculator, not just event.commission_rate.
+    calc = CommissionCalculation.query.filter_by(policy_event_id=event.id).first()
+    if calc:
+        commission = _to_decimal(calc.total_commission)
+    else:
+        commission = (premium * commission_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
     net_premium = premium - commission
 
     # Reversals get negative amounts

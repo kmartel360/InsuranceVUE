@@ -151,30 +151,6 @@ export const policyApi = {
   }
 }
 
-// Todo API
-export const todoApi = {
-  getAll(params = {}) {
-    const query = buildQueryString(params)
-    return api.get(`/todos${query ? '?' + query : ''}`)
-  },
-  
-  getOne(id) {
-    return api.get(`/todos/${id}`)
-  },
-  
-  create(data) {
-    return api.post('/todos', data)
-  },
-  
-  update(id, data) {
-    return api.put(`/todos/${id}`, data)
-  },
-  
-  delete(id) {
-    return api.delete(`/todos/${id}`)
-  }
-}
-
 // Policy Type API (Lines of Business)
 export const policyTypeApi = {
   getAll(params = {}) {
