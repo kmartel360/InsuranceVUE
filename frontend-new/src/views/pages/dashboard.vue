@@ -138,6 +138,10 @@ const stats = ref<DashboardStats>({
 const recentClients = ref<Client[]>([])
 const recentActivities = ref<any[]>([])
 const overdueActivities = ref<any[]>([])
+const upcomingRenewals = ref<Policy[]>([])
+const monthlyEarnings = ref<MonthlyEarnings | null>(null)
+const customerTypeBreakdown = ref<CustomerTypeBreakdown | null>(null)
+const topCompanies = ref<TopCompany[]>([])
 
 // Financial/Revenue card data
 const ytdEarnings = ref<YTDEarnings | null>(null)

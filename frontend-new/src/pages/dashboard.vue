@@ -1,16 +1,17 @@
 ﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { clientApi, policyApi, todoApi } from '@/services/api'
+import activitiesApi from '@/services/activitiesApi'
+import { clientApi, policyApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
-import type { Client, TodoItem } from '@/types'
+import type { Client } from '@/types'
 
 interface DashboardStats {
   totalClients: number
   activeClients: number
   totalPolicies: number
   activePolicies: number
-  pendingTodos: number
-  urgentTodos: number
+  openActivities: number
+  overdueFollowups: number
 }
 
 type PriorityColor = 'error' | 'warning' | 'info' | 'default'
@@ -22,59 +23,41 @@ const stats = ref<DashboardStats>({
   activeClients: 0,
   totalPolicies: 0,
   activePolicies: 0,
-  pendingTodos: 0,
-  urgentTodos: 0,
+  openActivities: 0,
+  overdueFollowups: 0,
 })
 
 const recentClients = ref<Client[]>([])
-const recentTodos = ref<TodoItem[]>([])
+const recentActivities = ref<any[]>([])
 
 onMounted(async () => {
   loading.value = true
   try {
     // Load stats
-    const [clientsRes, policiesRes, todosRes] = await Promise.all([
+    const [clientsRes, policiesRes, recentActivitiesRes] = await Promise.all([
       clientApi.getAll({ page: 1, limit: 5 }),
       policyApi.getAll({ page: 1, limit: 5 }),
-      todoApi.getAll({ page: 1, limit: 5, 'filter[completed_eq]': false }),
+      activitiesApi.getAll({ page: 1, per_page: 5, 'filter[status_eq]': 'open', sort: 'follow_up_date', order: 'asc' }),
     ])
 
     // Calculate stats
     stats.value.totalClients = clientsRes.data.total || 0
     stats.value.totalPolicies = policiesRes.data.total || 0
-    stats.value.pendingTodos = todosRes.data.total || 0
+    stats.value.openActivities = recentActivitiesRes.data.total || 0
 
     // Get recent data
     recentClients.value = clientsRes.data.data || []
-    recentTodos.value = todosRes.data.data || []
+    recentActivities.value = recentActivitiesRes.data.data || []
 
-    // Count active clients
-    const activeClientsRes = await clientApi.getAll({ 
-      page: 1, 
-      limit: 1,
-      'filter[active_eq]': true 
-    })
+    const [activeClientsRes, activePoliciesRes, overdueActivitiesRes] = await Promise.all([
+      clientApi.getAll({ page: 1, limit: 1, 'filter[active_eq]': true }),
+      policyApi.getAll({ page: 1, limit: 1, 'filter[is_active_eq]': true }),
+      activitiesApi.getAll({ page: 1, per_page: 1, 'filter[status_eq]': 'open', 'filter[overdue]': 'true' }),
+    ])
 
     stats.value.activeClients = activeClientsRes.data.total || 0
-
-    // Count active policies
-    const activePoliciesRes = await policyApi.getAll({ 
-      page: 1, 
-      limit: 1,
-      'filter[is_active_eq]': true 
-    })
-
     stats.value.activePolicies = activePoliciesRes.data.total || 0
-
-    // Count urgent todos
-    const urgentTodosRes = await todoApi.getAll({ 
-      page: 1, 
-      limit: 1,
-      'filter[completed_eq]': false,
-      'filter[priority_eq]': 'urgent'
-    })
-
-    stats.value.urgentTodos = urgentTodosRes.data.total || 0
+    stats.value.overdueFollowups = overdueActivitiesRes.data.total || 0
 
   } catch (error) {
     console.error('Error loading dashboard:', error)
@@ -178,13 +161,13 @@ const priorityColor = (priority: string): PriorityColor => {
               />
             </div>
             <h3 class="text-h3">
-              {{ stats.pendingTodos }}
+              {{ stats.openActivities }}
             </h3>
             <p class="text-body-2 mb-0">
-              Pending Todos
+              Open Activities
             </p>
             <p class="text-caption text-error">
-              {{ stats.urgentTodos }} urgent
+              {{ stats.overdueFollowups }} overdue
             </p>
           </VCardText>
         </VCard>
@@ -273,18 +256,18 @@ const priorityColor = (priority: string): PriorityColor => {
         </VCard>
       </VCol>
 
-      <!-- Recent Todos -->
+      <!-- Recent Activities -->
       <VCol
         cols="12"
         md="6"
       >
         <VCard>
           <VCardTitle class="d-flex align-center justify-space-between">
-            <span>Pending Todos</span>
+            <span>Recent Activities</span>
             <VBtn
               size="small"
               variant="text"
-              to="/todos"
+              to="/activities"
             >
               View All
             </VBtn>
@@ -292,26 +275,27 @@ const priorityColor = (priority: string): PriorityColor => {
           <VDivider />
           <VCardText>
             <VList
-              v-if="recentTodos.length"
+              v-if="recentActivities.length"
               lines="two"
             >
               <VListItem
-                v-for="todo in recentTodos"
-                :key="todo.id"
+                v-for="activity in recentActivities"
+                :key="activity.id"
+                :to="`/clients/${activity.client_customer_code}`"
               >
-                <VListItemTitle>{{ todo.note }}</VListItemTitle>
+                <VListItemTitle>{{ activity.title }}</VListItemTitle>
                 <VListItemSubtitle>
-                  Client: {{ todo.client_customer_code }}
-                  <span v-if="todo.follow_up_date">
-                    • Due: {{ formatDate(todo.follow_up_date) }}
+                  {{ activity.client_customer_code }}
+                  <span v-if="activity.follow_up_date">
+                    • Due: {{ formatDate(activity.follow_up_date) }}
                   </span>
                 </VListItemSubtitle>
                 <template #append>
                   <VChip
-                    :color="priorityColor(todo.priority)"
+                    :color="priorityColor(activity.priority)"
                     size="small"
                   >
-                    {{ todo.priority }}
+                    {{ activity.priority }}
                   </VChip>
                 </template>
               </VListItem>

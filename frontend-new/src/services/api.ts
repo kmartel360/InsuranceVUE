@@ -118,7 +118,7 @@ export const clientApi = {
     return api.delete(`/clients/${customerCode}`)
   },
   
-  getTodos(customerCode: string): Promise<AxiosResponse<TodoItem[]>> {
+  getTodos(customerCode: string): Promise<AxiosResponse<any[]>> {
     return api.get(`/clients/${customerCode}/todos`)
   },
   
