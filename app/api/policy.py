@@ -368,24 +368,6 @@ def perform_policy_action(id):
                 from datetime import timedelta
                 expiry_date_obj = start_date_obj.replace(year=start_date_obj.year + 1)
             
-            # Handle statement_month - ensure it's in YYYY-MM format
-            statement_month = data.get('statement_month')
-            statement_month_date = None
-            if statement_month:
-                # If it's already a date object, use it
-                if isinstance(statement_month, date):
-                    statement_month_date = statement_month
-                # If it's a string, parse it
-                elif isinstance(statement_month, str) and statement_month.strip():
-                    try:
-                        if len(statement_month) == 10:  # YYYY-MM-DD
-                            statement_month_date = datetime.strptime(statement_month, '%Y-%m-%d').date()
-                        elif len(statement_month) == 7:  # YYYY-MM
-                            statement_month_date = datetime.strptime(statement_month + '-18', '%Y-%m-%d').date()
-                    except ValueError as e:
-                        # Log and skip invalid statement_month
-                        statement_month_date = None
-            
             # commission_rate is informational only — actual commission is driven by CommissionCompanyAgreement
             commission_rate = data.get('commission_rate') or policy.commission_rate or 0
             
@@ -402,7 +384,6 @@ def perform_policy_action(id):
                 'commission_rate': commission_rate,
                 'is_renewal': True,
                 'is_active': True,
-                'statement_month': statement_month_date.strftime('%Y-%m') if statement_month_date else None,
                 # Carry forward assignment/billing fields from the previous term
                 'branch_id': policy.branch_id or _resolved_branch_id,
                 'writing_user_id': _current_user_id or policy.writing_user_id,
