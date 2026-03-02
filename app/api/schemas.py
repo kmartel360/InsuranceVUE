@@ -128,6 +128,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     servicing_user_id = ma.auto_field()
     commission_agreement_id = ma.auto_field()
     billing_type = ma.auto_field()
+    statement_month = ma.auto_field()
 
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)

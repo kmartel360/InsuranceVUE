@@ -402,7 +402,7 @@ def perform_policy_action(id):
                 'commission_rate': commission_rate,
                 'is_renewal': True,
                 'is_active': True,
-                'statement_month': statement_month_date,
+                'statement_month': statement_month_date.strftime('%Y-%m') if statement_month_date else None,
                 # Carry forward assignment/billing fields from the previous term
                 'branch_id': policy.branch_id or _resolved_branch_id,
                 'writing_user_id': _current_user_id or policy.writing_user_id,
