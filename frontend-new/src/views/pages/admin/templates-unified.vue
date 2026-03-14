@@ -1,4 +1,5 @@
-﻿<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { getTemplates, deleteTemplate } from '@/services/templateApi'

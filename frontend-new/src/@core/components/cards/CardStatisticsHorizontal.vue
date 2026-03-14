@@ -1,26 +1,16 @@
-﻿<script setup>
-const props = defineProps({
-  title: {
-    type: String,
-    required: true,
-  },
-  color: {
-    type: String,
-    required: false,
-    default: 'primary',
-  },
-  icon: {
-    type: String,
-    required: true,
-  },
-  stats: {
-    type: Number,
-    required: true,
-  },
-  change: {
-    type: Number,
-    required: true,
-  },
+﻿<script setup lang="ts">
+import { kFormatter } from '@core/utils/formatters'
+
+interface Props {
+  title: string
+  color?: string
+  icon: string
+  stats: number
+  change: number
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  color: 'primary',
 })
 
 const isPositive = controlledComputed(() => props.change, () => Math.sign(props.change) === 1)

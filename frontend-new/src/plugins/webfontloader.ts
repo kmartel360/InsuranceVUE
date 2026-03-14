@@ -1,10 +1,10 @@
 /**
- * plugins/webfontloader.js
+ * plugins/webfontloader.ts
  *
  * Loads Inter variable font from rsms.me for fractional weights and optical sizing.
  * https://rsms.me/inter/
  */
-export async function loadFonts() {
+export async function loadFonts(): Promise<void> {
   if (typeof document === 'undefined') return
 
   // Inject Inter variable font stylesheet (InterVar)
@@ -17,6 +17,7 @@ export async function loadFonts() {
     document.head.appendChild(link)
   }
 }
-export default function () {
+
+export default function (): void {
   loadFonts()
 }

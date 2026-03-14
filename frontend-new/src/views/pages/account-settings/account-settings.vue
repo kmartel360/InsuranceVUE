@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import AccountSettingsAccount from '@/views/pages/account-settings/AccountSettingsAccount.vue'
 import AccountSettingsNotification from '@/views/pages/account-settings/AccountSettingsNotification.vue'

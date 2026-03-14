@@ -1,4 +1,5 @@
 /* eslint-disable regex/invalid */
+import type { IconAliases, IconProps } from 'vuetify'
 import { Icon, addCollection } from '@iconify/vue'
 import lucideIcons from '@iconify-json/lucide/icons.json'
 import checkboxChecked from '@images/svg/checkbox-checked.svg'
@@ -10,7 +11,7 @@ import radioUnchecked from '@images/svg/radio-unchecked.svg'
 // Pre-load Lucide icon data so icons render offline without CDN requests
 addCollection(lucideIcons)
 
-const customIcons = {
+const customIcons: Record<string, unknown> = {
   'mdi-checkbox-blank-outline': checkboxUnchecked,
   'mdi-checkbox-marked': checkboxChecked,
   'mdi-minus-box': checkboxIndeterminate,
@@ -18,7 +19,7 @@ const customIcons = {
   'mdi-radiobox-blank': radioUnchecked,
 }
 
-const aliases = {
+const aliases: Partial<IconAliases> = {
   info: 'lucide:info',
   success: 'lucide:check-circle',
   warning: 'lucide:triangle-alert',
@@ -55,24 +56,27 @@ const aliases = {
 
 /* eslint-enable */
 export const iconify = {
-  component: props => {
+  component: (props: IconProps) => {
     // Load custom SVG directly for checkbox/radio overrides
     if (typeof props.icon === 'string') {
       const iconComponent = customIcons[props.icon]
       if (iconComponent)
-        return h(iconComponent)
+        return h(iconComponent as Parameters<typeof h>[0])
     }
 
     // Render all other icons via @iconify/vue (inline SVG)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = props as any
     return h(Icon, {
-      icon: props.icon ?? 'lucide:circle-help',
-      class: props.class,
-      style: props.style,
+      icon: (props.icon as string) ?? 'lucide:circle-help',
+      class: p.class,
+      style: p.style,
       width: '1.125em',
       height: '1.125em',
     })
   },
 }
+
 export const icons = {
   defaultSet: 'iconify',
   aliases,

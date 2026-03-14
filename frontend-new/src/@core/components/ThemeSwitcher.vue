@@ -1,12 +1,10 @@
-<script setup>
+<script setup lang="ts">
 import { useTheme } from 'vuetify'
+import type { ThemeSwitcherTheme } from '@layouts/types'
 
-const props = defineProps({
-  themes: {
-    type: Array,
-    required: true,
-  },
-})
+const props = defineProps<{
+  themes: ThemeSwitcherTheme[]
+}>()
 
 const {
   name: themeName,
@@ -18,6 +16,8 @@ const {
   next: getNextThemeName,
   index: currentThemeIndex,
 } = useCycleList(props.themes.map(t => t.name), { initialValue: themeName })
+
+const currentThemeIcon = computed(() => props.themes[currentThemeIndex.value]?.icon ?? 'lucide:sun')
 
 const changeTheme = () => {
   globalTheme.name.value = getNextThemeName()
@@ -31,7 +31,7 @@ watch(() => globalTheme.name.value, val => {
 
 <template>
   <IconBtn @click="changeTheme">
-    <VIcon :icon="props.themes[currentThemeIndex].icon" />
+    <VIcon :icon="currentThemeIcon" />
     <VTooltip
       activator="parent"
       open-delay="1000"

@@ -1,4 +1,5 @@
-﻿<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 

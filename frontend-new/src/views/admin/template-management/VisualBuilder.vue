@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <v-container fluid class="pa-6">
     <v-card v-if="loading" class="d-flex justify-center align-center" height="400">
         <v-progress-circular indeterminate color="primary" />
@@ -399,7 +399,8 @@
   </v-container>
 </template>
 
-<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, computed, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 import DynamicStep from '@/views/commercial-applications/steps/DynamicStep.vue'

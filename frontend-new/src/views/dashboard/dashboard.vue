@@ -1,4 +1,5 @@
-﻿<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import api, { clientApi, policyApi, todoApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'

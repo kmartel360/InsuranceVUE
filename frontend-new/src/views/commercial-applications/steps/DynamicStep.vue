@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div>
     <h3 class="text-h5 mb-4">{{ stepConfig.name }}</h3>
     <p class="text-body-1 mb-6 text-grey-darken-1">{{ stepConfig.description }}</p>
@@ -155,7 +155,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, watch, onMounted, defineAsyncComponent } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import DynamicForm from '@/components/DynamicForm.vue'

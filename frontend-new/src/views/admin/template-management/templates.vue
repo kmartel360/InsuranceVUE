@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <VContainer fluid class="pa-6">
     <!-- Page Header -->
     <div class="d-flex align-center justify-space-between mb-6">
@@ -463,7 +463,8 @@
   </VContainer>
 </template>
 
-<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 

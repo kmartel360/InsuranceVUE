@@ -1,4 +1,5 @@
-﻿<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import { getTemplates, deleteTemplate, generateDocument } from '@/services/templateApi'
 import { getCategories } from '@/services/documentApi'

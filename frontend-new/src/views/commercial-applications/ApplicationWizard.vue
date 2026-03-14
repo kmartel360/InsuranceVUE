@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <v-container fluid class="pa-6">
     <!-- Application Type Selection (for new applications) -->
     <v-card v-if="!selectedApplicationType && isNew">
@@ -167,7 +167,8 @@
   </v-snackbar>
 </template>
 
-<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DynamicStep from './steps/DynamicStep.vue'

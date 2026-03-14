@@ -1,4 +1,5 @@
-<script setup>
+<script setup lang="ts">
+// @ts-nocheck
 import { useTheme } from 'vuetify'
 import { hexToRgb } from '@layouts/utils'
 

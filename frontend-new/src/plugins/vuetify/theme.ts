@@ -1,7 +1,10 @@
+import type { ThemeDefinition } from 'vuetify'
+
 // Frappe-UI inspired neutral palette
 export const staticPrimaryColor = '#0289F7'
 export const staticPrimaryDarkenColor = '#007BE0'
-export const themes = {
+
+export const themes: Record<string, ThemeDefinition> = {
   light: {
     dark: false,
     colors: {
@@ -145,4 +148,5 @@ export const themes = {
     },
   },
 }
+
 export default themes

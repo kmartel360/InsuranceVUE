@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import trophy from '@images/misc/trophy.png'
 </script>
 

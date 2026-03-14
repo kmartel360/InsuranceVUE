@@ -1,3 +1,4 @@
+import type { App } from 'vue'
 import { createVuetify } from 'vuetify'
 import { VBtn } from 'vuetify/components/VBtn'
 import defaults from './defaults'
@@ -8,7 +9,7 @@ import { themes } from './theme'
 import '@core/scss/template/libs/vuetify/index.scss'
 import 'vuetify/styles'
 
-export default function (app) {
+export default function (app: App): void {
   const vuetify = createVuetify({
     aliases: {
       IconBtn: VBtn,

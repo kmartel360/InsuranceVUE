@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 const firstName = ref('')
 const lastName = ref('')
 const city = ref('')
