@@ -1,26 +1,32 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { useRouter } from 'vue-router'
 
-defineOptions({
-  inheritAttrs: false
-})
+defineOptions({ inheritAttrs: false })
+
+interface Props {
+  cardId?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  recentActivities?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  overdueActivities?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  recentDocuments?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  policyTransactions?: any[]
+  priorityColor?: (priority: string) => string
+  formatDate?: (date: string) => string
+}
+
+const props = defineProps<Props>()
 
 const router = useRouter()
 
-const props = defineProps({
-  cardId: String,
-  recentActivities: Array,
-  overdueActivities: Array,
-  recentDocuments: Array,
-  policyTransactions: Array,
-  priorityColor: Function,
-  formatDate: Function
-})
-
-const navigateToClient = (customerCode) => {
+const navigateToClient = (customerCode: string) => {
   router.push(`/clients/${customerCode}`)
 }
+
+const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
+const priorityColorSafe = (p?: string | null): string => props.priorityColor?.(p ?? '') ?? ''
 </script>
 
 <template>
@@ -33,7 +39,7 @@ const navigateToClient = (customerCode) => {
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="recentActivities.length" lines="two">
+      <VList v-if="recentActivities?.length" lines="two">
         <VListItem
           v-for="activity in recentActivities"
           :key="activity.id"
@@ -47,7 +53,7 @@ const navigateToClient = (customerCode) => {
           <template #append>
             <VChip
               size="small"
-              :color="priorityColor(activity.priority)"
+              :color="priorityColorSafe(activity.priority)"
             >
               {{ activity.priority }}
             </VChip>
@@ -71,7 +77,7 @@ const navigateToClient = (customerCode) => {
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="overdueActivities.length" density="compact">
+      <VList v-if="overdueActivities?.length" density="compact">
         <VListItem
           v-for="activity in overdueActivities"
           :key="activity.id"
@@ -80,7 +86,7 @@ const navigateToClient = (customerCode) => {
         >
           <VListItemTitle class="text-body-2">{{ activity.title }}</VListItemTitle>
           <VListItemSubtitle class="text-caption text-error">
-            {{ activity.client_customer_code }} · Due {{ formatDate(activity.follow_up_date) }}
+            {{ activity.client_customer_code }} · Due {{ fmtDate(activity.follow_up_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
@@ -99,14 +105,14 @@ const navigateToClient = (customerCode) => {
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="recentDocuments.length" lines="two">
+      <VList v-if="recentDocuments?.length" lines="two">
         <VListItem v-for="doc in recentDocuments" :key="doc.id">
           <template #prepend>
             <VIcon icon="lucide:file-text" />
           </template>
           <VListItemTitle class="text-body-2">{{ doc.file_name }}</VListItemTitle>
           <VListItemSubtitle class="text-caption">
-            {{ doc.customer_code }} • {{ formatDate(doc.upload_date) }}
+            {{ doc.customer_code }} • {{ fmtDate(doc.upload_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
@@ -119,7 +125,7 @@ const navigateToClient = (customerCode) => {
     <VCardTitle>Recent Policy Transactions</VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="policyTransactions.length" lines="two">
+      <VList v-if="policyTransactions?.length" lines="two">
         <VListItem 
           v-for="event in policyTransactions" 
           :key="event.id"
@@ -136,7 +142,7 @@ const navigateToClient = (customerCode) => {
             {{ event.policy_number }}
           </VListItemTitle>
           <VListItemSubtitle class="text-caption">
-            {{ event.event_type }} • {{ formatDate(event.event_date) }}
+            {{ event.event_type }} • {{ fmtDate(event.event_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>

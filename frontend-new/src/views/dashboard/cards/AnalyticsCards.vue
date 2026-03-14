@@ -1,27 +1,34 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { useRouter } from 'vue-router'
 
-defineOptions({
-  inheritAttrs: false
-})
+defineOptions({ inheritAttrs: false })
+
+interface Props {
+  cardId?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  upcomingRenewals?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  customerTypeBreakdown?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  topCompanies?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  monthOverMonth?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  yearOverYear?: any
+  formatDate?: (date: string) => string
+  formatCurrency?: (amount: number) => string
+}
+
+const props = defineProps<Props>()
 
 const router = useRouter()
 
-const props = defineProps({
-  cardId: String,
-  upcomingRenewals: Array,
-  customerTypeBreakdown: Object,
-  topCompanies: Array,
-  monthOverMonth: Object,
-  yearOverYear: Object,
-  formatDate: Function,
-  formatCurrency: Function
-})
-
-const navigateToClient = (customerCode) => {
+const navigateToClient = (customerCode: string) => {
   router.push(`/clients/${customerCode}`)
 }
+
+const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
+const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
 </script>
 
 <template>
@@ -35,7 +42,7 @@ const navigateToClient = (customerCode) => {
     <VCardSubtitle class="text-body-2">Expiring in next 5 days</VCardSubtitle>
     <VDivider />
     <VCardText>
-      <VList v-if="upcomingRenewals.length" lines="two">
+      <VList v-if="upcomingRenewals?.length" lines="two">
         <VListItem
           v-for="policy in upcomingRenewals"
           :key="policy.id"
@@ -44,7 +51,7 @@ const navigateToClient = (customerCode) => {
         >
           <VListItemTitle>{{ policy.policy_number }}</VListItemTitle>
           <VListItemSubtitle>
-            {{ policy.insurance_company }} • Expires: {{ formatDate(policy.expiry_date) }}
+            {{ policy.insurance_company }} • Expires: {{ fmtDate(policy.expiry_date) }}
           </VListItemSubtitle>
           <template #append>
             <VChip size="small" color="warning">{{ policy.line_of_business }}</VChip>
@@ -67,7 +74,7 @@ const navigateToClient = (customerCode) => {
           </template>
           <VListItemTitle>Personal</VListItemTitle>
           <VListItemSubtitle>
-            {{ formatCurrency(customerTypeBreakdown.personal?.commission || 0) }} commission
+            {{ fmt(customerTypeBreakdown?.personal?.commission || 0) }} commission
           </VListItemSubtitle>
           <template #append>
             <VChip size="small">{{ customerTypeBreakdown.personal?.count || 0 }}</VChip>
@@ -79,7 +86,7 @@ const navigateToClient = (customerCode) => {
           </template>
           <VListItemTitle>Commercial</VListItemTitle>
           <VListItemSubtitle>
-            {{ formatCurrency(customerTypeBreakdown.commercial?.commission || 0) }} commission
+            {{ fmt(customerTypeBreakdown?.commercial?.commission || 0) }} commission
           </VListItemSubtitle>
           <template #append>
             <VChip size="small">{{ customerTypeBreakdown.commercial?.count || 0 }}</VChip>
@@ -107,7 +114,7 @@ const navigateToClient = (customerCode) => {
           </template>
           <VListItemTitle>{{ company.name }}</VListItemTitle>
           <VListItemSubtitle>
-            {{ formatCurrency(company.premium) }} premium
+            {{ fmt(company.premium) }} premium
           </VListItemSubtitle>
           <template #append>
             <VChip size="small">{{ company.count }}</VChip>
@@ -125,11 +132,11 @@ const navigateToClient = (customerCode) => {
     <VCardText v-if="monthOverMonth">
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">This Month</div>
-        <div class="text-h5">${{ formatCurrency(monthOverMonth.current?.totalcommission) }}</div>
+        <div class="text-h5">${{ fmt(monthOverMonth.current?.totalcommission) }}</div>
       </div>
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">Last Month</div>
-        <div class="text-body-1">${{ formatCurrency(monthOverMonth.previous?.totalcommission) }}</div>
+        <div class="text-body-1">${{ fmt(monthOverMonth.previous?.totalcommission) }}</div>
       </div>
       <VChip
         :color="parseFloat(monthOverMonth.change) >= 0 ? 'success' : 'error'"
@@ -150,11 +157,11 @@ const navigateToClient = (customerCode) => {
     <VCardText v-if="yearOverYear">
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">This Year</div>
-        <div class="text-h5">${{ formatCurrency(yearOverYear.current?.totalcommission) }}</div>
+        <div class="text-h5">${{ fmt(yearOverYear.current?.totalcommission) }}</div>
       </div>
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">Last Year</div>
-        <div class="text-body-1">${{ formatCurrency(yearOverYear.previous?.totalcommission) }}</div>
+        <div class="text-body-1">${{ fmt(yearOverYear.previous?.totalcommission) }}</div>
       </div>
       <VChip
         :color="parseFloat(yearOverYear.change) >= 0 ? 'success' : 'error'"

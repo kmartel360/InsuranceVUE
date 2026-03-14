@@ -1,17 +1,21 @@
 <script setup lang="ts">
-// @ts-nocheck
-defineOptions({
-  inheritAttrs: false
-})
+defineOptions({ inheritAttrs: false })
 
-const props = defineProps({
-  cardId: String,
-  retentionRate: Object,
-  policyGrowth: Object,
-  avgPolicyValue: Object,
-  clientAcquisition: Object,
-  formatCurrency: Function
-})
+interface Props {
+  cardId?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  retentionRate?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  policyGrowth?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  avgPolicyValue?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  clientAcquisition?: any
+  formatCurrency?: (amount: number) => string
+}
+
+const props = defineProps<Props>()
+const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
 </script>
 
 <template>
@@ -54,12 +58,12 @@ const props = defineProps({
       </div>
       <div class="d-flex align-center justify-space-between">
         <div>
-          <h3 class="text-h4">${{ formatCurrency(avgPolicyValue?.avg_premium || 0) }}</h3>
+          <h3 class="text-h4">${{ fmt(avgPolicyValue?.avg_premium || 0) }}</h3>
           <p class="text-caption mb-0">Avg Premium</p>
         </div>
         <VDivider vertical class="mx-3" />
         <div>
-          <h3 class="text-h4">${{ formatCurrency(avgPolicyValue?.avg_commission || 0) }}</h3>
+          <h3 class="text-h4">${{ fmt(avgPolicyValue?.avg_commission || 0) }}</h3>
           <p class="text-caption mb-0">Avg Commission</p>
         </div>
       </div>

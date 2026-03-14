@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { useTheme } from 'vuetify'
 import { hexToRgb } from '@layouts/utils'
 
@@ -56,7 +55,7 @@ const chartOptions = computed(() => {
         seriesIndex: 0,
         strokeColor: currentTheme.primary,
         fillColor: currentTheme.surface,
-        dataPointIndex: series[0].data.length - 1,
+        dataPointIndex: series[0]!.data.length - 1,
       }],
       hover: { size: 7 },
     },

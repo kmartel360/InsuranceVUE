@@ -1,17 +1,34 @@
 <script setup lang="ts">
-// @ts-nocheck
-defineOptions({
-  inheritAttrs: false
-})
+import { computed } from 'vue'
 
-const props = defineProps({
-  cardId: String,
-  monthlyEarnings: Object,
-  ytdEarnings: Object,
-  bookValue: Object,
-  premiumVolume: Array,
-  revenueByLOB: Array,
-  formatCurrency: Function
+defineOptions({ inheritAttrs: false })
+
+interface Props {
+  cardId?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  monthlyEarnings?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ytdEarnings?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  bookValue?: any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  premiumVolume?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  revenueByLOB?: any[]
+  formatCurrency?: (amount: number) => string
+}
+
+const props = defineProps<Props>()
+const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const premiumVolumePoints = computed<string>(() => {
+  const pv = props.premiumVolume
+  if (!pv?.length) return ''
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return pv.map((m: any, i: number) =>
+    `${(i / (pv.length - 1)) * 380 + 10},${150 - ((m.premium / Math.max(...pv.map((p: any) => p.premium))) * 130 + 10)}`
+  ).join(' ')
 })
 </script>
 
@@ -25,17 +42,17 @@ const props = defineProps({
       <VRow>
         <VCol cols="6">
           <div class="text-caption text-medium-emphasis">New Business</div>
-          <div class="text-h6 text-success">${{ formatCurrency(monthlyEarnings.newbusinesscommission) }}</div>
+          <div class="text-h6 text-success">${{ fmt(monthlyEarnings.newbusinesscommission) }}</div>
         </VCol>
         <VCol cols="6">
           <div class="text-caption text-medium-emphasis">Renewals</div>
-          <div class="text-h6 text-primary">${{ formatCurrency(monthlyEarnings.renewalcommission) }}</div>
+          <div class="text-h6 text-primary">${{ fmt(monthlyEarnings.renewalcommission) }}</div>
         </VCol>
         <VCol cols="12">
           <VDivider class="my-2" />
           <div class="d-flex justify-space-between align-center">
             <span class="text-body-1 font-weight-medium">Total</span>
-            <span class="text-h5">${{ formatCurrency(monthlyEarnings.totalcommission) }}</span>
+            <span class="text-h5">${{ fmt(monthlyEarnings.totalcommission) }}</span>
           </div>
         </VCol>
       </VRow>
@@ -51,17 +68,17 @@ const props = defineProps({
     <VDivider />
     <VCardText v-if="ytdEarnings">
       <div class="text-h4 text-primary mb-2">
-        ${{ formatCurrency(ytdEarnings.totalcommission) }}
+        ${{ fmt(ytdEarnings.totalcommission) }}
       </div>
       <div class="text-caption text-medium-emphasis">Total Commission</div>
       <VDivider class="my-3" />
       <div class="d-flex justify-space-between mb-2">
         <span class="text-body-2">New Business:</span>
-        <span class="font-weight-medium">${{ formatCurrency(ytdEarnings.newbusinesscommission) }}</span>
+        <span class="font-weight-medium">${{ fmt(ytdEarnings.newbusinesscommission) }}</span>
       </div>
       <div class="d-flex justify-space-between">
         <span class="text-body-2">Renewals:</span>
-        <span class="font-weight-medium">${{ formatCurrency(ytdEarnings.renewalcommission) }}</span>
+        <span class="font-weight-medium">${{ fmt(ytdEarnings.renewalcommission) }}</span>
       </div>
     </VCardText>
     <VCardText v-else class="text-center text-medium-emphasis">
@@ -76,11 +93,11 @@ const props = defineProps({
     <VCardText v-if="bookValue">
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">Total Premium</div>
-        <div class="text-h5">${{ formatCurrency(bookValue.totalPremium) }}</div>
+        <div class="text-h5">${{ fmt(bookValue.totalPremium) }}</div>
       </div>
       <div class="mb-3">
         <div class="text-caption text-medium-emphasis">Annual Commission</div>
-        <div class="text-h5 text-primary">${{ formatCurrency(bookValue.totalCommission) }}</div>
+        <div class="text-h5 text-primary">${{ fmt(bookValue.totalCommission) }}</div>
       </div>
       <div class="text-caption text-medium-emphasis">
         {{ bookValue.count }} active policies
@@ -96,7 +113,7 @@ const props = defineProps({
     <VCardTitle>Premium Volume Trend (12 Months)</VCardTitle>
     <VDivider />
     <VCardText>
-      <div v-if="premiumVolume.length" style="height: 200px; position: relative;">
+      <div v-if="premiumVolume && premiumVolume.length" style="height: 200px; position: relative;">
         <svg viewBox="0 0 400 150" style="width: 100%; height: 100%;">
           <!-- Grid lines -->
           <line v-for="i in 5" :key="'grid-' + i" 
@@ -105,7 +122,7 @@ const props = defineProps({
           
           <!-- Line path -->
           <polyline
-            :points="premiumVolume.map((m, i) => `${(i / (premiumVolume.length - 1)) * 380 + 10},${150 - ((m.premium / Math.max(...premiumVolume.map(p => p.premium))) * 130 + 10)}`).join(' ')"
+            :points="premiumVolumePoints"
             fill="none"
             stroke="rgb(var(--v-theme-primary))"
             stroke-width="2"
@@ -137,11 +154,11 @@ const props = defineProps({
     <VCardTitle>Revenue by Line of Business</VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="revenueByLOB.length">
+      <VList v-if="revenueByLOB?.length">
         <VListItem v-for="(lob, idx) in revenueByLOB" :key="idx">
           <VListItemTitle>{{ lob.name }}</VListItemTitle>
           <template #append>
-            <span class="text-primary font-weight-medium">${{ formatCurrency(lob.revenue) }}</span>
+            <span class="text-primary font-weight-medium">${{ fmt(lob.revenue) }}</span>
           </template>
         </VListItem>
       </VList>

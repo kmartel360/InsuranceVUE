@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -31,7 +30,7 @@ const accountData = ref({
 
 const loading = ref(false)
 const saving = ref(false)
-const error = ref(null)
+const error = ref<string | null>(null)
 const success = ref(false)
 const accountDataLocal = ref({
   email: '',
@@ -108,10 +107,10 @@ const saveChanges = async () => {
   try {
     // Prepare payload with both user fields and personal_info fields
     const payload = {
+      ...accountDataLocal.value.personal_info,
       email: accountDataLocal.value.email,
       username: accountDataLocal.value.username,
       active: accountDataLocal.value.active,
-      ...accountDataLocal.value.personal_info,
     }
     
     const response = await axios.put('/api/users/me', payload)
@@ -144,7 +143,7 @@ const saveChanges = async () => {
     }, 3000)
   } catch (err) {
     console.error('Error saving account:', err)
-    error.value = err.response?.data?.error || 'Failed to save changes'
+    error.value = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Failed to save changes'
   } finally {
     saving.value = false
   }

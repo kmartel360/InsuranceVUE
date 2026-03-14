@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref } from 'vue'
 import axios from 'axios'
 
@@ -11,7 +10,7 @@ const newPassword = ref('')
 const confirmPassword = ref('')
 
 const loading = ref(false)
-const error = ref(null)
+const error = ref<string | null>(null)
 const success = ref(false)
 const formValid = ref(false)
 
@@ -75,7 +74,7 @@ const saveChanges = async () => {
     }, 5000)
   } catch (err) {
     console.error('Error changing password:', err)
-    error.value = err.response?.data?.error || 'Failed to change password'
+    error.value = (err as { response?: { data?: { error?: string } } }).response?.data?.error || 'Failed to change password'
   } finally {
     loading.value = false
   }
@@ -164,7 +163,7 @@ const saveChanges = async () => {
                   label="Confirm New Password *"
                   placeholder="············"
                   required
-                  :error="confirmPassword && newPassword !== confirmPassword"
+                  :error="!!confirmPassword && newPassword !== confirmPassword"
                   :error-messages="confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match' : ''"
                   @click:append-inner="isConfirmPasswordVisible = !isConfirmPasswordVisible"
                   @input="validatePasswords"

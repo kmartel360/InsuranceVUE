@@ -1,13 +1,20 @@
 <script setup lang="ts">
-// @ts-nocheck
-defineOptions({
-  inheritAttrs: false
-})
+defineOptions({ inheritAttrs: false })
 
-const props = defineProps({
-  cardId: String,
-  stats: Object
-})
+interface Stats {
+  totalClients?: number
+  totalPolicies?: number
+  openActivities?: number
+  overdueActivities?: number
+  [key: string]: unknown
+}
+
+interface Props {
+  cardId?: string
+  stats?: Stats
+}
+
+defineProps<Props>()
 </script>
 
 <template>
@@ -41,16 +48,16 @@ const props = defineProps({
     </div>
     <h3 class="text-h3">
       <template v-if="cardId === 'stats-clients'">
-        {{ stats.totalClients }}
+        {{ stats?.totalClients }}
       </template>
       <template v-else-if="cardId === 'stats-policies'">
-        {{ stats.totalPolicies }}
+        {{ stats?.totalPolicies }}
       </template>
       <template v-else-if="cardId === 'stats-activities'">
-        {{ stats.openActivities }}
+        {{ stats?.openActivities }}
       </template>
       <template v-else-if="cardId === 'stats-activity'">
-        {{ stats.overdueFollowups }}
+        {{ stats?.overdueFollowups }}
       </template>
     </h3>
     <p class="text-body-2 mb-0">
@@ -69,10 +76,10 @@ const props = defineProps({
     </p>
     <div class="text-caption text-medium-emphasis mt-1">
       <template v-if="cardId === 'stats-clients'">
-        {{ stats.activeClients }} active
+        {{ stats?.activeClients }} active
       </template>
       <template v-else-if="cardId === 'stats-policies'">
-        {{ stats.activePolicies }} active
+        {{ stats?.activePolicies }} active
       </template>
     </div>
   </VCardText>

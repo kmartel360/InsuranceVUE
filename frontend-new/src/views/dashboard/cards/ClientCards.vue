@@ -1,25 +1,29 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { useRouter } from 'vue-router'
 
-defineOptions({
-  inheritAttrs: false
-})
+defineOptions({ inheritAttrs: false })
+
+interface Props {
+  cardId?: string
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  recentClients?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  inactiveClients?: any[]
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  vipClients?: any[]
+  formatDate?: (date: string) => string
+  formatCurrency?: (amount: number) => string
+}
+
+const props = defineProps<Props>()
 
 const router = useRouter()
 
-const props = defineProps({
-  cardId: String,
-  recentClients: Array,
-  inactiveClients: Array,
-  vipClients: Array,
-  formatDate: Function,
-  formatCurrency: Function
-})
-
-const navigateToClient = (customerCode) => {
+const navigateToClient = (customerCode: string) => {
   router.push(`/clients/${customerCode}`)
 }
+
+const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
 </script>
 
 <template>
@@ -32,7 +36,7 @@ const navigateToClient = (customerCode) => {
     </VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="recentClients.length" lines="two">
+      <VList v-if="recentClients?.length" lines="two">
         <VListItem
           v-for="client in recentClients"
           :key="client.id"
@@ -53,7 +57,7 @@ const navigateToClient = (customerCode) => {
     <VCardTitle>Inactive Clients</VCardTitle>
     <VDivider />
     <VCardText>
-      <VList v-if="inactiveClients.length" density="compact">
+      <VList v-if="inactiveClients?.length" density="compact">
         <VListItem 
           v-for="client in inactiveClients" 
           :key="client.id"
@@ -76,7 +80,7 @@ const navigateToClient = (customerCode) => {
     <VCardSubtitle class="text-body-2">Clients with over $15,000 in premium</VCardSubtitle>
     <VDivider />
     <VCardText>
-      <VList v-if="vipClients.length">
+      <VList v-if="vipClients?.length">
         <VListItem 
           v-for="client in vipClients" 
           :key="client.customer_code"
@@ -88,7 +92,7 @@ const navigateToClient = (customerCode) => {
           </template>
           <VListItemTitle>{{ client.name || client.customer_code }}</VListItemTitle>
           <template #append>
-            <span class="text-warning font-weight-medium">${{ formatCurrency(client.totalPremium) }}</span>
+            <span class="text-warning font-weight-medium">${{ fmt(client.totalPremium) }}</span>
           </template>
         </VListItem>
       </VList>

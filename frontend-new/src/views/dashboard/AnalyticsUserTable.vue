@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @ts-nocheck
 import avatar1 from '@images/avatars/avatar-1.png'
 import avatar2 from '@images/avatars/avatar-2.png'
 import avatar3 from '@images/avatars/avatar-3.png'
@@ -135,7 +134,7 @@ const userData = [
   },
 ]
 
-const resolveUserRoleVariant = role => {
+const resolveUserRoleVariant = (role: string) => {
   const roleLowerCase = role.toLowerCase()
   if (roleLowerCase === 'subscriber')
     return {
@@ -169,7 +168,7 @@ const resolveUserRoleVariant = role => {
   }
 }
 
-const resolveUserStatusVariant = stat => {
+const resolveUserStatusVariant = (stat: string) => {
   const statLowerCase = stat.toLowerCase()
   if (statLowerCase === 'pending')
     return 'warning'
