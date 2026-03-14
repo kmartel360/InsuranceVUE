@@ -67,7 +67,8 @@
     "node_modules",
     "dist",
     "vite.config.*",
-    "**/*.spec.ts"
+    "**/*.spec.ts",
+    "src/_deprecated/**"
   ],
   
   "references": [
