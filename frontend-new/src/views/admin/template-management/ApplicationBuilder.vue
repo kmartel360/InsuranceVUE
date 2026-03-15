@@ -141,7 +141,7 @@
                 :stepConfig="step"
                 :model-value="previewData[step.id] || (previewData[step.id] = {})"
                 :isBuilderMode="false"
-                :initialSections="step.children.filter(c => c.included)"
+                :initialSections="step.children.filter((c: any) => c.included)"
                 :enabled-coverages="getCoverageConfiguration()"
               />
             </div>
@@ -427,28 +427,28 @@
 
 <script setup lang="ts">
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 import DynamicStep from '@/views/commercial-applications/steps/DynamicStep.vue'
 import draggable from 'vuedraggable'
 
 // State
 const loading = ref(true)
-const applicationTypes = ref([])
-const availableSteps = ref([])
+const applicationTypes = ref<any[]>([])
+const availableSteps = ref<any[]>([])
 
 // Wizard state
 const wizardMode = ref(false)
 const currentStepIndex = ref(0)
-const editingApplication = ref(null)
+const editingApplication = ref<any>(null)
 const previewMode = ref(false)
-const previewData = ref({})
+const previewData = ref<Record<string, any>>({})
 
 // Dialog state
 const newApplicationDialog = ref(false)
 const deleteConfirmDialog = ref(false)
 const reorderDialog = ref(false)
-const applicationToDelete = ref(null)
+const applicationToDelete = ref<any>(null)
 const applicationData = ref({
   name: '',
   code: '',
@@ -522,11 +522,11 @@ const tableHeaders = [
 ]
 
 // Computed
-const currentStep = computed(() => availableSteps.value[currentStepIndex.value])
+// currentStep removed (unused)
 
 // Validation rules
 const rules = {
-  required: v => !!v || 'Required'
+  required: (v: any) => !!v || 'Required'
 }
 
 // Actions
@@ -534,17 +534,17 @@ const loadData = async () => {
   loading.value = true
   try {
     const appTypesRes = await templateManagementService.getApplicationTypes({ is_active: true })
-    applicationTypes.value = appTypesRes.application_types || []
+    applicationTypes.value = (appTypesRes as any).application_types || []
 
     const stepsRes = await templateManagementService.getSections()
-    const rawSteps = (stepsRes.steps || []).sort((a, b) => a.order_priority - b.order_priority)
+    const rawSteps = ((stepsRes as any).steps || []).sort((a: any, b: any) => a.order_priority - b.order_priority)
 
-    const hydratedSteps = await Promise.all(rawSteps.map(async (step) => {
+    const hydratedSteps = await Promise.all(rawSteps.map(async (step: any) => {
       try {
         const childrenRes = await templateManagementService.getSectionComponents(step.id)
         return {
           ...step,
-          children: (childrenRes.components || []).map(c => ({ ...c, included: true })),
+          children: ((childrenRes as any).components || []).map((c: any) => ({ ...c, included: true })),
           included: true
         }
       } catch (e) {
@@ -600,63 +600,64 @@ const createApplication = async () => {
 
     // v-file-input returns File object directly, not an array
     if (applicationData.value.file) {
-      formData.append('template_file', applicationData.value.file)
+      formData.append('template_file', applicationData.value.file as File)
     }
 
-    const response = await templateManagementService.createApplicationType(formData)
+    const response = await templateManagementService.createApplicationType(formData as any)
     
     newApplicationDialog.value = false
     await loadData()
     
     // Open wizard for newly created application
-    const newApp = applicationTypes.value.find(a => a.id === response.id)
+    const newApp = applicationTypes.value.find((a: any) => a.id === (response as any).id)
     if (newApp) {
       editApplication(newApp)
     }
   } catch (error) {
+    const err = error as any
     console.error('Failed to create application:', error)
-    alert('Failed to create: ' + (error.response?.data?.message || error.message))
+    alert('Failed to create: ' + (err.response?.data?.message || err.message))
   }
 }
 
-const editApplication = (app) => {
+const editApplication = (app: any) => {
   editingApplication.value = app
   
   // Reset all steps to default (all included)
   availableSteps.value.forEach(step => {
     step.included = true
     if (step.children) {
-      step.children.forEach(c => c.included = true)
+      step.children.forEach((c: any) => c.included = true)
     }
   })
   
   // Reset coverage sections to default (all enabled)
-  coverageSections.value.forEach(c => c.enabled = true)
+  coverageSections.value.forEach((c: any) => c.enabled = true)
   
   // Apply coverage configuration if available
   console.log('Loading application:', app.name, 'available_coverages:', app.available_coverages)
   if (app.available_coverages && app.available_coverages.length > 0) {
     // First disable all, then enable only those in the configuration
-    coverageSections.value.forEach(c => c.enabled = false)
-    app.available_coverages.forEach(code => {
+    coverageSections.value.forEach((c: any) => c.enabled = false)
+    app.available_coverages.forEach((code: any) => {
       const coverage = coverageSections.value.find(c => c.code === code)
       if (coverage) coverage.enabled = true
     })
   } else if (app.available_coverages !== null && app.available_coverages !== undefined) {
     // Empty array means explicitly no coverages selected
     console.log('Empty coverage array - disabling all')
-    coverageSections.value.forEach(c => c.enabled = false)
+    coverageSections.value.forEach((c: any) => c.enabled = false)
   }
   
   // Apply existing configuration if available
   if (app.enabled_components && app.enabled_components.length > 0) {
     const enabledIds = new Set(app.enabled_components)
     availableSteps.value.forEach(step => {
-      const hasEnabledComponents = step.children?.some(c => enabledIds.has(c.id))
+      const hasEnabledComponents = step.children?.some((c: any) => enabledIds.has(c.id))
       step.included = hasEnabledComponents
       
       if (step.children) {
-        step.children.forEach(comp => {
+        step.children.forEach((comp: any) => {
           comp.included = enabledIds.has(comp.id)
         })
       }
@@ -665,17 +666,17 @@ const editApplication = (app) => {
   
   // Apply component order from wizard_config if available
   if (app.wizard_config?.steps) {
-    app.wizard_config.steps.forEach(configStep => {
-      const step = availableSteps.value.find(s => s.id === configStep.step_id)
+    app.wizard_config.steps.forEach((configStep: any) => {
+      const step = availableSteps.value.find((s: any) => s.id === configStep.step_id)
       if (step && configStep.components) {
         // Reorder children based on wizard_config
-        const orderedChildren = []
-        configStep.components.forEach(compId => {
-          const comp = step.children.find(c => c.id === compId)
+        const orderedChildren: any[] = []
+        configStep.components.forEach((compId: any) => {
+          const comp = step.children.find((c: any) => c.id === compId)
           if (comp) orderedChildren.push(comp)
         })
         // Add any remaining children not in config
-        step.children.forEach(c => {
+        step.children.forEach((c: any) => {
           if (!orderedChildren.includes(c)) {
             orderedChildren.push(c)
           }
@@ -704,46 +705,46 @@ const togglePreviewMode = () => {
 const getCoverageConfiguration = () => {
   // Return current coverage configuration for preview
   return coverageSections.value
-    .filter(c => c.enabled)
-    .map(c => c.code)
+    .filter((c: any) => c.enabled)
+    .map((c: any) => c.code)
 }
 
-const onStepToggle = (step) => {
+const onStepToggle = (step: any) => {
   if (step.children) {
-    step.children.forEach(c => c.included = step.included)
+    step.children.forEach((c: any) => c.included = step.included)
   }
 }
 
-const selectAllComponents = (step, value) => {
+const selectAllComponents = (step: any, value: any) => {
   if (step.children) {
-    step.children.forEach(c => c.included = value)
+    step.children.forEach((c: any) => c.included = value)
   }
 }
 
-const isCoverageScheduleStep = (step) => {
+const isCoverageScheduleStep = (step: any) => {
   // Check if the step itself is the coverage schedule
   if (step.code === 'commercial_coverage_schedule' || step.name === 'Schedule of Coverage') {
     return true
   }
   // Check if any of the step's children (components) is the coverage schedule
   if (step.children && step.children.length > 0) {
-    return step.children.some(child => 
+    return step.children.some((child: any) => 
       child.code === 'commercial_coverage_schedule' || child.name === 'Schedule of Coverage'
     )
   }
   return false
 }
 
-const selectAllCoverages = (value) => {
-  coverageSections.value.forEach(c => c.enabled = value)
+const selectAllCoverages = (value: any) => {
+  coverageSections.value.forEach((c: any) => c.enabled = value)
 }
 
-const onDragStart = (evt, index) => {
+const onDragStart = (evt: any, index: any) => {
   draggedIndex.value = index
   evt.dataTransfer.effectAllowed = 'move'
 }
 
-const onDrop = (evt, step, targetIndex) => {
+const onDrop = (_evt: any, step: any, targetIndex: any) => {
   if (draggedIndex.value === null) return
   
   const items = [...step.children]
@@ -757,10 +758,10 @@ const onDrop = (evt, step, targetIndex) => {
 
 const saveConfiguration = async () => {
   try {
-    const enabledComponents = []
-    availableSteps.value.forEach(step => {
+    const enabledComponents: any[] = []
+    availableSteps.value.forEach((step: any) => {
       if (step.included && step.children) {
-        step.children.forEach(comp => {
+        step.children.forEach((comp: any) => {
           if (comp.included) {
             enabledComponents.push(comp.id)
           }
@@ -771,12 +772,12 @@ const saveConfiguration = async () => {
     const wizardConfig = {
       steps: availableSteps.value
         .filter(step => step.included)
-        .map(step => ({
+        .map((step: any) => ({
           step_id: step.id,
           name: step.name,
           components: step.children
-            ?.filter(c => c.included)
-            .map(c => c.id) || []
+            ?.filter((c: any) => c.included)
+            .map((c: any) => c.id) || []
         }))
     }
     
@@ -787,22 +788,23 @@ const saveConfiguration = async () => {
 
     console.log('Saving coverage configuration:', availableCoverages)
 
-    await templateManagementService.updateApplicationType(editingApplication.value.id, {
+    await templateManagementService.updateApplicationType((editingApplication.value as any).id, {
       enabled_components: enabledComponents,
       wizard_config: wizardConfig,
       available_coverages: availableCoverages
-    })
+    } as any)
 
     alert('Configuration saved successfully!')
     await loadData()
     closeWizard()
   } catch (error) {
+    const err = error as any
     console.error('Failed to save configuration:', error)
-    alert('Failed to save configuration: ' + (error.response?.data?.message || error.message))
+    alert('Failed to save configuration: ' + (err.response?.data?.message || err.message))
   }
 }
 
-const generatePlaceholderReference = async (app) => {
+const generatePlaceholderReference = async (app: any) => {
   try {
     const response = await templateManagementService.generatePlaceholderReference(app.id)
     
@@ -818,25 +820,27 @@ const generatePlaceholderReference = async (app) => {
     window.URL.revokeObjectURL(url)
   }
   catch (error) {
+    const err = error as any
     console.error('Failed to generate placeholder reference:', error)
-    alert('Failed to generate reference: ' + (error.response?.data?.message || error.message))
+    alert('Failed to generate reference: ' + (err.response?.data?.message || err.message))
   }
 }
 
-const deleteApplication = (app) => {
+const deleteApplication = (app: any) => {
   applicationToDelete.value = app
   deleteConfirmDialog.value = true
 }
 
 const confirmDelete = async () => {
   try {
-    await templateManagementService.deleteApplicationType(applicationToDelete.value.id)
+    await templateManagementService.deleteApplicationType((applicationToDelete.value as any).id)
     deleteConfirmDialog.value = false
     applicationToDelete.value = null
     await loadData()
   } catch (error) {
+    const err = error as any
     console.error('Failed to delete application:', error)
-    alert('Failed to delete: ' + (error.response?.data?.message || error.message))
+    alert('Failed to delete: ' + (err.response?.data?.message || err.message))
   }
 }
 
@@ -849,21 +853,22 @@ const onStepReorder = () => {
 const saveStepOrder = async () => {
   try {
     // Update order_priority for each step based on new position
-    const updates = availableSteps.value.map((step, index) => ({
+    const updates = availableSteps.value.map((step: any, index: number) => ({
       id: step.id,
       order_priority: (index + 1) * 10  // Use multiples of 10 for future insertions
     }))
     
     // Save each step's new order
-    await Promise.all(updates.map(update =>
-      templateManagementService.updateSection(update.id, { order_priority: update.order_priority })
+    await Promise.all(updates.map((update: any) =>
+      templateManagementService.updateSection(update.id, { order_priority: update.order_priority } as any)
     ))
     
     reorderDialog.value = false
     alert('Step order saved successfully!')
   } catch (error) {
+    const err = error as any
     console.error('Failed to save step order:', error)
-    alert('Failed to save step order: ' + (error.response?.data?.message || error.message))
+    alert('Failed to save step order: ' + (err.response?.data?.message || err.message))
   }
 }
 

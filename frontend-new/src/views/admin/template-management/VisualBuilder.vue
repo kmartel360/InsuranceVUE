@@ -407,22 +407,22 @@ import DynamicStep from '@/views/commercial-applications/steps/DynamicStep.vue'
 
 // State
 const currentStep = ref(1)
-const steps = ref([])
-const forms = ref([]) // Component Library
+const steps = ref<any[]>([])
+const forms = ref<any[]>([]) // Component Library
 const loading = ref(true)
 const drawer = ref(false)
 const previewMode = ref(false)
 const searchQuery = ref('')
 const isDragOver = ref(false)
-const previewData = ref({})
+const previewData = ref<Record<string,any>>({})
 
 // Component Creation State
 const componentDialog = ref(false)
-const componentData = ref({
+const componentData = ref<Record<string,any>>({
     name: '',
     code: '',
     section_type: 'form',
-    field_schema: { fields: [] }
+    field_schema: { fields: [] as any[] }
 })
 const fieldTypes = [
     { title: 'Text', value: 'text' },
@@ -442,7 +442,7 @@ const fieldTypes = [
 // Edit State
 const stepDialog = ref(false)
 const editMode = ref(false)
-const stepData = ref({})
+const stepData = ref<Record<string,any>>({})
 const editForm = ref(null)
 
 // Computed
@@ -462,17 +462,17 @@ const loadData = async () => {
     const formsRes = await templateManagementService.getComponents()
     
     // Process steps and fetch their children immediately for standard view
-    const rawSteps = (stepsRes.steps || []).sort((a,b) => a.order_priority - b.order_priority)
-    const formsList = formsRes.components || []
+    const rawSteps = ((stepsRes as any).steps || []).sort((a: any,b: any) => a.order_priority - b.order_priority)
+    const formsList = (formsRes as any).components || []
     
     // Hydrate steps with children (N+1 query but needed for this detailed view)
     // Parallelizing
-    const hydratedSteps = await Promise.all(rawSteps.map(async (step) => {
+    const hydratedSteps = await Promise.all(rawSteps.map(async (step: any) => {
         try {
             const childrenRes = await templateManagementService.getSectionComponents(step.id)
             return {
                 ...step,
-                children: childrenRes.components || []
+                children: (childrenRes as any).components || []
             }
         } catch (e) {
             return { ...step, children: [] }
@@ -490,13 +490,13 @@ const loadData = async () => {
 }
 
 // Drag & Drop
-const onDragStart = (evt, form) => {
+const onDragStart = (evt: any, form: any) => {
   evt.dataTransfer.dropEffect = 'copy'
   evt.dataTransfer.effectAllowed = 'copy'
   evt.dataTransfer.setData('formId', form.id)
 }
 
-const onDrop = async (evt, step) => {
+const onDrop = async (evt: any, step: any) => {
   isDragOver.value = false
   const formId = parseInt(evt.dataTransfer.getData('formId'))
   if (formId) {
@@ -505,19 +505,19 @@ const onDrop = async (evt, step) => {
   }
 }
 
-const linkFormToStep = async (form, step) => {
+const linkFormToStep = async (form: any, step: any) => {
   try {
     await templateManagementService.linkComponent(step.id, form.id, {
       order_position: (step.children?.length || 0) + 1,
       is_required: false
-    })
+    } as any)
     await loadData() // Refresh full tree
   } catch (err) {
     console.error("Link failed", err)
   }
 }
 
-const unlinkForm = async (step, form) => {
+const unlinkForm = async (step: any, form: any) => {
     if (!confirm(`Remove "${form.name}"?`)) return
     try {
         await templateManagementService.unlinkComponent(step.id, form.id)
@@ -536,7 +536,7 @@ const openFormDialog = (existingComponent = null) => {
             componentData.value.field_schema = { version: '1.0', fields: [] }
         }
         // Hydrate UI helpers
-        componentData.value.field_schema.fields.forEach(f => {
+        componentData.value.field_schema.fields.forEach((f: any) => {
             if (Array.isArray(f.options)) {
                 f.optionsStr = f.options.join(', ')
             }
@@ -550,7 +550,7 @@ const openFormDialog = (existingComponent = null) => {
             section_type: 'form',
             field_schema: {
                 version: '1.0',
-                fields: []
+                fields: [] as any[]
             }
         }
     }
@@ -573,9 +573,9 @@ const saveComponent = async () => {
     }
 
     // Process options and clean up UI-only properties
-    componentData.value.field_schema.fields.forEach(f => {
+    componentData.value.field_schema.fields.forEach((f: any) => {
         if (f.optionsStr) {
-            f.options = f.optionsStr.split(',').map(s => s.trim()).filter(s => s)
+            f.options = f.optionsStr.split(',').map((s: any) => s.trim()).filter((s: any) => s)
         }
         // Remove UI helpers
         delete f.optionsStr
@@ -610,8 +610,9 @@ const saveComponent = async () => {
         componentDialog.value = false
         loadData() // Refresh list
     } catch (e) {
+        const err = e as any
         console.error("Failed to save component", e)
-        alert("Failed to save component: " + (JSON.stringify(e.response?.data?.errors) || e.message))
+        alert("Failed to save component: " + (JSON.stringify(err.response?.data?.errors) || err.message))
     }
 }
 
@@ -623,14 +624,14 @@ const addFieldToComponent = () => {
         required: false,
         cols: 12,
         md: 12
-    })
+    } as any)
 }
 
-const removeFieldFromComponent = (index) => {
+const removeFieldFromComponent = (index: any) => {
     componentData.value.field_schema.fields.splice(index, 1)
 }
 
-const addCondition = (field) => {
+const addCondition = (field: any) => {
     field.conditional = {
         field: '',
         operator: 'equals',
@@ -639,34 +640,34 @@ const addCondition = (field) => {
     field.showConditions = true
 }
 
-const removeCondition = (field) => {
+const removeCondition = (field: any) => {
     delete field.conditional
     delete field.showConditions
 }
 
-const getAvailableFields = (currentIndex) => {
+const getAvailableFields = (currentIndex: any) => {
     // Return all fields before current field (they exist first in form)
     return componentData.value.field_schema.fields
         .slice(0, currentIndex)
-        .filter(f => f.name)
-        .map(f => ({ title: f.label || f.name, value: f.name }))
+        .filter((f: any) => f.name)
+        .map((f: any) => ({ title: f.label || f.name, value: f.name }))
 }
 
-const moveFieldUp = (index) => {
+const moveFieldUp = (index: any) => {
     if (index === 0) return
-    const temp = componentData.value.field_schema.fields[index]
-    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index - 1]
+    const temp = componentData.value.field_schema.fields[index] as any
+    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index - 1] as any
     componentData.value.field_schema.fields[index - 1] = temp
 }
 
-const moveFieldDown = (index) => {
+const moveFieldDown = (index: any) => {
     if (index === componentData.value.field_schema.fields.length - 1) return
-    const temp = componentData.value.field_schema.fields[index]
-    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index + 1]
+    const temp = componentData.value.field_schema.fields[index] as any
+    componentData.value.field_schema.fields[index] = componentData.value.field_schema.fields[index + 1] as any
     componentData.value.field_schema.fields[index + 1] = temp
 }
 
-const openStepDialog = (step=null) => {
+const openStepDialog = (step: any = null) => {
     editMode.value = !!step
     if (step) {
         stepData.value = { ...step }
@@ -698,7 +699,7 @@ const saveStep = async () => {
     
     if (editMode.value) {
         // Update existing step
-        await templateManagementService.updateSection(stepData.value.id, payload)
+        await templateManagementService.updateSection(stepData.value.id, payload as any)
     } else {
         // Create new step - insert before last 2 steps (Coverage and Declarations)
         const sortedSteps = [...steps.value].sort((a, b) => a.order_priority - b.order_priority)
@@ -718,7 +719,7 @@ const saveStep = async () => {
     loadData()
 }
 
-const deleteStep = async (step) => {
+const deleteStep = async (step: any) => {
     if (confirm(`Delete step ${step.name}?`)) {
         await templateManagementService.deleteSection(step.id)
         loadData()

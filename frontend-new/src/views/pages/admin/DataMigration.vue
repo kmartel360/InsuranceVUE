@@ -200,7 +200,7 @@
                                 <tr
                                   v-for="candidate in allCandidates"
                                   :key="candidate.id"
-                                  :class="{ 'bg-primary-lighten': candidate === selectedCustomUser }"
+                                  :class="{ 'bg-primary-lighten': candidate === confirmedUser }"
                                 >
                                   <td>
                                     <div class="font-weight-medium">{{ candidate.full_name || candidate.email }}</div>
@@ -499,9 +499,9 @@
                           {{ stepLabel(key) }}
                         </VCardTitle>
                         <VCardText>
-                          <div v-for="(val, k) in step" :key="k" class="text-body-2">
+                          <div v-for="(val, k) in step" :key="String(k)" class="text-body-2">
                             <template v-if="typeof val !== 'object'">
-                              <span class="text-medium-emphasis">{{ k.replace(/_/g, ' ') }}:</span>
+                              <span class="text-medium-emphasis">{{ String(k).replace(/_/g, ' ') }}:</span>
                               <strong class="ml-1">{{ val }}</strong>
                             </template>
                           </div>
@@ -1044,51 +1044,51 @@ const policyReview = ref({
   filterCompany: null,
   mismatchOnly: false,
 })
-const allPolicies = ref([])
-const availableLobs = ref([])
-const lobEdits = ref({})          // policy_id -> lob_id (always Number)
-const lobSaving = ref({})         // policy_id -> bool
-const lobSaved = ref({})          // policy_id -> bool (flash indicator)
-const lobError = ref(null)        // error string to show in tab
-const agreementEdits = ref({})    // policy_id -> agreement_id
-const agreementSaving = ref({})   // policy_id -> bool
-const agreementSaved = ref({})    // policy_id -> bool (flash indicator)
-const collapsedGroups = ref(new Set())
+const allPolicies = ref<any[]>([])
+const availableLobs = ref<any[]>([])
+const lobEdits = ref<Record<string,any>>({})          // policy_id -> lob_id (always Number)
+const lobSaving = ref<Record<string,any>>({})         // policy_id -> bool
+const lobSaved = ref<Record<string,any>>({})          // policy_id -> bool (flash indicator)
+const lobError = ref<any>(null)        // error string to show in tab
+const agreementEdits = ref<Record<string,any>>({})    // policy_id -> agreement_id
+const agreementSaving = ref<Record<string,any>>({})   // policy_id -> bool
+const agreementSaved = ref<Record<string,any>>({})    // policy_id -> bool (flash indicator)
+const collapsedGroups = ref<Set<any>>(new Set())
 
 // Multiselect
-const selectedPolicies = ref(new Set())  // set of policy_ids
-const bulkLob = ref(null)
-const bulkAgreement = ref(null)
+const selectedPolicies = ref<Set<any>>(new Set())  // set of policy_ids
+const bulkLob = ref<any>(null)
+const bulkAgreement = ref<any>(null)
 const bulkSaving = ref(false)
-const bulkError = ref(null)
+const bulkError = ref<any>(null)
 
 const activeStep = ref('user')
-const status = ref(null)
+const status = ref<any>(null)
 
 // User step
 const loadingRecommendation = ref(false)
-const recommendation = ref(null)
-const allCandidates = ref([])
+const recommendation = ref<any>(null)
+const allCandidates = ref<any[]>([])
 const showUserSelector = ref(false)
 const userConfirmed = ref(false)
-const confirmedUser = ref(null)
-const userStep = ref({ dryRun: true, overwrite: false, loading: false, result: null, error: null })
+const confirmedUser = ref<any>(null)
+const userStep = ref<Record<string,any>>({ dryRun: true, overwrite: false, loading: false, result: null, error: null })
 
 // Agreement step
 const loadingPreview = ref(false)
-const previewRows = ref([])
+const previewRows = ref<any[]>([])
 const agreementFilter = ref('')
-const agreementOverrides = ref({})   // key: `${ic_id}-${lob_id}`, value: agreement_id or null
-const agreementStep = ref({ dryRun: true, loading: false, result: null, error: null })
+const agreementOverrides = ref<Record<string,any>>({})   // key: `${ic_id}-${lob_id}`, value: agreement_id or null
+const agreementStep = ref<Record<string,any>>({ dryRun: true, loading: false, result: null, error: null })
 
 // Commission step
-const commissionStep = ref({ dryRun: true, loading: false, result: null, error: null })
+const commissionStep = ref<Record<string,any>>({ dryRun: true, loading: false, result: null, error: null })
 
 // Run all
-const runAll = ref({ dryRun: true, overwrite: false, loading: false, result: null, error: null })
+const runAll = ref<Record<string,any>>({ dryRun: true, overwrite: false, loading: false, result: null, error: null })
 
 // Data Reconciliation
-const reconciliation = ref({ dryRun: true, loading: false, result: null, error: null })
+const reconciliation = ref<Record<string,any>>({ dryRun: true, loading: false, result: null, error: null })
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
@@ -1104,13 +1104,13 @@ const policyMismatchCount = computed(() =>
 
 const reconciliationDrift = computed(() => {
   const steps = reconciliation.value.result?.steps || []
-  const step7 = steps.find(s => s.step === 7)
+  const step7 = steps.find((s: any) => s.step === 7)
   return step7?.drift_policies || []
 })
 
 const step7info = computed(() => {
   const steps = reconciliation.value.result?.steps || []
-  return steps.find(s => s.step === 7) || null
+  return steps.find((s: any) => s.step === 7) || null
 })
 
 const filteredPolicies = computed(() => {
@@ -1190,9 +1190,9 @@ const bulkAgreementItems = computed(() => {
   if (!bulkSameCompany.value) return []
   const agreements = selectedPolicyObjs.value[0]?.company_agreements || []
   const filtered = bulkLob.value
-    ? agreements.filter(a => a.line_of_business_id === bulkLob.value)
+    ? agreements.filter((a: any) => a.line_of_business_id === bulkLob.value)
     : agreements
-  return filtered.map(ag => ({
+  return filtered.map((ag: any) => ({
     id: ag.id,
     label: `${ag.label}  —  ${ag.line_of_business_name}  ·  ${(ag.commission_rate * 100).toFixed(2)}%`,
   }))
@@ -1204,14 +1204,14 @@ const bulkLobItems = computed(() => availableLobs.value)
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function matchTypeColor(mt) {
+function matchTypeColor(mt: any) {
   if (mt === 'agreement') return 'success'
   if (mt === 'policy_rate') return 'warning'
   return 'default'
 }
 
-function agreementSelectItems(row) {
-  const items = row.available_agreements.map(a => ({
+function agreementSelectItems(row: any) {
+  const items = row.available_agreements.map((a: any) => ({
     id: a.id,
     label: `${a.label} (${(a.commission_rate * 100).toFixed(2)}%)`,
   }))
@@ -1227,8 +1227,8 @@ function buildOverridesArray() {
     })
 }
 
-function agreementItemsFor(pol) {
-  return (pol.company_agreements || []).map(ag => ({
+function agreementItemsFor(pol: any) {
+  return (pol.company_agreements || []).map((ag: any) => ({
     id: ag.id,
     label: `${ag.label}  —  ${ag.line_of_business_name}  ·  ${(ag.commission_rate * 100).toFixed(2)}%${
       ag.transaction_types && ag.transaction_types !== 'All' ? '  [' + ag.transaction_types + ']' : ''
@@ -1237,23 +1237,23 @@ function agreementItemsFor(pol) {
 }
 
 // Return only LOBs for which this insurer has at least one agreement
-function lobsForPolicy(pol) {
-  const lobIds = new Set((pol.company_agreements || []).map(a => a.line_of_business_id))
+function lobsForPolicy(pol: any) {
+  const lobIds = new Set<any>((pol.company_agreements || []).map((a: any) => a.line_of_business_id))
   // Always include the policy's current LOB so the name displays correctly
   // even when no agreement exists for it
   if (pol.line_of_business_id) lobIds.add(pol.line_of_business_id)
   return availableLobs.value.filter(l => lobIds.has(l.id))
 }
 
-function isGroupAllSelected(group) {
-  return group.policies.length > 0 && group.policies.every(p => selectedPolicies.value.has(p.policy_id))
+function isGroupAllSelected(group: any) {
+  return group.policies.length > 0 && group.policies.every((p: any) => selectedPolicies.value.has(p.policy_id))
 }
 
-function isGroupPartialSelected(group) {
-  return group.policies.some(p => selectedPolicies.value.has(p.policy_id)) && !isGroupAllSelected(group)
+function isGroupPartialSelected(group: any) {
+  return group.policies.some((p: any) => selectedPolicies.value.has(p.policy_id)) && !isGroupAllSelected(group)
 }
 
-function toggleGroupSelection(group) {
+function toggleGroupSelection(group: any) {
   const allSelected = isGroupAllSelected(group)
   const newSet = new Set(selectedPolicies.value)
   for (const p of group.policies) {
@@ -1263,7 +1263,7 @@ function toggleGroupSelection(group) {
   selectedPolicies.value = newSet
 }
 
-function togglePolicySelection(policyId) {
+function togglePolicySelection(policyId: any) {
   const newSet = new Set(selectedPolicies.value)
   if (newSet.has(policyId)) newSet.delete(policyId)
   else newSet.add(policyId)
@@ -1282,7 +1282,8 @@ async function applyBulkLob() {
     try {
       await axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: lobId })
     } catch (e) {
-      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+      const err = e as any
+      errors.push(`Policy ${pid}: ${err.response?.data?.error || err.message || 'failed'}`)
     }
   }
   bulkSaving.value = false
@@ -1309,7 +1310,8 @@ async function applyBulkAgreement() {
     try {
       await axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: agrId })
     } catch (e) {
-      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+      const err = e as any
+      errors.push(`Policy ${pid}: ${err.response?.data?.error || err.message || 'failed'}`)
     }
   }
   bulkSaving.value = false
@@ -1340,7 +1342,8 @@ async function applyBulkBoth() {
       await axios.patch(`${API}/api/migration/policy/${pid}/lob`, { line_of_business_id: lobId })
       await axios.patch(`${API}/api/migration/policy/${pid}/agreement`, { agreement_id: agrId })
     } catch (e) {
-      errors.push(`Policy ${pid}: ${e.response?.data?.error || e.message || 'failed'}`)
+      const err = e as any
+      errors.push(`Policy ${pid}: ${err.response?.data?.error || err.message || 'failed'}`)
     }
   }
   bulkSaving.value = false
@@ -1355,7 +1358,7 @@ async function applyBulkBoth() {
   }
 }
 
-async function onAgreementSelected(pol, agreementId) {
+async function onAgreementSelected(pol: any, agreementId: any) {
   // null means cleared
   const newId = agreementId ?? null
   if (newId === pol.commission_agreement_id) return
@@ -1366,9 +1369,9 @@ async function onAgreementSelected(pol, agreementId) {
       agreement_id: newId,
     })
     // Update local row
-    const idx = allPolicies.value.findIndex(p => p.policy_id === pol.policy_id)
+    const idx = allPolicies.value.findIndex((p: any) => p.policy_id === pol.policy_id)
     if (idx !== -1) {
-      const ag = (pol.company_agreements || []).find(a => a.id === newId)
+      const ag = (pol.company_agreements || []).find((a: any) => a.id === newId)
       allPolicies.value[idx] = {
         ...allPolicies.value[idx],
         commission_agreement_id: newId,
@@ -1387,7 +1390,7 @@ async function onAgreementSelected(pol, agreementId) {
   }
 }
 
-function toggleGroup(companyId) {
+function toggleGroup(companyId: any) {
   if (collapsedGroups.value.has(companyId)) {
     collapsedGroups.value.delete(companyId)
   } else {
@@ -1397,12 +1400,12 @@ function toggleGroup(companyId) {
   collapsedGroups.value = new Set(collapsedGroups.value)
 }
 
-function stepLabel(key) {
-  const map = { assign_user: 'Assign User', assign_agreements: 'Assign Agreements', recalculate_commissions: 'Recalculate Commissions' }
+function stepLabel(key: any) {
+  const map: Record<string,string> = { assign_user: 'Assign User', assign_agreements: 'Assign Agreements', recalculate_commissions: 'Recalculate Commissions' }
   return map[key] || key
 }
 
-function confirmUser(user) {
+function confirmUser(user: any) {
   confirmedUser.value = user
   userConfirmed.value = true
   showUserSelector.value = false
@@ -1425,8 +1428,8 @@ async function loadPolicies() {
     const r = await axios.get(`${API}/api/migration/policies-by-company`)
     allPolicies.value = r.data
     // Seed both lob and agreement edits from current policy state
-    const lobE = {}
-    const agE = {}
+    const lobE: Record<string,any> = {}
+    const agE: Record<string,any> = {}
     for (const p of r.data) {
       lobE[p.policy_id] = p.line_of_business_id   // guaranteed integer from backend
       agE[p.policy_id] = p.commission_agreement_id ?? null
@@ -1440,7 +1443,7 @@ async function loadPolicies() {
   }
 }
 
-async function saveLobChange(pol) {
+async function saveLobChange(pol: any) {
   const newLobId = Number(lobEdits.value[pol.policy_id])
   const oldLobId = Number(pol.line_of_business_id)
   if (!newLobId || newLobId === oldLobId) return
@@ -1456,8 +1459,9 @@ async function saveLobChange(pol) {
     await loadPolicies()
     await fetchStatus()
   } catch (e) {
+    const err = e as any
     console.error('Failed to save LOB change', e)
-    lobError.value = e.response?.data?.error || e.message || 'Failed to save LOB change'
+    lobError.value = err.response?.data?.error || err.message || 'Failed to save LOB change'
     // Revert edit
     lobEdits.value[pol.policy_id] = pol.line_of_business_id
   } finally {
@@ -1493,7 +1497,7 @@ async function loadAgreementPreview() {
     const r = await axios.get(`${API}/api/migration/preview-agreements`)
     previewRows.value = r.data
     // Seed overrides from proposed (only for rows that already have an agreement)
-    r.data.forEach(row => {
+    r.data.forEach((row: any) => {
       const key = `${row.insurance_company_id}-${row.line_of_business_id}`
       if (!(key in agreementOverrides.value) && row.proposed_agreement_id) {
         agreementOverrides.value[key] = row.proposed_agreement_id
@@ -1520,7 +1524,7 @@ async function runAssignUser() {
     userStep.value.result = r.data
     if (!userStep.value.dryRun) await fetchStatus()
   } catch (e) {
-    userStep.value.error = e.response?.data?.error || e.message
+    userStep.value.error = (e as any).response?.data?.error || (e as any).message
   } finally {
     userStep.value.loading = false
   }
@@ -1538,7 +1542,7 @@ async function runAssignAgreements() {
     agreementStep.value.result = r.data
     if (!agreementStep.value.dryRun) await fetchStatus()
   } catch (e) {
-    agreementStep.value.error = e.response?.data?.error || e.message
+    agreementStep.value.error = (e as any).response?.data?.error || (e as any).message
   } finally {
     agreementStep.value.loading = false
   }
@@ -1556,7 +1560,7 @@ async function runRecalculate() {
     commissionStep.value.result = r.data
     if (!commissionStep.value.dryRun) await fetchStatus()
   } catch (e) {
-    commissionStep.value.error = e.response?.data?.error || e.message
+    commissionStep.value.error = (e as any).response?.data?.error || (e as any).message
   } finally {
     commissionStep.value.loading = false
   }
@@ -1577,7 +1581,7 @@ async function runAllSteps() {
     runAll.value.result = r.data
     await fetchStatus()
   } catch (e) {
-    runAll.value.error = e.response?.data?.error || e.message
+    runAll.value.error = (e as any).response?.data?.error || (e as any).message
   } finally {
     runAll.value.loading = false
   }
@@ -1594,13 +1598,13 @@ async function runReconciliation() {
     reconciliation.value.result = r.data
     if (!reconciliation.value.dryRun) await fetchStatus()
   } catch (e) {
-    reconciliation.value.error = e.response?.data?.error || e.message
+    reconciliation.value.error = (e as any).response?.data?.error || (e as any).message
   } finally {
     reconciliation.value.loading = false
   }
 }
 
-function fmtNum(val) {
+function fmtNum(val: any) {
   if (val == null) return '0.00'
   return Number(val).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
