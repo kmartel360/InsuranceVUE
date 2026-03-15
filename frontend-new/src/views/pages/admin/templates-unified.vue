@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { getTemplates, deleteTemplate } from '@/services/templateApi'
@@ -9,9 +9,9 @@ import FieldMappingDialog from '@/components/FieldMappingDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 
 const loading = ref(false)
-const templates = ref([])
-const categories = ref([])
-const expandedCategories = ref([])
+const templates = ref<any[]>([])
+const categories = ref<any[]>([])
+const expandedCategories = ref<any[]>([])
 
 // Dialogs
 const showUploadDialog = ref(false)
@@ -23,12 +23,12 @@ const showCategoryDialog = ref(false)
 const showDeleteCategoryDialog = ref(false)
 
 // Selected items
-const selectedTemplateId = ref(null)
-const selectedTemplate = ref(null)
-const editingTemplate = ref(null)
-const templateToDelete = ref(null)
-const editingCategory = ref(null)
-const categoryToDelete = ref(null)
+const selectedTemplateId = ref<any>(null)
+const selectedTemplate = ref<any>(null)
+const editingTemplate = ref<any>(null)
+const templateToDelete = ref<any>(null)
+const editingCategory = ref<any>(null)
+const categoryToDelete = ref<any>(null)
 
 // Forms
 const editTemplateForm = ref({
@@ -64,59 +64,9 @@ const snackbarColor = ref('success')
 const formValid = ref(false)
 const categoryFormValid = ref(false)
 const rules = {
-  required: v => !!v || 'Required',
-  categoryName: v => /^[A-Z0-9 _-]+$/.test(v) || 'Only uppercase letters, numbers, spaces, hyphens, and underscores allowed',
+  required: (v: any) => !!v || 'Required',
+  categoryName: (v: any) => /^[A-Z0-9 _-]+$/.test(v) || 'Only uppercase letters, numbers, spaces, hyphens, and underscores allowed',
 }
-
-// Computed: group templates by category
-const templatesByCategory = computed(() => {
-  const grouped = {}
-  
-  // Initialize with all categories
-  categories.value.forEach(cat => {
-    if (showInactive.value || cat.is_active) {
-      grouped[cat.name] = {
-        category: cat,
-        templates: []
-      }
-    }
-  })
-  
-  // Add uncategorized group
-  grouped['UNCATEGORIZED'] = {
-    category: { name: 'UNCATEGORIZED', description: 'Templates without a category', is_active: true },
-    templates: []
-  }
-  
-  // Group templates
-  let templateList = templates.value
-  
-  // Filter by active status
-  if (!showInactive.value) {
-    templateList = templateList.filter(t => t.is_active)
-  }
-  
-  // Filter by search
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    templateList = templateList.filter(t =>
-      t.name.toLowerCase().includes(query) ||
-      (t.description && t.description.toLowerCase().includes(query))
-    )
-  }
-  
-  templateList.forEach(template => {
-    const categoryName = template.category || 'UNCATEGORIZED'
-    if (grouped[categoryName]) {
-      grouped[categoryName].templates.push(template)
-    } else {
-      // Category doesn't exist (legacy), add to uncategorized
-      grouped['UNCATEGORIZED'].templates.push(template)
-    }
-  })
-  
-  return grouped
-})
 
 // Computed: category options for template upload/edit
 const categoryOptions = computed(() => {
@@ -128,19 +78,11 @@ const categoryOptions = computed(() => {
     }))
 })
 
-// Computed: visible categories (filtered by active status)
-const visibleCategories = computed(() => {
-  if (showInactive.value) {
-    return categories.value
-  }
-  return categories.value.filter(cat => cat.is_active)
-})
-
 const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates({ is_active: showInactive.value ? undefined : true })
-    templates.value = response.data || []
+    templates.value = (response.data as any) || []
   } catch (error) {
     console.error('Failed to load templates:', error)
     showError('Failed to load templates')
@@ -153,7 +95,7 @@ const loadCategories = async () => {
   loading.value = true
   try {
     const data = await documentApi.getAllCategories()
-    categories.value = (data.data || []).sort((a, b) => a.sort_order - b.sort_order)
+    categories.value = ((data as any).data || []).sort((a: any, b: any) => a.sort_order - b.sort_order)
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')
@@ -164,7 +106,7 @@ const loadCategories = async () => {
 
 const handleDragEnd = async () => {
   // Update sort_order based on new positions
-  const updates = categories.value.map((cat, index) => ({
+  const updates = categories.value.map((cat: any, index: number) => ({
     id: cat.id,
     sort_order: index + 1
   }))
@@ -183,7 +125,7 @@ const handleDragEnd = async () => {
 }
 
 // Helper function to get templates for a specific category
-const getTemplatesForCategory = (categoryName) => {
+const getTemplatesForCategory = (categoryName: any) => {
   let templateList = templates.value
   
   // Filter by active status
@@ -209,7 +151,7 @@ const getTemplatesForCategory = (categoryName) => {
 }
 
 // Toggle category expand/collapse
-const toggleCategory = (categoryId) => {
+const toggleCategory = (categoryId: any) => {
   const index = expandedCategories.value.indexOf(categoryId)
   if (index > -1) {
     expandedCategories.value.splice(index, 1)
@@ -219,7 +161,7 @@ const toggleCategory = (categoryId) => {
 }
 
 // Template actions
-const handleUploadComplete = template => {
+const handleUploadComplete = (template: any) => {
   showSuccess(`Template "${template.name}" uploaded successfully`)
   loadTemplates()
   
@@ -233,22 +175,22 @@ const handleFieldMappingSaved = () => {
   loadTemplates()
 }
 
-const openFieldMapping = template => {
+const openFieldMapping = (template: any) => {
   selectedTemplateId.value = template.id
   showFieldMappingDialog.value = true
 }
 
-const openGenerate = template => {
+const openGenerate = (template: any) => {
   selectedTemplate.value = template
   selectedTemplateId.value = template.id
   showGenerateDialog.value = true
 }
 
-const handleDocumentGenerated = document => {
+const handleDocumentGenerated = (document: any) => {
   showSuccess(`Document "${document.filename}" generated successfully!`)
 }
 
-const openEditTemplate = template => {
+const openEditTemplate = (template: any) => {
   editingTemplate.value = template
   editTemplateForm.value = {
     name: template.name,
@@ -275,14 +217,15 @@ const handleSaveEditTemplate = async () => {
     showEditTemplateDialog.value = false
     editingTemplate.value = null
   } catch (error) {
+    const err = error as any
     console.error('Update failed:', error)
-    showError(error.response?.data?.message || 'Failed to update template')
+    showError(err?.response?.data?.message || 'Failed to update template')
   } finally {
     loading.value = false
   }
 }
 
-const confirmDeleteTemplate = template => {
+const confirmDeleteTemplate = (template: any) => {
   templateToDelete.value = template
   showDeleteTemplateDialog.value = true
 }
@@ -298,8 +241,9 @@ const handleDeleteTemplate = async () => {
     showDeleteTemplateDialog.value = false
     templateToDelete.value = null
   } catch (error) {
+    const err = error as any
     console.error('Delete failed:', error)
-    showError(error.response?.data?.message || 'Failed to delete template')
+    showError(err?.response?.data?.message || 'Failed to delete template')
   } finally {
     loading.value = false
   }
@@ -319,7 +263,7 @@ const openCreateCategory = () => {
   showCategoryDialog.value = true
 }
 
-const openEditCategory = (category) => {
+const openEditCategory = (category: any) => {
   editingCategory.value = category
   categoryForm.value = {
     name: category.name,
@@ -354,14 +298,15 @@ const saveCategory = async () => {
     showCategoryDialog.value = false
     editingCategory.value = null
   } catch (error) {
+    const err = error as any
     console.error('Save failed:', error)
-    showError(error.response?.data?.message || 'Failed to save category')
+    showError(err?.response?.data?.message || 'Failed to save category')
   } finally {
     loading.value = false
   }
 }
 
-const confirmDeleteCategory = (category) => {
+const confirmDeleteCategory = (category: any) => {
   categoryToDelete.value = category
   showDeleteCategoryDialog.value = true
 }
@@ -378,26 +323,27 @@ const handleDeleteCategory = async () => {
     showDeleteCategoryDialog.value = false
     categoryToDelete.value = null
   } catch (error) {
+    const err = error as any
     console.error('Delete failed:', error)
-    showError(error.response?.data?.message || 'Failed to delete category')
+    showError(err?.response?.data?.message || 'Failed to delete category')
   } finally {
     loading.value = false
   }
 }
 
-const showSuccess = message => {
+const showSuccess = (message: any) => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = message => {
+const showError = (message: any) => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
 }
 
-const formatDate = dateString => {
+const formatDate = (dateString: any) => {
   if (!dateString) return 'N/A'
   const date = new Date(dateString)
   return date.toLocaleDateString('en-US', {
@@ -407,7 +353,7 @@ const formatDate = dateString => {
   })
 }
 
-const getFieldCount = template => {
+const getFieldCount = (template: any) => {
   try {
     const mappings = typeof template.field_mappings === 'string' 
       ? JSON.parse(template.field_mappings) 
@@ -420,8 +366,8 @@ const getFieldCount = template => {
   }
 }
 
-const getCategoryIcon = (categoryName) => {
-  const iconMap = {
+const getCategoryIcon = (categoryName: any) => {
+  const iconMap: Record<string, string> = {
     'CERTIFICATE': 'lucide:medal',
     'BINDER': 'lucide:file-text',
     'INVOICE': 'lucide:receipt',
@@ -434,8 +380,8 @@ const getCategoryIcon = (categoryName) => {
   return iconMap[categoryName] || 'lucide:folder'
 }
 
-const getCategoryColor = (categoryName) => {
-  const colorMap = {
+const getCategoryColor = (categoryName: any) => {
+  const colorMap: Record<string, string> = {
     'CERTIFICATE': 'success',
     'BINDER': 'info',
     'INVOICE': 'warning',

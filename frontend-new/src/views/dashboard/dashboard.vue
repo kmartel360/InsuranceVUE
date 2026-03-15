@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// @ts-nocheck
-import { ref, onMounted, computed } from 'vue'
-import api, { clientApi, policyApi, todoApi } from '@/services/api'
+
+import { ref, onMounted } from 'vue'
+import api, { clientApi, policyApi } from '@/services/api'
 import { formatDate } from '@/utils/dateFormat'
 import { VueDraggable } from 'vue-draggable-plus'
 
@@ -18,15 +18,15 @@ const stats = ref({
   urgentTodos: 0,
 })
 
-const recentClients = ref([])
-const recentTodos = ref([])
-const upcomingRenewals = ref([])
-const monthlyEarnings = ref(null)
-const lobData = ref([])
-const topCompanies = ref([])
-const urgentTodos = ref([])
-const commercialApps = ref([])
-const dataIssues = ref([])
+const recentClients = ref<any[]>([])
+const recentTodos = ref<any[]>([])
+const upcomingRenewals = ref<any[]>([])
+const monthlyEarnings = ref<any>(null)
+const lobData = ref<any[]>([])
+const topCompanies = ref<any[]>([])
+const urgentTodos = ref<any[]>([])
+const commercialApps = ref<any[]>([])
+const dataIssues = ref<any[]>([])
 
 // Available card types
 const availableCards = [
@@ -68,7 +68,7 @@ const availableCards = [
 ]
 
 // Active cards configuration
-const activeCards = ref([])
+const activeCards = ref<string[]>([])
 
 // Load dashboard configuration from localStorage
 const loadDashboardConfig = () => {
@@ -92,7 +92,7 @@ const saveDashboardConfig = () => {
 }
 
 // Toggle card visibility
-const toggleCard = (cardId) => {
+const toggleCard = (cardId: string) => {
   const index = activeCards.value.indexOf(cardId)
   if (index >= 0) {
     activeCards.value.splice(index, 1)
@@ -103,19 +103,14 @@ const toggleCard = (cardId) => {
 }
 
 // Check if card is active
-const isCardActive = (cardId) => {
+const isCardActive = (cardId: string) => {
   return activeCards.value.includes(cardId)
 }
 
 // Get card config
-const getCardConfig = (cardId) => {
+const getCardConfig = (cardId: string) => {
   return availableCards.find(card => card.id === cardId)
 }
-
-// Computed list of active card configs in order
-const orderedCards = computed(() => {
-  return activeCards.value.map(id => getCardConfig(id)).filter(Boolean)
-})
 
 onMounted(async () => {
   loadDashboardConfig()
@@ -132,14 +127,14 @@ onMounted(async () => {
     console.log('Loading recent data...')
     // Load recent data
     const [clientsRes, todosRes, urgentTodosRes] = await Promise.all([
-      clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' }),
-      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' }),
-      todoApi.getAll({ page: 1, per_page: 10, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent' }),
+      clientApi.getAll({ page: 1, per_page: 5, sort: 'created_at', order: 'desc' } as any),
+      api.get('/todos', { params: { page: 1, per_page: 10, 'filter[completed_eq]': false, sort: 'follow_up_date', order: 'asc' } }),
+      api.get('/todos', { params: { page: 1, per_page: 10, 'filter[completed_eq]': false, 'filter[priority_eq]': 'urgent' } }),
     ])
 
-    recentClients.value = clientsRes.data.data || []
-    recentTodos.value = todosRes.data.data || []
-    urgentTodos.value = urgentTodosRes.data.data || []
+    recentClients.value = (clientsRes.data as any).data || []
+    recentTodos.value = (todosRes.data as any).data || []
+    urgentTodos.value = (urgentTodosRes.data as any).data || []
 
     // Load monthly earnings
     await loadMonthlyEarnings()
@@ -160,8 +155,9 @@ onMounted(async () => {
     await loadDataIssues()
 
   } catch (error) {
+    const err = error as any
     console.error('Error loading dashboard:', error)
-    console.error('Error details:', error.response || error.message)
+    console.error('Error details:', err?.response || err?.message)
   } finally {
     loading.value = false
   }
@@ -181,8 +177,6 @@ const loadMonthlyEarnings = async () => {
 const loadUpcomingRenewals = async () => {
   try {
     const today = new Date()
-    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-    const monthStr = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`
     
     const response = await policyApi.getAll({
       page: 1,
@@ -190,9 +184,9 @@ const loadUpcomingRenewals = async () => {
       'filter[is_active_eq]': true,
       sort: 'expiry_date',
       order: 'asc'
-    })
+    } as any)
     
-    upcomingRenewals.value = (response.data.data || []).filter(p => {
+    upcomingRenewals.value = ((response.data as any).data || []).filter((p: any) => {
       if (!p.expiry_date) return false
       const expiry = new Date(p.expiry_date)
       return expiry >= today && expiry <= new Date(today.getFullYear(), today.getMonth() + 2, 0)
@@ -210,15 +204,15 @@ const loadLOBData = async () => {
       'filter[is_active_eq]': true
     })
     
-    const lobCounts = {}
-    ;(response.data.data || []).forEach(policy => {
+    const lobCounts: Record<string, number> = {}
+    ;((response.data as any).data || []).forEach((policy: any) => {
       const lob = policy.line_of_business || 'Other'
       lobCounts[lob] = (lobCounts[lob] || 0) + 1
     })
     
     lobData.value = Object.entries(lobCounts)
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => (b.count as number) - (a.count as number))
       .slice(0, 5)
   } catch (error) {
     console.error('Error loading LOB data:', error)
@@ -233,15 +227,15 @@ const loadTopCompanies = async () => {
       'filter[is_active_eq]': true
     })
     
-    const companyCounts = {}
-    ;(response.data.data || []).forEach(policy => {
+    const companyCounts: Record<string, number> = {}
+    ;((response.data as any).data || []).forEach((policy: any) => {
       const company = policy.insurance_company || 'Unknown'
       companyCounts[company] = (companyCounts[company] || 0) + 1
     })
     
     topCompanies.value = Object.entries(companyCounts)
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => (b.count as number) - (a.count as number))
       .slice(0, 5)
   } catch (error) {
     console.error('Error loading top companies:', error)
@@ -269,8 +263,8 @@ const loadDataIssues = async () => {
   }
 }
 
-const priorityColor = priority => {
-  const colors = {
+const priorityColor = (priority: any) => {
+  const colors: Record<string, string> = {
     urgent: 'error',
     high: 'warning',
     normal: 'info',
@@ -280,7 +274,7 @@ const priorityColor = priority => {
   return colors[priority] || 'default'
 }
 
-const formatCurrency = (value) => {
+const formatCurrency = (value: any) => {
   if (!value) return '0.00'
   return Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

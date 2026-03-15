@@ -1,23 +1,23 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted, computed } from 'vue'
-import { getTemplates, deleteTemplate, generateDocument } from '@/services/templateApi'
+import { getTemplates, deleteTemplate } from '@/services/templateApi'
 import { getCategories } from '@/services/documentApi'
 import TemplateUploadDialog from '@/components/TemplateUploadDialog.vue'
 import FieldMappingDialog from '@/components/FieldMappingDialog.vue'
 import GenerateDocumentDialog from '@/components/GenerateDocumentDialog.vue'
 
 const loading = ref(false)
-const templates = ref([])
+const templates = ref<any[]>([])
 const showUploadDialog = ref(false)
 const showFieldMappingDialog = ref(false)
-const selectedTemplateId = ref(null)
+const selectedTemplateId = ref<any>(null)
 const showDeleteDialog = ref(false)
-const templateToDelete = ref(null)
+const templateToDelete = ref<any>(null)
 const showGenerateDialog = ref(false)
-const selectedTemplate = ref(null)
+const selectedTemplate = ref<any>(null)
 const showEditDialog = ref(false)
-const editingTemplate = ref(null)
+const editingTemplate = ref<any>(null)
 const editForm = ref({
   name: '',
   description: '',
@@ -30,7 +30,7 @@ const editForm = ref({
 })
 
 // Document categories from API
-const categories = ref([])
+const categories = ref<any[]>([])
 const loadingCategories = ref(false)
 
 // Snackbar
@@ -40,10 +40,10 @@ const snackbarColor = ref('success')
 
 // Filter
 const showInactive = ref(false)
-const categoryFilter = ref(null)
+const categoryFilter = ref<any>(null)
 const searchQuery = ref('')
 
-const headers = [
+const headers: any[] = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Category', key: 'category', sortable: true, width: '120px' },
   { title: 'Fields', key: 'field_count', sortable: false, width: '100px' },
@@ -55,7 +55,7 @@ const headers = [
 
 // Computed property to format categories for v-select
 const categoryOptions = computed(() => {
-  const options = categories.value.map(cat => ({
+  const options = categories.value.map((cat: any) => ({
     value: cat.name,
     title: cat.name
   }))
@@ -76,22 +76,22 @@ const categoryOptions = computed(() => {
 })
 
 const filteredTemplates = computed(() => {
-  let result = templates.value
+  let result: any[] = templates.value
 
   // Filter by active status
   if (!showInactive.value) {
-    result = result.filter(t => t.is_active)
+    result = result.filter((t: any) => t.is_active)
   }
 
   // Filter by category
   if (categoryFilter.value) {
-    result = result.filter(t => t.category === categoryFilter.value)
+    result = result.filter((t: any) => t.category === categoryFilter.value)
   }
 
   // Filter by search query
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
-    result = result.filter(t => 
+    result = result.filter((t: any) => 
       t.name.toLowerCase().includes(query) || 
       (t.description && t.description.toLowerCase().includes(query))
     )
@@ -104,7 +104,7 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await getTemplates({ is_active: showInactive.value ? undefined : true })
-    templates.value = response.data || []
+    templates.value = (response.data as any) || []
   }
   catch (error) {
     console.error('Failed to load templates:', error)
@@ -118,8 +118,8 @@ const loadTemplates = async () => {
 const loadCategories = async () => {
   loadingCategories.value = true
   try {
-    const response = await getCategories()
-    categories.value = response.data || []
+    const data = await getCategories()
+    categories.value = (data as any) || []
   }
   catch (error) {
     console.error('Failed to load categories:', error)
@@ -130,7 +130,7 @@ const loadCategories = async () => {
   }
 }
 
-const handleUploadComplete = template => {
+const handleUploadComplete = (template: any) => {
   showSuccess(`Template "${template.name}" uploaded successfully`)
   loadTemplates()
   
@@ -144,22 +144,22 @@ const handleFieldMappingSaved = () => {
   loadTemplates()
 }
 
-const openFieldMapping = template => {
+const openFieldMapping = (template: any) => {
   selectedTemplateId.value = template.id
   showFieldMappingDialog.value = true
 }
 
-const openGenerate = template => {
+const openGenerate = (template: any) => {
   selectedTemplate.value = template
   selectedTemplateId.value = template.id
   showGenerateDialog.value = true
 }
 
-const handleDocumentGenerated = document => {
+const handleDocumentGenerated = (document: any) => {
   showSuccess(`Document "${document.filename}" generated successfully!`)
 }
 
-const openEdit = template => {
+const openEdit = (template: any) => {
   editingTemplate.value = template
   editForm.value = {
     name: template.name,
@@ -186,14 +186,15 @@ const handleSaveEdit = async () => {
     showEditDialog.value = false
     editingTemplate.value = null
   } catch (error) {
+    const err = error as any
     console.error('Update failed:', error)
-    showError(error.response?.data?.message || 'Failed to update template')
+    showError(err?.response?.data?.message || 'Failed to update template')
   } finally {
     loading.value = false
   }
 }
 
-const confirmDelete = template => {
+const confirmDelete = (template: any) => {
   templateToDelete.value = template
   showDeleteDialog.value = true
 }
@@ -210,27 +211,28 @@ const handleDelete = async () => {
     templateToDelete.value = null
   }
   catch (error) {
+    const err = error as any
     console.error('Delete failed:', error)
-    showError(error.response?.data?.message || 'Failed to delete template')
+    showError(err?.response?.data?.message || 'Failed to delete template')
   }
   finally {
     loading.value = false
   }
 }
 
-const showSuccess = message => {
+const showSuccess = (message: any) => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = message => {
+const showError = (message: any) => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
 }
 
-const formatDate = dateString => {
+const formatDate = (dateString: any) => {
   if (!dateString) return 'N/A'
   const date = new Date(dateString)
 
@@ -241,7 +243,7 @@ const formatDate = dateString => {
   })
 }
 
-const getFieldCount = template => {
+const getFieldCount = (template: any) => {
   try {
     const mappings = typeof template.field_mappings === 'string' 
       ? JSON.parse(template.field_mappings) 
