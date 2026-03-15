@@ -168,8 +168,8 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
-import { ref, computed, onMounted, watch } from 'vue'
+
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DynamicStep from './steps/DynamicStep.vue'
 import axios from 'axios'
@@ -182,13 +182,13 @@ const snackbar = ref(false)
 const snackbarMessage = ref('')
 const snackbarColor = ref('success')
 
-const showSuccess = (message) => {
+const showSuccess = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = (message) => {
+const showError = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
@@ -201,11 +201,11 @@ const isNew = computed(() => route.params.id === 'new')
 // State
 const loading = ref(false)
 const saving = ref(false)
-const applicationTypes = ref([])
-const selectedTypeId = ref(null)
-const selectedApplicationType = ref(null)
-const wizardSteps = ref([])
-const loadedStepConfigs = ref({})
+const applicationTypes = ref<any[]>([])
+const selectedTypeId = ref<any>(null)
+const selectedApplicationType = ref<any>(null)
+const wizardSteps = ref<any[]>([])
+const loadedStepConfigs = ref<Record<string, any>>({})
 const currentStepIndex = ref(1)
 const formData = ref({
   status: 'draft',
@@ -221,13 +221,13 @@ const formData = ref({
 // Computed
 const statusColor = computed(() => {
   const status = formData.value.status || 'DRAFT'
-  const colors = {
+  const colors: Record<string, string> = {
     'DRAFT': 'grey',
     'SUBMITTED': 'info',
     'APPROVED': 'success',
     'REJECTED': 'error'
   }
-  return colors[status] || 'grey'
+  return (colors as any)[status] || 'grey'
 })
 
 // Methods
@@ -267,7 +267,7 @@ async function loadWizardConfiguration() {
     
     // Use wizard_config.steps if available (new structure)
     if (appType.wizard_config && appType.wizard_config.steps) {
-      wizardSteps.value = appType.wizard_config.steps.map(step => ({
+      wizardSteps.value = appType.wizard_config.steps.map((step: any) => ({
         step_id: step.step_id,
         name: step.name,
         description: step.description,
@@ -280,9 +280,9 @@ async function loadWizardConfiguration() {
       const sectionDetails = appType.section_details || []
       
       wizardSteps.value = componentIds
-        .map(id => sectionDetails.find(s => s.id === id))
-        .filter(s => s)
-        .map(s => ({
+        .map((id: any) => sectionDetails.find((s: any) => s.id === id))
+        .filter((s: any) => s)
+        .map((s: any) => ({
           step_id: s.id,
           name: s.name,
           code: s.code,
@@ -295,26 +295,27 @@ async function loadWizardConfiguration() {
     // Load step configurations
     for (const step of wizardSteps.value) {
       // Load all sections for this step
-      if (step.components && step.components.length > 0) {
-        loadedStepConfigs.value[step.step_id] = {
+      if ((step as any).components && (step as any).components.length > 0) {
+        loadedStepConfigs.value[(step as any).step_id] = {
           sections: []
         }
         
         // Load each section from the SectionLibrary
-        for (const sectionId of step.components) {
-          await loadSectionFromLibrary(step.step_id, sectionId)
+        for (const sectionId of (step as any).components) {
+          await loadSectionFromLibrary((step as any).step_id, sectionId)
         }
       }
     }
   } catch (error) {
     console.error('Failed to load wizard configuration:', error)
-    showError('Failed to load wizard configuration: ' + (error.response?.data?.error || error.message))
+    const err = error as any
+    showError('Failed to load wizard configuration: ' + (err.response?.data?.error || err.message))
   } finally {
     loading.value = false
   }
 }
 
-async function loadSectionFromLibrary(stepId, sectionId) {
+async function loadSectionFromLibrary(stepId: any, sectionId: any) {
   try {
     const response = await axios.get(`/api/template-management/section-library/${sectionId}`)
     const section = response.data
@@ -331,16 +332,7 @@ async function loadSectionFromLibrary(stepId, sectionId) {
   }
 }
 
-async function loadStepConfig(stepId) {
-  try {
-    const response = await axios.get(`/api/template-management/components/${stepId}`)
-    loadedStepConfigs.value[stepId] = response.data
-  } catch (error) {
-    console.error(`Failed to load step config for ${stepId}:`, error)
-  }
-}
-
-function getStepComponents(step) {
+function getStepComponents(step: any) {
   const config = loadedStepConfigs.value[step.step_id]
   return config?.sections || []
 }
@@ -389,7 +381,8 @@ async function loadExistingApplication() {
     await loadWizardConfiguration()
   } catch (error) {
     console.error('Failed to load application:', error)
-    showError('Failed to load application: ' + (error.response?.data?.error || error.message))
+    const err = error as any
+    showError('Failed to load application: ' + (err.response?.data?.error || err.message))
   } finally {
     loading.value = false
   }
@@ -460,7 +453,7 @@ async function submitApplication() {
       showSuccess('Application submitted and document generated successfully')
     } catch (genError) {
       console.error('Failed to generate document:', genError)
-      const errorMsg = genError.response?.data?.error || genError.message
+      const errorMsg = (genError as any).response?.data?.error || (genError as any).message
       if (errorMsg.includes('No template configured')) {
         showError('Application submitted, but document generation failed: No Word template configured for this application type. Please upload a template in Application Type Builder.')
       } else {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
-const templates = ref([])
+const templates = ref<any[]>([])
 const loading = ref(false)
 
 const categoryOptions = [
@@ -13,7 +13,7 @@ const categoryOptions = [
   { title: 'Other', value: 'other' },
 ]
 
-const getCategoryLabel = (category) => {
+const getCategoryLabel = (category: string) => {
   const option = categoryOptions.find(opt => opt.value === category)
   return option?.title || category
 }
@@ -22,7 +22,7 @@ const loadTemplates = async () => {
   loading.value = true
   try {
     const response = await templateManagementService.getTemplates({ per_page: 50 })
-    templates.value = response.templates || []
+    templates.value = (response as any).templates || []
   }
   catch (error) {
     console.error('Failed to load templates:', error)

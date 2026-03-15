@@ -186,7 +186,7 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import templateManagementService from '@/services/templateManagementService'
@@ -224,7 +224,7 @@ const recentActivity = ref([
   },
 ])
 
-const navigateTo = (page) => {
+const navigateTo = (page: string) => {
   router.push(`/admin/template-management/${page}`)
 }
 
@@ -239,10 +239,10 @@ const loadStats = async () => {
     ])
 
     stats.value = {
-      templates: templates.pagination?.total || 0,
-      components: components.pagination?.total || 0,
-      sections: sections.pagination?.total || 0,
-      applicationTypes: applicationTypes.length || 0,
+      templates: (templates as any).pagination?.total || 0,
+      components: (components as any).pagination?.total || 0,
+      sections: (sections as any).pagination?.total || 0,
+      applicationTypes: (applicationTypes as any).length || 0,
     }
   }
   catch (error) {

@@ -426,7 +426,7 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, computed, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 import DynamicStep from '@/views/commercial-applications/steps/DynamicStep.vue'

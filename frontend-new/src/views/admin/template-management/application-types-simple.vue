@@ -1,16 +1,16 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
-const applicationTypes = ref([])
+const applicationTypes = ref<any[]>([])
 const loading = ref(false)
 
 const loadApplicationTypes = async () => {
   loading.value = true
   try {
     const response = await templateManagementService.getApplicationTypes()
-    applicationTypes.value = response.application_types || response || []
+    applicationTypes.value = (response as any).application_types || response || []
   }
   catch (error) {
     console.error('Failed to load application types:', error)

@@ -464,20 +464,20 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
 // Simple debounce utility
-const debounce = (fn, delay) => {
-  let timeoutId
-  return (...args) => {
+const debounce = (fn: (...args: any[]) => void, delay: number) => {
+  let timeoutId: ReturnType<typeof setTimeout>
+  return (...args: any[]) => {
     clearTimeout(timeoutId)
     timeoutId = setTimeout(() => fn(...args), delay)
   }
 }
 
-const templates = ref([])
+const templates = ref<any[]>([])
 const pagination = ref({
   page: 1,
   per_page: 9,
@@ -485,7 +485,7 @@ const pagination = ref({
   pages: 1,
 })
 
-const filters = ref({
+const filters = ref<Record<string, any>>({
   search: '',
   category: null,
   is_active: null,
@@ -507,9 +507,9 @@ const statusOptions = [
 const uploadDialog = ref(false)
 const uploadForm = ref(null)
 const uploading = ref(false)
-const uploadError = ref(null)
-const uploadSuccess = ref(null)
-const uploadData = ref({
+const uploadError = ref<any>(null)
+const uploadSuccess = ref<any>(null)
+const uploadData = ref<Record<string, any>>({
   file: null,
   name: '',
   description: '',
@@ -518,27 +518,27 @@ const uploadData = ref({
 
 // View dialog
 const viewDialog = ref(false)
-const selectedTemplate = ref(null)
+const selectedTemplate = ref<any>(null)
 const extracting = ref(false)
 
 // Edit dialog
 const editDialog = ref(false)
 const editForm = ref(null)
-const editData = ref({})
+const editData = ref<Record<string, any>>({})
 const saving = ref(false)
 
 // Delete dialog
 const deleteDialog = ref(false)
 const deleting = ref(false)
 
-const getCategoryLabel = (category) => {
+const getCategoryLabel = (category: string) => {
   const option = categoryOptions.find(opt => opt.value === category)
   return option?.title || category
 }
 
 const loadTemplates = async () => {
   try {
-    const params = {
+    const params: Record<string, any> = {
       page: pagination.value.page,
       per_page: pagination.value.per_page,
     }
@@ -546,10 +546,10 @@ const loadTemplates = async () => {
     if (filters.value.category) params.category = filters.value.category
     if (filters.value.is_active !== null) params.is_active = filters.value.is_active
 
-    const response = await templateManagementService.getTemplates(params)
-    templates.value = response.templates || []
-    if (response.pagination) {
-      pagination.value = response.pagination
+    const response = await templateManagementService.getTemplates(params as any)
+    templates.value = (response as any).templates || []
+    if ((response as any).pagination) {
+      pagination.value = (response as any).pagination
     }
   }
   catch (error) {
@@ -570,7 +570,7 @@ const resetFilters = () => {
 }
 
 const handleUpload = async () => {
-  const { valid } = await uploadForm.value.validate()
+  const { valid } = await (uploadForm.value as any).validate()
   if (!valid) return
 
   uploading.value = true
@@ -579,7 +579,7 @@ const handleUpload = async () => {
 
   try {
     const formData = new FormData()
-    formData.append('file', uploadData.value.file[0])
+    formData.append('file', uploadData.value.file[0] as File)
     formData.append('name', uploadData.value.name)
     formData.append('description', uploadData.value.description)
     formData.append('category', uploadData.value.category)
@@ -595,7 +595,8 @@ const handleUpload = async () => {
   }
   catch (error) {
     console.error('Upload failed:', error)
-    uploadError.value = error.response?.data?.message || 'Failed to upload template'
+    const err = error as any
+    uploadError.value = err.response?.data?.message || 'Failed to upload template'
   }
   finally {
     uploading.value = false
@@ -614,7 +615,7 @@ const closeUploadDialog = () => {
   uploadSuccess.value = null
 }
 
-const viewTemplate = async (template) => {
+const viewTemplate = async (template: any) => {
   try {
     const response = await templateManagementService.getTemplate(template.id)
     selectedTemplate.value = response
@@ -625,14 +626,14 @@ const viewTemplate = async (template) => {
   }
 }
 
-const extractPlaceholders = async (template) => {
+const extractPlaceholders = async (template: any) => {
   extracting.value = true
   try {
     const response = await templateManagementService.extractPlaceholders(template.id)
     selectedTemplate.value = {
       ...selectedTemplate.value,
-      placeholders: response.placeholders,
-      placeholder_count: response.placeholder_count,
+      placeholders: (response as any).placeholders,
+      placeholder_count: (response as any).placeholder_count,
     }
   }
   catch (error) {
@@ -643,7 +644,7 @@ const extractPlaceholders = async (template) => {
   }
 }
 
-const editTemplate = (template) => {
+const editTemplate = (template: any) => {
   selectedTemplate.value = template
   editData.value = {
     name: template.name,
@@ -655,12 +656,12 @@ const editTemplate = (template) => {
 }
 
 const saveTemplate = async () => {
-  const { valid } = await editForm.value.validate()
+  const { valid } = await (editForm.value as any).validate()
   if (!valid) return
 
   saving.value = true
   try {
-    await templateManagementService.updateTemplate(selectedTemplate.value.id, editData.value)
+    await templateManagementService.updateTemplate((selectedTemplate.value as any).id, editData.value)
     editDialog.value = false
     loadTemplates()
   }
@@ -672,7 +673,7 @@ const saveTemplate = async () => {
   }
 }
 
-const confirmDelete = (template) => {
+const confirmDelete = (template: any) => {
   selectedTemplate.value = template
   deleteDialog.value = true
 }
@@ -680,7 +681,7 @@ const confirmDelete = (template) => {
 const deleteTemplate = async () => {
   deleting.value = true
   try {
-    await templateManagementService.deleteTemplate(selectedTemplate.value.id)
+    await templateManagementService.deleteTemplate((selectedTemplate.value as any).id)
     deleteDialog.value = false
     loadTemplates()
   }

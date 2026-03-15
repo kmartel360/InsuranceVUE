@@ -419,14 +419,14 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
 
-const applicationTypes = ref([])
-const sections = ref([])
-const coverages = ref([])
-const templates = ref([])
+const applicationTypes = ref<any[]>([])
+const sections = ref<any[]>([])
+const coverages = ref<any[]>([])
+const templates = ref<any[]>([])
 
 const loadingSections = ref(false)
 const loadingCoverages = ref(false)
@@ -442,9 +442,9 @@ const categoryOptions = [
 // Edit dialog
 const editDialog = ref(false)
 const editForm = ref(null)
-const editData = ref(null)
+const editData = ref<any>(null)
 const saving = ref(false)
-const selectedAppType = ref(null)
+const selectedAppType = ref<any>(null)
 
 // Delete dialog
 const deleteDialog = ref(false)
@@ -453,7 +453,7 @@ const deleting = ref(false)
 const loadApplicationTypes = async () => {
   try {
     const response = await templateManagementService.getApplicationTypes()
-    applicationTypes.value = response.application_types || response || []
+    applicationTypes.value = (response as any).application_types || response || []
   }
   catch (error) {
     console.error('Failed to load application types:', error)
@@ -464,7 +464,7 @@ const loadSections = async () => {
   loadingSections.value = true
   try {
     const response = await templateManagementService.getSections({ is_active: true })
-    sections.value = response.steps || []
+    sections.value = (response as any).steps || []
   }
   catch (error) {
     console.error('Failed to load sections:', error)
@@ -478,7 +478,7 @@ const loadCoverages = async () => {
   loadingCoverages.value = true
   try {
     const response = await templateManagementService.getCoverages({ is_active: true })
-    coverages.value = response.coverages || []
+    coverages.value = (response as any).coverages || []
   }
   catch (error) {
     console.error('Failed to load coverages:', error)
@@ -492,7 +492,7 @@ const loadTemplates = async () => {
   loadingTemplates.value = true
   try {
     const response = await templateManagementService.getTemplates({ is_active: true })
-    templates.value = response.templates || []
+    templates.value = (response as any).templates || []
   }
   catch (error) {
     console.error('Failed to load templates:', error)
@@ -521,26 +521,26 @@ const createNew = () => {
   editDialog.value = true
 }
 
-const editApplicationType = async (appType) => {
+const editApplicationType = async (appType: any) => {
   selectedAppType.value = appType
   
   // Load full details
   try {
     const response = await templateManagementService.getApplicationType(appType.id)
     editData.value = {
-      id: response.id,
-      code: response.code,
-      name: response.name,
-      description: response.description,
-      template_id: response.template_id,
-      enabled_components: response.enabled_components || [],
-      required_components: response.required_components || [],
-      optional_components: response.optional_components || [],
-      available_coverages: response.available_coverages || [],
-      default_coverages: response.default_coverages || [],
-      step_order: response.step_order || [],
-      wizard_config: response.wizard_config || {},
-      is_active: response.is_active,
+      id: (response as any).id,
+      code: (response as any).code,
+      name: (response as any).name,
+      description: (response as any).description,
+      template_id: (response as any).template_id,
+      enabled_components: (response as any).enabled_components || [],
+      required_components: (response as any).required_components || [],
+      optional_components: (response as any).optional_components || [],
+      available_coverages: (response as any).available_coverages || [],
+      default_coverages: (response as any).default_coverages || [],
+      step_order: (response as any).step_order || [],
+      wizard_config: (response as any).wizard_config || {},
+      is_active: (response as any).is_active,
     }
     editDialog.value = true
   }
@@ -558,16 +558,16 @@ const selectAllCoverages = () => {
 }
 
 const saveApplicationType = async () => {
-  const { valid } = await editForm.value.validate()
+  const { valid } = await (editForm.value as any).validate()
   if (!valid) return
 
   saving.value = true
   try {
     if (editData.value.id) {
-      await templateManagementService.updateApplicationType(editData.value.id, editData.value)
+      await templateManagementService.updateApplicationType(editData.value.id, editData.value as any)
     }
     else {
-      await templateManagementService.createApplicationType(editData.value)
+      await templateManagementService.createApplicationType(editData.value as any)
     }
     
     editDialog.value = false
@@ -581,7 +581,7 @@ const saveApplicationType = async () => {
   }
 }
 
-const confirmDelete = (appType) => {
+const confirmDelete = (appType: any) => {
   selectedAppType.value = appType
   deleteDialog.value = true
 }
@@ -589,7 +589,7 @@ const confirmDelete = (appType) => {
 const deleteApplicationType = async () => {
   deleting.value = true
   try {
-    await templateManagementService.deleteApplicationType(selectedAppType.value.id)
+    await templateManagementService.deleteApplicationType((selectedAppType.value as any).id)
     deleteDialog.value = false
     loadApplicationTypes()
   }

@@ -2630,7 +2630,7 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, watch } from 'vue'
 
 const props = defineProps({
@@ -2652,7 +2652,7 @@ const form = ref(null)
 console.log('Step7Coverage received enabledCoverages:', props.enabledCoverages)
 
 // Helper to check if a coverage section is enabled
-const isCoverageEnabled = (code) => {
+const isCoverageEnabled = (code: string) => {
   // If null (no configuration provided), show all sections (backward compatibility)
   if (props.enabledCoverages === null || props.enabledCoverages === undefined) {
     console.log(`Coverage ${code}: showing (no config)`)
@@ -2677,7 +2677,7 @@ const isCoverageEnabled = (code) => {
 }
 
 // Flat structure matching Word document placeholders exactly
-const localFormData = ref({
+const localFormData = ref<Record<string, any>>({
   // Property Coverage - Options
   broad_form_all_risk: false,
   named_perils: false,
@@ -2890,7 +2890,7 @@ watch(localFormData, (newVal) => {
 }, { deep: true })
 
 async function validate() {
-  const { valid } = await form.value.validate()
+  const { valid } = await (form.value as any).validate()
   return valid
 }
 

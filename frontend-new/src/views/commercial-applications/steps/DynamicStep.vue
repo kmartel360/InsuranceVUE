@@ -156,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, watch, onMounted, defineAsyncComponent } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import DynamicForm from '@/components/DynamicForm.vue'
@@ -193,23 +193,23 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'remove-section', 'edit-section'])
 
-const sections = ref([])
+const sections = ref<any[]>([])
 const loading = ref(false)
 
 const onReorder = async () => {
     // Update local order display immediately
-    sections.value.forEach((s, idx) => {
+    sections.value.forEach((s: any, idx: number) => {
         s.order_position = idx + 1
     })
 
     // Save to backend
     if (props.stepConfig.id) {
         try {
-            await Promise.all(sections.value.map(s => 
+            await Promise.all(sections.value.map((s: any) => 
                 templateManagementService.linkComponent(props.stepConfig.id, s.id, {
                     order_position: s.order_position,
                     is_required: s.is_required
-                })
+                } as any)
             ))
         } catch (e) {
             console.error("Failed to save order", e)
@@ -228,11 +228,11 @@ const loadSections = async () => {
      loading.value = true
      try {
         const component = await templateManagementService.getSection(props.stepConfig.id)
-        const linkedSections = component.components || [] 
-        const links = component.component_links || []
+        const linkedSections = (component as any).components || [] 
+        const links = (component as any).component_links || []
         
-        rawSections = linkedSections.map(sect => {
-          const link = links.find(l => l.section_id === sect.id)
+        rawSections = linkedSections.map((sect: any) => {
+          const link = links.find((l: any) => l.section_id === sect.id)
           return {
             ...sect,
             order_position: link ? link.order_position : 999,
@@ -247,7 +247,7 @@ const loadSections = async () => {
   }
 
   // Parse and Sort
-  sections.value = rawSections.map(s => {
+  sections.value = (rawSections as any[]).map((s: any) => {
       // Ensure schema is an object if it came as string
       let schema = s.field_schema
       if (typeof schema === 'string') {
@@ -259,7 +259,7 @@ const loadSections = async () => {
           }
       }
       return { ...s, field_schema: schema }
-  }).sort((a, b) => a.order_position - b.order_position)
+  }).sort((a: any, b: any) => a.order_position - b.order_position)
 }
 
 watch(() => props.stepConfig.id, loadSections)
