@@ -57,22 +57,20 @@ export default defineConfig({
     },
   },
   build: {
-    target: 'baseline-widely-available', // Chrome 107+, Firefox 104+, Safari 16+, Edge 107+
+    target: 'baseline-widely-available', // Chrome 111+, Firefox 114+, Safari 16.4+, Edge 111+ (Vite 8 baseline)
     chunkSizeWarningLimit: 5000,
-    // bundler: 'rolldown', // Temporarily disabled - causes OOM
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          'vuetify': ['vuetify'],
-          'charts': ['apexcharts', 'vue3-apexcharts'],
+        codeSplitting: {
+          groups: [
+            { name: 'vue-vendor', test: /node_modules\/(vue|vue-router|pinia)/ },
+            { name: 'vuetify',    test: /node_modules\/vuetify/ },
+            { name: 'charts',     test: /node_modules\/(apexcharts|vue3-apexcharts)/ },
+          ],
         },
       },
     },
   },
-  // experimental: {
-  //   rolldown: true, // Temporarily disabled
-  // },
   optimizeDeps: {
     exclude: ['vuetify'],
     entries: [
