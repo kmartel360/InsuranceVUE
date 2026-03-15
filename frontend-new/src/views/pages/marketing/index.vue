@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, computed, onMounted } from 'vue'
 import { clientApi, referralApi, emailTemplateApi } from '@/services/api'
 
@@ -8,18 +8,18 @@ const loading = ref(false)
 
 // Segment filters
 const activeSegment = ref('all')
-const clients = ref([])
+const clients = ref<any[]>([])
 const totalClients = ref(0)
 const page = ref(1)
 const itemsPerPage = ref(25)
 
 // Referrals
-const referrals = ref([])
+const referrals = ref<any[]>([])
 const totalReferrals = ref(0)
 const referralPage = ref(1)
 const loadingReferrals = ref(false)
 const showReferralDialog = ref(false)
-const editingReferral = ref(null)
+const editingReferral = ref<any>(null)
 
 const segments = [
   {
@@ -88,7 +88,7 @@ const segments = [
   }
 ]
 
-const clientHeaders = [
+const clientHeaders: any[] = [
   { title: 'Customer Code', key: 'customer_code', sortable: true },
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Type', key: 'customer_type', sortable: true },
@@ -99,7 +99,7 @@ const clientHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const referralHeaders = [
+const referralHeaders: any[] = [
   { title: 'Date', key: 'created_at', sortable: true },
   { title: 'Referrer', key: 'referrer_name', sortable: true },
   { title: 'Prospect', key: 'prospect_name', sortable: true },
@@ -109,7 +109,14 @@ const referralHeaders = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-const referralForm = ref({
+const referralForm = ref<{
+  referrer_customer_code: string | null
+  prospect_name: string
+  prospect_phone: string
+  prospect_email: string
+  notes: string
+  status: string
+}>({
   referrer_customer_code: null,
   prospect_name: '',
   prospect_phone: '',
@@ -131,8 +138,8 @@ const referralStatuses = [
 const loadEmailTemplates = async () => {
   try {
     const response = await emailTemplateApi.getAll()
-    const templateObj = {}
-    response.data.data.forEach(template => {
+    const templateObj: Record<string, any> = {}
+    ;(response.data as any).data.forEach((template: any) => {
       templateObj[template.key] = template
     })
     return templateObj
@@ -142,7 +149,7 @@ const loadEmailTemplates = async () => {
   }
 }
 
-const emailTemplates = ref({})
+const emailTemplates = ref<Record<string, any>>({})
 
 // Load templates on mount
 onMounted(async () => {
@@ -150,8 +157,8 @@ onMounted(async () => {
   loadReferrals()
 })
 
-const statusColor = (status) => {
-  const colors = {
+const statusColor = (status: string) => {
+  const colors: Record<string, string> = {
     new: 'info',
     contacted: 'primary',
     scheduled: 'warning',
@@ -163,26 +170,26 @@ const statusColor = (status) => {
 }
 
 const selectedSegment = computed(() => {
-  return segments.find(s => s.id === activeSegment.value) || segments[0]
+  return segments.find(s => s.id === activeSegment.value) ?? segments[0]!
 })
 
 const loadSegmentClients = async () => {
   loading.value = true
   try {
-    const params = {
+    const params: Record<string, any> = {
       page: page.value,
       per_page: itemsPerPage.value,
       ...selectedSegment.value.filters
     }
     
-    const response = await clientApi.getAll(params)
+    const response = await clientApi.getAll(params as any)
     
-    if (response.data.data) {
-      clients.value = response.data.data
-      totalClients.value = response.data.total || response.data.data.length
+    if ((response.data as any).data) {
+      clients.value = (response.data as any).data
+      totalClients.value = (response.data as any).total || (response.data as any).data.length
     } else if (Array.isArray(response.data)) {
-      clients.value = response.data
-      totalClients.value = response.data.length
+      clients.value = response.data as any[]
+      totalClients.value = (response.data as any[]).length
     }
   } catch (error) {
     console.error('Error loading segment clients:', error)
@@ -197,14 +204,14 @@ const loadReferrals = async () => {
     const response = await referralApi.getAll({
       page: referralPage.value,
       per_page: itemsPerPage.value
-    })
+    } as any)
     
-    if (response.data.data) {
-      referrals.value = response.data.data
-      totalReferrals.value = response.data.total || 0
+    if ((response.data as any).data) {
+      referrals.value = (response.data as any).data
+      totalReferrals.value = (response.data as any).total || 0
     } else if (Array.isArray(response.data)) {
-      referrals.value = response.data
-      totalReferrals.value = response.data.length
+      referrals.value = response.data as any[]
+      totalReferrals.value = (response.data as any[]).length
     }
   } catch (error) {
     console.error('Error loading referrals:', error)
@@ -214,7 +221,7 @@ const loadReferrals = async () => {
   }
 }
 
-const selectSegment = (segmentId) => {
+const selectSegment = (segmentId: string) => {
   activeSegment.value = segmentId
   page.value = 1
   loadSegmentClients()
@@ -258,11 +265,11 @@ const exportCSV = () => {
   URL.revokeObjectURL(url)
 }
 
-const viewClient = (client) => {
+const viewClient = (client: any) => {
   window.open(`/clients/${client.customer_code}`, '_blank')
 }
 
-const createReferralRequest = (client) => {
+const createReferralRequest = (client: any) => {
   referralForm.value = {
     referrer_customer_code: client.customer_code,
     prospect_name: '',
@@ -275,7 +282,7 @@ const createReferralRequest = (client) => {
   showReferralDialog.value = true
 }
 
-const sendEmail = (client, templateType) => {
+const sendEmail = (client: any, templateType: string) => {
   if (!client.email) {
     alert('This client does not have an email address on file.')
     return
@@ -308,8 +315,8 @@ const sendEmail = (client, templateType) => {
   window.location.href = `mailto:${client.email}?subject=${encodedSubject}&body=${encodedBody}`
 }
 
-const getEmailTemplateType = (segmentId) => {
-  const templateMap = {
+const getEmailTemplateType = (segmentId: string) => {
+  const templateMap: Record<string, string | null> = {
     'renewals-30': 'renewal',
     'renewals-60': 'renewal',
     'auto-home': null, // Will be determined by what they have
@@ -322,7 +329,7 @@ const getEmailTemplateType = (segmentId) => {
   return templateMap[segmentId]
 }
 
-const sendSegmentEmail = (client) => {
+const sendSegmentEmail = (client: any) => {
   const segment = selectedSegment.value
   
   // Determine template based on segment
@@ -354,7 +361,7 @@ const openNewReferral = () => {
   showReferralDialog.value = true
 }
 
-const editReferral = (referral) => {
+const editReferral = (referral: any) => {
   referralForm.value = { ...referral }
   editingReferral.value = referral
   showReferralDialog.value = true
@@ -375,7 +382,12 @@ const saveReferral = async () => {
   }
 }
 
-const deleteReferral = async (referral) => {
+const formatDate = (dateStr: any) => {
+  if (!dateStr) return ''
+  return new Date(dateStr).toLocaleDateString('en-CA')
+}
+
+const deleteReferral = async (referral: any) => {
   if (!confirm(`Delete referral for ${referral.prospect_name}?`)) return
   
   try {

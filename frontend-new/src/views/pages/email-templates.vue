@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, computed, onMounted } from 'vue'
 import { emailTemplateApi } from '@/services/api'
 import VariableReference from '@/components/VariableReference.vue'
@@ -11,158 +11,11 @@ const showNewTemplateDialog = ref(false)
 const showVariableReference = ref(false)
 const newTemplateName = ref('')
 const newTemplateKey = ref('')
-const subjectFieldRef = ref(null)
-const bodyFieldRef = ref(null)
+const subjectFieldRef = ref<any>(null)
+const bodyFieldRef = ref<any>(null)
 
-// Default templates
-const defaultTemplates = {
-  renewal: {
-    name: 'Renewal Reminder',
-    subject: 'Your Policy Renewal - Action Required',
-    body: `Dear {client_name},
-
-I hope this message finds you well. I wanted to reach out to you regarding your upcoming policy renewal.
-
-Your policy is scheduled to expire soon, and I want to ensure you have continuous coverage without any gaps. I've been reviewing your account and would like to discuss:
-
-• Your current coverage and any changes in your needs
-• Potential discounts or savings opportunities
-• Updates to your policy details if needed
-
-Could we schedule a brief call this week to go over your renewal? I'm available at your convenience and want to make sure you have the best coverage at the best rate.
-
-Please reply to this email or give me a call at your earliest convenience.
-
-Thank you for your continued trust in our services.
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]`
-  },
-  crossSellAuto: {
-    name: 'Cross-Sell Auto Insurance',
-    subject: 'Save More by Bundling Your Auto Insurance',
-    body: `Dear {client_name},
-
-I hope you're enjoying your current home insurance coverage with us. I wanted to reach out with an opportunity that could save you money.
-
-Did you know that by bundling your auto insurance with your existing home policy, you could save up to 20% on your premiums?
-
-Benefits of bundling with us:
-• Multi-policy discount (typically 15-20% savings)
-• Single renewal date for easier management
-• One point of contact for all your insurance needs
-• Streamlined claims process
-
-I'd love to provide you with a no-obligation quote to show you exactly how much you could save. It only takes a few minutes, and there's no pressure to switch.
-
-Would you be interested in a quick quote comparison? Just reply to this email or give me a call.
-
-Thank you for being a valued client!
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]`
-  },
-  crossSellHome: {
-    name: 'Cross-Sell Home Insurance',
-    subject: 'Protect Your Home - Special Bundle Discount Available',
-    body: `Dear {client_name},
-
-Thank you for trusting us with your auto insurance. I wanted to reach out about an important coverage opportunity for your home.
-
-As one of our valued auto insurance clients, you're eligible for a special bundle discount on home insurance:
-
-• Save up to 20% when you add home insurance
-• Comprehensive coverage for your most valuable asset
-• One convenient payment and renewal date
-• Priority service for bundled clients
-
-Home insurance protects you from:
-✓ Fire, theft, and natural disasters
-✓ Liability claims from injuries on your property
-✓ Additional living expenses if your home becomes uninhabitable
-✓ Personal property coverage
-
-I'd be happy to prepare a personalized quote based on your specific needs. There's no obligation, and it typically takes just 10 minutes.
-
-Can I send you a quick quote? Just reply with your home address and approximate home value.
-
-Looking forward to helping you protect what matters most!
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]`
-  },
-  commercial: {
-    name: 'Commercial Insurance Review',
-    subject: 'Review Your Commercial Insurance Coverage',
-    body: `Dear {client_name},
-
-I hope your business is thriving! I'm reaching out to ensure your commercial insurance coverage is keeping pace with your business growth.
-
-As your dedicated insurance advisor, I recommend we review your current policies to make sure you have:
-
-• Adequate liability limits as your business grows
-• Coverage for any new equipment or property
-• Protection for additional employees or locations
-• Competitive rates with proper discounts applied
-
-Business insurance landscape changes frequently, and I want to ensure you're getting:
-✓ The most comprehensive coverage
-✓ The best possible rates
-✓ Protection from emerging risks
-
-Would you have 15 minutes this week for a quick policy review? I can often find savings opportunities or coverage gaps that business owners aren't aware of.
-
-Please let me know a convenient time, or feel free to call me directly.
-
-Thank you for trusting us with your business insurance needs!
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]`
-  },
-  referralRequest: {
-    name: 'Referral Request',
-    subject: 'Quick Favor - Do You Know Anyone Looking for Insurance?',
-    body: `Dear {client_name},
-
-I hope you're doing well and are happy with the insurance coverage we've provided for you!
-
-I'm reaching out to ask for a small favor. As you may know, referrals from satisfied clients like you are the backbone of our business and the highest compliment we can receive.
-
-If you know anyone who might benefit from:
-• Better rates on their auto or home insurance
-• More comprehensive coverage
-• Personalized service from a local agent who cares
-
-I would be grateful if you could introduce us. Whether it's:
-→ Family members
-→ Friends
-→ Colleagues
-→ Neighbors
-
-I promise to take excellent care of anyone you refer, just as I've taken care of you.
-
-As a thank you for any referrals that result in a new policy, I'm happy to offer [mention any referral bonus/gift card program you have].
-
-If you'd like to refer someone, just reply to this email with their name and contact info, or have them mention your name when they reach out.
-
-Thank you so much for your continued support and trust!
-
-Best regards,
-[Your Name]
-[Your Company]
-[Your Phone Number]`
-  }
-}
-
-const templates = ref({})
+// Templates are loaded from API on mount
+const templates = ref<Record<string, any>>({})
 
 const templateList = computed(() => {
   return Object.keys(templates.value).map(key => {
@@ -178,8 +31,8 @@ const templateList = computed(() => {
   })
 })
 
-const getTemplateIcon = (key) => {
-  const iconMap = {
+const getTemplateIcon = (key: string) => {
+  const iconMap: Record<string, { icon: string; color: string }> = {
     renewal: { icon: 'lucide:bell-ring', color: 'warning' },
     crossSellAuto: { icon: 'lucide:car', color: 'primary' },
     crossSellHome: { icon: 'lucide:home', color: 'success' },
@@ -189,7 +42,7 @@ const getTemplateIcon = (key) => {
   return iconMap[key] || { icon: 'lucide:mail', color: 'secondary' }
 }
 
-const insertVariable = (variable) => {
+const insertVariable = (variable: string) => {
   // Insert variable at cursor position in the body textarea
   const textarea = bodyFieldRef.value?.$el?.querySelector('textarea')
   if (textarea) {
@@ -222,10 +75,10 @@ const loadTemplates = async () => {
     if (!templates.value[activeTemplate.value]) {
       const keys = Object.keys(templates.value)
       if (keys.length > 0) {
-        activeTemplate.value = keys[0]
+        activeTemplate.value = keys[0] ?? activeTemplate.value
       }
     }
-  } catch (error) {
+    } catch (error) {
     console.error('Error loading templates:', error)
     alert('Error loading templates')
   } finally {
@@ -244,8 +97,9 @@ const saveTemplate = async () => {
     })
     alert('Template saved successfully!')
   } catch (error) {
+    const err = error as any
     console.error('Error saving template:', error)
-    alert('Error saving template: ' + (error.response?.data?.error || error.message))
+    alert('Error saving template: ' + (err?.response?.data?.error || err?.message))
   } finally {
     loading.value = false
   }
@@ -265,8 +119,9 @@ const resetTemplate = async () => {
       templates.value[activeTemplate.value] = response.data
       alert('Template reset successfully!')
     } catch (error) {
+      const err = error as any
       console.error('Error resetting template:', error)
-      alert('Error resetting template: ' + (error.response?.data?.error || error.message))
+      alert('Error resetting template: ' + (err?.response?.data?.error || err?.message))
     } finally {
       loading.value = false
     }
@@ -278,7 +133,7 @@ const resetAllTemplates = async () => {
     loading.value = true
     try {
       const systemTemplates = Object.entries(templates.value)
-        .filter(([key, template]) => template.is_system)
+        .filter(([_key, template]) => (template as any).is_system)
         .map(([key]) => key)
       
       for (const key of systemTemplates) {
@@ -289,8 +144,9 @@ const resetAllTemplates = async () => {
       await loadTemplates()
       alert('All system templates reset successfully!')
     } catch (error) {
+      const err = error as any
       console.error('Error resetting templates:', error)
-      alert('Error resetting templates: ' + (error.response?.data?.error || error.message))
+      alert('Error resetting templates: ' + (err?.response?.data?.error || err?.message))
     } finally {
       loading.value = false
     }
@@ -331,8 +187,9 @@ const createNewTemplate = async () => {
     
     alert('Template created successfully!')
   } catch (error) {
+    const err = error as any
     console.error('Error creating template:', error)
-    alert('Error creating template: ' + (error.response?.data?.error || error.message))
+    alert('Error creating template: ' + (err?.response?.data?.error || err?.message))
   } finally {
     loading.value = false
   }
@@ -359,12 +216,14 @@ const deleteTemplate = async () => {
       delete templates.value[activeTemplate.value]
       
       // Switch to first available template
-      activeTemplate.value = Object.keys(templates.value)[0]
+      const firstKey = Object.keys(templates.value)[0]
+      if (firstKey) activeTemplate.value = firstKey
       
       alert('Template deleted successfully!')
     } catch (error) {
+      const err = error as any
       console.error('Error deleting template:', error)
-      alert('Error deleting template: ' + (error.response?.data?.error || error.message))
+      alert('Error deleting template: ' + (err?.response?.data?.error || err?.message))
     } finally {
       loading.value = false
     }
@@ -381,12 +240,13 @@ const generatePreview = async () => {
       use_sample_data: true
     })
     
-    previewSubjectText.value = response.data.subject
-    previewSampleText.value = response.data.body
+    previewSubjectText.value = (response.data as any).subject
+    previewSampleText.value = (response.data as any).body
     showPreview.value = true
   } catch (error) {
+    const err = error as any
     console.error('Error generating preview:', error)
-    alert('Error generating preview: ' + (error.response?.data?.error || error.message))
+    alert('Error generating preview: ' + (err?.response?.data?.error || err?.message))
   } finally {
     loading.value = false
   }

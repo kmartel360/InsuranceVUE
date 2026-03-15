@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// @ts-nocheck
+
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -23,10 +23,10 @@ api.interceptors.request.use(config => {
 
 // State
 const loading = ref(false)
-const documents = ref([])
-const taxCategories = ref([])
-const documentCategories = ref([])
-const taxSummary = ref(null)
+const documents = ref<any[]>([])
+const taxCategories = ref<any[]>([])
+const documentCategories = ref<any[]>([])
+const taxSummary = ref<any>(null)
 const showUploadDialog = ref(false)
 const selectedYear = ref(new Date().getFullYear())
 const availableYears = computed(() => {
@@ -35,16 +35,23 @@ const availableYears = computed(() => {
 })
 
 // Upload form
-const uploadForm = ref({
+const uploadForm = ref<{
+  file: File | null
+  document_category_id: number | null
+  tax_category_id: number | null
+  expense_date: string
+  expense_amount: string
+  notes: string
+}>({
   file: null,
   document_category_id: null,
   tax_category_id: null,
-  expense_date: new Date().toISOString().split('T')[0],
+  expense_date: new Date().toISOString().split('T')[0] ?? '',
   expense_amount: '',
   notes: ''
 })
 
-const uploadErrors = ref({})
+const uploadErrors = ref<Record<string, string>>({})
 
 // Snackbar
 const snackbar = ref({
@@ -105,15 +112,15 @@ const loadTaxSummary = async () => {
 }
 
 // Upload handlers
-const onFileSelected = (event) => {
-  const file = event.target.files[0]
+const onFileSelected = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
   if (file) {
     uploadForm.value.file = file
   }
 }
 
 const validateUpload = () => {
-  const errors = {}
+  const errors: Record<string, string> = {}
   
   if (!uploadForm.value.file) {
     errors.file = 'Please select a file'
@@ -147,9 +154,9 @@ const uploadDocument = async () => {
   loading.value = true
   try {
     const formData = new FormData()
-    formData.append('file', uploadForm.value.file)
-    formData.append('document_category_id', uploadForm.value.document_category_id)
-    formData.append('tax_category_id', uploadForm.value.tax_category_id)
+    formData.append('file', uploadForm.value.file!)
+    formData.append('document_category_id', String(uploadForm.value.document_category_id))
+    formData.append('tax_category_id', String(uploadForm.value.tax_category_id))
     formData.append('expense_date', uploadForm.value.expense_date)
     formData.append('expense_amount', uploadForm.value.expense_amount)
     formData.append('notes', uploadForm.value.notes || '')
@@ -163,14 +170,15 @@ const uploadDocument = async () => {
     closeUploadDialog()
     await loadDocuments()
   } catch (error) {
+    const err = error as any
     console.error('Error uploading document:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to upload receipt', 'error')
+    showSnackbar(err?.response?.data?.error || 'Failed to upload receipt', 'error')
   } finally {
     loading.value = false
   }
 }
 
-const downloadDocument = async (document) => {
+const downloadDocument = async (document: any) => {
   try {
     const response = await api.get(`/api/documents/${document.id}/download`, {
       responseType: 'blob'
@@ -190,7 +198,7 @@ const downloadDocument = async (document) => {
   }
 }
 
-const deleteDocument = async (document) => {
+const deleteDocument = async (document: any) => {
   if (!confirm(`Are you sure you want to delete "${document.filename}"?`)) {
     return
   }
@@ -200,8 +208,9 @@ const deleteDocument = async (document) => {
     showSnackbar('Receipt deleted successfully', 'success')
     await loadDocuments()
   } catch (error) {
+    const err = error as any
     console.error('Error deleting document:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to delete receipt', 'error')
+    showSnackbar(err?.response?.data?.error || 'Failed to delete receipt', 'error')
   }
 }
 
@@ -220,14 +229,14 @@ const resetUploadForm = () => {
     file: null,
     document_category_id: null,
     tax_category_id: null,
-    expense_date: new Date().toISOString().split('T')[0],
+    expense_date: new Date().toISOString().split('T')[0] ?? '',
     expense_amount: '',
     notes: ''
   }
   uploadErrors.value = {}
 }
 
-const showSnackbar = (message, color = 'success') => {
+const showSnackbar = (message: string, color = 'success') => {
   snackbar.value = {
     show: true,
     message,
@@ -236,14 +245,14 @@ const showSnackbar = (message, color = 'success') => {
 }
 
 // Utility functions
-const formatCurrency = (amount) => {
+const formatCurrency = (amount: any) => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD'
   }).format(amount)
 }
 
-const formatDate = (dateStr) => {
+const formatDate = (dateStr: any) => {
   if (!dateStr) return ''
   return new Date(dateStr).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -252,15 +261,9 @@ const formatDate = (dateStr) => {
   })
 }
 
-const formatFileSize = (bytes) => {
-  if (!bytes) return '0 KB'
-  const kb = bytes / 1024
-  return kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(1)} MB`
-}
-
-const getFileIcon = (filename) => {
-  const ext = filename.split('.').pop().toLowerCase()
-  const iconMap = {
+const getFileIcon = (filename: any) => {
+  const ext = String(filename).split('.').pop()?.toLowerCase() ?? ''
+  const iconMap: Record<string, string> = {
     pdf: 'lucide:file-type',
     jpg: 'lucide:image',
     jpeg: 'lucide:image',
@@ -272,11 +275,6 @@ const getFileIcon = (filename) => {
     xlsx: 'lucide:file-spreadsheet'
   }
   return iconMap[ext] || 'lucide:file'
-}
-
-const getTaxCategoryName = (id) => {
-  const category = taxCategories.value.find(c => c.id === id)
-  return category ? category.label : 'Unknown'
 }
 
 const exportToCSV = async () => {
@@ -311,7 +309,7 @@ const exportToCSV = async () => {
     ].join(','))
     
     // Data rows
-    exportData.items.forEach(item => {
+    exportData.items.forEach((item: any) => {
       csvRows.push([
         item.date || '',
         `"${item.tax_category_label}"`,
@@ -329,7 +327,7 @@ const exportToCSV = async () => {
     csvRows.push(['CATEGORY SUMMARY', '', '', '', '', ''].join(','))
     csvRows.push(['Category', 'Budget Items', 'Receipts', 'Total Amount', '', ''].join(','))
     
-    exportData.category_totals.forEach(cat => {
+    exportData.category_totals.forEach((cat: any) => {
       csvRows.push([
         `"${cat.label}"`,
         cat.budget_count,
