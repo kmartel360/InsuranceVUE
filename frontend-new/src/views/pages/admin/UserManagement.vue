@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
@@ -9,10 +8,10 @@ import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 const router = useRouter()
 
 // State
-const users = ref([])
-const roles = ref([])
-const brokerages = ref([])
-const branches = ref([])
+const users = ref<any[]>([])
+const roles = ref<any[]>([])
+const brokerages = ref<any[]>([])
+const branches = ref<any[]>([])
 const loading = ref(false)
 const searchQuery = ref('')
 const activeFilter = ref('')
@@ -27,14 +26,19 @@ const totalPages = ref(1)
 const showPasswordDialog = ref(false)
 const showDeleteDialog = ref(false)
 
-const passwordForm = ref({
+const passwordForm = ref<{
+  userId: number | null
+  userEmail: string
+  newPassword: string
+  confirmPassword: string
+}>({
   userId: null,
   userEmail: '',
   newPassword: '',
   confirmPassword: ''
 })
 
-const deleteTarget = ref(null)
+const deleteTarget = ref<any>(null)
 
 // Snackbar
 const snackbar = ref({
@@ -44,18 +48,10 @@ const snackbar = ref({
 })
 
 // Computed
-const filteredUsersCount = computed(() => totalUsers.value)
-
 const paginationOptions = computed(() => [10, 25, 50, 100])
 
-const selectedBrokerageBranches = computed(() => {
-  const brokerageId = editForm.value.brokerage_id || createForm.value.brokerage_id
-  if (!brokerageId) return []
-  return branches.value.filter(b => b.brokerage_id === brokerageId)
-})
-
 // Table headers
-const headers = [
+const headers: any[] = [
   { title: 'Name/Email', key: 'email', sortable: true },
   { title: 'Employee #', key: 'employee_number', sortable: true },
   { title: 'Branch', key: 'branch', sortable: false },
@@ -69,7 +65,7 @@ const headers = [
 const loadUsers = async () => {
   loading.value = true
   try {
-    const params = {
+    const params: Record<string, any> = {
       page: page.value,
       per_page: perPage.value
     }
@@ -103,7 +99,7 @@ const loadUsers = async () => {
       // Correct structure: {data: [...], total: X, page: Y}
       users.value = response.data
       totalUsers.value = response.total || 0
-      totalPages.value = response.total_pages || 1
+      totalPages.value = (response as any).total_pages || (response as any).totalPages || 1
     } else {
       // Fallback
       users.value = []
@@ -150,11 +146,11 @@ const createNewUser = () => {
   router.push('/admin/user-management/new')
 }
 
-const editUser = (userId) => {
+const editUser = (userId: any) => {
   router.push(`/admin/user-management/${userId}/edit`)
 }
 
-const openPasswordDialog = (user) => {
+const openPasswordDialog = (user: any) => {
   passwordForm.value = {
     userId: user.id,
     userEmail: user.email,
@@ -164,7 +160,7 @@ const openPasswordDialog = (user) => {
   showPasswordDialog.value = true
 }
 
-const openDeleteDialog = (user) => {
+const openDeleteDialog = (user: any) => {
   deleteTarget.value = user
   showDeleteDialog.value = true
 }
@@ -175,7 +171,7 @@ const resetPassword = async () => {
   loading.value = true
   try {
     await userManagementApi.resetPassword(
-      passwordForm.value.userId,
+      passwordForm.value.userId!,
       passwordForm.value.newPassword
     )
     
@@ -183,7 +179,8 @@ const resetPassword = async () => {
     showPasswordDialog.value = false
   } catch (error) {
     console.error('Error resetting password:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to reset password', 'error')
+    const err = error as any
+    showSnackbar(err.response?.data?.error || 'Failed to reset password', 'error')
   } finally {
     loading.value = false
   }
@@ -201,7 +198,8 @@ const deleteUser = async () => {
     loadUsers()
   } catch (error) {
     console.error('Error deleting user:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to deactivate user', 'error')
+    const err = error as any
+    showSnackbar(err.response?.data?.error || 'Failed to deactivate user', 'error')
   } finally {
     loading.value = false
   }
@@ -223,7 +221,7 @@ const validatePasswordForm = () => {
   return true
 }
 
-const showSnackbar = (message, color = 'success') => {
+const showSnackbar = (message: string, color = 'success') => {
   snackbar.value = {
     show: true,
     message,
@@ -231,28 +229,24 @@ const showSnackbar = (message, color = 'success') => {
   }
 }
 
-const formatDate = (dateString) => {
+const formatDate = (dateString: any) => {
   if (!dateString) return 'N/A'
   return formatDateUtil(dateString)
 }
 
-const getRoleNames = (userRoles) => {
-  return userRoles.map(r => r.name).join(', ') || 'None'
-}
-
-const getUserFullName = (user) => {
+const getUserFullName = (user: any) => {
   const first = user.personal_info?.first_name || ''
   const last = user.personal_info?.last_name || ''
   return `${first} ${last}`.trim() || user.username || user.email
 }
 
-const getBrokerageName = (brokerageId) => {
-  const brokerage = brokerages.value.find(b => b.id === brokerageId)
+const getBrokerageName = (brokerageId: any) => {
+  const brokerage = brokerages.value.find((b: any) => b.id === brokerageId)
   return brokerage?.name || ''
 }
 
-const getBranchName = (branchId) => {
-  const branch = branches.value.find(b => b.id === branchId)
+const getBranchName = (branchId: any) => {
+  const branch = branches.value.find((b: any) => b.id === branchId)
   return branch?.name || ''
 }
 
@@ -556,3 +550,5 @@ onMounted(() => {
   gap: 0.5rem;
 }
 </style>
+
+

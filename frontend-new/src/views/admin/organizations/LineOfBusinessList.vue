@@ -1,11 +1,10 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { getApiUrl } from '@/config/api'
 
 // ── State ──────────────────────────────────────────────────────────────────
-const items = ref([])
+const items = ref<any[]>([])
 const loading = ref(false)
 const search = ref('')
 
@@ -13,8 +12,8 @@ const search = ref('')
 const dialog = ref(false)
 const deleteDialog = ref(false)
 const saving = ref(false)
-const editingId = ref(null)
-const deleteTarget = ref(null)
+const editingId = ref<number | null>(null)
+const deleteTarget = ref<any>(null)
 
 const form = ref({
   name: '',
@@ -35,10 +34,11 @@ const coverageTypeOptions = [
   { title: 'Commercial Coverage Form', value: 'commercial' },
 ]
 
-const formErrors = ref({})
+const formErrors = ref<Record<string, string>>({})
 
 // ── Table columns ──────────────────────────────────────────────────────────
-const headers = [
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const headers: any[] = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Segment', key: 'business_segment', sortable: true, align: 'center' },
   { title: 'Coverage Form', key: 'coverage_type', sortable: true, align: 'center' },
@@ -82,7 +82,7 @@ function openNew() {
   dialog.value = true
 }
 
-function openEdit(item) {
+function openEdit(item: any) {
   editingId.value = item.id
   form.value = {
     name: item.name,
@@ -96,7 +96,7 @@ function openEdit(item) {
   dialog.value = true
 }
 
-function openDelete(item) {
+function openDelete(item: any) {
   deleteTarget.value = item
   deleteDialog.value = true
 }
@@ -130,7 +130,8 @@ async function save() {
     }
     dialog.value = false
   } catch (e) {
-    const msg = e.response?.data?.error || e.response?.data?.message || e.message || e.error || 'Save failed.'
+    const err = e as any
+    const msg = err?.response?.data?.error || err?.response?.data?.message || err?.message || err?.error || 'Save failed.'
     formErrors.value.general = msg
   } finally {
     saving.value = false
@@ -154,7 +155,7 @@ async function confirmDelete() {
 }
 
 // ── Format helpers ─────────────────────────────────────────────────────────
-function formatRate(value) {
+function formatRate(value: any) {
   if (value === null || value === undefined || value === '') return '—'
   return `${(parseFloat(value) * 100).toFixed(2)}%`
 }
@@ -389,3 +390,4 @@ onMounted(fetchItems)
     </VDialog>
   </div>
 </template>
+

@@ -1,13 +1,12 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import systemSettingsApi from '@/services/systemSettingsApi'
 
 const loading = ref(false)
-const settings = ref({})
-const allSettings = ref([])
+const settings = ref<Record<string, any>>({})
+const allSettings = ref<any[]>([])
 const showDialog = ref(false)
-const editingSetting = ref(null)
+const editingSetting = ref<any>(null)
 const selectedCategory = ref('all')
 const searchQuery = ref('')
 
@@ -27,7 +26,7 @@ const categories = ref([
 ])
 
 // Table headers
-const headers = [
+const headers: any[] = [
   { title: 'Key', key: 'key', sortable: true, width: '250px' },
   { title: 'Value', key: 'value', sortable: false, width: '200px' },
   { title: 'Type', key: 'value_type', sortable: true, width: '100px' },
@@ -73,12 +72,12 @@ const loadSettings = async () => {
       include_non_editable: true
     })
     
-    settings.value = response.data.data
+    settings.value = (response.data as any).data || response.data || {}
     
     // Flatten grouped settings for table view
     allSettings.value = []
-    Object.entries(settings.value).forEach(([category, categorySettings]) => {
-      allSettings.value.push(...categorySettings)
+    Object.entries(settings.value).forEach(([_category, categorySettings]) => {
+      allSettings.value.push(...(categorySettings as any[]))
     })
 
     // Update category counts
@@ -92,13 +91,14 @@ const loadSettings = async () => {
 
   } catch (error) {
     console.error('Failed to load settings:', error)
-    showError(error.response?.data?.error || 'Failed to load settings')
+    const err = error as any
+    showError(err.response?.data?.error || 'Failed to load settings')
   } finally {
     loading.value = false
   }
 }
 
-const openEditDialog = (setting) => {
+const openEditDialog = (setting: any) => {
   if (!setting.is_editable) {
     showError('This setting is read-only and cannot be edited')
     return
@@ -111,7 +111,7 @@ const openEditDialog = (setting) => {
   showDialog.value = true
 }
 
-const formatValueForEdit = (value, type) => {
+const formatValueForEdit = (value: any, type: any) => {
   if (type === 'json') {
     try {
       return JSON.stringify(JSON.parse(value), null, 2)
@@ -122,7 +122,7 @@ const formatValueForEdit = (value, type) => {
   return value
 }
 
-const formatValueForDisplay = (value, type) => {
+const formatValueForDisplay = (value: any, type: any) => {
   if (value === null || value === undefined) return ''
   
   if (type === 'bool') {
@@ -147,7 +147,7 @@ const formatValueForDisplay = (value, type) => {
   return str
 }
 
-const getInputType = (valueType) => {
+const getInputType = (valueType: any) => {
   switch (valueType) {
     case 'int':
     case 'float':
@@ -186,7 +186,8 @@ const saveSetting = async () => {
     closeDialog()
   } catch (error) {
     console.error('Save failed:', error)
-    showError(error.response?.data?.error || 'Failed to update setting')
+    const err = error as any
+    showError(err.response?.data?.error || 'Failed to update setting')
   } finally {
     loading.value = false
   }
@@ -208,20 +209,20 @@ const closeDialog = () => {
   settingForm.value = { value: '' }
 }
 
-const showSuccess = (message) => {
+const showSuccess = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = (message) => {
+const showError = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
 }
 
-const getValueTypeColor = (type) => {
-  const colors = {
+const getValueTypeColor = (type: any) => {
+  const colors: Record<string, string> = {
     string: 'primary',
     int: 'info',
     float: 'info',
@@ -231,8 +232,8 @@ const getValueTypeColor = (type) => {
   return colors[type] || 'default'
 }
 
-const getCategoryColor = (category) => {
-  const colors = {
+const getCategoryColor = (category: any) => {
+  const colors: Record<string, string> = {
     documents: 'primary',
     certificates: 'success',
     system: 'info',
@@ -517,3 +518,5 @@ code {
   white-space: nowrap;
 }
 </style>
+
+

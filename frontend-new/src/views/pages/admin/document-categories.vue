@@ -1,15 +1,14 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import documentApi from '@/services/documentApi'
 
 const loading = ref(false)
-const categories = ref([])
+const categories = ref<any[]>([])
 const showDialog = ref(false)
-const editingCategory = ref(null)
+const editingCategory = ref<any>(null)
 const showDeleteDialog = ref(false)
-const categoryToDelete = ref(null)
+const categoryToDelete = ref<any>(null)
 const reordering = ref(false)
 
 // Form
@@ -24,8 +23,8 @@ const categoryForm = ref({
 
 const formValid = ref(false)
 const rules = {
-  required: v => !!v || 'Required',
-  name: v => /^[A-Z0-9 _-]+$/.test(v) || 'Only uppercase letters, numbers, spaces, hyphens, and underscores allowed',
+  required: (v: any) => !!v || 'Required',
+  name: (v: any) => /^[A-Z0-9 _-]+$/.test(v) || 'Only uppercase letters, numbers, spaces, hyphens, and underscores allowed',
 }
 
 // Snackbar
@@ -36,32 +35,22 @@ const snackbarColor = ref('success')
 // Filter
 const showInactive = ref(false)
 
-const headers = [
-  { title: 'Sort Order', key: 'sort_order', sortable: true, width: '120px' },
-  { title: 'Name', key: 'name', sortable: true },
-  { title: 'Type', key: 'category_type', sortable: true, width: '150px' },
-  { title: 'Description', key: 'description', sortable: false },
-  { title: 'Document Count', key: 'document_count', sortable: true, width: '150px' },
-  { title: 'Status', key: 'is_active', sortable: true, width: '120px' },
-  { title: 'Actions', key: 'actions', sortable: false, width: '200px', align: 'end' },
-]
-
 // Use a writable computed that works with draggable
 const filteredCategories = computed({
   get: () => {
     if (showInactive.value) {
       return categories.value
     }
-    return categories.value.filter(c => c.is_active)
+    return categories.value.filter((c: any) => c.is_active)
   },
-  set: (value) => {
+  set: (value: any[]) => {
     // When dragging, update the main categories array
     // Need to preserve inactive items if they exist
     if (showInactive.value) {
       categories.value = value
     } else {
       // Merge the reordered active items back with inactive items
-      const inactiveItems = categories.value.filter(c => !c.is_active)
+      const inactiveItems = categories.value.filter((c: any) => !c.is_active)
       categories.value = [...value, ...inactiveItems]
     }
   }
@@ -72,7 +61,7 @@ const loadCategories = async () => {
   try {
     const data = await documentApi.getAllCategories()
     // Sort by sort_order to ensure proper display
-    categories.value = (data.data || []).sort((a, b) => a.sort_order - b.sort_order)
+    categories.value = ((data as any).data || data || []).sort((a: any, b: any) => a.sort_order - b.sort_order)
   } catch (error) {
     console.error('Failed to load categories:', error)
     showError('Failed to load categories')
@@ -119,7 +108,7 @@ const openCreateDialog = () => {
   showDialog.value = true
 }
 
-const openEditDialog = (category) => {
+const openEditDialog = (category: any) => {
   editingCategory.value = category
   categoryForm.value = {
     name: category.name,
@@ -156,13 +145,14 @@ const saveCategory = async () => {
     closeDialog()
   } catch (error) {
     console.error('Save failed:', error)
-    showError(error.response?.data?.error || 'Failed to save category')
+    const err = error as any
+    showError(err.response?.data?.error || 'Failed to save category')
   } finally {
     loading.value = false
   }
 }
 
-const toggleActive = async (category) => {
+const toggleActive = async (category: any) => {
   try {
     await documentApi.toggleCategoryActive(category.id)
     const status = category.is_active ? 'deactivated' : 'activated'
@@ -174,7 +164,7 @@ const toggleActive = async (category) => {
   }
 }
 
-const confirmDelete = (category) => {
+const confirmDelete = (category: any) => {
   categoryToDelete.value = category
   showDeleteDialog.value = true
 }
@@ -188,7 +178,8 @@ const deleteCategory = async () => {
     await loadCategories()
   } catch (error) {
     console.error('Delete failed:', error)
-    const errorMsg = error.response?.data?.error || 'Failed to delete category'
+    const err = error as any
+    const errorMsg = err.response?.data?.error || 'Failed to delete category'
     showError(errorMsg)
   } finally {
     showDeleteDialog.value = false
@@ -202,18 +193,20 @@ const closeDialog = () => {
   categoryForm.value = {
     name: '',
     description: '',
+    category_type: 'client_document',
+    requires_policy: false,
     sort_order: 0,
     is_active: true,
   }
 }
 
-const showSuccess = (message) => {
+const showSuccess = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'success'
   snackbar.value = true
 }
 
-const showError = (message) => {
+const showError = (message: string) => {
   snackbarMessage.value = message
   snackbarColor.value = 'error'
   snackbar.value = true
@@ -606,3 +599,4 @@ onMounted(async () => {
   }
 }
 </style>
+

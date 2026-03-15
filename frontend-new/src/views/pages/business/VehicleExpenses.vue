@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, onMounted, computed } from 'vue'
 import { vehicleExpenseApi } from '@/services/api'
 
 const loading = ref(false)
-const vehicles = ref([])
+const vehicles = ref<any[]>([])
 const totalItems = ref(0)
 const currentPage = ref(1)
 const itemsPerPage = ref(25)
@@ -28,7 +27,7 @@ const loadVehicles = async () => {
       page: currentPage.value,
       per_page: itemsPerPage.value,
       year: selectedYear.value
-    })
+    } as unknown as Parameters<typeof vehicleExpenseApi.getAll>[0])
     
     // Handle paginated response
     vehicles.value = response.data.data // Access .data property from paginated response
@@ -43,7 +42,7 @@ const loadVehicles = async () => {
 
 const totalPages = computed(() => Math.ceil(totalItems.value / itemsPerPage.value))
 
-const deleteVehicle = async (id) => {
+const deleteVehicle = async (id: number) => {
   if (!confirm('Are you sure you want to delete this vehicle expense?')) return
   
   try {
@@ -55,19 +54,19 @@ const deleteVehicle = async (id) => {
   }
 }
 
-const formatCurrency = (value) => {
+const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-CA', {
     style: 'currency',
     currency: 'CAD'
   }).format(value || 0)
 }
 
-const formatDate = (date) => {
+const formatDate = (date: string | null | undefined) => {
   if (!date) return '-'
   return new Date(date).toLocaleDateString('en-CA')
 }
 
-const formatPercent = (value) => {
+const formatPercent = (value: number) => {
   return `${(value || 0).toFixed(1)}%`
 }
 
@@ -158,3 +157,4 @@ onMounted(() => {
 <style scoped>
 /* Add any custom styles here */
 </style>
+

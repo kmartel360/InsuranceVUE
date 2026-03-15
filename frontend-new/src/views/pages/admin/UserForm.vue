@@ -1,28 +1,26 @@
 <script setup lang="ts">
-// @ts-nocheck
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
 import organizationsApi from '@/services/organizationsApi'
-import { formatDate as formatDateUtil } from '@/utils/dateFormat'
 
 const route = useRoute()
 const router = useRouter()
 
 // State
 const loading = ref(false)
-const roles = ref([])
-const brokerages = ref([])
-const branches = ref([])
+const roles = ref<any[]>([])
+const brokerages = ref<any[]>([])
+const branches = ref<any[]>([])
 const activeTab = ref(0)
 const isEditMode = computed(() => !!route.params.id)
 const pageTitle = computed(() => isEditMode.value ? 'Edit User' : 'Create New User')
 
 // ─── Commission Agreements ────────────────────────────────────────────────
-const agreements = ref([])
+const agreements = ref<any[]>([])
 const loadingAgreements = ref(false)
 const agrDialog = ref(false)
-const editingAgr = ref(null)
+const editingAgr = ref<any>(null)
 const savingAgr = ref(false)
 const agrForm = ref({
   transaction_type: 'NBS',
@@ -33,7 +31,29 @@ const agrForm = ref({
 })
 
 // Form data
-const form = ref({
+const form = ref<{
+  id: number | null
+  email: string
+  username: string
+  password: string
+  confirmPassword: string
+  active: boolean
+  is_admin: boolean
+  role_ids: number[]
+  first_name: string
+  middle_name: string
+  last_name: string
+  brokerage_id: number | null
+  branch_id: number | null
+  user_level: string
+  department: string
+  employment_type: string
+  employee_number: string
+  hire_date: string | null
+  license_number: string
+  license_expiry: string | null
+  license_province: string
+}>({
   id: null,
   email: '',
   username: '',
@@ -77,7 +97,7 @@ const employmentTypes = [
 
 const provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']
 
-const agrHeaders = [
+const agrHeaders: any[] = [
   { title: 'Type', key: 'transaction_type', width: 90 },
   { title: 'User %', key: 'user_percentage', align: 'end' },
   { title: 'Branch', key: 'branch_name' },
@@ -112,27 +132,27 @@ const loadUser = async () => {
     const user = await userManagementApi.getUser(Number(route.params.id))
     const pi = user.personal_info || {}
     form.value = {
-      id: user.id,
+      id: user.id ?? null,
       email: user.email,
       username: user.username || '',
       password: '',
       confirmPassword: '',
       active: user.active,
       is_admin: user.is_admin,
-      role_ids: user.roles?.map(r => r.id) || [],
-      first_name: pi.first_name || '',
-      middle_name: pi.middle_name || '',
-      last_name: pi.last_name || '',
-      brokerage_id: user.brokerage_id,
-      branch_id: user.branch_id,
-      user_level: user.user_level || 'agent',
-      department: user.department || '',
-      employment_type: user.employment_type || 'full_time',
-      employee_number: user.employee_number || '',
-      hire_date: user.hire_date || null,
-      license_number: user.license_number || '',
-      license_expiry: user.license_expiry || null,
-      license_province: user.license_province || ''
+      role_ids: user.roles?.map((r: any) => r.id) || [],
+      first_name: (user as any).first_name || (pi as any).first_name || '',
+      middle_name: (user as any).middle_name || (pi as any).middle_name || '',
+      last_name: (user as any).last_name || (pi as any).last_name || '',
+      brokerage_id: user.brokerage_id ?? null,
+      branch_id: user.branch_id ?? null,
+      user_level: (user as any).user_level || 'agent',
+      department: (user as any).department || '',
+      employment_type: (user as any).employment_type || 'full_time',
+      employee_number: (user as any).employee_number || '',
+      hire_date: (user as any).hire_date || null,
+      license_number: (user as any).license_number || '',
+      license_expiry: (user as any).license_expiry || null,
+      license_province: (user as any).license_province || ''
     }
   } catch (error) {
     console.error('Error loading user:', error)
@@ -201,16 +221,17 @@ const saveUser = async () => {
       license_province: form.value.license_province
     }
     if (isEditMode.value) {
-      await userManagementApi.updateUser(Number(route.params.id), userData)
+      await userManagementApi.updateUser(Number(route.params.id), userData as any)
       showSnackbar('User updated successfully', 'success')
     } else {
-      await userManagementApi.createUser({ ...userData, password: form.value.password, confirmed: true })
+      await userManagementApi.createUser({ ...userData, password: form.value.password, confirmed: true } as any)
       showSnackbar('User created successfully', 'success')
     }
     setTimeout(() => { router.push(backRoute.value) }, 1000)
   } catch (error) {
     console.error('Error saving user:', error)
-    showSnackbar(error.response?.data?.error || 'Failed to save user', 'error')
+    const err = error as any
+    showSnackbar(err.response?.data?.error || 'Failed to save user', 'error')
   } finally {
     loading.value = false
   }
@@ -225,7 +246,7 @@ function openAddAgreement() {
   agrDialog.value = true
 }
 
-function openEditAgreement(agr) {
+function openEditAgreement(agr: any) {
   editingAgr.value = agr
   Object.assign(agrForm.value, {
     transaction_type: agr.transaction_type,
@@ -244,30 +265,31 @@ async function saveAgreement() {
     const payload = { ...agrForm.value, user_id: Number(route.params.id), end_date: agrForm.value.end_date || null }
     let res
     if (editingAgr.value) {
-      res = await organizationsApi.updateUserAgreement(form.value.branch_id, editingAgr.value.id, payload)
+      res = await organizationsApi.updateUserAgreement(form.value.branch_id!, editingAgr.value.id, payload as any)
     } else {
-      res = await organizationsApi.createUserAgreement(form.value.branch_id, payload)
+      res = await organizationsApi.createUserAgreement(form.value.branch_id!, payload as any)
     }
     if (res.success) { agrDialog.value = false; showSnackbar('Agreement saved'); await loadAgreements() }
     else showSnackbar(res.error || 'Save failed', 'error')
   } catch (e) {
-    showSnackbar(e.response?.data?.error || 'Save failed', 'error')
+    const err = e as any
+    showSnackbar(err.response?.data?.error || 'Save failed', 'error')
   } finally {
     savingAgr.value = false
   }
 }
 
-async function deactivateAgreement(agr) {
+async function deactivateAgreement(agr: any) {
   if (!confirm(`Deactivate this ${agr.transaction_type} agreement?`)) return
   try {
     const branchId = agr.branch_id || form.value.branch_id
     const res = await organizationsApi.deleteUserAgreement(branchId, agr.id)
     if (res.success) { showSnackbar('Agreement deactivated'); await loadAgreements() }
     else showSnackbar(res.error || 'Failed', 'error')
-  } catch (e) { showSnackbar(e.response?.data?.error || 'Failed', 'error') }
+  } catch (e) { const err = e as any; showSnackbar(err.response?.data?.error || 'Failed', 'error') }
 }
 
-function formatPct(v) { return `${Number(v).toFixed(2)}%` }
+function formatPct(v: any) { return `${Number(v).toFixed(2)}%` }
 
 const backRoute = computed(() => {
   if (route.query.back === 'branch' && route.query.branchId) {
@@ -277,7 +299,7 @@ const backRoute = computed(() => {
 })
 const cancel = () => { router.push(backRoute.value) }
 
-const showSnackbar = (message, color = 'success') => {
+const showSnackbar = (message: string, color = 'success') => {
   snackbar.value = { show: true, message, color }
 }
 
@@ -569,3 +591,5 @@ onMounted(() => {
 <style scoped>
 .gap-2 { gap: 0.5rem; }
 </style>
+
+
