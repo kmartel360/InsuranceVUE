@@ -27,9 +27,16 @@ api.interceptors.response.use(
     if (error.response?.status === 409) {
       return Promise.reject({ type: 'VERSION_CONFLICT', ...error.response.data })
     }
+    // On 401, clear the stored token so the router guard redirects to /login
+    // on the next navigation. Do NOT do a hard window.location redirect here —
+    // that bypasses Vue Router and causes flash/loop issues.
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token')
-      window.location.href = '/login'
+      const url = error.config?.url ?? ''
+      // Don't clear token if the 401 came from the login or verify endpoint itself
+      if (!url.includes('/auth/login') && !url.includes('/auth/verify')) {
+        localStorage.removeItem('auth_token')
+        localStorage.removeItem('operator')
+      }
     }
     return Promise.reject(error)
   },

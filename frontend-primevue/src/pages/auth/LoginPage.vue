@@ -91,7 +91,7 @@ async function handleLogin() {
     const redirect = (route.query.redirect as string) ?? '/clients'
     await router.push(redirect)
   } catch (err: any) {
-    loginError.value = err?.response?.data?.message ?? 'Invalid credentials'
+    loginError.value = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Invalid credentials'
   } finally {
     loading.value = false
   }

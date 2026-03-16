@@ -16,7 +16,6 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('@/layouts/AppLayout.vue'),
-      meta: { requiresAuth: true },
       children: [
         {
           path: '',
@@ -65,10 +64,16 @@ const router = createRouter({
 })
 
 // Navigation guard
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
-  if (!to.meta.public && !auth.isAuthenticated) {
+  // On the very first navigation, validate the stored token against the backend.
+  // init() is cached — subsequent navigations return the same resolved promise.
+  await auth.init()
+
+  const isPublic = to.meta.public === true
+
+  if (!isPublic && !auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.name === 'login' && auth.isAuthenticated) {
