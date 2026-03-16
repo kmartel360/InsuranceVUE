@@ -1,13 +1,13 @@
 /* Tailwind CSS v4 — CSS-first config */
 @import "tailwindcss";
+/* PrimeUI plugin: adds p-selected:, p-hover:, p-focus: and other PrimeVue variants */
+@import "tailwindcss-primeui";
 
-/* PrimeVue base + theme layer */
+/* PrimeVue icons */
 @import "primeicons/primeicons.css";
 
-/* Layer ordering: primevue below tailwind utilities */
-@layer primevue {
-  /* PrimeVue component styles are injected here */
-}
+/* Dark mode variant — must match darkModeSelector in main.ts */
+@custom-variant dark (&:where(.app-dark, .app-dark *));
 
 /* ─── App-level custom properties ──────────────────────────────── */
 :root {
