@@ -93,7 +93,7 @@ const priorityOptions: PriorityOption[] = [
           >
             <template #selection="{ item }">
               <VChip
-                :color="item.raw.color"
+                :color="item.color"
                 size="small"
               >
                 {{ item.title }}
@@ -103,7 +103,7 @@ const priorityOptions: PriorityOption[] = [
               <VListItem v-bind="itemProps">
                 <template #prepend>
                   <VChip
-                    :color="item.raw.color"
+                    :color="item.color"
                     size="small"
                   >
                     {{ item.title }}
@@ -127,7 +127,7 @@ const priorityOptions: PriorityOption[] = [
           >
             <template #selection="{ item }">
               <VChip
-                :color="item.raw.color"
+                :color="item.color"
                 size="small"
               >
                 {{ item.title }}
@@ -137,7 +137,7 @@ const priorityOptions: PriorityOption[] = [
               <VListItem v-bind="itemProps">
                 <template #prepend>
                   <VChip
-                    :color="item.raw.color"
+                    :color="item.color"
                     size="small"
                   >
                     {{ item.title }}

@@ -103,10 +103,10 @@
               >
                 <template #item="{ props: itemProps, item }">
                   <v-list-item v-bind="itemProps">
-                    <v-list-item-title>{{ item.raw.policy_number }}</v-list-item-title>
+                    <v-list-item-title>{{ item.policy_number }}</v-list-item-title>
                     <v-list-item-subtitle>
-                      {{ item.raw.insurance_company?.name || 'Unknown Company' }} - 
-                      {{ item.raw.policy_type?.name || 'Unknown Type' }}
+                      {{ item.insurance_company?.name || 'Unknown Company' }} - 
+                      {{ item.policy_type?.name || 'Unknown Type' }}
                     </v-list-item-subtitle>
                   </v-list-item>
                 </template>

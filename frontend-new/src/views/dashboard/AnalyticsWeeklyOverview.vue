@@ -7,7 +7,7 @@ const vuetifyTheme = useTheme()
 const options = computed(() => {
   const currentTheme = ref(vuetifyTheme.current.value.colors)
   const variableTheme = ref(vuetifyTheme.current.value.variables)
-  const disabledColor = `rgba(${ hexToRgb(currentTheme.value['on-surface'] ?? '') },${ variableTheme.value['disabled-opacity'] ?? 0 })`
+  const disabledColor = `rgba(${ hexToRgb(String(currentTheme.value['on-surface'] ?? '')) },${ variableTheme.value['disabled-opacity'] ?? 0 })`
   const borderColor = `rgba(${ hexToRgb(String(variableTheme.value['border-color'] ?? '')) },${ variableTheme.value['border-opacity'] ?? 0 })`
   
   return {

@@ -46,6 +46,15 @@ export default defineConfig({
     svgLoader(),
   ],
   define: { 'process.env': {} },
+  css: {
+    preprocessorOptions: {
+      // Vuetify 4 ships some .sass files that use SCSS syntax (semicolons/braces).
+      // Since this project has no hand-written .sass files, force SCSS parsing for all .sass.
+      sass: {
+        syntax: 'scss',
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

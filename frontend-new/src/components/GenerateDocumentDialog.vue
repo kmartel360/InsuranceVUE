@@ -911,7 +911,7 @@ onMounted(async () => {
                       <template #item="{ props: itemProps, item }">
                         <VListItem v-bind="itemProps">
                           <VListItemSubtitle class="text-caption">
-                            {{ item.raw.description }}
+                            {{ item.description }}
                           </VListItemSubtitle>
                         </VListItem>
                       </template>
@@ -934,7 +934,7 @@ onMounted(async () => {
                         <VListItem v-bind="itemProps">
                           <template #append>
                             <VChip
-                              v-if="item.raw.requires_policy"
+                              v-if="item.requires_policy"
                               size="x-small"
                               color="info"
                             >

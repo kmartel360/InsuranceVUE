@@ -1,8 +1,18 @@
 @use "sass:map";
-@use "@styles/variables/vuetify.scss";
+
+// v4 compat: shadow maps removed from vuetify/settings in Vuetify 4, defined locally
+$_shadow-key-umbra: (
+  0: (0 0 0 0 rgba(var(--v-shadow-key-umbra-color), 1)),
+  1: (0 2px 4px rgba(var(--v-shadow-key-umbra-color), 0.12)),
+  2: (0 2px 4px 0 rgba(var(--v-shadow-key-umbra-color), 0.12)),
+  3: (0 3px 8px rgba(var(--v-shadow-key-umbra-color), 0.14)),
+  4: (0 3px 6px 0 rgba(var(--v-shadow-key-umbra-color), 0.16)),
+  5: (0 4px 10px rgba(var(--v-shadow-key-umbra-color), 0.15)),
+  6: (0 4px 10px 0 rgba(var(--v-shadow-key-umbra-color), 0.18)),
+);
 
 @mixin elevation($z, $important: false) {
-  box-shadow: map.get(vuetify.$shadow-key-umbra, $z), map.get(vuetify.$shadow-key-penumbra, $z), map.get(vuetify.$shadow-key-ambient, $z) if($important, !important, null);
+  box-shadow: map.get($_shadow-key-umbra, $z) if($important, !important, null);
 }
 
 // #region before-pseudo

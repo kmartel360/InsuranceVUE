@@ -269,8 +269,7 @@ const isCardDetailsVisible = ref(false)
             sm="8"
             md="12"
             lg="7"
-            order="2"
-            order-lg="1"
+            :style="$vuetify.display.lgAndUp ? { order: 1 } : { order: 2 }"
           >
             <VCardItem>
               <VCardTitle>Lifetime Membership</VCardTitle>
@@ -335,8 +334,7 @@ const isCardDetailsVisible = ref(false)
             sm="4"
             md="12"
             lg="5"
-            order="1"
-            order-lg="2"
+            :style="$vuetify.display.lgAndUp ? { order: 2 } : { order: 1 }"
             class="member-pricing-bg text-center"
           >
             <div class="membership-pricing d-flex flex-column align-center py-14 h-100 justify-center">

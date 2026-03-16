@@ -227,9 +227,9 @@
                     <template #prepend>
                       <VIcon>lucide:file-text</VIcon>
                     </template>
-                    <VListItemTitle>{{ item.raw.name }}</VListItemTitle>
+                    <VListItemTitle>{{ item.name }}</VListItemTitle>
                     <VListItemSubtitle>
-                      {{ item.raw.placeholder_count }} placeholders
+                      {{ item.placeholder_count }} placeholders
                     </VListItemSubtitle>
                   </VListItem>
                 </template>

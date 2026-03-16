@@ -409,7 +409,7 @@ const formatFileSize = (bytes: number): string => {
             <template #item="{ props: itemProps, item }">
               <VListItem
                 v-bind="itemProps"
-                :subtitle="item.raw.subtitle"
+                :subtitle="item.subtitle"
               />
             </template>
           </VSelect>

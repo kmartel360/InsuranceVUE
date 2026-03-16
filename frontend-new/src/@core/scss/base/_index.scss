@@ -1,5 +1,8 @@
 @use "sass:map";
 
+// Components first — configures vuetify/settings before vertical-nav loads it
+@use "components";
+
 // Layout
 @use "vertical-nav";
 @use "default-layout";
@@ -7,9 +10,6 @@
 
 // Layouts package
 @use "layouts";
-
-// Components
-@use "components";
 
 // Utilities
 @use "utilities";
