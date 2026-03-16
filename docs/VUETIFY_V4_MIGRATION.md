@@ -66,9 +66,9 @@ Fixed during Phase 1 (build was broken). All 6 files had `.raw` removed.
 
 ---
 
-## Phase 5 — Typography classes (MD2 → MD3)
+## Phase 5 — Typography classes (MD2 → MD3) ✅ COMPLETE (commit a8b6e7fd)
 
-Use `npx vuetify-codemods` to automate, then review output.
+100 files updated via PowerShell bulk replace + `npx vuetify-codemods`.
 
 | Old | New |
 |---|---|
@@ -80,18 +80,20 @@ Use `npx vuetify-codemods` to automate, then review output.
 | `text-subtitle-2` | `text-label-large` |
 | `text-overline` | `text-label-small` |
 
-- [ ] Run `npx vuetify-codemods` in `frontend-new/`
-- [ ] Review changed files and confirm visuals match
-- [ ] Update any typography in SCSS files not covered by codemods
+- [x] Run `npx vuetify-codemods` in `frontend-new/`
+- [x] PowerShell bulk replace for remaining files
+- [x] Build passes ✅
 
 ---
 
-## Phase 6 — CSS / SCSS cleanup
+## Phase 6 — CSS / SCSS cleanup ✅ (commit 58b3528d)
 
-- [ ] Review CSS reset regression — add selective resets for `h1-h6`, `ul/ol` if needed
-- [ ] Review container max-width changes (md: 900→700px, lg: 1200→1000px)
-- [ ] Review `rgba(var(--v-theme-*), N)` usages if theme transparency is ever added
-- [ ] Remove any v3-compat shims added in Phase 1 that are no longer needed
+- [x] Review CSS reset regression — h1-h6 already handled in `_overrides.scss`; all VContainers use `fluid` so no max-width regression
+- [x] Review container max-width changes — N/A, all containers are fluid
+- [x] Review `rgba(var(--v-theme-*), N)` usages — still valid in v4 (theme vars are RGB triplets); ~20 usages all fine
+- [x] Remove v3-compat shims: `display.thresholds` override kept intentionally (app designed for v3 MD2 breakpoints); elevation mixin kept (used in 12+ places)
+- [x] Replace MD2 `$typography` keys (`h1`–`h6`, `subtitle-*`, `body-*`, `caption`, `overline`, `button`) with MD3 equivalents in `_variables.scss` — custom Materio font sizes now correctly applied to MD3 classes
+- [x] Remove stale `.text-button` selector from `_overrides.scss` (Vuetify 4 no longer generates this class)
 
 ---
 
