@@ -1,0 +1,61 @@
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { PrimeVueResolver } from 'unplugin-vue-components/resolvers'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    tailwindcss(),
+
+    // Auto-import Vue/Router/Pinia composables
+    AutoImport({
+      imports: ['vue', 'vue-router', '@vueuse/core', 'pinia'],
+      vueTemplate: true,
+      dts: 'src/auto-imports.d.ts',
+    }),
+
+    // Auto-register PrimeVue components + local components
+    Components({
+      dirs: ['src/components'],
+      dts: 'src/components.d.ts',
+      resolvers: [PrimeVueResolver()],
+    }),
+  ],
+
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+
+  build: {
+    target: 'baseline-widely-available',
+    chunkSizeWarningLimit: 5000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vue-vendor', test: /node_modules\/(vue|vue-router|pinia)/ },
+            { name: 'primevue',   test: /node_modules\/primevue/ },
+          ],
+        },
+      },
+    },
+  },
+
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      exclude: ['node_modules/', 'src/test/'],
+    },
+  },
+})

@@ -1,0 +1,52 @@
+/* Tailwind CSS v4 — CSS-first config */
+@import "tailwindcss";
+
+/* PrimeVue base + theme layer */
+@import "primeicons/primeicons.css";
+
+/* Layer ordering: primevue below tailwind utilities */
+@layer primevue {
+  /* PrimeVue component styles are injected here */
+}
+
+/* ─── App-level custom properties ──────────────────────────────── */
+:root {
+  --app-sidebar-width: 260px;
+  --app-header-height: 64px;
+  --surface-card: var(--p-surface-0);
+}
+
+/* ─── Base resets ───────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 15px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  background-color: var(--p-surface-ground);
+  color: var(--p-text-color);
+}
+
+/* ─── Scrollbar ─────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--p-surface-400);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--p-surface-500);
+}
