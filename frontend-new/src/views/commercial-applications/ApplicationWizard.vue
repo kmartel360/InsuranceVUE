@@ -1,14 +1,14 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <!-- Application Type Selection (for new applications) -->
     <v-card v-if="!selectedApplicationType && isNew">
       <v-card-title class="pa-4">
         <v-icon class="mr-2" color="primary">lucide:file-plus</v-icon>
-        <span class="text-h5">New Commercial Application</span>
+        <span class="text-headline-medium">New Commercial Application</span>
       </v-card-title>
       <v-divider />
       <v-card-text class="pa-6">
-        <h3 class="text-h6 mb-4">Select Application Type</h3>
+        <h3 class="text-headline-small mb-4">Select Application Type</h3>
         <v-row>
           <v-col
             v-for="appType in applicationTypes"
@@ -26,9 +26,9 @@
               <v-card-text class="pa-4">
                 <div class="d-flex align-center mb-2">
                   <v-icon size="32" class="mr-3" color="primary">lucide:file-text</v-icon>
-                  <h4 class="text-h6">{{ appType.name }}</h4>
+                  <h4 class="text-headline-small">{{ appType.name }}</h4>
                 </div>
-                <p class="text-body-2 text-grey mb-0">{{ appType.description }}</p>
+                <p class="text-body-medium text-grey mb-0">{{ appType.description }}</p>
               </v-card-text>
             </v-card>
           </v-col>
@@ -54,7 +54,7 @@
           <v-icon>lucide:arrow-left</v-icon>
         </v-btn>
         <v-icon class="mr-2" color="primary">lucide:file-text</v-icon>
-        <span class="text-h5">{{ selectedApplicationType.name }}</span>
+        <span class="text-headline-medium">{{ selectedApplicationType.name }}</span>
         <v-spacer />
         <v-chip
           :color="statusColor"
@@ -92,8 +92,8 @@
             :key="step.step_id"
             :value="index + 1"
           >
-            <h2 class="text-h5 mb-2">{{ step.name }}</h2>
-            <p v-if="step.description" class="text-body-2 text-grey mb-6">{{ step.description }}</p>
+            <h2 class="text-headline-medium mb-2">{{ step.name }}</h2>
+            <p v-if="step.description" class="text-body-medium text-grey mb-6">{{ step.description }}</p>
             
             <DynamicStep
               v-if="loadedStepConfigs[step.step_id]"
@@ -151,7 +151,7 @@
     <v-card v-else>
       <v-card-text class="text-center pa-12">
         <v-progress-circular indeterminate color="primary" size="64" />
-        <p class="text-h6 mt-4">Loading application...</p>
+        <p class="text-headline-small mt-4">Loading application...</p>
       </v-card-text>
     </v-card>
   </v-container>

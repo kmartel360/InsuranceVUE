@@ -90,10 +90,10 @@ const colorMap: Record<string, string> = {
     <div class="d-flex align-center mb-6">
       <VIcon icon="lucide:shield-check" size="32" color="primary" class="me-3" />
       <div>
-        <h1 class="text-h4 font-weight-bold mb-0">
+        <h1 class="text-headline-large font-weight-bold mb-0">
           Admin Dashboard
         </h1>
-        <p class="text-body-2 text-medium-emphasis mb-0">
+        <p class="text-body-medium text-medium-emphasis mb-0">
           Administrative controls — restricted to administrators only
         </p>
       </div>
@@ -120,10 +120,10 @@ const colorMap: Record<string, string> = {
               class="me-3"
             />
             <div>
-              <div class="text-subtitle-1 font-weight-bold">
+              <div class="text-body-large font-weight-bold">
                 {{ section.title }}
               </div>
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-body-small text-medium-emphasis">
                 {{ section.description }}
               </div>
             </div>
@@ -146,7 +146,7 @@ const colorMap: Record<string, string> = {
                   class="me-1"
                 />
               </template>
-              <VListItemTitle class="text-body-2">
+              <VListItemTitle class="text-body-medium">
                 {{ link.label }}
               </VListItemTitle>
               <template #append>

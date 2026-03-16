@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import { getApiUrl } from '@/config/api'
@@ -168,7 +168,7 @@ onMounted(fetchItems)
     <!-- Header -->
     <VRow class="mb-4 align-center">
       <VCol>
-        <h4 class="text-h5 font-weight-bold">Lines of Business</h4>
+        <h4 class="text-headline-medium font-weight-bold">Lines of Business</h4>
         <p class="text-medium-emphasis mb-0">Manage available line of business types and their default commission rates.</p>
       </VCol>
       <VCol cols="auto">
@@ -206,7 +206,7 @@ onMounted(fetchItems)
 
         <!-- Raw LOBs -->
         <template #item.raw_lobs="{ item }">
-          <span class="text-medium-emphasis text-caption">{{ item.raw_lobs || '—' }}</span>
+          <span class="text-medium-emphasis text-body-small">{{ item.raw_lobs || '—' }}</span>
         </template>
 
         <!-- Segment chip -->
@@ -219,7 +219,7 @@ onMounted(fetchItems)
           >
             {{ item.business_segment === 'commercial' ? 'Commercial' : 'Personal' }}
           </VChip>
-          <span v-else class="text-medium-emphasis text-caption">—</span>
+          <span v-else class="text-medium-emphasis text-body-small">—</span>
         </template>
 
         <!-- Coverage type chip -->
@@ -240,7 +240,7 @@ onMounted(fetchItems)
           >
             Commercial
           </VChip>
-          <span v-else class="text-medium-emphasis text-caption">—</span>
+          <span v-else class="text-medium-emphasis text-body-small">—</span>
         </template>
 
         <!-- Active chip -->
@@ -277,7 +277,7 @@ onMounted(fetchItems)
     <!-- Create / Edit Dialog -->
     <VDialog v-model="dialog" max-width="560" persistent>
       <VCard>
-        <VCardTitle class="text-h6 pa-4 pb-2">{{ dialogTitle }}</VCardTitle>
+        <VCardTitle class="text-headline-small pa-4 pb-2">{{ dialogTitle }}</VCardTitle>
         <VDivider />
         <VCardText class="pa-4">
           <VAlert
@@ -375,7 +375,7 @@ onMounted(fetchItems)
     <!-- Delete Confirmation Dialog -->
     <VDialog v-model="deleteDialog" max-width="420">
       <VCard>
-        <VCardTitle class="text-h6 pa-4 pb-2">Delete Line of Business</VCardTitle>
+        <VCardTitle class="text-headline-small pa-4 pb-2">Delete Line of Business</VCardTitle>
         <VDivider />
         <VCardText class="pa-4">
           Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong>? This cannot be undone.

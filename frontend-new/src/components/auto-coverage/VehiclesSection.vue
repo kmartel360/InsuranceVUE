@@ -2,8 +2,8 @@
   <div>
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
-        <h3 class="text-h6">Vehicles</h3>
-        <p class="text-caption text-medium-emphasis">
+        <h3 class="text-headline-small">Vehicles</h3>
+        <p class="text-body-small text-medium-emphasis">
           Manage vehicles covered under this auto policy
         </p>
       </div>
@@ -54,27 +54,27 @@
           <VCardText>
             <VRow density="compact">
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">VIN</div>
+                <div class="text-body-small text-medium-emphasis">VIN</div>
                 <div class="text-mono">{{ vehicle.vin || 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Vehicle Type</div>
+                <div class="text-body-small text-medium-emphasis">Vehicle Type</div>
                 <div>{{ formatVehicleType(vehicle.vehicle_type) }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Usage</div>
+                <div class="text-body-small text-medium-emphasis">Usage</div>
                 <div>{{ formatUsage(vehicle.usage) }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Annual KM</div>
+                <div class="text-body-small text-medium-emphasis">Annual KM</div>
                 <div>{{ vehicle.annual_kilometers?.toLocaleString() || 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Ownership</div>
+                <div class="text-body-small text-medium-emphasis">Ownership</div>
                 <div>{{ formatOwnership(vehicle.ownership) }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Current Value</div>
+                <div class="text-body-small text-medium-emphasis">Current Value</div>
                 <div>{{ vehicle.current_value ? `$${vehicle.current_value.toLocaleString()}` : 'Not specified' }}</div>
               </VCol>
             </VRow>
@@ -91,16 +91,16 @@
                 <VExpansionPanelText>
                   <!-- Liability & Statutory Coverages -->
                   <div class="mb-4">
-                    <div class="text-subtitle-2 mb-2">Liability & Statutory</div>
+                    <div class="text-label-large mb-2">Liability & Statutory</div>
                     <VRow density="compact">
                       <VCol v-if="vehicle.liability" cols="12" md="6">
                         <VCard variant="tonal" color="primary">
                           <VCardText class="py-2">
-                            <div class="text-caption">Liability</div>
+                            <div class="text-body-small">Liability</div>
                             <div class="font-weight-medium">
                               ${{ vehicle.liability.limit?.toLocaleString() || 'Not set' }}
                             </div>
-                            <div v-if="vehicle.liability.premium" class="text-caption">
+                            <div v-if="vehicle.liability.premium" class="text-body-small">
                               Premium: ${{ vehicle.liability.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -109,9 +109,9 @@
                       <VCol v-if="vehicle.accident_benefits" cols="12" md="6">
                         <VCard variant="tonal" color="primary">
                           <VCardText class="py-2">
-                            <div class="text-caption">Accident Benefits</div>
+                            <div class="text-body-small">Accident Benefits</div>
                             <div class="font-weight-medium">{{ vehicle.accident_benefits.type || 'Standard' }}</div>
-                            <div v-if="vehicle.accident_benefits.premium" class="text-caption">
+                            <div v-if="vehicle.accident_benefits.premium" class="text-body-small">
                               Premium: ${{ vehicle.accident_benefits.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -120,11 +120,11 @@
                       <VCol v-if="vehicle.dcpd" cols="12" md="6">
                         <VCard variant="tonal" color="info">
                           <VCardText class="py-2">
-                            <div class="text-caption">DCPD</div>
+                            <div class="text-body-small">DCPD</div>
                             <div class="font-weight-medium">
                               Deductible: ${{ vehicle.dcpd.deductible?.toLocaleString() || '0' }}
                             </div>
-                            <div v-if="vehicle.dcpd.premium" class="text-caption">
+                            <div v-if="vehicle.dcpd.premium" class="text-body-small">
                               Premium: ${{ vehicle.dcpd.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -133,11 +133,11 @@
                       <VCol v-if="vehicle.uninsured_auto?.included" cols="12" md="6">
                         <VCard variant="tonal" color="info">
                           <VCardText class="py-2">
-                            <div class="text-caption">Uninsured Auto</div>
+                            <div class="text-body-small">Uninsured Auto</div>
                             <div class="font-weight-medium">
                               ${{ vehicle.uninsured_auto.limit?.toLocaleString() || 'Not set' }}
                             </div>
-                            <div v-if="vehicle.uninsured_auto.premium" class="text-caption">
+                            <div v-if="vehicle.uninsured_auto.premium" class="text-body-small">
                               Premium: ${{ vehicle.uninsured_auto.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -146,11 +146,11 @@
                       <VCol v-if="vehicle.family_protection?.included" cols="12" md="6">
                         <VCard variant="tonal" color="info">
                           <VCardText class="py-2">
-                            <div class="text-caption">Family Protection</div>
+                            <div class="text-body-small">Family Protection</div>
                             <div class="font-weight-medium">
                               ${{ vehicle.family_protection.limit?.toLocaleString() || 'Not set' }}
                             </div>
-                            <div v-if="vehicle.family_protection.premium" class="text-caption">
+                            <div v-if="vehicle.family_protection.premium" class="text-body-small">
                               Premium: ${{ vehicle.family_protection.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -161,7 +161,7 @@
 
                   <!-- Physical Damage Coverages -->
                   <div v-if="vehicle.physical_damage_coverages && vehicle.physical_damage_coverages.some(c => c.included)" class="mb-4">
-                    <div class="text-subtitle-2 mb-2">Physical Damage</div>
+                    <div class="text-label-large mb-2">Physical Damage</div>
                     <VRow density="compact">
                       <VCol
                         v-for="(coverage, idx) in vehicle.physical_damage_coverages.filter(c => c.included)"
@@ -171,11 +171,11 @@
                       >
                         <VCard variant="tonal" color="success">
                           <VCardText class="py-2">
-                            <div class="text-caption">{{ coverage.name }}</div>
+                            <div class="text-body-small">{{ coverage.name }}</div>
                             <div class="font-weight-medium">
                               Deductible: ${{ coverage.deductible?.toLocaleString() || '0' }}
                             </div>
-                            <div v-if="coverage.premium" class="text-caption">
+                            <div v-if="coverage.premium" class="text-body-small">
                               Premium: ${{ coverage.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -186,7 +186,7 @@
 
                   <!-- Endorsements -->
                   <div v-if="vehicle.endorsements && vehicle.endorsements.some(e => e.included)" class="mb-2">
-                    <div class="text-subtitle-2 mb-2">Endorsements</div>
+                    <div class="text-label-large mb-2">Endorsements</div>
                     <VRow density="compact">
                       <VCol
                         v-for="(endorsement, idx) in vehicle.endorsements.filter(e => e.included)"
@@ -196,11 +196,11 @@
                       >
                         <VCard variant="tonal" color="secondary">
                           <VCardText class="py-2">
-                            <div class="text-caption">{{ endorsement.name }}</div>
+                            <div class="text-body-small">{{ endorsement.name }}</div>
                             <div v-if="endorsement.limit" class="font-weight-medium">
                               Limit: ${{ endorsement.limit?.toLocaleString() }}
                             </div>
-                            <div v-if="endorsement.premium" class="text-caption">
+                            <div v-if="endorsement.premium" class="text-body-small">
                               Premium: ${{ endorsement.premium?.toLocaleString() }}
                             </div>
                           </VCardText>
@@ -435,7 +435,7 @@
                 <!-- Liability Coverage -->
                 <VCol cols="12">
                   <VCard variant="outlined" class="mb-4">
-                    <VCardTitle class="text-subtitle-1">Liability Coverage</VCardTitle>
+                    <VCardTitle class="text-body-large">Liability Coverage</VCardTitle>
                     <VCardText>
                       <VRow>
                         <VCol cols="12" md="4">
@@ -466,7 +466,7 @@
                 <!-- Accident Benefits -->
                 <VCol cols="12">
                   <VCard variant="outlined" class="mb-4">
-                    <VCardTitle class="text-subtitle-1">Accident Benefits</VCardTitle>
+                    <VCardTitle class="text-body-large">Accident Benefits</VCardTitle>
                     <VCardText>
                       <VRow>
                         <VCol cols="12" md="4">
@@ -515,7 +515,7 @@
                 <!-- DCPD -->
                 <VCol cols="12">
                   <VCard variant="outlined" class="mb-4">
-                    <VCardTitle class="text-subtitle-1">Direct Compensation Property Damage (DCPD)</VCardTitle>
+                    <VCardTitle class="text-body-large">Direct Compensation Property Damage (DCPD)</VCardTitle>
                     <VCardText>
                       <VRow>
                         <VCol cols="12" md="4">
@@ -544,7 +544,7 @@
                 <!-- Uninsured Auto -->
                 <VCol cols="12">
                   <VCard variant="outlined" class="mb-4">
-                    <VCardTitle class="text-subtitle-1">Uninsured Automobile Coverage</VCardTitle>
+                    <VCardTitle class="text-body-large">Uninsured Automobile Coverage</VCardTitle>
                     <VCardText>
                       <VRow>
                         <VCol cols="12" class="d-flex align-center">
@@ -581,7 +581,7 @@
                 <!-- Family Protection -->
                 <VCol cols="12">
                   <VCard variant="outlined">
-                    <VCardTitle class="text-subtitle-1">Family Protection Coverage</VCardTitle>
+                    <VCardTitle class="text-body-large">Family Protection Coverage</VCardTitle>
                     <VCardText>
                       <VRow>
                         <VCol cols="12" class="d-flex align-center">

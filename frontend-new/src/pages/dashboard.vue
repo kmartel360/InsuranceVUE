@@ -83,10 +83,10 @@ const priorityColor = (priority: string): PriorityColor => {
     <VRow>
       <!-- Page Header -->
       <VCol cols="12">
-        <h2 class="text-h4 mb-2">
+        <h2 class="text-headline-large mb-2">
           Dashboard
         </h2>
-        <p class="text-body-1 text-medium-emphasis">
+        <p class="text-body-large text-medium-emphasis">
           Welcome to your Insurance Client Management System
         </p>
       </VCol>
@@ -106,13 +106,13 @@ const priorityColor = (priority: string): PriorityColor => {
                 color="primary"
               />
             </div>
-            <h3 class="text-h3">
+            <h3 class="text-display-small">
               {{ stats.totalClients }}
             </h3>
-            <p class="text-body-2 mb-0">
+            <p class="text-body-medium mb-0">
               Total Clients
             </p>
-            <p class="text-caption text-success">
+            <p class="text-body-small text-success">
               {{ stats.activeClients }} active
             </p>
           </VCardText>
@@ -133,13 +133,13 @@ const priorityColor = (priority: string): PriorityColor => {
                 color="success"
               />
             </div>
-            <h3 class="text-h3">
+            <h3 class="text-display-small">
               {{ stats.totalPolicies }}
             </h3>
-            <p class="text-body-2 mb-0">
+            <p class="text-body-medium mb-0">
               Total Policies
             </p>
-            <p class="text-caption text-success">
+            <p class="text-body-small text-success">
               {{ stats.activePolicies }} active
             </p>
           </VCardText>
@@ -160,13 +160,13 @@ const priorityColor = (priority: string): PriorityColor => {
                 color="warning"
               />
             </div>
-            <h3 class="text-h3">
+            <h3 class="text-display-small">
               {{ stats.openActivities }}
             </h3>
-            <p class="text-body-2 mb-0">
+            <p class="text-body-medium mb-0">
               Open Activities
             </p>
-            <p class="text-caption text-error">
+            <p class="text-body-small text-error">
               {{ stats.overdueFollowups }} overdue
             </p>
           </VCardText>
@@ -187,13 +187,13 @@ const priorityColor = (priority: string): PriorityColor => {
                 color="info"
               />
             </div>
-            <h3 class="text-h3">
+            <h3 class="text-display-small">
               {{ Math.round((stats.activeClients / stats.totalClients) * 100) || 0 }}%
             </h3>
-            <p class="text-body-2 mb-0">
+            <p class="text-body-medium mb-0">
               Client Activity
             </p>
-            <p class="text-caption text-medium-emphasis">
+            <p class="text-body-small text-medium-emphasis">
               Active vs Total
             </p>
           </VCardText>
@@ -248,7 +248,7 @@ const priorityColor = (priority: string): PriorityColor => {
             />
             <p
               v-else
-              class="text-body-2 text-medium-emphasis"
+              class="text-body-medium text-medium-emphasis"
             >
               No clients found
             </p>
@@ -307,7 +307,7 @@ const priorityColor = (priority: string): PriorityColor => {
             />
             <p
               v-else
-              class="text-body-2 text-medium-emphasis"
+              class="text-body-medium text-medium-emphasis"
             >
               No pending todos
             </p>

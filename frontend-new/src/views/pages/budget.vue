@@ -319,27 +319,27 @@ onMounted(() => {
               <VCol cols="12" md="4">
                 <VCard color="primary" variant="tonal">
                   <VCardText>
-                <div class="text-h6">Total Annual Budget</div>
-                <div class="text-h4">{{ formatCurrency(totalBudget) }}</div>
-                    <div class="text-caption mt-1">{{ selectedYear }}</div>
+                <div class="text-headline-small">Total Annual Budget</div>
+                <div class="text-headline-large">{{ formatCurrency(totalBudget) }}</div>
+                    <div class="text-body-small mt-1">{{ selectedYear }}</div>
               </VCardText>
             </VCard>
           </VCol>
               <VCol cols="12" md="4">
                 <VCard color="info" variant="tonal">
                   <VCardText>
-                    <div class="text-h6">{{ currentMonthName }} Budget</div>
-                    <div class="text-h4">{{ formatCurrency(currentMonthBudget) }}</div>
-                    <div class="text-caption mt-1">Current Month</div>
+                    <div class="text-headline-small">{{ currentMonthName }} Budget</div>
+                    <div class="text-headline-large">{{ formatCurrency(currentMonthBudget) }}</div>
+                    <div class="text-body-small mt-1">Current Month</div>
                   </VCardText>
                 </VCard>
               </VCol>
           <VCol cols="12" md="4">
             <VCard color="success" variant="tonal">
               <VCardText>
-                <div class="text-h6">Budget Items</div>
-                <div class="text-h4">{{ filteredBudgets.length }}</div>
-                <div class="text-caption mt-1">Active Categories</div>
+                <div class="text-headline-small">Budget Items</div>
+                <div class="text-headline-large">{{ filteredBudgets.length }}</div>
+                <div class="text-body-small mt-1">Active Categories</div>
               </VCardText>
             </VCard>
           </VCol>
@@ -424,7 +424,7 @@ onMounted(() => {
             <td :colspan="columns.length" class="pa-4">
               <VCard variant="flat" color="grey-lighten-5">
                 <VCardText>
-                  <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ ((item as any)?.raw || item)?.category || 'Unknown' }}</div>
+                  <div class="text-body-large font-weight-bold mb-3">Monthly Breakdown - {{ ((item as any)?.raw || item)?.category || 'Unknown' }}</div>
                   <VRow density="compact">
                     <VCol
                       v-for="monthNum in 12"
@@ -443,15 +443,15 @@ onMounted(() => {
                         style="cursor: pointer;"
                       >
                         <VCardText class="pa-2">
-                          <div class="text-caption text-medium-emphasis">{{ monthNames[monthNum - 1] }}</div>
-                          <div class="text-body-1 font-weight-medium">
+                          <div class="text-body-small text-medium-emphasis">{{ monthNames[monthNum - 1] }}</div>
+                          <div class="text-body-large font-weight-medium">
                             {{ formatCurrency(getMonthAmount((item as any).raw || item, monthNum)) }}
                           </div>
                         </VCardText>
                       </VCard>
                     </VCol>
                   </VRow>
-                  <div class="text-caption text-medium-emphasis mt-2">
+                  <div class="text-body-small text-medium-emphasis mt-2">
                     Click any month to edit. Use rollover to apply changes to remaining months.
                   </div>
                 </VCardText>
@@ -611,7 +611,7 @@ onMounted(() => {
             <template #label>
               <div>
                 <div class="font-weight-medium">Apply to all remaining months</div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   This will set {{ monthNames[editedMonth.month - 1] }}-Dec to ${{ editedMonth.amount?.toFixed(2) || '0.00' }}
                 </div>
               </div>

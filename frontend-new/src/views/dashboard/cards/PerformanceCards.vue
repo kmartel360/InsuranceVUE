@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 
 interface Props {
@@ -26,9 +26,9 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
       <div class="d-flex align-center justify-space-between mb-2">
         <VIcon icon="lucide:activity" size="40" color="success" />
       </div>
-      <h3 class="text-h3">{{ retentionRate?.rate || 0 }}%</h3>
-      <p class="text-body-2 mb-0">Retention Rate</p>
-      <div class="text-caption text-medium-emphasis mt-1">
+      <h3 class="text-display-small">{{ retentionRate?.rate || 0 }}%</h3>
+      <p class="text-body-medium mb-0">Retention Rate</p>
+      <div class="text-body-small text-medium-emphasis mt-1">
         {{ retentionRate?.renewed || 0 }} renewed / {{ retentionRate?.total || 0 }} up for renewal (12 mo)
       </div>
     </VCardText>
@@ -40,11 +40,11 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
       <div class="d-flex align-center justify-space-between mb-2">
         <VIcon icon="lucide:trending-up" size="40" color="primary" />
       </div>
-      <h3 class="text-h3" :class="policyGrowth?.net >= 0 ? 'text-success' : 'text-error'">
+      <h3 class="text-display-small" :class="policyGrowth?.net >= 0 ? 'text-success' : 'text-error'">
         {{ policyGrowth?.net >= 0 ? '+' : '' }}{{ policyGrowth?.net || 0 }}
       </h3>
-      <p class="text-body-2 mb-0">Net Growth</p>
-      <div class="text-caption text-medium-emphasis mt-1">
+      <p class="text-body-medium mb-0">Net Growth</p>
+      <div class="text-body-small text-medium-emphasis mt-1">
         {{ policyGrowth?.active || 0 }} active, {{ policyGrowth?.cancelled || 0 }} cancelled
       </div>
     </VCardText>
@@ -58,16 +58,16 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
       </div>
       <div class="d-flex align-center justify-space-between">
         <div>
-          <h3 class="text-h4">${{ fmt(avgPolicyValue?.avg_premium || 0) }}</h3>
-          <p class="text-caption mb-0">Avg Premium</p>
+          <h3 class="text-headline-large">${{ fmt(avgPolicyValue?.avg_premium || 0) }}</h3>
+          <p class="text-body-small mb-0">Avg Premium</p>
         </div>
         <VDivider vertical class="mx-3" />
         <div>
-          <h3 class="text-h4">${{ fmt(avgPolicyValue?.avg_commission || 0) }}</h3>
-          <p class="text-caption mb-0">Avg Commission</p>
+          <h3 class="text-headline-large">${{ fmt(avgPolicyValue?.avg_commission || 0) }}</h3>
+          <p class="text-body-small mb-0">Avg Commission</p>
         </div>
       </div>
-      <div class="text-caption text-medium-emphasis mt-3">
+      <div class="text-body-small text-medium-emphasis mt-3">
         Based on {{ avgPolicyValue?.count || 0 }} active policies
       </div>
     </VCardText>
@@ -79,9 +79,9 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
       <div class="d-flex align-center justify-space-between mb-2">
         <VIcon icon="lucide:user-check" size="40" color="info" />
       </div>
-      <h3 class="text-h3">{{ clientAcquisition?.thisMonth || 0 }}</h3>
-      <p class="text-body-2 mb-0">New This Month</p>
-      <div class="text-caption text-medium-emphasis mt-1">
+      <h3 class="text-display-small">{{ clientAcquisition?.thisMonth || 0 }}</h3>
+      <p class="text-body-medium mb-0">New This Month</p>
+      <div class="text-body-small text-medium-emphasis mt-1">
         {{ clientAcquisition?.total || 0 }} total clients
       </div>
     </VCardText>

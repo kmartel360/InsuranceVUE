@@ -173,10 +173,10 @@ onMounted(async () => {
       <VCol cols="12">
         <div class="d-flex justify-space-between align-center mb-6">
           <div>
-            <h2 class="text-h4 font-weight-bold mb-1">
+            <h2 class="text-headline-large font-weight-bold mb-1">
               Branches
             </h2>
-            <p class="text-body-1 text-medium-emphasis">
+            <p class="text-body-large text-medium-emphasis">
               Manage branch locations and their settings
             </p>
           </div>
@@ -283,7 +283,7 @@ onMounted(async () => {
             color="primary"
             size="64"
           />
-          <p class="text-body-1 mt-4">
+          <p class="text-body-large mt-4">
             Loading branches...
           </p>
         </div>
@@ -318,7 +318,7 @@ onMounted(async () => {
                   <div class="font-weight-medium">
                     {{ branch.name }}
                   </div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     Code: {{ branch.code }}
                   </div>
                 </td>
@@ -335,13 +335,13 @@ onMounted(async () => {
                 <td>
                   <div
                     v-if="branch.city || branch.province"
-                    class="text-body-2"
+                    class="text-body-medium"
                   >
                     {{ branch.city }}{{ branch.city && branch.province ? ', ' : '' }}{{ branch.province }}
                   </div>
                   <div
                     v-else
-                    class="text-caption text-medium-emphasis"
+                    class="text-body-small text-medium-emphasis"
                   >
                     No location
                   </div>
@@ -349,7 +349,7 @@ onMounted(async () => {
                 <td>
                   <div
                     v-if="branch.phone"
-                    class="text-body-2"
+                    class="text-body-medium"
                   >
                     <VIcon
                       size="x-small"
@@ -360,7 +360,7 @@ onMounted(async () => {
                   </div>
                   <div
                     v-if="branch.email"
-                    class="text-body-2"
+                    class="text-body-medium"
                   >
                     <VIcon
                       size="x-small"
@@ -434,10 +434,10 @@ onMounted(async () => {
             color="grey-lighten-2"
             class="mb-4"
           />
-          <h3 class="text-h5 mb-2">
+          <h3 class="text-headline-medium mb-2">
             No Branches Found
           </h3>
-          <p class="text-body-1 text-medium-emphasis mb-4">
+          <p class="text-body-large text-medium-emphasis mb-4">
             {{ searchQuery ? 'No branches match your search criteria.' : 'Get started by creating your first branch.' }}
           </p>
           <VBtn
@@ -462,7 +462,7 @@ onMounted(async () => {
         </VCardTitle>
         <VCardText>
           <p>Are you sure you want to delete <strong>{{ branchToDelete?.name }}</strong>?</p>
-          <p class="text-body-2 text-medium-emphasis mt-2">
+          <p class="text-body-medium text-medium-emphasis mt-2">
             This action cannot be undone. The branch must have no users, policies, or child branches to be deleted.
           </p>
         </VCardText>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import commissionsApi, { type CreateStructureRequest, type UpdateStructureRequest } from '@/services/commissionsApi'
@@ -205,10 +205,10 @@ onMounted(() => {
     <VRow>
       <VCol cols="12">
         <div class="mb-6">
-          <h2 class="text-h4 font-weight-bold mb-1">
+          <h2 class="text-headline-large font-weight-bold mb-1">
             {{ isEditMode ? 'Edit' : 'Create' }} Commission Structure
           </h2>
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             Design how commissions are split between brokerage, branch, and agent
           </p>
         </div>
@@ -238,7 +238,7 @@ onMounted(() => {
           >
             <VCard class="mb-4">
               <VCardText>
-                <h3 class="text-h6 mb-4">
+                <h3 class="text-headline-small mb-4">
                   Basic Information
                 </h3>
 
@@ -304,10 +304,10 @@ onMounted(() => {
             <!-- Transaction Types -->
             <VCard>
               <VCardText>
-                <h3 class="text-h6 mb-4">
+                <h3 class="text-headline-small mb-4">
                   Transaction Types
                 </h3>
-                <p class="text-body-2 text-medium-emphasis mb-4">
+                <p class="text-body-medium text-medium-emphasis mb-4">
                   Select which transaction types this structure applies to (leave empty for all)
                 </p>
 
@@ -326,7 +326,7 @@ onMounted(() => {
                         <div class="font-weight-medium">
                           {{ option.title }}
                         </div>
-                        <div class="text-caption text-medium-emphasis">
+                        <div class="text-body-small text-medium-emphasis">
                           {{ option.description }}
                         </div>
                       </div>
@@ -345,7 +345,7 @@ onMounted(() => {
             <VCard class="mb-4">
               <VCardText>
                 <div class="d-flex justify-space-between align-center mb-4">
-                  <h3 class="text-h6">
+                  <h3 class="text-headline-small">
                     Commission Split Designer
                   </h3>
                   <VChip
@@ -474,10 +474,10 @@ onMounted(() => {
             <!-- Preview Calculator -->
             <VCard>
               <VCardText>
-                <h3 class="text-h6 mb-4">
+                <h3 class="text-headline-small mb-4">
                   Preview Calculator
                 </h3>
-                <p class="text-body-2 text-medium-emphasis mb-4">
+                <p class="text-body-medium text-medium-emphasis mb-4">
                   See how this structure splits commission on an example policy
                 </p>
 

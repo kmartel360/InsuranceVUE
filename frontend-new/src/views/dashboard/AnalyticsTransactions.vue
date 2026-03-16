@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 const statistics = [
   {
     title: 'Sales',
@@ -45,7 +45,7 @@ const moreList = [
 <template>
   <VCard title="Transactions">
     <template #subtitle>
-      <p class="text-body-1 mb-0">
+      <p class="text-body-large mb-0">
         <span class="d-inline-block font-weight-medium text-high-emphasis">Total 48.5% Growth</span> <span class="text-high-emphasis">😎</span> this month
       </p>
     </template>
@@ -77,10 +77,10 @@ const moreList = [
             </VAvatar>
 
             <div class="d-flex flex-column">
-              <div class="text-body-1">
+              <div class="text-body-large">
                 {{ item.title }}
               </div>
-              <h5 class="text-h5">
+              <h5 class="text-headline-medium">
                 {{ item.stats }}
               </h5>
             </div>

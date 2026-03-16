@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <VContainer fluid class="pa-6">
     <!-- Page Header -->
     <div class="d-flex align-center justify-space-between mb-6">
@@ -11,10 +11,10 @@
           <VIcon>lucide:arrow-left</VIcon>
         </VBtn>
         <div class="ms-3">
-          <h2 class="text-h4 mb-1">
+          <h2 class="text-headline-large mb-1">
             Application Type Builder
           </h2>
-          <p class="text-body-2 text-medium-emphasis mb-0">
+          <p class="text-body-medium text-medium-emphasis mb-0">
             Configure application types, select sections, and assign templates
           </p>
         </div>
@@ -62,10 +62,10 @@
             </div>
 
             <!-- Info -->
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               {{ appType.name }}
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-3">
+            <p class="text-body-medium text-medium-emphasis mb-3">
               {{ appType.description || 'No description' }}
             </p>
 
@@ -125,10 +125,10 @@
             <VIcon size="64" color="grey" class="mb-4">
               lucide:grid-2x2
             </VIcon>
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               No application types found
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-4">
+            <p class="text-body-medium text-medium-emphasis mb-4">
               Create your first application type to get started
             </p>
             <VBtn
@@ -163,7 +163,7 @@
           <VForm ref="editForm">
             <!-- Basic Info -->
             <div class="mb-6">
-              <h3 class="text-h6 mb-4">
+              <h3 class="text-headline-small mb-4">
                 Basic Information
               </h3>
 
@@ -206,7 +206,7 @@
 
             <!-- Template Assignment -->
             <div class="mb-6">
-              <h3 class="text-h6 mb-4">
+              <h3 class="text-headline-small mb-4">
                 <VIcon class="me-2">
                   lucide:file-text
                 </VIcon>
@@ -241,7 +241,7 @@
             <!-- Section Selection -->
             <div class="mb-6">
               <div class="d-flex align-center justify-space-between mb-4">
-                <h3 class="text-h6">
+                <h3 class="text-headline-small">
                   <VIcon class="me-2">
                     lucide:list-ordered
                   </VIcon>
@@ -303,7 +303,7 @@
             <!-- Coverage Selection -->
             <div class="mb-6">
               <div class="d-flex align-center justify-space-between mb-4">
-                <h3 class="text-h6">
+                <h3 class="text-headline-small">
                   <VIcon class="me-2">
                     lucide:shield-check
                   </VIcon>

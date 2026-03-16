@@ -230,8 +230,8 @@ onMounted(() => {
     <!-- Page Header -->
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
-        <h4 class="text-h4 font-weight-bold">Insurer Statements</h4>
-        <p class="text-body-1 text-medium-emphasis mb-0">
+        <h4 class="text-headline-large font-weight-bold">Insurer Statements</h4>
+        <p class="text-body-large text-medium-emphasis mb-0">
           Upload and reconcile monthly commission statements from insurers
         </p>
       </div>
@@ -333,7 +333,7 @@ onMounted(() => {
 
         <!-- Uploaded By -->
         <template #item.uploaded_by="{ item }">
-          <span class="text-medium-emphasis text-caption">{{ item.uploaded_by ?? '—' }}</span>
+          <span class="text-medium-emphasis text-body-small">{{ item.uploaded_by ?? '—' }}</span>
         </template>
 
         <!-- Actions -->
@@ -375,7 +375,7 @@ onMounted(() => {
         <template #no-data>
           <div class="text-center pa-8">
             <VIcon icon="lucide:files" size="64" color="primary" class="mb-4 opacity-40" />
-            <p class="text-body-1 text-medium-emphasis">No statements found</p>
+            <p class="text-body-large text-medium-emphasis">No statements found</p>
             <VBtn color="primary" variant="tonal" class="mt-2" @click="openCreateDialog">
               Create your first statement
             </VBtn>
@@ -498,7 +498,7 @@ onMounted(() => {
             —
             <strong>{{ formatMonth(deletingStatement?.statement_month ?? '') }}</strong>?
           </p>
-          <p class="text-medium-emphasis text-body-2 mb-0">This action cannot be undone.</p>
+          <p class="text-medium-emphasis text-body-medium mb-0">This action cannot be undone.</p>
         </VCardText>
         <VCardActions class="pa-4 gap-2 justify-end">
           <VBtn variant="text" @click="deleteDialog = false">Cancel</VBtn>

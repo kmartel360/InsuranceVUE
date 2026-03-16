@@ -1,9 +1,9 @@
-<template>
+﻿<template>
   <v-form ref="form">
     <v-row>
       <v-col cols="12">
-        <h3 class="text-h5 mb-4">Schedule of Coverage</h3>
-        <p class="text-body-2 text-grey mb-4">
+        <h3 class="text-headline-medium mb-4">Schedule of Coverage</h3>
+        <p class="text-body-medium text-grey mb-4">
           Complete all applicable coverage sections. Leave blank if coverage is not required.
         </p>
       </v-col>
@@ -13,13 +13,13 @@
         <v-expansion-panels variant="accordion" class="mb-4">
           <v-expansion-panel v-if="isCoverageEnabled('property')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">1. Property Coverage</h4>
+              <h4 class="text-headline-small">1. Property Coverage</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-2">
                 <!-- Coverage Options Checkboxes -->
                 <v-col cols="12">
-                  <h5 class="text-subtitle-1 mb-2 font-weight-bold">Coverage Options</h5>
+                  <h5 class="text-body-large mb-2 font-weight-bold">Coverage Options</h5>
                 </v-col>
 
                 <!-- Primary Coverage Type -->
@@ -42,7 +42,7 @@
                     <template #label>
                       <div>
                         <div>Building, Equipment and Stock - Named Perils/Fire & EC</div>
-                        <div class="text-caption text-grey">(major exclusions in this form are burglary/theft and water damage)</div>
+                        <div class="text-body-small text-grey">(major exclusions in this form are burglary/theft and water damage)</div>
                       </div>
                     </template>
                   </v-checkbox>
@@ -50,7 +50,7 @@
 
                 <!-- Basis of Loss Settlement -->
                 <v-col cols="12" class="mt-3">
-                  <div class="text-subtitle-2 font-weight-medium mb-2">Basis of Loss Settlement:</div>
+                  <div class="text-label-large font-weight-medium mb-2">Basis of Loss Settlement:</div>
                 </v-col>
 
                 <v-col cols="12">
@@ -140,7 +140,7 @@
                     <template #label>
                       <div>
                         <div>Stated Amount/Waiver of Co-Insurance</div>
-                        <div class="text-caption text-grey">Deletes the co-insurance clause. Insured must insure to value and sign a Statement of Values every year.</div>
+                        <div class="text-body-small text-grey">Deletes the co-insurance clause. Insured must insure to value and sign a Statement of Values every year.</div>
                       </div>
                     </template>
                   </v-checkbox>
@@ -171,7 +171,7 @@
                 <!-- Building Coverage -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3 font-weight-bold">Building</h6>
+                  <h6 class="text-label-large mb-3 font-weight-bold">Building</h6>
                 </v-col>
 
                 <v-col cols="12">
@@ -227,7 +227,7 @@
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     A Building Valuation must be completed by the Broker to support the requested building limit. Limit must include the cost for Debris Removal. If the Insured has a By-Laws exposure, limit must be further increased.
                   </div>
                 </v-col>
@@ -235,7 +235,7 @@
                 <!-- Contents Coverage -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3 font-weight-bold">Contents</h6>
+                  <h6 class="text-label-large mb-3 font-weight-bold">Contents</h6>
                 </v-col>
 
                 <v-col cols="12">
@@ -282,19 +282,19 @@
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     This is on premises coverage. For off premises coverage, request a Floater below.
                   </div>
                 </v-col>
 
                 <v-col cols="12" class="mt-2">
-                  <div class="text-subtitle-2 font-weight-medium mb-2">Split of Contents Limit:</div>
+                  <div class="text-label-large font-weight-medium mb-2">Split of Contents Limit:</div>
                 </v-col>
 
                 <v-col cols="12">
                   <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
-                      <span class="text-body-2 mr-3" style="min-width: 180px;">Equipment</span>
+                      <span class="text-body-medium mr-3" style="min-width: 180px;">Equipment</span>
                       <v-text-field
                         v-model="localFormData.equipment_limit"
                         variant="outlined"
@@ -317,7 +317,7 @@
                 <v-col cols="12">
                   <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
-                      <span class="text-body-2 mr-3" style="min-width: 180px;">Tenant's Improvements</span>
+                      <span class="text-body-medium mr-3" style="min-width: 180px;">Tenant's Improvements</span>
                       <v-text-field
                         v-model="localFormData.tenants_improvements_limit"
                         variant="outlined"
@@ -340,7 +340,7 @@
                 <v-col cols="12">
                   <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
-                      <span class="text-body-2 mr-3" style="min-width: 180px;">Stock (ACV)</span>
+                      <span class="text-body-medium mr-3" style="min-width: 180px;">Stock (ACV)</span>
                       <v-text-field
                         v-model="localFormData.stock_acv_limit"
                         variant="outlined"
@@ -363,7 +363,7 @@
                 <v-col cols="12">
                   <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
-                      <span class="text-body-2 mr-3" style="min-width: 180px;">Customers' Goods/Bailees</span>
+                      <span class="text-body-medium mr-3" style="min-width: 180px;">Customers' Goods/Bailees</span>
                       <v-text-field
                         v-model="localFormData.customers_goods_limit"
                         variant="outlined"
@@ -386,7 +386,7 @@
                 <!-- Commercial Condominium Unit Owners -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3 font-weight-bold">Commercial Condominium Unit Owners</h6>
+                  <h6 class="text-label-large mb-3 font-weight-bold">Commercial Condominium Unit Owners</h6>
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -404,11 +404,11 @@
 
                 <!-- Coverage A -->
                 <v-col cols="12">
-                  <div class="text-body-2 font-weight-medium mt-2">Coverage A – Contingent Condominium Unit</div>
+                  <div class="text-body-medium font-weight-medium mt-2">Coverage A – Contingent Condominium Unit</div>
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     Coverage for the original unit itself (ie the walls, originally installed floors, fixtures, plumbing, etc.) should be protected by the Condo Corporation's policy. The Condo Corporation's policy is primary. This Contingent Condo Unit extension covers loss or damage to the Insured's individual unit (excluding Betterments & Improvements), but only to the extent that it is not so insured by the Condo Corporation (ie the Condo Corporation has no insurance, the insurance is inadequate or ineffective)
                   </div>
                 </v-col>
@@ -451,11 +451,11 @@
 
                 <!-- Coverage B -->
                 <v-col cols="12">
-                  <div class="text-body-2 font-weight-medium mt-2">Coverage B – Loss Assessments</div>
+                  <div class="text-body-medium font-weight-medium mt-2">Coverage B – Loss Assessments</div>
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     Covers assessments levied against unit owners by the Condo Corporation (ie if there is a direct loss to common elements and the Condo Corp policy is inadequate). Minimum limit $25,000 per Unit.
                   </div>
                 </v-col>
@@ -498,11 +498,11 @@
 
                 <!-- Coverage C -->
                 <v-col cols="12">
-                  <div class="text-body-2 font-weight-medium mt-2">Coverage C – Betterments & Improvements</div>
+                  <div class="text-body-medium font-weight-medium mt-2">Coverage C – Betterments & Improvements</div>
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     Covers betterment & improvements (made or acquired by the Insured) to the unit, (beyond the Condo Corp's definition of a standard unit) – ie - upgraded flooring, paneling, built-in furnishings, custom counters, blinds, lighting fixtures, upgraded cupboards, outbuildings. NB: Reference should be made to the Standard Unit By-Law to confirm the definition of a standard unit…ie…floor coverings may be fully the Insured's responsibility, etc.
                   </div>
                 </v-col>
@@ -544,7 +544,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-alert type="warning" variant="tonal" density="compact" class="text-caption" style="font-size: 0.625rem;">
+                  <v-alert type="warning" variant="tonal" density="compact" class="text-body-small" style="font-size: 0.625rem;">
                     NB: CONTENTS (EQUIPMENT & STOCK/MOVEABLE PROPERTY) ARE TO BE INSURED UNDER THE BUILDING, EQUIPMENT, STOCK WORDING ABOVE.
                   </v-alert>
                 </v-col>
@@ -552,7 +552,7 @@
                 <!-- Electronic Data Processing Systems -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3 font-weight-bold">Electronic Data Processing Systems</h6>
+                  <h6 class="text-label-large mb-3 font-weight-bold">Electronic Data Processing Systems</h6>
                 </v-col>
 
                 <v-col cols="12">
@@ -643,7 +643,7 @@
                 </v-col>
 
                 <v-col cols="12" md="6">
-                  <div class="text-caption ml-6" style="font-size: 0.625rem;">
+                  <div class="text-body-small ml-6" style="font-size: 0.625rem;">
                     Check wordings…some provide off premises coverage, some do not. If wording does not provide off premises cover, then apply for Miscellaneous Property Floater.
                   </div>
                 </v-col>
@@ -651,7 +651,7 @@
                 <!-- Sign Floater -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3 font-weight-bold">Sign Floater</h6>
+                  <h6 class="text-label-large mb-3 font-weight-bold">Sign Floater</h6>
                 </v-col>
 
                 <v-col cols="12">
@@ -703,14 +703,14 @@
           <!-- SECTION 2: MULTI-PERIL COVERAGE -->
           <v-expansion-panel v-if="isCoverageEnabled('multi_peril')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">2. Multi-Peril Coverage</h4>
+              <h4 class="text-headline-small">2. Multi-Peril Coverage</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <!-- Contractor's Equipment Floater -->
                 <v-col cols="12">
-                  <h5 class="text-subtitle-1 mb-3">Contractor's Equipment Floater (CEF)</h5>
-                  <p class="text-caption text-grey mb-3">
+                  <h5 class="text-body-large mb-3">Contractor's Equipment Floater (CEF)</h5>
+                  <p class="text-body-small text-grey mb-3">
                     Schedule Required if Binding. RC typically available on items 5 years old & newer.
                   </p>
                 </v-col>
@@ -765,7 +765,7 @@
 
                 <!-- CEF Extensions -->
                 <v-col cols="12">
-                  <p class="text-caption mt-4 mb-2">CEF Extensions:</p>
+                  <p class="text-body-small mt-4 mb-2">CEF Extensions:</p>
                 </v-col>
 
                 <v-col cols="12" md="3">
@@ -852,8 +852,8 @@
                 <!-- Tool Floater -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Tool Floater</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Tool Floater</h6>
+                  <p class="text-body-small text-grey mb-3">
                     RC typically available on items 3 years old & newer. Some wordings subject to Locked Vehicle Warranty.
                   </p>
                 </v-col>
@@ -927,7 +927,7 @@
                 <!-- Installation Floater -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Installation Floater</h6>
+                  <h6 class="text-label-large mb-3">Installation Floater</h6>
                 </v-col>
 
                 <v-col cols="12" md="3">
@@ -996,14 +996,14 @@
           <!-- SECTION 3: BUSINESS INTERRUPTION -->
           <v-expansion-panel v-if="isCoverageEnabled('business_interruption')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">3. Business Interruption</h4>
+              <h4 class="text-headline-small">3. Business Interruption</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <!-- ALS (Actual Loss Sustained) Section -->
                 <v-col cols="12">
-                  <h5 class="text-subtitle-1 mb-3">ALS (Actual Loss Sustained)</h5>
-                  <p class="text-caption text-grey mb-3">
+                  <h5 class="text-body-large mb-3">ALS (Actual Loss Sustained)</h5>
+                  <p class="text-body-small text-grey mb-3">
                     Covers Standing Charges (fixed expenses) and Lost Profit. Not subject to Limit or Co-Insurance. 
                     Available on preferred classes with stable annual sales.
                   </p>
@@ -1105,7 +1105,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <p class="text-caption text-grey">Covers loss resulting from the necessary interruption of business caused by damage to off premises utilities. Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                  <p class="text-body-small text-grey">Covers loss resulting from the necessary interruption of business caused by damage to off premises utilities. Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
                 </v-col>
 
                 <v-col cols="12" md="6">
@@ -1132,7 +1132,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <p class="text-caption text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                  <p class="text-body-small text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
                 </v-col>
 
                 <v-col cols="12" md="6">
@@ -1159,14 +1159,14 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <p class="text-caption text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
+                  <p class="text-body-small text-grey">Limit is typically $25,000 or $50,000, however, higher limit can be requested.</p>
                 </v-col>
 
                 <!-- Profits - Specified Limit Section -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h5 class="text-subtitle-1 mb-3">Profits - Specified Limit</h5>
-                  <p class="text-caption text-grey mb-3">
+                  <h5 class="text-body-large mb-3">Profits - Specified Limit</h5>
+                  <p class="text-body-small text-grey mb-3">
                     Covers Standing Charges and Lost Profit. Profits Worksheet required. 
                     Limit = Standing Charges + Net Profit. Subject to 100% Co-Insurance.
                   </p>
@@ -1409,7 +1409,7 @@
                 <!-- Additional BI Coverages -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Additional Business Interruption Coverages</h6>
+                  <h6 class="text-label-large mb-3">Additional Business Interruption Coverages</h6>
                 </v-col>
 
                 <v-col cols="12" md="6">
@@ -1444,12 +1444,12 @@
           <!-- SECTION 4: EQUIPMENT BREAKDOWN -->
           <v-expansion-panel v-if="isCoverageEnabled('equipment_breakdown')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">4. Equipment Breakdown (Boiler & Machinery)</h4>
+              <h4 class="text-headline-small">4. Equipment Breakdown (Boiler & Machinery)</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <v-col cols="12">
-                  <p class="text-caption text-grey mb-3">
+                  <p class="text-body-small text-grey mb-3">
                     Covers damage by perils excluded under property wordings (explosion, overheating, cracking, 
                     electric arcing, power surge, mechanical breakdown). Includes pressure vessels, electrical equipment, 
                     electronic equipment, mechanical equipment, A/C, refrigeration, and production machinery.
@@ -1516,13 +1516,13 @@
           <!-- SECTION 5: CRIME COVERAGE -->
           <v-expansion-panel v-if="isCoverageEnabled('crime')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">5. Crime Coverage (Comprehensive 3D)</h4>
+              <h4 class="text-headline-small">5. Crime Coverage (Comprehensive 3D)</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <!-- Comprehensive 3D Header -->
                 <v-col cols="12">
-                  <h6 class="text-subtitle-2 mb-3">Comprehensive 3D</h6>
+                  <h6 class="text-label-large mb-3">Comprehensive 3D</h6>
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -1569,8 +1569,8 @@
 
                 <!-- Section 1: Employee Dishonesty -->
                 <v-col cols="12">
-                  <h6 class="text-subtitle-2 mb-3">Section #1 - Employee Dishonesty</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Section #1 - Employee Dishonesty</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Indemnity if employee(s) commit fraudulent or dishonest acts against the Insured.
                   </p>
                 </v-col>
@@ -1628,8 +1628,8 @@
                 <!-- Section 2: Loss Inside -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Section #2 - Loss Inside the Premises</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Section #2 - Loss Inside the Premises</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Money & securities from premises/banking. Other property by robbery or safe burglary.
                   </p>
                 </v-col>
@@ -1659,8 +1659,8 @@
                 <!-- Section 3: Loss Outside -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Section #3 - Loss Outside the Premises</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Section #3 - Loss Outside the Premises</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Money & securities outside premises or in custodian's home.
                   </p>
                 </v-col>
@@ -1690,7 +1690,7 @@
                 <!-- Section 4: Money Orders -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Section #4 - Money Orders & Counterfeit Currency</h6>
+                  <h6 class="text-label-large mb-3">Section #4 - Money Orders & Counterfeit Currency</h6>
                 </v-col>
 
                 <v-col cols="12" md="6">
@@ -1718,8 +1718,8 @@
                 <!-- Section 5: Forgery -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Section #5 - Depositor's Forgery</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Section #5 - Depositor's Forgery</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Loss through forgery or alteration of cheques, drafts, etc.
                   </p>
                 </v-col>
@@ -1749,8 +1749,8 @@
                 <!-- Social Engineering Fraud -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Social Engineering Fraud</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Social Engineering Fraud</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Covers loss from fraudulent manipulation exploiting human weakness. Select insurers only.
                   </p>
                 </v-col>
@@ -1783,14 +1783,14 @@
           <!-- SECTION 6: LIABILITY COVERAGE -->
           <v-expansion-panel v-if="isCoverageEnabled('liability')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">6. Liability Coverage</h4>
+              <h4 class="text-headline-small">6. Liability Coverage</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <!-- Commercial General Liability -->
                 <v-col cols="12">
-                  <h5 class="text-subtitle-1 mb-3">Commercial General Liability (Occurrence Form)</h5>
-                  <p class="text-caption text-grey mb-3">
+                  <h5 class="text-body-large mb-3">Commercial General Liability (Occurrence Form)</h5>
+                  <p class="text-body-small text-grey mb-3">
                     Covers negligence causing bodily injury or property damage to third party. 
                     Covers premises, operations, products, and completed operations.
                   </p>
@@ -1854,11 +1854,11 @@
                 <v-col cols="12">
                   <v-card variant="outlined" color="info-lighten-5" class="mt-4">
                     <v-card-text>
-                      <h6 class="text-subtitle-2 mb-2">Standard CGL Extensions (Typically Included)</h6>
-                      <p class="text-caption text-grey">(Company wordings vary, however, typical standard/included extensions are as follows):</p>
+                      <h6 class="text-label-large mb-2">Standard CGL Extensions (Typically Included)</h6>
+                      <p class="text-body-small text-grey">(Company wordings vary, however, typical standard/included extensions are as follows):</p>
                       <v-row density="compact" class="mt-2">
                         <v-col cols="12" md="6">
-                          <ul class="text-caption">
+                          <ul class="text-body-small">
                             <li>15 Days Notice of Cancellation by Insurer</li>
                             <li>Personal Injury (ie libel, slander, false arrest of a third party)</li>
                             <li>Advertising Injury (ie copyright infringement, misappropriation of advertising ideas)</li>
@@ -1870,7 +1870,7 @@
                           </ul>
                         </v-col>
                         <v-col cols="12" md="6">
-                          <ul class="text-caption">
+                          <ul class="text-body-small">
                             <li>Blanket Written Contractual</li>
                             <li>Non Owned Watercraft (Less than 8 Metres)</li>
                             <li>Contingent Employer's Liability</li>
@@ -1886,8 +1886,8 @@
                 <!-- Tenant's Legal Liability -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Tenant's Legal Liability</h6>
-                  <p class="text-caption text-grey mb-2">
+                  <h6 class="text-label-large mb-3">Tenant's Legal Liability</h6>
+                  <p class="text-body-small text-grey mb-2">
                     Covers legal liability for damage to space the Insured is occupying as a tenant. 
                     Negligence of the Insured must be established. Limit must reflect the same value that 
                     it would cost to rebuild the space the Insured is occupying.
@@ -1937,13 +1937,13 @@
                 <!-- Non-Owned Automobile Section -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Non-Owned Automobile (SPF 6) - Must be specifically requested below</h6>
+                  <h6 class="text-label-large mb-3">Non-Owned Automobile (SPF 6) - Must be specifically requested below</h6>
                 </v-col>
 
                 <!-- Extensions to Request -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Extensions that must be specifically requested:</h6>
+                  <h6 class="text-label-large mb-3">Extensions that must be specifically requested:</h6>
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -2035,8 +2035,8 @@
                 <!-- Crane/Hoist Operators Liability -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Crane/Hoist Operators Liability (Also referred to as Rigger's/Hook Liability)</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Crane/Hoist Operators Liability (Also referred to as Rigger's/Hook Liability)</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Removes the CCC exclusion and protects a contractor for liability for damage to property of others, 
                     while such property is being moved/lifted with a crane, hoist, or other similar equipment.
                   </p>
@@ -2323,8 +2323,8 @@
                 <!-- Crane/Hoist Operators Liability -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Crane/Hoist Operators Liability (Rigger's/Hook Liability)</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Crane/Hoist Operators Liability (Rigger's/Hook Liability)</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Removes CCC exclusion. Protects contractor for damage while lifting property with crane/hoist.
                   </p>
                 </v-col>
@@ -2375,7 +2375,7 @@
                 <!-- Additional Extensions -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Additional Extensions</h6>
+                  <h6 class="text-label-large mb-3">Additional Extensions</h6>
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -2406,8 +2406,8 @@
                 <v-col cols="12">
                   <v-card variant="outlined" color="grey-lighten-4">
                     <v-card-text>
-                      <p class="text-caption mb-2">Subject to:</p>
-                      <ul class="text-caption">
+                      <p class="text-body-small mb-2">Subject to:</p>
+                      <ul class="text-body-small">
                         <li>SEF #96 - Contractual Liability Extension</li>
                         <li>SEF #99 - Long Term Leased Vehicle Exclusion</li>
                         <li>OEF 98B - Reduction of Coverage for Lessees (NOA excess to renter's coverage)</li>
@@ -2419,8 +2419,8 @@
                 <!-- Contractor's Pollution Liability -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Contractor's Pollution Liability (CPL)</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Contractor's Pollution Liability (CPL)</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Separate Application Required. Some markets offer Occurrence, others Claims Made & Reported.
                   </p>
                 </v-col>
@@ -2450,8 +2450,8 @@
                 <!-- Umbrella Liability -->
                 <v-col cols="12">
                   <v-divider class="my-4" />
-                  <h6 class="text-subtitle-2 mb-3">Umbrella Liability</h6>
-                  <p class="text-caption text-grey mb-3">
+                  <h6 class="text-label-large mb-3">Umbrella Liability</h6>
+                  <p class="text-body-small text-grey mb-3">
                     Separate Application Required. Excess limits + first dollar protection for some claims. 
                     Worldwide coverage. SIR applies only to first dollar coverages.
                   </p>
@@ -2480,7 +2480,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <p class="text-caption mb-2">Underlying Policies:</p>
+                  <p class="text-body-small mb-2">Underlying Policies:</p>
                 </v-col>
 
                 <v-col cols="12" md="4">
@@ -2524,20 +2524,20 @@
           <!-- SECTION 7: CYBER/PRIVACY BREACH -->
           <v-expansion-panel v-if="isCoverageEnabled('cyber')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">7. Cyber/Privacy Breach</h4>
+              <h4 class="text-headline-small">7. Cyber/Privacy Breach</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <v-col cols="12">
                   <v-card variant="outlined" color="warning-lighten-5">
                     <v-card-text>
-                      <h6 class="text-subtitle-2 mb-2">Digital Privacy Act (Bill S-4) & PIPEDA</h6>
-                      <p class="text-caption">
+                      <h6 class="text-label-large mb-2">Digital Privacy Act (Bill S-4) & PIPEDA</h6>
+                      <p class="text-body-small">
                         Effective Nov 1/18, mandatory reporting of data breaches to affected individuals and 
                         Office of the Privacy Commissioner of Canada. Coverage for loss, theft, unauthorized access, 
                         or accidental release of personal information.
                       </p>
-                      <p class="text-caption mt-2">
+                      <p class="text-body-small mt-2">
                         <strong>Examples:</strong> Stolen/lost devices, paper files, hacking, employee error.
                       </p>
                     </v-card-text>
@@ -2570,12 +2570,12 @@
           <!-- SECTION 8: LEGAL ADVICE & LEGAL EXPENSE -->
           <v-expansion-panel v-if="isCoverageEnabled('legal')">
             <v-expansion-panel-title class="bg-primary text-white">
-              <h4 class="text-h6">8. Legal Advice & Legal Expense</h4>
+              <h4 class="text-headline-small">8. Legal Advice & Legal Expense</h4>
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <v-row class="mt-4">
                 <v-col cols="12">
-                  <p class="text-caption text-grey mb-3">
+                  <p class="text-body-small text-grey mb-3">
                     Can be included as extension or standalone policy. Contact clquotes@all-risks.com for details.
                   </p>
                 </v-col>

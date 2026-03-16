@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -215,7 +215,7 @@ const timezones = [
             <VRow>
               <!-- User Information -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2">User Information</div>
+                <div class="text-body-large font-weight-medium mb-2">User Information</div>
               </VCol>
               
               <VCol
@@ -245,7 +245,7 @@ const timezones = [
               <!-- Personal Information -->
               <VCol cols="12">
                 <VDivider class="my-2" />
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Personal Information</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-4">Personal Information</div>
               </VCol>
 
               <VCol
@@ -296,7 +296,7 @@ const timezones = [
               <!-- Address Information -->
               <VCol cols="12">
                 <VDivider class="my-2" />
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Address</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-4">Address</div>
               </VCol>
 
               <VCol cols="12">
@@ -344,7 +344,7 @@ const timezones = [
               <!-- Family Information -->
               <VCol cols="12">
                 <VDivider class="my-2" />
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Family Information (for Tax Purposes)</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-4">Family Information (for Tax Purposes)</div>
               </VCol>
 
               <VCol
@@ -374,7 +374,7 @@ const timezones = [
               <!-- Account Status -->
               <VCol cols="12">
                 <VDivider class="my-2" />
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Account Status</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-4">Account Status</div>
               </VCol>
 
               <VCol

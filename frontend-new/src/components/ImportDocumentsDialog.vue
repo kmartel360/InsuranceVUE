@@ -245,7 +245,7 @@ const getFileIcon = (filename: string): string => {
             size="48"
             class="mb-4"
           />
-          <div class="text-body-1">Scanning for untracked files...</div>
+          <div class="text-body-large">Scanning for untracked files...</div>
         </div>
 
         <div v-else-if="untrackedFiles.length === 0" class="text-center pa-8">
@@ -255,8 +255,8 @@ const getFileIcon = (filename: string): string => {
             color="success"
             class="mb-4"
           />
-          <div class="text-h6 mb-2">All files are tracked</div>
-          <div class="text-body-2 text-disabled">
+          <div class="text-headline-small mb-2">All files are tracked</div>
+          <div class="text-body-medium text-disabled">
             No manually saved documents found
           </div>
         </div>
@@ -311,7 +311,7 @@ const getFileIcon = (filename: string): string => {
                     :icon="getFileIcon(file.filename)"
                     size="20"
                   />
-                  <span class="text-body-1">{{ file.filename }}</span>
+                  <span class="text-body-large">{{ file.filename }}</span>
                   <VChip
                     size="x-small"
                     variant="tonal"

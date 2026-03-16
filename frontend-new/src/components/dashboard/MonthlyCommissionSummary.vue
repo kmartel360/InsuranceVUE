@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import usersExtendedApi, { type CommissionSummary } from '@/services/usersExtendedApi'
 
@@ -103,10 +103,10 @@ onBeforeUnmount(() => {
     <VCardText v-else-if="summary">
       <!-- Total Commission -->
       <div class="mb-4">
-        <div class="text-caption text-medium-emphasis mb-1">
+        <div class="text-body-small text-medium-emphasis mb-1">
           Total Commission
         </div>
-        <h3 class="text-h4 font-weight-bold text-primary">
+        <h3 class="text-headline-large font-weight-bold text-primary">
           {{ formatCurrency(summary.summary.total_commission) }}
         </h3>
       </div>
@@ -116,11 +116,11 @@ onBeforeUnmount(() => {
       <!-- Agent Share -->
       <div class="mb-4">
         <div class="d-flex justify-space-between mb-1">
-          <span class="text-body-2">Agent Share</span>
+          <span class="text-body-medium">Agent Share</span>
           <span class="font-weight-bold">{{ formatCurrency(summary.summary.agent_share) }}</span>
         </div>
         <div class="d-flex justify-space-between">
-          <span class="text-body-2">Total Premium</span>
+          <span class="text-body-medium">Total Premium</span>
           <span class="text-medium-emphasis">{{ formatCurrency(summary.summary.total_premium) }}</span>
         </div>
       </div>
@@ -129,11 +129,11 @@ onBeforeUnmount(() => {
 
       <!-- Policies Breakdown -->
       <div>
-        <div class="text-caption text-medium-emphasis mb-2">
+        <div class="text-body-small text-medium-emphasis mb-2">
           Policies by Type
         </div>
         <div class="d-flex justify-space-between mb-1">
-          <span class="text-body-2">Total</span>
+          <span class="text-body-medium">Total</span>
           <VChip
             size="small"
             color="primary"
@@ -141,11 +141,11 @@ onBeforeUnmount(() => {
             {{ summary.summary.total_policies }}
           </VChip>
         </div>
-        <div class="d-flex justify-space-between text-caption">
+        <div class="d-flex justify-space-between text-body-small">
           <span>New Business:</span>
           <span>{{ summary.summary.new_business }}</span>
         </div>
-        <div class="d-flex justify-space-between text-caption">
+        <div class="d-flex justify-space-between text-body-small">
           <span>Renewals:</span>
           <span>{{ summary.summary.renewals }}</span>
         </div>
@@ -154,15 +154,15 @@ onBeforeUnmount(() => {
       <!-- YTD Summary -->
       <VDivider class="my-3" />
       <div class="bg-grey-lighten-5 pa-3 rounded">
-        <div class="text-caption text-medium-emphasis mb-2">
+        <div class="text-body-small text-medium-emphasis mb-2">
           Year-to-Date
         </div>
         <div class="d-flex justify-space-between">
-          <span class="text-body-2">Policies</span>
+          <span class="text-body-medium">Policies</span>
           <span class="font-weight-medium">{{ summary.ytd_summary.total_policies }}</span>
         </div>
         <div class="d-flex justify-space-between">
-          <span class="text-body-2">Commission</span>
+          <span class="text-body-medium">Commission</span>
           <span class="font-weight-medium">{{ formatCurrency(summary.ytd_summary.total_commission) }}</span>
         </div>
       </div>

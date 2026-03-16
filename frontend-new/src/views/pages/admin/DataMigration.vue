@@ -1,12 +1,12 @@
-<template>
+﻿<template>
   <VContainer fluid class="pa-6">
     <VRow>
       <VCol>
         <div class="d-flex align-center gap-3 mb-6">
           <VIcon icon="lucide:database-zap" size="28" color="primary" />
           <div>
-            <h4 class="text-h5 font-weight-bold">Data Migration</h4>
-            <p class="text-medium-emphasis text-body-2 mb-0">
+            <h4 class="text-headline-medium font-weight-bold">Data Migration</h4>
+            <p class="text-medium-emphasis text-body-medium mb-0">
               Assign writing users, company agreements, and recalculate commissions.
             </p>
           </div>
@@ -83,7 +83,7 @@
               <VWindowItem value="user">
                 <VRow>
                   <VCol cols="12" md="7">
-                    <p class="text-body-1 mb-4 text-medium-emphasis">
+                    <p class="text-body-large mb-4 text-medium-emphasis">
                       All unassigned policies will be linked to the recommended user's branch and account.
                       The recommendation is based on commission agreement configuration, admin status, and brokerage match.
                     </p>
@@ -106,8 +106,8 @@
                         <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                           <div>
                             <strong>{{ confirmedUser.full_name || confirmedUser.email }}</strong>
-                            <span class="text-body-2 ml-2 text-medium-emphasis">{{ confirmedUser.email }}</span>
-                            <div class="text-body-2 text-medium-emphasis mt-1">
+                            <span class="text-body-medium ml-2 text-medium-emphasis">{{ confirmedUser.email }}</span>
+                            <div class="text-body-medium text-medium-emphasis mt-1">
                               {{ confirmedUser.brokerage_name }} &mdash; {{ confirmedUser.branch_name || 'No branch' }}
                             </div>
                           </div>
@@ -156,7 +156,7 @@
                                 {{ reason }}
                               </VChip>
                             </div>
-                            <div class="text-body-2 text-medium-emphasis">
+                            <div class="text-body-medium text-medium-emphasis">
                               <VIcon icon="lucide:building" size="14" class="mr-1" />
                               {{ recommendation.brokerage_name || '—' }}
                               &nbsp;&mdash;&nbsp;
@@ -185,7 +185,7 @@
                         <!-- Manual user selector (shown when "Choose different") -->
                         <VCard v-else variant="outlined" rounded="lg" class="mb-4">
                           <VCardText>
-                            <p class="text-body-2 mb-3 text-medium-emphasis">Select a different user:</p>
+                            <p class="text-body-medium mb-3 text-medium-emphasis">Select a different user:</p>
                             <VTable density="compact">
                               <thead>
                                 <tr>
@@ -204,7 +204,7 @@
                                 >
                                   <td>
                                     <div class="font-weight-medium">{{ candidate.full_name || candidate.email }}</div>
-                                    <div class="text-caption text-medium-emphasis">{{ candidate.email }}</div>
+                                    <div class="text-body-small text-medium-emphasis">{{ candidate.email }}</div>
                                   </td>
                                   <td>{{ candidate.brokerage_name || '—' }}</td>
                                   <td>{{ candidate.branch_name || '—' }}</td>
@@ -278,7 +278,7 @@
                    STEP 2 – REVIEW AGREEMENTS
                    ============================================================ -->
               <VWindowItem value="agreements">
-                <p class="text-body-1 mb-4 text-medium-emphasis">
+                <p class="text-body-large mb-4 text-medium-emphasis">
                   Review how each insurer + line-of-business combination will be matched to a commission agreement.
                   You can override the proposed agreement per row before applying.
                 </p>
@@ -302,7 +302,7 @@
                     style="max-width:280px"
                   />
                   <VSpacer />
-                  <div class="d-flex align-center gap-2 text-body-2 text-medium-emphasis">
+                  <div class="d-flex align-center gap-2 text-body-medium text-medium-emphasis">
                     <VChip size="x-small" color="success" variant="tonal">agreement</VChip>
                     <span>= formal agreement found</span>
                     <VChip size="x-small" color="warning" variant="tonal">policy_rate</VChip>
@@ -401,7 +401,7 @@
                    STEP 3 – RECALCULATE COMMISSIONS
                    ============================================================ -->
               <VWindowItem value="commissions">
-                <p class="text-body-1 mb-4 text-medium-emphasis">
+                <p class="text-body-large mb-4 text-medium-emphasis">
                   Run the commission calculator on all events that do not yet have a commission_calculation record.
                 </p>
                 <VCheckbox v-model="commissionStep.dryRun" label="Dry run" density="compact" class="mb-4" hide-details />
@@ -433,7 +433,7 @@
                   </div>
                   <div v-if="commissionStep.result.errors?.length" class="mt-2">
                     <div class="font-weight-medium mb-1">First errors:</div>
-                    <div v-for="e in commissionStep.result.errors" :key="e.event_id" class="text-caption">
+                    <div v-for="e in commissionStep.result.errors" :key="e.event_id" class="text-body-small">
                       Event #{{ e.event_id }}: {{ e.error }}
                     </div>
                   </div>
@@ -447,7 +447,7 @@
                    RUN ALL
                    ============================================================ -->
               <VWindowItem value="run-all">
-                <p class="text-body-1 mb-4 text-medium-emphasis">
+                <p class="text-body-large mb-4 text-medium-emphasis">
                   Execute all three steps in sequence using the recommended user and your agreement overrides from Step 2.
                 </p>
 
@@ -463,9 +463,9 @@
 
                 <template v-else>
                   <VCard variant="outlined" rounded="lg" class="mb-4 pa-4">
-                    <div class="text-body-2 mb-1 text-medium-emphasis font-weight-medium">Target user</div>
+                    <div class="text-body-medium mb-1 text-medium-emphasis font-weight-medium">Target user</div>
                     <div class="font-weight-bold">{{ confirmedUser.full_name || confirmedUser.email }}</div>
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-medium text-medium-emphasis">
                       {{ confirmedUser.brokerage_name }} &mdash; {{ confirmedUser.branch_name }}
                     </div>
                   </VCard>
@@ -489,17 +489,17 @@
                 <!-- Run all result -->
                 <template v-if="runAll.result">
                   <VDivider class="my-4" />
-                  <h6 class="text-h6 mb-3">Results</h6>
+                  <h6 class="text-headline-small mb-3">Results</h6>
 
                   <!-- Step cards -->
                   <VRow>
                     <VCol v-for="(step, key) in runAll.result.steps" :key="key" cols="12" md="4">
                       <VCard variant="tonal" color="primary" rounded="lg">
-                        <VCardTitle class="text-subtitle-2 pt-3 text-capitalize">
+                        <VCardTitle class="text-label-large pt-3 text-capitalize">
                           {{ stepLabel(key) }}
                         </VCardTitle>
                         <VCardText>
-                          <div v-for="(val, k) in step" :key="String(k)" class="text-body-2">
+                          <div v-for="(val, k) in step" :key="String(k)" class="text-body-medium">
                             <template v-if="typeof val !== 'object'">
                               <span class="text-medium-emphasis">{{ String(k).replace(/_/g, ' ') }}:</span>
                               <strong class="ml-1">{{ val }}</strong>
@@ -578,7 +578,7 @@
                     color="warning"
                   />
                   <VSpacer />
-                  <span class="text-body-2 text-medium-emphasis">
+                  <span class="text-body-medium text-medium-emphasis">
                     {{ filteredPolicies.length }} policies
                     <span v-if="policyMismatchCount > 0" class="text-warning ml-1">
                       · {{ policyMismatchCount }} mismatches
@@ -728,7 +728,7 @@
                         :icon="collapsedGroups.has(group.company_id) ? 'lucide:chevron-right' : 'lucide:chevron-down'"
                         size="18"
                       />
-                      <span class="font-weight-bold text-body-1">{{ group.company_name }}</span>
+                      <span class="font-weight-bold text-body-large">{{ group.company_name }}</span>
                       <VChip size="x-small">{{ group.policies.length }} policies</VChip>
                       <VChip v-if="group.noAgreementCount > 0" size="x-small" color="error" variant="tonal">
                         {{ group.noAgreementCount }} no agreement
@@ -738,7 +738,7 @@
                       </VChip>
                       <!-- Agreement count for this company -->
                         <VSpacer />
-                        <span class="text-caption text-medium-emphasis">
+                        <span class="text-body-small text-medium-emphasis">
                           {{ group.agreementCount }} agreement{{ group.agreementCount !== 1 ? 's' : '' }} available
                         </span>
                       </div>
@@ -778,8 +778,8 @@
                           </td>
                           <td class="font-weight-medium text-no-wrap">{{ pol.policy_number }}</td>
                           <td>
-                            <div class="text-body-2">{{ pol.client_name }}</div>
-                            <div class="text-caption text-medium-emphasis">{{ pol.client_code }}</div>
+                            <div class="text-body-medium">{{ pol.client_name }}</div>
+                            <div class="text-body-small text-medium-emphasis">{{ pol.client_code }}</div>
                           </td>
                           <td>
                             <!-- LOB display + inline change -->
@@ -815,8 +815,8 @@
                           <td class="text-right text-no-wrap">
                             {{ pol.premium != null ? '$' + pol.premium.toLocaleString('en-CA', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—' }}
                           </td>
-                          <td class="text-no-wrap text-caption">{{ pol.start_date || '—' }}</td>
-                          <td class="text-no-wrap text-caption">{{ pol.expiry_date || '—' }}</td>
+                          <td class="text-no-wrap text-body-small">{{ pol.start_date || '—' }}</td>
+                          <td class="text-no-wrap text-body-small">{{ pol.expiry_date || '—' }}</td>
                           <td>
                             <div class="d-flex align-center gap-1">
                               <VSelect
@@ -874,8 +874,8 @@
                 <div class="d-flex align-center gap-3 mb-4">
                   <VIcon icon="lucide:refresh-cw" color="primary" />
                   <div>
-                    <div class="text-subtitle-1 font-weight-semibold">Data Reconciliation</div>
-                    <div class="text-body-2 text-medium-emphasis">
+                    <div class="text-body-large font-weight-semibold">Data Reconciliation</div>
+                    <div class="text-body-medium text-medium-emphasis">
                       Backfills missing event fields, sets transaction categories, syncs policy status, and recalculates commissions.
                       Run a dry run first to preview before/after totals and any commission drift.
                     </div>
@@ -922,27 +922,27 @@
                     <VCol cols="12" sm="4">
                       <VCard variant="tonal" color="secondary" rounded="lg">
                         <VCardText class="text-center">
-                          <div class="text-caption text-medium-emphasis mb-1">Total Premium (events)</div>
-                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.premium_before) }}</div>
-                          <div class="text-body-2 text-medium-emphasis mt-1">unchanged</div>
+                          <div class="text-body-small text-medium-emphasis mb-1">Total Premium (events)</div>
+                          <div class="text-headline-small font-weight-bold">${{ fmtNum(reconciliation.result.totals.premium_before) }}</div>
+                          <div class="text-body-medium text-medium-emphasis mt-1">unchanged</div>
                         </VCardText>
                       </VCard>
                     </VCol>
                     <VCol cols="12" sm="4">
                       <VCard variant="tonal" color="primary" rounded="lg">
                         <VCardText class="text-center">
-                          <div class="text-caption text-medium-emphasis mb-1">Commission Before</div>
-                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_before) }}</div>
-                          <div class="text-body-2 text-medium-emphasis mt-1">current agent share (all events)</div>
+                          <div class="text-body-small text-medium-emphasis mb-1">Commission Before</div>
+                          <div class="text-headline-small font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_before) }}</div>
+                          <div class="text-body-medium text-medium-emphasis mt-1">current agent share (all events)</div>
                         </VCardText>
                       </VCard>
                     </VCol>
                     <VCol cols="12" sm="4">
                       <VCard variant="tonal" :color="reconciliation.result.dry_run ? (reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success') : (reconciliation.result.totals.commission_delta !== 0 ? 'warning' : 'success')" rounded="lg">
                         <VCardText class="text-center">
-                          <div class="text-caption text-medium-emphasis mb-1">Commission After</div>
-                          <div class="text-h6 font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_after) }}</div>
-                          <div class="text-body-2 mt-1" :class="reconciliation.result.totals.commission_delta > 0 ? 'text-warning' : (reconciliation.result.totals.commission_delta < 0 ? 'text-error' : 'text-success')">
+                          <div class="text-body-small text-medium-emphasis mb-1">Commission After</div>
+                          <div class="text-headline-small font-weight-bold">${{ fmtNum(reconciliation.result.totals.commission_after) }}</div>
+                          <div class="text-body-medium mt-1" :class="reconciliation.result.totals.commission_delta > 0 ? 'text-warning' : (reconciliation.result.totals.commission_delta < 0 ? 'text-error' : 'text-success')">
                             {{ reconciliation.result.totals.commission_delta >= 0 ? '+' : '' }}${{ fmtNum(reconciliation.result.totals.commission_delta) }}
                             {{ reconciliation.result.dry_run ? '(projected)' : 'drift' }}
                           </div>
@@ -956,7 +956,7 @@
                     <div class="font-weight-semibold mb-1">
                       {{ reconciliation.result.totals.commission_delta !== 0 ? 'Commission drift detected' : 'No commission drift' }}
                     </div>
-                    <div class="text-body-2">
+                    <div class="text-body-medium">
                       <strong>{{ step7info.events_evaluated }}</strong> events will receive a new commission calculation.
                       Their current agent commission total is <strong>${{ fmtNum(step7info.current_commission_on_targets) }}</strong>.
                       After recalculation using the configured commission structures, the projected total is <strong>${{ fmtNum(step7info.calculated_user_commission) }}</strong>
@@ -975,7 +975,7 @@
 
                   <!-- Drift table -->
                   <template v-if="reconciliationDrift.length > 0">
-                    <div class="text-subtitle-2 font-weight-semibold mb-2 d-flex align-center gap-2">
+                    <div class="text-label-large font-weight-semibold mb-2 d-flex align-center gap-2">
                       <VIcon icon="lucide:alert-triangle" color="warning" size="16" />
                       Commission Drift Detected ({{ reconciliationDrift.length }} policies)
                     </div>
@@ -1002,7 +1002,7 @@
                   </template>
 
                   <!-- Step details -->
-                  <div class="text-subtitle-2 font-weight-semibold mb-3">Step Details</div>
+                  <div class="text-label-large font-weight-semibold mb-3">Step Details</div>
                   <VExpansionPanels variant="accordion" class="rounded-lg border">
                     <VExpansionPanel
                       v-for="step in reconciliation.result.steps"
@@ -1013,7 +1013,7 @@
                         Step {{ step.step }}: {{ step.name }}
                       </VExpansionPanelTitle>
                       <VExpansionPanelText>
-                        <pre class="text-body-2 text-medium-emphasis" style="white-space: pre-wrap; word-break: break-word;">{{ JSON.stringify(step, null, 2) }}</pre>
+                        <pre class="text-body-medium text-medium-emphasis" style="white-space: pre-wrap; word-break: break-word;">{{ JSON.stringify(step, null, 2) }}</pre>
                       </VExpansionPanelText>
                     </VExpansionPanel>
                   </VExpansionPanels>

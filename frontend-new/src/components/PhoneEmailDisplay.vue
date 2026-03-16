@@ -8,7 +8,7 @@
         class="d-flex align-center mb-1"
       >
         <VIcon icon="lucide:phone" size="18" class="me-2" />
-        <span class="text-body-2">{{ phone.number }}</span>
+        <span class="text-body-medium">{{ phone.number }}</span>
         <VChip
           v-if="phone.type"
           size="x-small"
@@ -22,7 +22,7 @@
     </div>
     <div v-else-if="fallbackPhone" class="d-flex align-center mb-2">
       <VIcon icon="lucide:phone" size="18" class="me-2" />
-      <span class="text-body-2">{{ fallbackPhone }}</span>
+      <span class="text-body-medium">{{ fallbackPhone }}</span>
     </div>
 
     <!-- Emails -->
@@ -33,7 +33,7 @@
         class="d-flex align-center mb-1"
       >
         <VIcon icon="lucide:mail" size="18" class="me-2" />
-        <a :href="`mailto:${email.email}`" class="text-body-2 text-decoration-none">
+        <a :href="`mailto:${email.email}`" class="text-body-medium text-decoration-none">
           {{ email.email }}
         </a>
         <VChip
@@ -49,13 +49,13 @@
     </div>
     <div v-else-if="fallbackEmail" class="d-flex align-center">
       <VIcon icon="lucide:mail" size="18" class="me-2" />
-      <a :href="`mailto:${fallbackEmail}`" class="text-body-2 text-decoration-none">
+      <a :href="`mailto:${fallbackEmail}`" class="text-body-medium text-decoration-none">
         {{ fallbackEmail }}
       </a>
     </div>
 
     <!-- Empty state -->
-    <div v-if="!hasAnyContact" class="text-caption text-disabled">
+    <div v-if="!hasAnyContact" class="text-body-small text-disabled">
       No contact information
     </div>
   </div>

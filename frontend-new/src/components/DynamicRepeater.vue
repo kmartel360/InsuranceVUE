@@ -60,7 +60,7 @@
                 @update:model-value="update"
             />
             <!-- Fallback -->
-            <span v-else class="text-caption text-grey">Unsupported type {{field.type}}</span>
+            <span v-else class="text-body-small text-grey">Unsupported type {{field.type}}</span>
           </td>
           <td class="text-center">
             <v-btn icon="lucide:minus" variant="text" color="error" density="compact" @click="removeRow(idx)" :disabled="localData.length <= (schema.min_rows || 1)" />

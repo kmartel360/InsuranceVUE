@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
@@ -351,7 +351,7 @@ onMounted(() => {
                 <div class="font-weight-medium">
                   {{ getUserFullName(item) }}
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   {{ item.email }}
                 </div>
               </div>
@@ -370,10 +370,10 @@ onMounted(() => {
 
             <template #item.branch="{ item }">
               <div v-if="item.branch_id">
-                <div class="text-body-2">
+                <div class="text-body-medium">
                   {{ getBranchName(item.branch_id) }}
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   {{ getBrokerageName(item.brokerage_id) }}
                 </div>
               </div>
@@ -391,7 +391,7 @@ onMounted(() => {
                 >
                   {{ role.name }}
                 </VChip>
-                <div v-if="item.user_level" class="text-caption text-medium-emphasis mt-1">
+                <div v-if="item.user_level" class="text-body-small text-medium-emphasis mt-1">
                   {{ item.user_level.replace('_', ' ').toUpperCase() }}
                 </div>
               </div>
@@ -399,10 +399,10 @@ onMounted(() => {
 
             <template #item.license="{ item }">
               <div v-if="item.license_number">
-                <div class="text-body-2">
+                <div class="text-body-medium">
                   {{ item.license_number }}
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   {{ item.license_province }} • Exp: {{ formatDate(item.license_expiry) }}
                 </div>
               </div>
@@ -471,7 +471,7 @@ onMounted(() => {
               :total-visible="7"
               @update:model-value="loadUsers"
             />
-            <div class="text-body-2">
+            <div class="text-body-medium">
               Showing {{ users.length }} of {{ totalUsers }} users
             </div>
           </div>
@@ -485,7 +485,7 @@ onMounted(() => {
     <VCard>
       <VCardTitle>Reset Password</VCardTitle>
       <VCardText>
-        <p class="mb-4 text-body-2">
+        <p class="mb-4 text-body-medium">
           Resetting password for: <strong>{{ passwordForm.userEmail }}</strong>
         </p>
         <VForm @submit.prevent="resetPassword">

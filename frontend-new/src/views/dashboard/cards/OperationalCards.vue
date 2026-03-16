@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useRouter } from 'vue-router'
 
 defineOptions({ inheritAttrs: false })
@@ -62,7 +62,7 @@ const priorityColorSafe = (p?: string | null): string => props.priorityColor?.(p
       </VList>
       <p
         v-else
-        class="text-body-2 text-medium-emphasis"
+        class="text-body-medium text-medium-emphasis"
       >
         No open activities
       </p>
@@ -84,15 +84,15 @@ const priorityColorSafe = (p?: string | null): string => props.priorityColor?.(p
           class="cursor-pointer"
           @click="navigateToClient(activity.client_customer_code)"
         >
-          <VListItemTitle class="text-body-2">{{ activity.title }}</VListItemTitle>
-          <VListItemSubtitle class="text-caption text-error">
+          <VListItemTitle class="text-body-medium">{{ activity.title }}</VListItemTitle>
+          <VListItemSubtitle class="text-body-small text-error">
             {{ activity.client_customer_code }} · Due {{ fmtDate(activity.follow_up_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
       <div v-else class="text-center py-4">
         <VIcon icon="lucide:check-circle" size="32" color="success" />
-        <div class="text-caption mt-2">No overdue follow-ups</div>
+        <div class="text-body-small mt-2">No overdue follow-ups</div>
       </div>
     </VCardText>
   </template>
@@ -110,13 +110,13 @@ const priorityColorSafe = (p?: string | null): string => props.priorityColor?.(p
           <template #prepend>
             <VIcon icon="lucide:file-text" />
           </template>
-          <VListItemTitle class="text-body-2">{{ doc.file_name }}</VListItemTitle>
-          <VListItemSubtitle class="text-caption">
+          <VListItemTitle class="text-body-medium">{{ doc.file_name }}</VListItemTitle>
+          <VListItemSubtitle class="text-body-small">
             {{ doc.customer_code }} • {{ fmtDate(doc.upload_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No documents yet</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No documents yet</p>
     </VCardText>
   </template>
 
@@ -138,15 +138,15 @@ const priorityColorSafe = (p?: string | null): string => props.priorityColor?.(p
               size="20"
             />
           </template>
-          <VListItemTitle class="text-body-2">
+          <VListItemTitle class="text-body-medium">
             {{ event.policy_number }}
           </VListItemTitle>
-          <VListItemSubtitle class="text-caption">
+          <VListItemSubtitle class="text-body-small">
             {{ event.event_type }} • {{ fmtDate(event.event_date) }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No recent transactions</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No recent transactions</p>
     </VCardText>
   </template>
   </div>

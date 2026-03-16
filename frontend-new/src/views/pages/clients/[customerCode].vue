@@ -1003,7 +1003,7 @@ onMounted(async () => {
         >
           <VIcon icon="lucide:arrow-left" />
         </VBtn>
-        <span :class="smAndDown ? 'text-body-1' : ''">Client Details</span>
+        <span :class="smAndDown ? 'text-body-large' : ''">Client Details</span>
         <VSpacer />
         
         <!-- Actions Menu -->
@@ -1159,7 +1159,7 @@ onMounted(async () => {
                 <VListItemTitle class="font-weight-medium">
                   Total Premium
                 </VListItemTitle>
-                <VListItemSubtitle class="text-h6 text-primary">
+                <VListItemSubtitle class="text-headline-small text-primary">
                   {{ client.total_premium_formatted || '$0.00' }}
                 </VListItemSubtitle>
               </VListItem>
@@ -1167,7 +1167,7 @@ onMounted(async () => {
                 <VListItemTitle class="font-weight-medium">
                   Total Commission
                 </VListItemTitle>
-                <VListItemSubtitle class="text-h6 text-success">
+                <VListItemSubtitle class="text-headline-small text-success">
                   {{ client.total_commission_formatted || '$0.00' }}
                 </VListItemSubtitle>
               </VListItem>
@@ -1207,7 +1207,7 @@ onMounted(async () => {
             <!-- Quoted Policies (Collapsible) -->
             <VCard v-if="quotedPolicies.length > 0" flat class="mb-4">
               <VCardTitle
-                class="text-h6 d-flex align-center cursor-pointer"
+                class="text-headline-small d-flex align-center cursor-pointer"
                 @click="quotedPoliciesExpanded = !quotedPoliciesExpanded"
               >
                 <VIcon
@@ -1299,7 +1299,7 @@ onMounted(async () => {
                       <tr>
                         <td :colspan="columns.length">
                           <div class="pa-4">
-                            <div class="text-subtitle-2 mb-2 d-flex align-center">
+                            <div class="text-label-large mb-2 d-flex align-center">
                               <VIcon icon="lucide:history" size="small" class="me-2" />
                               Policy Events
                             </div>
@@ -1360,7 +1360,7 @@ onMounted(async () => {
             <!-- Active Policies -->
             <div class="mb-6">
               <VCard flat>
-                <VCardTitle class="text-h6 d-flex align-center">
+                <VCardTitle class="text-headline-small d-flex align-center">
                   <VIcon icon="lucide:check-circle" color="success" class="me-2" />
                   Active Policies
                   <VChip size="small" class="ms-2">{{ activePolicies.length }}</VChip>
@@ -1545,7 +1545,7 @@ onMounted(async () => {
                       <tr>
                         <td :colspan="columns.length">
                           <div class="pa-4">
-                            <div class="text-subtitle-2 mb-2 d-flex align-center">
+                            <div class="text-label-large mb-2 d-flex align-center">
                               <VIcon icon="lucide:history" size="small" class="me-2" />
                               Policy Events
                             </div>
@@ -1635,7 +1635,7 @@ onMounted(async () => {
             <!-- Inactive Policies (Collapsible) -->
             <VCard v-if="inactivePolicies.length > 0" flat>
               <VCardTitle 
-                class="text-h6 d-flex align-center cursor-pointer"
+                class="text-headline-small d-flex align-center cursor-pointer"
                 @click="inactivePoliciesExpanded = !inactivePoliciesExpanded"
               >
                 <VIcon 
@@ -1790,7 +1790,7 @@ onMounted(async () => {
                       <tr>
                         <td :colspan="columns.length">
                           <div class="pa-4">
-                            <div class="text-subtitle-2 mb-2 d-flex align-center">
+                            <div class="text-label-large mb-2 d-flex align-center">
                               <VIcon icon="lucide:history" size="small" class="me-2" />
                               Policy Events
                             </div>
@@ -1877,7 +1877,7 @@ onMounted(async () => {
 
           <VWindowItem value="commercial-apps">
             <VCard flat>
-              <VCardTitle class="text-h6 d-flex align-center flex-wrap">
+              <VCardTitle class="text-headline-small d-flex align-center flex-wrap">
                 <VIcon icon="lucide:files" class="me-2" />
                 <span class="me-2">Commercial Applications</span>
                 <VChip size="small" class="me-2">{{ commercialApplications.length }}</VChip>
@@ -1943,7 +1943,7 @@ onMounted(async () => {
                 <div v-else class="text-center py-8 text-disabled">
                   <VIcon icon="lucide:files" size="48" class="mb-4" />
                   <p>No commercial applications yet.</p>
-                  <p class="text-body-2">Create one using the button above.</p>
+                  <p class="text-body-medium">Create one using the button above.</p>
                 </div>
                 </div>
               </VCardText>
@@ -1955,7 +1955,7 @@ onMounted(async () => {
               <VCardText>
                 <!-- Header and Filters -->
                 <div class="d-flex flex-column flex-md-row justify-space-between align-start align-md-center gap-3 pb-2">
-                  <div class="text-h6">
+                  <div class="text-headline-small">
                     <VIcon icon="lucide:list-checks-2" class="me-2" />
                     Activities
                   </div>
@@ -2011,7 +2011,7 @@ onMounted(async () => {
                   density="comfortable"
                 >
                   <template #item.created_at="{ item }">
-                    <span class="text-caption">{{ formatDate(item.created_at) }}</span>
+                    <span class="text-body-small">{{ formatDate(item.created_at) }}</span>
                   </template>
 
                   <template #item.activity_type="{ item }">
@@ -2021,7 +2021,7 @@ onMounted(async () => {
                   </template>
 
                   <template #item.policy="{ item }">
-                    <span v-if="item.related_policy_number" class="text-body-2">
+                    <span v-if="item.related_policy_number" class="text-body-medium">
                       {{ item.related_policy_number }}
                     </span>
                     <span v-else class="text-disabled">—</span>
@@ -2220,7 +2220,7 @@ onMounted(async () => {
             <VRow>
               <!-- Basic Info -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2">Basic Information</div>
+                <div class="text-body-large font-weight-medium mb-2">Basic Information</div>
               </VCol>
               <VCol cols="12" md="6">
                 <VTextField
@@ -2238,7 +2238,7 @@ onMounted(async () => {
                   density="compact"
                 >
                   <template #text>
-                    <div class="text-caption">
+                    <div class="text-body-small">
                       <strong>Warning:</strong> Changing the customer code will update all related records (policies, documents, todos).
                       The page will refresh with the new code.
                     </div>
@@ -2266,7 +2266,7 @@ onMounted(async () => {
 
               <!-- Personal Info -->
               <VCol cols="12" v-if="clientForm.customer_type === 'personal'">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Personal Details</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Personal Details</div>
               </VCol>
               <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
                 <VTextField
@@ -2297,7 +2297,7 @@ onMounted(async () => {
 
               <!-- Commercial Info -->
               <VCol cols="12" v-if="clientForm.customer_type === 'commercial'">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Commercial Details</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Commercial Details</div>
               </VCol>
               <VCol cols="12" md="6" v-if="clientForm.customer_type === 'commercial'">
                 <VTextField
@@ -2314,11 +2314,11 @@ onMounted(async () => {
 
               <!-- Contact Info -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Contact Information</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Contact Information</div>
               </VCol>
               <!-- Phone Numbers Management -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-4">Phone Numbers</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-4">Phone Numbers</div>
                 <div class="d-flex align-center mb-2">
                   <VSpacer />
                   <VBtn
@@ -2373,7 +2373,7 @@ onMounted(async () => {
 
               <!-- Email Addresses Management -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Email Addresses</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Email Addresses</div>
                 <div class="d-flex align-center mb-2">
                   <VSpacer />
                   <VBtn
@@ -2429,7 +2429,7 @@ onMounted(async () => {
 
               <!-- Address -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Address</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Address</div>
               </VCol>
               <VCol cols="12">
                 <VTextField
@@ -2531,14 +2531,14 @@ onMounted(async () => {
                   <VIcon icon="lucide:info" class="me-2" />
                   <div>
                     <div class="font-weight-medium">Email Address: {{ client?.email }}</div>
-                    <div class="text-caption">This will open your default email client</div>
+                    <div class="text-body-small">This will open your default email client</div>
                   </div>
                 </div>
               </VAlert>
             </VCol>
             
             <VCol cols="12">
-              <div class="text-subtitle-2 mb-2">Choose Email Type:</div>
+              <div class="text-label-large mb-2">Choose Email Type:</div>
             </VCol>
             
             <VCol cols="12">
@@ -2551,7 +2551,7 @@ onMounted(async () => {
                   <template #label>
                     <div>
                       <div class="font-weight-medium">{{ template.name }}</div>
-                      <div class="text-caption text-medium-emphasis">{{ template.subject }}</div>
+                      <div class="text-body-small text-medium-emphasis">{{ template.subject }}</div>
                     </div>
                   </template>
                 </VRadio>
@@ -2559,7 +2559,7 @@ onMounted(async () => {
                   <template #label>
                     <div>
                       <div class="font-weight-medium">Blank Email</div>
-                      <div class="text-caption text-medium-emphasis">Start with an empty email</div>
+                      <div class="text-body-small text-medium-emphasis">Start with an empty email</div>
                     </div>
                   </template>
                 </VRadio>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useRouter } from 'vue-router'
 
 defineOptions({ inheritAttrs: false })
@@ -39,7 +39,7 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
       <span>Upcoming Renewals</span>
       <VBtn size="small" variant="text" to="/renewals">View All</VBtn>
     </VCardTitle>
-    <VCardSubtitle class="text-body-2">Expiring in next 5 days</VCardSubtitle>
+    <VCardSubtitle class="text-body-medium">Expiring in next 5 days</VCardSubtitle>
     <VDivider />
     <VCardText>
       <VList v-if="upcomingRenewals?.length" lines="two">
@@ -58,7 +58,7 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No upcoming renewals</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No upcoming renewals</p>
     </VCardText>
   </template>
 
@@ -93,7 +93,7 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">Loading...</p>
+      <p v-else class="text-body-medium text-medium-emphasis">Loading...</p>
     </VCardText>
   </template>
 
@@ -121,7 +121,7 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">Loading...</p>
+      <p v-else class="text-body-medium text-medium-emphasis">Loading...</p>
     </VCardText>
   </template>
 
@@ -131,12 +131,12 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
     <VDivider />
     <VCardText v-if="monthOverMonth">
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">This Month</div>
-        <div class="text-h5">${{ fmt(monthOverMonth.current?.totalcommission) }}</div>
+        <div class="text-body-small text-medium-emphasis">This Month</div>
+        <div class="text-headline-medium">${{ fmt(monthOverMonth.current?.totalcommission) }}</div>
       </div>
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">Last Month</div>
-        <div class="text-body-1">${{ fmt(monthOverMonth.previous?.totalcommission) }}</div>
+        <div class="text-body-small text-medium-emphasis">Last Month</div>
+        <div class="text-body-large">${{ fmt(monthOverMonth.previous?.totalcommission) }}</div>
       </div>
       <VChip
         :color="parseFloat(monthOverMonth.change) >= 0 ? 'success' : 'error'"
@@ -156,12 +156,12 @@ const fmtDate = (s?: string | null): string => props.formatDate?.(s ?? '') ?? ''
     <VDivider />
     <VCardText v-if="yearOverYear">
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">This Year</div>
-        <div class="text-h5">${{ fmt(yearOverYear.current?.totalcommission) }}</div>
+        <div class="text-body-small text-medium-emphasis">This Year</div>
+        <div class="text-headline-medium">${{ fmt(yearOverYear.current?.totalcommission) }}</div>
       </div>
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">Last Year</div>
-        <div class="text-body-1">${{ fmt(yearOverYear.previous?.totalcommission) }}</div>
+        <div class="text-body-small text-medium-emphasis">Last Year</div>
+        <div class="text-body-large">${{ fmt(yearOverYear.previous?.totalcommission) }}</div>
       </div>
       <VChip
         :color="parseFloat(yearOverYear.change) >= 0 ? 'success' : 'error'"

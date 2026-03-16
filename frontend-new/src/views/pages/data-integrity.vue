@@ -204,11 +204,11 @@ onMounted(() => {
   <div>
     <!-- Header -->
     <div class="mb-6">
-      <h1 class="text-h4 font-weight-bold mb-2">
+      <h1 class="text-headline-large font-weight-bold mb-2">
         <VIcon icon="lucide:database" class="me-2" />
         Data Integrity - Policies
       </h1>
-      <p class="text-body-1 text-medium-emphasis">
+      <p class="text-body-large text-medium-emphasis">
         Review and fix policies with missing critical information
       </p>
     </div>
@@ -226,10 +226,10 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between">
               <div>
-                <p class="text-caption text-medium-emphasis mb-1">
+                <p class="text-body-small text-medium-emphasis mb-1">
                   {{ card.title }}
                 </p>
-                <h3 class="text-h4 font-weight-bold">
+                <h3 class="text-headline-large font-weight-bold">
                   {{ card.value }}
                 </h3>
               </div>
@@ -289,7 +289,7 @@ onMounted(() => {
         <template #item.client_name="{ item }">
           <div>
             <div class="font-weight-medium">{{ item.client_name }}</div>
-            <div class="text-caption text-medium-emphasis">
+            <div class="text-body-small text-medium-emphasis">
               {{ item.customer_type === 'commercial' ? 'Commercial' : 'Personal' }}
             </div>
           </div>
@@ -370,8 +370,8 @@ onMounted(() => {
         <template #no-data>
           <div class="text-center pa-4">
             <VIcon icon="lucide:check-circle" size="48" color="success" class="mb-2" />
-            <p class="text-h6 mb-1">All Clear!</p>
-            <p class="text-body-2 text-medium-emphasis">
+            <p class="text-headline-small mb-1">All Clear!</p>
+            <p class="text-body-medium text-medium-emphasis">
               No policies found with missing critical data
             </p>
           </div>

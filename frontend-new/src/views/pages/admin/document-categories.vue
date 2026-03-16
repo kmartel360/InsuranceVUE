@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import documentApi from '@/services/documentApi'
@@ -224,8 +224,8 @@ onMounted(async () => {
       <VCol cols="12">
         <div class="d-flex justify-space-between align-center">
           <div>
-            <h2 class="text-h4 mb-2">Document Categories</h2>
-            <p class="text-body-1 text-medium-emphasis">
+            <h2 class="text-headline-large mb-2">Document Categories</h2>
+            <p class="text-body-large text-medium-emphasis">
               Manage document categories for organizing client and business documents
             </p>
           </div>
@@ -282,7 +282,7 @@ onMounted(async () => {
         
         <div v-else-if="filteredCategories.length === 0" class="text-center pa-8">
           <VIcon icon="lucide:folder" size="64" color="grey" class="mb-4" />
-          <div class="text-h6 text-medium-emphasis">No categories found</div>
+          <div class="text-headline-small text-medium-emphasis">No categories found</div>
         </div>
         
         <VueDraggable
@@ -320,7 +320,7 @@ onMounted(async () => {
                   <!-- Name & Description -->
                   <VCol>
                     <div class="font-weight-medium">{{ item.name }}</div>
-                    <div v-if="item.description" class="text-caption text-medium-emphasis">
+                    <div v-if="item.description" class="text-body-small text-medium-emphasis">
                       {{ item.description }}
                     </div>
                   </VCol>

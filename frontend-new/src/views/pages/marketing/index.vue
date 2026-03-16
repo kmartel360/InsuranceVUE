@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, computed, onMounted } from 'vue'
 import { clientApi, referralApi, emailTemplateApi } from '@/services/api'
@@ -426,7 +426,7 @@ onMounted(async () => {
             <VRow>
               <!-- Segment Cards -->
               <VCol cols="12">
-                <div class="text-h6 mb-4">Target Segments</div>
+                <div class="text-headline-small mb-4">Target Segments</div>
                 <VRow>
                   <VCol
                     v-for="segment in segments"
@@ -447,9 +447,9 @@ onMounted(async () => {
                       <VCardText>
                         <div class="d-flex align-center mb-2">
                           <VIcon :icon="segment.icon" :color="segment.color" size="24" class="me-2" />
-                          <div class="text-subtitle-1 font-weight-medium">{{ segment.name }}</div>
+                          <div class="text-body-large font-weight-medium">{{ segment.name }}</div>
                         </div>
-                        <div class="text-caption text-medium-emphasis">
+                        <div class="text-body-small text-medium-emphasis">
                           {{ segment.description }}
                         </div>
                       </VCardText>

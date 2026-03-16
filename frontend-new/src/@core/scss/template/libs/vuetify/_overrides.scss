@@ -1,4 +1,4 @@
-@use "@core/scss/base/utils";
+﻿@use "@core/scss/base/utils";
 @use "@configured-variables" as variables;
 
 // 👉 Body
@@ -8,24 +8,24 @@ body {
 }
 
 // 👉 Typography
-.text-h1,
-.text-h2,
-.text-h3,
-.text-h4,
-.text-h5,
-.text-h6,
-.text-overline,
+.text-display-large,
+.text-display-medium,
+.text-display-small,
+.text-headline-large,
+.text-headline-medium,
+.text-headline-small,
+.text-label-small,
 .v-input {
   color: rgba(var(--v-theme-on-background), var(--v-high-emphasis-opacity));
 }
 
-.text-caption{
+.text-body-small{
   color: rgba(var(--v-theme-on-background), var(--v-disabled-opacity));
 }
 
 .v-card-subtitle,
-.text-subtitle-1,
-.text-subtitle-2 {
+.text-body-large,
+.text-label-large {
   color: rgba(var(--v-theme-on-background), 0.55);
 }
 

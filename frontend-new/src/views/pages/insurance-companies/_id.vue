@@ -295,8 +295,8 @@ onMounted(async () => {
           </VBtn>
           <VIcon icon="lucide:building" size="28" class="me-3" color="primary" />
           <div class="flex-grow-1">
-            <div class="text-h5 font-weight-bold">{{ company.name }}</div>
-            <div class="text-caption text-medium-emphasis">
+            <div class="text-headline-medium font-weight-bold">{{ company.name }}</div>
+            <div class="text-body-small text-medium-emphasis">
               {{ [company.city, company.province].filter(Boolean).join(', ') || 'No location set' }}
             </div>
           </div>
@@ -359,7 +359,7 @@ onMounted(async () => {
                 </VCol>
 
                 <VCol cols="12">
-                  <div class="text-subtitle-2 text-medium-emphasis mb-3 d-flex align-center">
+                  <div class="text-label-large text-medium-emphasis mb-3 d-flex align-center">
                     <VIcon icon="lucide:map-pin" size="16" class="me-1" />
                     Address
                   </div>
@@ -410,7 +410,7 @@ onMounted(async () => {
 
                 <VCol cols="12">
                   <VDivider class="my-2" />
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     <VIcon icon="lucide:calendar" size="14" class="me-1" />
                     Created: {{ company.created_at || '—' }}
                   </div>
@@ -488,7 +488,7 @@ onMounted(async () => {
                 <tr v-for="agreement in filteredAgreements" :key="agreement.id">
                   <td class="font-weight-medium">
                     {{ getLobName(agreement.line_of_business_id) }}
-                    <span v-if="agreement.label" class="text-caption text-medium-emphasis ms-1">({{ agreement.label }})</span>
+                    <span v-if="agreement.label" class="text-body-small text-medium-emphasis ms-1">({{ agreement.label }})</span>
                   </td>
                   <td class="font-weight-bold text-success">
                     {{ formatRate(agreement.commission_rate) }}
@@ -496,10 +496,10 @@ onMounted(async () => {
                   <td>{{ formatDate(agreement.effective_date) }}</td>
                   <td>{{ agreement.end_date ? formatDate(agreement.end_date) : '—' }}</td>
                   <td>
-                    <span v-if="agreement.transaction_types" class="text-caption">{{ agreement.transaction_types }}</span>
-                    <span v-else class="text-caption text-medium-emphasis">All</span>
+                    <span v-if="agreement.transaction_types" class="text-body-small">{{ agreement.transaction_types }}</span>
+                    <span v-else class="text-body-small text-medium-emphasis">All</span>
                   </td>
-                  <td class="text-caption text-medium-emphasis" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                  <td class="text-body-small text-medium-emphasis" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                     {{ agreement.notes || '—' }}
                   </td>
                   <td>
@@ -523,8 +523,8 @@ onMounted(async () => {
 
             <VCardText v-else class="text-center py-12">
               <VIcon icon="lucide:files" size="56" color="grey-lighten-2" class="mb-3" />
-              <div class="text-h6 mb-1">No Agreements Found</div>
-              <div class="text-body-2 text-medium-emphasis mb-4">
+              <div class="text-headline-small mb-1">No Agreements Found</div>
+              <div class="text-body-medium text-medium-emphasis mb-4">
                 Create commission rate agreements for {{ company.name }}
               </div>
               <VBtn color="primary" @click="openCreateAgreement">
@@ -669,8 +669,8 @@ onMounted(async () => {
                     {{ getLobName(conflict.line_of_business_id) }}
                     <span v-if="conflict.label" class="text-medium-emphasis ms-1">({{ conflict.label }})</span>
                   </div>
-                  <div class="text-body-2">Rate: {{ formatRate(conflict.commission_rate) }}</div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-medium">Rate: {{ formatRate(conflict.commission_rate) }}</div>
+                  <div class="text-body-small text-medium-emphasis">
                     {{ formatDate(conflict.effective_date) }} → {{ conflict.end_date ? formatDate(conflict.end_date) : 'Ongoing' }}
                   </div>
                 </div>

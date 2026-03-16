@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import americanBank from '@images/logos/american-bank.png'
 import aws from '@images/logos/aws.png'
 import citiBank from '@images/logos/citi-bank.png'
@@ -88,7 +88,7 @@ const withdraws = [
           <VCardTitle>Deposit</VCardTitle>
 
           <template #append>
-            <h6 class="text-h6">
+            <h6 class="text-headline-small">
               <a
                 href="javascript:void(0)"
                 class="text-primary"
@@ -116,7 +116,7 @@ const withdraws = [
               <VListItemTitle class="font-weight-medium mb-1">
                 {{ deposit.title }}
               </VListItemTitle>
-              <VListItemSubtitle class="text-body-1">
+              <VListItemSubtitle class="text-body-large">
                 {{ deposit.subtitle }}
               </VListItemSubtitle>
 
@@ -140,7 +140,7 @@ const withdraws = [
           <VCardTitle>Withdraw</VCardTitle>
 
           <template #append>
-            <h6 class="text-h6">
+            <h6 class="text-headline-small">
               <a
                 href="javascript:void(0)"
                 class="text-primary"
@@ -168,7 +168,7 @@ const withdraws = [
               <VListItemTitle class="font-weight-medium mb-1">
                 {{ withdraw.title }}
               </VListItemTitle>
-              <VListItemSubtitle class="text-body-1">
+              <VListItemSubtitle class="text-body-large">
                 {{ withdraw.subtitle }}
               </VListItemSubtitle>
 

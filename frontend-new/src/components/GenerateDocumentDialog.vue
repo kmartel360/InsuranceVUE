@@ -781,7 +781,7 @@ onMounted(async () => {
               <div class="font-weight-medium">
                 {{ template.name }}
               </div>
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-body-small text-medium-emphasis">
                 {{ template.category }} • {{ template.file_path?.split('/').pop() || 'Template' }}
               </div>
             </div>
@@ -841,10 +841,10 @@ onMounted(async () => {
                   size="24"
                 />
                 <div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     Client
                   </div>
-                  <div class="text-body-2 font-weight-medium">
+                  <div class="text-body-medium font-weight-medium">
                     {{ selectedClientDetails?.display_name }}
                   </div>
                 </div>
@@ -868,10 +868,10 @@ onMounted(async () => {
                   size="24"
                 />
                 <div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     Policy
                   </div>
-                  <div class="text-body-2 font-weight-medium">
+                  <div class="text-body-medium font-weight-medium">
                     {{ selectedPolicyDetails?.policy_number }}
                   </div>
                 </div>
@@ -891,7 +891,7 @@ onMounted(async () => {
             <!-- Template Selection -->
             <VCard v-if="step.key === 'template'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Select Document Template
                 </div>
                 
@@ -910,7 +910,7 @@ onMounted(async () => {
                     >
                       <template #item="{ props: itemProps, item }">
                         <VListItem v-bind="itemProps">
-                          <VListItemSubtitle class="text-caption">
+                          <VListItemSubtitle class="text-body-small">
                             {{ item.description }}
                           </VListItemSubtitle>
                         </VListItem>
@@ -970,7 +970,7 @@ onMounted(async () => {
             <!-- Client Selection -->
             <VCard v-if="step.key === 'client'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Select Client
                 </div>
                 
@@ -1024,7 +1024,7 @@ onMounted(async () => {
             <!-- Policy Selection -->
             <VCard v-else-if="step.key === 'policy'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Select Policy
                 </div>
 
@@ -1050,7 +1050,7 @@ onMounted(async () => {
                     <VListItemSubtitle>
                       {{ policy.insurance_company_name }} • {{ policy.policy_type_name }}
                     </VListItemSubtitle>
-                    <VListItemSubtitle class="text-caption mt-1">
+                    <VListItemSubtitle class="text-body-small mt-1">
                       <VIcon icon="lucide:calendar" size="x-small" class="me-1" />
                       {{ policy.start_date }} to {{ policy.expiry_date }}
                     </VListItemSubtitle>
@@ -1078,13 +1078,13 @@ onMounted(async () => {
             <!-- Certificate Details -->
             <VCard v-else-if="step.key === 'certificate'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Certificate Details
                 </div>
 
                 <!-- Certificate Holder -->
                 <VCard v-if="needsCertificateHolder" variant="outlined" class="mb-4">
-                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                  <VCardTitle class="text-body-large bg-grey-lighten-4">
                     <VIcon icon="lucide:briefcase" class="me-2" />
                     Certificate Holder
                     <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
@@ -1119,7 +1119,7 @@ onMounted(async () => {
 
                 <!-- Named Insured -->
                 <VCard v-if="needsNamedInsured" variant="outlined" class="mb-4">
-                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                  <VCardTitle class="text-body-large bg-grey-lighten-4">
                     <VIcon icon="lucide:user-check" class="me-2" />
                     Named Insured
                     <VChip size="small" class="ms-2" color="info" variant="outlined">Optional</VChip>
@@ -1172,7 +1172,7 @@ onMounted(async () => {
 
                 <!-- Commercial Coverage Display -->
                 <VCard v-if="needsCoverages" variant="outlined" class="mb-4">
-                  <VCardTitle class="text-subtitle-1 bg-grey-lighten-4">
+                  <VCardTitle class="text-body-large bg-grey-lighten-4">
                     <VIcon icon="lucide:shield-check" class="me-2" />
                     Commercial Coverages
                   </VCardTitle>
@@ -1189,7 +1189,7 @@ onMounted(async () => {
                     <div v-else>
                       <!-- Liability Coverage -->
                       <div v-if="commercialCoverage.liability_data" class="mb-4">
-                        <div class="text-subtitle-2 font-weight-bold mb-2">
+                        <div class="text-label-large font-weight-bold mb-2">
                           <VIcon icon="lucide:shield" class="me-1" size="18" />
                           Liability Coverage
                         </div>
@@ -1223,7 +1223,7 @@ onMounted(async () => {
                       
                       <!-- Property Coverage -->
                       <div v-if="commercialCoverage.property_data" class="mb-4">
-                        <div class="text-subtitle-2 font-weight-bold mb-2">
+                        <div class="text-label-large font-weight-bold mb-2">
                           <VIcon icon="lucide:building" class="me-1" size="18" />
                           Property Coverage
                         </div>
@@ -1255,7 +1255,7 @@ onMounted(async () => {
             <!-- Custom Fields -->
             <VCard v-else-if="step.key === 'custom'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Custom Field Values
                 </div>
 
@@ -1309,7 +1309,7 @@ onMounted(async () => {
             <!-- Review -->
             <VCard v-else-if="step.key === 'review'" variant="outlined">
               <VCardText>
-                <div class="text-h6 mb-4">
+                <div class="text-headline-small mb-4">
                   Review & Generate
                 </div>
 
@@ -1344,7 +1344,7 @@ onMounted(async () => {
                     </template>
                     <VListItemTitle>Custom Fields</VListItemTitle>
                     <VListItemSubtitle>
-                      <div v-for="field in customFields" :key="field.name" class="text-caption">
+                      <div v-for="field in customFields" :key="field.name" class="text-body-small">
                         {{ field.name }}: {{ customValues[field.name] || '(empty)' }}
                       </div>
                     </VListItemSubtitle>
@@ -1353,7 +1353,7 @@ onMounted(async () => {
 
                 <VDivider class="my-4" />
 
-                <div class="text-subtitle-1 mb-3">Activity Tracking</div>
+                <div class="text-body-large mb-3">Activity Tracking</div>
                 <ActivityFieldsSection
                   v-model="activityParams"
                   :default-open="false"

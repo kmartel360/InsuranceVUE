@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, onMounted } from 'vue'
 import templateManagementService from '@/services/templateManagementService'
@@ -38,10 +38,10 @@ onMounted(() => {
           <VIcon>lucide:arrow-left</VIcon>
         </VBtn>
         <div class="ms-3">
-          <h2 class="text-h4 mb-1">
+          <h2 class="text-headline-large mb-1">
             Application Type Builder
           </h2>
-          <p class="text-body-2 text-medium-emphasis mb-0">
+          <p class="text-body-medium text-medium-emphasis mb-0">
             Configure application types, select sections, and assign templates
           </p>
         </div>
@@ -86,10 +86,10 @@ onMounted(() => {
               </VChip>
             </div>
 
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               {{ appType.name }}
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-3">
+            <p class="text-body-medium text-medium-emphasis mb-3">
               {{ appType.description || 'No description' }}
             </p>
 
@@ -129,10 +129,10 @@ onMounted(() => {
             <VIcon size="64" color="grey" class="mb-4">
               lucide:grid-2x2
             </VIcon>
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               No application types found
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-4">
+            <p class="text-body-medium text-medium-emphasis mb-4">
               Create your first application type to get started
             </p>
           </VCardText>

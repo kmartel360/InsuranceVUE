@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 
 defineOptions({ inheritAttrs: false })
@@ -41,18 +41,18 @@ const premiumVolumePoints = computed<string>(() => {
     <VCardText v-if="monthlyEarnings">
       <VRow>
         <VCol cols="6">
-          <div class="text-caption text-medium-emphasis">New Business</div>
-          <div class="text-h6 text-success">${{ fmt(monthlyEarnings.newbusinesscommission) }}</div>
+          <div class="text-body-small text-medium-emphasis">New Business</div>
+          <div class="text-headline-small text-success">${{ fmt(monthlyEarnings.newbusinesscommission) }}</div>
         </VCol>
         <VCol cols="6">
-          <div class="text-caption text-medium-emphasis">Renewals</div>
-          <div class="text-h6 text-primary">${{ fmt(monthlyEarnings.renewalcommission) }}</div>
+          <div class="text-body-small text-medium-emphasis">Renewals</div>
+          <div class="text-headline-small text-primary">${{ fmt(monthlyEarnings.renewalcommission) }}</div>
         </VCol>
         <VCol cols="12">
           <VDivider class="my-2" />
           <div class="d-flex justify-space-between align-center">
-            <span class="text-body-1 font-weight-medium">Total</span>
-            <span class="text-h5">${{ fmt(monthlyEarnings.totalcommission) }}</span>
+            <span class="text-body-large font-weight-medium">Total</span>
+            <span class="text-headline-medium">${{ fmt(monthlyEarnings.totalcommission) }}</span>
           </div>
         </VCol>
       </VRow>
@@ -67,17 +67,17 @@ const premiumVolumePoints = computed<string>(() => {
     <VCardTitle>Year-to-Date Earnings</VCardTitle>
     <VDivider />
     <VCardText v-if="ytdEarnings">
-      <div class="text-h4 text-primary mb-2">
+      <div class="text-headline-large text-primary mb-2">
         ${{ fmt(ytdEarnings.totalcommission) }}
       </div>
-      <div class="text-caption text-medium-emphasis">Total Commission</div>
+      <div class="text-body-small text-medium-emphasis">Total Commission</div>
       <VDivider class="my-3" />
       <div class="d-flex justify-space-between mb-2">
-        <span class="text-body-2">New Business:</span>
+        <span class="text-body-medium">New Business:</span>
         <span class="font-weight-medium">${{ fmt(ytdEarnings.newbusinesscommission) }}</span>
       </div>
       <div class="d-flex justify-space-between">
-        <span class="text-body-2">Renewals:</span>
+        <span class="text-body-medium">Renewals:</span>
         <span class="font-weight-medium">${{ fmt(ytdEarnings.renewalcommission) }}</span>
       </div>
     </VCardText>
@@ -92,14 +92,14 @@ const premiumVolumePoints = computed<string>(() => {
     <VDivider />
     <VCardText v-if="bookValue">
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">Total Premium</div>
-        <div class="text-h5">${{ fmt(bookValue.totalPremium) }}</div>
+        <div class="text-body-small text-medium-emphasis">Total Premium</div>
+        <div class="text-headline-medium">${{ fmt(bookValue.totalPremium) }}</div>
       </div>
       <div class="mb-3">
-        <div class="text-caption text-medium-emphasis">Annual Commission</div>
-        <div class="text-h5 text-primary">${{ fmt(bookValue.totalCommission) }}</div>
+        <div class="text-body-small text-medium-emphasis">Annual Commission</div>
+        <div class="text-headline-medium text-primary">${{ fmt(bookValue.totalCommission) }}</div>
       </div>
-      <div class="text-caption text-medium-emphasis">
+      <div class="text-body-small text-medium-emphasis">
         {{ bookValue.count }} active policies
       </div>
     </VCardText>
@@ -141,11 +141,11 @@ const premiumVolumePoints = computed<string>(() => {
         
         <!-- Labels -->
         <div class="d-flex justify-space-between mt-2">
-          <span class="text-caption">{{ premiumVolume[0]?.label }}</span>
-          <span class="text-caption">{{ premiumVolume[premiumVolume.length - 1]?.label }}</span>
+          <span class="text-body-small">{{ premiumVolume[0]?.label }}</span>
+          <span class="text-body-small">{{ premiumVolume[premiumVolume.length - 1]?.label }}</span>
         </div>
       </div>
-      <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No data available</p>
     </VCardText>
   </template>
 
@@ -162,7 +162,7 @@ const premiumVolumePoints = computed<string>(() => {
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No data available</p>
     </VCardText>
   </template>
   </div>

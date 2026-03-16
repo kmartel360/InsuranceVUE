@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, computed, onMounted } from 'vue'
 import { emailTemplateApi } from '@/services/api'
@@ -297,7 +297,7 @@ onMounted(() => {
         <VRow>
           <!-- Template Selection Sidebar -->
           <VCol cols="12" md="3">
-            <div class="text-subtitle-2 mb-3">Select Template</div>
+            <div class="text-label-large mb-3">Select Template</div>
             <VList>
               <VListItem
                 v-for="template in templateList"
@@ -313,7 +313,7 @@ onMounted(() => {
             <VDivider class="my-4" />
             
             <div class="d-flex align-center justify-space-between mb-3">
-              <div class="text-subtitle-2">Available Variables</div>
+              <div class="text-label-large">Available Variables</div>
             </div>
             
             <VBtn
@@ -326,7 +326,7 @@ onMounted(() => {
               View All Variables
             </VBtn>
             
-            <div class="text-caption text-medium-emphasis mt-3">
+            <div class="text-body-small text-medium-emphasis mt-3">
               Click to see all available variables from Client, Policy, and Insurance Company models.
             </div>
           </VCol>
@@ -385,7 +385,7 @@ onMounted(() => {
                 />
                 
                 <div class="d-flex align-center justify-space-between mb-2">
-                  <label class="text-body-2 text-medium-emphasis">Email Body</label>
+                  <label class="text-body-medium text-medium-emphasis">Email Body</label>
                   <VBtn
                     size="small"
                     variant="outlined"
@@ -430,14 +430,14 @@ onMounted(() => {
         
         <VCardText>
           <div class="mb-4">
-            <div class="text-subtitle-2 mb-2">Subject:</div>
+            <div class="text-label-large mb-2">Subject:</div>
             <div class="pa-3 bg-surface-variant rounded">
               {{ previewSubjectText }}
             </div>
           </div>
           
           <div>
-            <div class="text-subtitle-2 mb-2">Body:</div>
+            <div class="text-label-large mb-2">Body:</div>
             <div class="pa-3 bg-surface-variant rounded" style="white-space: pre-wrap; font-family: monospace;">{{ previewSampleText }}</div>
           </div>
         </VCardText>

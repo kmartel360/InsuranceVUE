@@ -68,7 +68,7 @@ const priorityOptions: PriorityOption[] = [
     color="primary"
     class="mb-4"
   >
-    <VCardTitle class="text-body-1 d-flex align-center">
+    <VCardTitle class="text-body-large d-flex align-center">
       <VIcon
         icon="lucide:files"
         size="20"

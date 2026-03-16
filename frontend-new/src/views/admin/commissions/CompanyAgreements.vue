@@ -186,10 +186,10 @@ onMounted(() => {
       <VCol cols="12">
         <div class="d-flex justify-space-between align-center mb-6">
           <div>
-            <h2 class="text-h4 font-weight-bold mb-1">
+            <h2 class="text-headline-large font-weight-bold mb-1">
               Company Agreements
             </h2>
-            <p class="text-body-1 text-medium-emphasis">
+            <p class="text-body-large text-medium-emphasis">
               Manage commission rates with insurance companies
             </p>
           </div>
@@ -357,10 +357,10 @@ onMounted(() => {
             color="grey-lighten-2"
             class="mb-4"
           />
-          <h3 class="text-h5 mb-2">
+          <h3 class="text-headline-medium mb-2">
             No Agreements Found
           </h3>
-          <p class="text-body-1 text-medium-emphasis mb-4">
+          <p class="text-body-large text-medium-emphasis mb-4">
             Create commission rate agreements with insurance companies
           </p>
           <VBtn
@@ -487,7 +487,7 @@ onMounted(() => {
       max-width="700"
     >
       <VCard>
-        <VCardTitle class="text-h5 bg-info-lighten">
+        <VCardTitle class="text-headline-medium bg-info-lighten">
           <VIcon
             icon="lucide:info"
             class="me-2"
@@ -517,11 +517,11 @@ onMounted(() => {
                     <div class="font-weight-bold">
                       {{ getCompanyName(conflict.insurance_company_id) }} - {{ getPolicyTypeName(conflict.line_of_business_id) }}
                     </div>
-                    <div class="text-body-2">
+                    <div class="text-body-medium">
                       Rate: {{ formatRate(conflict.commission_rate) }}
                       <span v-if="conflict.label" class="ms-2 text-medium-emphasis">({{ conflict.label }})</span>
                     </div>
-                    <div class="text-caption text-medium-emphasis">
+                    <div class="text-body-small text-medium-emphasis">
                       {{ formatDate(conflict.effective_date) }} to {{ conflict.end_date ? formatDate(conflict.end_date) : 'Ongoing' }}
                     </div>
                   </div>

@@ -461,7 +461,7 @@ onMounted(async () => {
           </template>
 
           <template #item.notes="{ item }">
-            <span v-if="item.notes" class="text-body-2">{{ item.notes }}</span>
+            <span v-if="item.notes" class="text-body-medium">{{ item.notes }}</span>
             <span v-else class="text-disabled">—</span>
           </template>
 
@@ -541,8 +541,8 @@ onMounted(async () => {
                 color="grey"
                 class="mb-2"
               />
-              <div class="text-h6 mb-1">No documents yet</div>
-              <div class="text-caption text-disabled mb-4">
+              <div class="text-headline-small mb-1">No documents yet</div>
+              <div class="text-body-small text-disabled mb-4">
                 Upload your first document to get started
               </div>
               <VBtn
@@ -672,8 +672,8 @@ onMounted(async () => {
                 color="grey"
                 class="mb-4"
               />
-              <div class="text-h6 mb-2">Preview not available</div>
-              <div class="text-body-2 text-disabled mb-6">
+              <div class="text-headline-small mb-2">Preview not available</div>
+              <div class="text-body-medium text-disabled mb-6">
                 This file type cannot be previewed in the browser.
               </div>
               <VBtn
@@ -690,7 +690,7 @@ onMounted(async () => {
         <VDivider />
         
         <VCardActions class="d-flex justify-space-between">
-          <div class="text-caption text-disabled px-2">
+          <div class="text-body-small text-disabled px-2">
             <span v-if="documentToView?.category?.name">{{ documentToView.category.name }}</span>
             <span v-if="documentToView?.category?.name && documentToView?.policy?.policy_number"> • </span>
             <span v-if="documentToView?.policy?.policy_number">{{ documentToView.policy.policy_number }}</span>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
@@ -412,26 +412,26 @@ onMounted(async () => {
         <VRow>
           <VCol cols="12" md="3">
             <div class="text-center pa-4">
-              <div class="text-h4 font-weight-bold primary--text">
+              <div class="text-headline-large font-weight-bold primary--text">
                 {{ formatCurrency(taxSummary.grand_total || 0) }}
               </div>
-              <div class="text-caption text-medium-emphasis">Total Expenses</div>
+              <div class="text-body-small text-medium-emphasis">Total Expenses</div>
             </div>
           </VCol>
           <VCol cols="12" md="3">
             <div class="text-center pa-4">
-              <div class="text-h4 font-weight-bold">
+              <div class="text-headline-large font-weight-bold">
                 {{ taxSummary.total_receipts || 0 }}
               </div>
-              <div class="text-caption text-medium-emphasis">Total Receipts</div>
+              <div class="text-body-small text-medium-emphasis">Total Receipts</div>
             </div>
           </VCol>
           <VCol cols="12" md="3">
             <div class="text-center pa-4">
-              <div class="text-h4 font-weight-bold">
+              <div class="text-headline-large font-weight-bold">
                 {{ taxSummary.categories?.length || 0 }}
               </div>
-              <div class="text-caption text-medium-emphasis">Categories Used</div>
+              <div class="text-body-small text-medium-emphasis">Categories Used</div>
             </div>
           </VCol>
           <VCol cols="12" md="3">
@@ -452,7 +452,7 @@ onMounted(async () => {
         <!-- Category Breakdown -->
         <VDivider class="my-4" />
         <div v-if="taxSummary.categories?.length > 0">
-          <div class="text-subtitle-1 font-weight-medium mb-3">Breakdown by Category</div>
+          <div class="text-body-large font-weight-medium mb-3">Breakdown by Category</div>
           <VExpansionPanels>
             <VExpansionPanel
               v-for="category in taxSummary.categories"
@@ -466,7 +466,7 @@ onMounted(async () => {
                     </VChip>
                     {{ category.tax_category.label }}
                   </div>
-                  <div class="text-h6 font-weight-bold">
+                  <div class="text-headline-small font-weight-bold">
                     {{ formatCurrency(category.total_amount) }}
                   </div>
                 </div>

@@ -265,10 +265,10 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
                 class="mb-2"
                 :color="dragging ? 'primary' : 'grey'"
               />
-              <div class="text-h6 mb-1">
+              <div class="text-headline-small mb-1">
                 {{ fileEntries.length > 0 ? `${fileEntries.length} file${fileEntries.length > 1 ? 's' : ''} selected` : 'Drop files here or click to browse' }}
               </div>
-              <div class="text-caption text-disabled">
+              <div class="text-body-small text-disabled">
                 Max 10MB per file - PDF, Images, Office docs, Text
               </div>
               <input
@@ -283,7 +283,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
 
           <!-- Selected Files List with Individual Settings -->
           <VCol v-if="fileEntries.length > 0" cols="12">
-            <div class="text-subtitle-2 font-weight-medium mb-3">
+            <div class="text-label-large font-weight-medium mb-3">
               Files to Upload ({{ fileEntries.length }})
             </div>
             
@@ -302,7 +302,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
                     />
                     <div class="flex-grow-1">
                       <div class="font-weight-medium">{{ entry.file.name }}</div>
-                      <div class="text-caption text-disabled">
+                      <div class="text-body-small text-disabled">
                         {{ (entry.file.size / 1024).toFixed(1) }} KB
                         <template v-if="entry.category">
                           • {{ categoryOptions.find(c => c.value === entry.category)?.title }}
@@ -373,7 +373,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
               height="8"
               rounded
             />
-            <div class="text-center text-caption mt-2">
+            <div class="text-center text-body-small mt-2">
               Uploading {{ uploadProgress }} of {{ uploadTotal }} files...
             </div>
           </VCol>

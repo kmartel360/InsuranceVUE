@@ -278,7 +278,7 @@ const submitAction = async (): Promise<void> => {
           density="compact"
           class="mb-4"
         >
-          <div class="text-body-2">
+          <div class="text-body-medium">
             <strong>Policy:</strong> {{ policy.policy_number }}<br>
             <strong>Current Premium:</strong> ${{ Number(policy.latest_premium || policy.premium || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
           </div>

@@ -333,7 +333,7 @@ onMounted(fetchStatement)
           <VRow class="align-center">
             <VCol cols="12" md="7">
               <div class="d-flex align-center gap-3 flex-wrap">
-                <h5 class="text-h5 font-weight-bold">
+                <h5 class="text-headline-medium font-weight-bold">
                   {{ statement.insurance_company_name }}
                 </h5>
                 <VChip
@@ -344,23 +344,23 @@ onMounted(fetchStatement)
                   {{ statement.status.replace('_', ' ') }}
                 </VChip>
               </div>
-              <p class="text-body-1 text-medium-emphasis mt-1 mb-0">
+              <p class="text-body-large text-medium-emphasis mt-1 mb-0">
                 {{ formatMonth(statement.statement_month) }}
                 <span class="mx-2">·</span>
                 Statement date: {{ statement.statement_date }}
                 <span v-if="statement.file_name" class="mx-2">·</span>
-                <span v-if="statement.file_name" class="text-caption">{{ statement.file_name }}</span>
+                <span v-if="statement.file_name" class="text-body-small">{{ statement.file_name }}</span>
               </p>
             </VCol>
             <VCol cols="12" md="5">
               <VRow density="compact">
                 <VCol cols="6">
-                  <div class="text-caption text-medium-emphasis">Reported Premium</div>
-                  <div class="text-h6 font-weight-medium">{{ formatCurrency(statement.reported_premium) }}</div>
+                  <div class="text-body-small text-medium-emphasis">Reported Premium</div>
+                  <div class="text-headline-small font-weight-medium">{{ formatCurrency(statement.reported_premium) }}</div>
                 </VCol>
                 <VCol cols="6">
-                  <div class="text-caption text-medium-emphasis">Reported Commission</div>
-                  <div class="text-h6 font-weight-medium">{{ formatCurrency(statement.reported_commission) }}</div>
+                  <div class="text-body-small text-medium-emphasis">Reported Commission</div>
+                  <div class="text-headline-small font-weight-medium">{{ formatCurrency(statement.reported_commission) }}</div>
                 </VCol>
               </VRow>
             </VCol>
@@ -372,20 +372,20 @@ onMounted(fetchStatement)
       <div v-if="summary" class="d-flex flex-wrap gap-3 mb-4">
         <VCard min-width="140" variant="tonal" color="primary">
           <VCardText class="pa-3 text-center">
-            <div class="text-h5 font-weight-bold">{{ summary.stats.total_items }}</div>
-            <div class="text-caption">Total Items</div>
+            <div class="text-headline-medium font-weight-bold">{{ summary.stats.total_items }}</div>
+            <div class="text-body-small">Total Items</div>
           </VCardText>
         </VCard>
         <VCard min-width="140" variant="tonal" color="success">
           <VCardText class="pa-3 text-center">
-            <div class="text-h5 font-weight-bold">{{ summary.stats.matched_items }}</div>
-            <div class="text-caption">Matched</div>
+            <div class="text-headline-medium font-weight-bold">{{ summary.stats.matched_items }}</div>
+            <div class="text-body-small">Matched</div>
           </VCardText>
         </VCard>
         <VCard min-width="140" variant="tonal" color="warning">
           <VCardText class="pa-3 text-center">
-            <div class="text-h5 font-weight-bold">{{ summary.stats.unmatched_items }}</div>
-            <div class="text-caption">Unmatched</div>
+            <div class="text-headline-medium font-weight-bold">{{ summary.stats.unmatched_items }}</div>
+            <div class="text-body-small">Unmatched</div>
           </VCardText>
         </VCard>
         <VCard
@@ -394,14 +394,14 @@ onMounted(fetchStatement)
           :color="summary.stats.discrepancy_total !== 0 ? 'error' : 'success'"
         >
           <VCardText class="pa-3 text-center">
-            <div class="text-h5 font-weight-bold">{{ formatCurrency(summary.stats.discrepancy_total) }}</div>
-            <div class="text-caption">Total Discrepancy</div>
+            <div class="text-headline-medium font-weight-bold">{{ formatCurrency(summary.stats.discrepancy_total) }}</div>
+            <div class="text-body-small">Total Discrepancy</div>
           </VCardText>
         </VCard>
         <VCard min-width="160" variant="tonal" color="info">
           <VCardText class="pa-3 text-center">
-            <div class="text-h5 font-weight-bold">{{ formatCurrency(summary.stats.raw_commission_total) }}</div>
-            <div class="text-caption">Matched Commission</div>
+            <div class="text-headline-medium font-weight-bold">{{ formatCurrency(summary.stats.raw_commission_total) }}</div>
+            <div class="text-body-small">Matched Commission</div>
           </VCardText>
         </VCard>
       </div>
@@ -461,7 +461,7 @@ onMounted(fetchStatement)
           <template #item.raw_policy_number="{ item }">
             <span class="font-weight-medium font-monospace">{{ item.raw_policy_number }}</span>
             <div v-if="item.policy_number && item.policy_number !== item.raw_policy_number"
-                 class="text-caption text-success">
+                 class="text-body-small text-success">
               → {{ item.policy_number }}
             </div>
           </template>
@@ -470,7 +470,7 @@ onMounted(fetchStatement)
           <template #item.raw_insured_name="{ item }">
             <span>{{ item.raw_insured_name ?? '—' }}</span>
             <div v-if="item.insured_name && item.insured_name !== item.raw_insured_name"
-                 class="text-caption text-success">
+                 class="text-body-small text-success">
               → {{ item.insured_name }}
             </div>
           </template>
@@ -555,7 +555,7 @@ onMounted(fetchStatement)
           <template #no-data>
             <div class="text-center pa-8">
               <VIcon icon="lucide:file-text" size="56" color="primary" class="mb-3 opacity-40" />
-              <p class="text-body-1 text-medium-emphasis">No line items yet</p>
+              <p class="text-body-large text-medium-emphasis">No line items yet</p>
               <VBtn
                 v-if="!isReconciled"
                 color="primary"
@@ -580,7 +580,7 @@ onMounted(fetchStatement)
         </VCardTitle>
         <VDivider />
         <VCardText class="pt-4">
-          <p class="text-body-2 text-medium-emphasis mb-3">
+          <p class="text-body-medium text-medium-emphasis mb-3">
             Paste comma-separated rows — one per line:<br>
             <code>policy_number, tx_type, insured_name, premium, comm_rate, commission</code>
           </p>
@@ -609,7 +609,7 @@ onMounted(fetchStatement)
         <VCardTitle class="pt-6 px-6">
           <VIcon icon="lucide:link" class="me-2" />
           Match to Policy Event
-          <span v-if="matchingItem" class="ms-2 text-body-2 text-medium-emphasis font-weight-regular">
+          <span v-if="matchingItem" class="ms-2 text-body-medium text-medium-emphasis font-weight-regular">
             — {{ matchingItem.raw_policy_number }}
           </span>
         </VCardTitle>

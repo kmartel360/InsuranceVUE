@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, onMounted, computed } from 'vue'
 import { getTemplates, deleteTemplate } from '@/services/templateApi'
@@ -269,10 +269,10 @@ onMounted(() => {
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
         <div>
-          <div class="text-h5">
+          <div class="text-headline-medium">
             Document Templates
           </div>
-          <div class="text-caption text-medium-emphasis">
+          <div class="text-body-small text-medium-emphasis">
             Manage .docx templates for automated document generation
           </div>
         </div>
@@ -447,10 +447,10 @@ onMounted(() => {
             >
               lucide:file-text
             </VIcon>
-            <div class="text-h6 text-medium-emphasis mb-2">
+            <div class="text-headline-small text-medium-emphasis mb-2">
               No templates found
             </div>
-            <div class="text-body-2 text-medium-emphasis mb-4">
+            <div class="text-body-medium text-medium-emphasis mb-4">
               Upload a .docx template to get started
             </div>
             <VBtn
@@ -534,7 +534,7 @@ onMounted(() => {
 
           <VDivider class="my-4" />
 
-          <div class="text-subtitle-2 mb-3">
+          <div class="text-label-large mb-3">
             <VIcon icon="lucide:file-lock" class="me-2" size="20" />
             Certificate Options
             <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>
@@ -604,7 +604,7 @@ onMounted(() => {
         <VCardTitle>Confirm Delete</VCardTitle>
         <VCardText>
           Are you sure you want to delete the template "{{ templateToDelete?.name }}"?
-          <div class="mt-2 text-caption text-medium-emphasis">
+          <div class="mt-2 text-body-small text-medium-emphasis">
             This will deactivate the template but preserve historical generation data.
           </div>
         </VCardText>

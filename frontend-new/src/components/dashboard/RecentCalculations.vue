@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import type { CommissionCalculation } from '@/types'
 
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
         </VListItemSubtitle>
 
         <template #append>
-          <div class="text-caption text-medium-emphasis">
+          <div class="text-body-small text-medium-emphasis">
             {{ formatDate(calc.created_at) }}
           </div>
         </template>
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
           color="grey-lighten-2"
           class="mb-2"
         />
-        <p class="text-body-2 text-medium-emphasis">
+        <p class="text-body-medium text-medium-emphasis">
           No recent calculations
         </p>
       </div>

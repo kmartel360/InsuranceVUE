@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import avatar1 from '@images/avatars/avatar-1.png'
 import avatar4 from '@images/avatars/avatar-4.png'
 import avatar8 from '@images/avatars/avatar-8.png'
@@ -81,14 +81,14 @@ const solidCardData = [
               color="white"
               class="me-1"
             />
-            <span class="text-subtitle-2 text-white me-4">{{ data.likes }}</span>
+            <span class="text-label-large text-white me-4">{{ data.likes }}</span>
 
             <IconBtn
               icon="lucide:share-2"
               color="white"
               class="me-1"
             />
-            <span class="text-subtitle-2 text-white">{{ data.share }}</span>
+            <span class="text-label-large text-white">{{ data.share }}</span>
           </div>
         </VCardText>
       </VCard>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, onMounted } from 'vue'
 import api, { clientApi, policyApi } from '@/services/api'
@@ -287,10 +287,10 @@ const formatCurrency = (value: any) => {
       <VCol cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap gap-4">
           <div>
-            <h2 class="text-h4 mb-2">
+            <h2 class="text-headline-large mb-2">
               Dashboard
             </h2>
-            <p class="text-body-1 text-medium-emphasis mb-0">
+            <p class="text-body-large text-medium-emphasis mb-0">
               Welcome to your Insurance Client Management System
             </p>
           </div>
@@ -364,13 +364,13 @@ const formatCurrency = (value: any) => {
                   color="primary"
                 />
               </div>
-              <h3 class="text-h3">
+              <h3 class="text-display-small">
                 {{ stats.totalClients }}
               </h3>
-              <p class="text-body-2 mb-0">
+              <p class="text-body-medium mb-0">
                 Total Clients
               </p>
-              <p class="text-caption text-success">
+              <p class="text-body-small text-success">
                 {{ stats.activeClients }} active
               </p>
             </VCardText>
@@ -385,13 +385,13 @@ const formatCurrency = (value: any) => {
                   color="success"
                 />
               </div>
-              <h3 class="text-h3">
+              <h3 class="text-display-small">
                 {{ stats.totalPolicies }}
               </h3>
-              <p class="text-body-2 mb-0">
+              <p class="text-body-medium mb-0">
                 Total Policies
               </p>
-              <p class="text-caption text-success">
+              <p class="text-body-small text-success">
                 {{ stats.activePolicies }} active
               </p>
             </VCardText>
@@ -406,13 +406,13 @@ const formatCurrency = (value: any) => {
                   color="warning"
                 />
               </div>
-              <h3 class="text-h3">
+              <h3 class="text-display-small">
                 {{ stats.pendingTodos }}
               </h3>
-              <p class="text-body-2 mb-0">
+              <p class="text-body-medium mb-0">
                 Pending Todos
               </p>
-              <p class="text-caption text-error">
+              <p class="text-body-small text-error">
                 {{ stats.urgentTodos }} urgent
               </p>
             </VCardText>
@@ -427,13 +427,13 @@ const formatCurrency = (value: any) => {
                   color="info"
                 />
               </div>
-              <h3 class="text-h3">
+              <h3 class="text-display-small">
                 {{ Math.round((stats.activeClients / stats.totalClients) * 100) || 0 }}%
               </h3>
-              <p class="text-body-2 mb-0">
+              <p class="text-body-medium mb-0">
                 Client Activity
               </p>
-              <p class="text-caption text-medium-emphasis">
+              <p class="text-body-small text-medium-emphasis">
                 Active vs Total
               </p>
             </VCardText>
@@ -482,7 +482,7 @@ const formatCurrency = (value: any) => {
               />
               <p
                 v-else
-                class="text-body-2 text-medium-emphasis"
+                class="text-body-medium text-medium-emphasis"
               >
                 No clients found
               </p>
@@ -534,7 +534,7 @@ const formatCurrency = (value: any) => {
               />
               <p
                 v-else
-                class="text-body-2 text-medium-emphasis"
+                class="text-body-medium text-medium-emphasis"
               >
                 No pending todos
               </p>
@@ -548,18 +548,18 @@ const formatCurrency = (value: any) => {
             <VCardText v-if="monthlyEarnings">
               <VRow>
                 <VCol cols="6">
-                  <div class="text-caption text-medium-emphasis">New Business</div>
-                  <div class="text-h6 text-success">${{ formatCurrency(monthlyEarnings.newbusinesscommission) }}</div>
+                  <div class="text-body-small text-medium-emphasis">New Business</div>
+                  <div class="text-headline-small text-success">${{ formatCurrency(monthlyEarnings.newbusinesscommission) }}</div>
                 </VCol>
                 <VCol cols="6">
-                  <div class="text-caption text-medium-emphasis">Renewals</div>
-                  <div class="text-h6 text-primary">${{ formatCurrency(monthlyEarnings.renewalcommission) }}</div>
+                  <div class="text-body-small text-medium-emphasis">Renewals</div>
+                  <div class="text-headline-small text-primary">${{ formatCurrency(monthlyEarnings.renewalcommission) }}</div>
                 </VCol>
                 <VCol cols="12">
                   <VDivider class="my-2" />
                   <div class="d-flex justify-space-between align-center">
-                    <span class="text-body-1 font-weight-medium">Total</span>
-                    <span class="text-h5">${{ formatCurrency(monthlyEarnings.totalcommission) }}</span>
+                    <span class="text-body-large font-weight-medium">Total</span>
+                    <span class="text-headline-medium">${{ formatCurrency(monthlyEarnings.totalcommission) }}</span>
                   </div>
                 </VCol>
               </VRow>
@@ -591,7 +591,7 @@ const formatCurrency = (value: any) => {
                   </template>
                 </VListItem>
               </VList>
-              <p v-else class="text-body-2 text-medium-emphasis">No upcoming renewals</p>
+              <p v-else class="text-body-medium text-medium-emphasis">No upcoming renewals</p>
             </VCardText>
           </template>
 
@@ -611,7 +611,7 @@ const formatCurrency = (value: any) => {
                   </template>
                 </VListItem>
               </VList>
-              <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+              <p v-else class="text-body-medium text-medium-emphasis">No data available</p>
             </VCardText>
           </template>
 
@@ -636,7 +636,7 @@ const formatCurrency = (value: any) => {
                   </template>
                 </VListItem>
               </VList>
-              <p v-else class="text-body-2 text-medium-emphasis">No data available</p>
+              <p v-else class="text-body-medium text-medium-emphasis">No data available</p>
             </VCardText>
           </template>
 
@@ -653,15 +653,15 @@ const formatCurrency = (value: any) => {
                   v-for="todo in urgentTodos"
                   :key="todo.id"
                 >
-                  <VListItemTitle class="text-body-2">{{ todo.task }}</VListItemTitle>
-                  <VListItemSubtitle class="text-caption">
+                  <VListItemTitle class="text-body-medium">{{ todo.task }}</VListItemTitle>
+                  <VListItemSubtitle class="text-body-small">
                     {{ todo.customer_code }}
                   </VListItemSubtitle>
                 </VListItem>
               </VList>
               <div v-else class="text-center py-4">
                 <VIcon icon="lucide:check-circle" size="32" color="success" />
-                <div class="text-caption mt-2">No urgent tasks</div>
+                <div class="text-body-small mt-2">No urgent tasks</div>
               </div>
             </VCardText>
           </template>
@@ -679,13 +679,13 @@ const formatCurrency = (value: any) => {
                   v-for="app in commercialApps"
                   :key="app.id"
                 >
-                  <VListItemTitle class="text-body-2">{{ app.business_name || 'Unnamed' }}</VListItemTitle>
-                  <VListItemSubtitle class="text-caption">
+                  <VListItemTitle class="text-body-medium">{{ app.business_name || 'Unnamed' }}</VListItemTitle>
+                  <VListItemSubtitle class="text-body-small">
                     {{ app.customer_code }}
                   </VListItemSubtitle>
                 </VListItem>
               </VList>
-              <p v-else class="text-body-2 text-medium-emphasis">No applications</p>
+              <p v-else class="text-body-medium text-medium-emphasis">No applications</p>
             </VCardText>
           </template>
 
@@ -711,7 +711,7 @@ const formatCurrency = (value: any) => {
               </div>
               <div v-else class="text-center py-4">
                 <VIcon icon="lucide:badge-check" size="32" color="success" />
-                <div class="text-caption mt-2">All good!</div>
+                <div class="text-body-small mt-2">All good!</div>
               </div>
             </VCardText>
           </template>

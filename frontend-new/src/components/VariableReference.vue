@@ -119,7 +119,7 @@ onMounted(() => {
           <!-- Model Selector Sidebar -->
           <VCol cols="12" md="4" class="border-e">
             <div class="pa-4">
-              <div class="text-subtitle-2 mb-3">Select Model</div>
+              <div class="text-label-large mb-3">Select Model</div>
               <VList density="compact">
                 <VListItem
                   v-for="model in modelOptions"
@@ -134,7 +134,7 @@ onMounted(() => {
               
               <VDivider class="my-4" />
               
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-body-small text-medium-emphasis">
                 Click on a variable to copy it, or use the insert button to add it to your template.
               </div>
             </div>
@@ -165,7 +165,7 @@ onMounted(() => {
                   class="mb-1"
                 >
                   <VListItemTitle class="d-flex align-center justify-space-between">
-                    <code class="text-caption text-primary cursor-pointer" @click="copyVariable(variable.variable)">
+                    <code class="text-body-small text-primary cursor-pointer" @click="copyVariable(variable.variable)">
                       {{ variable.variable }}
                     </code>
                     <div class="d-flex gap-1">
@@ -190,7 +190,7 @@ onMounted(() => {
                       </VBtn>
                     </div>
                   </VListItemTitle>
-                  <VListItemSubtitle class="text-caption">
+                  <VListItemSubtitle class="text-body-small">
                     {{ variable.description }}
                   </VListItemSubtitle>
                 </VListItem>

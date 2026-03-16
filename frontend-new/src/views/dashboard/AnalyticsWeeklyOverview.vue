@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useTheme } from 'vuetify'
 import { hexToRgb } from '@layouts/utils'
 
@@ -136,7 +136,7 @@ const moreList = [
       />
 
       <div class="d-flex align-center mb-5 gap-x-4">
-        <h4 class="text-h4">
+        <h4 class="text-headline-large">
           45%
         </h4>
         <p class="mb-0">

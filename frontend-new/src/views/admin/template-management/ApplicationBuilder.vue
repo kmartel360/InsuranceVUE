@@ -1,10 +1,10 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <!-- List View -->
     <v-card v-if="!wizardMode">
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
         <v-icon class="mr-2" color="secondary">lucide:settings-2</v-icon>
-        <span class="text-h6">Application Type Builder</span>
+        <span class="text-headline-small">Application Type Builder</span>
         <v-spacer></v-spacer>
         <v-btn
           color="primary"
@@ -63,7 +63,7 @@
       <!-- Wizard Header -->
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
         <v-icon class="mr-2" color="secondary">lucide:ruler</v-icon>
-        <span class="text-h6">Configure: {{ editingApplication?.name }}</span>
+        <span class="text-headline-small">Configure: {{ editingApplication?.name }}</span>
         <v-spacer></v-spacer>
         <v-btn
           color="primary"
@@ -124,8 +124,8 @@
             <!-- Step Header -->
             <div class="d-flex justify-space-between align-center mb-6">
               <div>
-                <h2 class="text-h4 mb-1">{{ step.name }}</h2>
-                <p class="text-caption text-grey">{{ step.description }}</p>
+                <h2 class="text-headline-large mb-1">{{ step.name }}</h2>
+                <p class="text-body-small text-grey">{{ step.description }}</p>
               </div>
               <v-switch
                 v-model="step.included"
@@ -160,7 +160,7 @@
                   </v-alert>
                   
                   <div class="d-flex align-center mb-4">
-                    <h3 class="text-h6">Available Coverage Sections</h3>
+                    <h3 class="text-headline-small">Available Coverage Sections</h3>
                     <v-spacer></v-spacer>
                     <v-btn
                       size="small"
@@ -198,8 +198,8 @@
                             class="flex-grow-0"
                           ></v-checkbox>
                           <div class="ml-3 flex-grow-1">
-                            <div class="text-body-1 font-weight-medium">{{ coverage.label }}</div>
-                            <div class="text-caption text-grey">{{ coverage.description }}</div>
+                            <div class="text-body-large font-weight-medium">{{ coverage.label }}</div>
+                            <div class="text-body-small text-grey">{{ coverage.description }}</div>
                           </div>
                           <v-chip size="small" :color="coverage.enabled ? 'success' : 'grey'">
                             {{ coverage.enabled ? 'Enabled' : 'Disabled' }}
@@ -211,7 +211,7 @@
                 </div>
 
                 <div class="d-flex align-center mb-4">
-                  <h3 class="text-h6">Components</h3>
+                  <h3 class="text-headline-small">Components</h3>
                   <v-spacer></v-spacer>
                   <v-btn
                     size="small"
@@ -252,8 +252,8 @@
                         class="flex-grow-0"
                       ></v-checkbox>
                       <div class="ml-3 flex-grow-1">
-                        <div class="text-body-1 font-weight-medium">{{ component.name }}</div>
-                        <div class="text-caption text-grey">{{ component.section_type }}</div>
+                        <div class="text-body-large font-weight-medium">{{ component.name }}</div>
+                        <div class="text-body-small text-grey">{{ component.section_type }}</div>
                       </div>
                       <v-chip size="small" :color="component.included ? 'success' : 'grey'">
                         {{ component.included ? 'Included' : 'Excluded' }}
@@ -362,7 +362,7 @@
     <!-- Delete Confirmation Dialog -->
     <v-dialog v-model="deleteConfirmDialog" max-width="500">
       <v-card>
-        <v-card-title class="text-h5">
+        <v-card-title class="text-headline-medium">
           Confirm Delete
         </v-card-title>
         <v-card-text>
@@ -385,7 +385,7 @@
           Reorder Wizard Steps
         </v-card-title>
         <v-card-text>
-          <p class="text-body-2 text-grey mb-4">
+          <p class="text-body-medium text-grey mb-4">
             Drag steps to reorder. Coverage and Declarations steps should remain last.
           </p>
           
@@ -407,7 +407,7 @@
                   <v-list-item-title>
                     {{ index + 1 }}. {{ step.name }}
                   </v-list-item-title>
-                  <v-list-item-subtitle v-if="index >= availableSteps.length - 2" class="text-caption">
+                  <v-list-item-subtitle v-if="index >= availableSteps.length - 2" class="text-body-small">
                     (Should remain last)
                   </v-list-item-subtitle>
                 </v-list-item>

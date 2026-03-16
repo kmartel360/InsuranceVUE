@@ -1,7 +1,7 @@
-<template>
+﻿<template>
   <div>
-    <h3 class="text-h5 mb-4">{{ stepConfig.name }}</h3>
-    <p class="text-body-1 mb-6 text-grey-darken-1">{{ stepConfig.description }}</p>
+    <h3 class="text-headline-medium mb-4">{{ stepConfig.name }}</h3>
+    <p class="text-body-large mb-6 text-grey-darken-1">{{ stepConfig.description }}</p>
 
     <div v-if="loading" class="d-flex justify-center pa-4">
       <v-progress-circular indeterminate color="primary" />
@@ -10,7 +10,7 @@
     <div v-else-if="sections.length === 0" class="pa-4 text-center text-grey-darken-1 border-dashed rounded pa-8">
       <v-icon size="large" color="grey" class="mb-2">lucide:files</v-icon>
       <div>No forms in this step.</div>
-      <div v-if="isBuilderMode" class="text-caption mt-2">
+      <div v-if="isBuilderMode" class="text-body-small mt-2">
         Drag forms from the library on the right to add them here.
       </div>
     </div>
@@ -68,13 +68,13 @@
 
           <v-expansion-panel-text>
             <div class="py-2">
-              <p v-if="section.description" class="text-caption mb-4">{{ section.description }}</p>
+              <p v-if="section.description" class="text-body-small mb-4">{{ section.description }}</p>
               
               <!-- Hardcoded Coverage Component -->
               <div v-if="section.section_type === 'hardcoded_coverage'" class="pa-4 text-center">
                 <v-icon size="64" color="primary" class="mb-2">{{ section.icon }}</v-icon>
-                <div class="text-subtitle-1 font-weight-medium">{{ section.name }}</div>
-                <div class="text-caption text-grey mt-2">
+                <div class="text-body-large font-weight-medium">{{ section.name }}</div>
+                <div class="text-body-small text-grey mt-2">
                   Hardcoded component with {{ section.field_schema?.subsection_fields ? Object.keys(section.field_schema.subsection_fields).length : 0 }} subsections
                 </div>
                 <v-chip size="small" color="primary" variant="tonal" class="mt-2">
@@ -89,7 +89,7 @@
                 @update:model-value="$emit('update:modelValue', $event)"
               />
 
-              <div class="text-caption text-grey text-center mt-2 pa-2 bg-grey-lighten-4 rounded">
+              <div class="text-body-small text-grey text-center mt-2 pa-2 bg-grey-lighten-4 rounded">
                   Form Preview
               </div>
             </div>
@@ -110,10 +110,10 @@
 
             <!-- Header -->
             <v-col cols="12" v-if="section.name">
-                <h3 class="text-h6 mb-4 font-weight-regular text-black">
+                <h3 class="text-headline-small mb-4 font-weight-regular text-black">
                     {{ section.name }}
                 </h3>
-                <p v-if="section.description" class="text-body-2 mb-4 text-grey-darken-1">{{ section.description }}</p>
+                <p v-if="section.description" class="text-body-medium mb-4 text-grey-darken-1">{{ section.description }}</p>
             </v-col>
             
             <!-- Content (Render only if schema exists) -->

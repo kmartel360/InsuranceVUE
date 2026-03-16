@@ -110,11 +110,11 @@ onMounted(() => {
           </VChip>
         </template>
 
-        <VListItemTitle class="text-body-2 font-weight-medium">
+        <VListItemTitle class="text-body-medium font-weight-medium">
           {{ activity.title }}
         </VListItemTitle>
 
-        <VListItemSubtitle class="text-caption">
+        <VListItemSubtitle class="text-body-small">
           <span class="text-primary cursor-pointer" @click.stop="viewClient(activity.client_customer_code)">
             {{ activity.client_customer_code }}
           </span>
@@ -132,7 +132,7 @@ onMounted(() => {
 
     <VCardText v-else class="text-center py-8 text-disabled">
       <VIcon icon="lucide:check-check" size="48" class="mb-2" />
-      <p class="text-body-2">No upcoming follow-ups</p>
+      <p class="text-body-medium">No upcoming follow-ups</p>
     </VCardText>
   </VCard>
 </template>

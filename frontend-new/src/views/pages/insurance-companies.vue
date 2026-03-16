@@ -320,8 +320,8 @@ onMounted(() => {
             <VExpansionPanelTitle>
               <div class="d-flex align-center w-100">
                 <div class="flex-grow-1" style="cursor: pointer" @click.stop="viewCompany(company)">
-                  <div class="text-h6 text-primary">{{ company.name }}</div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-headline-small text-primary">{{ company.name }}</div>
+                  <div class="text-body-small text-medium-emphasis">
                     {{ company.city }}{{ company.province ? ', ' + company.province : '' }}
                   </div>
                 </div>
@@ -365,7 +365,7 @@ onMounted(() => {
               <VRow>
                 <!-- Address -->
                 <VCol cols="12" md="6">
-                  <div class="text-subtitle-2 mb-2">
+                  <div class="text-label-large mb-2">
                     <VIcon icon="lucide:map-pin" size="small" class="me-1" />
                     Address
                   </div>
@@ -375,7 +375,7 @@ onMounted(() => {
 
                 <!-- Phone Numbers -->
                 <VCol cols="12" md="6">
-                  <div class="text-subtitle-2 mb-2">
+                  <div class="text-label-large mb-2">
                     <VIcon icon="lucide:phone" size="small" class="me-1" />
                     Phone Numbers
                   </div>
@@ -394,7 +394,7 @@ onMounted(() => {
 
                 <!-- Email Addresses -->
                 <VCol cols="12" md="6">
-                  <div class="text-subtitle-2 mb-2">
+                  <div class="text-label-large mb-2">
                     <VIcon icon="lucide:mail" size="small" class="me-1" />
                     Email Addresses
                   </div>

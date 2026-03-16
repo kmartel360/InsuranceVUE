@@ -602,7 +602,7 @@ onMounted(() => {
             <VRow>
               <!-- Basic Info -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2">Basic Information</div>
+                <div class="text-body-large font-weight-medium mb-2">Basic Information</div>
               </VCol>
               <VCol cols="12" md="6">
                 <VTextField
@@ -635,7 +635,7 @@ onMounted(() => {
 
               <!-- Personal Info -->
               <VCol cols="12" v-if="clientForm.customer_type === 'personal'">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Personal Details</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Personal Details</div>
               </VCol>
               <VCol cols="12" md="6" v-if="clientForm.customer_type === 'personal'">
                 <VTextField
@@ -666,7 +666,7 @@ onMounted(() => {
 
               <!-- Commercial Info -->
               <VCol cols="12" v-if="clientForm.customer_type === 'commercial'">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Commercial Details</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Commercial Details</div>
               </VCol>
               <VCol cols="12" md="6" v-if="clientForm.customer_type === 'commercial'">
                 <VTextField
@@ -683,12 +683,12 @@ onMounted(() => {
 
               <!-- Contact Info -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Contact Information</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Contact Information</div>
               </VCol>
               
               <!-- Phones Section -->
               <VCol cols="12">
-                <div class="text-body-2 font-weight-medium mb-2">Phone Numbers</div>
+                <div class="text-body-medium font-weight-medium mb-2">Phone Numbers</div>
                 
                 <!-- Existing phones -->
                 <div v-if="clientForm.phones && clientForm.phones.length > 0" class="mb-3">
@@ -740,7 +740,7 @@ onMounted(() => {
 
               <!-- Emails Section -->
               <VCol cols="12">
-                <div class="text-body-2 font-weight-medium mb-2 mt-3">Email Addresses</div>
+                <div class="text-body-medium font-weight-medium mb-2 mt-3">Email Addresses</div>
                 
                 <!-- Existing emails -->
                 <div v-if="clientForm.emails && clientForm.emails.length > 0" class="mb-3">
@@ -794,7 +794,7 @@ onMounted(() => {
 
               <!-- Address -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Address</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Address</div>
               </VCol>
               <VCol cols="12">
                 <VTextField
@@ -830,7 +830,7 @@ onMounted(() => {
 
               <!-- Broker Assignment -->
               <VCol cols="12">
-                <div class="text-subtitle-1 font-weight-medium mb-2 mt-2">Broker Assignment</div>
+                <div class="text-body-large font-weight-medium mb-2 mt-2">Broker Assignment</div>
               </VCol>
               <VCol cols="12" md="4">
                 <VSelect

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import avatar1 from '@images/avatars/avatar-1.png'
 import avatar2 from '@images/avatars/avatar-2.png'
 import avatar3 from '@images/avatars/avatar-3.png'
@@ -67,7 +67,7 @@ const isCardDetailsVisible = ref(false)
               <VCardTitle class="pa-0">
                 Robert Meyer
               </VCardTitle>
-              <VCardSubtitle class="text-caption pa-0">
+              <VCardSubtitle class="text-body-small pa-0">
                 London, UK
               </VCardSubtitle>
             </div>
@@ -161,7 +161,7 @@ const isCardDetailsVisible = ref(false)
               Apple iPhone 11 Pro smartphone. Announced Sep 2019. Features 5.8″ display Apple A13 Bionic
             </VCardText>
 
-            <VCardText class="text-subtitle-1">
+            <VCardText class="text-body-large">
               <span>Price :</span> <span class="font-weight-medium">$899</span>
             </VCardText>
 
@@ -193,7 +193,7 @@ const isCardDetailsVisible = ref(false)
               <VCardTitle>Stumptown Roasters</VCardTitle>
             </VCardItem>
 
-            <VCardText class="d-flex align-center flex-wrap text-body-1">
+            <VCardText class="d-flex align-center flex-wrap text-body-large">
               <VRating
                 :model-value="5"
                 readonly
@@ -339,9 +339,9 @@ const isCardDetailsVisible = ref(false)
           >
             <div class="membership-pricing d-flex flex-column align-center py-14 h-100 justify-center">
               <p class="mb-5">
-                <sub class="text-h5">$</sub>
-                <sup class="text-h2 font-weight-medium">899</sup>
-                <sub class="text-h5">USD</sub>
+                <sub class="text-headline-medium">$</sub>
+                <sup class="text-display-medium font-weight-medium">899</sup>
+                <sub class="text-headline-medium">USD</sub>
               </p>
 
               <p class="text-sm">
@@ -392,7 +392,7 @@ const isCardDetailsVisible = ref(false)
             density="compact"
             class="me-3"
           />
-          <span class="text-subtitle-2">5 Star | 98 reviews</span>
+          <span class="text-label-large">5 Star | 98 reviews</span>
         </VCardText>
 
         <VCardText>
@@ -430,7 +430,7 @@ const isCardDetailsVisible = ref(false)
             />
           </VAvatar>
 
-          <h6 class="text-h6">
+          <h6 class="text-headline-small">
             Support
           </h6>
         </VCardText>

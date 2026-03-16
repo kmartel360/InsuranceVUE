@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <v-form ref="form">
     <v-row :density="schema.type === 'checkbox_group' ? 'compact' : 'default'">
       <template v-for="(field, index) in (schema.fields || [])" :key="index">
@@ -96,12 +96,12 @@
         />
 
         <!-- Label (Display Text Only) -->
-        <div v-else-if="field.type === 'label'" class="text-body-1 text-medium-emphasis py-2">
+        <div v-else-if="field.type === 'label'" class="text-body-large text-medium-emphasis py-2">
           {{ field.label }}
         </div>
 
         <!-- Unsupported Type Fallback -->
-        <div v-else class="text-caption text-error">
+        <div v-else class="text-body-small text-error">
           Unsupported field type: {{ field.type }}
         </div>
         </v-col>

@@ -140,7 +140,7 @@ const handleResetPassword = async (): Promise<void> => {
       </VCardItem>
 
       <VCardText class="pt-2">
-        <h4 class="text-h4 mb-1">
+        <h4 class="text-headline-large mb-1">
           Forgot Password? 🔒
         </h4>
         <p class="mb-0">

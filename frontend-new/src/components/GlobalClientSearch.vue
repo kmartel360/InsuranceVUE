@@ -218,10 +218,10 @@ defineExpose({ openSearch })
               >
                 Policy: {{ client.matching_policy }}
               </VChip>
-              <span v-if="client.phone" class="text-caption">
+              <span v-if="client.phone" class="text-body-small">
                 {{ client.phone }}
               </span>
-              <span v-if="client.city || client.province" class="text-caption">
+              <span v-if="client.city || client.province" class="text-body-small">
                 {{ client.city }}{{ client.province ? ', ' + client.province : '' }}
               </span>
             </div>
@@ -246,7 +246,7 @@ defineExpose({ openSearch })
           size="32"
           class="mb-2"
         />
-        <div class="text-body-2">No clients found</div>
+        <div class="text-body-medium">No clients found</div>
       </div>
     </VCard>
   </VMenu>

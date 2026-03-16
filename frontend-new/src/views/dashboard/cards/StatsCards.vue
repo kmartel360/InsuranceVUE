@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 defineOptions({ inheritAttrs: false })
 
 interface Stats {
@@ -46,7 +46,7 @@ defineProps<Props>()
         color="error"
       />
     </div>
-    <h3 class="text-h3">
+    <h3 class="text-display-small">
       <template v-if="cardId === 'stats-clients'">
         {{ stats?.totalClients }}
       </template>
@@ -60,7 +60,7 @@ defineProps<Props>()
         {{ stats?.overdueFollowups }}
       </template>
     </h3>
-    <p class="text-body-2 mb-0">
+    <p class="text-body-medium mb-0">
       <template v-if="cardId === 'stats-clients'">
         Total Clients
       </template>
@@ -74,7 +74,7 @@ defineProps<Props>()
         Overdue Follow-ups
       </template>
     </p>
-    <div class="text-caption text-medium-emphasis mt-1">
+    <div class="text-body-small text-medium-emphasis mt-1">
       <template v-if="cardId === 'stats-clients'">
         {{ stats?.activeClients }} active
       </template>

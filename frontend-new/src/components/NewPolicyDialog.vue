@@ -535,7 +535,7 @@ watch(() => formData.value.commission_agreement_id, (agreementId: number | null)
             <!-- Activity Tracking -->
             <VCol cols="12">
               <VDivider class="my-2" />
-              <div class="text-subtitle-2 mb-2">Activity Tracking</div>
+              <div class="text-label-large mb-2">Activity Tracking</div>
               <ActivityFieldsSection
                 v-model="formData.activity"
                 :default-open="false"

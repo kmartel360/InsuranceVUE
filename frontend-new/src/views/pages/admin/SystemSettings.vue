@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import systemSettingsApi from '@/services/systemSettingsApi'
 
@@ -399,7 +399,7 @@ onMounted(() => {
   >
     <VCard>
       <VCardTitle>
-        <span class="text-h5">Edit Setting</span>
+        <span class="text-headline-medium">Edit Setting</span>
       </VCardTitle>
 
       <VCardText v-if="editingSetting">

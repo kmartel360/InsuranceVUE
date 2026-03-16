@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import organizationsApi from '@/services/organizationsApi'
@@ -295,8 +295,8 @@ onMounted(loadData)
               <v-icon>mdi-arrow-left</v-icon>
             </v-btn>
             <div>
-              <h1 class="text-h5 font-weight-bold">{{ branch.name }}</h1>
-              <div class="text-body-2 text-medium-emphasis">
+              <h1 class="text-headline-medium font-weight-bold">{{ branch.name }}</h1>
+              <div class="text-body-medium text-medium-emphasis">
                 {{ brokerage?.name }}
                 <v-chip size="x-small" :color="branch.is_active ? 'success' : 'error'" label class="ml-2">
                   {{ branch.is_active ? 'Active' : 'Inactive' }}
@@ -316,32 +316,32 @@ onMounted(loadData)
         <v-col cols="6" md="3">
           <v-card rounded="lg" variant="tonal" color="primary">
             <v-card-text class="text-center">
-              <div class="text-h4 font-weight-bold">{{ stats?.total_users ?? 0 }}</div>
-              <div class="text-caption">Total Users</div>
+              <div class="text-headline-large font-weight-bold">{{ stats?.total_users ?? 0 }}</div>
+              <div class="text-body-small">Total Users</div>
             </v-card-text>
           </v-card>
         </v-col>
         <v-col cols="6" md="3">
           <v-card rounded="lg" variant="tonal" color="success">
             <v-card-text class="text-center">
-              <div class="text-h4 font-weight-bold">{{ stats?.active_users ?? 0 }}</div>
-              <div class="text-caption">Active Users</div>
+              <div class="text-headline-large font-weight-bold">{{ stats?.active_users ?? 0 }}</div>
+              <div class="text-body-small">Active Users</div>
             </v-card-text>
           </v-card>
         </v-col>
         <v-col cols="6" md="3">
           <v-card rounded="lg" variant="tonal" color="info">
             <v-card-text class="text-center">
-              <div class="text-h4 font-weight-bold">{{ stats?.total_policies ?? 0 }}</div>
-              <div class="text-caption">Policies</div>
+              <div class="text-headline-large font-weight-bold">{{ stats?.total_policies ?? 0 }}</div>
+              <div class="text-body-small">Policies</div>
             </v-card-text>
           </v-card>
         </v-col>
         <v-col cols="6" md="3">
           <v-card rounded="lg" variant="tonal" color="warning">
             <v-card-text class="text-center">
-              <div class="text-h4 font-weight-bold">${{ Number(stats?.monthly_premium ?? 0).toLocaleString() }}</div>
-              <div class="text-caption">Monthly Premium</div>
+              <div class="text-headline-large font-weight-bold">${{ Number(stats?.monthly_premium ?? 0).toLocaleString() }}</div>
+              <div class="text-body-small">Monthly Premium</div>
             </v-card-text>
           </v-card>
         </v-col>
@@ -355,7 +355,7 @@ onMounted(loadData)
         <v-card-text>
           <v-row>
             <v-col cols="12" md="6">
-              <div class="text-subtitle-2 mb-2 font-weight-bold">NBS</div>
+              <div class="text-label-large mb-2 font-weight-bold">NBS</div>
               <div class="d-flex align-center ga-2 flex-wrap">
                 <v-chip color="error" label size="small">Brokerage: {{ formatPct(currentNbsBrokeragePct) }}</v-chip>
                 <v-chip color="primary" label size="small">Users: {{ formatPct(userTotalForType('NBS')) }}</v-chip>
@@ -363,7 +363,7 @@ onMounted(loadData)
               </div>
             </v-col>
             <v-col cols="12" md="6">
-              <div class="text-subtitle-2 mb-2 font-weight-bold">RWL (renewal)</div>
+              <div class="text-label-large mb-2 font-weight-bold">RWL (renewal)</div>
               <div class="d-flex align-center ga-2 flex-wrap">
                 <v-chip color="error" label size="small">Brokerage: {{ formatPct(currentRwlBrokeragePct) }}</v-chip>
                 <v-chip color="primary" label size="small">Users: {{ formatPct(userTotalForType('RWL')) }}</v-chip>
@@ -576,7 +576,7 @@ onMounted(loadData)
         <v-card-title class="pa-4">Delete Branch?</v-card-title>
         <v-card-text>
           <p>Are you sure you want to delete <strong>{{ branch?.name }}</strong>?</p>
-          <p class="text-body-2 text-medium-emphasis mt-2">
+          <p class="text-body-medium text-medium-emphasis mt-2">
             This action cannot be undone. The branch must have no users, policies, or child branches to be deleted.
           </p>
         </v-card-text>

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <VContainer fluid class="pa-6">
     <!-- Page Header -->
     <div class="d-flex align-center mb-6">
@@ -6,10 +6,10 @@
         lucide:settings
       </VIcon>
       <div>
-        <h2 class="text-h4 mb-1">
+        <h2 class="text-headline-large mb-1">
           Template Management
         </h2>
-        <p class="text-body-1 text-medium-emphasis mb-0">
+        <p class="text-body-large text-medium-emphasis mb-0">
           Configure modular document system - templates, components, sections & application types
         </p>
       </div>
@@ -25,10 +25,10 @@
                 <VIcon>lucide:file-text</VIcon>
               </VAvatar>
               <div>
-                <h4 class="text-h4 mb-0">
+                <h4 class="text-headline-large mb-0">
                   {{ stats.templates }}
                 </h4>
-                <p class="text-body-2 text-medium-emphasis mb-0">
+                <p class="text-body-medium text-medium-emphasis mb-0">
                   Templates
                 </p>
               </div>
@@ -45,10 +45,10 @@
                 <VIcon>lucide:grid-3x3</VIcon>
               </VAvatar>
               <div>
-                <h4 class="text-h4 mb-0">
+                <h4 class="text-headline-large mb-0">
                   {{ stats.components }}
                 </h4>
-                <p class="text-body-2 text-medium-emphasis mb-0">
+                <p class="text-body-medium text-medium-emphasis mb-0">
                   Components
                 </p>
               </div>
@@ -65,10 +65,10 @@
                 <VIcon>lucide:list-ordered</VIcon>
               </VAvatar>
               <div>
-                <h4 class="text-h4 mb-0">
+                <h4 class="text-headline-large mb-0">
                   {{ stats.sections }}
                 </h4>
-                <p class="text-body-2 text-medium-emphasis mb-0">
+                <p class="text-body-medium text-medium-emphasis mb-0">
                   Sections
                 </p>
               </div>
@@ -85,10 +85,10 @@
                 <VIcon>lucide:grid-2x2</VIcon>
               </VAvatar>
               <div>
-                <h4 class="text-h4 mb-0">
+                <h4 class="text-headline-large mb-0">
                   {{ stats.applicationTypes }}
                 </h4>
-                <p class="text-body-2 text-medium-emphasis mb-0">
+                <p class="text-body-medium text-medium-emphasis mb-0">
                   Application Types
                 </p>
               </div>
@@ -115,10 +115,10 @@
                 lucide:layout-panel-top
               </VIcon>
             </VAvatar>
-            <h3 class="text-h5 mb-2">
+            <h3 class="text-headline-medium mb-2">
               🎨 WYSIWYG Editor
             </h3>
-            <p class="text-body-1 mb-0">
+            <p class="text-body-large mb-0">
               <strong>Visual Builder:</strong> Create & arrange form components for wizard steps
             </p>
           </VCardText>
@@ -140,10 +140,10 @@
                 lucide:file-cog
               </VIcon>
             </VAvatar>
-            <h3 class="text-h5 mb-2">
+            <h3 class="text-headline-medium mb-2">
               📋 Configure Applications
             </h3>
-            <p class="text-body-1 mb-0">
+            <p class="text-body-large mb-0">
               <strong>Application Builder:</strong> Select steps & components for each application type
             </p>
           </VCardText>
@@ -174,7 +174,7 @@
             <VListItemTitle>{{ activity.title }}</VListItemTitle>
             <VListItemSubtitle>{{ activity.subtitle }}</VListItemSubtitle>
             <template #append>
-              <span class="text-caption text-medium-emphasis">
+              <span class="text-body-small text-medium-emphasis">
                 {{ activity.time }}
               </span>
             </template>

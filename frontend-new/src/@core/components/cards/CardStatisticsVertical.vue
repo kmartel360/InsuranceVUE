@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 interface Props {
   title: string
   color?: string
@@ -54,7 +54,7 @@ const moreList = [
     </VCardText>
 
     <VCardText>
-      <h6 class="text-h6 mb-1">
+      <h6 class="text-headline-small mb-1">
         {{ props.title }}
       </h6>
 
@@ -62,17 +62,17 @@ const moreList = [
         v-if="props.change"
         class="d-flex align-center mb-1 flex-wrap"
       >
-        <h4 class="text-h4 me-2">
+        <h4 class="text-headline-large me-2">
           {{ props.stats }}
         </h4>
         <div
           :class="isPositive ? 'text-success' : 'text-error'"
-          class="text-body-1"
+          class="text-body-large"
         >
           {{ isPositive ? `+${props.change}` : props.change }}%
         </div>
       </div>
-      <div class="text-body-2">
+      <div class="text-body-medium">
         {{ props.subtitle }}
       </div>
     </VCardText>

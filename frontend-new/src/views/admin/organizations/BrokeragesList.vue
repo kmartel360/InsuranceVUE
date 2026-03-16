@@ -134,10 +134,10 @@ onMounted(() => {
       <VCol cols="12">
         <div class="d-flex justify-space-between align-center mb-6">
           <div>
-            <h2 class="text-h4 font-weight-bold mb-1">
+            <h2 class="text-headline-large font-weight-bold mb-1">
               Brokerages
             </h2>
-            <p class="text-body-1 text-medium-emphasis">
+            <p class="text-body-large text-medium-emphasis">
               Manage broker organizations and their settings
             </p>
           </div>
@@ -210,7 +210,7 @@ onMounted(() => {
             color="primary"
             size="64"
           />
-          <p class="text-body-1 mt-4">
+          <p class="text-body-large mt-4">
             Loading brokerages...
           </p>
         </div>
@@ -252,7 +252,7 @@ onMounted(() => {
             >
               <div
                 v-if="brokerage.phone"
-                class="text-body-2"
+                class="text-body-medium"
               >
                 <VIcon
                   size="small"
@@ -263,7 +263,7 @@ onMounted(() => {
               </div>
               <div
                 v-if="brokerage.email"
-                class="text-body-2"
+                class="text-body-medium"
               >
                 <VIcon
                   size="small"
@@ -275,7 +275,7 @@ onMounted(() => {
             </div>
             <div
               v-if="brokerage.city && brokerage.province"
-              class="text-body-2 mt-2"
+              class="text-body-medium mt-2"
             >
               <VIcon
                 size="small"
@@ -334,10 +334,10 @@ onMounted(() => {
             color="grey-lighten-2"
             class="mb-4"
           />
-          <h3 class="text-h5 mb-2">
+          <h3 class="text-headline-medium mb-2">
             No Brokerages Found
           </h3>
-          <p class="text-body-1 text-medium-emphasis mb-4">
+          <p class="text-body-large text-medium-emphasis mb-4">
             {{ searchQuery ? 'No brokerages match your search criteria.' : 'Get started by creating your first brokerage.' }}
           </p>
           <VBtn
@@ -447,7 +447,7 @@ onMounted(() => {
       max-width="500"
     >
       <VCard>
-        <VCardTitle class="text-h5">
+        <VCardTitle class="text-headline-medium">
           Delete Brokerage?
         </VCardTitle>
         <VCardText>

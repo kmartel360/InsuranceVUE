@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useRouter } from 'vue-router'
 
 defineOptions({ inheritAttrs: false })
@@ -48,7 +48,7 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
           </VListItemSubtitle>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No clients yet</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No clients yet</p>
     </VCardText>
   </template>
 
@@ -64,20 +64,20 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
           class="cursor-pointer"
           @click="navigateToClient(client.customer_code)"
         >
-          <VListItemTitle class="text-body-2">{{ client.name }}</VListItemTitle>
-          <VListItemSubtitle class="text-caption">
+          <VListItemTitle class="text-body-medium">{{ client.name }}</VListItemTitle>
+          <VListItemSubtitle class="text-body-small">
             {{ client.customer_code }}
           </VListItemSubtitle>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">All clients active</p>
+      <p v-else class="text-body-medium text-medium-emphasis">All clients active</p>
     </VCardText>
   </template>
 
   <!-- VIP Clients -->
   <template v-else-if="cardId === 'vip-clients'">
     <VCardTitle>VIP Clients</VCardTitle>
-    <VCardSubtitle class="text-body-2">Clients with over $15,000 in premium</VCardSubtitle>
+    <VCardSubtitle class="text-body-medium">Clients with over $15,000 in premium</VCardSubtitle>
     <VDivider />
     <VCardText>
       <VList v-if="vipClients?.length">
@@ -96,7 +96,7 @@ const fmt = (n?: number | null): string => props.formatCurrency?.(n ?? 0) ?? ''
           </template>
         </VListItem>
       </VList>
-      <p v-else class="text-body-2 text-medium-emphasis">No VIP clients found</p>
+      <p v-else class="text-body-medium text-medium-emphasis">No VIP clients found</p>
     </VCardText>
   </template>
   </div>

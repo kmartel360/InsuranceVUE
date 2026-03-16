@@ -371,7 +371,7 @@ onMounted(() => {
             color="primary"
             size="64"
           />
-          <div class="mt-4 text-h6">
+          <div class="mt-4 text-headline-small">
             Loading template...
           </div>
         </div>
@@ -404,10 +404,10 @@ onMounted(() => {
                   lucide:file-text
                 </VIcon>
                 <div>
-                  <div class="font-weight-medium text-h6">
+                  <div class="font-weight-medium text-headline-small">
                     {{ template.name }}
                   </div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     {{ template.category }} • {{ template.template_filename }}
                   </div>
                 </div>
@@ -455,7 +455,7 @@ onMounted(() => {
                   <div class="font-weight-medium mb-1">
                     {{ unmappedVariables.length }} Unmapped Variable{{ unmappedVariables.length > 1 ? 's' : '' }} Found
                   </div>
-                  <div class="text-caption">
+                  <div class="text-body-small">
                     These variables were found in your template but haven't been mapped yet
                   </div>
                   <div class="mt-2 d-flex flex-wrap gap-2">
@@ -491,7 +491,7 @@ onMounted(() => {
 
             <div class="mb-4">
               <div class="d-flex justify-space-between align-center mb-3">
-                <div class="text-subtitle-2">
+                <div class="text-label-large">
                   Map template variables to database fields
                 </div>
                 <VBtn
@@ -516,10 +516,10 @@ onMounted(() => {
                 >
                   lucide:database
                 </VIcon>
-                <div class="text-body-1 text-medium-emphasis">
+                <div class="text-body-large text-medium-emphasis">
                   No database field mappings configured
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Click "Add Field" to map template variables to database fields
                 </div>
               </VCard>
@@ -575,7 +575,7 @@ onMounted(() => {
                             @update:model-value="(val: any) => field.source_field = typeof val === 'object' && val?.value ? val.value : (val || '')"
                           >
                             <template #no-data>
-                              <div class="pa-2 text-caption text-medium-emphasis">
+                              <div class="pa-2 text-body-small text-medium-emphasis">
                                 {{ field.source_table ? 'Type a custom path or select from list' : 'Select a table first' }}
                               </div>
                             </template>
@@ -619,7 +619,7 @@ onMounted(() => {
                   <div class="font-weight-medium mb-1">
                     {{ unmappedVariables.length }} Unmapped Variable{{ unmappedVariables.length > 1 ? 's' : '' }} Found
                   </div>
-                  <div class="text-caption">
+                  <div class="text-body-small">
                     These variables were found in your template but haven't been mapped yet
                   </div>
                   <div class="mt-2 d-flex flex-wrap gap-2">
@@ -655,7 +655,7 @@ onMounted(() => {
 
             <div class="mb-4">
               <div class="d-flex justify-space-between align-center mb-3">
-                <div class="text-subtitle-2">
+                <div class="text-label-large">
                   Define custom fields with default values
                 </div>
                 <VBtn
@@ -680,10 +680,10 @@ onMounted(() => {
                 >
                   lucide:pencil
                 </VIcon>
-                <div class="text-body-1 text-medium-emphasis">
+                <div class="text-body-large text-medium-emphasis">
                   No custom fields configured
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Click "Add Field" to add custom fields with default values
                 </div>
               </VCard>

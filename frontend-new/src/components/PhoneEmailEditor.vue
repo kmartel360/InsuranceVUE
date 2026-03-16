@@ -3,7 +3,7 @@
     <!-- Phones Section -->
     <div class="mb-4">
       <div class="d-flex align-center justify-space-between mb-2">
-        <h6 class="text-subtitle-2">Phone Numbers</h6>
+        <h6 class="text-label-large">Phone Numbers</h6>
         <VBtn
           size="small"
           variant="tonal"
@@ -44,7 +44,7 @@
         </VRow>
       </div>
 
-      <div v-if="localPhones.length === 0" class="text-caption text-disabled mb-3">
+      <div v-if="localPhones.length === 0" class="text-body-small text-disabled mb-3">
         No phone numbers added
       </div>
     </div>
@@ -52,7 +52,7 @@
     <!-- Emails Section -->
     <div>
       <div class="d-flex align-center justify-space-between mb-2">
-        <h6 class="text-subtitle-2">Email Addresses</h6>
+        <h6 class="text-label-large">Email Addresses</h6>
         <VBtn
           size="small"
           variant="tonal"
@@ -94,7 +94,7 @@
         </VRow>
       </div>
 
-      <div v-if="localEmails.length === 0" class="text-caption text-disabled">
+      <div v-if="localEmails.length === 0" class="text-body-small text-disabled">
         No email addresses added
       </div>
     </div>

@@ -233,10 +233,10 @@ onMounted(() => {
     <!-- Header -->
     <div class="d-flex justify-space-between align-center mb-6">
       <div>
-        <h1 class="text-h4 font-weight-bold mb-2">
+        <h1 class="text-headline-large font-weight-bold mb-2">
           Earnings
         </h1>
-        <p class="text-body-1 text-medium-emphasis">
+        <p class="text-body-large text-medium-emphasis">
           {{ data.period || 'Fiscal year earnings analysis' }}
         </p>
       </div>
@@ -270,7 +270,7 @@ onMounted(() => {
               <template #prepend>
                 <VIcon icon="lucide:info" />
               </template>
-              <span class="text-caption">
+              <span class="text-body-small">
                 <strong>Fiscal Year Logic:</strong> Statement month determines payment.
                 November statement → paid December (current FY). December statement → paid January (next FY).
               </span>
@@ -287,9 +287,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
-              <span class="text-caption text-medium-emphasis">Total Earnings</span>
+              <span class="text-body-small text-medium-emphasis">Total Earnings</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(data.summary.total) }}
             </div>
           </VCardText>
@@ -301,12 +301,12 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:star" size="24" color="primary" />
-              <span class="text-caption text-medium-emphasis">New Business</span>
+              <span class="text-body-small text-medium-emphasis">New Business</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(data.summary.new_business) }}
             </div>
-            <div class="text-caption text-medium-emphasis mt-1">
+            <div class="text-body-small text-medium-emphasis mt-1">
               {{ formatPercent(data.summary.new_business, data.summary.total) }} of total
             </div>
           </VCardText>
@@ -318,12 +318,12 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:repeat" size="24" color="info" />
-              <span class="text-caption text-medium-emphasis">Renewals</span>
+              <span class="text-body-small text-medium-emphasis">Renewals</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(data.summary.renewal) }}
             </div>
-            <div class="text-caption text-medium-emphasis mt-1">
+            <div class="text-body-small text-medium-emphasis mt-1">
               {{ formatPercent(data.summary.renewal, data.summary.total) }} of total
             </div>
           </VCardText>
@@ -335,12 +335,12 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:files" size="24" color="warning" />
-              <span class="text-caption text-medium-emphasis">Policies</span>
+              <span class="text-body-small text-medium-emphasis">Policies</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ data.summary.policy_count }}
             </div>
-            <div class="text-caption text-medium-emphasis mt-1">
+            <div class="text-body-small text-medium-emphasis mt-1">
               Avg: {{ data.summary.policy_count ? formatCurrency(data.summary.total / data.summary.policy_count) : '$0' }}
             </div>
           </VCardText>
@@ -397,7 +397,7 @@ onMounted(() => {
 
         <div v-else-if="data.monthly.length === 0" class="text-center py-8">
           <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             No earnings data for fiscal year {{ fiscalYear }}
           </p>
         </div>

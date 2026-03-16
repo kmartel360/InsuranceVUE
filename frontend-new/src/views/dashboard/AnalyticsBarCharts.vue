@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useTheme } from 'vuetify'
 
 const vuetifyTheme = useTheme()
@@ -111,7 +111,7 @@ const chartOptions = computed(() => {
 <template>
   <VCard>
     <VCardText>
-      <h4 class="text-h4">
+      <h4 class="text-headline-large">
         2,856
       </h4>
 
@@ -122,7 +122,7 @@ const chartOptions = computed(() => {
         class="my-1"
       />
 
-      <h6 class="text-h6 text-center">
+      <h6 class="text-headline-small text-center">
         Sessions
       </h6>
     </VCardText>

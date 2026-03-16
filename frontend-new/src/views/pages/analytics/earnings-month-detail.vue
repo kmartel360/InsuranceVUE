@@ -113,11 +113,11 @@ onMounted(() => {
             @click="goBack"
             class="me-2"
           />
-          <h1 class="text-h4 font-weight-bold">
+          <h1 class="text-headline-large font-weight-bold">
             {{ monthDisplay }} Earnings
           </h1>
         </div>
-        <p class="text-body-1 text-medium-emphasis">
+        <p class="text-body-large text-medium-emphasis">
           Detailed transaction breakdown for payment month
         </p>
       </div>
@@ -138,9 +138,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
-              <span class="text-caption text-medium-emphasis">Total Commission</span>
+              <span class="text-body-small text-medium-emphasis">Total Commission</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(totalCommission) }}
             </div>
           </VCardText>
@@ -152,9 +152,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:circle-dollar-sign" size="24" color="primary" />
-              <span class="text-caption text-medium-emphasis">Total Premium</span>
+              <span class="text-body-small text-medium-emphasis">Total Premium</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(totalPremium) }}
             </div>
           </VCardText>
@@ -166,9 +166,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:files" size="24" color="info" />
-              <span class="text-caption text-medium-emphasis">Transactions</span>
+              <span class="text-body-small text-medium-emphasis">Transactions</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ monthData.transactions.length }}
             </div>
           </VCardText>
@@ -188,7 +188,7 @@ onMounted(() => {
         
         <div v-else-if="monthData.transactions.length === 0" class="text-center py-8">
           <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             No transactions found for this month
           </p>
         </div>
@@ -222,7 +222,7 @@ onMounted(() => {
 
           <template #item.client_name="{ item }">
             <span
-              class="text-body-2"
+              class="text-body-medium"
               :class="{ 'text-primary cursor-pointer': !!item.client_customer_code }"
               @click="navigateToClient(item.client_customer_code)"
             >
@@ -231,11 +231,11 @@ onMounted(() => {
           </template>
 
           <template #item.company_name="{ item }">
-            <span class="text-body-2">{{ item.company_name || '—' }}</span>
+            <span class="text-body-medium">{{ item.company_name || '—' }}</span>
           </template>
 
           <template #item.lob_name="{ item }">
-            <span class="text-body-2">{{ item.lob_name || '—' }}</span>
+            <span class="text-body-medium">{{ item.lob_name || '—' }}</span>
           </template>
 
           <template #item.transaction_type="{ item }">
@@ -249,13 +249,13 @@ onMounted(() => {
           </template>
 
           <template #item.premium="{ item }">
-            <span class="text-body-2">
+            <span class="text-body-medium">
               {{ formatCurrency(item.premium || 0) }}
             </span>
           </template>
 
           <template #item.commission_rate="{ item }">
-            <span v-if="item.commission_rate" class="text-body-2">
+            <span v-if="item.commission_rate" class="text-body-medium">
               {{ (item.commission_rate * 100).toFixed(2) }}%
             </span>
             <span v-else class="text-disabled">—</span>
@@ -272,10 +272,10 @@ onMounted(() => {
               <div class="v-data-table-footer__items-per-page" />
               <div class="v-data-table-footer__info">
                 <div class="pa-4 d-flex justify-end align-center">
-                  <div class="text-body-2 text-medium-emphasis me-4">
+                  <div class="text-body-medium text-medium-emphasis me-4">
                     Total Premium: <strong>{{ formatCurrency(totalPremium) }}</strong>
                   </div>
-                  <div class="text-body-1 font-weight-bold">
+                  <div class="text-body-large font-weight-bold">
                     Total Commission: {{ formatCurrency(totalCommission) }}
                   </div>
                 </div>

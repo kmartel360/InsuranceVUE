@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <VContainer fluid class="pa-6">
     <!-- Page Header -->
     <div class="d-flex align-center justify-space-between mb-6">
@@ -11,10 +11,10 @@
           <VIcon>lucide:arrow-left</VIcon>
         </VBtn>
         <div class="ms-3">
-          <h2 class="text-h4 mb-1">
+          <h2 class="text-headline-large mb-1">
             Template Manager
           </h2>
-          <p class="text-body-2 text-medium-emphasis mb-0">
+          <p class="text-body-medium text-medium-emphasis mb-0">
             Upload and manage Word document templates
           </p>
         </div>
@@ -109,10 +109,10 @@
             </div>
 
             <!-- Template Info -->
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               {{ template.name }}
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-3">
+            <p class="text-body-medium text-medium-emphasis mb-3">
               {{ template.description || 'No description' }}
             </p>
 
@@ -169,10 +169,10 @@
             <VIcon size="64" color="grey" class="mb-4">
               lucide:file-text
             </VIcon>
-            <h3 class="text-h6 mb-2">
+            <h3 class="text-headline-small mb-2">
               No templates found
             </h3>
-            <p class="text-body-2 text-medium-emphasis mb-4">
+            <p class="text-body-medium text-medium-emphasis mb-4">
               Upload your first Word template to get started
             </p>
             <VBtn
@@ -293,17 +293,17 @@
           <VRow>
             <VCol cols="12" md="6">
               <div class="mb-4">
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Category
                 </div>
-                <div class="text-body-1">
+                <div class="text-body-large">
                   {{ getCategoryLabel(selectedTemplate.category) }}
                 </div>
               </div>
             </VCol>
             <VCol cols="12" md="6">
               <div class="mb-4">
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Status
                 </div>
                 <VChip
@@ -317,16 +317,16 @@
           </VRow>
 
           <div class="mb-4">
-            <div class="text-caption text-medium-emphasis mb-1">
+            <div class="text-body-small text-medium-emphasis mb-1">
               Description
             </div>
-            <div class="text-body-1">
+            <div class="text-body-large">
               {{ selectedTemplate.description || 'No description' }}
             </div>
           </div>
 
           <div class="mb-4">
-            <div class="text-caption text-medium-emphasis mb-2">
+            <div class="text-body-small text-medium-emphasis mb-2">
               Placeholders ({{ selectedTemplate.placeholder_count || 0 }})
             </div>
             <VChipGroup v-if="selectedTemplate.placeholders && selectedTemplate.placeholders.length > 0">
@@ -345,7 +345,7 @@
                 +{{ selectedTemplate.placeholders.length - 20 }} more
               </VChip>
             </VChipGroup>
-            <div v-else class="text-body-2 text-medium-emphasis">
+            <div v-else class="text-body-medium text-medium-emphasis">
               No placeholders found
             </div>
           </div>

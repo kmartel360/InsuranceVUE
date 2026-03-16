@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import userManagementApi from '@/services/userManagementApi'
@@ -347,7 +347,7 @@ onMounted(() => {
                   <VCol cols="12">
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:lock" class="mr-2" />
-                      <h3 class="text-h6">Account Information</h3>
+                      <h3 class="text-headline-small">Account Information</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
@@ -373,7 +373,7 @@ onMounted(() => {
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:user" class="mr-2" />
-                      <h3 class="text-h6">Personal Information</h3>
+                      <h3 class="text-headline-small">Personal Information</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="4">
@@ -391,7 +391,7 @@ onMounted(() => {
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:building" class="mr-2" />
-                      <h3 class="text-h6">Organization</h3>
+                      <h3 class="text-headline-small">Organization</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
@@ -415,7 +415,7 @@ onMounted(() => {
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:briefcase" class="mr-2" />
-                      <h3 class="text-h6">Employment</h3>
+                      <h3 class="text-headline-small">Employment</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="6">
@@ -435,7 +435,7 @@ onMounted(() => {
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:file-lock" class="mr-2" />
-                      <h3 class="text-h6">Licensing</h3>
+                      <h3 class="text-headline-small">Licensing</h3>
                     </div>
                   </VCol>
                   <VCol cols="12" md="4">
@@ -456,7 +456,7 @@ onMounted(() => {
                     <VDivider class="my-4" />
                     <div class="d-flex align-center mb-3">
                       <VIcon icon="lucide:shield-check" class="mr-2" />
-                      <h3 class="text-h6">Roles & Permissions</h3>
+                      <h3 class="text-headline-small">Roles & Permissions</h3>
                     </div>
                   </VCol>
                   <VCol cols="12">
@@ -488,8 +488,8 @@ onMounted(() => {
             <VCardText>
               <div class="d-flex align-center justify-space-between mb-4">
                 <div>
-                  <div class="text-h6">Commission Agreements</div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-headline-small">Commission Agreements</div>
+                  <div class="text-body-small text-medium-emphasis">
                     Managed per branch. User must be assigned to a branch to add agreements.
                   </div>
                 </div>

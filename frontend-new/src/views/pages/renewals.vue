@@ -37,12 +37,12 @@
         <!-- No results -->
         <div v-else-if="!loading && terms.length === 0" class="text-center py-4">
           <VIcon size="64" color="grey-lighten-1">lucide:calendar-check</VIcon>
-          <div class="text-h6 mt-2">No policies expiring in {{ selectedMonth }}</div>
+          <div class="text-headline-small mt-2">No policies expiring in {{ selectedMonth }}</div>
         </div>
 
         <!-- Renewals list -->
         <div v-else>
-          <div class="text-subtitle-2 mb-3">
+          <div class="text-label-large mb-3">
             {{ terms.length }} {{ terms.length === 1 ? 'policy' : 'policies' }} expiring in {{ selectedMonth }}
           </div>
           
@@ -55,8 +55,8 @@
             <VCardText>
               <div class="d-flex justify-space-between align-start">
                 <div>
-                  <div class="text-h6">{{ term.policy_number }}</div>
-                  <div class="text-subtitle-1">
+                  <div class="text-headline-small">{{ term.policy_number }}</div>
+                  <div class="text-body-large">
                     <VBtn
                       variant="text"
                       size="small"
@@ -67,7 +67,7 @@
                       {{ term.client_name || term.customer_code }}
                     </VBtn>
                   </div>
-                  <div class="text-body-2 text-grey">
+                  <div class="text-body-medium text-grey">
                     <div>Expiry: {{ formatDate(term.expiry_date) }}</div>
                     <div v-if="term.line_of_business">LOB: {{ term.line_of_business }}</div>
                     <div v-if="term.premium">Premium: ${{ formatCurrency(term.premium) }}</div>

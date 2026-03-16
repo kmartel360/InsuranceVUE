@@ -806,10 +806,10 @@ const formatCurrency = (value?: number | string): string => {
       <VCol cols="12">
         <div class="d-flex align-center justify-space-between flex-wrap gap-4">
           <div>
-            <h2 class="text-h4 mb-2">
+            <h2 class="text-headline-large mb-2">
               Dashboard
             </h2>
-            <p class="text-body-1 text-medium-emphasis mb-0">
+            <p class="text-body-large text-medium-emphasis mb-0">
               Welcome to your Insurance Client Management System
             </p>
           </div>
@@ -878,7 +878,7 @@ const formatCurrency = (value?: number | string): string => {
               class="section-title-edit"
               @blur="saveDashboardConfig"
             />
-            <h3 v-else class="text-h5 mb-0">{{ section.title }}</h3>
+            <h3 v-else class="text-headline-medium mb-0">{{ section.title }}</h3>
             
             <VSpacer />
             

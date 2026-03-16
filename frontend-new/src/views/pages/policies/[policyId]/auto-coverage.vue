@@ -107,19 +107,19 @@ onMounted(async (): Promise<void> => {
       <VCardText v-if="policy" class="bg-grey-lighten-4 mb-4">
         <VRow density="compact">
           <VCol cols="12" md="3">
-            <div class="text-caption text-medium-emphasis">Policy Number</div>
+            <div class="text-body-small text-medium-emphasis">Policy Number</div>
             <div class="font-weight-medium">{{ policy.policy_number }}</div>
           </VCol>
           <VCol cols="12" md="3">
-            <div class="text-caption text-medium-emphasis">Insurance Company</div>
+            <div class="text-body-small text-medium-emphasis">Insurance Company</div>
             <div class="font-weight-medium">{{ insuranceCompanyName }}</div>
           </VCol>
           <VCol cols="12" md="3">
-            <div class="text-caption text-medium-emphasis">Policy Period</div>
+            <div class="text-body-small text-medium-emphasis">Policy Period</div>
             <div class="font-weight-medium">{{ policyPeriod }}</div>
           </VCol>
           <VCol cols="12" md="3">
-            <div class="text-caption text-medium-emphasis">Status</div>
+            <div class="text-body-small text-medium-emphasis">Status</div>
             <VChip 
               :color="policy.is_active ? 'success' : 'default'" 
               size="small"

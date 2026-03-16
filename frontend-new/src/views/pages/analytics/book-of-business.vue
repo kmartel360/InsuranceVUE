@@ -101,10 +101,10 @@ onMounted(() => {
     <!-- Header -->
     <div class="d-flex justify-space-between align-center mb-6">
       <div>
-        <h1 class="text-h4 font-weight-bold mb-2">
+        <h1 class="text-headline-large font-weight-bold mb-2">
           Book of Business
         </h1>
-        <p class="text-body-1 text-medium-emphasis">
+        <p class="text-body-large text-medium-emphasis">
           12-month rolling window &bull; {{ data.agent.name ? data.agent.name + '\'s policies' : 'My policies' }} by insurance company
         </p>
       </div>
@@ -151,9 +151,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:building" size="24" color="primary" />
-              <span class="text-caption text-medium-emphasis">Companies</span>
+              <span class="text-body-small text-medium-emphasis">Companies</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ data.summary.company_count }}
             </div>
           </VCardText>
@@ -165,9 +165,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:files" size="24" color="info" />
-              <span class="text-caption text-medium-emphasis">Policies</span>
+              <span class="text-body-small text-medium-emphasis">Policies</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ data.summary.total_policies }}
             </div>
           </VCardText>
@@ -179,9 +179,9 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:circle-dollar-sign" size="24" color="success" />
-              <span class="text-caption text-medium-emphasis">Total Premium</span>
+              <span class="text-body-small text-medium-emphasis">Total Premium</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(data.summary.total_premium) }}
             </div>
           </VCardText>
@@ -193,12 +193,12 @@ onMounted(() => {
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <VIcon icon="lucide:percent" size="24" color="warning" />
-              <span class="text-caption text-medium-emphasis">My Commission</span>
+              <span class="text-body-small text-medium-emphasis">My Commission</span>
             </div>
-            <div class="text-h5 font-weight-bold">
+            <div class="text-headline-medium font-weight-bold">
               {{ formatCurrency(data.summary.total_commission) }}
             </div>
-            <div class="text-caption text-medium-emphasis mt-1">Actual earned (agent share)</div>
+            <div class="text-body-small text-medium-emphasis mt-1">Actual earned (agent share)</div>
           </VCardText>
         </VCard>
       </VCol>
@@ -213,9 +213,9 @@ onMounted(() => {
               <div>
                 <div class="d-flex align-center mb-2">
                   <VIcon icon="lucide:user" size="28" color="primary" class="me-2" />
-                  <span class="text-h6 font-weight-bold">Personal Lines</span>
+                  <span class="text-headline-small font-weight-bold">Personal Lines</span>
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Individual insurance policies
                 </div>
               </div>
@@ -223,29 +223,29 @@ onMounted(() => {
 
             <VRow density="compact">
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Policies</div>
-                <div class="text-h6 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Policies</div>
+                <div class="text-headline-small font-weight-bold">
                   {{ data.summary.personal.policy_count }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.personal.policy_count, data.summary.total_policies) }}
                 </div>
               </VCol>
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Premium</div>
-                <div class="text-subtitle-2 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Premium</div>
+                <div class="text-label-large font-weight-bold">
                   {{ formatCurrency(data.summary.personal.total_premium) }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.personal.total_premium, data.summary.total_premium) }}
                 </div>
               </VCol>
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Commission</div>
-                <div class="text-subtitle-2 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Commission</div>
+                <div class="text-label-large font-weight-bold">
                   {{ formatCurrency(data.summary.personal.total_commission) }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.personal.total_commission, data.summary.total_commission) }}
                 </div>
               </VCol>
@@ -261,9 +261,9 @@ onMounted(() => {
               <div>
                 <div class="d-flex align-center mb-2">
                   <VIcon icon="lucide:building-2" size="28" color="success" class="me-2" />
-                  <span class="text-h6 font-weight-bold">Commercial Lines</span>
+                  <span class="text-headline-small font-weight-bold">Commercial Lines</span>
                 </div>
-                <div class="text-caption text-medium-emphasis">
+                <div class="text-body-small text-medium-emphasis">
                   Business insurance policies
                 </div>
               </div>
@@ -271,29 +271,29 @@ onMounted(() => {
 
             <VRow density="compact">
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Policies</div>
-                <div class="text-h6 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Policies</div>
+                <div class="text-headline-small font-weight-bold">
                   {{ data.summary.commercial.policy_count }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.commercial.policy_count, data.summary.total_policies) }}
                 </div>
               </VCol>
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Premium</div>
-                <div class="text-subtitle-2 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Premium</div>
+                <div class="text-label-large font-weight-bold">
                   {{ formatCurrency(data.summary.commercial.total_premium) }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.commercial.total_premium, data.summary.total_premium) }}
                 </div>
               </VCol>
               <VCol cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">Commission</div>
-                <div class="text-subtitle-2 font-weight-bold">
+                <div class="text-body-small text-medium-emphasis mb-1">Commission</div>
+                <div class="text-label-large font-weight-bold">
                   {{ formatCurrency(data.summary.commercial.total_commission) }}
                 </div>
-                <div class="text-caption">
+                <div class="text-body-small">
                   {{ formatPercent(data.summary.commercial.total_commission, data.summary.total_commission) }}
                 </div>
               </VCol>
@@ -315,7 +315,7 @@ onMounted(() => {
 
         <div v-if="!loading && data.companies.length === 0" class="text-center py-8">
           <VIcon icon="lucide:inbox" size="64" color="grey" class="mb-4" />
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             No policies found in the last 12 months
           </p>
         </div>
@@ -335,10 +335,10 @@ onMounted(() => {
                       :color="company.id ? 'primary' : 'grey'"
                     />
                     <div>
-                      <div class="text-subtitle-1 font-weight-medium">
+                      <div class="text-body-large font-weight-medium">
                         {{ company.name }}
                       </div>
-                      <div class="text-caption text-medium-emphasis">
+                      <div class="text-body-small text-medium-emphasis">
                         {{ company.policy_count }} {{ company.policy_count === 1 ? 'policy' : 'policies' }}
                       </div>
                     </div>
@@ -346,21 +346,21 @@ onMounted(() => {
 
                   <div class="d-flex gap-6 me-4">
                     <div class="text-end">
-                      <div class="text-caption text-medium-emphasis">Premium</div>
-                      <div class="text-subtitle-2 font-weight-bold">
+                      <div class="text-body-small text-medium-emphasis">Premium</div>
+                      <div class="text-label-large font-weight-bold">
                         {{ formatCurrency(company.total_premium) }}
                       </div>
-                      <div class="text-caption text-success">
+                      <div class="text-body-small text-success">
                         {{ formatPercent(company.total_premium, data.summary.total_premium) }}
                       </div>
                     </div>
 
                     <div class="text-end">
-                      <div class="text-caption text-medium-emphasis">Commission</div>
-                      <div class="text-subtitle-2 font-weight-bold">
+                      <div class="text-body-small text-medium-emphasis">Commission</div>
+                      <div class="text-label-large font-weight-bold">
                         {{ formatCurrency(company.total_commission) }}
                       </div>
-                      <div class="text-caption text-warning">
+                      <div class="text-body-small text-warning">
                         {{ formatPercent(company.total_commission, data.summary.total_commission) }}
                       </div>
                     </div>

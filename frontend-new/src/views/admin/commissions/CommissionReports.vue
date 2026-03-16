@@ -120,10 +120,10 @@ onMounted(() => {
     <VRow>
       <VCol cols="12">
         <div class="mb-6">
-          <h2 class="text-h4 font-weight-bold mb-1">
+          <h2 class="text-headline-large font-weight-bold mb-1">
             Commission Reports
           </h2>
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             View agent commission summaries and performance metrics
           </p>
         </div>
@@ -184,7 +184,7 @@ onMounted(() => {
             color="primary"
             size="64"
           />
-          <p class="text-body-1 mt-4">
+          <p class="text-body-large mt-4">
             Loading commission summary...
           </p>
         </div>
@@ -201,10 +201,10 @@ onMounted(() => {
             color="grey-lighten-2"
             class="mb-4"
           />
-          <h3 class="text-h5 mb-2">
+          <h3 class="text-headline-medium mb-2">
             Select an Agent
           </h3>
-          <p class="text-body-1 text-medium-emphasis">
+          <p class="text-body-large text-medium-emphasis">
             Choose an agent from the dropdown to view their commission summary
           </p>
         </VCard>
@@ -224,10 +224,10 @@ onMounted(() => {
             <VCardText>
               <div class="d-flex justify-space-between align-center">
                 <div>
-                  <p class="text-caption text-medium-emphasis mb-1">
+                  <p class="text-body-small text-medium-emphasis mb-1">
                     Total Policies
                   </p>
-                  <h3 class="text-h4 font-weight-bold">
+                  <h3 class="text-headline-large font-weight-bold">
                     {{ displaySummary.total_policies }}
                   </h3>
                 </div>
@@ -255,10 +255,10 @@ onMounted(() => {
             <VCardText>
               <div class="d-flex justify-space-between align-center">
                 <div>
-                  <p class="text-caption text-medium-emphasis mb-1">
+                  <p class="text-body-small text-medium-emphasis mb-1">
                     Total Premium
                   </p>
-                  <h3 class="text-h5 font-weight-bold">
+                  <h3 class="text-headline-medium font-weight-bold">
                     {{ formatCurrency(displaySummary.total_premium) }}
                   </h3>
                 </div>
@@ -286,10 +286,10 @@ onMounted(() => {
             <VCardText>
               <div class="d-flex justify-space-between align-center">
                 <div>
-                  <p class="text-caption text-medium-emphasis mb-1">
+                  <p class="text-body-small text-medium-emphasis mb-1">
                     Total Commission
                   </p>
-                  <h3 class="text-h5 font-weight-bold">
+                  <h3 class="text-headline-medium font-weight-bold">
                     {{ formatCurrency(displaySummary.total_commission) }}
                   </h3>
                 </div>
@@ -317,10 +317,10 @@ onMounted(() => {
             <VCardText>
               <div class="d-flex justify-space-between align-center">
                 <div>
-                  <p class="text-caption text-medium-emphasis mb-1">
+                  <p class="text-body-small text-medium-emphasis mb-1">
                     Agent Share
                   </p>
-                  <h3 class="text-h5 font-weight-bold">
+                  <h3 class="text-headline-medium font-weight-bold">
                     {{ formatCurrency(displaySummary.agent_share) }}
                   </h3>
                 </div>
@@ -368,10 +368,10 @@ onMounted(() => {
                       color="success"
                       class="mb-2"
                     />
-                    <div class="text-h6 font-weight-bold">
+                    <div class="text-headline-small font-weight-bold">
                       {{ displaySummary.new_business }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">
+                    <div class="text-body-small text-medium-emphasis">
                       New Business
                     </div>
                   </div>
@@ -386,10 +386,10 @@ onMounted(() => {
                       color="primary"
                       class="mb-2"
                     />
-                    <div class="text-h6 font-weight-bold">
+                    <div class="text-headline-small font-weight-bold">
                       {{ displaySummary.renewals }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">
+                    <div class="text-body-small text-medium-emphasis">
                       Renewals
                     </div>
                   </div>
@@ -404,10 +404,10 @@ onMounted(() => {
                       color="error"
                       class="mb-2"
                     />
-                    <div class="text-h6 font-weight-bold">
+                    <div class="text-headline-small font-weight-bold">
                       {{ displaySummary.cancellations }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">
+                    <div class="text-body-small text-medium-emphasis">
                       Cancellations
                     </div>
                   </div>
@@ -422,10 +422,10 @@ onMounted(() => {
                       color="warning"
                       class="mb-2"
                     />
-                    <div class="text-h6 font-weight-bold">
+                    <div class="text-headline-small font-weight-bold">
                       {{ displaySummary.endorsements }}
                     </div>
-                    <div class="text-caption text-medium-emphasis">
+                    <div class="text-body-small text-medium-emphasis">
                       Endorsements
                     </div>
                   </div>
@@ -435,7 +435,7 @@ onMounted(() => {
               <VDivider class="my-4" />
 
               <div class="d-flex justify-space-between">
-                <span class="text-body-2">Average Commission per Policy:</span>
+                <span class="text-body-medium">Average Commission per Policy:</span>
                 <span class="font-weight-bold">{{ formatCurrency(displaySummary.average_commission) }}</span>
               </div>
             </VCardText>
@@ -453,7 +453,7 @@ onMounted(() => {
             <VCardText>
               <div class="mb-4">
                 <div class="d-flex justify-space-between mb-2">
-                  <span class="text-body-2">Policy Target:</span>
+                  <span class="text-body-medium">Policy Target:</span>
                   <span class="font-weight-medium">
                     {{ displaySummary.total_policies }} / {{ targets.monthly_target_policies || 'N/A' }}
                   </span>
@@ -464,14 +464,14 @@ onMounted(() => {
                   height="8"
                   rounded
                 />
-                <div class="text-caption text-medium-emphasis text-end mt-1">
+                <div class="text-body-small text-medium-emphasis text-end mt-1">
                   {{ formatPercentage(targets.achievement_policies) }}
                 </div>
               </div>
 
               <div>
                 <div class="d-flex justify-space-between mb-2">
-                  <span class="text-body-2">Revenue Target:</span>
+                  <span class="text-body-medium">Revenue Target:</span>
                   <span class="font-weight-medium">
                     {{ formatCurrency(displaySummary.total_commission) }} / {{ formatCurrency(targets.monthly_target_revenue) }}
                   </span>
@@ -482,7 +482,7 @@ onMounted(() => {
                   height="8"
                   rounded
                 />
-                <div class="text-caption text-medium-emphasis text-end mt-1">
+                <div class="text-body-small text-medium-emphasis text-end mt-1">
                   {{ formatPercentage(targets.achievement_revenue) }}
                 </div>
               </div>
@@ -509,10 +509,10 @@ onMounted(() => {
                       class="me-2"
                     />
                     <div>
-                      <div class="text-caption text-medium-emphasis">
+                      <div class="text-body-small text-medium-emphasis">
                         YTD Policies
                       </div>
-                      <div class="text-h5 font-weight-bold">
+                      <div class="text-headline-medium font-weight-bold">
                         {{ ytdSummary.total_policies }}
                       </div>
                     </div>
@@ -529,10 +529,10 @@ onMounted(() => {
                       class="me-2"
                     />
                     <div>
-                      <div class="text-caption text-medium-emphasis">
+                      <div class="text-body-small text-medium-emphasis">
                         YTD Commission
                       </div>
-                      <div class="text-h5 font-weight-bold">
+                      <div class="text-headline-medium font-weight-bold">
                         {{ formatCurrency(ytdSummary.total_commission) }}
                       </div>
                     </div>

@@ -75,10 +75,10 @@ onMounted(() => {
       <VCol cols="12">
         <div class="d-flex justify-space-between align-center mb-6">
           <div>
-            <h2 class="text-h4 font-weight-bold mb-1">
+            <h2 class="text-headline-large font-weight-bold mb-1">
               User Performance
             </h2>
-            <p class="text-body-1 text-medium-emphasis">
+            <p class="text-body-large text-medium-emphasis">
               {{ performance?.username || 'Loading...' }} - Performance vs Targets
             </p>
           </div>
@@ -116,11 +116,11 @@ onMounted(() => {
         >
           <VCard>
             <VCardText>
-              <div class="text-caption text-medium-emphasis mb-1">
+              <div class="text-body-small text-medium-emphasis mb-1">
                 YTD Policies
               </div>
               <div class="d-flex align-center justify-space-between">
-                <h3 class="text-h4 font-weight-bold">
+                <h3 class="text-headline-large font-weight-bold">
                   {{ ytdSummary?.total_policies || 0 }}
                 </h3>
                 <VIcon
@@ -129,7 +129,7 @@ onMounted(() => {
                   size="32"
                 />
               </div>
-              <div class="text-caption mt-2">
+              <div class="text-body-small mt-2">
                 Target: {{ ytdSummary?.target_policies || 0 }}
               </div>
             </VCardText>
@@ -142,11 +142,11 @@ onMounted(() => {
         >
           <VCard>
             <VCardText>
-              <div class="text-caption text-medium-emphasis mb-1">
+              <div class="text-body-small text-medium-emphasis mb-1">
                 YTD Revenue
               </div>
               <div class="d-flex align-center justify-space-between">
-                <h3 class="text-h5 font-weight-bold">
+                <h3 class="text-headline-medium font-weight-bold">
                   {{ formatCurrency(ytdSummary?.total_revenue) }}
                 </h3>
                 <VIcon
@@ -155,7 +155,7 @@ onMounted(() => {
                   size="32"
                 />
               </div>
-              <div class="text-caption mt-2">
+              <div class="text-body-small mt-2">
                 Target: {{ formatCurrency(ytdSummary?.target_revenue) }}
               </div>
             </VCardText>
@@ -168,12 +168,12 @@ onMounted(() => {
         >
           <VCard>
             <VCardText>
-              <div class="text-caption text-medium-emphasis mb-1">
+              <div class="text-body-small text-medium-emphasis mb-1">
                 Policy Achievement
               </div>
               <div class="d-flex align-center justify-space-between">
                 <h3
-                  class="text-h4 font-weight-bold"
+                  class="text-headline-large font-weight-bold"
                   :class="`text-${achievementColor(ytdSummary?.achievement_policies || 0)}`"
                 >
                   {{ formatPercentage(ytdSummary?.achievement_policies) }}
@@ -201,12 +201,12 @@ onMounted(() => {
         >
           <VCard>
             <VCardText>
-              <div class="text-caption text-medium-emphasis mb-1">
+              <div class="text-body-small text-medium-emphasis mb-1">
                 Revenue Achievement
               </div>
               <div class="d-flex align-center justify-space-between">
                 <h3
-                  class="text-h4 font-weight-bold"
+                  class="text-headline-large font-weight-bold"
                   :class="`text-${achievementColor(ytdSummary?.achievement_revenue || 0)}`"
                 >
                   {{ formatPercentage(ytdSummary?.achievement_revenue) }}
@@ -352,10 +352,10 @@ onMounted(() => {
                   size="64"
                   color="grey-lighten-2"
                 />
-                <p class="text-body-1 text-medium-emphasis mt-4">
+                <p class="text-body-large text-medium-emphasis mt-4">
                   Performance chart will be displayed here
                 </p>
-                <p class="text-caption text-medium-emphasis">
+                <p class="text-body-small text-medium-emphasis">
                   (Chart library integration pending)
                 </p>
               </div>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import aviato from '@images/logos/aviato.png'
 import bitbank from '@images/logos/bitbank.png'
 import zipcar from '@images/logos/zipcar.png'
@@ -57,7 +57,7 @@ const moreList = [
 
     <VCardText>
       <div class="d-flex align-center">
-        <h3 class="text-h3">
+        <h3 class="text-display-small">
           $24,895
         </h3>
 
@@ -70,7 +70,7 @@ const moreList = [
           10%
         </div>
       </div>
-      <div class="text-body-1 mb-12">
+      <div class="text-body-large mb-12">
         Compared to $84,325 last year
       </div>
 
@@ -90,13 +90,13 @@ const moreList = [
           <VListItemTitle class="font-weight-medium">
             {{ earning.title }}
           </VListItemTitle>
-          <VListItemSubtitle class="text-body-1">
+          <VListItemSubtitle class="text-body-large">
             {{ earning.subtitle }}
           </VListItemSubtitle>
 
           <template #append>
             <div>
-              <h6 class="text-h6 mb-2">
+              <h6 class="text-headline-small mb-2">
                 {{ earning.amount }}
               </h6>
               <VProgressLinear

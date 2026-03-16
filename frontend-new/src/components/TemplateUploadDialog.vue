@@ -285,7 +285,7 @@ const formatFileSize = (bytes: number): string => {
               <div class="font-weight-medium">
                 Template uploaded successfully!
               </div>
-              <div class="text-caption">
+              <div class="text-body-small">
                 Extracted {{ extractedVariables.length }} variables. Redirecting to field mapping...
               </div>
             </div>
@@ -320,10 +320,10 @@ const formatFileSize = (bytes: number): string => {
           >
             lucide:cloud
           </VIcon>
-          <div class="text-h6 mb-2">
+          <div class="text-headline-small mb-2">
             Drop .docx file here or click to browse
           </div>
-          <div class="text-caption text-medium-emphasis mb-4">
+          <div class="text-body-small text-medium-emphasis mb-4">
             Maximum file size: 10MB
           </div>
           <VBtn
@@ -359,7 +359,7 @@ const formatFileSize = (bytes: number): string => {
               <div class="font-weight-medium">
                 {{ selectedFile.name }}
               </div>
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-body-small text-medium-emphasis">
                 {{ formatFileSize(selectedFile.size) }}
               </div>
             </div>
@@ -424,7 +424,7 @@ const formatFileSize = (bytes: number): string => {
 
           <VDivider class="my-4" />
 
-          <div class="text-subtitle-2 mb-3">
+          <div class="text-label-large mb-3">
             <VIcon icon="lucide:file-lock" class="me-2" size="20" />
             Certificate Options
             <VChip size="x-small" class="ms-2" variant="outlined">Optional</VChip>

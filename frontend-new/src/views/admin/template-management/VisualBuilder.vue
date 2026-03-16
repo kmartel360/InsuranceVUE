@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <v-container fluid class="pa-6">
     <v-card v-if="loading" class="d-flex justify-center align-center" height="400">
         <v-progress-circular indeterminate color="primary" />
@@ -8,7 +8,7 @@
       <!-- Mode Toggle Header -->
       <v-card-title class="d-flex align-center pa-4 bg-grey-lighten-4">
         <v-icon class="mr-2" color="secondary">lucide:ruler</v-icon>
-        <span class="text-h6">Wizard Visual Editor</span>
+        <span class="text-headline-small">Wizard Visual Editor</span>
         <v-spacer />
         <v-btn
             color="primary"
@@ -50,8 +50,8 @@
                 <!-- Step Toolbar -->
                 <div class="d-flex justify-space-between align-center mb-6">
                     <div>
-                        <h2 class="text-h4 mb-1">{{ step.name }}</h2>
-                        <p class="text-caption text-grey">{{ step.description }}</p>
+                        <h2 class="text-headline-large mb-1">{{ step.name }}</h2>
+                        <p class="text-body-small text-grey">{{ step.description }}</p>
                     </div>
                     <div>
                         <v-btn size="small" variant="text" prepend-icon="lucide:pencil" @click="openStepDialog(step)">Edit Step</v-btn>
@@ -69,7 +69,7 @@
                 >
                     <div v-if="isDragOver" class="d-flex flex-column align-center text-primary">
                         <v-icon size="large" class="mb-2">lucide:download</v-icon>
-                        <h3 class="text-h6">Drop Component Here</h3>
+                        <h3 class="text-headline-small">Drop Component Here</h3>
                     </div>
 
                     <!-- Dynamic Step Content -->
@@ -132,8 +132,8 @@
                     <v-card-text class="py-2 px-3 d-flex align-center">
                          <v-icon :icon="form.icon || 'lucide:file-text'" size="small" class="mr-3 text-grey" />
                          <div class="flex-grow-1">
-                             <div class="text-body-2 font-weight-medium">{{ form.name }}</div>
-                             <div class="text-caption text-grey">{{ form.section_type }}</div>
+                             <div class="text-body-medium font-weight-medium">{{ form.name }}</div>
+                             <div class="text-body-small text-grey">{{ form.section_type }}</div>
                          </div>
                          <div class="d-flex">
                              <v-btn icon="lucide:pencil" size="x-small" variant="text" color="grey-darken-1" class="mr-1" @click.stop="openFormDialog(form)" title="Edit definition" />
@@ -216,7 +216,7 @@
                     <v-col cols="12">
                          <v-divider class="mb-4" />
                          <div class="d-flex align-center mb-2">
-                            <span class="text-subtitle-1">Fields</span>
+                            <span class="text-body-large">Fields</span>
                             <v-spacer />
                             <v-btn size="small" prepend-icon="lucide:plus" color="secondary" @click="addFieldToComponent">Add Field</v-btn>
                          </div>
@@ -267,7 +267,7 @@
                                                 hide-details 
                                                 placeholder="Opt1, Opt2"
                                             />
-                                            <span v-else class="text-caption text-grey">N/A</span>
+                                            <span v-else class="text-body-small text-grey">N/A</span>
                                         </td>
                                         <td>
                                             <v-select 
@@ -285,7 +285,7 @@
                                                 size="small" 
                                                 color="warning" 
                                                 variant="tonal"
-                                                class="text-caption"
+                                                class="text-body-small"
                                                 @click="field.showConditions = !field.showConditions"
                                             >
                                                 <v-icon size="x-small" start>lucide:eye-off</v-icon>
@@ -330,7 +330,7 @@
                                         <td colspan="9" class="pa-3" style="background-color: #f5f5f5;">
                                             <div class="d-flex align-center gap-2">
                                                 <v-icon size="small" color="warning">lucide:eye-off</v-icon>
-                                                <span class="text-caption font-weight-bold">Show this field only when:</span>
+                                                <span class="text-body-small font-weight-bold">Show this field only when:</span>
                                                 
                                                 <v-select
                                                     v-model="field.conditional.field"

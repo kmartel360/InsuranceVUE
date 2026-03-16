@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
 
 // Props
@@ -118,7 +118,7 @@ onMounted(() => {
             <div class="font-weight-bold text-primary">
               {{ formatCurrency(earner.total_commission) }}
             </div>
-            <div class="text-caption text-medium-emphasis">
+            <div class="text-body-small text-medium-emphasis">
               commission
             </div>
           </div>
@@ -134,7 +134,7 @@ onMounted(() => {
           color="grey-lighten-2"
           class="mb-2"
         />
-        <p class="text-body-2 text-medium-emphasis">
+        <p class="text-body-medium text-medium-emphasis">
           No performance data yet
         </p>
       </div>

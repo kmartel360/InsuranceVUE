@@ -435,7 +435,7 @@ onMounted(() => {
         @update:options="loadActivities"
       >
         <template #item.created_at="{ item }">
-          <span class="text-caption">{{ formatDateTime(item.created_at) }}</span>
+          <span class="text-body-small">{{ formatDateTime(item.created_at) }}</span>
         </template>
 
         <template #item.activity_type="{ item }">
@@ -445,7 +445,7 @@ onMounted(() => {
         </template>
 
         <template #item.policy="{ item }">
-          <span v-if="item.related_policy_number" class="text-body-2">
+          <span v-if="item.related_policy_number" class="text-body-medium">
             {{ item.related_policy_number }}
           </span>
           <span v-else class="text-disabled">—</span>

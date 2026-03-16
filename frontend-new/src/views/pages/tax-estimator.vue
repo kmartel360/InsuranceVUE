@@ -1037,7 +1037,7 @@ onMounted(() => {
                     </VCol>
                     <VCol cols="12">
                       <VDivider class="my-2" />
-                      <div class="text-subtitle-1 font-weight-bold mb-2">
+                      <div class="text-body-large font-weight-bold mb-2">
                         Total Vehicle Expenses: ${{ totalVehicleExpenses.toLocaleString() }}
                       </div>
                     </VCol>
@@ -1161,7 +1161,7 @@ onMounted(() => {
                     </VCol>
                     <VCol cols="12">
                       <VDivider class="my-2" />
-                      <div class="text-subtitle-1 font-weight-bold mb-2">
+                      <div class="text-body-large font-weight-bold mb-2">
                         Total Home Office Expenses: ${{ totalHomeOfficeExpenses.toLocaleString() }}
                       </div>
                     </VCol>
@@ -1299,11 +1299,11 @@ onMounted(() => {
               <span>Total Income:</span>
               <strong>${{ totalIncome.toLocaleString() }}</strong>
             </div>
-            <div class="d-flex justify-space-between mb-2 text-caption" v-if="rrspContributions > 0">
+            <div class="d-flex justify-space-between mb-2 text-body-small" v-if="rrspContributions > 0">
               <span class="ml-4">Less: RRSP Contributions</span>
               <span>-${{ rrspContributions.toLocaleString() }}</span>
             </div>
-            <div class="d-flex justify-space-between mb-2 text-caption" v-if="childcareExpenses > 0">
+            <div class="d-flex justify-space-between mb-2 text-body-small" v-if="childcareExpenses > 0">
               <span class="ml-4">Less: Childcare Expenses</span>
               <span>-${{ childcareExpenses.toLocaleString() }}</span>
             </div>
@@ -1316,11 +1316,11 @@ onMounted(() => {
               <strong>${{ taxableIncome.toLocaleString() }}</strong>
             </div>
             <VDivider class="my-4" />
-            <div class="d-flex justify-space-between mb-2 text-caption">
+            <div class="d-flex justify-space-between mb-2 text-body-small">
               <span>Federal Credits:</span>
               <span>-${{ federalCredits.toLocaleString() }}</span>
             </div>
-            <div class="d-flex justify-space-between mb-2 text-caption" v-if="medicalExpenses > 0">
+            <div class="d-flex justify-space-between mb-2 text-body-small" v-if="medicalExpenses > 0">
               <span class="ml-4">• Medical expenses</span>
               <span>${{ Math.max(0, medicalExpenses - Math.min(totalIncome * 0.03, medicalExpenseThreshold)).toLocaleString() }} × 15%</span>
             </div>
@@ -1339,7 +1339,7 @@ onMounted(() => {
             <VDivider class="my-4" />
             <div class="d-flex justify-space-between mb-4">
               <strong>Total Tax Payable:</strong>
-              <strong class="text-h6 text-error">${{ totalTaxPayable.toLocaleString() }}</strong>
+              <strong class="text-headline-small text-error">${{ totalTaxPayable.toLocaleString() }}</strong>
             </div>
             <div class="d-flex justify-space-between mb-2">
               <span>Effective Tax Rate:</span>
@@ -1361,9 +1361,9 @@ onMounted(() => {
             </VAlert>
             <div class="d-flex justify-space-between mb-2" v-if="quarterlyInstallments > 0">
               <strong>Per Quarter:</strong>
-              <strong class="text-h6">${{ quarterlyInstallments.toLocaleString() }}</strong>
+              <strong class="text-headline-small">${{ quarterlyInstallments.toLocaleString() }}</strong>
             </div>
-            <div class="text-caption mb-4" v-if="quarterlyInstallments > 0">
+            <div class="text-body-small mb-4" v-if="quarterlyInstallments > 0">
               Due: March 15, June 15, Sept 15, Dec 15
             </div>
             <VDivider class="my-4" v-if="taxInstallmentsPaid > 0" />

@@ -388,7 +388,7 @@ onMounted(async (): Promise<void> => {
                       density="compact"
                       hide-details
                     />
-                    <span class="text-body-1 mx-2">OR</span>
+                    <span class="text-body-large mx-2">OR</span>
                     <VCheckbox
                       v-model="coverageForm.additional_coverages.checkboxes.chk_occurrence"
                       label="Occurrence"
@@ -432,7 +432,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Products & Completed Operations Aggregate</span>
+                    <span class="text-body-large">Products & Completed Operations Aggregate</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">
@@ -461,7 +461,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Personal & Advertising Injury</span>
+                    <span class="text-body-large">Personal & Advertising Injury</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">
@@ -515,7 +515,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Medical Payments</span>
+                    <span class="text-body-large">Medical Payments</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">
@@ -539,7 +539,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Tenants Legal Liability</span>
+                    <span class="text-body-large">Tenants Legal Liability</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">
@@ -568,7 +568,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Non-Owned Automobiles</span>
+                    <span class="text-body-large">Non-Owned Automobiles</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">
@@ -597,7 +597,7 @@ onMounted(async (): Promise<void> => {
                       hide-details
                       class="me-2"
                     />
-                    <span class="text-body-1">Hired Automobiles</span>
+                    <span class="text-body-large">Hired Automobiles</span>
                   </div>
                 </VCol>
                 <VCol cols="12" md="3">

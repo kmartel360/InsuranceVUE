@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 
 import { ref, onMounted, computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
@@ -405,10 +405,10 @@ onMounted(() => {
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
         <div>
-          <div class="text-h5">
+          <div class="text-headline-medium">
             Document Templates & Categories
           </div>
-          <div class="text-caption text-medium-emphasis">
+          <div class="text-body-small text-medium-emphasis">
             Manage categories and .docx templates for automated document generation
           </div>
         </div>
@@ -505,7 +505,7 @@ onMounted(() => {
                       Inactive
                     </VChip>
                   </div>
-                  <div class="text-caption text-medium-emphasis">
+                  <div class="text-body-small text-medium-emphasis">
                     {{ category.description || 'No description' }} • {{ getTemplatesForCategory(category.name).length }} template(s)
                   </div>
                 </div>
@@ -646,7 +646,7 @@ onMounted(() => {
             />
             <div class="flex-grow-1">
               <div class="font-weight-medium">UNCATEGORIZED</div>
-              <div class="text-caption text-medium-emphasis">
+              <div class="text-body-small text-medium-emphasis">
                 Templates without a category • {{ getTemplatesForCategory('UNCATEGORIZED').length }} template(s)
               </div>
             </div>

@@ -2,8 +2,8 @@
   <div>
     <div class="d-flex align-center justify-space-between mb-4">
       <div>
-        <h3 class="text-h6">Drivers</h3>
-        <p class="text-caption text-medium-emphasis">
+        <h3 class="text-headline-small">Drivers</h3>
+        <p class="text-body-small text-medium-emphasis">
           Manage drivers covered under this auto policy
         </p>
       </div>
@@ -62,27 +62,27 @@
           <VCardText>
             <VRow density="compact">
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Date of Birth</div>
+                <div class="text-body-small text-medium-emphasis">Date of Birth</div>
                 <div>{{ driver.date_of_birth || 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">License Number</div>
+                <div class="text-body-small text-medium-emphasis">License Number</div>
                 <div>{{ driver.license_number || 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">License Class</div>
+                <div class="text-body-small text-medium-emphasis">License Class</div>
                 <div>{{ driver.license_class || 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Years Licensed</div>
+                <div class="text-body-small text-medium-emphasis">Years Licensed</div>
                 <div>{{ driver.years_licensed !== undefined ? driver.years_licensed : 'Not specified' }}</div>
               </VCol>
               <VCol cols="12" sm="6" md="4">
-                <div class="text-caption text-medium-emphasis">Relationship</div>
+                <div class="text-body-small text-medium-emphasis">Relationship</div>
                 <div>{{ driver.relationship || 'Not specified' }}</div>
               </VCol>
               <VCol v-if="driver.claims_history && driver.claims_history.length > 0" cols="12">
-                <div class="text-caption text-medium-emphasis mb-1">Claims/Convictions</div>
+                <div class="text-body-small text-medium-emphasis mb-1">Claims/Convictions</div>
                 <VChip
                   v-for="(claim, idx) in driver.claims_history"
                   :key="idx"

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 interface Props {
   statusCode?: string | number
   title?: string
@@ -19,7 +19,7 @@ const props = defineProps<Props>()
     </h1>
     <h5
       v-if="props.title"
-      class="text-h5 font-weight-medium mb-3"
+      class="text-headline-medium font-weight-medium mb-3"
     >
       {{ props.title }}
     </h5>

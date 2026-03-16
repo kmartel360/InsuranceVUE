@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { useTheme } from 'vuetify'
 import { hexToRgb } from '@layouts/utils'
 
@@ -72,7 +72,7 @@ const chartOptions = computed(() => {
 <template>
   <VCard>
     <VCardText>
-      <h4 class="text-h4">
+      <h4 class="text-headline-large">
         $86.4k
       </h4>
       <VueApexCharts
@@ -83,7 +83,7 @@ const chartOptions = computed(() => {
         class="my-1"
       />
 
-      <h6 class="text-h6 text-center">
+      <h6 class="text-headline-small text-center">
         Total Profit
       </h6>
     </VCardText>

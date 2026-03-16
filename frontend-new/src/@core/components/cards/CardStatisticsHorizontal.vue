@@ -33,9 +33,9 @@ const isPositive = controlledComputed(() => props.change, () => Math.sign(props.
       </VAvatar>
 
       <div>
-        <span class="text-caption">{{ props.title }}</span>
+        <span class="text-body-small">{{ props.title }}</span>
         <div class="d-flex align-center flex-wrap">
-          <span class="text-h6 font-weight-semibold">{{ kFormatter(props.stats) }}</span>
+          <span class="text-headline-small font-weight-semibold">{{ kFormatter(props.stats) }}</span>
           <div
             v-if="props.change"
             :class="`${isPositive ? 'text-success' : 'text-error'} mt-1`"

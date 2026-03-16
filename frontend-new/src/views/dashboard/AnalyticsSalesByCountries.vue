@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 const salesByCountries = [
   {
     abbr: 'US',
@@ -87,7 +87,7 @@ const moreList = [
           </template>
 
           <VListItemTitle class="mb-1 d-flex align-center">
-            <h6 class="text-h6">
+            <h6 class="text-headline-small">
               {{ data.amount }}
             </h6>
             <VIcon
@@ -99,22 +99,22 @@ const moreList = [
             </VIcon>
             <div
               :class="`${data.change.charAt(0) === '+' ? 'text-success' : 'text-error'}`"
-              class="text-body-1"
+              class="text-body-large"
             >
               {{ data.change.slice(1) }}
             </div>
           </VListItemTitle>
 
-          <VListItemSubtitle class="text-body-1 me-2">
+          <VListItemSubtitle class="text-body-large me-2">
             {{ data.country }}
           </VListItemSubtitle>
 
           <template #append>
             <div>
-              <h6 class="text-h6 mb-1">
+              <h6 class="text-headline-small mb-1">
                 {{ data.sales }}
               </h6>
-              <div class="text-body-2 text-disabled text-end">
+              <div class="text-body-medium text-disabled text-end">
                 Sales
               </div>
             </div>
