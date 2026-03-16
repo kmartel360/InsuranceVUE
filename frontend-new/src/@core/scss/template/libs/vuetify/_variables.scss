@@ -11,79 +11,79 @@ $font-family-custom: "Inter", sans-serif, -apple-system, blinkmacsystemfont, "Se
     "lg":8px,
   ) !default,
 
-  // 👉 Typography
+  // 👉 Typography (MD3 key names — updated from MD2 in Vuetify 4 migration Phase 6)
   $typography: (
-    "h1": (
+    "display-large": (
       "size": 2.875rem,
       "weight": 500,
       "line-height": 4.25rem,
       "letter-spacing": normal,
     ),
-    "h2": (
+    "display-medium": (
       "size": 2.375rem,
       "weight": 500,
       "line-height": 3.5rem,
       "letter-spacing": normal,
     ),
-    "h3": (
+    "display-small": (
       "size": 1.75rem,
       "weight": 500,
       "line-height": 2.625rem,
       "letter-spacing": normal,
     ),
-    "h4": (
+    "headline-large": (
       "size": 1.5rem,
       "weight": 500,
       "line-height": 2.375rem,
       "letter-spacing": normal,
     ),
-    "h5": (
+    "headline-medium": (
       "size": 1.125rem,
       "weight": 500,
       "line-height": 1.75rem,
       "letter-spacing": normal,
     ),
-    "h6": (
+    "headline-small": (
       "size": 0.9375rem,
+      "weight": 500,
       "line-height": 1.375rem,
       "letter-spacing": normal,
     ),
-    "subtitle-1": (
+    "title-large": (
       "size": 0.9375rem,
+      "weight": 500,
       "line-height": 1.375rem,
       "letter-spacing": normal,
     ),
-    "subtitle-2": (
+    "body-large": (
+      "size": 0.9375rem,
+      "weight": 400,
+      "line-height": 1.375rem,
+      "letter-spacing": normal,
+    ),
+    "label-large": (
       "size": 0.8125rem,
+      "weight": 500,
       "line-height": 1.25rem,
       "letter-spacing": normal,
     ),
-    "body-1": (
-      "size": 0.9375rem,
-      "line-height": 1.375rem,
-      "letter-spacing": normal,
-    ),
-    "body-2": (
+    "body-medium": (
       "size": 0.8125rem,
+      "weight": 400,
       "line-height": 1.25rem,
       "letter-spacing": normal,
     ),
-    "caption": (
+    "body-small": (
       "size": 0.8125rem,
+      "weight": 400,
       "line-height": 1.125rem,
       "letter-spacing": 0.025rem,
     ),
-    "overline": (
+    "label-small": (
+      "size": 0.75rem,
       "weight": 400,
       "line-height": 0.875rem,
       "letter-spacing": 0.05rem,
-    ),
-    "button": (
-      "size": 0.9375rem,
-      "weight": 500,
-      "letter-spacing": normal,
-      "font-family": $font-family-custom,
-      "text-transform": capitalize,
     ),
   )!default,
 
