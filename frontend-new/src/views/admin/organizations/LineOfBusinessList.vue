@@ -166,7 +166,7 @@ onMounted(fetchItems)
 <template>
   <div>
     <!-- Header -->
-    <VRow class="mb-4" align="center">
+    <VRow class="mb-4 align-center">
       <VCol>
         <h4 class="text-h5 font-weight-bold">Lines of Business</h4>
         <p class="text-medium-emphasis mb-0">Manage available line of business types and their default commission rates.</p>

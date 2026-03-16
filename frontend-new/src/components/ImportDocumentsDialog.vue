@@ -321,7 +321,7 @@ const getFileIcon = (filename: string): string => {
                 </VListItemTitle>
 
                 <VListItemSubtitle>
-                  <VRow dense>
+                  <VRow density="compact">
                     <VCol cols="12" md="4">
                       <VSelect
                         v-model="file.document_category_id"

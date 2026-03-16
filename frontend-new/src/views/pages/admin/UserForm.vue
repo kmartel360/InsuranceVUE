@@ -550,7 +550,7 @@ onMounted(() => {
         {{ editingAgr ? 'Edit' : 'Add' }} Commission Agreement
       </v-card-title>
       <v-card-text>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="12">
             <v-select v-model="agrForm.transaction_type" :items="['NBS', 'RWL']"
               label="Transaction Type" density="compact" variant="outlined"

@@ -221,7 +221,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <VRow dense>
+            <VRow density="compact">
               <VCol cols="4">
                 <div class="text-caption text-medium-emphasis mb-1">Policies</div>
                 <div class="text-h6 font-weight-bold">
@@ -269,7 +269,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <VRow dense>
+            <VRow density="compact">
               <VCol cols="4">
                 <div class="text-caption text-medium-emphasis mb-1">Policies</div>
                 <div class="text-h6 font-weight-bold">

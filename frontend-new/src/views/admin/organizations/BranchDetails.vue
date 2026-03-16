@@ -288,7 +288,7 @@ onMounted(loadData)
 
     <template v-else-if="branch">
       <!-- Header -->
-      <v-row align="center" class="mb-4">
+      <v-row class="mb-4 align-center">
         <v-col>
           <div class="d-flex align-center ga-3">
             <v-btn icon variant="text" @click="router.back()">
@@ -469,7 +469,7 @@ onMounted(loadData)
       <v-card rounded="lg">
         <v-card-title class="pa-4">Edit Branch</v-card-title>
         <v-card-text>
-          <v-row dense>
+          <v-row density="compact">
             <v-col cols="12">
               <v-text-field v-model="editForm.name" label="Branch Name" density="compact" variant="outlined" />
             </v-col>
@@ -514,7 +514,7 @@ onMounted(loadData)
           {{ editingBrokerageAgreement ? 'Edit' : 'Add' }} Brokerage Agreement
         </v-card-title>
         <v-card-text>
-          <v-row dense>
+          <v-row density="compact">
             <v-col cols="12">
               <v-select v-model="brokerageForm.transaction_type" :items="['NBS', 'RWL']"
                 label="Transaction Type" density="compact" variant="outlined"

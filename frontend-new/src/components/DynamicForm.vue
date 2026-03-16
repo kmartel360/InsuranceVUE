@@ -1,6 +1,6 @@
 <template>
   <v-form ref="form">
-    <v-row :dense="schema.type === 'checkbox_group'">
+    <v-row :density="schema.type === 'checkbox_group' ? 'compact' : 'default'">
       <template v-for="(field, index) in (schema.fields || [])" :key="index">
         <v-col
             v-if="isVisible(field)"

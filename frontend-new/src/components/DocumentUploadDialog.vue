@@ -325,7 +325,7 @@ const allHaveCategories: ComputedRef<boolean> = computed(() => {
                 </VExpansionPanelTitle>
                 
                 <VExpansionPanelText>
-                  <VRow dense>
+                  <VRow density="compact">
                     <VCol cols="12">
                       <VSelect
                         v-model="entry.category"

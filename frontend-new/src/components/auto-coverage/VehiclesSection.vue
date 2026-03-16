@@ -52,7 +52,7 @@
           </VCardTitle>
 
           <VCardText>
-            <VRow dense>
+            <VRow density="compact">
               <VCol cols="12" sm="6" md="4">
                 <div class="text-caption text-medium-emphasis">VIN</div>
                 <div class="text-mono">{{ vehicle.vin || 'Not specified' }}</div>
@@ -92,7 +92,7 @@
                   <!-- Liability & Statutory Coverages -->
                   <div class="mb-4">
                     <div class="text-subtitle-2 mb-2">Liability & Statutory</div>
-                    <VRow dense>
+                    <VRow density="compact">
                       <VCol v-if="vehicle.liability" cols="12" md="6">
                         <VCard variant="tonal" color="primary">
                           <VCardText class="py-2">
@@ -162,7 +162,7 @@
                   <!-- Physical Damage Coverages -->
                   <div v-if="vehicle.physical_damage_coverages && vehicle.physical_damage_coverages.some(c => c.included)" class="mb-4">
                     <div class="text-subtitle-2 mb-2">Physical Damage</div>
-                    <VRow dense>
+                    <VRow density="compact">
                       <VCol
                         v-for="(coverage, idx) in vehicle.physical_damage_coverages.filter(c => c.included)"
                         :key="idx"
@@ -187,7 +187,7 @@
                   <!-- Endorsements -->
                   <div v-if="vehicle.endorsements && vehicle.endorsements.some(e => e.included)" class="mb-2">
                     <div class="text-subtitle-2 mb-2">Endorsements</div>
-                    <VRow dense>
+                    <VRow density="compact">
                       <VCol
                         v-for="(endorsement, idx) in vehicle.endorsements.filter(e => e.included)"
                         :key="idx"
@@ -631,7 +631,7 @@
                 >
                   <VCard variant="outlined">
                     <VCardText>
-                      <VRow dense>
+                      <VRow density="compact">
                         <VCol cols="12" class="d-flex align-center">
                           <VCheckbox
                             v-model="coverage.included"
@@ -683,7 +683,7 @@
                 >
                   <VCard variant="outlined">
                     <VCardText>
-                      <VRow dense>
+                      <VRow density="compact">
                         <VCol cols="12" class="d-flex align-center">
                           <VCheckbox
                             v-model="endorsement.included"

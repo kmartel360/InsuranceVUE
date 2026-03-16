@@ -300,7 +300,7 @@ onMounted(async () => {
             :class="{ 'opacity-50': !item.is_active }"
           >
               <VCardText class="pa-4">
-                <VRow align="center">
+                <VRow class="align-center">
                   <!-- Drag Handle -->
                   <VCol cols="auto">
                     <VIcon

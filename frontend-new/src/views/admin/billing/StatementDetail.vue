@@ -330,7 +330,7 @@ onMounted(fetchStatement)
       <!-- Header card -->
       <VCard class="mb-4">
         <VCardText>
-          <VRow align="center">
+          <VRow class="align-center">
             <VCol cols="12" md="7">
               <div class="d-flex align-center gap-3 flex-wrap">
                 <h5 class="text-h5 font-weight-bold">
@@ -353,7 +353,7 @@ onMounted(fetchStatement)
               </p>
             </VCol>
             <VCol cols="12" md="5">
-              <VRow dense>
+              <VRow density="compact">
                 <VCol cols="6">
                   <div class="text-caption text-medium-emphasis">Reported Premium</div>
                   <div class="text-h6 font-weight-medium">{{ formatCurrency(statement.reported_premium) }}</div>

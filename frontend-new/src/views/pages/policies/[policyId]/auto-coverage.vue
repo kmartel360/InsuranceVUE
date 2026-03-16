@@ -105,7 +105,7 @@ onMounted(async (): Promise<void> => {
 
       <!-- Policy Information Bar -->
       <VCardText v-if="policy" class="bg-grey-lighten-4 mb-4">
-        <VRow dense>
+        <VRow density="compact">
           <VCol cols="12" md="3">
             <div class="text-caption text-medium-emphasis">Policy Number</div>
             <div class="font-weight-medium">{{ policy.policy_number }}</div>

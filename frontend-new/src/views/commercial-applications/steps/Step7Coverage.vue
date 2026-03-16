@@ -175,7 +175,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                       <v-checkbox
                         v-model="localFormData.building_coverage"
@@ -239,7 +239,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                       <v-checkbox
                         v-model="localFormData.contents_coverage"
@@ -292,7 +292,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center" class="ml-6">
+                  <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
                       <span class="text-body-2 mr-3" style="min-width: 180px;">Equipment</span>
                       <v-text-field
@@ -315,7 +315,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center" class="ml-6">
+                  <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
                       <span class="text-body-2 mr-3" style="min-width: 180px;">Tenant's Improvements</span>
                       <v-text-field
@@ -338,7 +338,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center" class="ml-6">
+                  <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
                       <span class="text-body-2 mr-3" style="min-width: 180px;">Stock (ACV)</span>
                       <v-text-field
@@ -361,7 +361,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center" class="ml-6">
+                  <v-row class="ml-6 align-center">
                     <v-col cols="12" md="6" class="d-flex align-center">
                       <span class="text-body-2 mr-3" style="min-width: 180px;">Customers' Goods/Bailees</span>
                       <v-text-field
@@ -414,7 +414,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                     </v-col>
 
@@ -461,7 +461,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                     </v-col>
 
@@ -508,7 +508,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                     </v-col>
 
@@ -556,7 +556,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                       <v-checkbox
                         v-model="localFormData.edp_coverage"
@@ -599,7 +599,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                       <v-checkbox
                         v-model="localFormData.off_premises_laptops"
@@ -655,7 +655,7 @@
                 </v-col>
 
                 <v-col cols="12">
-                  <v-row align="center">
+                  <v-row class="align-center">
                     <v-col cols="12" md="6">
                       <v-checkbox
                         v-model="localFormData.sign_floater"
@@ -1856,7 +1856,7 @@
                     <v-card-text>
                       <h6 class="text-subtitle-2 mb-2">Standard CGL Extensions (Typically Included)</h6>
                       <p class="text-caption text-grey">(Company wordings vary, however, typical standard/included extensions are as follows):</p>
-                      <v-row dense class="mt-2">
+                      <v-row density="compact" class="mt-2">
                         <v-col cols="12" md="6">
                           <ul class="text-caption">
                             <li>15 Days Notice of Cancellation by Insurer</li>

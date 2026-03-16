@@ -247,7 +247,7 @@ onMounted(() => {
     <!-- Filters -->
     <VCard class="mb-4">
       <VCardText>
-        <VRow align="center">
+        <VRow class="align-center">
           <VCol cols="12" md="3">
             <VSelect
               v-model="filterCompany"

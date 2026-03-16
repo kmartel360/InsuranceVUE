@@ -425,7 +425,7 @@ onMounted(() => {
               <VCard variant="flat" color="grey-lighten-5">
                 <VCardText>
                   <div class="text-subtitle-1 font-weight-bold mb-3">Monthly Breakdown - {{ ((item as any)?.raw || item)?.category || 'Unknown' }}</div>
-                  <VRow dense>
+                  <VRow density="compact">
                     <VCol
                       v-for="monthNum in 12"
                       :key="`month-${((item as any)?.raw || item)?.id || 'temp'}-${monthNum}`"

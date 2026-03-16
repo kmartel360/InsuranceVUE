@@ -60,7 +60,7 @@
           </VCardTitle>
 
           <VCardText>
-            <VRow dense>
+            <VRow density="compact">
               <VCol cols="12" sm="6" md="4">
                 <div class="text-caption text-medium-emphasis">Date of Birth</div>
                 <div>{{ driver.date_of_birth || 'Not specified' }}</div>

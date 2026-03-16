@@ -705,7 +705,7 @@ onMounted(() => {
                 </div>
                 
                 <!-- Add new phone -->
-                <VRow dense>
+                <VRow density="compact">
                   <VCol cols="12" md="4">
                     <VSelect
                       v-model="newPhone.type"
@@ -757,7 +757,7 @@ onMounted(() => {
                 </div>
                 
                 <!-- Add new email -->
-                <VRow dense>
+                <VRow density="compact">
                   <VCol cols="12" md="4">
                     <VSelect
                       v-model="newEmail.type"
