@@ -107,7 +107,7 @@ export const useAuthStore = defineStore('auth', (): AuthStore => {
 
   const login = async (email: string, password: string): Promise<AuthResult> => {
     try {
-      const response = await axios.post<AuthResponse>(getApiUrl('auth/login'), {
+      const response = await axios.post<AuthResponse>(getApiUrl('api/auth/login'), {
         email,
         password,
       })
@@ -130,7 +130,7 @@ export const useAuthStore = defineStore('auth', (): AuthStore => {
 
   const register = async (userData: RegisterData): Promise<AuthResult> => {
     try {
-      const response = await axios.post<AuthResponse>(getApiUrl('auth/register'), userData)
+      const response = await axios.post<AuthResponse>(getApiUrl('api/auth/register'), userData)
       
       if (response.data.access_token) {
         setAuth(response.data.access_token, response.data.user)
@@ -150,7 +150,7 @@ export const useAuthStore = defineStore('auth', (): AuthStore => {
 
   const logout = async (): Promise<void> => {
     try {
-      await axios.post('/auth/logout')
+      await axios.post(getApiUrl('api/auth/logout'))
     } catch (error) {
       console.error('Logout error:', error)
     } finally {

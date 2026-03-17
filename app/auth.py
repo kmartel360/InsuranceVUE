@@ -8,7 +8,7 @@ import jwt
 import os
 import uuid
 
-auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
+auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 # JWT Configuration
 JWT_SECRET = os.getenv('SECRET_KEY', 'change-me')
@@ -331,10 +331,10 @@ def get_current_user():
 
 # Public endpoints that don't require authentication
 PUBLIC_ENDPOINTS = [
-    '/auth/login',
+    '/api/auth/login',
     # /auth/register is disabled — users are created by admins only
-    '/auth/forgot-password',
-    '/auth/reset-password',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
     '/health',
     '/static',  # Static files
     # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).

@@ -56,7 +56,7 @@ const handleForgotPassword = async (): Promise<void> => {
   successMessage.value = ''
 
   try {
-    const response = await axios.post<ResetPasswordResponse>(getApiUrl('auth/forgot-password'), {
+    const response = await axios.post<ResetPasswordResponse>(getApiUrl('api/auth/forgot-password'), {
       email: form.value.email
     })
     
@@ -98,7 +98,7 @@ const handleResetPassword = async (): Promise<void> => {
   successMessage.value = ''
 
   try {
-    await axios.post(getApiUrl('auth/reset-password'), {
+    await axios.post(getApiUrl('api/auth/reset-password'), {
       reset_token: resetToken.value,
       new_password: newPassword.value
     })

@@ -107,6 +107,7 @@ const navItems = [
   { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },
   { label: 'Reports',     to: '/reports',          icon: 'pi-chart-bar'     },
   { label: 'Budget & Tax', to: '/budget',           icon: 'pi-wallet'        },
+  { label: 'Tax Estimator', to: '/tax-estimator',   icon: 'pi-calculator'    },
 ]
 
 const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }

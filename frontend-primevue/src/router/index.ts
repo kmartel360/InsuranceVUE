@@ -96,6 +96,12 @@ const router = createRouter({
           meta: { title: 'Budget & Tax' },
         },
         {
+          path: 'tax-estimator',
+          name: 'tax-estimator',
+          component: () => import('@/pages/tax/TaxEstimatorPage.vue'),
+          meta: { title: 'Tax Estimator' },
+        },
+        {
           path: 'admin',
           name: 'admin',
           component: () => import('@/pages/admin/AdminPage.vue'),

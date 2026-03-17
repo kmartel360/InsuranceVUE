@@ -155,3 +155,69 @@ export interface DocCategory {
   id: number
   name: string
 }
+
+// ─── Tax Profile ──────────────────────────────────────────────────────────────
+
+export interface TaxProfile {
+  id?: number
+  year?: number
+  marital_status?: string
+  spouse_income?: number
+  number_of_children?: number
+  children_under_7?: number
+  vehicle_business_percent?: number
+  home_office_business_percent?: number
+  rrsp_contributions?: number
+  childcare_expenses?: number
+  medical_expenses?: number
+  tuition_fees?: number
+  other_income?: number
+  tax_installments_paid?: number
+  advertising?: number
+  insurance?: number
+  interest_bank_charges?: number
+  professional_fees?: number
+  office_expenses?: number
+  supplies?: number
+  meals_entertainment?: number
+  rent?: number
+  salaries_wages?: number
+  telephone_utilities?: number
+  travel?: number
+  other_expenses?: number
+  cca?: number
+  vehicle_fuel?: number
+  vehicle_license?: number
+  vehicle_maintenance?: number
+}
+
+export interface BudgetProjectionItem {
+  id: number
+  category: string
+  tax_category_value?: string | null
+  monthly?: { month: number; amount: number | string }[]
+  projected_annual_total?: number | null
+}
+
+export interface BudgetProjectionResponse {
+  is_projection?: boolean
+  budgets?: BudgetProjectionItem[]
+}
+
+export const taxProfileApi = {
+  get(year: number) {
+    return api.get<TaxProfile>('/tax-profiles', { params: { year } })
+  },
+  save(data: TaxProfile) {
+    return api.post<TaxProfile>('/tax-profiles', data)
+  },
+  delete_(id: number) {
+    return api.delete(`/tax-profiles/${id}`)
+  },
+}
+
+export const budgetProjectionApi = {
+  get(year: number) {
+    return api.get<BudgetProjectionResponse>(`/budgets/projection/${year}`)
+  },
+}
