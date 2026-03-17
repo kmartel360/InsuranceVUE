@@ -176,7 +176,7 @@ async function loadAgreements() {
   if (!cid || !lobId) { agreementOptions.value = []; return }
   loadingAgreements.value = true
   try {
-    const { data } = await api.get('/agreements', {
+    const { data } = await api.get('/commissions/agreements', {
       params: { insurance_company_id: cid, line_of_business_id: lobId, is_active: 'true' },
     })
     const rows: any[] = data.agreements ?? data.data ?? []

@@ -296,7 +296,7 @@ watch(
     if (showCommissionField.value) {
       loadingAgreements.value = true
       try {
-        const { data } = await api.get('/agreements', {
+        const { data } = await api.get('/commissions/agreements', {
           params: {
             insurance_company_id: props.policy.insurance_company_id,
             line_of_business_id:  props.policy.line_of_business_id,

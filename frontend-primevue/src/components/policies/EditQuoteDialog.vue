@@ -218,13 +218,7 @@ watch(() => props.modelValue, async (open) => {
       await loadAgreementsForCombination(q.insurance_company_id, q.line_of_business_id, q.commission_agreement_id)
     }
   }
-})
-
-// ── User-triggered change handlers (not watchers — avoids clearing on init) ─
-
-async function onCompanyChange() {
-  form.value.line_of_business_id    = null
-  form.value.commission_agreement_id = null
+}, { immediate: true })
   agreementOptions.value             = []
   lobIdsForCompany.value             = null
   if (form.value.insurance_company_id) {
@@ -246,7 +240,7 @@ async function onLobChange() {
 async function loadLobsForCompany(companyId: number) {
   loadingLobs.value = true
   try {
-    const { data } = await api.get('/agreements', { params: { insurance_company_id: companyId, per_page: 500 } })
+    const { data } = await api.get('/commissions/agreements', { params: { insurance_company_id: companyId, per_page: 500 } })
     const rows: any[] = data.agreements ?? data.data ?? []
     lobIdsForCompany.value = new Set(rows.map((a: any) => Number(a.line_of_business_id)))
   } catch {
@@ -263,7 +257,7 @@ async function loadAgreementsForCombination(
 ) {
   loadingAgreements.value = true
   try {
-    const { data } = await api.get('/agreements', {
+    const { data } = await api.get('/commissions/agreements', {
       params: { insurance_company_id: companyId, line_of_business_id: lobId, is_active: 'true' },
     })
     const rows: any[] = data.agreements ?? data.data ?? []

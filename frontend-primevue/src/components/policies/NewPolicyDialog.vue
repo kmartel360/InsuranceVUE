@@ -237,7 +237,7 @@ watch(() => form.value.insurance_company_id, async (companyId) => {
   if (!companyId) return
   loadingLobs.value = true
   try {
-    const { data } = await api.get('/agreements', { params: { insurance_company_id: companyId, per_page: 500 } })
+    const { data } = await api.get('/commissions/agreements', { params: { insurance_company_id: companyId, per_page: 500 } })
     const rows: any[] = data.agreements ?? data.data ?? []
     lobIdsForCompany.value = new Set(rows.map((a: any) => Number(a.line_of_business_id)))
   } catch {
@@ -256,7 +256,7 @@ watch(
     if (!companyId || !lobId) return
     loadingAgreements.value = true
     try {
-      const { data } = await api.get('/agreements', {
+      const { data } = await api.get('/commissions/agreements', {
         params: { insurance_company_id: companyId, line_of_business_id: lobId, is_active: 'true' },
       })
       const rows: any[] = data.agreements ?? data.data ?? []
