@@ -171,14 +171,14 @@
               <i class="pi pi-file-edit mr-1.5" />
               Policies
               <span class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
-                {{ client?.policies?.length ?? 0 }}
+                {{ issuedPolicies.length }}
               </span>
             </Tab>
-            <Tab v-if="client?.customer_type === 'commercial'" value="commercial-apps">
-              <i class="pi pi-briefcase mr-1.5" />
-              Commercial Applications
-              <span v-if="commercialApps.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
-                {{ commercialApps.length }}
+            <Tab value="quotes">
+              <i class="pi pi-clock mr-1.5" />
+              Quotes
+              <span v-if="quotePolicies.length" class="ml-1.5 text-xs bg-amber-100 text-amber-600 rounded-full px-2 py-0.5">
+                {{ quotePolicies.length }}
               </span>
             </Tab>
             <Tab value="activities">
@@ -195,6 +195,13 @@
                 {{ documents.length }}
               </span>
             </Tab>
+            <Tab v-if="client?.customer_type === 'commercial'" value="commercial-apps">
+              <i class="pi pi-briefcase mr-1.5" />
+              Commercial Applications
+              <span v-if="commercialApps.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
+                {{ commercialApps.length }}
+              </span>
+            </Tab>
           </TabList>
 
           <TabPanels>
@@ -202,7 +209,7 @@
             <!-- ─── Policies ──────────────────────────────────────────── -->
             <TabPanel value="policies">
               <DataTable
-                :value="sortedPolicies"
+                :value="issuedPolicies"
                 v-model:expandedRows="expandedPolicies"
                 data-key="id"
                 size="small"
@@ -265,12 +272,13 @@
                   <template #body="{ data: p }">
                     <div class="flex items-center gap-0.5">
                       <Button icon="pi pi-shield" size="small" text severity="secondary" v-tooltip.top="'Coverage'" @click.stop="onCoverage(p)" />
-                      <Button icon="pi pi-calendar-plus" size="small" text severity="secondary" v-tooltip.top="'Renew Policy'" :disabled="p.policy_status !== 'active'" @click.stop="onRenew(p)" />
+                      <Button icon="pi pi-calendar-plus" size="small" text severity="secondary" v-tooltip.top="'Renew Policy'" :disabled="p.policy_status !== 'active' || !isRenewable(p.expiry_date)" @click.stop="onRenew(p)" />
                       <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Policy Change'" @click.stop="onPolicyChange(p)" />
                       <span class="inline-block w-px h-5 bg-surface-200 mx-1" />
                       <Button icon="pi pi-times-circle" size="small" text severity="danger" v-tooltip.top="'Cancel'" :disabled="p.policy_status !== 'active'" @click.stop="onCancel(p)" />
                       <Button icon="pi pi-ban" size="small" text severity="danger" v-tooltip.top="'Non-Renew'" :disabled="p.policy_status !== 'active'" @click.stop="onNonRenew(p)" />
                       <Button icon="pi pi-clock" size="small" text severity="warn" v-tooltip.top="'Mark Lapsed'" :disabled="p.policy_status !== 'active'" @click.stop="onLapsed(p)" />
+                      <Button v-if="p.policy_status !== 'active'" icon="pi pi-undo" size="small" text severity="info" v-tooltip.top="'Reinstate'" @click.stop="onReinstate(p)" />
                     </div>
                   </template>
                 </Column>
@@ -316,6 +324,59 @@
                     </DataTable>
                   </div>
                 </template>
+              </DataTable>
+            </TabPanel>
+
+            <!-- ─── Quotes ────────────────────────────────────────────── -->
+            <TabPanel value="quotes">
+              <DataTable :value="quotePolicies" data-key="id" size="small" striped-rows>
+                <template #empty>
+                  <div class="text-center py-8 text-surface-400 text-sm">
+                    No quotes found. Use Actions → New Policy to create one.
+                  </div>
+                </template>
+
+                <Column field="policy_number" header="Policy #" style="min-width: 130px">
+                  <template #body="{ data: q }">
+                    <span class="text-sm font-semibold text-surface-900">{{ q.policy_number }}</span>
+                  </template>
+                </Column>
+
+                <Column field="insurance_company" header="Insurer" style="min-width: 140px">
+                  <template #body="{ data: q }">
+                    <span class="text-sm text-surface-700">{{ q.insurance_company ?? '—' }}</span>
+                  </template>
+                </Column>
+
+                <Column field="line_of_business" header="LOB" style="min-width: 120px">
+                  <template #body="{ data: q }">
+                    <span class="text-sm text-surface-700">{{ q.line_of_business ?? '—' }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Term" style="min-width: 210px">
+                  <template #body="{ data: q }">
+                    <span class="text-sm text-surface-700">
+                      {{ formatDate(q.start_date) }} &ndash; {{ formatDate(q.expiry_date) }}
+                    </span>
+                  </template>
+                </Column>
+
+                <Column header="Premium" style="width: 120px">
+                  <template #body="{ data: q }">
+                    <span class="text-sm font-semibold text-surface-900">{{ formatCurrency(q.premium) }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Actions" style="width: 160px">
+                  <template #body="{ data: q }">
+                    <div class="flex items-center gap-0.5">
+                      <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Edit Quote'" @click.stop="onEditQuote(q)" />
+                      <Button icon="pi pi-check-circle" size="small" text severity="success" v-tooltip.top="'Issue Policy'" @click.stop="onOpenIssueDialog(q)" />
+                      <Button icon="pi pi-trash" size="small" text severity="danger" v-tooltip.top="'Delete Quote'" @click.stop="onOpenDeleteConfirm(q)" />
+                    </div>
+                  </template>
+                </Column>
               </DataTable>
             </TabPanel>
 
@@ -592,6 +653,59 @@
       </template>
     </Dialog>
 
+    <!-- ── New Policy Dialog ────────────────────────────────────────────────── -->
+    <NewPolicyDialog
+      v-if="client"
+      v-model="showNewPolicyDialog"
+      :client="client"
+      @success="onNewPolicySuccess"
+      @error="onNewPolicyError"
+    />
+
+    <!-- ── Edit Quote Dialog ─────────────────────────────────────────────── -->
+    <EditQuoteDialog
+      v-if="editingQuote"
+      v-model="showEditQuoteDialog"
+      :quote="editingQuote"
+      @success="onEditQuoteSuccess"
+      @error="onEditQuoteError"
+    />
+
+    <!-- ── Issue Quote Dialog ────────────────────────────────────────────── -->
+    <IssueQuoteDialog
+      v-if="issuingQuote"
+      v-model="showIssueDialog"
+      :quote="issuingQuote"
+      @success="onIssueSuccess"
+      @error="onIssueError"
+    />
+
+    <!-- ── Delete Quote Confirm ───────────────────────────────────────────── -->
+    <Dialog
+      v-model:visible="showDeleteConfirm"
+      header="Delete Quote"
+      :style="{ width: '420px' }"
+      modal
+      :closable="!deleteLoading"
+    >
+      <p class="text-sm text-surface-600 m-0 pt-1">
+        Delete quote <strong>{{ deletingQuote?.policy_number }}</strong>? This cannot be undone.
+      </p>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" size="small" :disabled="deleteLoading" @click="showDeleteConfirm = false" />
+        <Button label="Delete" icon="pi pi-trash" severity="danger" size="small" :loading="deleteLoading" @click="onDeleteQuote" />
+      </template>
+    </Dialog>
+
+    <!-- ── Policy Action Dialog ──────────────────────────────────────────── -->
+    <PolicyActionDialog
+      v-model="showActionDialog"
+      :policy="actionPolicy"
+      :action="actionType"
+      @success="onActionSuccess"
+      @error="onActionError"
+    />
+
   </div>
 </template>
 
@@ -620,6 +734,10 @@ import { api } from '@/services/api'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialog.vue'
 import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
+import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
+import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
+import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
+import IssueQuoteDialog from '@/components/policies/IssueQuoteDialog.vue'
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
 const InfoField = defineComponent({
@@ -732,7 +850,7 @@ const actionItems = computed(() => [
       {
         label: 'New Policy',
         icon: 'pi pi-file-plus',
-        command: () => toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'New Policy dialog is not yet implemented.', life: 3000 }),
+        command: () => { showNewPolicyDialog.value = true },
       },
     ],
   },
@@ -779,6 +897,108 @@ const actionItems = computed(() => [
 // ── Document dialogs ────────────────────────────────────────────────────────
 const showGenerateDialog = ref(false)
 const showUploadDialog = ref(false)
+
+// ── New Policy dialog ──────────────────────────────────────────────────────
+const showNewPolicyDialog = ref(false)
+
+// ── Edit Quote dialog ───────────────────────────────────────────────────────
+const showEditQuoteDialog = ref(false)
+const editingQuote = ref<Policy | null>(null)
+
+// ── Issue Quote dialog ───────────────────────────────────────────────────────
+const showIssueDialog = ref(false)
+const issuingQuote = ref<Policy | null>(null)
+
+// ── Delete Quote confirm ─────────────────────────────────────────────────────
+const showDeleteConfirm = ref(false)
+const deletingQuote = ref<Policy | null>(null)
+const deleteLoading = ref(false)
+
+async function onNewPolicySuccess() {
+  showNewPolicyDialog.value = false
+  toast.add({ severity: 'success', summary: 'Quote Saved', detail: 'New policy quote created. Issue it when ready.', life: 4000 })
+  activeTab.value = 'quotes'
+  await load()
+}
+
+function onNewPolicyError(msg: string) {
+  toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+}
+
+// ── Quote handlers ───────────────────────────────────────────────────────────
+function onEditQuote(q: Policy) {
+  editingQuote.value = q
+  showEditQuoteDialog.value = true
+}
+
+async function onEditQuoteSuccess() {
+  showEditQuoteDialog.value = false
+  toast.add({ severity: 'success', summary: 'Quote Updated', detail: 'Quote details saved.', life: 3000 })
+  await load()
+}
+
+function onEditQuoteError(msg: string) {
+  toast.add({ severity: 'error', summary: 'Update Failed', detail: msg, life: 5000 })
+}
+
+function onOpenIssueDialog(q: Policy) {
+  issuingQuote.value = q
+  showIssueDialog.value = true
+}
+
+async function onIssueSuccess() {
+  showIssueDialog.value = false
+  toast.add({ severity: 'success', summary: 'Policy Issued', detail: 'Policy has been issued and New Business transaction recorded.', life: 4000 })
+  activeTab.value = 'policies'
+  await load()
+}
+
+function onIssueError(msg: string) {
+  toast.add({ severity: 'error', summary: 'Issue Failed', detail: msg, life: 5000 })
+}
+
+function onOpenDeleteConfirm(q: Policy) {
+  deletingQuote.value = q
+  showDeleteConfirm.value = true
+}
+
+async function onDeleteQuote() {
+  if (!deletingQuote.value) return
+  deleteLoading.value = true
+  try {
+    await api.delete(`/policies/${deletingQuote.value.id}`)
+    showDeleteConfirm.value = false
+    toast.add({ severity: 'success', summary: 'Deleted', detail: 'Quote deleted.', life: 3000 })
+    await load()
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+    toast.add({ severity: 'error', summary: 'Delete Failed', detail: resp?.error ?? resp?.message ?? 'Failed to delete quote.', life: 5000 })
+  } finally {
+    deleteLoading.value = false
+  }
+}
+
+// ── Policy action dialog ────────────────────────────────────────────────────
+type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
+const showActionDialog = ref(false)
+const actionPolicy = ref<Policy | null>(null)
+const actionType = ref<PolicyAction>('renewal')
+
+function openAction(p: Policy, action: PolicyAction) {
+  actionPolicy.value = p
+  actionType.value = action
+  showActionDialog.value = true
+}
+
+async function onActionSuccess() {
+  showActionDialog.value = false
+  toast.add({ severity: 'success', summary: 'Done', detail: 'Policy action completed.', life: 3000 })
+  await load()
+}
+
+function onActionError(msg: string) {
+  toast.add({ severity: 'error', summary: 'Action Failed', detail: msg, life: 5000 })
+}
 
 // ── Edit Client dialog ──────────────────────────────────────────────────────
 const showEditDialog = ref(false)
@@ -901,16 +1121,25 @@ function policyLabel(p: Policy): string {
   return p.term_type === 'RWL' ? 'Renewal' : 'New Business'
 }
 
-// ── Sorted policies: active first, then by start_date desc ─────────────────
-const sortedPolicies = computed(() => {
+// ── Issued policies: active first, then by start_date desc ────────────────
+const issuedPolicies = computed(() => {
   const policies = client.value?.policies ?? []
-  return [...policies].sort((a, b) => {
-    const aActive = a.policy_status === 'active' ? 0 : 1
-    const bActive = b.policy_status === 'active' ? 0 : 1
-    if (aActive !== bActive) return aActive - bActive
-    // Within same group, newest start_date first
-    return (b.start_date ?? '').localeCompare(a.start_date ?? '')
-  })
+  return [...policies]
+    .filter(p => p.issued_at !== null)
+    .sort((a, b) => {
+      const aActive = a.policy_status === 'active' ? 0 : 1
+      const bActive = b.policy_status === 'active' ? 0 : 1
+      if (aActive !== bActive) return aActive - bActive
+      return (b.start_date ?? '').localeCompare(a.start_date ?? '')
+    })
+})
+
+// ── Unissued quotes: sorted by start_date desc ─────────────────────────────
+const quotePolicies = computed(() => {
+  const policies = client.value?.policies ?? []
+  return [...policies]
+    .filter(p => p.issued_at === null)
+    .sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? ''))
 })
 
 // ── Policy action stubs ─────────────────────────────────────────────────────
@@ -923,11 +1152,22 @@ function onCoverage(p: Policy) {
     router.push({ name: 'commercial-coverage', params: { policyId: p.id } })
   }
 }
-function onRenew(_p: Policy)       { /* TODO: open renew dialog */ }
-function onPolicyChange(_p: Policy){ /* TODO: open policy change dialog */ }
-function onCancel(_p: Policy)      { /* TODO: open cancel dialog */ }
-function onNonRenew(_p: Policy)    { /* TODO: open non-renew dialog */ }
-function onLapsed(_p: Policy)      { /* TODO: open lapsed dialog */ }
+function isRenewable(expiryDate: string | null | undefined): boolean {
+  if (!expiryDate) return false
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const expiry = new Date(expiryDate)
+  const msPerDay = 24 * 60 * 60 * 1000
+  const daysUntilExpiry = (expiry.getTime() - today.getTime()) / msPerDay
+  return daysUntilExpiry <= 45
+}
+
+function onRenew(p: Policy)        { openAction(p, 'renewal') }
+function onPolicyChange(p: Policy) { openAction(p, 'policy_change') }
+function onCancel(p: Policy)       { openAction(p, 'cancel') }
+function onNonRenew(p: Policy)     { openAction(p, 'non_renew') }
+function onLapsed(p: Policy)       { openAction(p, 'lapse') }
+function onReinstate(p: Policy)    { openAction(p, 'reinstate') }
 
 function sortEvents(events: import('@/services/clientsApi').PolicyEvent[]) {
   return [...events].sort((a, b) =>
@@ -1044,6 +1284,7 @@ watch(activeTab, (tab) => {
   if (tab === 'activities' && !activities.value.length && !loadingActivities.value) loadActivities()
   if (tab === 'commercial-apps' && !commercialApps.value.length && !loadingCommercialApps.value) loadCommercialApps()
   if (tab === 'documents' && !documents.value.length && !loadingDocuments.value) loadDocuments()
+  // quotes tab uses already-loaded client.value.policies (no separate load needed)
 })
 
 // ── Data loading ────────────────────────────────────────────────────────────

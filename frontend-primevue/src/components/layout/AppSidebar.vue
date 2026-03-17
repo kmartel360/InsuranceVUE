@@ -102,6 +102,7 @@ const navItems = [
   { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
   { label: 'Contacts',    to: '/contacts',    icon: 'pi-address-book' },
   { label: 'Policies',    to: '/policies',    icon: 'pi-file'        },
+  { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
   { label: 'Commissions', to: '/commissions',     icon: 'pi-percentage'    },
   { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },
   { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },

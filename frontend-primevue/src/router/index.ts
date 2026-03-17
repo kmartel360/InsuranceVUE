@@ -60,6 +60,12 @@ const router = createRouter({
           meta: { title: 'Policies' },
         },
         {
+          path: 'renewals',
+          name: 'renewals',
+          component: () => import('@/pages/renewals/RenewalsPage.vue'),
+          meta: { title: 'Renewals' },
+        },
+        {
           path: 'commissions',
           name: 'commissions',
           component: () => import('@/pages/commissions/CommissionsPage.vue'),
@@ -94,6 +100,24 @@ const router = createRouter({
           name: 'admin-document-categories',
           component: () => import('@/pages/admin/DocumentCategoriesPage.vue'),
           meta: { title: 'Document Categories', requiresAdmin: true },
+        },
+        {
+          path: 'admin/document-templates',
+          name: 'admin-document-templates',
+          component: () => import('@/pages/admin/DocumentTemplatesPage.vue'),
+          meta: { title: 'Document Templates', requiresAdmin: true },
+        },
+        {
+          path: 'admin/insurance-companies',
+          name: 'admin-insurance-companies',
+          component: () => import('@/pages/admin/InsuranceCompaniesPage.vue'),
+          meta: { title: 'Insurance Companies', requiresAdmin: true },
+        },
+        {
+          path: 'admin/insurance-companies/:id',
+          name: 'admin-insurance-company-detail',
+          component: () => import('@/pages/admin/InsuranceCompanyDetailPage.vue'),
+          meta: { title: 'Insurance Company Detail', requiresAdmin: true },
         },
         {
           path: 'policies/:policyId/auto-coverage',

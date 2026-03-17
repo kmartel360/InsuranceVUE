@@ -236,15 +236,16 @@ async function handleUpload() {
   uploading.value = true
   error.value = ''
   try {
-    const template = await templateApi.upload(selectedFile.value, {
+    const meta = {
       name: templateName.value,
-      description: description.value || undefined,
       category: category.value,
       requires_policy: requiresPolicy.value,
       show_coverages: showCoverages.value,
       show_certificate_holder: showCertificateHolder.value,
       show_named_insured: showNamedInsured.value,
-    })
+      ...(description.value ? { description: description.value } : {}),
+    }
+    const template = await templateApi.upload(selectedFile.value, meta)
     visible.value = false
     emit('upload-complete', template)
   } catch (err: any) {
