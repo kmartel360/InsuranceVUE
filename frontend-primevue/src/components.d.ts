@@ -23,7 +23,6 @@ declare module 'vue' {
     ContactSelector: typeof import('./components/contacts/ContactSelector.vue')['default']
     DataTable: typeof import('primevue/datatable')['default']
     Dialog: typeof import('primevue/dialog')['default']
-    Divider: typeof import('primevue/divider')['default']
     DriversSection: typeof import('./components/coverage/DriversSection.vue')['default']
     EditEventDialog: typeof import('./components/policies/EditEventDialog.vue')['default']
     EditQuoteDialog: typeof import('./components/policies/EditQuoteDialog.vue')['default']

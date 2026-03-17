@@ -203,7 +203,7 @@ watch(() => props.modelValue, async (open) => {
     insurance_company_id:    q.insurance_company_id,
     line_of_business_id:     q.line_of_business_id,
     commission_agreement_id: q.commission_agreement_id,
-    start_date:              q.start_date,
+    start_date:              q.start_date ?? '',
     expiry_date:             q.expiry_date ?? '',
     premium:                 q.premium != null ? Number(q.premium) : null,
   }

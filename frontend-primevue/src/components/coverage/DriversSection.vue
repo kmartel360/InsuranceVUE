@@ -143,7 +143,6 @@ const emptyForm = (): Driver => ({
   date_of_birth: '',
   license_number: '',
   license_class: '',
-  years_licensed: undefined,
   is_principal: false,
   relationship: '',
   gender: '',

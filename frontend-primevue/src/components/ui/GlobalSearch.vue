@@ -66,7 +66,7 @@ const loading = ref(false)
 const acRef = ref<InstanceType<typeof AutoComplete> | null>(null)
 
 function focusInput() {
-  const inputEl = (acRef.value?.$el as HTMLElement | undefined)?.querySelector('input')
+  const inputEl = (acRef.value as any)?.$el?.querySelector('input') as HTMLElement | undefined
   inputEl?.focus()
 }
 

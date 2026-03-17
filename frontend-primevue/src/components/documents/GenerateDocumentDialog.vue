@@ -370,16 +370,15 @@ async function generate() {
   errorMessage.value = ''
   generating.value = true
   try {
-    const doc = await templateApi.generate(selectedTemplate.value.id, {
+    const generatePayload: import('@/services/templateApi').GeneratePayload = {
       client_code: props.clientCode,
       policy_id: selectedPolicyId.value ?? null,
       custom_values: customValues.value,
       certificate_holder: certHolder.value ? { id: certHolder.value.id } : null,
       named_insured: namedInsured.value ? { id: namedInsured.value.id } : null,
-      activity_params: activityNote.value.trim()
-        ? { description: activityNote.value.trim(), status: 'closed', priority: 'low' }
-        : undefined,
-    })
+      ...(activityNote.value.trim() ? { activity_params: { description: activityNote.value.trim(), status: 'closed', priority: 'low' } } : {}),
+    }
+    const doc = await templateApi.generate(selectedTemplate.value.id, generatePayload)
 
     // Auto-download
     triggerDownload(doc.id, doc.filename)

@@ -181,9 +181,9 @@
               placeholder="ON"
               class="w-full"
               maxlength="2"
-              :invalid="submitted && form.province.length > 2"
+              :invalid="submitted && (form.province?.length ?? 0) > 2"
             />
-            <small v-if="submitted && form.province.length > 2" class="text-red-500">
+            <small v-if="submitted && (form.province?.length ?? 0) > 2" class="text-red-500">
               Max 2 characters.
             </small>
           </div>

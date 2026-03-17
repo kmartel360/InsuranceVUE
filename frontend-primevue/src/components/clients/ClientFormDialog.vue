@@ -313,7 +313,7 @@ async function submit() {
       province: f.province || null,
       postal_code: f.postal_code || null,
       active: f.active,
-    } as Partial<Client> & { phones: PhoneEntry[]; emails: EmailEntry[] }
+    } as Partial<Client> & { customer_code: string; phones: PhoneEntry[]; emails: EmailEntry[] }
 
     let saved: Client
     if (isNew.value) {

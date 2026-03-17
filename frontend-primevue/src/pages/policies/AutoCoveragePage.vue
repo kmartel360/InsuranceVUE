@@ -102,7 +102,7 @@ async function loadData() {
     const data = res.data
     coverage.drivers = data.drivers ?? []
     coverage.vehicles = data.vehicles ?? []
-    coverage.policy_id = data.policy_id
+    if (data.policy_id !== undefined) coverage.policy_id = data.policy_id
     snapshot()
   } catch (err: any) {
     if (err?.response?.status === 404) {

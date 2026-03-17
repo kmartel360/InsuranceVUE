@@ -292,7 +292,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive } from 'vue'
+import { ref, computed } from 'vue'
 import type { Vehicle, Driver, VehicleCoverage, Endorsement } from '@/services/coverageApi'
 
 const props = defineProps<{
@@ -335,10 +335,10 @@ const driverOptions = computed(() =>
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 function defaultPhysicalDamage(): VehicleCoverage[] {
   return [
-    { code: 'collision',       name: 'Collision',        included: false, deductible: 500,  premium: undefined },
-    { code: 'comprehensive',   name: 'Comprehensive',    included: false, deductible: 300,  premium: undefined },
-    { code: 'specified_perils',name: 'Specified Perils', included: false, deductible: 300,  premium: undefined },
-    { code: 'all_perils',      name: 'All Perils',       included: false, deductible: 500,  premium: undefined },
+    { code: 'collision',       name: 'Collision',        included: false, deductible: 500 },
+    { code: 'comprehensive',   name: 'Comprehensive',    included: false, deductible: 300 },
+    { code: 'specified_perils',name: 'Specified Perils', included: false, deductible: 300 },
+    { code: 'all_perils',      name: 'All Perils',       included: false, deductible: 500 },
   ]
 }
 
