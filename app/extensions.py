@@ -18,7 +18,7 @@ ma = Marshmallow()
 # Configure allowed origins from environment or use defaults
 allowed_origins = os.getenv(
     "CORS_ORIGINS", 
-    "https://insurance.kmartel.com,https://api.kmartel.com,http://localhost:5173,http://localhost:3000,http://localhost:3001,http://0.0.0.0:3000,http://192.168.0.19:3000,http://localhost:8080,http://192.168.0.19:8080"
+    "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com,http://localhost:5173,http://localhost:3000,http://localhost:3001,http://0.0.0.0:3000,http://192.168.0.19:3000,http://localhost:8080,http://192.168.0.19:8080"
 ).split(",")
 
 cors = CORS(

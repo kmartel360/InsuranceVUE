@@ -34,6 +34,7 @@ services:
       SESSION_TYPE: sqlalchemy
       SESSION_SQLALCHEMY_TABLE: sessions
       SKIP_MIGRATIONS: ${SKIP_MIGRATIONS:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS}
       PUID: ${PUID:-99}
       PGID: ${PGID:-100}
       UMASK: ${UMASK:-000}

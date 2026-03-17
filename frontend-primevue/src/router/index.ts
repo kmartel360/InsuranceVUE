@@ -126,6 +126,30 @@ const router = createRouter({
           meta: { title: 'Insurance Company Detail', requiresAdmin: true },
         },
         {
+          path: 'admin/lob',
+          name: 'admin-lob',
+          component: () => import('@/pages/admin/LineOfBusinessPage.vue'),
+          meta: { title: 'Lines of Business', requiresAdmin: true },
+        },
+        {
+          path: 'admin/brokerages',
+          name: 'admin-brokerages',
+          component: () => import('@/pages/admin/BrokeragesPage.vue'),
+          meta: { title: 'Brokerages', requiresAdmin: true },
+        },
+        {
+          path: 'admin/branches',
+          name: 'admin-branches',
+          component: () => import('@/pages/admin/BranchesPage.vue'),
+          meta: { title: 'Branches', requiresAdmin: true },
+        },
+        {
+          path: 'admin/branches/:id',
+          name: 'admin-branch-detail',
+          component: () => import('@/pages/admin/BranchDetailPage.vue'),
+          meta: { title: 'Branch Detail', requiresAdmin: true },
+        },
+        {
           path: 'policies/:policyId/auto-coverage',
           name: 'auto-coverage',
           component: () => import('@/pages/policies/AutoCoveragePage.vue'),
