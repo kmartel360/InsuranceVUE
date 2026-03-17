@@ -187,7 +187,8 @@ def issue_policy(id):
     Sets issued_at, syncs the NBS event fields from current policy state,
     runs the commission calculator, and writes ledger entries.
     """
-    from datetime import datetime
+    from datetime import datetime, date as _date
+    import re as _re
     from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
     from app.services import ledger_service as _ledger_service
 
@@ -195,6 +196,34 @@ def issue_policy(id):
 
     if policy.issued_at is not None:
         return jsonify({'error': 'Policy is already issued'}), 400
+
+    # Accept optional override fields from request body
+    body = request.get_json(silent=True) or {}
+
+    raw_tx_date = body.get('transaction_date')
+    raw_stmt_month = body.get('statement_month')
+    body_agreement_id = body.get('commission_agreement_id')
+    body_notes = body.get('notes')
+
+    # Parse transaction_date (YYYY-MM-DD)
+    tx_date = None
+    if raw_tx_date:
+        try:
+            tx_date = _date.fromisoformat(raw_tx_date)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Invalid transaction_date format, expected YYYY-MM-DD'}), 400
+
+    # Validate statement_month (YYYY-MM)
+    stmt_month = None
+    if raw_stmt_month:
+        if not _re.match(r'^\d{4}-\d{2}$', str(raw_stmt_month)):
+            return jsonify({'error': 'Invalid statement_month format, expected YYYY-MM'}), 400
+        stmt_month = raw_stmt_month
+
+    # Override commission agreement if provided
+    if body_agreement_id is not None:
+        policy.commission_agreement_id = body_agreement_id
+        db.session.flush()
 
     policy.issued_at = datetime.utcnow()
     db.session.flush()
@@ -209,6 +238,12 @@ def issue_policy(id):
         nbs_event.commission_agreement_id = policy.commission_agreement_id
         nbs_event.insurance_company_id = policy.insurance_company_id
         nbs_event.line_of_business_id = policy.line_of_business_id
+        if tx_date:
+            nbs_event.transaction_date = tx_date
+        if stmt_month:
+            nbs_event.statement_month = stmt_month
+        if body_notes is not None:
+            nbs_event.notes = body_notes
         db.session.flush()
 
         # Run commission calculation if there is an agreement
@@ -392,6 +427,8 @@ def perform_policy_action(id):
                 'commission_agreement_id': data.get('commission_agreement_id') or policy.commission_agreement_id,
             }
             new_policy = policy_schema.load(new_policy_data, session=db.session)
+            # issued_at is dump_only in schema — set directly on model
+            new_policy.issued_at = datetime.utcnow()
             db.session.add(new_policy)
             db.session.flush()  # Get new_policy.id
             

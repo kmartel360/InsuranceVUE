@@ -1,0 +1,173 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    title?: string
+    requiresAdmin?: boolean
+  }
+}
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    // ─── Auth ────────────────────────────────────────────────────
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/pages/auth/LoginPage.vue'),
+      meta: { public: true },
+    },
+
+    // ─── App shell ───────────────────────────────────────────────
+    {
+      path: '/',
+      component: () => import('@/layouts/AppLayout.vue'),
+      children: [
+        {
+          path: '',
+          redirect: '/dashboard',
+        },
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('@/pages/dashboard/DashboardPage.vue'),
+          meta: { title: 'Dashboard' },
+        },
+        {
+          path: 'clients',
+          name: 'clients',
+          component: () => import('@/pages/clients/ClientsPage.vue'),
+          meta: { title: 'Clients' },
+        },
+        {
+          path: 'clients/:id',
+          name: 'client-detail',
+          component: () => import('@/pages/clients/ClientDetailPage.vue'),
+          meta: { title: 'Client Detail' },
+        },
+        {
+          path: 'contacts',
+          name: 'contacts',
+          component: () => import('@/pages/contacts/ContactsPage.vue'),
+          meta: { title: 'Contacts' },
+        },
+        {
+          path: 'policies',
+          name: 'policies',
+          component: () => import('@/pages/policies/PoliciesPage.vue'),
+          meta: { title: 'Policies' },
+        },
+        {
+          path: 'renewals',
+          name: 'renewals',
+          component: () => import('@/pages/renewals/RenewalsPage.vue'),
+          meta: { title: 'Renewals' },
+        },
+        {
+          path: 'commissions',
+          name: 'commissions',
+          component: () => import('@/pages/commissions/CommissionsPage.vue'),
+          meta: { title: 'Commissions' },
+        },
+        {
+          path: 'earnings',
+          name: 'earnings',
+          component: () => import('@/pages/analytics/EarningsPage.vue'),
+          meta: { title: 'Earnings' },
+        },
+        {
+          path: 'book-of-business',
+          name: 'book-of-business',
+          component: () => import('@/pages/analytics/BookOfBusinessPage.vue'),
+          meta: { title: 'Book of Business' },
+        },
+        {
+          path: 'reports',
+          name: 'reports',
+          component: () => import('@/pages/reports/ReportsPage.vue'),
+          meta: { title: 'Reports' },
+        },
+        {
+          path: 'budget',
+          name: 'budget',
+          component: () => import('@/pages/budget/BudgetPage.vue'),
+          meta: { title: 'Budget & Tax' },
+        },
+        {
+          path: 'admin',
+          name: 'admin',
+          component: () => import('@/pages/admin/AdminPage.vue'),
+          meta: { title: 'Admin', requiresAdmin: true },
+        },
+        {
+          path: 'admin/document-categories',
+          name: 'admin-document-categories',
+          component: () => import('@/pages/admin/DocumentCategoriesPage.vue'),
+          meta: { title: 'Document Categories', requiresAdmin: true },
+        },
+        {
+          path: 'admin/document-templates',
+          name: 'admin-document-templates',
+          component: () => import('@/pages/admin/DocumentTemplatesPage.vue'),
+          meta: { title: 'Document Templates', requiresAdmin: true },
+        },
+        {
+          path: 'admin/insurance-companies',
+          name: 'admin-insurance-companies',
+          component: () => import('@/pages/admin/InsuranceCompaniesPage.vue'),
+          meta: { title: 'Insurance Companies', requiresAdmin: true },
+        },
+        {
+          path: 'admin/insurance-companies/:id',
+          name: 'admin-insurance-company-detail',
+          component: () => import('@/pages/admin/InsuranceCompanyDetailPage.vue'),
+          meta: { title: 'Insurance Company Detail', requiresAdmin: true },
+        },
+        {
+          path: 'policies/:policyId/auto-coverage',
+          name: 'auto-coverage',
+          component: () => import('@/pages/policies/AutoCoveragePage.vue'),
+          meta: { title: 'Auto Coverage' },
+        },
+        {
+          path: 'policies/:policyId/commercial-coverage',
+          name: 'commercial-coverage',
+          component: () => import('@/pages/policies/CommercialCoveragePage.vue'),
+          meta: { title: 'Commercial Coverage' },
+        },
+      ],
+    },
+
+    // ─── 404 ─────────────────────────────────────────────────────
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/pages/NotFoundPage.vue'),
+    },
+  ],
+})
+
+// Navigation guard
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+
+  // On the very first navigation, validate the stored token against the backend.
+  // init() is cached — subsequent navigations return the same resolved promise.
+  await auth.init()
+
+  const isPublic = to.meta.public === true
+
+  if (!isPublic && !auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (to.name === 'login' && auth.isAuthenticated) {
+    return { name: 'dashboard' }
+  }
+  if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'dashboard' }
+  }
+})
+
+export default router
