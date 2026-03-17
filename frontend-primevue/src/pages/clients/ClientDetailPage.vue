@@ -1,12 +1,1059 @@
 <template>
-  <div class="flex items-center justify-center h-64 text-surface-500">
-    <div class="text-center">
-      <i class="pi pi-spin pi-spinner text-4xl block mb-4" />
-      <p>Loading client...</p>
+  <!-- Loading skeleton -->
+  <div v-if="loading" class="space-y-4">
+    <Skeleton height="2rem" width="16rem" />
+    <Skeleton height="12rem" />
+  </div>
+
+  <!-- Error state -->
+  <div v-else-if="error" class="flex flex-col items-center justify-center h-64 gap-3 text-surface-500">
+    <i class="pi pi-exclamation-circle text-4xl text-red-400" />
+    <p class="m-0 text-sm">{{ error }}</p>
+    <Button label="Retry" size="small" severity="secondary" @click="load" />
+  </div>
+
+  <!-- Content -->
+  <div v-else-if="client" class="space-y-5">
+
+    <!-- ── Page header ──────────────────────────────────────────── -->
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ client.name }}</h2>
+         
+          <Tag
+            v-if="!client.active"
+            value="Inactive"
+            severity="danger"
+            class="text-xs"
+          />
+        </div>
+       
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <Button
+          label="Actions"
+          icon="pi pi-chevron-down"
+          icon-pos="right"
+          size="small"
+          @click="actionsMenu.toggle($event)"
+        />
+        <Menu ref="actionsMenu" :model="actionItems" popup />
+      </div>
     </div>
+
+    <!-- ── Info card ────────────────────────────────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- Contact info -->
+      <Card class="!shadow-sm lg:col-span-2">
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+            Contact Information
+          </span>
+        </template>
+        <template #content>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+             <!-- Customer Code -->
+            <InfoField label="Customer Code" :value="client.customer_code" mono />
+            <InfoField label="Customer Type" 
+            :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
+            :severity="client.customer_type === 'commercial' ? 'warn' : 'info'" />
+            <!-- Name split (personal) -->
+            <template v-if="client.customer_type !== 'commercial'">
+              <InfoField label="First Name" :value="client.first_name" />
+              <InfoField label="Last Name" :value="client.last_name" />
+              <template v-if="client.first_name_2 || client.last_name_2">
+                <InfoField label="Second First Name" :value="client.first_name_2" />
+                <InfoField label="Second Last Name" :value="client.last_name_2" />
+              </template>
+            </template>
+
+            <!-- Company (commercial) -->
+            <template v-else>
+              <InfoField label="Company" :value="client.company_name" class="sm:col-span-2" />
+              <InfoField label="Contact Person" :value="client.contact" class="sm:col-span-2" />
+            </template>
+
+           
+            
+
+            <!-- Phones -->
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-2">
+                Phone
+              </p>
+              <template v-if="phones.length">
+                <div v-for="(p, i) in phones" :key="i" class="flex items-center gap-1.5 mb-1">
+                  <a :href="`tel:${p.number}`" class="text-sm text-surface-800 hover:text-primary transition-colors no-underline">
+                    {{ p.number }}
+                  </a>
+                  <span class="text-[10px] text-surface-400 uppercase">{{ p.type }}</span>
+                </div>
+              </template>
+              <p v-else class="text-sm text-surface-300 m-0">—</p>
+            </div>
+
+            <!-- Emails -->
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-2">
+                Email
+              </p>
+              <template v-if="emails.length">
+                <div v-for="(e, i) in emails" :key="i" class="flex items-center gap-1.5 mb-1">
+                  <a :href="`mailto:${e.email}`" class="text-sm text-primary hover:underline truncate">
+                    {{ e.email }}
+                  </a>
+                  <span class="text-[10px] text-surface-400 uppercase">{{ e.type }}</span>
+                </div>
+              </template>
+              <p v-else class="text-sm text-surface-300 m-0">—</p>
+            </div>
+
+          </div>
+        </template>
+      </Card>
+
+      <!-- Address + meta -->
+      <div class="space-y-4">
+        <Card class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+              Address
+            </span>
+          </template>
+          <template #content>
+            <div class="space-y-3">
+              <InfoField label="Street" :value="addressStreet" />
+              <div class="grid grid-cols-2 gap-3">
+                <InfoField label="City" :value="client.city" />
+                <InfoField label="Province" :value="client.province" />
+              </div>
+              <InfoField label="Postal Code" :value="client.postal_code" />
+            </div>
+          </template>
+        </Card>
+
+        <Card class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+              Financial
+            </span>
+          </template>
+          <template #content>
+            <div class="space-y-3">
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Premium</p>
+                <p class="text-lg font-bold text-surface-900 m-0">
+                  {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Commission</p>
+                <p class="text-lg font-bold text-primary m-0">
+                  {{ client.total_commission_formatted ?? formatCurrency(client.total_commission) }}
+                </p>
+              </div>
+              <p class="text-xs text-surface-400 m-0 mt-1">Active policies only</p>
+            </div>
+          </template>
+        </Card>
+      </div>
+
+    </div>
+
+    <!-- ── Tabbed content ───────────────────────────────────────── -->
+    <Card class="!shadow-sm">
+      <template #content>
+        <Tabs v-model:value="activeTab">
+          <TabList>
+            <Tab value="policies">
+              <i class="pi pi-file-edit mr-1.5" />
+              Policies
+              <span class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
+                {{ client?.policies?.length ?? 0 }}
+              </span>
+            </Tab>
+            <Tab v-if="client?.customer_type === 'commercial'" value="commercial-apps">
+              <i class="pi pi-briefcase mr-1.5" />
+              Commercial Applications
+              <span v-if="commercialApps.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
+                {{ commercialApps.length }}
+              </span>
+            </Tab>
+            <Tab value="activities">
+              <i class="pi pi-list-check mr-1.5" />
+              Activities
+              <span v-if="activities.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
+                {{ activities.length }}
+              </span>
+            </Tab>
+            <Tab value="documents">
+              <i class="pi pi-folder mr-1.5" />
+              Documents
+              <span v-if="documents.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
+                {{ documents.length }}
+              </span>
+            </Tab>
+          </TabList>
+
+          <TabPanels>
+
+            <!-- ─── Policies ──────────────────────────────────────────── -->
+            <TabPanel value="policies">
+              <DataTable
+                :value="sortedPolicies"
+                v-model:expandedRows="expandedPolicies"
+                data-key="id"
+                size="small"
+                striped-rows
+              >
+                <template #empty>
+                  <div class="text-center py-8 text-surface-400 text-sm">No policies found.</div>
+                </template>
+
+                <Column expander style="width: 3rem" />
+
+                <Column field="policy_number" header="Policy #" style="min-width: 130px">
+                  <template #body="{ data: p }">
+                    <span class="text-sm font-semibold text-surface-900">{{ p.policy_number }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Type" style="width: 110px">
+                  <template #body="{ data: p }">
+                    <span class="text-sm text-surface-500">{{ policyLabel(p) }}</span>
+                  </template>
+                </Column>
+
+                <Column field="line_of_business" header="LOB" style="min-width: 120px">
+                  <template #body="{ data: p }">
+                    <span class="text-sm text-surface-700">{{ p.line_of_business ?? '—' }}</span>
+                  </template>
+                </Column>
+                <Column field="insurance_company" header="Insurer" style="min-width: 140px">
+                  <template #body="{ data: p }">
+                    <span class="text-sm text-surface-700">{{ p.insurance_company ?? '—' }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Status" style="width: 110px">
+                  <template #body="{ data: p }">
+                    <Tag
+                      :value="p.policy_status"
+                      :severity="statusSeverity(p.policy_status)"
+                      class="capitalize text-xs"
+                    />
+                  </template>
+                </Column>
+
+                <Column header="Term" style="min-width: 210px">
+                  <template #body="{ data: p }">
+                    <span class="text-sm text-surface-700">
+                      {{ formatDate(p.start_date) }} &ndash; {{ formatDate(p.expiry_date) }}
+                    </span>
+                  </template>
+                </Column>
+
+                <Column header="Premium" style="width: 120px; text-align: right">
+                  <template #body="{ data: p }">
+                    <span class="text-sm font-semibold text-surface-900">{{ formatCurrency(p.latest_premium ?? p.premium) }}</span>
+                  </template>
+                </Column>
+
+                <Column header="Actions" style="width: 220px">
+                  <template #body="{ data: p }">
+                    <div class="flex items-center gap-0.5">
+                      <Button icon="pi pi-shield" size="small" text severity="secondary" v-tooltip.top="'Coverage'" @click.stop="onCoverage(p)" />
+                      <Button icon="pi pi-calendar-plus" size="small" text severity="secondary" v-tooltip.top="'Renew Policy'" :disabled="p.policy_status !== 'active'" @click.stop="onRenew(p)" />
+                      <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Policy Change'" @click.stop="onPolicyChange(p)" />
+                      <span class="inline-block w-px h-5 bg-surface-200 mx-1" />
+                      <Button icon="pi pi-times-circle" size="small" text severity="danger" v-tooltip.top="'Cancel'" :disabled="p.policy_status !== 'active'" @click.stop="onCancel(p)" />
+                      <Button icon="pi pi-ban" size="small" text severity="danger" v-tooltip.top="'Non-Renew'" :disabled="p.policy_status !== 'active'" @click.stop="onNonRenew(p)" />
+                      <Button icon="pi pi-clock" size="small" text severity="warn" v-tooltip.top="'Mark Lapsed'" :disabled="p.policy_status !== 'active'" @click.stop="onLapsed(p)" />
+                    </div>
+                  </template>
+                </Column>
+
+                <template #expansion="{ data: p }">
+                  <div class="px-6 py-4 bg-surface-50">
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-3 m-0">Transactions</p>
+                    <DataTable :value="sortEvents((p as Policy).events ?? [])" size="small" class="text-xs">
+                      <template #empty>
+                        <div class="py-4 text-center text-surface-400 text-xs">No transactions recorded.</div>
+                      </template>
+                      <Column header="Type" style="width: 160px">
+                        <template #body="{ data: ev }">
+                          <span class="font-medium text-surface-800">{{ txLabel(ev.transaction_type) }}</span>
+                          <span v-if="ev.transaction_type" class="ml-1 text-surface-400">({{ ev.transaction_type }})</span>
+                        </template>
+                      </Column>
+                      <Column header="Tx Date" style="width: 120px">
+                        <template #body="{ data: ev }"><span class="text-surface-700">{{ formatDate(ev.transaction_date ?? ev.start_date) }}</span></template>
+                      </Column>
+                      <Column header="Period" style="min-width: 200px">
+                        <template #body="{ data: ev }"><span class="text-surface-700">{{ formatDate(ev.start_date) }} &ndash; {{ formatDate(ev.expiry_date) }}</span></template>
+                      </Column>
+                      <Column header="Premium" style="width: 120px; text-align: right">
+                        <template #body="{ data: ev }"><span class="font-semibold text-surface-900">{{ formatCurrency(ev.premium) }}</span></template>
+                      </Column>
+                      <Column header="Comm. Rate" style="width: 100px">
+                        <template #body="{ data: ev }">
+                          <span class="text-surface-700">{{ ev.commission_rate ? (Number(ev.commission_rate) * 100).toFixed(2) + '%' : '—' }}</span>
+                        </template>
+                      </Column>
+                      <Column header="Commission" style="width: 120px">
+                        <template #body="{ data: ev }"><span class="font-semibold text-surface-900">{{ formatCurrency(ev.actual_commission) }}</span></template>
+                      </Column>
+                      <Column header="Statement" style="width: 110px">
+                        <template #body="{ data: ev }"><span class="text-surface-700">{{ ev.statement_month ?? '—' }}</span></template>
+                      </Column>
+                      <Column field="notes" header="Notes">
+                        <template #body="{ data: ev }">
+                          <span class="text-surface-500">{{ ev.notes ?? '—' }}</span>
+                        </template>
+                      </Column>
+                    </DataTable>
+                  </div>
+                </template>
+              </DataTable>
+            </TabPanel>
+
+            <!-- ─── Commercial Applications ───────────────────────────── -->
+            <TabPanel v-if="client?.customer_type === 'commercial'" value="commercial-apps">
+              <div class="flex items-center justify-between mb-4">
+                <p class="m-0 text-sm text-surface-500">Commercial insurance applications for this client.</p>
+                <Button
+                  icon="pi pi-plus"
+                  label="New Application"
+                  size="small"
+                  @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: 'new' } })"
+                />
+              </div>
+              <div v-if="loadingCommercialApps" class="flex justify-center py-10">
+                <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
+              </div>
+              <DataTable v-else :value="commercialApps" size="small" striped-rows>
+                <template #empty>
+                  <div class="text-center py-10 text-surface-400 text-sm">
+                    <i class="pi pi-briefcase text-3xl mb-3 block opacity-40" />
+                    No commercial applications yet.
+                  </div>
+                </template>
+                <Column header="Type" style="min-width: 220px">
+                  <template #body="{ data: a }">
+                    <span class="text-sm text-surface-700">{{ appTypeLabel(a.application_type) }}</span>
+                  </template>
+                </Column>
+                <Column header="Status" style="width: 110px">
+                  <template #body="{ data: a }">
+                    <Tag :value="a.status" :severity="appStatusSeverity(a.status)" class="capitalize text-xs" />
+                  </template>
+                </Column>
+                <Column header="Created" style="width: 150px">
+                  <template #body="{ data: a }"><span class="text-sm text-surface-700">{{ formatDate(a.created_at) }}</span></template>
+                </Column>
+                <Column header="Last Updated" style="width: 150px">
+                  <template #body="{ data: a }"><span class="text-sm text-surface-700">{{ formatDate(a.updated_at) }}</span></template>
+                </Column>
+                <Column header="Document" style="width: 120px">
+                  <template #body="{ data: a }">
+                    <Tag v-if="a.generated_document_id" value="Generated" severity="success" class="text-xs" />
+                    <span v-else class="text-surface-300 text-sm">—</span>
+                  </template>
+                </Column>
+                <Column header="" style="width: 80px" body-class="text-right">
+                  <template #body="{ data: a }">
+                    <Button
+                      icon="pi pi-arrow-right"
+                      text rounded size="small" severity="secondary"
+                      v-tooltip="'Open Application'"
+                      @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: String(a.id) } })"
+                    />
+                  </template>
+                </Column>
+              </DataTable>
+            </TabPanel>
+
+            <!-- ─── Activities ─────────────────────────────────────────── -->
+            <TabPanel value="activities">
+              <div class="flex items-center justify-between mb-4">
+                <Select
+                  v-model="activityFilter"
+                  :options="activityFilterOptions"
+                  option-label="label"
+                  option-value="value"
+                  size="small"
+                  class="w-44"
+                />
+                <Button
+                  icon="pi pi-plus"
+                  label="New Activity"
+                  size="small"
+                  @click="toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'Activity creation is not yet implemented.', life: 3000 })"
+                />
+              </div>
+              <div v-if="loadingActivities" class="flex justify-center py-10">
+                <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
+              </div>
+              <DataTable v-else :value="filteredActivities" size="small" striped-rows>
+                <template #empty>
+                  <div class="text-center py-10 text-surface-400 text-sm">
+                    <i class="pi pi-list-check text-3xl mb-3 block opacity-40" />
+                    No activities recorded.
+                  </div>
+                </template>
+                <Column header="Date" style="width: 130px">
+                  <template #body="{ data: a }"><span class="text-sm text-surface-700">{{ formatDate(a.created_at) }}</span></template>
+                </Column>
+                <Column header="Title" style="min-width: 180px">
+                  <template #body="{ data: a }">
+                    <span class="text-sm font-medium text-surface-800">{{ a.title }}</span>
+                  </template>
+                </Column>
+                <Column header="Type" style="width: 160px">
+                  <template #body="{ data: a }">
+                    <span class="text-sm text-surface-500 capitalize">{{ a.activity_type?.replace(/_/g, ' ') }}</span>
+                  </template>
+                </Column>
+                <Column header="Status" style="width: 100px">
+                  <template #body="{ data: a }">
+                    <Tag :value="a.status" :severity="a.status === 'open' ? 'warn' : 'secondary'" class="capitalize text-xs" />
+                  </template>
+                </Column>
+                <Column header="Priority" style="width: 100px">
+                  <template #body="{ data: a }">
+                    <Tag :value="a.priority" :severity="activityPrioritySeverity(a.priority)" class="capitalize text-xs" />
+                  </template>
+                </Column>
+                <Column header="Description" style="min-width: 200px">
+                  <template #body="{ data: a }">
+                    <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? '—' }}</span>
+                  </template>
+                </Column>
+              </DataTable>
+            </TabPanel>
+
+            <!-- ─── Documents ──────────────────────────────────────────── -->
+            <TabPanel value="documents">
+              <!-- Actions bar -->
+              <div class="flex items-center justify-between mb-4">
+                <p class="m-0 text-sm text-surface-500">
+                  {{ documents.length }} document{{ documents.length !== 1 ? 's' : '' }} on file
+                </p>
+                <div class="flex gap-2">
+                  <Button
+                    label="Upload"
+                    icon="pi pi-upload"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    @click="showUploadDialog = true"
+                  />
+                  <Button
+                    label="Generate"
+                    icon="pi pi-file-export"
+                    size="small"
+                    @click="showGenerateDialog = true"
+                  />
+                </div>
+              </div>
+
+              <div v-if="loadingDocuments" class="flex justify-center py-10">
+                <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
+              </div>
+              <DataTable v-else :value="documents" size="small" striped-rows>
+                <template #empty>
+                  <div class="text-center py-10 text-surface-500 text-sm">
+                    <i class="pi pi-folder-open text-4xl mb-3 block opacity-30" />
+                    <p class="m-0 font-medium">No documents on file</p>
+                    <p class="m-0 text-xs text-surface-400 mt-1">Upload a file or generate one from a template.</p>
+                  </div>
+                </template>
+                <Column header="Filename" style="min-width: 220px">
+                  <template #body="{ data: d }">
+                    <div class="flex items-center gap-2">
+                      <i :class="fileIcon(d.filename)" class="text-base text-surface-400 shrink-0" />
+                      <span class="text-sm font-semibold text-surface-900">{{ d.filename }}</span>
+                    </div>
+                  </template>
+                </Column>
+                <Column header="Category" style="width: 160px">
+                  <template #body="{ data: d }">
+                    <span class="text-sm text-surface-500">{{ d.category?.name ?? d.document_category?.name ?? '—' }}</span>
+                  </template>
+                </Column>
+                <Column header="Policy" style="width: 140px">
+                  <template #body="{ data: d }">
+                    <span class="text-sm text-surface-700">{{ d.policy?.policy_number ?? (d.policy_id ? String(d.policy_id) : '—') }}</span>
+                  </template>
+                </Column>
+                <Column header="Date" style="width: 120px">
+                  <template #body="{ data: d }"><span class="text-sm text-surface-700">{{ formatDate(d.uploaded_at ?? d.created_at) }}</span></template>
+                </Column>
+                <Column header="Notes" style="min-width: 160px">
+                  <template #body="{ data: d }">
+                    <span class="text-xs text-surface-500">{{ d.notes ?? '—' }}</span>
+                  </template>
+                </Column>
+                <Column header="" style="width: 90px" body-class="text-right">
+                  <template #body="{ data: d }">
+                    <div class="flex items-center justify-end gap-0.5">
+                      <Button
+                        icon="pi pi-eye"
+                        text rounded size="small" severity="secondary"
+                        v-tooltip.left="'View'"
+                        @click="viewDocument(d)"
+                      />
+                      <Button
+                        icon="pi pi-download"
+                        text rounded size="small" severity="secondary"
+                        v-tooltip.left="'Download'"
+                        @click="downloadDocument(d)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+            </TabPanel>
+
+          </TabPanels>
+        </Tabs>
+      </template>
+    </Card>
+
+    <!-- ── Edit Client dialog ─────────────────────────────────── -->
+    <ClientFormDialog
+      v-model="showEditDialog"
+      :initial-data="client"
+      @saved="onClientSaved"
+    />
+
+    <!-- ── Generate Document dialog ──────────────────────────── -->
+    <GenerateDocumentDialog
+      v-model="showGenerateDialog"
+      :client-code="customerCode"
+      :policies="client?.policies ?? []"
+      @generated="onDocumentGenerated"
+    />
+
+    <!-- ── Upload Document dialog ────────────────────────────── -->
+    <UploadDocumentDialog
+      v-model="showUploadDialog"
+      :client-code="customerCode"
+      :policies="client?.policies ?? []"
+      @uploaded="onDocumentUploaded"
+    />
+
+    <!-- ── Change Customer Code dialog ───────────────────────── -->
+    <Dialog
+      v-model:visible="showChangeCodeDialog"
+      header="Change Customer Code"
+      :style="{ width: '420px' }"
+      :modal="true"
+    >
+      <div class="space-y-4 pt-1">
+        <p class="text-sm text-surface-600 m-0">
+          This will update the customer code and all related records
+          (policies, documents, activities, etc.).
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+            Current Code
+          </label>
+          <p class="text-sm font-mono text-surface-700 m-0">{{ client?.customer_code }}</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+            New Code <span class="text-red-500">*</span>
+            <span class="ml-1 font-normal normal-case text-surface-400">(6 digits)</span>
+          </label>
+          <InputText
+            v-model="newCode"
+            placeholder="123456"
+            class="w-full"
+            size="small"
+            maxlength="6"
+            autofocus
+          />
+          <p v-if="changeCodeError" class="text-xs text-red-500 mt-1 m-0">{{ changeCodeError }}</p>
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" size="small" @click="showChangeCodeDialog = false" />
+        <Button
+          label="Change Code"
+          icon="pi pi-check"
+          severity="warning"
+          size="small"
+          :loading="changeCodeLoading"
+          @click="submitChangeCode"
+        />
+      </template>
+    </Dialog>
+
   </div>
 </template>
 
 <script setup lang="ts">
-// TODO: implement client detail view
+import { ref, computed, onMounted, watch, defineComponent, h } from 'vue'
+import { type PropType } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import Tag from 'primevue/tag'
+import Skeleton from 'primevue/skeleton'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import Button from 'primevue/button'
+import Card from 'primevue/card'
+import Menu from 'primevue/menu'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import { useToast } from 'primevue/usetoast'
+import Tabs from 'primevue/tabs'
+import TabList from 'primevue/tablist'
+import Tab from 'primevue/tab'
+import TabPanels from 'primevue/tabpanels'
+import TabPanel from 'primevue/tabpanel'
+import Select from 'primevue/select'
+import { clientsApi, type Client, type Policy } from '@/services/clientsApi'
+import { api } from '@/services/api'
+import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
+import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialog.vue'
+import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
+
+// ── Internal sub-component: labelled field ─────────────────────────────────
+const InfoField = defineComponent({
+  props: {
+    label: { type: String, required: true },
+    value: { type: String as PropType<string | null | undefined>, default: null },
+    mono: { type: Boolean, default: false },
+  },
+  setup(props) {
+    return () => h('div', [
+      h('p', { class: 'text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5' }, props.label),
+      h('p', { class: ['text-sm m-0', props.mono ? 'font-mono text-surface-700' : 'text-surface-800'] }, props.value ?? '—'),
+    ])
+  },
+})
+
+// ── Page state ─────────────────────────────────────────────────────────────
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const client = ref<Client | null>(null)
+const loading = ref(false)
+const error = ref<string | null>(null)
+const expandedPolicies = ref<Record<string, boolean>>({})
+
+// ── Tabs ────────────────────────────────────────────────────────────
+const activeTab = ref('policies')
+
+// Commercial Applications
+interface CommercialApp {
+  id: number
+  application_type: string
+  status: string
+  created_at: string
+  updated_at: string
+  generated_document_id: number | null
+}
+const commercialApps = ref<CommercialApp[]>([])
+const loadingCommercialApps = ref(false)
+
+// Activities
+interface Activity {
+  id: number
+  activity_type: string
+  title: string
+  description: string | null
+  status: string
+  priority: string
+  created_at: string
+  follow_up_date: string | null
+}
+const activities = ref<Activity[]>([])
+const loadingActivities = ref(false)
+const activityFilter = ref('all')
+const activityFilterOptions = [
+  { label: 'All Activities', value: 'all' },
+  { label: 'Open Only', value: 'open' },
+  { label: 'Policy Changes', value: 'policy_change' },
+  { label: 'Documents', value: 'documents' },
+  { label: 'Manual', value: 'manual' },
+]
+const filteredActivities = computed(() => {
+  const f = activityFilter.value
+  if (f === 'all') return activities.value
+  if (f === 'open') return activities.value.filter(a => a.status === 'open')
+  if (f === 'documents') return activities.value.filter(a =>
+    a.activity_type === 'document_generated' || a.activity_type === 'document_uploaded'
+  )
+  return activities.value.filter(a => a.activity_type === f)
+})
+
+// Documents
+interface ClientDocument {
+  id: number
+  filename: string
+  file_path: string | null
+  uploaded_at: string | null
+  created_at: string | null
+  notes: string | null
+  policy_id: number | null
+  category?: { name: string } | null
+  document_category?: { name: string } | null
+  policy?: { policy_number: string } | null
+}
+const documents = ref<ClientDocument[]>([])
+const loadingDocuments = ref(false)
+
+// ── Actions menu ────────────────────────────────────────────────────────────
+const actionsMenu = ref()
+
+const actionItems = computed(() => [
+  {
+    label: 'Client',
+    items: [
+      {
+        label: 'Edit Client',
+        icon: 'pi pi-pencil',
+        command: () => openEditDialog(),
+      },
+      {
+        label: 'Send Email',
+        icon: 'pi pi-envelope',
+        command: () => sendEmail(),
+      },
+    ],
+  },
+  {
+    label: 'Policies',
+    items: [
+      {
+        label: 'New Policy',
+        icon: 'pi pi-file-plus',
+        command: () => toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'New Policy dialog is not yet implemented.', life: 3000 }),
+      },
+    ],
+  },
+  {
+    label: 'Documents',
+    items: [
+      {
+        label: 'Commercial Application',
+        icon: 'pi pi-folder-open',
+        command: () => router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode.value, id: 'new' } }),
+      },
+      {
+        label: 'Generate Document',
+        icon: 'pi pi-file-export',
+        command: () => { showGenerateDialog.value = true },
+      },
+      {
+        label: 'Upload Document',
+        icon: 'pi pi-upload',
+        command: () => { showUploadDialog.value = true },
+      },
+    ],
+  },
+  {
+    separator: true,
+  },
+  {
+    label: 'Advanced',
+    items: [
+      {
+        label: 'Change Customer Code',
+        icon: 'pi pi-hashtag',
+        command: () => openChangeCodeDialog(),
+      },
+      {
+        label: 'Merge Client',
+        icon: 'pi pi-sitemap',
+        command: () => toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'Merge Client is not yet implemented.', life: 3000 }),
+      },
+    ],
+  },
+])
+
+// ── Document dialogs ────────────────────────────────────────────────────────
+const showGenerateDialog = ref(false)
+const showUploadDialog = ref(false)
+
+// ── Edit Client dialog ──────────────────────────────────────────────────────
+const showEditDialog = ref(false)
+
+function openEditDialog() {
+  showEditDialog.value = true
+}
+
+function onClientSaved(updated: Client) {
+  if (client.value) client.value = { ...client.value, ...updated }
+}
+
+// ── Change Customer Code dialog ─────────────────────────────────────────────
+const showChangeCodeDialog = ref(false)
+const changeCodeLoading = ref(false)
+const newCode = ref('')
+const changeCodeError = ref('')
+
+function openChangeCodeDialog() {
+  newCode.value = ''
+  changeCodeError.value = ''
+  showChangeCodeDialog.value = true
+}
+
+async function submitChangeCode() {
+  changeCodeError.value = ''
+  if (!/^\d{6}$/.test(newCode.value)) {
+    changeCodeError.value = 'Must be exactly 6 digits.'
+    return
+  }
+  if (!client.value) return
+  changeCodeLoading.value = true
+  try {
+    const { data } = await api.post(
+      `/clients/${client.value.customer_code}/change-code`,
+      { new_customer_code: newCode.value },
+    )
+    showChangeCodeDialog.value = false
+    toast.add({
+      severity: 'success',
+      summary: 'Code Changed',
+      detail: `Customer code changed from ${data.old_code} to ${data.new_code}.`,
+      life: 4000,
+    })
+    // Navigate to the new code URL
+    router.replace({ params: { id: newCode.value } })
+    await load()
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string } } })?.response?.data
+    changeCodeError.value = resp?.error ?? 'Failed to change customer code.'
+  } finally {
+    changeCodeLoading.value = false
+  }
+}
+
+function sendEmail() {
+  const emailAddr = client.value?.emails?.[0]?.email ?? client.value?.email
+  if (!emailAddr) {
+    toast.add({ severity: 'warn', summary: 'No Email', detail: 'This client has no email address on file.', life: 3500 })
+    return
+  }
+  window.location.href = `mailto:${emailAddr}`
+}
+
+const customerCode = computed(() => route.params['id'] as string)
+
+// ── Derived helpers ─────────────────────────────────────────────────────────
+const phones = computed(() => {
+  if (client.value?.phones?.length) return client.value.phones
+  if (client.value?.phone) return [{ type: 'phone', number: client.value.phone }]
+  return []
+})
+
+const emails = computed(() => {
+  if (client.value?.emails?.length) return client.value.emails
+  if (client.value?.email) return [{ type: 'email', email: client.value.email }]
+  return []
+})
+
+const addressStreet = computed(() => {
+  const c = client.value
+  if (!c) return null
+  return [c.address1 ?? c.address, c.address2].filter(Boolean).join(', ') || null
+})
+
+function formatDate(val: string | null | undefined): string {
+  if (!val) return '—'
+  return new Date(val).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  })
+}
+
+function formatCurrency(val: string | number | null | undefined): string {
+  if (val == null || val === '') return '—'
+  const n = Number(val)
+  if (isNaN(n)) return '—'
+  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n)
+}
+
+const TX_LABELS: Record<string, string> = {
+  NBS: 'New Business', RWL: 'Renewal', PCH: 'Policy Change',
+  XLC: 'Cancellation', CAN: 'Cancellation', RII: 'Reinstatement',
+  END: 'Endorsement', MTC: 'Mid-term Change', NSF: 'NSF',
+}
+function txLabel(type: string | null | undefined): string {
+  if (!type) return '—'
+  return TX_LABELS[type] ?? type
+}
+
+function statusSeverity(status: string): 'success' | 'danger' | 'warn' | 'secondary' {
+  switch (status) {
+    case 'active':      return 'success'
+    case 'cancelled':   return 'danger'
+    case 'lapsed':      return 'warn'
+    default:            return 'secondary'
+  }
+}
+
+function policyLabel(p: Policy): string {
+  return p.term_type === 'RWL' ? 'Renewal' : 'New Business'
+}
+
+// ── Sorted policies: active first, then by start_date desc ─────────────────
+const sortedPolicies = computed(() => {
+  const policies = client.value?.policies ?? []
+  return [...policies].sort((a, b) => {
+    const aActive = a.policy_status === 'active' ? 0 : 1
+    const bActive = b.policy_status === 'active' ? 0 : 1
+    if (aActive !== bActive) return aActive - bActive
+    // Within same group, newest start_date first
+    return (b.start_date ?? '').localeCompare(a.start_date ?? '')
+  })
+})
+
+// ── Policy action stubs ─────────────────────────────────────────────────────
+function onCoverage(_p: Policy)    { /* TODO: open coverage dialog */ }
+function onRenew(_p: Policy)       { /* TODO: open renew dialog */ }
+function onPolicyChange(_p: Policy){ /* TODO: open policy change dialog */ }
+function onCancel(_p: Policy)      { /* TODO: open cancel dialog */ }
+function onNonRenew(_p: Policy)    { /* TODO: open non-renew dialog */ }
+function onLapsed(_p: Policy)      { /* TODO: open lapsed dialog */ }
+
+function sortEvents(events: import('@/services/clientsApi').PolicyEvent[]) {
+  return [...events].sort((a, b) =>
+    (b.transaction_date ?? b.start_date ?? '').localeCompare(
+      a.transaction_date ?? a.start_date ?? ''
+    )
+  )
+}
+
+// ── Tab data loaders ────────────────────────────────────────────────────────
+async function loadActivities() {
+  if (!customerCode.value) return
+  loadingActivities.value = true
+  try {
+    const { data } = await api.get('/activities', {
+      params: {
+        'filter[client_customer_code_eq]': customerCode.value,
+        sort: 'created_at',
+        order: 'desc',
+        limit: 200,
+      },
+    })
+    activities.value = data.data ?? data
+  } catch {
+    activities.value = []
+  } finally {
+    loadingActivities.value = false
+  }
+}
+
+async function loadCommercialApps() {
+  if (!customerCode.value) return
+  loadingCommercialApps.value = true
+  try {
+    const { data } = await api.get(`/clients/${customerCode.value}/commercial-applications`)
+    commercialApps.value = data.data ?? []
+  } catch {
+    commercialApps.value = []
+  } finally {
+    loadingCommercialApps.value = false
+  }
+}
+
+async function loadDocuments() {
+  if (!customerCode.value) return
+  loadingDocuments.value = true
+  try {
+    const { data } = await api.get(`/clients/${customerCode.value}/documents`)
+    documents.value = data.data ?? []
+  } catch {
+    documents.value = []
+  } finally {
+    loadingDocuments.value = false
+  }
+}
+
+function appTypeLabel(t: string): string {
+  return t ? t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '—'
+}
+
+function appStatusSeverity(status: string): 'secondary' | 'info' | 'warn' | 'success' {
+  switch (status) {
+    case 'draft':     return 'secondary'
+    case 'completed': return 'info'
+    case 'submitted': return 'warn'
+    case 'bound':     return 'success'
+    default:          return 'secondary'
+  }
+}
+
+function activityPrioritySeverity(p: string): 'secondary' | 'info' | 'warn' | 'danger' {
+  switch (p) {
+    case 'low':    return 'secondary'
+    case 'medium': return 'info'
+    case 'high':   return 'warn'
+    case 'urgent': return 'danger'
+    default:       return 'secondary'
+  }
+}
+
+function viewDocument(d: ClientDocument) {
+  const base = import.meta.env.VITE_API_BASE_URL ?? ''
+  const token = localStorage.getItem('auth_token')
+  const url = `${base}/api/documents/${d.id}/view${token ? '?token=' + encodeURIComponent(token) : ''}`
+  window.open(url, '_blank')
+}
+
+function downloadDocument(d: ClientDocument) {
+  const base = import.meta.env.VITE_API_BASE_URL ?? ''
+  const token = localStorage.getItem('auth_token')
+  const url = `${base}/api/documents/${d.id}/download${token ? '?token=' + encodeURIComponent(token) : ''}`
+  window.open(url, '_blank')
+}
+
+function fileIcon(filename: string): string {
+  const ext = (filename ?? '').split('.').pop()?.toLowerCase() ?? ''
+  if (ext === 'pdf') return 'pi pi-file-pdf'
+  if (['doc', 'docx'].includes(ext)) return 'pi pi-file-word'
+  if (['xls', 'xlsx'].includes(ext)) return 'pi pi-file-excel'
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'].includes(ext)) return 'pi pi-image'
+  return 'pi pi-file'
+}
+
+function onDocumentGenerated() {
+  loadDocuments()
+}
+
+function onDocumentUploaded() {
+  loadDocuments()
+}
+
+// Lazy-load tabs on first visit
+watch(activeTab, (tab) => {
+  if (tab === 'activities' && !activities.value.length && !loadingActivities.value) loadActivities()
+  if (tab === 'commercial-apps' && !commercialApps.value.length && !loadingCommercialApps.value) loadCommercialApps()
+  if (tab === 'documents' && !documents.value.length && !loadingDocuments.value) loadDocuments()
+})
+
+// ── Data loading ────────────────────────────────────────────────────────────
+async function load() {
+  loading.value = true
+  error.value = null
+  try {
+    client.value = await clientsApi.get(customerCode.value, ['policies', 'events'])
+    // Pre-load activities in background
+    loadActivities()
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : 'Failed to load client'
+    error.value = msg
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
 </script>
+

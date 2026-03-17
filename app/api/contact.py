@@ -35,9 +35,14 @@ def get_contacts():
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 50, type=int)
     per_page = min(per_page, 100)  # Max 100 items per page
-    
+
+    # Optional search filter
+    search = request.args.get('search', '').strip()
+
     # Query contacts
     query = models.Contact.query.order_by(models.Contact.name)
+    if search:
+        query = query.filter(models.Contact.name.ilike(f'%{search}%'))
     
     # Paginate
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)

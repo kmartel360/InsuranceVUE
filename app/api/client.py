@@ -15,6 +15,7 @@ import json
 from datetime import date
 from pathlib import Path
 import sqlalchemy as sa
+from app.utils.document_service import DocumentService
 
 client_schema = ClientSchema()
 clients_schema = ClientSchema(many=True)
@@ -235,6 +236,17 @@ def search_clients():
     
     # Search by client name, customer code, phone, or email
     # Note: We select specific columns (excluding JSON fields) to avoid PostgreSQL UNION issues with JSON types
+    # Digit-normalised phone search: strip separators so "5194444444" matches "519-444-4444"
+    import re as _re
+    digits_only = _re.sub(r'\D', '', query)
+    normalized_phone = sa.func.replace(
+        sa.func.replace(
+            sa.func.replace(
+                sa.func.replace(models.Client.phone, '-', ''),
+            ' ', ''),
+        '(', ''),
+    ')', '')
+
     clients_q = db.session.query(
         models.Client.customer_code,
         models.Client.customer_type,
@@ -266,6 +278,8 @@ def search_clients():
             # New JSON fields (phones/emails) - cast to text for broad substring match
             sa.cast(models.Client.phones, sa.Text).ilike(search_term),
             sa.cast(models.Client.emails, sa.Text).ilike(search_term),
+            # Digit-normalised phone: allows "5194444444" to match "519-444-4444"
+            *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
         )
     )
     
@@ -440,6 +454,9 @@ def update_client(customer_code):
                 'provided_version': e.provided_version,
             }, 409
     
+    # Capture old name before update for potential directory rename
+    old_name = existing_client.name
+
     # Track changes for audit (capture old values before update)
     changes = {}
     for field in ['customer_type', 'name', 'first_name', 'last_name', 'first_name_2', 
@@ -462,7 +479,19 @@ def update_client(customer_code):
     increment_version(existing_client)
     
     db.session.commit()
-    
+
+    # If the name changed, rename the client document directory on disk
+    new_name = existing_client.name
+    if 'name' in changes and old_name != new_name:
+        client_docs_base = Path(__file__).parent.parent.parent / 'docs' / 'clientdocuments'
+        if client_docs_base.exists():
+            old_sanitized = DocumentService.sanitize_client_name(old_name)
+            new_sanitized = DocumentService.sanitize_client_name(new_name)
+            old_dir = client_docs_base / f"{customer_code}_{old_sanitized}"
+            new_dir = client_docs_base / f"{customer_code}_{new_sanitized}"
+            if old_dir.exists() and not new_dir.exists():
+                old_dir.rename(new_dir)
+
     # Log the update
     if changes:
         create_audit_log(

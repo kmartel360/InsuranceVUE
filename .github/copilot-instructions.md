@@ -134,3 +134,62 @@ Two distinct but related systems:
 - **Models**: `InsurerStatement` → `StatementItem` (individual line items per policy event)
 - **Service**: `app/services/statement_service.py` handles reconciliation between statement items and `CommissionCalculation` ledger entries
 - **Frontend service**: `frontend-new/src/services/statementsApi.ts`
+
+## frontend-primevue Typography Standard (MANDATORY — apply to every page)
+
+Stack: Vue 3 + PrimeVue 4 + Tailwind CSS v4. Base font: Inter, 15px root. All new pages in `frontend-primevue/src/pages/` MUST follow these rules exactly.
+
+### Page titles
+| Element | Classes |
+|---|---|
+| List page `h2` | `text-xl font-semibold text-surface-900 m-0` |
+| Detail page `h2` | `text-2xl font-bold text-surface-900 m-0` |
+| Page subtitle | `text-sm text-surface-500 m-0 mt-0.5` |
+
+### Cards
+| Element | Classes |
+|---|---|
+| Card `#title` slot span | `text-sm font-semibold text-surface-500 uppercase tracking-wider` |
+| Card title auxiliary note | `text-xs text-surface-400 font-normal ml-2` |
+
+### KPI / stat cards
+| Element | Classes |
+|---|---|
+| KPI label | `text-xs uppercase tracking-wide text-surface-400` |
+| KPI value | `text-2xl font-bold` + semantic color |
+| KPI sub-note | `text-xs text-surface-400` |
+
+Semantic KPI colors: `text-primary` (commission/total), `text-emerald-600` (new business), `text-blue-600` (renewals), `text-surface-700` (neutral counts).
+
+### Table cells (`DataTable size="small"`)
+| Role | Classes |
+|---|---|
+| Primary identifier (policy #, name, filename) | `text-sm font-semibold text-surface-900` |
+| Standard body data (dates, LOB, insurer) | `text-sm text-surface-700` |
+| Secondary / descriptor (type, category) | `text-sm text-surface-500` |
+| Currency — neutral (premium) | `text-sm font-semibold text-surface-900` |
+| Currency — commission / total | `text-sm font-semibold text-primary` |
+| Currency — new business | `text-sm font-semibold text-emerald-700` |
+| Currency — renewals | `text-sm font-semibold text-blue-700` |
+| Count / integer | `text-sm text-surface-700` |
+| Percentage | `text-sm text-surface-500` |
+| Empty / null placeholder | `text-surface-300` (—) |
+
+### Sub-tables (expanded rows / drawers)
+Apply `class="text-xs"` on the DataTable. Cell content uses color classes only (no explicit size):
+- Primary: `font-semibold text-surface-900`
+- Body: `text-surface-700`
+- Muted: `text-surface-500`
+
+### Other elements
+- Form field labels: `text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1`
+- Toggle / checkbox labels: `text-sm text-surface-700`
+- Helper / muted text: `text-sm text-surface-500`
+- Links in tables: `text-primary hover:underline`
+
+### Hard rules — NEVER violate
+- **NEVER** use `font-mono` for policy numbers or codes in main tables — use `font-semibold text-surface-900`
+- **NEVER** leave a `<Column>` without a `#body` template when the cell needs styling
+- **NEVER** use `font-medium` for currency — always `font-semibold`
+- **NEVER** use `text-surface-600` for body text — use `text-surface-700`
+- **NEVER** mix `text-xs` and `text-sm` sizing within the same main-table row

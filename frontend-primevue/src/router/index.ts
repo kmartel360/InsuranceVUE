@@ -1,6 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    title?: string
+    requiresAdmin?: boolean
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -19,7 +27,13 @@ const router = createRouter({
       children: [
         {
           path: '',
-          redirect: '/clients',
+          redirect: '/dashboard',
+        },
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: () => import('@/pages/dashboard/DashboardPage.vue'),
+          meta: { title: 'Dashboard' },
         },
         {
           path: 'clients',
@@ -34,6 +48,12 @@ const router = createRouter({
           meta: { title: 'Client Detail' },
         },
         {
+          path: 'contacts',
+          name: 'contacts',
+          component: () => import('@/pages/contacts/ContactsPage.vue'),
+          meta: { title: 'Contacts' },
+        },
+        {
           path: 'policies',
           name: 'policies',
           component: () => import('@/pages/policies/PoliciesPage.vue'),
@@ -46,10 +66,28 @@ const router = createRouter({
           meta: { title: 'Commissions' },
         },
         {
+          path: 'earnings',
+          name: 'earnings',
+          component: () => import('@/pages/analytics/EarningsPage.vue'),
+          meta: { title: 'Earnings' },
+        },
+        {
+          path: 'book-of-business',
+          name: 'book-of-business',
+          component: () => import('@/pages/analytics/BookOfBusinessPage.vue'),
+          meta: { title: 'Book of Business' },
+        },
+        {
           path: 'reports',
           name: 'reports',
           component: () => import('@/pages/reports/ReportsPage.vue'),
           meta: { title: 'Reports' },
+        },
+        {
+          path: 'admin',
+          name: 'admin',
+          component: () => import('@/pages/admin/AdminPage.vue'),
+          meta: { title: 'Admin', requiresAdmin: true },
         },
       ],
     },
@@ -77,7 +115,10 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'clients' }
+    return { name: 'dashboard' }
+  }
+  if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'dashboard' }
   }
 })
 

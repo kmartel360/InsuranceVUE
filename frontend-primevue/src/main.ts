@@ -4,7 +4,8 @@ import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
-import Aura from '@primeuix/themes/aura'
+import VueApexCharts from 'vue3-apexcharts'
+import { AppTheme } from '@/plugins/theme'
 
 import App from './App.vue'
 import router from './router'
@@ -17,7 +18,7 @@ app.use(router)
 
 app.use(PrimeVue, {
   theme: {
-    preset: Aura,
+    preset: AppTheme,
     options: {
       prefix: 'p',
       darkModeSelector: '.app-dark',
@@ -31,6 +32,7 @@ app.use(PrimeVue, {
 
 app.use(ToastService)
 app.use(ConfirmationService)
+app.use(VueApexCharts)
 app.directive('tooltip', Tooltip)
 
 app.mount('#app')
