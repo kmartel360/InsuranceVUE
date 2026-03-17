@@ -914,7 +914,15 @@ const sortedPolicies = computed(() => {
 })
 
 // ── Policy action stubs ─────────────────────────────────────────────────────
-function onCoverage(_p: Policy)    { /* TODO: open coverage dialog */ }
+function onCoverage(p: Policy) {
+  const lob = (p.line_of_business ?? '').toLowerCase()
+  const isAuto = lob.includes('auto') || lob.includes('automobile')
+  if (isAuto) {
+    router.push({ name: 'auto-coverage', params: { policyId: p.id } })
+  } else {
+    router.push({ name: 'commercial-coverage', params: { policyId: p.id } })
+  }
+}
 function onRenew(_p: Policy)       { /* TODO: open renew dialog */ }
 function onPolicyChange(_p: Policy){ /* TODO: open policy change dialog */ }
 function onCancel(_p: Policy)      { /* TODO: open cancel dialog */ }

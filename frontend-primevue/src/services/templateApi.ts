@@ -8,6 +8,49 @@ export interface CustomFieldDef {
   default_value: string | boolean | null
 }
 
+export interface DatabaseFieldMapping {
+  variable_name: string
+  source_table: string
+  source_field: string
+}
+
+export interface FieldMappingsPayload {
+  database_fields?: DatabaseFieldMapping[]
+  custom_fields?: CustomFieldDef[]
+}
+
+export interface TableInfo {
+  name: string
+  label: string
+}
+
+export interface FieldInfo {
+  name: string
+  label: string
+  type?: string
+}
+
+export interface TemplateUploadMetadata {
+  name: string
+  description?: string
+  category?: string
+  requires_policy?: boolean
+  show_coverages?: boolean
+  show_certificate_holder?: boolean
+  show_named_insured?: boolean
+}
+
+export interface TemplateUpdatePayload {
+  name?: string
+  description?: string
+  category?: string
+  requires_policy?: boolean
+  show_coverages?: boolean
+  show_certificate_holder?: boolean
+  show_named_insured?: boolean
+  is_active?: boolean
+}
+
 export interface DocumentTemplate {
   id: number
   name: string
@@ -92,6 +135,66 @@ export const templateApi = {
     const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
     const filename = match ? match[1].replace(/['"]/g, '') : `document_${documentId}.pdf`
     return { blob: res.data as Blob, filename }
+  },
+
+  /**
+   * Upload a new .docx template (multipart/form-data).
+   */
+  async upload(file: File, metadata: TemplateUploadMetadata): Promise<DocumentTemplate> {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('name', metadata.name)
+    if (metadata.description) form.append('description', metadata.description)
+    if (metadata.category) form.append('category', metadata.category)
+    form.append('requires_policy', String(metadata.requires_policy ?? false))
+    form.append('show_coverages', String(metadata.show_coverages ?? false))
+    form.append('show_certificate_holder', String(metadata.show_certificate_holder ?? false))
+    form.append('show_named_insured', String(metadata.show_named_insured ?? false))
+    const res = await api.post('/document-templates/upload', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    // Backend returns { template: {...} } or template directly
+    return ((res.data as any).template ?? res.data) as DocumentTemplate
+  },
+
+  /**
+   * Update template metadata.
+   */
+  async update(id: number, payload: TemplateUpdatePayload): Promise<DocumentTemplate> {
+    const res = await api.put(`/document-templates/${id}`, payload)
+    return ((res.data as any).template ?? res.data) as DocumentTemplate
+  },
+
+  /**
+   * Delete a template.
+   */
+  async delete(id: number): Promise<{ message: string }> {
+    const res = await api.delete(`/document-templates/${id}`)
+    return res.data as { message: string }
+  },
+
+  /**
+   * Save field mappings (database + custom) for a template.
+   */
+  async saveFieldMappings(id: number, mappings: FieldMappingsPayload): Promise<DocumentTemplate> {
+    const res = await api.post(`/document-templates/${id}/field-mappings`, mappings)
+    return res.data as DocumentTemplate
+  },
+
+  /**
+   * Get all available source tables for field mapping.
+   */
+  async getAvailableTables(): Promise<TableInfo[]> {
+    const res = await api.get('/template-fields/available-tables')
+    return (res.data as any).tables as TableInfo[]
+  },
+
+  /**
+   * Get fields for a specific source table.
+   */
+  async getTableFields(tableName: string): Promise<FieldInfo[]> {
+    const res = await api.get(`/template-fields/table/${tableName}/fields`)
+    return (res.data as any).fields as FieldInfo[]
   },
 
   /**

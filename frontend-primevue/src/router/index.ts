@@ -89,6 +89,24 @@ const router = createRouter({
           component: () => import('@/pages/admin/AdminPage.vue'),
           meta: { title: 'Admin', requiresAdmin: true },
         },
+        {
+          path: 'admin/document-categories',
+          name: 'admin-document-categories',
+          component: () => import('@/pages/admin/DocumentCategoriesPage.vue'),
+          meta: { title: 'Document Categories', requiresAdmin: true },
+        },
+        {
+          path: 'policies/:policyId/auto-coverage',
+          name: 'auto-coverage',
+          component: () => import('@/pages/policies/AutoCoveragePage.vue'),
+          meta: { title: 'Auto Coverage' },
+        },
+        {
+          path: 'policies/:policyId/commercial-coverage',
+          name: 'commercial-coverage',
+          component: () => import('@/pages/policies/CommercialCoveragePage.vue'),
+          meta: { title: 'Commercial Coverage' },
+        },
       ],
     },
 

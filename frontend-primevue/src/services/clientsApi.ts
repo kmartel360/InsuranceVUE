@@ -37,10 +37,14 @@ export interface Policy {
   id: number
   policy_number: string
   line_of_business: string | null
+  line_of_business_id: number | null
   insurance_company: string | null
+  insurance_company_id: number | null
+  lob_coverage_type: string | null
   start_date: string | null
   expiry_date: string | null
   term_type: string | null
+  issued_at: string | null
   premium: string | null
   latest_premium: string | null
   is_active: boolean
@@ -49,6 +53,7 @@ export interface Policy {
   billing_type: string
   commission_rate: string | null
   actual_commission: string | null
+  commission_agreement_id: number | null
   events?: PolicyEvent[]
   created_at: string | null
   updated_at: string | null

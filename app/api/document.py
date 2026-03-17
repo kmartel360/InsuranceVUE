@@ -200,6 +200,10 @@ def update_document_category(category_id):
             category.name = data['name']
         if 'description' in data:
             category.description = data['description']
+        if 'category_type' in data:
+            category.category_type = data['category_type']
+        if 'requires_policy' in data:
+            category.requires_policy = data['requires_policy']
         if 'sort_order' in data:
             category.sort_order = data['sort_order']
         if 'is_active' in data:
