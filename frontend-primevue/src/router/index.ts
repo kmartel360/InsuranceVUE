@@ -90,6 +90,12 @@ const router = createRouter({
           meta: { title: 'Reports' },
         },
         {
+          path: 'budget',
+          name: 'budget',
+          component: () => import('@/pages/budget/BudgetPage.vue'),
+          meta: { title: 'Budget & Tax' },
+        },
+        {
           path: 'admin',
           name: 'admin',
           component: () => import('@/pages/admin/AdminPage.vue'),

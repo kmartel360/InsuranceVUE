@@ -67,12 +67,14 @@
           </p>
         </div>
 
-        <!-- Commission Agreement (renewal + policy_change) -->
+        <!-- Commission Agreement -->
         <div v-if="showCommissionField" class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            Commission Agreement *
+            Commission Agreement
           </label>
+          <!-- Renewal: editable — insurer may change agreement for the new term -->
           <Select
+            v-if="action === 'renewal'"
             v-model="form.commission_agreement_id"
             :options="agreementOptions"
             option-label="label"
@@ -82,8 +84,21 @@
             :loading="loadingAgreements"
             @change="onAgreementChange"
           />
-          <p v-if="!loadingAgreements && agreementOptions.length === 0" class="text-xs text-amber-600 m-0 mt-0.5">
-            No active agreements found for this company / LOB
+          <p
+            v-if="action === 'renewal' && !loadingAgreements && agreementOptions.length === 0"
+            class="text-xs text-amber-600 m-0 mt-0.5"
+          >
+            No agreements found for this insurer / LOB
+          </p>
+          <!-- Policy change: read-only — agreement is locked for this term -->
+          <div
+            v-if="action !== 'renewal'"
+            class="rounded-md border border-surface-200 bg-surface-50 px-3 py-2 text-sm text-surface-700"
+          >
+            {{ loadingAgreements ? 'Loading…' : currentAgreementLabel }}
+          </div>
+          <p v-if="action !== 'renewal'" class="text-xs text-surface-400 m-0 mt-0.5">
+            Commission agreement is fixed for this policy term
           </p>
         </div>
 
@@ -132,6 +147,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import Select from 'primevue/select'
 import { api } from '@/services/api'
 import type { Policy } from '@/services/clientsApi'
 
@@ -192,9 +208,13 @@ const isEndOfTerm    = computed(() => ['non_renew', 'lapse'].includes(props.acti
 const requiresPremium = computed(() => ['renewal', 'policy_change', 'cancel', 'reinstate'].includes(props.action))
 const showCommissionField = computed(() =>
   ['renewal', 'policy_change'].includes(props.action)
-  && !!props.policy?.insurance_company_id
-  && !!props.policy?.line_of_business_id
 )
+
+const currentAgreementLabel = computed(() => {
+  if (!form.value.commission_agreement_id) return 'No agreement set'
+  const found = agreementOptions.value.find(x => x.value === form.value.commission_agreement_id)
+  return found?.label ?? `Agreement #${form.value.commission_agreement_id}`
+})
 
 const dialogTitle = computed(() => {
   const titles: Record<PolicyAction, string> = {
@@ -294,29 +314,38 @@ watch(
     agreementOptions.value = []
 
     if (showCommissionField.value) {
-      loadingAgreements.value = true
-      try {
-        const { data } = await api.get('/commissions/agreements', {
-          params: {
-            insurance_company_id: props.policy.insurance_company_id,
-            line_of_business_id:  props.policy.line_of_business_id,
-            is_active: 'true',
-          },
-        })
-        const raw: any[] = data.agreements ?? data.data ?? []
-        agreementOptions.value = raw.map((a) => ({
-          label: a.label
-            ? `${a.label} — ${(Number(a.commission_rate) * 100).toFixed(2)}%`
-            : `${(Number(a.commission_rate) * 100).toFixed(2)}%${a.end_date ? ` (ends ${a.end_date})` : ''}`,
-          value: a.id,
-          rate:  Number(a.commission_rate),
-        }))
-        const pre = agreementOptions.value.find(x => x.value === form.value.commission_agreement_id)
-        if (pre) form.value.commission_rate = pre.rate * 100
-      } catch {
+      const cid  = props.policy.insurance_company_id
+      const lobId = props.policy.line_of_business_id
+      if (!cid || !lobId) {
+        // Policy lacks insurer/LOB — can't auto-load agreements
         agreementOptions.value = []
-      } finally {
-        loadingAgreements.value = false
+      } else {
+        loadingAgreements.value = true
+        try {
+          const { data } = await api.get('/commissions/agreements', {
+            params: {
+              insurance_company_id: cid,
+              line_of_business_id:  lobId,
+              // No is_active filter — include all so the current policy agreement
+              // is always present in the list regardless of its end_date
+            },
+          })
+          const raw: any[] = data.agreements ?? data.data ?? []
+          agreementOptions.value = raw.map((a) => ({
+            label: a.label
+              ? `${a.label} — ${(Number(a.commission_rate) * 100).toFixed(2)}%`
+              : `${(Number(a.commission_rate) * 100).toFixed(2)}%`,
+            value: a.id,
+            rate:  Number(a.commission_rate),
+          }))
+          const pre = agreementOptions.value.find(x => x.value === form.value.commission_agreement_id)
+          if (pre) form.value.commission_rate = pre.rate * 100
+        } catch (err) {
+          console.error('[PolicyActionDialog] Failed to load agreements:', err)
+          agreementOptions.value = []
+        } finally {
+          loadingAgreements.value = false
+        }
       }
     }
   },

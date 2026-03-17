@@ -427,6 +427,8 @@ def perform_policy_action(id):
                 'commission_agreement_id': data.get('commission_agreement_id') or policy.commission_agreement_id,
             }
             new_policy = policy_schema.load(new_policy_data, session=db.session)
+            # issued_at is dump_only in schema — set directly on model
+            new_policy.issued_at = datetime.utcnow()
             db.session.add(new_policy)
             db.session.flush()  # Get new_policy.id
             

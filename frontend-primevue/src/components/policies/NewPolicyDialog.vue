@@ -261,9 +261,9 @@ watch(
       })
       const rows: any[] = data.agreements ?? data.data ?? []
       agreementOptions.value = rows.map((a: any) => ({
-        label: `${(Number(a.commission_rate) * 100).toFixed(2)}%${
-          a.end_date ? ` (ends ${a.end_date})` : ''
-        }`,
+        label: a.label
+          ? `${a.label} — ${(Number(a.commission_rate) * 100).toFixed(2)}%`
+          : `${(Number(a.commission_rate) * 100).toFixed(2)}%`,
         value: a.id,
       }))
       if (agreementOptions.value.length === 1) {

@@ -219,6 +219,10 @@ watch(() => props.modelValue, async (open) => {
     }
   }
 }, { immediate: true })
+
+async function onCompanyChange() {
+  form.value.commission_agreement_id = null
+  form.value.line_of_business_id     = null
   agreementOptions.value             = []
   lobIdsForCompany.value             = null
   if (form.value.insurance_company_id) {
@@ -262,7 +266,9 @@ async function loadAgreementsForCombination(
     })
     const rows: any[] = data.agreements ?? data.data ?? []
     agreementOptions.value = rows.map((a: any) => ({
-      label: `${(Number(a.commission_rate) * 100).toFixed(2)}%${a.end_date ? ` (ends ${a.end_date})` : ''}`,
+      label: a.label
+        ? `${a.label} — ${(Number(a.commission_rate) * 100).toFixed(2)}%`
+        : `${(Number(a.commission_rate) * 100).toFixed(2)}%`,
       value: a.id,
     }))
     // Keep existing selection if still valid; otherwise auto-select if only one

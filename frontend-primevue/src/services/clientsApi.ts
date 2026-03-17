@@ -17,6 +17,7 @@ export interface EmailEntry {
 export interface PolicyEvent {
   id: number
   policy_id: number
+  policy_number: string | null
   transaction_type: string | null
   transaction_category: string | null
   start_date: string | null

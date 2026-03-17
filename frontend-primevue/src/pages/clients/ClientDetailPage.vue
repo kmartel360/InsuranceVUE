@@ -321,6 +321,14 @@
                           <span class="text-surface-500">{{ ev.notes ?? '—' }}</span>
                         </template>
                       </Column>
+                      <Column header="" style="width: 80px">
+                        <template #body="{ data: ev }">
+                          <div class="flex items-center gap-0.5">
+                            <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Edit Event'" @click.stop="onEditEvent(ev as PolicyEvent)" />
+                            <Button icon="pi pi-trash" size="small" text severity="danger" v-tooltip.top="'Delete Event'" @click.stop="onDeleteEvent(ev as PolicyEvent)" />
+                          </div>
+                        </template>
+                      </Column>
                     </DataTable>
                   </div>
                 </template>
@@ -706,6 +714,14 @@
       @error="onActionError"
     />
 
+    <!-- ── Edit Event Dialog ─────────────────────────────────────────────── -->
+    <EditEventDialog
+      v-model="showEditEventDialog"
+      :event="editingEvent"
+      @success="onEditEventSuccess"
+      @error="onEditEventError"
+    />
+
   </div>
 </template>
 
@@ -729,8 +745,10 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
-import { clientsApi, type Client, type Policy } from '@/services/clientsApi'
+import { clientsApi, type Client, type Policy, type PolicyEvent } from '@/services/clientsApi'
 import { api } from '@/services/api'
+import { useConfirm } from 'primevue/useconfirm'
+import EditEventDialog from '@/components/policies/EditEventDialog.vue'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialog.vue'
 import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
@@ -978,6 +996,60 @@ async function onDeleteQuote() {
   }
 }
 
+// ── Edit Event dialog ────────────────────────────────────────────────────────
+const showEditEventDialog = ref(false)
+const editingEvent = ref<PolicyEvent | null>(null)
+
+function onEditEvent(ev: PolicyEvent) {
+  editingEvent.value = ev
+  showEditEventDialog.value = true
+}
+
+async function onEditEventSuccess() {
+  showEditEventDialog.value = false
+  toast.add({ severity: 'success', summary: 'Event Updated', detail: 'Transaction details saved.', life: 3000 })
+  await load()
+}
+
+function onEditEventError(msg: string) {
+  toast.add({ severity: 'error', summary: 'Update Failed', detail: msg, life: 5000 })
+}
+
+// ── Delete Event ─────────────────────────────────────────────────────────────
+const confirm = useConfirm()
+
+function onDeleteEvent(ev: PolicyEvent) {
+  const label = txLabel(ev.transaction_type)
+  const isRoot = ev.transaction_type === 'NBS' || ev.transaction_type === 'RWL'
+  const extra = isRoot ? '\n\nIf this is the only event, the entire policy will also be deleted.' : ''
+  confirm.require({
+    message: `Delete this ${label} event?${extra}`,
+    header: 'Delete Event',
+    icon: 'pi pi-exclamation-triangle',
+    acceptProps: { severity: 'danger' },
+    acceptLabel: 'Delete',
+    rejectLabel: 'Cancel',
+    accept: () => doDeleteEvent(ev),
+  })
+}
+
+async function doDeleteEvent(ev: PolicyEvent) {
+  try {
+    const { data } = await api.delete(`/policy-events/${ev.id}`)
+    if (data?.policy_deleted) {
+      toast.add({ severity: 'success', summary: 'Deleted', detail: `${ev.transaction_type} event and policy deleted.`, life: 4000 })
+    } else {
+      toast.add({ severity: 'success', summary: 'Deleted', detail: 'Event deleted successfully.', life: 3000 })
+    }
+    await load()
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+    const errorMsg = resp?.error ?? 'Failed to delete event'
+    const detail = resp?.message ? `${errorMsg}: ${resp.message}` : errorMsg
+    toast.add({ severity: 'error', summary: 'Delete Failed', detail, life: 6000 })
+  }
+}
+
 // ── Policy action dialog ────────────────────────────────────────────────────
 type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
 const showActionDialog = ref(false)
@@ -1044,7 +1116,7 @@ async function submitChangeCode() {
       life: 4000,
     })
     // Navigate to the new code URL
-    router.replace({ params: { id: newCode.value } })
+    await router.replace({ name: 'client-detail', params: { id: newCode.value } })
     await load()
   } catch (err: unknown) {
     const resp = (err as { response?: { data?: { error?: string } } })?.response?.data

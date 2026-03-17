@@ -2,41 +2,61 @@
   <Dialog
     v-model:visible="visible"
     header="Issue Policy"
-    :style="{ width: '560px' }"
+    :style="{ width: '620px' }"
     modal
     :closable="!loading"
     @hide="onHide"
   >
-    <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-4">
 
-      <!-- Quote summary (read-only) -->
-      <div class="bg-surface-50 rounded-lg p-4 flex flex-col gap-3">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Quote Summary</p>
-        <div class="grid grid-cols-2 gap-x-6 gap-y-2">
-          <div>
-            <p class="text-xs text-surface-400 m-0">Policy Number</p>
-            <p class="text-sm font-semibold text-surface-900 m-0">{{ quote.policy_number }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-surface-400 m-0">Premium</p>
-            <p class="text-sm font-semibold text-surface-900 m-0">{{ formatCurrency(quote.premium) }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-surface-400 m-0">Insurer</p>
-            <p class="text-sm text-surface-700 m-0">{{ quote.insurance_company ?? '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-surface-400 m-0">Line of Business</p>
-            <p class="text-sm text-surface-700 m-0">{{ quote.line_of_business ?? '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-surface-400 m-0">Term</p>
-            <p class="text-sm text-surface-700 m-0">{{ formatDate(quote.start_date) }} – {{ formatDate(quote.expiry_date) }}</p>
-          </div>
-          <div>
-            <p class="text-xs text-surface-400 m-0">Billing</p>
-            <p class="text-sm text-surface-700 m-0">{{ quote.billing_type === 'agency_bill' ? 'Agency Bill' : 'Direct Bill' }}</p>
-          </div>
+      <!-- Row 1: Policy number + Billing type -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy Number <span class="text-red-500">*</span></label>
+          <InputText v-model="form.policy_number" class="w-full" placeholder="e.g. AB-123456" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Billing Type</label>
+          <Select
+            v-model="form.billing_type"
+            :options="billingTypeOptions"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <!-- Row 2: Insurer + LOB -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Insurance Company <span class="text-red-500">*</span></label>
+          <Select
+            v-model="form.insurance_company_id"
+            :options="insuranceCompanies"
+            option-label="name"
+            option-value="id"
+            placeholder="Select company..."
+            class="w-full"
+            :loading="loadingLookup"
+            filter
+            @change="onCompanyChange"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Line of Business <span class="text-red-500">*</span></label>
+          <Select
+            v-model="form.line_of_business_id"
+            :options="filteredLOBs"
+            option-label="name"
+            option-value="id"
+            placeholder="Select LOB..."
+            class="w-full"
+            :loading="loadingLookup || loadingLobs"
+            :disabled="!form.insurance_company_id && !loadingLookup"
+            filter
+            @change="onLobChange"
+          />
         </div>
       </div>
 
@@ -53,12 +73,42 @@
           :loading="loadingAgreements"
           show-clear
         />
-        <p v-if="!loadingAgreements && agreementOptions.length === 0" class="text-xs text-amber-600 m-0 mt-0.5">
+        <p v-if="!loadingAgreements && form.insurance_company_id && form.line_of_business_id && agreementOptions.length === 0" class="text-xs text-amber-600 m-0 mt-0.5">
           No active agreements for this insurer + LOB — policy will be issued without one.
         </p>
       </div>
 
-      <!-- Transaction date + Statement month -->
+      <!-- Row 3: Start date + Expiry date -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Start Date <span class="text-red-500">*</span></label>
+          <InputText v-model="form.start_date" type="date" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Expiry Date <span class="text-red-500">*</span></label>
+          <InputText v-model="form.expiry_date" type="date" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Row 4: Premium -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Estimated Premium</label>
+          <InputNumber
+            v-model="form.premium"
+            :min="0"
+            :min-fraction-digits="2"
+            :max-fraction-digits="2"
+            prefix="$"
+            placeholder="0.00"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <Divider />
+
+      <!-- Issue-specific fields -->
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -103,22 +153,33 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '@/services/api'
 import type { Policy } from '@/services/clientsApi'
 import Dialog from 'primevue/dialog'
+import Divider from 'primevue/divider'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
+import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Button from 'primevue/button'
 
+interface InsuranceCompany { id: number; name: string }
+interface LOB { id: number; name: string }
 interface AgreementOption { label: string; value: number }
 
 interface FormData {
+  policy_number:           string
+  billing_type:            string
+  insurance_company_id:    number | null
+  line_of_business_id:     number | null
   commission_agreement_id: number | null
-  transaction_date: string
-  statement_month: string
-  notes: string
+  start_date:              string
+  expiry_date:             string
+  premium:                 number | null
+  transaction_date:        string
+  statement_month:         string
+  notes:                   string
 }
 
 const props = defineProps<{
@@ -132,16 +193,33 @@ const emit = defineEmits<{
   'error': [message: string]
 }>()
 
-const loading = ref(false)
-const loadingAgreements = ref(false)
-const agreementOptions = ref<AgreementOption[]>([])
-const validationError = ref('')
+const billingTypeOptions = [
+  { label: 'Direct Bill (Insurer Collects)', value: 'company_bill' },
+  { label: 'Agency Bill (We Collect)',        value: 'agency_bill' },
+]
+
+const loading            = ref(false)
+const loadingLookup      = ref(false)
+const loadingLobs        = ref(false)
+const loadingAgreements  = ref(false)
+const insuranceCompanies = ref<InsuranceCompany[]>([])
+const allLOBs            = ref<LOB[]>([])
+const agreementOptions   = ref<AgreementOption[]>([])
+const lobIdsForCompany   = ref<Set<number> | null>(null)
+const validationError    = ref('')
 
 const form = ref<FormData>({
+  policy_number:           '',
+  billing_type:            'company_bill',
+  insurance_company_id:    null,
+  line_of_business_id:     null,
   commission_agreement_id: null,
-  transaction_date: '',
-  statement_month: '',
-  notes: '',
+  start_date:              '',
+  expiry_date:             '',
+  premium:                 null,
+  transaction_date:        '',
+  statement_month:         '',
+  notes:                   '',
 })
 
 const visible = computed({
@@ -149,18 +227,129 @@ const visible = computed({
   set: (v) => emit('update:modelValue', v),
 })
 
-// When dialog opens: pre-fill defaults and load agreements
+const filteredLOBs = computed(() => {
+  if (lobIdsForCompany.value === null) return allLOBs.value
+  return lobIdsForCompany.value.size > 0
+    ? allLOBs.value.filter(l => lobIdsForCompany.value!.has(l.id))
+    : allLOBs.value
+})
+
+// When dialog opens: pre-fill from quote, load lookup data
 watch(() => props.modelValue, async (open) => {
   if (!open) return
+  const q = props.quote
   validationError.value = ''
   form.value = {
-    commission_agreement_id: props.quote.commission_agreement_id ?? null,
-    transaction_date: todayIso(),
-    statement_month: currentMonth(),
-    notes: '',
+    policy_number:           q.policy_number,
+    billing_type:            q.billing_type ?? 'company_bill',
+    insurance_company_id:    q.insurance_company_id,
+    line_of_business_id:     q.line_of_business_id,
+    commission_agreement_id: q.commission_agreement_id ?? null,
+    start_date:              q.start_date ?? '',
+    expiry_date:             q.expiry_date ?? '',
+    premium:                 q.premium != null ? Number(q.premium) : null,
+    transaction_date:        todayIso(),
+    statement_month:         currentMonth(),
+    notes:                   '',
   }
-  await loadAgreements()
-})
+  lobIdsForCompany.value = null
+  agreementOptions.value = []
+
+  if (q.insurance_company_id) {
+    await loadLobsForCompany(q.insurance_company_id)
+    if (q.line_of_business_id) {
+      await loadAgreementsForCombination(q.insurance_company_id, q.line_of_business_id, q.commission_agreement_id ?? null)
+    }
+  }
+}, { immediate: true })
+
+async function onCompanyChange() {
+  form.value.commission_agreement_id = null
+  form.value.line_of_business_id     = null
+  agreementOptions.value             = []
+  lobIdsForCompany.value             = null
+  if (form.value.insurance_company_id) {
+    await loadLobsForCompany(form.value.insurance_company_id)
+  }
+}
+
+async function onLobChange() {
+  form.value.commission_agreement_id = null
+  agreementOptions.value             = []
+  const { insurance_company_id: cid, line_of_business_id: lobId } = form.value
+  if (cid && lobId) {
+    await loadAgreementsForCombination(cid, lobId, null)
+  }
+}
+
+// ── Data loaders ─────────────────────────────────────────────────────────────
+
+async function loadLobsForCompany(companyId: number) {
+  loadingLobs.value = true
+  try {
+    const { data } = await api.get('/commissions/agreements', {
+      params: { insurance_company_id: companyId, per_page: 500 },
+    })
+    const rows: any[] = data.agreements ?? data.data ?? []
+    lobIdsForCompany.value = new Set(rows.map((a: any) => Number(a.line_of_business_id)))
+  } catch {
+    lobIdsForCompany.value = null
+  } finally {
+    loadingLobs.value = false
+  }
+}
+
+async function loadAgreementsForCombination(
+  companyId: number,
+  lobId: number,
+  currentAgreementId: number | null,
+) {
+  loadingAgreements.value = true
+  try {
+    const { data } = await api.get('/commissions/agreements', {
+      params: { insurance_company_id: companyId, line_of_business_id: lobId, is_active: 'true' },
+    })
+    const rows: any[] = data.agreements ?? data.data ?? []
+    agreementOptions.value = rows.map((a: any) => ({
+      label: a.label
+        ? `${a.label} — ${(Number(a.commission_rate) * 100).toFixed(2)}%`
+        : `${(Number(a.commission_rate) * 100).toFixed(2)}%`,
+      value: a.id,
+    }))
+    const stillValid = currentAgreementId && agreementOptions.value.some(o => o.value === currentAgreementId)
+    if (!stillValid) {
+      form.value.commission_agreement_id = agreementOptions.value.length === 1
+        ? agreementOptions.value[0]!.value
+        : null
+    }
+  } catch {
+    agreementOptions.value = []
+  } finally {
+    loadingAgreements.value = false
+  }
+}
+
+async function loadLookupData() {
+  loadingLookup.value = true
+  try {
+    const [companies, lobs] = await Promise.all([
+      api.get('/insurance-companies'),
+      api.get('/policy-types'),
+    ])
+    const companiesRaw = companies.data
+    insuranceCompanies.value = Array.isArray(companiesRaw) ? companiesRaw : (companiesRaw?.data ?? [])
+    const lobRaw = lobs.data
+    allLOBs.value = Array.isArray(lobRaw) ? lobRaw : (lobRaw?.data ?? [])
+  } catch (e) {
+    console.error('[IssueQuoteDialog] Failed to load lookup data:', e)
+  } finally {
+    loadingLookup.value = false
+  }
+}
+
+onMounted(loadLookupData)
+
+// ── Helpers & validation ──────────────────────────────────────────────────────
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
@@ -171,58 +360,22 @@ function currentMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-async function loadAgreements() {
-  const { insurance_company_id: cid, line_of_business_id: lobId } = props.quote
-  if (!cid || !lobId) { agreementOptions.value = []; return }
-  loadingAgreements.value = true
-  try {
-    const { data } = await api.get('/commissions/agreements', {
-      params: { insurance_company_id: cid, line_of_business_id: lobId, is_active: 'true' },
-    })
-    const rows: any[] = data.agreements ?? data.data ?? []
-    agreementOptions.value = rows.map((a: any) => ({
-      label: `${(Number(a.commission_rate) * 100).toFixed(2)}%${a.end_date ? ` (ends ${a.end_date})` : ''}`,
-      value: a.id,
-    }))
-    // Auto-select if only one and none already chosen
-    if (!form.value.commission_agreement_id && agreementOptions.value.length === 1) {
-      form.value.commission_agreement_id = agreementOptions.value[0]!.value
-    }
-    // Keep existing selection if still valid
-    if (
-      form.value.commission_agreement_id &&
-      !agreementOptions.value.some(o => o.value === form.value.commission_agreement_id)
-    ) {
-      form.value.commission_agreement_id = null
-    }
-  } catch {
-    agreementOptions.value = []
-  } finally {
-    loadingAgreements.value = false
-  }
-}
-
-function formatDate(val: string | null | undefined): string {
-  if (!val) return '—'
-  return new Date(val).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-function formatCurrency(val: string | number | null | undefined): string {
-  if (val == null || val === '') return '—'
-  const n = Number(val)
-  if (isNaN(n)) return '—'
-  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n)
-}
-
 function validate(): string | null {
-  if (!form.value.transaction_date) return 'Transaction date is required.'
-  if (!form.value.statement_month) return 'Statement month is required.'
-  if (!/^\d{4}-\d{2}$/.test(form.value.statement_month)) return 'Statement month must be YYYY-MM format.'
+  const f = form.value
+  if (!f.policy_number.trim())       return 'Policy number is required.'
+  if (!f.insurance_company_id)       return 'Insurance company is required.'
+  if (!f.line_of_business_id)        return 'Line of business is required.'
+  if (!f.start_date)                 return 'Start date is required.'
+  if (!f.expiry_date)                return 'Expiry date is required.'
+  if (f.expiry_date <= f.start_date) return 'Expiry date must be after start date.'
+  if (!f.transaction_date)           return 'Transaction date is required.'
+  if (!f.statement_month)            return 'Statement month is required.'
+  if (!/^\d{4}-\d{2}$/.test(f.statement_month)) return 'Statement month must be YYYY-MM format.'
   return null
 }
 
 function onHide() { emit('update:modelValue', false) }
-function close() { emit('update:modelValue', false) }
+function close()  { emit('update:modelValue', false) }
 
 async function submit() {
   validationError.value = ''
@@ -231,18 +384,36 @@ async function submit() {
 
   loading.value = true
   try {
-    const payload: Record<string, any> = {
-      transaction_date: form.value.transaction_date,
-      statement_month:  form.value.statement_month,
-    }
-    if (form.value.commission_agreement_id != null) {
-      payload.commission_agreement_id = form.value.commission_agreement_id
-    }
-    if (form.value.notes.trim()) {
-      payload.notes = form.value.notes.trim()
-    }
+    const f = form.value
 
-    await api.post(`/policies/${props.quote.id}/issue`, payload)
+    // 1. Save any edits to the quote first
+    const updatePayload: Record<string, any> = {
+      policy_number:        f.policy_number.trim(),
+      billing_type:         f.billing_type,
+      insurance_company_id: f.insurance_company_id,
+      line_of_business_id:  f.line_of_business_id,
+      start_date:           f.start_date,
+      expiry_date:          f.expiry_date,
+      premium:              f.premium ?? 0,
+    }
+    if (f.commission_agreement_id != null) {
+      updatePayload.commission_agreement_id = f.commission_agreement_id
+    }
+    await api.put(`/policies/${props.quote.id}`, updatePayload)
+
+    // 2. Issue the policy
+    const issuePayload: Record<string, any> = {
+      transaction_date: f.transaction_date,
+      statement_month:  f.statement_month,
+    }
+    if (f.commission_agreement_id != null) {
+      issuePayload.commission_agreement_id = f.commission_agreement_id
+    }
+    if (f.notes.trim()) {
+      issuePayload.notes = f.notes.trim()
+    }
+    await api.post(`/policies/${props.quote.id}/issue`, issuePayload)
+
     emit('success')
     close()
   } catch (err: unknown) {
