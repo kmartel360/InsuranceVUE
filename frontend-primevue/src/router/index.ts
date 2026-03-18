@@ -102,6 +102,12 @@ const router = createRouter({
           meta: { title: 'Tax Estimator' },
         },
         {
+          path: 'account-settings',
+          name: 'account-settings',
+          component: () => import('@/pages/account/AccountSettingsPage.vue'),
+          meta: { title: 'Account Settings' },
+        },
+        {
           path: 'admin',
           name: 'admin',
           component: () => import('@/pages/admin/AdminPage.vue'),
@@ -118,6 +124,12 @@ const router = createRouter({
           name: 'admin-document-templates',
           component: () => import('@/pages/admin/DocumentTemplatesPage.vue'),
           meta: { title: 'Document Templates', requiresAdmin: true },
+        },
+        {
+          path: 'admin/application-builder',
+          name: 'admin-application-builder',
+          component: () => import('@/pages/admin/ApplicationBuilderPage.vue'),
+          meta: { title: 'Application Builder', requiresAdmin: true },
         },
         {
           path: 'admin/insurance-companies',
