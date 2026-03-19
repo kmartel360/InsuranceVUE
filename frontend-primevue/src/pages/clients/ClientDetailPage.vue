@@ -431,14 +431,29 @@
                     <span v-else class="text-surface-300 text-sm">—</span>
                   </template>
                 </Column>
-                <Column header="" style="width: 80px" body-class="text-right">
+                <Column header="" style="width: 120px" body-class="text-right">
                   <template #body="{ data: a }">
-                    <Button
-                      icon="pi pi-arrow-right"
-                      text rounded size="small" severity="secondary"
-                      v-tooltip="'Open Application'"
-                      @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: String(a.id) } })"
-                    />
+                    <div class="flex items-center justify-end gap-0.5">
+                      <Button
+                        icon="pi pi-arrow-right"
+                        text rounded size="small" severity="secondary"
+                        v-tooltip="'Open Application'"
+                        @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: String(a.id) } })"
+                      />
+                      <Button
+                        icon="pi pi-download"
+                        text rounded size="small" severity="info"
+                        v-tooltip="'Download Document'"
+                        :disabled="!a.generated_document_id"
+                        @click="downloadCommercialApp(a)"
+                      />
+                      <Button
+                        icon="pi pi-copy"
+                        text rounded size="small" severity="secondary"
+                        v-tooltip="'Duplicate'"
+                        @click="duplicateCommercialApp(a)"
+                      />
+                    </div>
                   </template>
                 </Column>
               </DataTable>
@@ -747,6 +762,7 @@ import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
 import { clientsApi, type Client, type Policy, type PolicyEvent } from '@/services/clientsApi'
 import { api } from '@/services/api'
+import { commercialApplicationsApi } from '@/services/commercialApplicationsApi'
 import { useConfirm } from 'primevue/useconfirm'
 import EditEventDialog from '@/components/policies/EditEventDialog.vue'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
@@ -1283,6 +1299,30 @@ async function loadCommercialApps() {
   }
 }
 
+async function downloadCommercialApp(app: CommercialApp) {
+  try {
+    const { data: blob } = await commercialApplicationsApi.download(app.id)
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `application_${app.id}.docx`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Download failed', life: 3000 })
+  }
+}
+
+async function duplicateCommercialApp(app: CommercialApp) {
+  try {
+    await commercialApplicationsApi.duplicate(app.id)
+    toast.add({ severity: 'success', summary: 'Duplicated', detail: 'Application duplicated as draft', life: 3000 })
+    await loadCommercialApps()
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Duplicate failed', life: 3000 })
+  }
+}
+
 async function loadDocuments() {
   if (!customerCode.value) return
   loadingDocuments.value = true
@@ -1304,7 +1344,7 @@ function appStatusSeverity(status: string): 'secondary' | 'info' | 'warn' | 'suc
   switch (status) {
     case 'draft':     return 'secondary'
     case 'completed': return 'info'
-    case 'submitted': return 'warn'
+    case 'submitted': return 'info'
     case 'bound':     return 'success'
     default:          return 'secondary'
   }

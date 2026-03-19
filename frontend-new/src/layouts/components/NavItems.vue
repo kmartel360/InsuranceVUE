@@ -139,5 +139,26 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
         to: '/admin/dashboard',
       }"
     />
+    <VerticalNavLink
+      :item="{
+        title: 'Template Management',
+        icon: 'lucide:layout-panel-top',
+        to: '/admin/template-management',
+      }"
+    />
+    <VerticalNavLink
+      :item="{
+        title: 'Visual Builder',
+        icon: 'lucide:pencil-ruler',
+        to: '/admin/template-management/builder',
+      }"
+    />
+    <VerticalNavLink
+      :item="{
+        title: 'Application Builder',
+        icon: 'lucide:file-cog',
+        to: '/admin/template-management/application-builder',
+      }"
+    />
   </template>
 </template>

@@ -217,4 +217,38 @@ export const branchesApi = {
     const res = await api.delete(`/organizations/branches/${branchId}/users/${userId}/remove`)
     return res.data
   },
+
+  // User commission agreements
+  async createUserAgreement(branchId: number, data: {
+    transaction_type: 'NBS' | 'RWL'
+    user_percentage: number
+    user_id: number
+    effective_date: string
+    end_date?: string | null
+    notes?: string
+  }): Promise<{ success: boolean; error?: string }> {
+    const res = await api.post(`/organizations/branches/${branchId}/agreements/users`, data)
+    return res.data
+  },
+
+  async updateUserAgreement(branchId: number, agrId: number, data: Record<string, unknown>): Promise<{ success: boolean; error?: string }> {
+    const res = await api.put(`/organizations/branches/${branchId}/agreements/users/${agrId}`, data)
+    return res.data
+  },
+
+  async deleteUserAgreement(branchId: number, agrId: number): Promise<{ success: boolean; error?: string }> {
+    const res = await api.delete(`/organizations/branches/${branchId}/agreements/users/${agrId}`)
+    return res.data
+  },
+}
+
+// ─── User Commission Agreements (by user) ────────────────────────────────────
+
+export const userAgreementsApi = {
+  async getUserCommissionAgreements(userId: number, allBranches?: boolean): Promise<{ agreements: UserAgreement[] }> {
+    const res = await api.get(`/organizations/users/${userId}/commission-agreements`, {
+      params: allBranches ? { all_branches: true } : undefined,
+    })
+    return res.data
+  },
 }

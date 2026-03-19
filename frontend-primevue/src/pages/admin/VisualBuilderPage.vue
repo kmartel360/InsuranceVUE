@@ -4,6 +4,8 @@ import { useToast } from 'primevue/usetoast'
 import {
   templateManagementApi,
   type RawStep,
+  type RawComponent,
+  type FormComponent,
   type LibraryComponent,
   type FieldDef,
 } from '@/services/templateManagementApi'
@@ -43,7 +45,7 @@ const stepToDelete = ref<HydratedStep | null>(null)
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
 interface HydratedStep extends RawStep {
-  children: LibraryComponent[]
+  children: (RawComponent & { field_schema?: FormComponent['field_schema'] })[]
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -164,8 +166,7 @@ const linkComponent = async (comp: LibraryComponent, step: HydratedStep | null) 
   const target = step ?? activeStep.value
   if (!target) return
   try {
-    await templateManagementApi.linkComponent(target.id, {
-      component_id: comp.id,
+    await templateManagementApi.linkComponent(target.id, comp.id, {
       order_position: (target.children?.length ?? 0) + 1,
       is_required: false,
     })
@@ -268,8 +269,9 @@ const openComponentDialog = (existing?: LibraryComponent) => {
     }
     if (!copy.field_schema) copy.field_schema = { fields: [] }
     // Hydrate UI helpers
-    copy.field_schema.fields.forEach(f => {
-      if (Array.isArray(f.options)) f.optionsStr = f.options.join(', ')
+    const hydratedFields = copy.field_schema.fields as (FieldDef & { optionsStr?: string; showConditions?: boolean })[]
+    hydratedFields.forEach(f => {
+      if (Array.isArray(f.options)) f.optionsStr = f.options.map(o => o.value).join(', ')
     })
     componentData.value = copy as typeof componentData.value
   } else {
@@ -296,7 +298,7 @@ const saveComponent = async () => {
   const processedFields = componentData.value.field_schema.fields.map(f => {
     const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean }
     if (clean.optionsStr) {
-      clean.options = clean.optionsStr.split(',').map(s => s.trim()).filter(Boolean)
+      clean.options = clean.optionsStr.split(',').map(s => s.trim()).filter(Boolean).map(v => ({ label: v, value: v }))
     }
     delete clean.optionsStr
     delete clean.showConditions
@@ -343,7 +345,7 @@ const saveComponent = async () => {
 
 const addField = () => {
   componentData.value.field_schema.fields.push({
-    name: '', label: '', type: 'text', required: false, md: 12,
+    key: '', name: '', label: '', type: 'text', required: false, md: 12,
   } as FieldDef)
 }
 
@@ -382,8 +384,11 @@ const autoFillFieldName = (field: FieldDef) => {
 const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
-    .filter(f => f.name)
-    .map(f => ({ label: f.label || f.name, value: f.name }))
+    .filter(f => f.key || f.name)
+    .map(f => {
+      const id = f.key || f.name || ''
+      return { label: f.label || id, value: id }
+    })
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
@@ -521,21 +526,21 @@ onMounted(loadData)
                 <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
                 <p class="text-xs text-surface-500 m-0 mt-0.5">
                   {{ comp.section_type ?? 'form' }}
-                  <template v-if="!previewMode && comp.field_schema?.fields?.length">
-                    · {{ comp.field_schema.fields.length }} field(s)
+                  <template v-if="!previewMode && (comp as any).field_schema?.fields?.length">
+                    · {{ (comp as any).field_schema.fields.length }} field(s)
                   </template>
                 </p>
               </div>
 
               <!-- Preview: show fields -->
               <div
-                v-if="previewMode && comp.field_schema?.fields?.length"
+                v-if="previewMode && (comp as any).field_schema?.fields?.length"
                 class="flex flex-wrap gap-1 flex-1"
               >
                 <Tag
-                  v-for="f in comp.field_schema.fields"
-                  :key="f.name"
-                  :value="f.label || f.name"
+                  v-for="f in (comp as any).field_schema.fields"
+                  :key="f.key || f.name"
+                  :value="f.label || f.key || f.name"
                   severity="secondary"
                 />
               </div>

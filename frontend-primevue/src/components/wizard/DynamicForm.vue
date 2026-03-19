@@ -221,12 +221,19 @@ const emit = defineEmits<{
   'update:modelValue': [value: Record<string, any>]
 }>()
 
-// ─── Field visibility (visible_if conditional) ──────────────────────────────
+// ─── Field visibility (conditional / visible_if) ───────────────────────────
 
 function isFieldVisible(field: FormField): boolean {
-  if (!field.visible_if) return true
-  const controlValue = getValue(field.visible_if.field)
-  return controlValue === field.visible_if.value
+  // Support both `conditional` (primary, backend) and `visible_if` (alias)
+  const cond = field.conditional ?? (field.visible_if ? { field: field.visible_if.field, value: String(field.visible_if.value), operator: 'equals' } : undefined)
+  if (!cond) return true
+  const controlValue = getValue(cond.field)
+  const op = cond.operator ?? 'equals'
+  if (op === 'equals') return String(controlValue) === String(cond.value)
+  if (op === 'not_equals') return String(controlValue) !== String(cond.value)
+  if (op === 'truthy') return !!controlValue
+  if (op === 'falsy') return !controlValue
+  return true
 }
 
 const visibleFields = computed(() =>
@@ -236,7 +243,7 @@ const visibleFields = computed(() =>
 // ─── Grid column span ───────────────────────────────────────────────────────
 
 function fieldColClass(field: FormField): string {
-  const span = field.width ?? 12
+  const span = field.md ?? field.width ?? 12
   return `col-span-12 sm:col-span-${span}`
 }
 

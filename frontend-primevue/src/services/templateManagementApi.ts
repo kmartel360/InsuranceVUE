@@ -27,10 +27,13 @@ export interface FormField {
   label: string
   type: 'text' | 'number' | 'email' | 'date' | 'tel' | 'currency' | 'password' | 'checkbox' | 'checkbox_group' | 'radio' | 'textarea' | 'select' | 'label'
   required?: boolean
-  width?: number  // column span 1–12
+  md?: number           // column span 1–12 (primary — matches backend storage)
+  width?: number        // alias for md
+  name?: string         // backend alias for key
   placeholder?: string
   options?: Array<{ label: string; value: string }>
-  visible_if?: { field: string; value: any }
+  conditional?: { field: string; operator?: string; value: string } // primary — matches backend storage
+  visible_if?: { field: string; value: any }   // alias for conditional
   prefix?: string
   suffix?: string
 }
@@ -45,12 +48,14 @@ export interface FormComponent {
   vue_component_name?: string
   field_schema: {
     type?: string
+    version?: string
     fields?: FormField[]
     min_rows?: number
     max_rows?: number
     add_button_text?: string
     columns?: FormField[]
   }
+  default_props?: Record<string, unknown>
   placeholder_map?: Record<string, string>
   icon?: string
   is_active: boolean
@@ -88,6 +93,7 @@ export interface RawComponent {
 export interface WizardConfigStep {
   step_id: number
   name: string
+  description?: string
   components: number[]
 }
 
@@ -144,6 +150,10 @@ export interface UpdateApplicationTypePayload {
 export const templateManagementApi = {
   getApplicationTypes(params: { is_active?: boolean } = {}) {
     return api.get<GetApplicationTypesResponse>('/template-management/application-types', { params })
+  },
+
+  getApplicationType(id: number) {
+    return api.get<ApplicationType>(`/template-management/application-types/${id}`)
   },
 
   getSections(params: { is_active?: boolean } = {}) {
@@ -241,5 +251,15 @@ export const templateManagementApi = {
   /** Unlink a FormComponent (section) from a WizardStep. */
   unlinkComponent(stepId: number, sectionId: number) {
     return api.delete(`/template-management/components/${stepId}/sections/${sectionId}`)
+  },
+
+  /** Alias for updateSectionLibraryItem — used by VisualBuilder. */
+  updateComponent(id: number, data: Partial<FormComponent>) {
+    return api.put<FormComponent>(`/template-management/section-library/${id}`, data)
+  },
+
+  /** Alias for createSectionLibraryItem — used by VisualBuilder. */
+  createComponent(data: Partial<FormComponent>) {
+    return api.post<FormComponent>('/template-management/section-library', data)
   },
 }

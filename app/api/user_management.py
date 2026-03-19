@@ -38,6 +38,8 @@ def require_admin():
 
 def user_to_dict(user, include_sensitive=False):
     """Convert user model to dictionary."""
+    # Resolve name from personal_info if not stored flat on User
+    pi = user.personal_info
     data = {
         'id': user.id,
         'email': user.email,
@@ -46,12 +48,35 @@ def user_to_dict(user, include_sensitive=False):
         'is_admin': user.is_admin,
         'confirmed_at': user.confirmed_at.isoformat() if user.confirmed_at else None,
         'created_at': user.created_at.isoformat() if user.created_at else None,
-        'roles': [{'id': role.id, 'name': role.name, 'description': role.description} for role in user.roles]
+        'roles': [{'id': role.id, 'name': role.name, 'description': role.description} for role in user.roles],
+        # Organizational
+        'brokerage_id': user.brokerage_id,
+        'branch_id': user.branch_id,
+        'user_level': user.user_level,
+        'department': user.department,
+        # Employment
+        'employment_type': user.employment_type,
+        'employee_number': user.employee_number,
+        'hire_date': user.hire_date.isoformat() if user.hire_date else None,
+        # Licensing
+        'license_number': user.license_number,
+        'license_expiry': user.license_expiry.isoformat() if user.license_expiry else None,
+        'license_province': user.license_province,
+        # Name — stored flat on User model; fall back to PersonalInfo
+        'first_name': getattr(user, 'first_name', None) or (pi.first_name if pi else None),
+        'middle_name': getattr(user, 'middle_name', None) or (pi.middle_name if pi else None),
+        'last_name': getattr(user, 'last_name', None) or (pi.last_name if pi else None),
+        # Personal info (nested, for backwards compat)
+        'personal_info': {
+            'first_name': pi.first_name if pi else None,
+            'middle_name': pi.middle_name if pi else None,
+            'last_name': pi.last_name if pi else None,
+        } if pi else None,
     }
-    
+
     if include_sensitive:
         data['fs_uniquifier'] = user.fs_uniquifier
-    
+
     return data
 
 
@@ -168,16 +193,40 @@ def create_user():
         password=generate_password_hash(data['password']),
         active=data.get('active', True),
         is_admin=data.get('is_admin', False),
-        confirmed_at=datetime.utcnow() if data.get('confirmed', True) else None
+        confirmed_at=datetime.utcnow() if data.get('confirmed', True) else None,
+        brokerage_id=data.get('brokerage_id'),
+        branch_id=data.get('branch_id'),
+        user_level=data.get('user_level'),
+        department=data.get('department'),
+        employment_type=data.get('employment_type'),
+        employee_number=data.get('employee_number'),
+        hire_date=data.get('hire_date'),
+        license_number=data.get('license_number'),
+        license_expiry=data.get('license_expiry'),
+        license_province=data.get('license_province'),
     )
-    
+
     # Assign roles
     role_ids = data.get('role_ids', [])
     if role_ids:
         roles = Role.query.filter(Role.id.in_(role_ids)).all()
         user.roles = roles
-    
+
     db.session.add(user)
+
+    # Update PersonalInfo if name fields provided
+    if data.get('first_name') or data.get('last_name'):
+        from models import PersonalInfo
+        pi = PersonalInfo(
+            user_id=None,  # assigned after flush
+            first_name=data.get('first_name', ''),
+            middle_name=data.get('middle_name', ''),
+            last_name=data.get('last_name', ''),
+        )
+        db.session.flush()  # get user.id
+        pi.user_id = user.id
+        db.session.add(pi)
+
     db.session.commit()
     
     # Log action
@@ -255,7 +304,33 @@ def update_user(user_id):
         new_roles = [role.name for role in user.roles]
         if old_roles != new_roles:
             changes['roles'] = {'old': old_roles, 'new': new_roles}
-    
+
+    # Update extended fields
+    extended_fields = [
+        'brokerage_id', 'branch_id', 'user_level', 'department',
+        'employment_type', 'employee_number', 'hire_date',
+        'license_number', 'license_expiry', 'license_province',
+    ]
+    for field in extended_fields:
+        if field in data:
+            old_val = getattr(user, field)
+            new_val = data[field]
+            if old_val != new_val:
+                changes[field] = {'old': str(old_val) if old_val else None, 'new': str(new_val) if new_val else None}
+            setattr(user, field, new_val)
+
+    # Update PersonalInfo name fields
+    name_fields = ['first_name', 'middle_name', 'last_name']
+    if any(f in data for f in name_fields):
+        from models import PersonalInfo
+        pi = user.personal_info
+        if pi is None:
+            pi = PersonalInfo(user_id=user.id)
+            db.session.add(pi)
+        for f in name_fields:
+            if f in data:
+                setattr(pi, f, data[f])
+
     db.session.commit()
     
     # Log action

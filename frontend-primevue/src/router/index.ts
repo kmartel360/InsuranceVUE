@@ -168,6 +168,30 @@ const router = createRouter({
           meta: { title: 'Branch Detail', requiresAdmin: true },
         },
         {
+          path: 'admin/users',
+          name: 'admin-users',
+          component: () => import('@/pages/admin/UserManagementPage.vue'),
+          meta: { title: 'User Management', requiresAdmin: true },
+        },
+        {
+          path: 'admin/users/new',
+          name: 'admin-user-new',
+          component: () => import('@/pages/admin/UserFormPage.vue'),
+          meta: { title: 'Create User', requiresAdmin: true },
+        },
+        {
+          path: 'admin/users/:id/edit',
+          name: 'admin-user-edit',
+          component: () => import('@/pages/admin/UserFormPage.vue'),
+          meta: { title: 'Edit User', requiresAdmin: true },
+        },
+        {
+          path: 'clients/:clientCode/commercial-applications/:id',
+          name: 'commercial-application-wizard',
+          component: () => import('@/pages/commercial-applications/CommercialApplicationWizardPage.vue'),
+          meta: { title: 'Commercial Application' },
+        },
+        {
           path: 'policies/:policyId/auto-coverage',
           name: 'auto-coverage',
           component: () => import('@/pages/policies/AutoCoveragePage.vue'),

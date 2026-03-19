@@ -152,11 +152,11 @@
 ## Phase 7 — ClientDetailPage Commercial Tab Enhancement
 > Depends on Phases 1 and 4. Minor changes only.
 
-- [ ] **7.1** Modify `frontend-primevue/src/pages/clients/ClientDetailPage.vue`
-  - [ ] Verify status badge colors match backend enum values (`draft`, `submitted`, `generated`)
-  - [ ] Verify application type labels display correctly from API response
-  - [ ] Add **Download** action button — enabled only when `generated_document_id` is set → calls `commercialApplicationsApi.download(id)`
-  - [ ] Add **Duplicate** action button → calls `commercialApplicationsApi.duplicate(id)` → refreshes list
+- [x] **7.1** Modify `frontend-primevue/src/pages/clients/ClientDetailPage.vue`
+  - [x] Verify status badge colors match backend enum values (`draft`, `submitted`, `generated`)
+  - [x] Verify application type labels display correctly from API response
+  - [x] Add **Download** action button — enabled only when `generated_document_id` is set → calls `commercialApplicationsApi.download(id)`
+  - [x] Add **Duplicate** action button → calls `commercialApplicationsApi.duplicate(id)` → refreshes list
 
 ---
 
