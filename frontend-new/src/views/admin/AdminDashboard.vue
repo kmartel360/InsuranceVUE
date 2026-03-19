@@ -28,6 +28,7 @@ const sections: AdminCard[] = [
     color: 'success',
     links: [
       { label: 'System Templates', to: '/admin/templates', icon: 'lucide:files' },
+      { label: 'Template Management', to: '/admin/template-management', icon: 'lucide:settings' },
       { label: 'Visual Builder', to: '/admin/template-management/builder', icon: 'lucide:paintbrush' },
       { label: 'Application Builder', to: '/admin/template-management/application-builder', icon: 'lucide:layout-panel-top' },
       { label: 'Application Types', to: '/admin/template-management/application-types', icon: 'lucide:grid-2x2' },

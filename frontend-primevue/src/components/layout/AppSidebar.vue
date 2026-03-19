@@ -67,6 +67,23 @@
               </button>
             </RouterLink>
           </li>
+          <li v-for="sub in adminSubItems" :key="sub.to">
+            <RouterLink :to="sub.to" custom v-slot="{ navigate, isActive }">
+              <button
+                @click="navigate"
+                :class="[
+                  'w-full flex items-center gap-3 rounded-lg text-sm font-medium transition-colors cursor-pointer border-none',
+                  collapsed ? 'px-3 py-2.5' : 'pl-9 pr-3 py-2',
+                  isActive
+                    ? 'bg-amber-500/20 text-amber-300'
+                    : 'bg-transparent text-amber-400/60 hover:bg-amber-500/10 hover:text-amber-300',
+                ]"
+              >
+                <i :class="['pi', sub.icon, 'text-sm shrink-0']" />
+                <span v-if="!collapsed" class="truncate">{{ sub.label }}</span>
+              </button>
+            </RouterLink>
+          </li>
         </template>
       </ul>
     </nav>
@@ -112,6 +129,13 @@ const navItems = [
 ]
 
 const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }
+
+const adminSubItems = [
+  { label: 'Template Management', to: '/admin/template-management', icon: 'pi-cog' },
+  { label: 'Visual Builder',      to: '/admin/visual-builder',      icon: 'pi-pen-to-square' },
+  { label: 'Application Builder', to: '/admin/application-builder', icon: 'pi-file-edit' },
+  { label: 'Document Templates',  to: '/admin/document-templates',  icon: 'pi-file' },
+]
 
 async function handleLogout() {
   auth.logout()

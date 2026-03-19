@@ -126,6 +126,18 @@ const router = createRouter({
           meta: { title: 'Document Templates', requiresAdmin: true },
         },
         {
+          path: 'admin/template-management',
+          name: 'admin-template-management',
+          component: () => import('@/pages/admin/TemplateManagementDashboardPage.vue'),
+          meta: { title: 'Template Management', requiresAdmin: true },
+        },
+        {
+          path: 'admin/visual-builder',
+          name: 'admin-visual-builder',
+          component: () => import('@/pages/admin/VisualBuilderPage.vue'),
+          meta: { title: 'Visual Builder', requiresAdmin: true },
+        },
+        {
           path: 'admin/application-builder',
           name: 'admin-application-builder',
           component: () => import('@/pages/admin/ApplicationBuilderPage.vue'),
