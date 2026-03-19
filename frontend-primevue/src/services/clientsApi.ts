@@ -44,6 +44,7 @@ export interface Policy {
   lob_coverage_type: string | null
   start_date: string | null
   expiry_date: string | null
+  is_renewal: boolean
   term_type: string | null
   issued_at: string | null
   premium: string | null

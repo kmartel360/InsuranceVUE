@@ -39,6 +39,7 @@ declare module 'vue' {
     IssueQuoteDialog: typeof import('./components/policies/IssueQuoteDialog.vue')['default']
     Message: typeof import('primevue/message')['default']
     NewPolicyDialog: typeof import('./components/policies/NewPolicyDialog.vue')['default']
+    Paginator: typeof import('primevue/paginator')['default']
     Password: typeof import('primevue/password')['default']
     PhoneEmailEditor: typeof import('./components/ui/PhoneEmailEditor.vue')['default']
     PolicyActionDialog: typeof import('./components/policies/PolicyActionDialog.vue')['default']

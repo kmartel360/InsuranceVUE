@@ -39,9 +39,9 @@ interface StatCard {
 }
 
 const statCards: StatCard[] = [
-  { label: 'Templates',         value: 'templates',         icon: 'pi-file-word',    color: 'text-primary',     bg: 'bg-primary-50'    },
-  { label: 'Components',        value: 'components',        icon: 'pi-puzzle',       color: 'text-emerald-600', bg: 'bg-emerald-50'    },
-  { label: 'Wizard Steps',      value: 'sections',          icon: 'pi-list-check',   color: 'text-amber-600',   bg: 'bg-amber-50'      },
+  { label: 'Templates',         value: 'templates',         icon: 'pi-file-word',  color: 'text-primary',     bg: 'bg-primary-50'  },
+  { label: 'Components',        value: 'components',        icon: 'pi-puzzle',     color: 'text-emerald-600', bg: 'bg-emerald-50'  },
+  { label: 'Wizard Steps',      value: 'sections',          icon: 'pi-list-check', color: 'text-amber-600',   bg: 'bg-amber-50'    },
   { label: 'Application Types', value: 'application_types', icon: 'pi-grid',         color: 'text-sky-600',     bg: 'bg-sky-50'        },
 ]
 
@@ -109,7 +109,7 @@ onMounted(loadStats)
       >
         <div class="flex items-center gap-3">
           <div :class="['w-10 h-10 rounded-lg flex items-center justify-center shrink-0', card.bg]">
-            <i :class="['pi text-lg', card.icon, card.iconColor]" />
+            <i :class="['pi text-lg', card.icon, card.color]" />
           </div>
           <div>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0">{{ card.label }}</p>

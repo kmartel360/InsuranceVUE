@@ -35,15 +35,7 @@ export default defineConfig({
   server: {
     port: 5174,
     proxy: {
-      // Auth blueprint is registered at /auth (no /api prefix) in Flask.
-      // Rewrite /api/auth/* → /auth/* before forwarding so the axios
-      // baseURL of '/api' doesn't break auth calls.
-      '/api/auth': {
-        target: 'http://127.0.0.1:5000',
-        changeOrigin: true,
-        rewrite: (path: string) => path.replace(/^\/api/, ''),
-      },
-      // All other /api/* calls pass through as-is.
+      // All /api/* calls (including /api/auth/*) pass directly to Flask
       '/api': {
         target: 'http://127.0.0.1:5000',
         changeOrigin: true,

@@ -1190,7 +1190,7 @@ function statusSeverity(status: string): 'success' | 'danger' | 'warn' | 'second
 }
 
 function policyLabel(p: Policy): string {
-  return p.term_type === 'RWL' ? 'Renewal' : 'New Business'
+  return p.is_renewal ? 'Renewal' : 'New Business'
 }
 
 // ── Issued policies: active first, then by start_date desc ────────────────

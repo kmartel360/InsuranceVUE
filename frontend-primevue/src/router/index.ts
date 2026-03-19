@@ -168,6 +168,24 @@ const router = createRouter({
           meta: { title: 'Branch Detail', requiresAdmin: true },
         },
         {
+          path: 'admin/template-management',
+          name: 'admin-template-management',
+          component: () => import('@/pages/admin/TemplateManagementDashboardPage.vue'),
+          meta: { title: 'Template Management', requiresAdmin: true },
+        },
+        {
+          path: 'admin/visual-builder',
+          name: 'admin-visual-builder',
+          component: () => import('@/pages/admin/VisualBuilderPage.vue'),
+          meta: { title: 'Visual Builder', requiresAdmin: true },
+        },
+        {
+          path: 'admin/templates',
+          name: 'admin-system-templates',
+          component: () => import('@/pages/admin/SystemTemplatesPage.vue'),
+          meta: { title: 'System Templates', requiresAdmin: true },
+        },
+        {
           path: 'policies/:policyId/auto-coverage',
           name: 'auto-coverage',
           component: () => import('@/pages/policies/AutoCoveragePage.vue'),

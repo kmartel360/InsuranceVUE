@@ -36,11 +36,6 @@ const componentData = ref<Partial<LibraryComponent> & { field_schema: { type?: s
   field_schema: { fields: [] },
 })
 
-// Confirm dialog
-const confirmDialog = ref(false)
-const confirmMessage = ref('')
-const confirmAction = ref<(() => void) | null>(null)
-
 // Delete step confirm
 const deleteStepDialog = ref(false)
 const stepToDelete = ref<HydratedStep | null>(null)
@@ -312,14 +307,14 @@ const saveComponent = async () => {
   const payload: Partial<LibraryComponent> = {
     name: componentData.value.name,
     code: componentData.value.code,
-    section_type: componentData.value.section_type,
+    section_type: componentData.value.section_type ?? 'form',
     description: componentData.value.description ?? '',
     field_schema: { ...componentData.value.field_schema, fields: processedFields },
     default_props: componentData.value.default_props ?? {},
     placeholder_map: componentData.value.placeholder_map ?? {},
     is_active: componentData.value.is_active !== false,
-    icon: componentData.value.icon ?? undefined,
-    vue_component_name: componentData.value.vue_component_name ?? null,
+    ...(componentData.value.icon ? { icon: componentData.value.icon } : {}),
+    ...(componentData.value.vue_component_name ? { vue_component_name: componentData.value.vue_component_name } : {}),
   }
 
   try {
