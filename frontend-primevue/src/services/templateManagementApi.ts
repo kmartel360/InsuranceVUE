@@ -2,6 +2,72 @@ import { api } from '@/services/api'
 
 // ─── Raw API shapes ────────────────────────────────────────────────────────────
 
+/** A document template record (commapp_document_templates). */
+export interface DocumentTemplate {
+  id: number
+  name: string
+  description?: string
+  file_path: string
+  detected_placeholders?: string[]
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Paginated response for GET /templates */
+interface TemplatesListResponse {
+  templates: DocumentTemplate[]
+  total: number
+  pagination?: { total?: number; page?: number; per_page?: number }
+}
+
+/** A single field definition inside a FormComponent's field_schema. */
+export interface FormField {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'email' | 'date' | 'tel' | 'currency' | 'password' | 'checkbox' | 'checkbox_group' | 'radio' | 'textarea' | 'select' | 'label'
+  required?: boolean
+  width?: number  // column span 1–12
+  placeholder?: string
+  options?: Array<{ label: string; value: string }>
+  visible_if?: { field: string; value: any }
+  prefix?: string
+  suffix?: string
+}
+
+/** A reusable form component from the section library (commapp_form_components). */
+export interface FormComponent {
+  id: number
+  code: string
+  name: string
+  description?: string
+  section_type: 'form' | 'table' | 'repeater' | 'conditional' | 'hardcoded_coverage' | 'form_group' | 'textarea' | 'checkbox_group'
+  vue_component_name?: string
+  field_schema: {
+    type?: string
+    fields?: FormField[]
+    min_rows?: number
+    max_rows?: number
+    add_button_text?: string
+    columns?: FormField[]
+  }
+  placeholder_map?: Record<string, string>
+  icon?: string
+  is_active: boolean
+}
+
+/** Paginated list response from GET /section-library */
+interface SectionLibraryListResponse {
+  components: FormComponent[]
+  total: number
+  page: number
+  limit: number
+}
+
+// Aliases used by admin builder pages
+export type LibraryComponent = FormComponent
+export type FieldDef = FormField
+
 export interface RawStep {
   id: number
   name: string
@@ -17,57 +83,6 @@ export interface RawComponent {
   section_type?: string
   code?: string
   is_active?: boolean
-}
-
-export interface FieldDef {
-  name: string
-  label: string
-  type: string
-  required?: boolean
-  md?: number
-  options?: string[]
-  conditional?: {
-    field: string
-    operator: string
-    value: string
-  }
-  // UI-only helpers (not sent to API)
-  optionsStr?: string
-  showConditions?: boolean
-}
-
-export interface LibraryComponent {
-  id: number
-  name: string
-  code?: string
-  section_type?: string
-  description?: string
-  icon?: string
-  field_schema?: {
-    version?: string
-    type?: string
-    fields: FieldDef[]
-  }
-  default_props?: Record<string, unknown>
-  placeholder_map?: Record<string, unknown>
-  vue_component_name?: string | null
-  is_active?: boolean
-}
-
-export interface SectionTemplate {
-  id: number
-  name: string
-  description?: string
-  category?: string
-  file_path?: string
-  placeholder_count?: number
-  placeholders?: string[]
-  is_active: boolean
-  created_at?: string
-}
-
-export interface HydratedStep extends RawStep {
-  children: LibraryComponent[]
 }
 
 export interface WizardConfigStep {
@@ -116,15 +131,6 @@ interface GetSectionComponentsResponse {
   components: RawComponent[]
 }
 
-interface GetLibraryComponentsResponse {
-  components: LibraryComponent[]
-}
-
-interface GetTemplatesResponse {
-  templates: SectionTemplate[]
-  pagination?: { total: number; pages: number; page: number; per_page: number }
-}
-
 // ─── Request payloads ──────────────────────────────────────────────────────────
 
 export interface UpdateApplicationTypePayload {
@@ -170,7 +176,7 @@ export const templateManagementApi = {
   },
 
   updateSection(id: number, data: Partial<RawStep>) {
-    return api.put<RawStep>(`/template-management/components/${id}`, data)
+    return api.put(`/template-management/components/${id}`, data)
   },
 
   createSection(data: Partial<RawStep>) {
@@ -181,76 +187,59 @@ export const templateManagementApi = {
     return api.delete(`/template-management/components/${id}`)
   },
 
-  // ─── Library Components (section-library) ───────────────────────────────────
+  // ─── Templates (commapp_document_templates) ───────────────────────────────
 
-  getComponents(params: { is_active?: boolean; search?: string; per_page?: number } = {}) {
-    return api.get<GetLibraryComponentsResponse>('/template-management/section-library', { params })
+  /** List all document templates. */
+  getTemplates(params: { per_page?: number; page?: number; search?: string; is_active?: boolean } = {}) {
+    return api.get<TemplatesListResponse>('/template-management/templates', { params })
   },
 
-  createComponent(data: Partial<LibraryComponent>) {
-    return api.post<LibraryComponent>('/template-management/section-library', data)
+  /** Get single document template by ID. */
+  getTemplate(id: number) {
+    return api.get<DocumentTemplate>(`/template-management/templates/${id}`)
   },
 
-  updateComponent(id: number, data: Partial<LibraryComponent>) {
-    return api.put<LibraryComponent>(`/template-management/section-library/${id}`, data)
+  // ─── Section Library (FormComponent CRUD) ─────────────────────────────────
+
+  /** List all form components from the library. */
+  getSectionLibraryList(params: { section_type?: string; is_active?: boolean; page?: number; limit?: number } = {}) {
+    return api.get<SectionLibraryListResponse>('/template-management/section-library', { params })
   },
 
-  deleteComponent(id: number) {
+  /** Get a single form component (includes full field_schema). */
+  getSectionLibraryItem(id: number) {
+    return api.get<FormComponent>(`/template-management/section-library/${id}`)
+  },
+
+  /** Create a new form component in the library. */
+  createSectionLibraryItem(data: Partial<FormComponent>) {
+    return api.post<FormComponent>('/template-management/section-library', data)
+  },
+
+  /** Update a form component (partial update). */
+  updateSectionLibraryItem(id: number, data: Partial<FormComponent>) {
+    return api.put<FormComponent>(`/template-management/section-library/${id}`, data)
+  },
+
+  /** Soft-delete a form component. */
+  deleteSectionLibraryItem(id: number) {
     return api.delete(`/template-management/section-library/${id}`)
   },
 
-  linkComponent(
-    stepId: number,
-    data: { component_id: number; order_position?: number; is_required?: boolean },
-  ) {
-    return api.post(`/template-management/components/${stepId}/components`, data)
+  /** Alias for getSectionLibraryList — used by admin dashboard stats. */
+  getComponents(params: { section_type?: string; is_active?: boolean; page?: number; per_page?: number } = {}) {
+    return api.get<SectionLibraryListResponse>('/template-management/section-library', { params })
   },
 
-  unlinkComponent(stepId: number, componentId: number) {
-    return api.delete(`/template-management/components/${stepId}/components/${componentId}`)
+  // ─── Step ↔ FormComponent linking ────────────────────────────────────────
+
+  /** Link a FormComponent (section) to a WizardStep. */
+  linkComponent(stepId: number, sectionId: number, config: { order_position?: number; is_required?: boolean } = {}) {
+    return api.post(`/template-management/components/${stepId}/sections/${sectionId}`, config)
   },
 
-  // ─── Word Template management ────────────────────────────────────────────────
-
-  getTemplates(
-    params: {
-      search?: string
-      category?: string
-      is_active?: boolean
-      per_page?: number
-      page?: number
-    } = {},
-  ) {
-    return api.get<GetTemplatesResponse>('/template-management/templates', { params })
-  },
-
-  uploadTemplate(formData: FormData) {
-    return api.post<SectionTemplate>('/template-management/templates', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-  },
-
-  updateTemplate(
-    id: number,
-    data: { name?: string; description?: string; category?: string; is_active?: boolean },
-  ) {
-    return api.put<SectionTemplate>(`/template-management/templates/${id}`, data)
-  },
-
-  deleteTemplate(id: number) {
-    return api.delete(`/template-management/templates/${id}`)
-  },
-
-  extractTemplatePlaceholders(id: number) {
-    return api.post<{ placeholders: string[] }>(`/template-management/templates/${id}/placeholders`)
-  },
-
-  getTemplateStats() {
-    return api.get<{
-      templates: number
-      components: number
-      sections: number
-      application_types: number
-    }>('/template-management/stats')
+  /** Unlink a FormComponent (section) from a WizardStep. */
+  unlinkComponent(stepId: number, sectionId: number) {
+    return api.delete(`/template-management/components/${stepId}/sections/${sectionId}`)
   },
 }

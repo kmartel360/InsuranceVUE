@@ -65,7 +65,7 @@ const rolesDisplay = computed(() => {
 const loadUserData = async () => {
   accountLoading.value = true
   try {
-    const { data } = await api.get('/api/users/me')
+    const { data } = await api.get('/users/me')
     if (!data.personal_info) data.personal_info = emptyPersonalInfo()
     accountData.value = { ...data }
     accountLocal.value = JSON.parse(JSON.stringify(data))
@@ -90,7 +90,7 @@ const saveAccountChanges = async () => {
       username: accountLocal.value.username,
       active: accountLocal.value.active,
     }
-    const { data } = await api.put('/api/users/me', payload)
+    const { data } = await api.put('/users/me', payload)
     if (!data.personal_info) data.personal_info = emptyPersonalInfo()
     accountData.value = { ...data }
     accountLocal.value = JSON.parse(JSON.stringify(data))
@@ -154,7 +154,7 @@ const savePassword = async () => {
   }
   securityLoading.value = true
   try {
-    await api.post('/api/users/me/change-password', {
+    await api.post('/users/me/change-password', {
       current_password: currentPassword.value,
       new_password: newPassword.value,
       confirm_password: confirmPassword.value,

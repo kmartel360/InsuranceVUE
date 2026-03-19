@@ -134,11 +134,9 @@ const sections: AdminSection[] = [
     iconBgClass: 'bg-violet-100',
     iconClass: 'text-violet-600',
     links: [
-      { label: 'Template Management',  to: '/admin/template-management', icon: 'pi-th-large'    },
-      { label: 'Visual Builder',        to: '/admin/visual-builder',      icon: 'pi-pen-to-square' },
       { label: 'Application Builder',   to: '/admin/application-builder', icon: 'pi-sliders-h'   },
-      { label: 'System Templates',      to: '/admin/templates',           icon: 'pi-file'        },
-      { label: 'Document Templates',    to: '/admin/document-templates',  icon: 'pi-file-word'   },
+      { label: 'Document Templates',    to: '/admin/document-templates',   icon: 'pi-file-word'   },
+      { label: 'System Templates',      to: '/admin/templates',            icon: 'pi-file'        },
     ],
   },
   {

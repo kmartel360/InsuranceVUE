@@ -446,25 +446,25 @@ onMounted(loadData)
       />
     </div>
 
-    <!-- ── Step tabs ────────────────────────────────────────────────────────── -->
-    <Tabs
+    <!-- ── Step stepper ──────────────────────────────────────────────────────── -->
+    <Stepper
       v-else
       v-model:value="currentTab"
       class="flex-1 flex flex-col min-h-0"
     >
-      <TabList>
-        <Tab
+      <StepList>
+        <Step
           v-for="step in steps"
           :key="step.id"
           :value="String(step.id)"
         >
           <span class="text-sm">{{ step.name }}</span>
           <span class="ml-1.5 text-xs text-surface-400">({{ step.children.length }})</span>
-        </Tab>
-      </TabList>
+        </Step>
+      </StepList>
 
-      <TabPanels class="flex-1 overflow-auto pt-4">
-        <TabPanel
+      <StepPanels class="flex-1 overflow-auto pt-4">
+        <StepPanel
           v-for="step in steps"
           :key="step.id"
           :value="String(step.id)"
@@ -591,9 +591,9 @@ onMounted(loadData)
               @click="drawerOpen = true"
             />
           </div>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+        </StepPanel>
+      </StepPanels>
+    </Stepper>
 
     <!-- ── Component Library Drawer ─────────────────────────────────────────── -->
     <Drawer
