@@ -35,8 +35,7 @@ const selectedFile = ref<File | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const formSaving = ref(false)
 
-// Drag-and-drop (native HTML5 for component rows)
-const draggedIndex = ref<number | null>(null)
+// (no native drag state needed — using VueDraggable per-step)
 
 // ─── Coverage sections (hardcoded, same as original) ─────────────────────────
 
@@ -246,21 +245,7 @@ const selectAllComponents = (step: WizardStep, value: boolean) => {
   step.children.forEach((c) => { c.included = value })
 }
 
-// ─── Component drag-and-drop (HTML5 native, within a step) ────────────────────
-
-const onDragStart = (evt: DragEvent, index: number) => {
-  draggedIndex.value = index
-  if (evt.dataTransfer) evt.dataTransfer.effectAllowed = 'move'
-}
-
-const onDrop = (_evt: DragEvent, step: WizardStep, targetIndex: number) => {
-  if (draggedIndex.value === null) return
-  const items = [...step.children]
-  const [dragged] = items.splice(draggedIndex.value, 1)
-  if (dragged) items.splice(targetIndex, 0, dragged)
-  step.children = items
-  draggedIndex.value = null
-}
+// (component reorder handled by VueDraggable v-model directly on step.children)
 
 // ─── Save configuration ────────────────────────────────────────────────────────
 
@@ -645,16 +630,15 @@ onMounted(loadData)
                       </div>
                     </div>
 
-                    <div
-                      v-for="(component, idx) in step.children"
-                      :key="component.id"
-                      class="mb-2"
-                      draggable="true"
-                      @dragstart="onDragStart($event, idx)"
-                      @dragover.prevent
-                      @drop="onDrop($event, step, idx)"
+                    <VueDraggable
+                      v-model="step.children"
+                      handle=".comp-drag-handle"
+                      class="flex flex-col gap-2"
+                      :animation="150"
                     >
                       <div
+                        v-for="component in step.children"
+                        :key="component.id"
                         :class="[
                           'flex items-center gap-3 px-4 py-3 rounded-lg border transition-colors',
                           component.included
@@ -662,7 +646,7 @@ onMounted(loadData)
                             : 'border-surface-100 bg-surface-50',
                         ]"
                       >
-                        <i class="pi pi-bars text-surface-300 cursor-grab text-sm shrink-0" />
+                        <i class="pi pi-bars comp-drag-handle text-surface-300 cursor-grab text-sm shrink-0" />
                         <Checkbox
                           v-model="component.included"
                           :binary="true"
@@ -677,7 +661,7 @@ onMounted(loadData)
                           class="shrink-0"
                         />
                       </div>
-                    </div>
+                    </VueDraggable>
 
                     <div v-if="step.children.length === 0" class="text-center py-8 text-surface-400 text-sm">
                       No components available for this step.
