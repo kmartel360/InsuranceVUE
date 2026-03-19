@@ -230,6 +230,7 @@ function buildPolicy(term: RenewalTerm): Policy {
     created_at: null,
     updated_at: null,
     version: 1,
+    is_renewal: false,
   }
 }
 

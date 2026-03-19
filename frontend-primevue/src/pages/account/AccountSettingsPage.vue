@@ -497,6 +497,56 @@ onMounted(loadUserData)
 
 
 
+        <!-- ── Notifications Tab ───────────────────────────────────────── -->
+        <TabPanel value="notifications">
+          <div class="pt-4">
+            <Card>
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notification Preferences</span>
+              </template>
+              <template #content>
+                <DataTable :value="notificationRows" size="small" class="mb-6">
+                  <Column field="type" header="Notification Type">
+                    <template #body="{ data }">
+                      <span class="text-sm font-semibold text-surface-900">{{ data.type }}</span>
+                    </template>
+                  </Column>
+                  <Column field="email" header="Email" style="width: 100px">
+                    <template #body="{ data }">
+                      <Checkbox v-model="data.email" :binary="true" />
+                    </template>
+                  </Column>
+                  <Column field="browser" header="Browser" style="width: 100px">
+                    <template #body="{ data }">
+                      <Checkbox v-model="data.browser" :binary="true" />
+                    </template>
+                  </Column>
+                  <Column field="app" header="App" style="width: 100px">
+                    <template #body="{ data }">
+                      <Checkbox v-model="data.app" :binary="true" />
+                    </template>
+                  </Column>
+                </DataTable>
+
+                <Divider class="my-4" />
+
+                <div class="mb-6">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Notification Frequency</label>
+                  <Select
+                    v-model="notificationFrequency"
+                    :options="frequencyOptions"
+                    placeholder="Select frequency"
+                    class="w-full md:w-72"
+                  />
+                </div>
+              </template>
+              <template #footer>
+                <Button label="Save Preferences" icon="pi pi-save" @click="saveNotifications" />
+              </template>
+            </Card>
+          </div>
+        </TabPanel>
+
       </TabPanels>
     </Tabs>
   </div>

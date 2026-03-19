@@ -53,7 +53,6 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SelectButton: typeof import('primevue/selectbutton')['default']
     Skeleton: typeof import('primevue/skeleton')['default']
-    Stepper: typeof import('primevue/stepper')['default']
     TabPanel: typeof import('primevue/tabpanel')['default']
     Tag: typeof import('primevue/tag')['default']
     TemplateUploadDialog: typeof import('./components/templates/TemplateUploadDialog.vue')['default']

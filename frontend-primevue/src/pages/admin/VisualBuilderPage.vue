@@ -1,6 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'primevue/usetoast'
+import Tabs from 'primevue/tabs'
+import TabList from 'primevue/tablist'
+import Tab from 'primevue/tab'
+import TabPanels from 'primevue/tabpanels'
+import TabPanel from 'primevue/tabpanel'
+import ToggleSwitch from 'primevue/toggleswitch'
+import Drawer from 'primevue/drawer'
+import Select from 'primevue/select'
+import InputText from 'primevue/inputtext'
+import Textarea from 'primevue/textarea'
+import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
+import Tag from 'primevue/tag'
+import Message from 'primevue/message'
+import Skeleton from 'primevue/skeleton'
+import Checkbox from 'primevue/checkbox'
 import {
   templateManagementApi,
   type RawStep,
@@ -451,29 +467,29 @@ onMounted(loadData)
       />
     </div>
 
-    <!-- ── Step stepper ──────────────────────────────────────────────────────── -->
-    <Stepper
+    <!-- ── Step tabs ─────────────────────────────────────────────────────────── -->
+    <Tabs
       v-else
       v-model:value="currentTab"
       class="flex-1 flex flex-col min-h-0"
     >
-      <StepList>
-        <Step
+      <TabList>
+        <Tab
           v-for="step in steps"
           :key="step.id"
           :value="String(step.id)"
         >
           <span class="text-sm">{{ step.name }}</span>
           <span class="ml-1.5 text-xs text-surface-400">({{ step.children.length }})</span>
-        </Step>
-      </StepList>
+        </Tab>
+      </TabList>
 
-      <StepPanels class="flex-1 overflow-auto pt-4">
-        <StepPanel
+      <TabPanels class="flex-1 overflow-auto pt-4">
+        <TabPanel
           v-for="step in steps"
           :key="step.id"
           :value="String(step.id)"
-          class="p-0"
+          class="p-0 pt-4"
         >
           <!-- Step header bar -->
           <div class="flex items-start justify-between gap-4 mb-4 px-1">
@@ -596,9 +612,9 @@ onMounted(loadData)
               @click="drawerOpen = true"
             />
           </div>
-        </StepPanel>
-      </StepPanels>
-    </Stepper>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
 
     <!-- ── Component Library Drawer ─────────────────────────────────────────── -->
     <Drawer
