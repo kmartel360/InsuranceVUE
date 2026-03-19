@@ -495,55 +495,7 @@ onMounted(loadUserData)
           </div>
         </TabPanel>
 
-        <!-- ── Notifications Tab ───────────────────────────────────────────── -->
-        <TabPanel value="notifications">
-          <div class="pt-4">
-            <Card>
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notification Preferences</span>
-              </template>
-              <template #content>
 
-                <p class="text-sm text-surface-700 mb-4">
-                  We need permission from your browser to show notifications.
-                  <a href="javascript:void(0)" class="text-primary hover:underline">Request Permission</a>
-                </p>
-
-                <DataTable :value="notificationRows" size="small" class="mb-6">
-                  <Column field="type" header="Type">
-                    <template #body="{ data }">
-                      <span class="text-sm text-surface-700">{{ data.type }}</span>
-                    </template>
-                  </Column>
-                  <Column header="Email" style="width: 90px">
-                    <template #body="{ data }">
-                      <Checkbox v-model="data.email" :binary="true" />
-                    </template>
-                  </Column>
-                  <Column header="Browser" style="width: 90px">
-                    <template #body="{ data }">
-                      <Checkbox v-model="data.browser" :binary="true" />
-                    </template>
-                  </Column>
-                  <Column header="App" style="width: 90px">
-                    <template #body="{ data }">
-                      <Checkbox v-model="data.app" :binary="true" />
-                    </template>
-                  </Column>
-                </DataTable>
-
-                <div class="max-w-xs">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-                    When should we send notifications?
-                  </label>
-                  <Select
-                    v-model="notificationFrequency"
-                    :options="frequencyOptions"
-                    class="w-full"
-                  />
-                </div>
-
-              </template>
 
               <template #footer>
                 <div class="flex items-center gap-3 pt-2">

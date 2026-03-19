@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    Accordion: typeof import('primevue/accordion')['default']
     AppHeader: typeof import('./components/layout/AppHeader.vue')['default']
     AppSidebar: typeof import('./components/layout/AppSidebar.vue')['default']
     Avatar: typeof import('primevue/avatar')['default']
@@ -23,6 +24,7 @@ declare module 'vue' {
     ContactSelector: typeof import('./components/contacts/ContactSelector.vue')['default']
     DataTable: typeof import('primevue/datatable')['default']
     Dialog: typeof import('primevue/dialog')['default']
+    Divider: typeof import('primevue/divider')['default']
     DriversSection: typeof import('./components/coverage/DriversSection.vue')['default']
     EditEventDialog: typeof import('./components/policies/EditEventDialog.vue')['default']
     EditQuoteDialog: typeof import('./components/policies/EditQuoteDialog.vue')['default']
@@ -43,6 +45,7 @@ declare module 'vue' {
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    Skeleton: typeof import('primevue/skeleton')['default']
     TabPanel: typeof import('primevue/tabpanel')['default']
     Tag: typeof import('primevue/tag')['default']
     TemplateUploadDialog: typeof import('./components/templates/TemplateUploadDialog.vue')['default']

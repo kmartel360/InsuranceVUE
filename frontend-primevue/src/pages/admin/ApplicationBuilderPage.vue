@@ -468,6 +468,12 @@ onMounted(loadData)
             @click="reorderDialog = true"
           />
           <Button
+            icon="pi pi-save"
+            label="Save Configuration"
+            severity="success"
+            @click="saveConfiguration"
+          />
+          <Button
             icon="pi pi-times"
             label="Close"
             severity="secondary"
@@ -675,36 +681,19 @@ onMounted(loadData)
       </Card>
 
       <!-- Wizard footer -->
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between mt-2">
         <Button
-          label="Cancel"
+          label="Close"
           severity="secondary"
           text
           @click="closeWizard"
         />
-        <div class="flex items-center gap-2">
-          <Button
-            v-if="Number(currentTabValue) > 0"
-            label="Previous"
-            icon="pi pi-arrow-left"
-            severity="secondary"
-            @click="currentTabValue = String(Number(currentTabValue) - 1)"
-          />
-          <Button
-            v-if="Number(currentTabValue) < availableSteps.length - 1"
-            label="Next"
-            icon="pi pi-arrow-right"
-            icon-pos="right"
-            @click="currentTabValue = String(Number(currentTabValue) + 1)"
-          />
-          <Button
-            v-else
-            label="Save Configuration"
-            icon="pi pi-save"
-            severity="success"
-            @click="saveConfiguration"
-          />
-        </div>
+        <Button
+          label="Save Configuration"
+          icon="pi pi-save"
+          severity="success"
+          @click="saveConfiguration"
+        />
       </div>
     </template>
 

@@ -121,6 +121,9 @@ const isAdmin = computed(() => authStore.user?.is_admin === true)
   />
   <VerticalNavLink
     :item="{
+      title: 'Account Settings',
+      icon: 'lucide:settings',
+      to: '/account-settings',
      }"
   />
 
