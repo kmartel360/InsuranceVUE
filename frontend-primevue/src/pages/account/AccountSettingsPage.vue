@@ -497,16 +497,6 @@ onMounted(loadUserData)
 
 
 
-              <template #footer>
-                <div class="flex items-center gap-3 pt-2">
-                  <Button label="Save Changes" icon="pi pi-save" @click="saveNotifications" />
-                  <Button label="Reset" icon="pi pi-refresh" severity="secondary" outlined />
-                </div>
-              </template>
-            </Card>
-          </div>
-        </TabPanel>
-
       </TabPanels>
     </Tabs>
   </div>

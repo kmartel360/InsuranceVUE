@@ -19,6 +19,57 @@ export interface RawComponent {
   is_active?: boolean
 }
 
+export interface FieldDef {
+  name: string
+  label: string
+  type: string
+  required?: boolean
+  md?: number
+  options?: string[]
+  conditional?: {
+    field: string
+    operator: string
+    value: string
+  }
+  // UI-only helpers (not sent to API)
+  optionsStr?: string
+  showConditions?: boolean
+}
+
+export interface LibraryComponent {
+  id: number
+  name: string
+  code?: string
+  section_type?: string
+  description?: string
+  icon?: string
+  field_schema?: {
+    version?: string
+    type?: string
+    fields: FieldDef[]
+  }
+  default_props?: Record<string, unknown>
+  placeholder_map?: Record<string, unknown>
+  vue_component_name?: string | null
+  is_active?: boolean
+}
+
+export interface SectionTemplate {
+  id: number
+  name: string
+  description?: string
+  category?: string
+  file_path?: string
+  placeholder_count?: number
+  placeholders?: string[]
+  is_active: boolean
+  created_at?: string
+}
+
+export interface HydratedStep extends RawStep {
+  children: LibraryComponent[]
+}
+
 export interface WizardConfigStep {
   step_id: number
   name: string
@@ -65,6 +116,15 @@ interface GetSectionComponentsResponse {
   components: RawComponent[]
 }
 
+interface GetLibraryComponentsResponse {
+  components: LibraryComponent[]
+}
+
+interface GetTemplatesResponse {
+  templates: SectionTemplate[]
+  pagination?: { total: number; pages: number; page: number; per_page: number }
+}
+
 // ─── Request payloads ──────────────────────────────────────────────────────────
 
 export interface UpdateApplicationTypePayload {
@@ -109,7 +169,88 @@ export const templateManagementApi = {
     )
   },
 
-  updateSection(id: number, data: { order_priority: number }) {
-    return api.put(`/template-management/components/${id}`, data)
+  updateSection(id: number, data: Partial<RawStep>) {
+    return api.put<RawStep>(`/template-management/components/${id}`, data)
+  },
+
+  createSection(data: Partial<RawStep>) {
+    return api.post<RawStep>('/template-management/components', data)
+  },
+
+  deleteSection(id: number) {
+    return api.delete(`/template-management/components/${id}`)
+  },
+
+  // ─── Library Components (section-library) ───────────────────────────────────
+
+  getComponents(params: { is_active?: boolean; search?: string; per_page?: number } = {}) {
+    return api.get<GetLibraryComponentsResponse>('/template-management/section-library', { params })
+  },
+
+  createComponent(data: Partial<LibraryComponent>) {
+    return api.post<LibraryComponent>('/template-management/section-library', data)
+  },
+
+  updateComponent(id: number, data: Partial<LibraryComponent>) {
+    return api.put<LibraryComponent>(`/template-management/section-library/${id}`, data)
+  },
+
+  deleteComponent(id: number) {
+    return api.delete(`/template-management/section-library/${id}`)
+  },
+
+  linkComponent(
+    stepId: number,
+    data: { component_id: number; order_position?: number; is_required?: boolean },
+  ) {
+    return api.post(`/template-management/components/${stepId}/components`, data)
+  },
+
+  unlinkComponent(stepId: number, componentId: number) {
+    return api.delete(`/template-management/components/${stepId}/components/${componentId}`)
+  },
+
+  // ─── Word Template management ────────────────────────────────────────────────
+
+  getTemplates(
+    params: {
+      search?: string
+      category?: string
+      is_active?: boolean
+      per_page?: number
+      page?: number
+    } = {},
+  ) {
+    return api.get<GetTemplatesResponse>('/template-management/templates', { params })
+  },
+
+  uploadTemplate(formData: FormData) {
+    return api.post<SectionTemplate>('/template-management/templates', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+
+  updateTemplate(
+    id: number,
+    data: { name?: string; description?: string; category?: string; is_active?: boolean },
+  ) {
+    return api.put<SectionTemplate>(`/template-management/templates/${id}`, data)
+  },
+
+  deleteTemplate(id: number) {
+    return api.delete(`/template-management/templates/${id}`)
+  },
+
+  extractTemplatePlaceholders(id: number) {
+    return api.post<{ placeholders: string[] }>(`/template-management/templates/${id}/placeholders`)
+  },
+
+  getTemplateStats() {
+    return api.get<{
+      templates: number
+      components: number
+      sections: number
+      application_types: number
+    }>('/template-management/stats')
   },
 }
