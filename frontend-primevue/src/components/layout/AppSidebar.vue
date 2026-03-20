@@ -116,6 +116,7 @@ const auth = useAuthStore()
 const navItems = [
   { label: 'Dashboard',   to: '/dashboard',   icon: 'pi-home'        },
   { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
+  { label: 'Prospects',   to: '/prospects',   icon: 'pi-funnel'      },
   { label: 'Contacts',    to: '/contacts',    icon: 'pi-address-book' },
   { label: 'Activities',  to: '/activities',  icon: 'pi-list-check'  },
   { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
@@ -128,7 +129,7 @@ const navItems = [
 ]
 
 const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }
-
+const adminSubItems: Array<{ label: string; to: string; icon: string }> = []
 
 async function handleLogout() {
   auth.logout()

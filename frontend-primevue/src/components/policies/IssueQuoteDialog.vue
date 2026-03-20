@@ -473,7 +473,7 @@ async function submit() {
           activity_type: 'policy_change',
           title: activityTitle.value.trim() || `Policy Issued — ${form.value.policy_number}`,
           client_customer_code: props.clientCustomerCode,
-          description: activityDescription.value.trim() || undefined,
+          description: activityDescription.value.trim() || null,
           status: 'closed',
           priority: activityPriority.value,
           follow_up_date: activityFollowUpDate.value ? activityFollowUpDate.value.toISOString().slice(0, 10) : null,

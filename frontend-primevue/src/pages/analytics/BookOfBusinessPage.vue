@@ -367,7 +367,7 @@ const companyChartOptions = computed<ApexOptions>(() => {
     xaxis: {
       categories: top.map(c => c.name),
       labels: {
-        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        formatter: (v: string) => `$${(Number(v) / 1000).toFixed(0)}k`,
         style: { fontSize: '11px' },
       },
     },

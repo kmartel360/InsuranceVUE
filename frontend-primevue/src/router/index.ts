@@ -42,6 +42,24 @@ const router = createRouter({
           meta: { title: 'Clients' },
         },
         {
+          path: 'prospects',
+          name: 'prospects',
+          component: () => import('@/pages/prospects/ProspectsPage.vue'),
+          meta: { title: 'Prospects' },
+        },
+        {
+          path: 'prospects/new',
+          name: 'prospect-new',
+          component: () => import('@/pages/prospects/ProspectFormPage.vue'),
+          meta: { title: 'New Prospect' },
+        },
+        {
+          path: 'prospects/:id/edit',
+          name: 'prospect-edit',
+          component: () => import('@/pages/prospects/ProspectFormPage.vue'),
+          meta: { title: 'Edit Prospect' },
+        },
+        {
           path: 'clients/:id',
           name: 'client-detail',
           component: () => import('@/pages/clients/ClientDetailPage.vue'),

@@ -409,7 +409,7 @@ async function handleSave() {
     if (isEditMode.value) {
       saved = await activitiesApi.update(props.activity!.id, {
         title: form.value.title,
-        description: form.value.description || undefined,
+        description: form.value.description || null,
         status: form.value.status,
         priority: form.value.priority,
         follow_up_date: form.value.follow_up_date,
@@ -420,7 +420,7 @@ async function handleSave() {
         activity_type: form.value.activity_type,
         title: form.value.title,
         client_customer_code: form.value.client_customer_code,
-        description: form.value.description || undefined,
+        description: form.value.description || null,
         status: form.value.status,
         priority: form.value.priority,
         follow_up_date: form.value.follow_up_date,

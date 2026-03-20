@@ -214,7 +214,6 @@ const props = withDefaults(defineProps<{
   clientCustomerCode?: string
 }>(), {
   action: 'renewal',
-  clientCustomerCode: undefined,
 })
 
 const emit = defineEmits<{
@@ -471,7 +470,7 @@ async function submit() {
           activity_type: activityTypeForAction(props.action),
           title: activityTitle.value.trim() || defaultActivityTitle(props.action, props.policy.policy_number),
           client_customer_code: props.clientCustomerCode,
-          description: activityDescription.value.trim() || (form.value.notes.trim() || undefined),
+          description: activityDescription.value.trim() || form.value.notes.trim() || null,
           status: 'closed',
           priority: activityPriority.value,
           follow_up_date: activityFollowUpDate.value ? activityFollowUpDate.value.toISOString().slice(0, 10) : null,

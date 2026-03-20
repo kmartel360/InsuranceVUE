@@ -66,7 +66,7 @@ export interface CreateActivityPayload {
   activity_type: ActivityType
   title: string
   client_customer_code: string
-  description?: string
+  description?: string | null
   status?: ActivityStatus
   priority?: ActivityPriority
   follow_up_date?: string | null
