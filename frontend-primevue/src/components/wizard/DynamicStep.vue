@@ -102,7 +102,9 @@ async function loadSections(): Promise<void> {
   if (!props.stepConfig.id) return
   loading.value = true
   try {
-    // 1. Get the list of raw components linked to this step
+    // The /components/{stepId}/components endpoint already returns full FormComponent
+    // data (serialized by FormComponentSchema), including field_schema.
+    // No need for a second round of individual getSectionLibraryItem calls.
     const { data: listResp } = await templateManagementApi.getSectionComponents(props.stepConfig.id)
     const rawComponents = listResp.components ?? []
 
@@ -111,31 +113,20 @@ async function loadSections(): Promise<void> {
       return
     }
 
-    // 2. Fetch full FormComponent details (with field_schema) for each
-    const fullComponents = await Promise.all(
-      rawComponents.map(async (raw, idx) => {
-        try {
-          const { data: full } = await templateManagementApi.getSectionLibraryItem(raw.id)
-          // Ensure field_schema is a parsed object (backend may return JSON string)
-          let schema = full.field_schema
-          if (typeof schema === 'string') {
-            try { schema = JSON.parse(schema) } catch { schema = { fields: [] } }
-          }
-          return { ...full, field_schema: schema, _order: idx }
-        } catch {
-          // Fall back to raw component data with empty schema
-          return {
-            ...raw,
-            field_schema: { fields: [] },
-            section_type: raw.section_type ?? 'form',
-            is_active: raw.is_active ?? true,
-            _order: idx,
-          } as unknown as FormComponent & { _order: number }
-        }
-      })
-    )
+    const processed = rawComponents.map((raw, idx) => {
+      let schema = (raw as any).field_schema
+      if (typeof schema === 'string') {
+        try { schema = JSON.parse(schema) } catch { schema = { fields: [] } }
+      }
+      if (!schema || typeof schema !== 'object') schema = { fields: [] }
+      return {
+        ...raw,
+        field_schema: schema,
+        _order: idx,
+      } as unknown as FormComponent & { _order: number }
+    })
 
-    sections.value = fullComponents.sort((a, b) => (a as any)._order - (b as any)._order)
+    sections.value = processed.sort((a, b) => (a as any)._order - (b as any)._order)
   } catch (err) {
     console.error('[DynamicStep] Failed to load sections:', err)
     sections.value = []

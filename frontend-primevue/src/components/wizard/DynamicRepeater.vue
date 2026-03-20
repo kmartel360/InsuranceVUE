@@ -8,36 +8,36 @@
     >
       <Column
         v-for="col in columns"
-        :key="col.key"
+        :key="colKey(col)"
         :header="col.label"
-        :field="col.key"
+        :field="colKey(col)"
       >
         <template #body="{ data, index }">
           <!-- Checkbox column -->
           <template v-if="col.type === 'checkbox'">
             <Checkbox
-              :modelValue="data[col.key]"
+              :modelValue="data[colKey(col)]"
               binary
-              @update:modelValue="updateCell(index, col.key, $event)"
+              @update:modelValue="updateCell(index, colKey(col), $event)"
             />
           </template>
           <!-- Select column -->
           <template v-else-if="col.type === 'select'">
             <Select
-              :modelValue="data[col.key]"
-              :options="col.options ?? []"
+              :modelValue="data[colKey(col)]"
+              :options="normalizeOptions(col.options ?? [])"
               optionLabel="label"
               optionValue="value"
               :placeholder="col.placeholder ?? 'Select…'"
               class="w-full"
               size="small"
-              @update:modelValue="updateCell(index, col.key, $event)"
+              @update:modelValue="updateCell(index, colKey(col), $event)"
             />
           </template>
           <!-- Number / Currency column -->
           <template v-else-if="col.type === 'number' || col.type === 'currency'">
             <InputNumber
-              :modelValue="data[col.key]"
+              :modelValue="data[colKey(col)]"
               :prefix="col.type === 'currency' ? (col.prefix ?? '$') : col.prefix"
               :suffix="col.suffix"
               :useGrouping="col.type === 'currency'"
@@ -46,18 +46,18 @@
               class="w-full"
               inputClass="w-full"
               size="small"
-              @update:modelValue="updateCell(index, col.key, $event)"
+              @update:modelValue="updateCell(index, colKey(col), $event)"
             />
           </template>
           <!-- Default: text input -->
           <template v-else>
             <InputText
-              :modelValue="data[col.key]"
+              :modelValue="data[colKey(col)]"
               :type="col.type === 'email' ? 'email' : col.type === 'tel' ? 'tel' : 'text'"
               :placeholder="col.placeholder ?? ''"
               class="w-full"
               size="small"
-              @update:modelValue="updateCell(index, col.key, $event)"
+              @update:modelValue="updateCell(index, colKey(col), $event)"
             />
           </template>
         </template>
@@ -108,6 +108,23 @@ import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
 import type { FormField, FormComponent } from '@/services/templateManagementApi'
 
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+/** Resolve the model key for a column — DB stores 'name', TypeScript type prefers 'key'. */
+function colKey(col: FormField): string {
+  return col.key ?? (col as any).name ?? ''
+}
+
+/** Normalize options to always be {label, value} objects. */
+function normalizeOptions(opts: any[]): { label: string; value: string }[] {
+  return opts.map(opt => {
+    if (typeof opt === 'string') return { label: opt, value: opt }
+    if (opt.label !== undefined) return opt
+    if (opt.title !== undefined) return { label: opt.title, value: opt.value ?? opt.title }
+    return { label: String(opt), value: String(opt) }
+  })
+}
+
 // ─── Props / emits ──────────────────────────────────────────────────────────
 
 const props = defineProps<{
@@ -131,7 +148,7 @@ const addButtonText = computed(() => props.schema.add_button_text ?? 'Add Row')
 function makeEmptyRow(): Record<string, any> {
   const row: Record<string, any> = {}
   for (const col of columns.value) {
-    row[col.key] = col.type === 'checkbox' ? false : ''
+    row[colKey(col)] = col.type === 'checkbox' ? false : ''
   }
   return row
 }
