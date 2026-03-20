@@ -2,14 +2,13 @@
   <AutoComplete
     v-model="displayValue"
     :suggestions="suggestions"
-    :delay="300"
-    :min-length="3"
+    :delay="350"
     class="w-full"
     :input-class="inputClass"
     :placeholder="placeholder"
     :disabled="disabled"
     @complete="fetchSuggestions"
-    @option-select="handleSelect"
+    @item-select="handleSelect"
   />
 </template>
 
@@ -69,6 +68,12 @@ async function fetchSuggestions(event: { query: string }) {
     suggestions.value = []
     return
   }
+
+  if (!GEOAPIFY_KEY) {
+    console.warn('[AddressAutocomplete] VITE_GEOAPIFY_KEY is not set')
+    return
+  }
+
   try {
     const url =
       `https://api.geoapify.com/v1/geocode/autocomplete` +
@@ -77,29 +82,37 @@ async function fetchSuggestions(event: { query: string }) {
       `&limit=5` +
       `&format=json` +
       `&apiKey=${GEOAPIFY_KEY}`
+
     const res = await fetch(url)
-    if (!res.ok) return
+    if (!res.ok) {
+      console.error('[AddressAutocomplete] API error', res.status, await res.text())
+      suggestions.value = []
+      return
+    }
     const data = await res.json()
 
     resultsMap.clear()
-    suggestions.value = []
+    const next: string[] = []
 
     for (const r of data.results ?? []) {
-      const houseNum  = (r.housenumber ?? '').trim()
+      const houseNum   = (r.housenumber ?? '').trim()
       const streetName = (r.street ?? '').trim()
-      const street    = [houseNum, streetName].filter(Boolean).join(' ')
-      const city      = (r.city ?? r.county ?? '').trim()
-      const province  = (r.state_code ?? '').trim()
+      const street     = [houseNum, streetName].filter(Boolean).join(' ')
+      const city       = (r.city ?? r.county ?? '').trim()
+      const province   = (r.state_code ?? '').trim()
       const postalCode = (r.postcode ?? '').trim()
 
       const label = [street, city, province, postalCode].filter(Boolean).join(', ')
       if (label && street) {
-        suggestions.value.push(label)
+        next.push(label)
         resultsMap.set(label, { street, city, province, postalCode })
       }
     }
-  } catch {
-    // silently fail — user can still type address manually
+
+    suggestions.value = next
+  } catch (err) {
+    console.error('[AddressAutocomplete] fetch failed', err)
+    suggestions.value = []
   }
 }
 
