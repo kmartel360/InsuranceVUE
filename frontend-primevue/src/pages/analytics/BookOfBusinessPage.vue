@@ -35,14 +35,7 @@
     <template v-else-if="data">
 
       <!-- ── Summary cards ─────────────────────────────────────── -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <template #content>
-            <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Companies</p>
-            <p class="text-2xl font-bold text-primary m-0">{{ data.summary.company_count }}</p>
-            <p class="text-xs text-surface-400 m-0 mt-1">insurers represented</p>
-          </template>
-        </Card>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Total Policies</p>
@@ -215,6 +208,11 @@
                       <span class="text-sm font-semibold text-surface-900">{{ fmt(lob.total_premium) }}</span>
                     </template>
                   </Column>
+                  <Column field="total_commission" header="Commission" style="width: 140px">
+                    <template #body="{ data: lob }: { data: BookLob }">
+                      <span class="text-sm font-semibold text-primary">{{ fmt(lob.total_commission) }}</span>
+                    </template>
+                  </Column>
                   <Column header="% of Company" style="width: 130px">
                     <template #body="{ data: lob }: { data: BookLob }">
                       <div class="flex items-center gap-2">
@@ -345,14 +343,17 @@ const companyChartOptions = computed<ApexOptions>(() => {
     chart: { type: 'bar', toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
     plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '60%' } },
     colors: ['#6366f1'],
-    // xaxis.categories = bar labels (shown on left for horizontal bar)
+    // xaxis.categories drives the left-side bar labels in a horizontal chart;
+    // xaxis.labels.formatter formats the bottom numeric axis (receives number values)
     xaxis: {
       categories: top.map(c => c.name),
-      labels: { style: { fontSize: '11px' } },
+      labels: {
+        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        style: { fontSize: '11px' },
+      },
     },
     yaxis: {
       labels: {
-        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
         style: { fontSize: '11px' },
         maxWidth: 180,
       },

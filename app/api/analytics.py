@@ -111,10 +111,13 @@ def get_book_of_business():
         func.count(models.Policy.id).label('lob_count'),
         func.sum(func.coalesce(
             models.Policy.latest_premium, models.Policy.premium
-        )).label('lob_premium')
+        )).label('lob_premium'),
+        func.sum(func.coalesce(cc_sq.c.user_commission, 0)).label('lob_commission')
     ).join(
         models.Policy_Type,
         models.Policy.line_of_business_id == models.Policy_Type.id
+    ).outerjoin(
+        cc_sq, cc_sq.c.policy_id == models.Policy.id
     ).filter(models.Policy.insurance_company_id.isnot(None))
     lob_query = _scope(lob_query)
     lob_query = lob_query.group_by(
@@ -126,8 +129,9 @@ def get_book_of_business():
         if row.company_id in companies:
             companies[row.company_id]['lines_of_business'].append({
                 'name': row.lob_name,
-                'count': row.lob_count,
-                'premium': float(row.lob_premium or 0)
+                'policy_count': row.lob_count,
+                'total_premium': float(row.lob_premium or 0),
+                'total_commission': float(row.lob_commission or 0)
             })
 
     # ------------------------------------------------------------------
@@ -174,13 +178,13 @@ def get_book_of_business():
     pc_query = _scope(pc_query)
     pc_query = pc_query.group_by(models.LineOfBusiness.business_segment)
 
-    personal_stats  = {'policy_count': 0, 'total_premium': 0, 'total_commission': 0}
-    commercial_stats = {'policy_count': 0, 'total_premium': 0, 'total_commission': 0}
+    personal_stats  = {'count': 0, 'premium': 0, 'commission': 0}
+    commercial_stats = {'count': 0, 'premium': 0, 'commission': 0}
     for row in pc_query.all():
         stats = {
-            'policy_count': row.policy_count,
-            'total_premium': float(row.total_premium or 0),
-            'total_commission': float(row.total_commission or 0)
+            'count': row.policy_count,
+            'premium': float(row.total_premium or 0),
+            'commission': float(row.total_commission or 0)
         }
         if row.business_segment == 'personal':
             personal_stats = stats

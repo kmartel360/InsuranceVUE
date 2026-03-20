@@ -20,11 +20,9 @@
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ client.name }}</h2>
-         
           <Tag
-            v-if="!client.active"
-            value="Inactive"
-            severity="danger"
+            :value="client.active ? 'Active' : 'Inactive'"
+            :severity="client.active ? 'success' : 'danger'"
             class="text-xs"
           />
         </div>
@@ -56,6 +54,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
              <!-- Customer Code -->
             <InfoField label="Customer Code" :value="client.customer_code" mono />
+            <!-- Status -->
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-1">Status</p>
+              <Tag
+                :value="client.active ? 'Active' : 'Inactive'"
+                :severity="client.active ? 'success' : 'danger'"
+                class="text-xs"
+              />
+            </div>
             <InfoField label="Customer Type" 
             :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
             :severity="client.customer_type === 'commercial' ? 'warn' : 'info'" />
@@ -278,7 +285,7 @@
                       <Button icon="pi pi-times-circle" size="small" text severity="danger" v-tooltip.top="'Cancel'" :disabled="p.policy_status !== 'active'" @click.stop="onCancel(p)" />
                       <Button icon="pi pi-ban" size="small" text severity="danger" v-tooltip.top="'Non-Renew'" :disabled="p.policy_status !== 'active'" @click.stop="onNonRenew(p)" />
                       <Button icon="pi pi-clock" size="small" text severity="warn" v-tooltip.top="'Mark Lapsed'" :disabled="p.policy_status !== 'active'" @click.stop="onLapsed(p)" />
-                      <Button v-if="p.policy_status !== 'active'" icon="pi pi-undo" size="small" text severity="info" v-tooltip.top="'Reinstate'" @click.stop="onReinstate(p)" />
+                      <Button v-if="p.policy_status !== 'active' && p.policy_status !== 'renewed'" icon="pi pi-undo" size="small" text severity="info" v-tooltip.top="'Reinstate'" @click.stop="onReinstate(p)" />
                     </div>
                   </template>
                 </Column>
@@ -924,9 +931,14 @@ const actionItems = computed(() => [
         icon: 'pi pi-sitemap',
         command: () => toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'Merge Client is not yet implemented.', life: 3000 }),
       },
-    ],
-  },
-])
+          {
+            label: client.value?.active ? 'Deactivate Client' : 'Activate Client',
+            icon: client.value?.active ? 'pi pi-user-minus' : 'pi pi-user-plus',
+            command: () => toggleClientActive(),
+          },
+        ],
+      },
+    ])
 
 // ── Document dialogs ────────────────────────────────────────────────────────
 const showGenerateDialog = ref(false)
@@ -1111,6 +1123,27 @@ function openChangeCodeDialog() {
   showChangeCodeDialog.value = true
 }
 
+async function toggleClientActive() {
+  if (!client.value) return
+  const willBeActive = !client.value.active
+  try {
+    await clientsApi.update(client.value.customer_code, {
+      active: willBeActive,
+      version: client.value.version,
+    })
+    client.value.active = willBeActive
+    toast.add({
+      severity: willBeActive ? 'success' : 'warn',
+      summary: willBeActive ? 'Client Activated' : 'Client Deactivated',
+      detail: `${client.value.name} has been ${willBeActive ? 'activated' : 'deactivated'}.`,
+      life: 3000,
+    })
+  } catch (err) {
+    const e = err as { response?: { data?: { message?: string } }; message?: string }
+    toast.add({ severity: 'error', summary: 'Update failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+  }
+}
+
 async function submitChangeCode() {
   changeCodeError.value = ''
   if (!/^\d{6}$/.test(newCode.value)) {
@@ -1198,10 +1231,12 @@ function txLabel(type: string | null | undefined): string {
 
 function statusSeverity(status: string): 'success' | 'danger' | 'warn' | 'secondary' {
   switch (status) {
-    case 'active':      return 'success'
-    case 'cancelled':   return 'danger'
-    case 'lapsed':      return 'warn'
-    default:            return 'secondary'
+    case 'active':       return 'success'
+    case 'cancelled':    return 'danger'
+    case 'lapsed':       return 'warn'
+    case 'non_renewed':  return 'secondary'
+    case 'renewed':      return 'secondary'
+    default:             return 'secondary'
   }
 }
 

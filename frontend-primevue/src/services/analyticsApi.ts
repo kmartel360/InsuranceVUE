@@ -76,6 +76,7 @@ export interface BookLob {
   name: string
   policy_count: number
   total_premium: number
+  total_commission: number
 }
 
 export interface BookCompany {

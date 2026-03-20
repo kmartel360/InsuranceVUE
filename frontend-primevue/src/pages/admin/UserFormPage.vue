@@ -2,6 +2,29 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
+
+// ── PrimeVue component imports (required — not auto-registered) ───────────────
+import Button from 'primevue/button'
+import Card from 'primevue/card'
+import Checkbox from 'primevue/checkbox'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import Dialog from 'primevue/dialog'
+import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import MultiSelect from 'primevue/multiselect'
+import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
+import Tab from 'primevue/tab'
+import TabList from 'primevue/tablist'
+import TabPanel from 'primevue/tabpanel'
+import TabPanels from 'primevue/tabpanels'
+import Tabs from 'primevue/tabs'
+import Tag from 'primevue/tag'
+import Textarea from 'primevue/textarea'
+import Toast from 'primevue/toast'
+
 import userManagementApi from '@/services/userManagementApi'
 import { brokeragesApi, branchesApi, userAgreementsApi } from '@/services/organizationsApi'
 
@@ -53,11 +76,12 @@ const form = ref({
   license_province: '',
 })
 
-const selectedBrokerageBranches = computed(() =>
-  form.value.brokerage_id
-    ? branches.value.filter(b => b.brokerage_id === form.value.brokerage_id)
-    : []
-)
+// Coerce both sides to Number to avoid string/int mismatch when API returns IDs as strings
+const selectedBrokerageBranches = computed(() => {
+  if (!form.value.brokerage_id) return []
+  const bid = Number(form.value.brokerage_id)
+  return branches.value.filter(b => Number(b.brokerage_id) === bid)
+})
 
 const formValid = computed(() => {
   if (!form.value.email) return false
@@ -68,6 +92,40 @@ const formValid = computed(() => {
   }
   return true
 })
+
+// ─── Security (password reset) state ─────────────────────────────────────────
+
+const securityForm = ref({ newPassword: '', confirmPassword: '' })
+const savingPassword = ref(false)
+
+const passwordsMatch = computed(() =>
+  !securityForm.value.confirmPassword || securityForm.value.newPassword === securityForm.value.confirmPassword
+)
+
+const resetPasswordAdmin = async () => {
+  if (!securityForm.value.newPassword) {
+    toast.add({ severity: 'warn', summary: 'Validation', detail: 'New password is required.', life: 3000 })
+    return
+  }
+  if (!passwordsMatch.value) {
+    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Passwords do not match.', life: 3000 })
+    return
+  }
+  if (securityForm.value.newPassword.length < 6) {
+    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Password must be at least 6 characters.', life: 3000 })
+    return
+  }
+  savingPassword.value = true
+  try {
+    await userManagementApi.resetPassword(Number(route.params.id), securityForm.value.newPassword)
+    toast.add({ severity: 'success', summary: 'Done', detail: 'Password updated successfully.', life: 3000 })
+    securityForm.value = { newPassword: '', confirmPassword: '' }
+  } catch (err: any) {
+    toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error || 'Failed to update password.', life: 4000 })
+  } finally {
+    savingPassword.value = false
+  }
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -124,8 +182,8 @@ const loadUser = async () => {
       first_name: (user as any).first_name || pi.first_name || '',
       middle_name: (user as any).middle_name || pi.middle_name || '',
       last_name: (user as any).last_name || pi.last_name || '',
-      brokerage_id: user.brokerage_id ?? null,
-      branch_id: user.branch_id ?? null,
+      brokerage_id: user.brokerage_id != null ? Number(user.brokerage_id) : null,
+      branch_id: user.branch_id != null ? Number(user.branch_id) : null,
       user_level: (user as any).user_level || 'agent',
       department: (user as any).department || '',
       employment_type: (user as any).employment_type || 'full_time',
@@ -202,8 +260,8 @@ const saveUser = async () => {
     } else {
       await userManagementApi.createUser({ ...userData, password: form.value.password, confirmed: true })
       toast.add({ severity: 'success', summary: 'Created', detail: 'User created successfully.', life: 3000 })
+      setTimeout(() => router.push(backRoute.value), 800)
     }
-    setTimeout(() => router.push(backRoute.value), 800)
   } catch (err: any) {
     toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error || 'Failed to save user.', life: 4000 })
   } finally {
@@ -298,6 +356,8 @@ onMounted(async () => {
 </script>
 
 <template>
+  <Toast />
+
   <div>
     <!-- ── Page Header ──────────────────────────────────────────────────────── -->
     <div class="flex items-center gap-3 mb-6">
@@ -324,6 +384,9 @@ onMounted(async () => {
         </Tab>
         <Tab v-if="isEditMode" value="agreements">
           <i class="pi pi-dollar mr-2" />Commission Agreements
+        </Tab>
+        <Tab v-if="isEditMode" value="security">
+          <i class="pi pi-lock mr-2" />Security
         </Tab>
       </TabList>
 
@@ -689,6 +752,62 @@ onMounted(async () => {
             </template>
           </Card>
         </TabPanel>
+
+        <!-- ── Security Tab ────────────────────────────────────────────────── -->
+        <TabPanel v-if="isEditMode" value="security">
+          <Card>
+            <template #content>
+              <div class="max-w-md">
+                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                  Reset Password
+                </h3>
+                <p class="text-sm text-surface-500 mb-4">
+                  Set a new password for <strong class="text-surface-900">{{ form.email }}</strong>.
+                  The user will be able to log in with the new password immediately.
+                </p>
+
+                <div class="flex flex-col gap-4">
+                  <div>
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                      New Password <span class="text-red-500">*</span>
+                    </label>
+                    <InputText
+                      v-model="securityForm.newPassword"
+                      type="password"
+                      placeholder="Min. 6 characters"
+                      class="w-full"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                      Confirm New Password <span class="text-red-500">*</span>
+                    </label>
+                    <InputText
+                      v-model="securityForm.confirmPassword"
+                      type="password"
+                      placeholder="Repeat new password"
+                      class="w-full"
+                      :class="securityForm.confirmPassword && !passwordsMatch ? 'p-invalid' : ''"
+                    />
+                    <small v-if="securityForm.confirmPassword && !passwordsMatch" class="text-red-500 text-xs mt-1">
+                      Passwords do not match
+                    </small>
+                  </div>
+                  <div class="pt-2">
+                    <Button
+                      label="Update Password"
+                      icon="pi pi-lock"
+                      :loading="savingPassword"
+                      :disabled="!securityForm.newPassword || !passwordsMatch"
+                      @click="resetPasswordAdmin"
+                    />
+                  </div>
+                </div>
+              </div>
+            </template>
+          </Card>
+        </TabPanel>
+
       </TabPanels>
     </Tabs>
   </div>

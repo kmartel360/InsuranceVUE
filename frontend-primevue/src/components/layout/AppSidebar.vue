@@ -117,9 +117,7 @@ const navItems = [
   { label: 'Dashboard',   to: '/dashboard',   icon: 'pi-home'        },
   { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
   { label: 'Contacts',    to: '/contacts',    icon: 'pi-address-book' },
-  { label: 'Policies',    to: '/policies',    icon: 'pi-file'        },
   { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
-  { label: 'Commissions', to: '/commissions',     icon: 'pi-percentage'    },
   { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },
   { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },
   { label: 'Reports',     to: '/reports',          icon: 'pi-chart-bar'     },
@@ -130,12 +128,6 @@ const navItems = [
 
 const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }
 
-const adminSubItems = [
-  { label: 'Template Management', to: '/admin/template-management', icon: 'pi-cog' },
-  { label: 'Visual Builder',      to: '/admin/visual-builder',      icon: 'pi-pen-to-square' },
-  { label: 'Application Builder', to: '/admin/application-builder', icon: 'pi-file-edit' },
-  { label: 'Document Templates',  to: '/admin/document-templates',  icon: 'pi-file' },
-]
 
 async function handleLogout() {
   auth.logout()

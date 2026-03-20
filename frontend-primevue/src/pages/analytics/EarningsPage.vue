@@ -388,14 +388,17 @@ const lobChartOptions = computed<ApexOptions>(() => {
     chart: { type: 'bar', toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
     plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '60%' } },
     colors: ['#6366f1'],
-    // xaxis.categories drives the left-side labels in a horizontal bar chart
+    // xaxis.categories drives the left-side labels in a horizontal bar chart;
+    // xaxis.labels.formatter formats the bottom numeric axis (receives number values)
     xaxis: {
       categories: sorted.map(l => l.name),
-      labels: { style: { fontSize: '11px' } },
+      labels: {
+        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        style: { fontSize: '11px' },
+      },
     },
     yaxis: {
       labels: {
-        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
         style: { fontSize: '11px' },
         maxWidth: 160,
       },

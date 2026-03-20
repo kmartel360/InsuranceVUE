@@ -262,15 +262,24 @@ class PolicyEventHandler:
             if premium_val is not None:
                 policy.latest_premium = current + premium_val
         
-        # 12. Update policy.is_active and policy_status based on transaction type
+        # 12. Update policy.is_active, policy_status, and term_type based on transaction type
         if transaction_type in self.CANCEL_TYPES:
-            # XLC/CANCEL/NRW/LAP: Mark policy as inactive
+            # XLC/NRW/LAP: Mark policy as inactive
             policy.is_active = False
             policy.policy_status = self.POLICY_STATUS_MAP.get(transaction_type, 'cancelled')
         elif transaction_type in self.REINSTATE_TYPES:
-            # REI/REINSTATE/REINSTATEMENT: Mark policy as active again
+            # REI: Mark policy as active again
             policy.is_active = True
             policy.policy_status = 'active'
+        elif transaction_type in self.REPLACE_TYPES:
+            # NBS/RWL/RII/REW: Ensure policy is active and set term_type
+            policy.is_active = True
+            policy.policy_status = 'active'
+            if transaction_type == 'NBS':
+                policy.term_type = 'NBS'
+            else:
+                # RWL/REW/RII — use is_renewal flag, defaulting to RWL for renewals
+                policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
         
         # 13. Aggregate policy.actual_commission from all events
         total_actual_commission = db.session.query(
@@ -321,19 +330,30 @@ class PolicyEventHandler:
         ).all()
         
         if not events:
-            # No events, reset to defaults
+            # No events — check if this term was superseded by a renewal
             policy.latest_premium = policy.premium or Decimal('0')
-            policy.is_active = True
             policy.actual_commission = Decimal('0')
             policy.events_json = {}
-            # Check if another policy with same number exists with earlier date
             policy.is_renewal = self._determine_is_renewal(policy)
             policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
+            # A newer term for the same policy_number means this one was renewed
+            newer_term = Policy.query.filter(
+                Policy.policy_number == policy.policy_number,
+                Policy.id != policy.id,
+                Policy.start_date > policy.start_date
+            ).first()
+            if newer_term:
+                policy.is_active = False
+                policy.policy_status = 'renewed'
+            else:
+                policy.is_active = True
+                policy.policy_status = 'active'
             return
         
         # Initialize state
         latest_premium = policy.premium or Decimal('0')
         is_active = True
+        last_cancel_type = None
         
         # Process events in chronological order
         for event in events:
@@ -350,12 +370,30 @@ class PolicyEventHandler:
             # Update active state
             if tx_type in self.CANCEL_TYPES:
                 is_active = False
+                last_cancel_type = tx_type
             elif tx_type in self.REINSTATE_TYPES:
                 is_active = True
+                last_cancel_type = None
         
         # Apply calculated state
         policy.latest_premium = latest_premium
         policy.is_active = is_active
+        
+        # Derive policy_status from final event state
+        if not is_active and last_cancel_type:
+            policy.policy_status = self.POLICY_STATUS_MAP.get(last_cancel_type, 'cancelled')
+        elif is_active:
+            # Active from event history — check if superseded by a newer renewal term
+            newer_term = Policy.query.filter(
+                Policy.policy_number == policy.policy_number,
+                Policy.id != policy.id,
+                Policy.start_date > policy.start_date
+            ).first()
+            if newer_term:
+                policy.is_active = False
+                policy.policy_status = 'renewed'
+            else:
+                policy.policy_status = 'active'
         
         # Aggregate actual_commission
         total_actual_commission = sum(

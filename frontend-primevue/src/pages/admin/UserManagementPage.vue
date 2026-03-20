@@ -2,6 +2,22 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
+
+// ── PrimeVue component imports (required — not auto-registered) ───────────────
+import Button from 'primevue/button'
+import Card from 'primevue/card'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import Dialog from 'primevue/dialog'
+import IconField from 'primevue/iconfield'
+import InputIcon from 'primevue/inputicon'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import Paginator from 'primevue/paginator'
+import Select from 'primevue/select'
+import Tag from 'primevue/tag'
+import Toast from 'primevue/toast'
+
 import userManagementApi from '@/services/userManagementApi'
 import { brokeragesApi, branchesApi } from '@/services/organizationsApi'
 
@@ -151,6 +167,7 @@ onMounted(async () => {
 </script>
 
 <template>
+  <Toast />
   <div>
     <!-- ── Page Header ──────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 mb-6">

@@ -419,6 +419,8 @@ def perform_policy_action(id):
                 'commission_rate': commission_rate,
                 'is_renewal': True,
                 'is_active': True,
+                'policy_status': 'active',
+                'term_type': 'RWL',
                 # Carry forward assignment/billing fields from the previous term
                 'branch_id': policy.branch_id or _resolved_branch_id,
                 'writing_user_id': _current_user_id or policy.writing_user_id,
@@ -429,6 +431,10 @@ def perform_policy_action(id):
             new_policy = policy_schema.load(new_policy_data, session=db.session)
             # issued_at is dump_only in schema — set directly on model
             new_policy.issued_at = datetime.utcnow()
+            # Explicitly set state fields in case schema auto_field drops them
+            new_policy.is_active = True
+            new_policy.policy_status = 'active'
+            new_policy.term_type = 'RWL'
             db.session.add(new_policy)
             db.session.flush()  # Get new_policy.id
             
@@ -458,8 +464,9 @@ def perform_policy_action(id):
                 )
                 db.session.add(new_auto_coverage)
             
-            # Mark the old policy term as inactive
+            # Mark the old policy term as inactive/renewed
             policy.is_active = False
+            policy.policy_status = 'renewed'
             db.session.add(policy)
             
             # Create RWL event for the renewal - use event_data as base to preserve validated data
