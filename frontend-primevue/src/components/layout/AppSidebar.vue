@@ -1,8 +1,13 @@
 <template>
   <aside
     :class="[
-      'flex flex-col h-full transition-all duration-200 shrink-0 bg-navy-900',
-      collapsed ? 'w-[68px]' : 'w-[260px]',
+      'flex flex-col bg-navy-900 transition-all duration-300',
+      // Mobile: fixed overlay controlled by transform
+      'fixed inset-y-0 left-0 z-50 w-[260px]',
+      mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
+      // Desktop: back to normal flow
+      'md:static md:z-auto md:translate-x-0 md:shadow-none md:h-full md:shrink-0',
+      collapsed ? 'md:w-[68px]' : 'md:w-[260px]',
     ]"
     style="border-right: 1px solid rgba(255,255,255,0.08);"
   >
@@ -14,13 +19,20 @@
       <div class="w-8 h-8 rounded-lg bg-navy-300 flex items-center justify-center shrink-0">
         <i class="pi pi-shield text-navy-900 text-sm" />
       </div>
-      <span v-if="!collapsed" class="font-semibold text-white truncate text-sm">
+      <span v-if="!collapsed" class="font-semibold text-white truncate text-sm flex-1">
         InsureManager
       </span>
+      <!-- Close button — mobile only -->
+      <button
+        class="md:hidden ml-auto flex items-center justify-center w-8 h-8 rounded-lg text-navy-300 hover:text-white hover:bg-white/10 border-none cursor-pointer bg-transparent shrink-0"
+        @click.stop="emit('close')"
+      >
+        <i class="pi pi-times text-sm" />
+      </button>
     </div>
 
-    <!-- Navigation -->
-    <nav class="flex-1 overflow-y-auto py-3">
+    <!-- Navigation: clicking any item closes the mobile drawer -->
+    <nav class="flex-1 overflow-y-auto py-3" @click="emit('close')">
       <ul class="list-none m-0 p-0 space-y-0.5 px-2">
         <li v-for="item in navItems" :key="item.to">
           <RouterLink :to="item.to" custom v-slot="{ navigate, isActive }">
@@ -108,7 +120,8 @@
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-defineProps<{ collapsed: boolean }>()
+defineProps<{ collapsed: boolean; mobileOpen?: boolean }>()
+const emit = defineEmits<{ close: [] }>()
 
 const router = useRouter()
 const auth = useAuthStore()
