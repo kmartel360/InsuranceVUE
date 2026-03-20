@@ -85,6 +85,8 @@ const props = defineProps<{
     description?: string
   }
   enabledCoverages?: string[] | null
+  /** When provided, only render components whose IDs appear in this list (in the given order). */
+  onlyComponentIds?: number[]
 }>()
 
 const emit = defineEmits<{
@@ -126,7 +128,15 @@ async function loadSections(): Promise<void> {
       } as unknown as FormComponent & { _order: number }
     })
 
-    sections.value = processed.sort((a, b) => (a as any)._order - (b as any)._order)
+    // If the caller restricts which components to show (and in what order), apply that filter.
+    if (props.onlyComponentIds && props.onlyComponentIds.length > 0) {
+      const idOrder = props.onlyComponentIds
+      sections.value = idOrder
+        .map(id => processed.find(c => c.id === id))
+        .filter((c): c is FormComponent & { _order: number } => c != null)
+    } else {
+      sections.value = processed.sort((a, b) => (a as any)._order - (b as any)._order)
+    }
   } catch (err) {
     console.error('[DynamicStep] Failed to load sections:', err)
     sections.value = []

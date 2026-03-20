@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { VueDraggable } from 'vue-draggable-plus'
+import Stepper from 'primevue/stepper'
+import StepList from 'primevue/steplist'
+import Step from 'primevue/step'
+import StepPanels from 'primevue/steppanels'
+import StepPanel from 'primevue/steppanel'
+import DynamicStep from '@/components/wizard/DynamicStep.vue'
 import {
   templateManagementApi,
   type ApplicationType,
@@ -19,9 +25,32 @@ const availableSteps = ref<WizardStep[]>([])
 
 // Wizard state
 const wizardMode = ref(false)
-const currentTabValue = ref('0')
+const builderCurrentStep = ref('0')
 const editingApplication = ref<ApplicationType | null>(null)
 const previewMode = ref(false)
+const previewCurrentStep = ref('0')
+const previewFormData = ref<Record<number, Record<string, any>>>({})
+
+const includedSteps = computed(() => availableSteps.value.filter(s => s.included))
+
+const previewCurrentStepIndex = computed(() => parseInt(previewCurrentStep.value, 10))
+const isPreviewLastStep = computed(() =>
+  includedSteps.value.length > 0 && previewCurrentStepIndex.value === includedSteps.value.length - 1
+)
+
+const builderCurrentStepIndex = computed(() => parseInt(builderCurrentStep.value, 10))
+const isBuilderLastStep = computed(() =>
+  availableSteps.value.length > 0 && builderCurrentStepIndex.value === availableSteps.value.length - 1
+)
+
+function getStepFormData(stepId: number): Record<string, any> {
+  if (!previewFormData.value[stepId]) previewFormData.value[stepId] = {}
+  return previewFormData.value[stepId]
+}
+
+function setStepFormData(stepId: number, val: Record<string, any>): void {
+  previewFormData.value[stepId] = val
+}
 
 // Dialog state
 const newApplicationDialog = ref(false)
@@ -202,7 +231,7 @@ const editApplication = (app: ApplicationType) => {
     })
   }
 
-  currentTabValue.value = '0'
+  builderCurrentStep.value = '0'
   previewMode.value = false
   wizardMode.value = true
 }
@@ -215,6 +244,7 @@ const closeWizard = () => {
 
 const togglePreviewMode = () => {
   previewMode.value = !previewMode.value
+  previewCurrentStep.value = '0'
 }
 
 // ─── Coverage helpers ──────────────────────────────────────────────────────────
@@ -484,15 +514,84 @@ onMounted(loadData)
       </div>
 
       <Message v-if="previewMode" severity="info" :closable="false" class="mb-4">
-        <strong>Preview Mode</strong> — showing included components for each step as they would appear in the wizard.
+        <strong>Preview Mode</strong> — this is exactly how the wizard will appear to users.
       </Message>
 
-      <!-- Tabs for steps -->
-      <Card class="mb-4">
-        <template #content>
-          <Tabs v-model:value="currentTabValue" scrollable>
-            <TabList>
-              <Tab
+      <!-- ── PREVIEW MODE: full Stepper matching the real wizard ───────── -->
+      <template v-if="previewMode">
+        <div v-if="includedSteps.length === 0" class="text-center py-12 text-surface-400 text-sm">
+          No steps are included in this application type.
+        </div>
+        <template v-else>
+          <Stepper v-model:value="previewCurrentStep" class="w-full" linear>
+            <StepList>
+              <Step
+                v-for="(step, idx) in includedSteps"
+                :key="step.id"
+                :value="String(idx)"
+              >
+                <span class="text-sm">{{ step.name }}</span>
+              </Step>
+            </StepList>
+
+            <StepPanels>
+              <StepPanel
+                v-for="(step, idx) in includedSteps"
+                :key="step.id"
+                :value="String(idx)"
+                class="p-0 pt-6"
+              >
+                <DynamicStep
+                  :step-config="{ id: step.id, ...(step.name ? { name: step.name } : {}), ...(step.description ? { description: step.description } : {}) }"
+                  :modelValue="getStepFormData(step.id)"
+                  :enabled-coverages="coverageSections.filter(c => c.enabled).map(c => c.code)"
+                  :only-component-ids="step.children.filter(c => c.included).map(c => c.id)"
+                  @update:modelValue="setStepFormData(step.id, $event)"
+                />
+              </StepPanel>
+            </StepPanels>
+          </Stepper>
+
+          <!-- Footer nav matching the real wizard -->
+          <div class="flex items-center justify-end gap-2 pt-4 border-t border-surface-200 mt-2">
+            <Button
+              v-if="previewCurrentStepIndex > 0"
+              label="Previous"
+              icon="pi pi-arrow-left"
+              severity="secondary"
+              outlined
+              size="small"
+              @click="previewCurrentStep = String(previewCurrentStepIndex - 1)"
+            />
+            <Button
+              v-if="!isPreviewLastStep"
+              label="Next"
+              icon="pi pi-arrow-right"
+              icon-pos="right"
+              size="small"
+              @click="previewCurrentStep = String(previewCurrentStepIndex + 1)"
+            />
+            <Button
+              v-else
+              label="Submit Application"
+              icon="pi pi-send"
+              icon-pos="right"
+              size="small"
+              disabled
+            />
+          </div>
+        </template>
+      </template>
+
+      <!-- ── BUILDER MODE: step-by-step editor ─────────────────────── -->
+      <template v-else>
+        <div v-if="availableSteps.length === 0" class="text-center py-12 text-surface-400 text-sm">
+          No steps found. Steps are loaded from the section library.
+        </div>
+        <template v-else>
+          <Stepper v-model:value="builderCurrentStep" class="w-full">
+            <StepList>
+              <Step
                 v-for="(step, index) in availableSteps"
                 :key="step.id"
                 :value="String(index)"
@@ -506,14 +605,15 @@ onMounted(loadData)
                   />
                   <span>{{ step.name }}</span>
                 </div>
-              </Tab>
-            </TabList>
+              </Step>
+            </StepList>
 
-            <TabPanels>
-              <TabPanel
+            <StepPanels>
+              <StepPanel
                 v-for="(step, index) in availableSteps"
                 :key="step.id"
                 :value="String(index)"
+                class="p-0 pt-6"
               >
                 <!-- Step header -->
                 <div class="flex justify-between items-start mb-6">
@@ -530,54 +630,8 @@ onMounted(loadData)
                   </div>
                 </div>
 
-                <!-- ── Preview Mode ───────────────────────────────────────── -->
-                <div v-if="previewMode">
-                  <Message v-if="!step.included" severity="warn" :closable="false">
-                    This step is excluded and will not appear in the wizard.
-                  </Message>
-                  <div v-else>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3">
-                      Included Components
-                    </p>
-                    <div v-if="step.children.filter(c => c.included).length === 0" class="text-sm text-surface-400 italic">
-                      No components included for this step.
-                    </div>
-                    <div class="flex flex-col gap-2">
-                      <div
-                        v-for="comp in step.children.filter(c => c.included)"
-                        :key="comp.id"
-                        class="flex items-center gap-3 px-4 py-3 rounded-lg border border-surface-200 bg-surface-50"
-                      >
-                        <i class="pi pi-file text-surface-400 text-sm" />
-                        <div>
-                          <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
-                          <p class="text-xs text-surface-500 m-0">{{ comp.section_type }}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Coverage summary for coverage schedule step -->
-                    <div v-if="isCoverageScheduleStep(step)" class="mt-4">
-                      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3">
-                        Enabled Coverage Sections
-                      </p>
-                      <div class="flex flex-wrap gap-2">
-                        <Tag
-                          v-for="c in coverageSections.filter(s => s.enabled)"
-                          :key="c.code"
-                          :value="c.label"
-                          severity="success"
-                        />
-                        <span v-if="coverageSections.filter(s => s.enabled).length === 0" class="text-sm text-surface-400 italic">
-                          No coverage sections enabled.
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- ── Builder Mode ───────────────────────────────────────── -->
-                <div v-else>
+                <!-- ── Builder content ─────────────────────────────────── -->
+                <div>
                   <Message v-if="!step.included" severity="info" :closable="false" class="mb-4">
                     This step is excluded. Enable it using the toggle above to configure its components.
                   </Message>
@@ -674,27 +728,48 @@ onMounted(loadData)
                     </div>
                   </template>
                 </div>
-              </TabPanel>
-            </TabPanels>
-          </Tabs>
-        </template>
-      </Card>
+              </StepPanel>
+            </StepPanels>
+          </Stepper>
 
-      <!-- Wizard footer -->
-      <div class="flex items-center justify-between mt-2">
-        <Button
-          label="Close"
-          severity="secondary"
-          text
-          @click="closeWizard"
-        />
-        <Button
-          label="Save Configuration"
-          icon="pi pi-save"
-          severity="success"
-          @click="saveConfiguration"
-        />
-      </div>
+          <!-- Builder footer nav -->
+          <div class="flex items-center justify-between pt-4 border-t border-surface-200 mt-4">
+            <Button
+              label="Close"
+              severity="secondary"
+              text
+              @click="closeWizard"
+            />
+            <div class="flex items-center gap-2">
+              <Button
+                v-if="builderCurrentStepIndex > 0"
+                label="Previous"
+                icon="pi pi-arrow-left"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="builderCurrentStep = String(builderCurrentStepIndex - 1)"
+              />
+              <Button
+                v-if="!isBuilderLastStep"
+                label="Next"
+                icon="pi pi-arrow-right"
+                icon-pos="right"
+                severity="secondary"
+                outlined
+                size="small"
+                @click="builderCurrentStep = String(builderCurrentStepIndex + 1)"
+              />
+              <Button
+                label="Save Configuration"
+                icon="pi pi-save"
+                severity="success"
+                @click="saveConfiguration"
+              />
+            </div>
+          </div>
+        </template>
+      </template> <!-- end builder mode -->
     </template>
 
     <!-- ── New Application Dialog ──────────────────────────────────────────── -->

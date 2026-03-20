@@ -124,6 +124,7 @@
               :stepConfig="stepConfigs[idx]"
               :modelValue="formData"
               :enabled-coverages="selectedApplicationType.available_coverages ?? null"
+              :only-component-ids="step.components"
               @update:modelValue="formData = $event"
             />
           </StepPanel>
