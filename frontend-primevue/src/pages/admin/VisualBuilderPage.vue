@@ -25,6 +25,7 @@ import {
   type LibraryComponent,
   type FieldDef,
 } from '@/services/templateManagementApi'
+import DynamicStep from '@/components/wizard/DynamicStep.vue'
 
 const toast = useToast()
 
@@ -36,6 +37,7 @@ const libraryComponents = ref<LibraryComponent[]>([])
 const currentTab = ref<string>('')
 
 const previewMode = ref(false)
+const previewFormData = ref<Record<string, any>>({})
 const drawerOpen = ref(false)
 const isDragOver = ref<number | null>(null) // step id being hovered
 const searchQuery = ref('')
@@ -519,99 +521,96 @@ onMounted(loadData)
             </div>
           </div>
 
-          <!-- Drop zone -->
-          <div
-            class="min-h-40 rounded-xl border-2 border-dashed transition-colors p-4 space-y-3"
-            :class="
-              isDragOver === step.id
-                ? 'border-primary-400 bg-primary-50'
-                : 'border-surface-200 bg-surface-50'
-            "
-            @dragover="onDragOver($event, step.id)"
-            @dragleave="onDragLeave"
-            @drop="onDrop($event, step)"
-          >
-            <!-- Component cards -->
-            <div
-              v-for="comp in step.children"
-              :key="comp.id"
-              class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
-            >
-              <i class="pi pi-file-edit text-surface-400 text-base shrink-0" />
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
-                <p class="text-xs text-surface-500 m-0 mt-0.5">
-                  {{ comp.section_type ?? 'form' }}
-                  <template v-if="!previewMode && (comp as any).field_schema?.fields?.length">
-                    · {{ (comp as any).field_schema.fields.length }} field(s)
-                  </template>
-                </p>
-              </div>
-
-              <!-- Preview: show fields -->
-              <div
-                v-if="previewMode && (comp as any).field_schema?.fields?.length"
-                class="flex flex-wrap gap-1 flex-1"
-              >
-                <Tag
-                  v-for="f in (comp as any).field_schema.fields"
-                  :key="f.key || f.name"
-                  :value="f.label || f.key || f.name"
-                  severity="secondary"
-                />
-              </div>
-
-              <div class="flex items-center gap-1 shrink-0">
-                <Button
-                  icon="pi pi-pencil"
-                  severity="secondary"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip.top="'Edit component definition'"
-                  @click="openComponentDialog(comp as LibraryComponent)"
-                />
-                <Button
-                  icon="pi pi-times"
-                  severity="danger"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip.top="'Remove from step'"
-                  @click="unlinkComponent(step, comp as LibraryComponent)"
-                />
-              </div>
-            </div>
-
-            <!-- Empty drop hint -->
-            <div
-              v-if="step.children.length === 0"
-              class="flex flex-col items-center justify-center py-8 text-surface-400"
-            >
-              <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
-              <p class="text-xs m-0">
-                Drag a component here or
-                <button
-                  class="text-primary cursor-pointer underline border-none bg-transparent p-0"
-                  @click="drawerOpen = true"
-                >
-                  open library
-                </button>
-              </p>
-            </div>
-          </div>
-
-          <!-- Add from library shortcut -->
-          <div class="mt-3 flex justify-center">
-            <Button
-              label="Add Component from Library"
-              icon="pi pi-plus"
-              severity="secondary"
-              size="small"
-              text
-              @click="drawerOpen = true"
+          <!-- ── Preview mode: render actual form ─────────────────────── -->
+          <div v-if="previewMode" class="rounded-xl border border-surface-200 bg-white p-5">
+            <DynamicStep
+              :step-config="{ id: step.id, ...(step.name ? { name: step.name } : {}), ...(step.description ? { description: step.description } : {}) }"
+              v-model="previewFormData"
             />
           </div>
+
+          <!-- ── Edit mode: drop zone + component cards ─────────────────── -->
+          <template v-else>
+            <!-- Drop zone -->
+            <div
+              class="min-h-40 rounded-xl border-2 border-dashed transition-colors p-4 space-y-3"
+              :class="
+                isDragOver === step.id
+                  ? 'border-primary-400 bg-primary-50'
+                  : 'border-surface-200 bg-surface-50'
+              "
+              @dragover="onDragOver($event, step.id)"
+              @dragleave="onDragLeave"
+              @drop="onDrop($event, step)"
+            >
+              <!-- Component cards -->
+              <div
+                v-for="comp in step.children"
+                :key="comp.id"
+                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
+              >
+                <i class="pi pi-file-edit text-surface-400 text-base shrink-0" />
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
+                  <p class="text-xs text-surface-500 m-0 mt-0.5">
+                    {{ comp.section_type ?? 'form' }}
+                    <template v-if="(comp as any).field_schema?.fields?.length">
+                      · {{ (comp as any).field_schema.fields.length }} field(s)
+                    </template>
+                  </p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <Button
+                    icon="pi pi-pencil"
+                    severity="secondary"
+                    text
+                    rounded
+                    size="small"
+                    v-tooltip.top="'Edit component definition'"
+                    @click="openComponentDialog(comp as LibraryComponent)"
+                  />
+                  <Button
+                    icon="pi pi-times"
+                    severity="danger"
+                    text
+                    rounded
+                    size="small"
+                    v-tooltip.top="'Remove from step'"
+                    @click="unlinkComponent(step, comp as LibraryComponent)"
+                  />
+                </div>
+              </div>
+
+              <!-- Empty drop hint -->
+              <div
+                v-if="step.children.length === 0"
+                class="flex flex-col items-center justify-center py-8 text-surface-400"
+              >
+                <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
+                <p class="text-xs m-0">
+                  Drag a component here or
+                  <button
+                    class="text-primary cursor-pointer underline border-none bg-transparent p-0"
+                    @click="drawerOpen = true"
+                  >
+                    open library
+                  </button>
+                </p>
+              </div>
+            </div>
+
+            <!-- Add from library shortcut -->
+            <div class="mt-3 flex justify-center">
+              <Button
+                label="Add Component from Library"
+                icon="pi pi-plus"
+                severity="secondary"
+                size="small"
+                text
+                @click="drawerOpen = true"
+              />
+            </div>
+          </template>
         </TabPanel>
       </TabPanels>
     </Tabs>
