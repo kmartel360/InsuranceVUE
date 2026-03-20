@@ -104,7 +104,7 @@
       <div>
         <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Address</label>
         <div class="space-y-2">
-          <InputText v-model="form.address1" placeholder="Street address" class="w-full" size="small" />
+          <AddressAutocomplete v-model="form.address1" size="small" @address-selected="fillAddress" />
           <InputText v-model="form.address2" placeholder="Apt / Suite / Unit (optional)" class="w-full" size="small" />
           <div class="grid grid-cols-3 gap-2">
             <InputText v-model="form.city" placeholder="City" class="w-full" size="small" />
@@ -144,6 +144,7 @@ import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { clientsApi, type Client, type PhoneEntry, type EmailEntry } from '@/services/clientsApi'
+import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
 
 // ─── Props / emits ───────────────────────────────────────────────────────────
 
@@ -273,6 +274,15 @@ function buildDisplayName(f: FormData): string {
     }
   }
   return name
+}
+
+// ─── Address autocomplete ────────────────────────────────────────────────────
+
+function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
+  form.value.address1    = d.street
+  form.value.city        = d.city
+  form.value.province    = d.province
+  form.value.postal_code = d.postalCode
 }
 
 // ─── Submit ──────────────────────────────────────────────────────────────────

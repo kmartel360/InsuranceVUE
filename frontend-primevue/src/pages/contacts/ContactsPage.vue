@@ -141,11 +141,9 @@
         <!-- Address 1 -->
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 1</label>
-          <InputText
+          <AddressAutocomplete
             v-model="form.address1"
-            placeholder="Street address"
-            class="w-full"
-            maxlength="512"
+            @address-selected="fillAddress"
           />
         </div>
 
@@ -227,6 +225,7 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Dialog from 'primevue/dialog'
 import { contactsApi, type Contact, type ContactPayload } from '@/services/contactsApi'
+import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
@@ -317,6 +316,13 @@ function resetForm() {
 
 function isFormValid() {
   return form.value.name.trim().length > 0 && (form.value.province?.length ?? 0) <= 2
+}
+
+function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
+  form.value.address1    = d.street
+  form.value.city        = d.city
+  form.value.province    = d.province
+  form.value.postal_code = d.postalCode
 }
 
 async function submitForm() {

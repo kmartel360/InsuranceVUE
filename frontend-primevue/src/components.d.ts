@@ -14,6 +14,7 @@ declare module 'vue' {
     Accordion: typeof import('primevue/accordion')['default']
     ActivityDialog: typeof import('./components/ActivityDialog.vue')['default']
     ActivityFieldsSection: typeof import('./components/ActivityFieldsSection.vue')['default']
+    AddressAutocomplete: typeof import('./components/ui/AddressAutocomplete.vue')['default']
     AppHeader: typeof import('./components/layout/AppHeader.vue')['default']
     AppSidebar: typeof import('./components/layout/AppSidebar.vue')['default']
     Avatar: typeof import('primevue/avatar')['default']

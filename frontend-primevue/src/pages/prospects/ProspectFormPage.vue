@@ -184,7 +184,7 @@
             <div class="grid grid-cols-2 gap-4">
               <div class="col-span-2">
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Street Address</label>
-                <InputText v-model="form.address" class="w-full" placeholder="Street address" />
+                <AddressAutocomplete v-model="form.address" @address-selected="fillAddress" />
               </div>
               <div>
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">City</label>
@@ -249,6 +249,7 @@ import RadioButton from 'primevue/radiobutton'
 import Textarea from 'primevue/textarea'
 import Card from 'primevue/card'
 import { prospectsApi, type Prospect, type ProspectInput } from '@/services/prospectsApi'
+import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
 
 const router = useRouter()
 const route  = useRoute()
@@ -378,6 +379,15 @@ async function loadProspect() {
   } finally {
     pageLoading.value = false
   }
+}
+
+// ─── Address autocomplete ────────────────────────────────────────────────────
+
+function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
+  form.value.address     = d.street
+  form.value.city        = d.city
+  form.value.province    = d.province
+  form.value.postal_code = d.postalCode
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
