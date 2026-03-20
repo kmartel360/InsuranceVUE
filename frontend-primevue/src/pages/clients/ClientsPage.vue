@@ -47,7 +47,7 @@
             </Column>
             <Column header="Matched Policy" style="width: 140px">
               <template #body="{ data }">
-                <span v-if="data.matching_policy" class="text-primary font-medium text-sm">
+                <span v-if="data.matching_policy" class="text-sm font-semibold text-primary">
                   {{ data.matching_policy }}
                 </span>
                 <span v-else class="text-surface-300">—</span>

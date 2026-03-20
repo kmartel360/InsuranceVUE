@@ -184,7 +184,7 @@
             <Tab value="quotes">
               <i class="pi pi-clock mr-1.5" />
               Quotes
-              <span v-if="quotePolicies.length" class="ml-1.5 text-xs bg-amber-100 text-amber-600 rounded-full px-2 py-0.5">
+              <span v-if="quotePolicies.length" class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5">
                 {{ quotePolicies.length }}
               </span>
             </Tab>
@@ -299,7 +299,7 @@
                       </template>
                       <Column header="Type" style="width: 160px">
                         <template #body="{ data: ev }">
-                          <span class="font-medium text-surface-800">{{ txLabel(ev.transaction_type) }}</span>
+                          <span class="font-semibold text-surface-900">{{ txLabel(ev.transaction_type) }}</span>
                           <span v-if="ev.transaction_type" class="ml-1 text-surface-400">({{ ev.transaction_type }})</span>
                         </template>
                       </Column>
@@ -499,7 +499,7 @@
                 </Column>
                 <Column header="Title" style="min-width: 180px">
                   <template #body="{ data: a }">
-                    <span class="text-sm font-medium text-surface-800">{{ a.title }}</span>
+                    <span class="text-sm font-semibold text-surface-900">{{ a.title }}</span>
                   </template>
                 </Column>
                 <Column header="Type" style="width: 160px">
@@ -644,7 +644,7 @@
       :modal="true"
     >
       <div class="space-y-4 pt-1">
-        <p class="text-sm text-surface-600 m-0">
+        <p class="text-sm text-surface-700 m-0">
           This will update the customer code and all related records
           (policies, documents, activities, etc.).
         </p>
@@ -652,7 +652,7 @@
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Current Code
           </label>
-          <p class="text-sm font-mono text-surface-700 m-0">{{ client?.customer_code }}</p>
+          <p class="text-sm font-semibold text-surface-900 m-0">{{ client?.customer_code }}</p>
         </div>
         <div>
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -718,7 +718,7 @@
       modal
       :closable="!deleteLoading"
     >
-      <p class="text-sm text-surface-600 m-0 pt-1">
+      <p class="text-sm text-surface-700 m-0 pt-1">
         Delete quote <strong>{{ deletingQuote?.policy_number }}</strong>? This cannot be undone.
       </p>
       <template #footer>
@@ -790,7 +790,7 @@ const InfoField = defineComponent({
   setup(props) {
     return () => h('div', [
       h('p', { class: 'text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5' }, props.label),
-      h('p', { class: ['text-sm m-0', props.mono ? 'font-mono text-surface-700' : 'text-surface-800'] }, props.value ?? '—'),
+      h('p', { class: ['text-sm m-0', props.mono ? 'font-semibold text-surface-900' : 'text-surface-900'] }, props.value ?? '—'),
     ])
   },
 })

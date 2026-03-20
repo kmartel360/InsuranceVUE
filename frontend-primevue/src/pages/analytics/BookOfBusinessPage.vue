@@ -53,7 +53,7 @@
         <Card>
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">My Commission</p>
-            <p class="text-2xl font-bold text-indigo-600 m-0">{{ fmt(data.summary.total_commission) }}</p>
+            <p class="text-2xl font-bold text-primary m-0">{{ fmt(data.summary.total_commission) }}</p>
             <p class="text-xs text-surface-400 m-0 mt-1">total commission</p>
           </template>
         </Card>
@@ -74,11 +74,11 @@
             <div class="grid grid-cols-2 gap-2 mt-3">
               <div class="text-center">
                 <span class="text-xs text-surface-400 block">Personal</span>
-                <span class="text-sm font-semibold text-blue-600">{{ fmt(data.summary.personal?.premium ?? 0) }}</span>
+                <span class="text-sm font-semibold text-primary">{{ fmt(data.summary.personal?.premium ?? 0) }}</span>
               </div>
               <div class="text-center">
                 <span class="text-xs text-surface-400 block">Commercial</span>
-                <span class="text-sm font-semibold text-amber-600">{{ fmt(data.summary.commercial?.premium ?? 0) }}</span>
+                <span class="text-sm font-semibold text-emerald-600">{{ fmt(data.summary.commercial?.premium ?? 0) }}</span>
               </div>
             </div>
           </template>
@@ -94,7 +94,7 @@
               <div class="flex items-center justify-between border-b border-surface-100 pb-3">
                 <span class="text-sm text-surface-500">Policies</span>
                 <div class="text-right">
-                  <span class="text-sm font-semibold text-surface-800">{{ data.summary.personal?.count ?? 0 }}</span>
+                  <span class="text-sm font-semibold text-surface-900">{{ data.summary.personal?.count ?? 0 }}</span>
                   <span class="text-xs text-surface-400 ml-2">
                     {{ pct(data.summary.personal?.count ?? 0, data.summary.total_policies) }}
                   </span>
@@ -103,7 +103,7 @@
               <div class="flex items-center justify-between border-b border-surface-100 pb-3">
                 <span class="text-sm text-surface-500">Premium</span>
                 <div class="text-right">
-                  <span class="text-sm font-semibold text-surface-800">{{ fmt(data.summary.personal?.premium ?? 0) }}</span>
+                  <span class="text-sm font-semibold text-surface-900">{{ fmt(data.summary.personal?.premium ?? 0) }}</span>
                   <span class="text-xs text-surface-400 ml-2">
                     {{ pct(data.summary.personal?.premium ?? 0, data.summary.total_premium) }}
                   </span>
@@ -111,7 +111,7 @@
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-sm text-surface-500">Commission</span>
-                <span class="text-sm font-semibold text-indigo-600">{{ fmt(data.summary.personal?.commission ?? 0) }}</span>
+                <span class="text-sm font-semibold text-primary">{{ fmt(data.summary.personal?.commission ?? 0) }}</span>
               </div>
             </div>
           </template>
@@ -127,7 +127,7 @@
               <div class="flex items-center justify-between border-b border-surface-100 pb-3">
                 <span class="text-sm text-surface-500">Policies</span>
                 <div class="text-right">
-                  <span class="text-sm font-semibold text-surface-800">{{ data.summary.commercial?.count ?? 0 }}</span>
+                  <span class="text-sm font-semibold text-surface-900">{{ data.summary.commercial?.count ?? 0 }}</span>
                   <span class="text-xs text-surface-400 ml-2">
                     {{ pct(data.summary.commercial?.count ?? 0, data.summary.total_policies) }}
                   </span>
@@ -136,7 +136,7 @@
               <div class="flex items-center justify-between border-b border-surface-100 pb-3">
                 <span class="text-sm text-surface-500">Premium</span>
                 <div class="text-right">
-                  <span class="text-sm font-semibold text-surface-800">{{ fmt(data.summary.commercial?.premium ?? 0) }}</span>
+                  <span class="text-sm font-semibold text-surface-900">{{ fmt(data.summary.commercial?.premium ?? 0) }}</span>
                   <span class="text-xs text-surface-400 ml-2">
                     {{ pct(data.summary.commercial?.premium ?? 0, data.summary.total_premium) }}
                   </span>
@@ -144,7 +144,7 @@
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-sm text-surface-500">Commission</span>
-                <span class="text-sm font-semibold text-indigo-600">{{ fmt(data.summary.commercial?.commission ?? 0) }}</span>
+                <span class="text-sm font-semibold text-primary">{{ fmt(data.summary.commercial?.commission ?? 0) }}</span>
               </div>
             </div>
           </template>
@@ -218,7 +218,7 @@
                       <div class="flex items-center gap-2">
                         <div class="flex-1 bg-surface-200 rounded-full h-1.5">
                           <div
-                            class="bg-indigo-400 h-1.5 rounded-full"
+                            class="bg-primary h-1.5 rounded-full"
                             :style="{ width: `${pct(lob.total_premium, company.total_premium, true)}%` }"
                           />
                         </div>
@@ -307,18 +307,37 @@ const donutSeries = computed(() => {
 const donutOptions = computed<ApexOptions>(() => ({
   chart: { type: 'donut', fontFamily: 'Inter, sans-serif' },
   labels: ['Personal', 'Commercial'],
-  colors: ['#3b82f6', '#f59e0b'],
+  colors: ['#687A8F', '#10b981'],
   legend: { position: 'bottom', fontSize: '12px' },
   plotOptions: {
     pie: {
       donut: {
-        size: '60%',
+        size: '65%',
         labels: {
           show: true,
+          name: {
+            show: true,
+            fontSize: '12px',
+            fontWeight: 500,
+            color: '#6b7280',
+            offsetY: -4,
+          },
+          value: {
+            show: true,
+            fontSize: '18px',
+            fontWeight: 700,
+            color: '#152638',
+            offsetY: 4,
+            formatter: (v: string) => fmtShort(parseFloat(v)),
+          },
           total: {
             show: true,
+            showAlways: true,
             label: 'Total',
-            formatter: () => fmt(data.value?.summary?.total_premium ?? 0),
+            fontSize: '11px',
+            fontWeight: 500,
+            color: '#9ca3af',
+            formatter: () => fmtShort(data.value?.summary?.total_premium ?? 0),
           },
         },
       },
@@ -342,7 +361,7 @@ const companyChartOptions = computed<ApexOptions>(() => {
   return {
     chart: { type: 'bar', toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
     plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '60%' } },
-    colors: ['#6366f1'],
+    colors: ['#687A8F'],
     // xaxis.categories drives the left-side bar labels in a horizontal chart;
     // xaxis.labels.formatter formats the bottom numeric axis (receives number values)
     xaxis: {
@@ -372,6 +391,14 @@ function fmt(v: number | null | undefined): string {
   return new Intl.NumberFormat('en-CA', {
     style: 'currency', currency: 'CAD', maximumFractionDigits: 0,
   }).format(v)
+}
+
+/** Compact format for chart centre label: $1.2M / $850K / $12K */
+function fmtShort(v: number | null | undefined): string {
+  if (v == null) return '—'
+  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`
+  if (v >= 1_000)     return `$${Math.round(v / 1_000)}K`
+  return `$${Math.round(v)}`
 }
 
 function pct(part: number, total: number | null | undefined, raw?: boolean): string | number {

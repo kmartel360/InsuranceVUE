@@ -32,7 +32,7 @@
             <Card>
               <template #content>
                 <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">{{ currentMonthName }} Budget</p>
-                <p class="text-2xl font-bold text-blue-600 m-0">{{ fmt(currentMonthBudget) }}</p>
+                <p class="text-2xl font-bold text-primary m-0">{{ fmt(currentMonthBudget) }}</p>
                 <p class="text-xs text-surface-400 m-0 mt-1">Current month</p>
               </template>
             </Card>
@@ -59,7 +59,7 @@
           <!-- Toolbar -->
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <span class="text-sm text-surface-500">
-              Showing <span class="font-semibold text-surface-800">{{ filteredBudgets.length }}</span> categories
+              Showing <span class="font-semibold text-surface-900">{{ filteredBudgets.length }}</span> categories
             </span>
             <div class="flex gap-2">
               <Button

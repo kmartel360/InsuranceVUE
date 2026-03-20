@@ -52,7 +52,7 @@
         <Card>
           <template #content>
             <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Renewals</p>
-            <p class="text-2xl font-bold text-blue-600 m-0">{{ fmt(data.summary.renewal) }}</p>
+            <p class="text-2xl font-bold text-sky-700 m-0">{{ fmt(data.summary.renewal) }}</p>
             <p class="text-xs text-surface-400 m-0 mt-1">
               {{ pct(data.summary.renewal, data.summary.total) }} of total
             </p>
@@ -90,7 +90,7 @@
       <!-- ── Year-over-year line chart ───────────────────────────── -->
       <Card v-if="yoyData">
         <template #title>
-          <span class="text-sm font-semibold text-surface-700">Year-over-Year Comparison</span>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Year-over-Year Comparison</span>
           <span class="text-xs text-surface-400 font-normal ml-2">
             FY {{ selectedYear }} vs FY {{ selectedYear - 1 }} &mdash; months elapsed in current year
           </span>
@@ -130,7 +130,7 @@
             </Column>
             <Column field="renewal" header="Renewals" sortable style="width: 150px">
               <template #body="{ data: row }: { data: EarningsMonthly }">
-                <span class="text-sm font-semibold text-blue-700">{{ fmt(row.renewal) }}</span>
+                <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
               </template>
             </Column>
             <Column field="total" header="Total" sortable style="width: 140px">
@@ -170,7 +170,7 @@
             </Column>
             <Column field="renewal" header="Renewals" sortable style="width: 150px">
               <template #body="{ data: row }: { data: EarningsBreakdown }">
-                <span class="text-sm font-semibold text-blue-700">{{ fmt(row.renewal) }}</span>
+                <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
               </template>
             </Column>
             <Column field="total" header="Total" sortable style="width: 140px">
@@ -336,7 +336,7 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
   return {
     chart: { type: 'bar', stacked: true, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
     plotOptions: { bar: { columnWidth: '60%', borderRadius: 3 } },
-    colors: ['#059669', '#2563eb'],
+    colors: ['#10b981', '#0369a1'],
     xaxis: {
       categories: sorted.map(m => fmtMonthShort(m.month)),
       labels: { style: { fontSize: '11px' } },
@@ -354,10 +354,10 @@ const monthlyChartOptions = computed<ApexOptions>(() => {
         const label = w.globals.labels[dataPointIndex] ?? ''
         return `<div style="padding:8px 12px;font-size:12px;font-family:Inter,sans-serif;min-width:180px">
           <div style="font-weight:600;margin-bottom:6px;color:#374151">${label}</div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#059669">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#10b981">
             <span>New Business</span><span style="font-weight:600">${fmt(nb)}</span>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:16px;color:#2563eb;margin-top:4px">
+          <div style="display:flex;justify-content:space-between;gap:16px;color:#0284c7;margin-top:4px">
             <span>Renewal</span><span style="font-weight:600">${fmt(ren)}</span>
           </div>
           <div style="display:flex;justify-content:space-between;gap:16px;border-top:1px solid #e5e7eb;margin-top:6px;padding-top:5px;font-weight:700;color:#111827">
@@ -387,7 +387,7 @@ const lobChartOptions = computed<ApexOptions>(() => {
   return {
     chart: { type: 'bar', toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
     plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: '60%' } },
-    colors: ['#6366f1'],
+    colors: ['#687A8F'],
     // xaxis.categories drives the left-side labels in a horizontal bar chart;
     // xaxis.labels.formatter formats the bottom numeric axis (receives number values)
     xaxis: {
@@ -442,7 +442,7 @@ const yoySeries = computed(() => {
 const yoyChartOptions = computed<ApexOptions>(() => ({
   chart: { type: 'line', toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
   stroke: { width: [3, 2], curve: 'smooth', dashArray: [0, 6] },
-  colors: ['#6366f1', '#94a3b8'],
+  colors: ['#687A8F', '#909EAE'],
   markers: { size: [4, 3] },
   xaxis: {
     categories: yoyData.value?.labels ?? [],

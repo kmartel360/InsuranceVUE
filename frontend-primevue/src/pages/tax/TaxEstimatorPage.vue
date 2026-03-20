@@ -532,7 +532,7 @@ const maritalStatusOptions = [
     <Card>
       <template #title>
         <div class="flex flex-wrap items-center gap-3">
-          <i class="pi pi-calculator text-lg text-surface-600" />
+          <i class="pi pi-calculator text-lg text-surface-400" />
           <h2 class="text-xl font-semibold text-surface-900 m-0">Tax Estimator</h2>
           <span class="text-sm text-surface-500 m-0">Ontario · {{ taxYear }}</span>
 
@@ -547,7 +547,7 @@ const maritalStatusOptions = [
             </span>
             <span
               v-else-if="saveStatus === 'saving'"
-              class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-primary"
             >
               <i class="pi pi-spin pi-spinner" />
               Saving…
@@ -1108,14 +1108,14 @@ const maritalStatusOptions = [
                 v-if="totalVehicleExpenses === 0 && grossRevenue > 50000"
                 class="text-sm text-surface-700 flex gap-2 items-start"
               >
-                <i class="pi pi-car text-blue-500 mt-0.5 shrink-0" />
+                <i class="pi pi-car text-sky-600 mt-0.5 shrink-0" />
                 <span>Consider tracking vehicle expenses if you drive for business</span>
               </li>
               <li
                 v-if="totalHomeOfficeExpenses === 0"
                 class="text-sm text-surface-700 flex gap-2 items-start"
               >
-                <i class="pi pi-home text-blue-500 mt-0.5 shrink-0" />
+                <i class="pi pi-home text-sky-600 mt-0.5 shrink-0" />
                 <span>If you work from home, consider claiming home office expenses</span>
               </li>
               <li class="text-sm text-surface-700 flex gap-2 items-start">

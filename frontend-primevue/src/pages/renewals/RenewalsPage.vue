@@ -28,14 +28,14 @@
     <!-- Empty state --------------------------------------------------------->
     <div v-else-if="terms.length === 0" class="text-center py-20">
       <i class="pi pi-calendar-times text-5xl text-surface-300 mb-4 block" />
-      <p class="text-base font-semibold text-surface-600 m-0">No policies expiring in {{ selectedMonthLabel }}</p>
+      <p class="text-sm font-semibold text-surface-700 m-0">No policies expiring in {{ selectedMonthLabel }}</p>
       <p class="text-sm text-surface-400 m-0 mt-1">Try selecting a different month</p>
     </div>
 
     <!-- Results ----------------------------------------------------------->
     <template v-else>
       <p class="text-sm text-surface-500 mb-3">
-        <span class="font-semibold text-surface-800">{{ terms.length }}</span>
+        <span class="font-semibold text-surface-900">{{ terms.length }}</span>
         {{ terms.length === 1 ? 'policy' : 'policies' }} expiring in {{ selectedMonthLabel }}
       </p>
 

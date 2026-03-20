@@ -44,7 +44,7 @@
         </Card>
         <Card class="!shadow-sm text-center">
           <template #content>
-            <div class="text-2xl font-bold text-blue-600">{{ stats?.total_policies ?? 0 }}</div>
+            <div class="text-2xl font-bold text-surface-700">{{ stats?.total_policies ?? 0 }}</div>
             <div class="text-xs uppercase tracking-wide text-surface-400 mt-1">Policies</div>
           </template>
         </Card>
@@ -148,7 +148,7 @@
               @click="router.push({ path: `/admin/users/${u.id}/edit`, query: { back: 'branch', branchId: String(branchId) } })"
             >
               <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full bg-surface-200 flex items-center justify-center text-xs font-semibold text-surface-600">
+                <div class="w-8 h-8 rounded-full bg-surface-200 flex items-center justify-center text-xs font-semibold text-surface-700">
                   {{ (u.first_name?.[0] ?? u.username[0]).toUpperCase() }}
                 </div>
                 <div>

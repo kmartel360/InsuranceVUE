@@ -70,7 +70,7 @@
                   <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0 flex-1">
                       <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-2">{{ card.label }}</p>
-                      <p class="text-3xl font-bold text-surface-900 m-0 leading-none">
+                      <p class="text-2xl font-bold text-surface-900 m-0 leading-none">
                         <template v-if="cardStats !== null">{{ card.value }}</template>
                         <Skeleton v-else height="2.25rem" width="3.5rem" />
                       </p>
@@ -98,7 +98,7 @@
                   <div v-for="perf in perfCards" :key="perf.label" class="space-y-3">
                     <div class="flex items-center gap-2">
                       <span :class="['w-2.5 h-2.5 rounded-full shrink-0', perf.dotClass]" />
-                      <span class="text-sm font-semibold text-surface-800">{{ perf.label }}</span>
+                      <span class="text-sm font-semibold text-surface-900">{{ perf.label }}</span>
                     </div>
                     <div class="flex justify-between items-baseline">
                       <span class="text-xs text-surface-400 uppercase tracking-wide">Premium</span>
@@ -249,7 +249,7 @@
                   <i class="pi pi-spin pi-spinner text-surface-400" />
                 </div>
                 <div v-else-if="overdueActivities.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  <i class="pi pi-check-circle text-teal-500 mr-1" />
+                  <i class="pi pi-check-circle text-emerald-500 mr-1" />
                   All caught up!
                 </div>
                 <div v-else class="space-y-2">
@@ -348,7 +348,7 @@
                   </div>
                   <div class="flex justify-between items-baseline">
                     <span class="text-xs text-surface-400 uppercase tracking-wide">Renewal Commission</span>
-                    <span class="text-sm font-semibold text-blue-700">{{ fmt(ytdEarnings.renewalcommission) }}</span>
+                    <span class="text-sm font-semibold text-sky-700">{{ fmt(ytdEarnings.renewalcommission) }}</span>
                   </div>
                   <div class="h-px bg-surface-100" />
                   <div class="flex justify-between items-baseline">
@@ -483,11 +483,11 @@
           </button>
           <button
             v-else
-            class="w-7 h-7 rounded bg-teal-50 hover:bg-teal-100 flex items-center justify-center shrink-0"
+            class="w-7 h-7 rounded bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center shrink-0"
             title="Add"
             @click="addCard(card.id)"
           >
-            <i class="pi pi-plus text-teal-600 text-xs" />
+            <i class="pi pi-plus text-emerald-600 text-xs" />
           </button>
         </div>
       </div>
@@ -679,8 +679,8 @@ const kpiCards = computed(() => {
       sub: s ? `${s.activeClients} active` : null as string | null,
       subClass: 'text-surface-400',
       icon: 'pi-users',
-      bgClass: 'bg-blue-50',
-      textClass: 'text-blue-500',
+      bgClass: 'bg-sky-50',
+      textClass: 'text-sky-600',
     },
     {
       label: 'Active Policies',
@@ -688,8 +688,8 @@ const kpiCards = computed(() => {
       sub: s ? `${s.totalPolicies} total` : null as string | null,
       subClass: 'text-surface-400',
       icon: 'pi-file',
-      bgClass: 'bg-teal-50',
-      textClass: 'text-teal-600',
+      bgClass: 'bg-emerald-50',
+      textClass: 'text-emerald-600',
     },
     {
       label: 'Open Activities',
@@ -697,17 +697,17 @@ const kpiCards = computed(() => {
       sub: null as string | null,
       subClass: '',
       icon: 'pi-clock',
-      bgClass: 'bg-amber-50',
-      textClass: 'text-amber-600',
+      bgClass: 'bg-surface-100',
+      textClass: 'text-surface-500',
     },
     {
       label: 'Overdue',
       value: overdue,
       sub: overdue ? 'Requires attention' : 'All caught up',
-      subClass: overdue ? 'text-red-500 font-medium' : 'text-teal-600',
+      subClass: overdue ? 'text-red-500 font-medium' : 'text-emerald-600',
       icon: 'pi-exclamation-triangle',
-      bgClass: overdue ? 'bg-red-50' : 'bg-teal-50',
-      textClass: overdue ? 'text-red-500' : 'text-teal-600',
+      bgClass: overdue ? 'bg-red-50' : 'bg-emerald-50',
+      textClass: overdue ? 'text-red-500' : 'text-emerald-600',
     },
   ]
 })
@@ -726,8 +726,8 @@ const perfCards = computed(() => {
       label: 'Renewals',
       premium: s?.renewalpremium ?? 0,
       commission: s?.renewalcommission ?? 0,
-      dotClass: 'bg-blue-500',
-      commClass: 'text-blue-700',
+      dotClass: 'bg-sky-500',
+      commClass: 'text-sky-700',
     },
     {
       label: 'Total',
