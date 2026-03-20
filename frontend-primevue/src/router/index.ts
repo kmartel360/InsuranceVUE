@@ -54,6 +54,12 @@ const router = createRouter({
           meta: { title: 'Contacts' },
         },
         {
+          path: 'activities',
+          name: 'activities',
+          component: () => import('@/pages/activities/ActivitiesPage.vue'),
+          meta: { title: 'Activities' },
+        },
+        {
           path: 'policies',
           name: 'policies',
           component: () => import('@/pages/policies/PoliciesPage.vue'),

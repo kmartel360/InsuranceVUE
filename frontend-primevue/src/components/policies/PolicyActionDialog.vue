@@ -129,6 +129,40 @@
             :placeholder="isEndOfTerm ? 'e.g. Non-payment, Client declined, Insurer withdrew...' : ''"
           />
         </div>
+
+        <!-- Activity logging -->
+        <div v-if="clientCustomerCode" class="border-t border-surface-200 pt-4">
+          <div class="flex items-center gap-2 mb-3">
+            <Checkbox v-model="logActivity" :binary="true" input-id="logActivityAction" />
+            <label for="logActivityAction" class="text-sm text-surface-700 cursor-pointer select-none">Log an activity for this action</label>
+          </div>
+          <div v-if="logActivity" class="flex flex-col gap-3">
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Activity Title</label>
+              <InputText v-model="activityTitle" class="w-full" maxlength="200" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Priority</label>
+                <Select
+                  v-model="activityPriority"
+                  :options="activityPriorityOptions"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Follow-up Date</label>
+                <DatePicker v-model="activityFollowUpDate" date-format="yy-mm-dd" show-clear class="w-full" />
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
+              <Textarea v-model="activityDescription" rows="2" maxlength="1000" class="w-full" placeholder="Optional notes about this action..." />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -148,7 +182,10 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import Select from 'primevue/select'
+import Checkbox from 'primevue/checkbox'
+import DatePicker from 'primevue/datepicker'
 import { api } from '@/services/api'
+import { activitiesApi, type ActivityType, type ActivityPriority } from '@/services/activitiesApi'
 import type { Policy } from '@/services/clientsApi'
 
 type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
@@ -174,8 +211,10 @@ const props = withDefaults(defineProps<{
   modelValue: boolean
   policy: Policy | null
   action?: PolicyAction
+  clientCustomerCode?: string
 }>(), {
   action: 'renewal',
+  clientCustomerCode: undefined,
 })
 
 const emit = defineEmits<{
@@ -187,6 +226,41 @@ const emit = defineEmits<{
 const loading = ref(false)
 const agreementOptions = ref<AgreementOption[]>([])
 const loadingAgreements = ref(false)
+
+// ── Activity logging ──────────────────────────────────────────────────────────
+const logActivity = ref(false)
+const activityTitle = ref('')
+const activityPriority = ref<ActivityPriority>('medium')
+const activityFollowUpDate = ref<Date | null>(null)
+const activityDescription = ref('')
+
+const activityPriorityOptions = [
+  { label: 'Low',    value: 'low' },
+  { label: 'Medium', value: 'medium' },
+  { label: 'High',   value: 'high' },
+  { label: 'Urgent', value: 'urgent' },
+]
+
+function activityTypeForAction(a: PolicyAction): ActivityType {
+  switch (a) {
+    case 'renewal':       return 'policy_renewal'
+    case 'policy_change': return 'policy_change'
+    case 'cancel':        return 'policy_cancellation'
+    default:              return 'manual'
+  }
+}
+
+function defaultActivityTitle(a: PolicyAction, policyNumber: string): string {
+  const titles: Record<PolicyAction, string> = {
+    renewal:       `Policy Renewed — ${policyNumber}`,
+    policy_change: `Policy Change — ${policyNumber}`,
+    cancel:        `Policy Cancelled — ${policyNumber}`,
+    reinstate:     `Policy Reinstated — ${policyNumber}`,
+    non_renew:     `Non-Renewal — ${policyNumber}`,
+    lapse:         `Policy Lapsed — ${policyNumber}`,
+  }
+  return titles[a] ?? `Policy Action — ${policyNumber}`
+}
 
 const form = ref<FormData>({
   start_date: '',
@@ -311,6 +385,13 @@ watch(
       notes: '',
     }
 
+    // Reset activity fields
+    logActivity.value = false
+    activityTitle.value = defaultActivityTitle(props.action, props.policy.policy_number)
+    activityPriority.value = 'medium'
+    activityFollowUpDate.value = null
+    activityDescription.value = ''
+
     agreementOptions.value = []
 
     if (showCommissionField.value) {
@@ -382,6 +463,25 @@ async function submit() {
     if (f.notes?.trim())             payload.notes                     = f.notes.trim()
 
     await api.post(`/policies/${props.policy.id}/actions`, payload)
+
+    // Log activity if requested
+    if (logActivity.value && props.clientCustomerCode) {
+      try {
+        await activitiesApi.create({
+          activity_type: activityTypeForAction(props.action),
+          title: activityTitle.value.trim() || defaultActivityTitle(props.action, props.policy.policy_number),
+          client_customer_code: props.clientCustomerCode,
+          description: activityDescription.value.trim() || (form.value.notes.trim() || undefined),
+          status: 'closed',
+          priority: activityPriority.value,
+          follow_up_date: activityFollowUpDate.value ? activityFollowUpDate.value.toISOString().slice(0, 10) : null,
+          related_policy_id: props.policy.id,
+        })
+      } catch {
+        // Non-critical — don't Surface to user
+      }
+    }
+
     emit('success')
     close()
   } catch (err: unknown) {

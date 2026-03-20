@@ -3024,3 +3024,99 @@ class StatementItem(db.Model):
             'notes': self.notes,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
+
+
+# ─── Prospect ─────────────────────────────────────────────────────────────────
+
+class Prospect(db.Model):
+    """A prospective client tracked through a sales pipeline before conversion."""
+    __tablename__ = 'prospects'
+
+    id = db.Column(db.Integer, primary_key=True)
+
+    # Org ownership
+    brokerage_id = db.Column(db.Integer, db.ForeignKey('brokerages.id', ondelete='SET NULL'), nullable=True, index=True)
+    branch_id    = db.Column(db.Integer, db.ForeignKey('branches.id',   ondelete='SET NULL'), nullable=True, index=True)
+    assigned_user_id = db.Column(db.Integer, db.ForeignKey('users.id',  ondelete='SET NULL'), nullable=True, index=True)
+
+    # Type
+    customer_type = db.Column(db.String(16), nullable=False, default='personal')  # personal | commercial
+
+    # Name
+    first_name   = db.Column(db.String(64))
+    last_name    = db.Column(db.String(64))
+    company_name = db.Column(db.String(128))
+
+    # Contact
+    phones      = db.Column(db.JSON, default=list)
+    emails      = db.Column(db.JSON, default=list)
+    address     = db.Column(db.String(512))
+    city        = db.Column(db.String(128))
+    province    = db.Column(db.String(64))
+    postal_code = db.Column(db.String(32))
+
+    # CRM pipeline
+    source = db.Column(db.String(64))   # referral | cold_call | web | walk_in | other
+    status = db.Column(db.String(32), nullable=False, default='new', index=True)  # new | contacted | quoted | won | lost
+    lines_of_business_interest = db.Column(db.JSON, default=list)  # list of LOB ids
+    estimated_annual_premium   = db.Column(db.Numeric(12, 2))
+    notes          = db.Column(db.Text)
+    follow_up_date = db.Column(db.Date)
+
+    # Conversion
+    converted_at          = db.Column(db.DateTime)
+    converted_client_code = db.Column(db.String(6), db.ForeignKey('client.customer_code', ondelete='SET NULL'), nullable=True)
+
+    # Timestamps
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    brokerage_rel       = db.relationship('Brokerage', foreign_keys=[brokerage_id])
+    branch_rel          = db.relationship('Branch',    foreign_keys=[branch_id])
+    assigned_user_rel   = db.relationship('User',      foreign_keys=[assigned_user_id])
+    converted_client_rel = db.relationship('Client',   foreign_keys=[converted_client_code])
+
+    def __repr__(self):
+        return f'<Prospect {self.id} {self.display_name} [{self.status}]>'
+
+    @property
+    def display_name(self):
+        if self.customer_type == 'commercial' and self.company_name:
+            return self.company_name
+        parts = [p for p in [self.first_name, self.last_name] if p]
+        return ' '.join(parts) if parts else '(No name)'
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'brokerage_id': self.brokerage_id,
+            'branch_id':    self.branch_id,
+            'assigned_user_id': self.assigned_user_id,
+            'assigned_user_name': (
+                self.assigned_user_rel.personal_info.first_name + ' ' + self.assigned_user_rel.personal_info.last_name
+                if self.assigned_user_rel and self.assigned_user_rel.personal_info
+                else self.assigned_user_rel.email if self.assigned_user_rel else None
+            ),
+            'customer_type': self.customer_type,
+            'first_name':   self.first_name,
+            'last_name':    self.last_name,
+            'company_name': self.company_name,
+            'display_name': self.display_name,
+            'phones': self.phones or [],
+            'emails': self.emails or [],
+            'address':     self.address,
+            'city':        self.city,
+            'province':    self.province,
+            'postal_code': self.postal_code,
+            'source': self.source,
+            'status': self.status,
+            'lines_of_business_interest': self.lines_of_business_interest or [],
+            'estimated_annual_premium': float(self.estimated_annual_premium) if self.estimated_annual_premium else None,
+            'notes': self.notes,
+            'follow_up_date': self.follow_up_date.isoformat() if self.follow_up_date else None,
+            'converted_at': self.converted_at.isoformat() if self.converted_at else None,
+            'converted_client_code': self.converted_client_code,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }

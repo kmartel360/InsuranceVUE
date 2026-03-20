@@ -4,7 +4,8 @@
 
 Full-stack insurance broker management system:
 - **Backend**: Flask 3 app factory (`app/create_app()`) + SQLAlchemy + PostgreSQL. All models live in **`models.py`** (root), not `app/`. Run with `python run.py` (port 5000).
-- **Frontend**: Vue 3 + Vuetify 3 (Materio theme) + TypeScript in `frontend-new/`. Dev server via `pnpm dev`.
+- **Frontend (active)**: Vue 3 + **PrimeVue 4** (Aura preset) + Tailwind CSS v4 + TypeScript in `frontend-primevue/`. Dev server via `pnpm dev`. **This is the primary frontend — all new work goes here.**
+- **Frontend (legacy)**: Vue 3 + Vuetify 3 (Materio theme) in `frontend-new/` — kept for reference only, do not add new features here.
 - **Deployment**: Docker Compose — `backend`, `frontend`, and `db` (Postgres 15) services. Build/push via `build-and-push.ps1`.
 
 ## Routing & Blueprint Layout
@@ -38,16 +39,60 @@ except ValidationError as err:
 
 **Audit**: Every mutating request should record the operator. Resolve via `app/utils/audit.py:get_operator()` which reads from `X-Operator` header, `X-User`, or `g.current_user.email`.
 
-## Frontend Patterns
+## Frontend Patterns (PrimeVue — `frontend-primevue/`)
 
-**API client**: All HTTP calls go through the shared Axios instance in `frontend-new/src/services/api.js` (JS) or `api.ts` (TS). It auto-attaches `Authorization: Bearer <token>` and `X-Operator` on every request. Domain-specific service modules wrap it: `commissionsApi.ts`, `statementsApi.ts`, etc.
+**This is the active frontend.** All new pages and components must use PrimeVue 4 + Tailwind CSS v4. Never introduce Vuetify (`VCard`, `VBtn`, etc.) or new `mdi-*` icons in this frontend.
 
-**Icons**: **Always use Lucide icons** (`lucide:*`). Never use `mdi-*` for new code. Older components may still have `ri-*` (Remix) icons — migrate to Lucide when touching those components.
+**API client**: All HTTP calls go through `frontend-primevue/src/services/api.ts` (shared Axios instance). It auto-attaches `Authorization: Bearer <token>` and `X-Operator` on every request. Domain-specific service modules wrap it (e.g., `clientsApi.ts`, `commissionsApi.ts`). Always import `api` from `@/services/api` — never create a second Axios instance.
+
+**Icons**: Use `pi pi-*` (PrimeIcons) for sidebar nav and PrimeVue component icon props. Use `lucide:*` for inline icons inside page content via `<i class="pi pi-*">` or `<span class="...">`. Never use `mdi-*`.
+
 ```vue
-<VIcon icon="lucide:trash-2" />   <!-- correct -->
-<VIcon icon="mdi-delete" />        <!-- wrong -->
+<i class="pi pi-pencil" />             <!-- correct (PrimeIcons) -->
+<Button icon="pi pi-plus" />           <!-- correct in PrimeVue Button -->
+<VIcon icon="mdi-delete" />            <!-- WRONG — no Vuetify here -->
 ```
-Common mappings: `lucide:pencil` (edit), `lucide:trash-2` (delete), `lucide:plus` (add), `lucide:x` (close), `lucide:check` (confirm), `lucide:eye` (view).
+
+**PrimeVue components** — canonical usage:
+```vue
+<!-- Dialog -->
+<Dialog v-model:visible="show" header="Title" :style="{ width: '600px' }" modal>
+
+<!-- Form inputs -->
+<InputText v-model="val" class="w-full" />
+<Textarea v-model="val" rows="3" class="w-full" />
+<Select v-model="val" :options="opts" optionLabel="label" optionValue="value" class="w-full" />
+<AutoComplete v-model="val" :suggestions="list" @complete="search" class="w-full" />
+<DatePicker v-model="val" dateFormat="yy-mm-dd" class="w-full" />
+
+<!-- Tag severity ONLY: success | info | warn | danger | secondary | contrast -->
+<Tag severity="success" value="Active" />
+
+<!-- DataTable -->
+<DataTable :value="rows" size="small" paginator :rows="25">
+  <Column field="x" header="X"> <template #body="{ data }">...</template> </Column>
+</DataTable>
+
+<!-- Buttons -->
+<Button label="Save" icon="pi pi-check" />
+<Button label="Cancel" severity="secondary" />
+<Button icon="pi pi-pencil" text rounded size="small" />
+```
+
+**Types**: Shared interfaces live in each service file (e.g., `clientsApi.ts` exports `Client`, `Policy`). The `types/` folder is currently empty — do not create a separate types file; export types from the relevant service.
+
+**Stores**: Pinia stores in `frontend-primevue/src/stores/`. Auth state via `useAuthStore()`.
+
+**Toast / Confirm**: Use PrimeVue `useToast()` and `useConfirm()` — already wired up globally in `AppLayout.vue`. Import from `primevue/usetoast` and `primevue/useconfirmdialog`.
+
+**Icons**: **Always use `pi pi-*`** (PrimeIcons) for all icons in the PrimeVue frontend.
+Common mappings: `pi-pencil` (edit), `pi-trash` (delete), `pi-plus` (add), `pi-times` (close), `pi-check` (confirm), `pi-eye` (view), `pi-list-check` (activities).
+
+## Legacy Frontend Patterns (`frontend-new/` — reference only)
+
+**API client**: `frontend-new/src/services/api.js`. Domain services like `activitiesApi.ts`, `statementsApi.ts`, etc.
+
+**Icons**: `lucide:*` — do not use in new primevue work.
 
 **Stores**: Pinia stores in `frontend-new/src/stores/`. Auth state (`authStore.user?.is_admin`) gates admin-only UI.
 

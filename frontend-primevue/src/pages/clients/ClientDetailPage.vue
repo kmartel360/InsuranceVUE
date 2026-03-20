@@ -481,7 +481,7 @@
                   icon="pi pi-plus"
                   label="New Activity"
                   size="small"
-                  @click="toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'Activity creation is not yet implemented.', life: 3000 })"
+                  @click="showActivityDialog = true"
                 />
               </div>
               <div v-if="loadingActivities" class="flex justify-center py-10">
@@ -520,6 +520,28 @@
                 <Column header="Description" style="min-width: 200px">
                   <template #body="{ data: a }">
                     <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? '—' }}</span>
+                  </template>
+                </Column>
+                <Column style="width: 90px">
+                  <template #body="{ data: a }">
+                    <Button
+                      v-if="a.status === 'open'"
+                      label="Close"
+                      size="small"
+                      severity="secondary"
+                      text
+                      :loading="closingActivityId === a.id"
+                      @click="toggleActivityStatus(a)"
+                    />
+                    <Button
+                      v-else
+                      label="Reopen"
+                      size="small"
+                      severity="secondary"
+                      text
+                      :loading="closingActivityId === a.id"
+                      @click="toggleActivityStatus(a)"
+                    />
                   </template>
                 </Column>
               </DataTable>
@@ -612,6 +634,13 @@
         </Tabs>
       </template>
     </Card>
+
+    <!-- ── New Activity dialog ───────────────────────────────── -->
+    <ActivityDialog
+      v-model:visible="showActivityDialog"
+      :prefilled-client-code="customerCode"
+      @saved="onActivitySaved"
+    />
 
     <!-- ── Edit Client dialog ─────────────────────────────────── -->
     <ClientFormDialog
@@ -706,6 +735,7 @@
       v-if="issuingQuote"
       v-model="showIssueDialog"
       :quote="issuingQuote"
+      :client-customer-code="customerCode"
       @success="onIssueSuccess"
       @error="onIssueError"
     />
@@ -732,6 +762,7 @@
       v-model="showActionDialog"
       :policy="actionPolicy"
       :action="actionType"
+      :client-customer-code="customerCode"
       @success="onActionSuccess"
       @error="onActionError"
     />
@@ -779,6 +810,8 @@ import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
 import IssueQuoteDialog from '@/components/policies/IssueQuoteDialog.vue'
+import ActivityDialog from '@/components/ActivityDialog.vue'
+import { activitiesApi } from '@/services/activitiesApi'
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
 const InfoField = defineComponent({
@@ -939,6 +972,14 @@ const actionItems = computed(() => [
         ],
       },
     ])
+
+// ── Activity dialog ────────────────────────────────────────────────────────
+const showActivityDialog = ref(false)
+
+function onActivitySaved() {
+  showActivityDialog.value = false
+  loadActivities()
+}
 
 // ── Document dialogs ────────────────────────────────────────────────────────
 const showGenerateDialog = ref(false)
@@ -1382,6 +1423,24 @@ function appStatusSeverity(status: string): 'secondary' | 'info' | 'warn' | 'suc
     case 'submitted': return 'info'
     case 'bound':     return 'success'
     default:          return 'secondary'
+  }
+}
+
+const closingActivityId = ref<number | null>(null)
+
+async function toggleActivityStatus(activity: { id: number; status: string }) {
+  closingActivityId.value = activity.id
+  try {
+    if (activity.status === 'open') {
+      await activitiesApi.markComplete(activity.id)
+    } else {
+      await activitiesApi.reopen(activity.id)
+    }
+    await loadActivities()
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update activity status', life: 3000 })
+  } finally {
+    closingActivityId.value = null
   }
 }
 

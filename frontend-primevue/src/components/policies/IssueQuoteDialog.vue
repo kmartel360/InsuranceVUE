@@ -143,6 +143,36 @@
 
       <!-- Validation error -->
       <p v-if="validationError" class="text-sm text-red-600 m-0">{{ validationError }}</p>
+
+      <!-- Activity logging -->
+      <div v-if="clientCustomerCode" class="border-t border-surface-200 pt-4">
+        <div class="flex items-center gap-2 mb-3">
+          <Checkbox v-model="logActivity" :binary="true" input-id="logActivityIssue" />
+          <label for="logActivityIssue" class="text-sm text-surface-700 cursor-pointer select-none">Log an activity for this action</label>
+        </div>
+        <div v-if="logActivity" class="flex flex-col gap-3">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Activity Title</label>
+            <InputText v-model="activityTitle" class="w-full" maxlength="200" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Priority</label>
+              <Select
+                v-model="activityPriority"
+                :options="activityPriorityOptions"
+                option-label="label"
+                option-value="value"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Follow-up Date</label>
+              <DatePicker v-model="activityFollowUpDate" date-format="yy-mm-dd" show-clear class="w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <template #footer>
@@ -155,6 +185,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '@/services/api'
+import { activitiesApi, type ActivityPriority } from '@/services/activitiesApi'
 import type { Policy } from '@/services/clientsApi'
 import Dialog from 'primevue/dialog'
 import Divider from 'primevue/divider'
@@ -163,6 +194,8 @@ import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
+import DatePicker from 'primevue/datepicker'
 
 interface InsuranceCompany { id: number; name: string }
 interface LOB { id: number; name: string }
@@ -185,6 +218,7 @@ interface FormData {
 const props = defineProps<{
   modelValue: boolean
   quote: Policy
+  clientCustomerCode?: string
 }>()
 
 const emit = defineEmits<{
@@ -207,6 +241,19 @@ const allLOBs            = ref<LOB[]>([])
 const agreementOptions   = ref<AgreementOption[]>([])
 const lobIdsForCompany   = ref<Set<number> | null>(null)
 const validationError    = ref('')
+
+// ── Activity logging ──────────────────────────────────────────────────────────
+const logActivity = ref(false)
+const activityTitle = ref('')
+const activityPriority = ref<ActivityPriority>('medium')
+const activityFollowUpDate = ref<Date | null>(null)
+const activityDescription = ref('')
+const activityPriorityOptions = [
+  { label: 'Low',    value: 'low' },
+  { label: 'Medium', value: 'medium' },
+  { label: 'High',   value: 'high' },
+  { label: 'Urgent', value: 'urgent' },
+]
 
 const form = ref<FormData>({
   policy_number:           '',
@@ -252,6 +299,11 @@ watch(() => props.modelValue, async (open) => {
     statement_month:         currentMonth(),
     notes:                   '',
   }
+  logActivity.value = false
+  activityTitle.value = `Policy Issued — ${q.policy_number}`
+  activityPriority.value = 'medium'
+  activityFollowUpDate.value = null
+  activityDescription.value = ''
   lobIdsForCompany.value = null
   agreementOptions.value = []
 
@@ -413,6 +465,24 @@ async function submit() {
       issuePayload.notes = f.notes.trim()
     }
     await api.post(`/policies/${props.quote.id}/issue`, issuePayload)
+
+    // Log activity if requested
+    if (logActivity.value && props.clientCustomerCode) {
+      try {
+        await activitiesApi.create({
+          activity_type: 'policy_change',
+          title: activityTitle.value.trim() || `Policy Issued — ${form.value.policy_number}`,
+          client_customer_code: props.clientCustomerCode,
+          description: activityDescription.value.trim() || undefined,
+          status: 'closed',
+          priority: activityPriority.value,
+          follow_up_date: activityFollowUpDate.value ? activityFollowUpDate.value.toISOString().slice(0, 10) : null,
+          related_policy_id: props.quote.id,
+        })
+      } catch {
+        // Non-critical
+      }
+    }
 
     emit('success')
     close()
