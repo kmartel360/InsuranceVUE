@@ -14,6 +14,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
+import axios from 'axios'
 import AutoComplete from 'primevue/autocomplete'
 
 interface AddressResult {
@@ -38,7 +39,10 @@ const emit = defineEmits<{
   'address-selected': [data: AddressResult]
 }>()
 
-const GEOAPIFY_KEY = import.meta.env.VITE_GEOAPIFY_KEY as string
+// Env var preferred; hardcoded constant as fallback
+const GEOAPIFY_KEY: string =
+  (import.meta.env.VITE_GEOAPIFY_KEY as string | undefined) ||
+  'c78e1f2b70d540ed801b063c73cc6f92'
 
 const displayValue = ref(props.modelValue ?? '')
 const suggestions = ref<string[]>([])
@@ -69,38 +73,31 @@ async function fetchSuggestions(event: { query: string }) {
     return
   }
 
-  if (!GEOAPIFY_KEY) {
-    console.warn('[AddressAutocomplete] VITE_GEOAPIFY_KEY is not set')
-    return
-  }
-
   try {
-    const url =
-      `https://api.geoapify.com/v1/geocode/autocomplete` +
-      `?text=${encodeURIComponent(q)}` +
-      `&filter=countrycode:ca` +
-      `&limit=5` +
-      `&format=json` +
-      `&apiKey=${GEOAPIFY_KEY}`
-
-    const res = await fetch(url)
-    if (!res.ok) {
-      console.error('[AddressAutocomplete] API error', res.status, await res.text())
-      suggestions.value = []
-      return
-    }
-    const data = await res.json()
+    const { data } = await axios.get(
+      'https://api.geoapify.com/v1/geocode/autocomplete',
+      {
+        params: {
+          text: q,
+          filter: 'countrycode:ca',
+          limit: 5,
+          apiKey: GEOAPIFY_KEY,
+        },
+      }
+    )
 
     resultsMap.clear()
     const next: string[] = []
 
-    for (const r of data.results ?? []) {
-      const houseNum   = (r.housenumber ?? '').trim()
-      const streetName = (r.street ?? '').trim()
+    // Default Geoapify response is GeoJSON: { type: "FeatureCollection", features: [...] }
+    for (const feature of data.features ?? []) {
+      const p = feature.properties ?? {}
+      const houseNum   = (p.housenumber ?? '').trim()
+      const streetName = (p.street ?? '').trim()
       const street     = [houseNum, streetName].filter(Boolean).join(' ')
-      const city       = (r.city ?? r.county ?? '').trim()
-      const province   = (r.state_code ?? '').trim()
-      const postalCode = (r.postcode ?? '').trim()
+      const city       = (p.city ?? p.county ?? '').trim()
+      const province   = (p.state_code ?? '').trim()
+      const postalCode = (p.postcode ?? '').trim()
 
       const label = [street, city, province, postalCode].filter(Boolean).join(', ')
       if (label && street) {
@@ -111,7 +108,7 @@ async function fetchSuggestions(event: { query: string }) {
 
     suggestions.value = next
   } catch (err) {
-    console.error('[AddressAutocomplete] fetch failed', err)
+    console.error('[AddressAutocomplete] request failed', err)
     suggestions.value = []
   }
 }
