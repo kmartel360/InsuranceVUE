@@ -380,9 +380,6 @@ async function generate() {
     }
     const doc = await templateApi.generate(selectedTemplate.value.id, generatePayload)
 
-    // Auto-download
-    triggerDownload(doc.id, doc.filename)
-
     toast.add({
       severity: 'success',
       summary: 'Document Generated',
@@ -397,21 +394,6 @@ async function generate() {
   } finally {
     generating.value = false
   }
-}
-
-function triggerDownload(documentId: number, filename: string) {
-  // Use a temporary anchor pointing at the download endpoint
-  const token = localStorage.getItem('auth_token')
-  const base = import.meta.env.VITE_API_BASE_URL ?? ''
-  const url = `${base}/api/documents/${documentId}/download`
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  // Pass auth token via URL param as fallback (backend will accept both header and ?token=)
-  if (token) a.href += `?token=${encodeURIComponent(token)}`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
 }
 
 function formatFieldLabel(name: string): string {

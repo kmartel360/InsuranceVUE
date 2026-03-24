@@ -132,6 +132,18 @@ const router = createRouter({
           meta: { title: 'Account Settings' },
         },
         {
+          path: 'insurance-companies',
+          name: 'insurance-companies',
+          component: () => import('@/pages/insurance-companies/InsuranceCompaniesPage.vue'),
+          meta: { title: 'Insurance Companies' },
+        },
+        {
+          path: 'insurance-companies/:id',
+          name: 'insurance-company-detail',
+          component: () => import('@/pages/insurance-companies/InsuranceCompanyDetailPage.vue'),
+          meta: { title: 'Insurance Company Detail' },
+        },
+        {
           path: 'admin',
           name: 'admin',
           component: () => import('@/pages/admin/AdminPage.vue'),

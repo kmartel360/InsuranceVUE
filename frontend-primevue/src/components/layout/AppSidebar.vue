@@ -129,10 +129,11 @@ const auth = useAuthStore()
 const navItems = [
   { label: 'Dashboard',   to: '/dashboard',   icon: 'pi-home'        },
   { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
-  { label: 'Prospects',   to: '/prospects',   icon: 'pi-funnel'      },
+  { label: 'Prospects',   to: '/prospects',   icon: 'pi-user'      },
   { label: 'Contacts',    to: '/contacts',    icon: 'pi-address-book' },
   { label: 'Activities',  to: '/activities',  icon: 'pi-list-check'  },
   { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
+  { label: 'Insurers',    to: '/insurance-companies', icon: 'pi-building'    },
   { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },
   { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },
   { label: 'Reports',     to: '/reports',          icon: 'pi-chart-bar'     },

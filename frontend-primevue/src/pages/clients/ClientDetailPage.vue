@@ -564,6 +564,14 @@
                     @click="showUploadDialog = true"
                   />
                   <Button
+                    label="Import"
+                    icon="pi pi-folder-open"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    @click="showImportDialog = true"
+                  />
+                  <Button
                     label="Generate"
                     icon="pi pi-file-export"
                     size="small"
@@ -663,6 +671,14 @@
       :client-code="customerCode"
       :policies="client?.policies ?? []"
       @uploaded="onDocumentUploaded"
+    />
+
+    <!-- ── Import Documents dialog ──────────────────────────── -->
+    <ImportDocumentsDialog
+      v-model="showImportDialog"
+      :client-code="customerCode"
+      :policies="client?.policies ?? []"
+      @imported="loadDocuments"
     />
 
     <!-- ── Change Customer Code dialog ───────────────────────── -->
@@ -806,6 +822,7 @@ import EditEventDialog from '@/components/policies/EditEventDialog.vue'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialog.vue'
 import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
+import ImportDocumentsDialog from '@/components/documents/ImportDocumentsDialog.vue'
 import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
@@ -984,6 +1001,7 @@ function onActivitySaved() {
 // ── Document dialogs ────────────────────────────────────────────────────────
 const showGenerateDialog = ref(false)
 const showUploadDialog = ref(false)
+const showImportDialog = ref(false)
 
 // ── New Policy dialog ──────────────────────────────────────────────────────
 const showNewPolicyDialog = ref(false)
@@ -1454,18 +1472,31 @@ function activityPrioritySeverity(p: string): 'secondary' | 'info' | 'warn' | 'd
   }
 }
 
-function viewDocument(d: ClientDocument) {
-  const base = import.meta.env.VITE_API_BASE_URL ?? ''
-  const token = localStorage.getItem('auth_token')
-  const url = `${base}/api/documents/${d.id}/view${token ? '?token=' + encodeURIComponent(token) : ''}`
-  window.open(url, '_blank')
+async function viewDocument(d: ClientDocument) {
+  try {
+    const response = await api.get(`/documents/${d.id}/view`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data as Blob)
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not open file', life: 3000 })
+  }
 }
 
-function downloadDocument(d: ClientDocument) {
-  const base = import.meta.env.VITE_API_BASE_URL ?? ''
-  const token = localStorage.getItem('auth_token')
-  const url = `${base}/api/documents/${d.id}/download${token ? '?token=' + encodeURIComponent(token) : ''}`
-  window.open(url, '_blank')
+async function downloadDocument(d: ClientDocument) {
+  try {
+    const response = await api.get(`/documents/${d.id}/download`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data as Blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = d.filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not download file', life: 3000 })
+  }
 }
 
 function fileIcon(filename: string): string {
