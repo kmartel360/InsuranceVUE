@@ -572,6 +572,14 @@
                     @click="showImportDialog = true"
                   />
                   <Button
+                    label="Merge"
+                    icon="pi pi-clone"
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    @click="showMergeDialog = true"
+                  />
+                  <Button
                     label="Generate"
                     icon="pi pi-file-export"
                     size="small"
@@ -679,6 +687,14 @@
       :client-code="customerCode"
       :policies="client?.policies ?? []"
       @imported="loadDocuments"
+    />
+
+    <!-- ── Merge Documents dialog ──────────────────────────── -->
+    <MergeDocumentsDialog
+      v-model="showMergeDialog"
+      :client-code="customerCode"
+      :policies="client?.policies ?? []"
+      @merged="loadDocuments"
     />
 
     <!-- ── Change Customer Code dialog ───────────────────────── -->
@@ -823,6 +839,7 @@ import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialog.vue'
 import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
 import ImportDocumentsDialog from '@/components/documents/ImportDocumentsDialog.vue'
+import MergeDocumentsDialog from '@/components/documents/MergeDocumentsDialog.vue'
 import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
@@ -1002,6 +1019,7 @@ function onActivitySaved() {
 const showGenerateDialog = ref(false)
 const showUploadDialog = ref(false)
 const showImportDialog = ref(false)
+const showMergeDialog = ref(false)
 
 // ── New Policy dialog ──────────────────────────────────────────────────────
 const showNewPolicyDialog = ref(false)

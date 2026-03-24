@@ -258,6 +258,12 @@ def issue_policy(id):
                 db.session.rollback()
                 return jsonify({'error': f'Commission calculation failed: {str(ce)}'}), 400
 
+        # Aggregate policy.actual_commission from all events (mirrors event_handler behaviour)
+        policy.actual_commission = sum(
+            (e.actual_commission or Decimal('0'))
+            for e in policy.events
+        )
+
         # Write ledger entries now that the policy is issued
         _ledger_service.write_transaction_entries(policy, nbs_event)
 
