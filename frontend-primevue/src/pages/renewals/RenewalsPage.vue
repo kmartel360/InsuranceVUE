@@ -261,7 +261,8 @@ function onActionError(msg: string) {
 
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString('en-CA')
+  const d = dateStr.includes('T') ? new Date(dateStr) : new Date(dateStr + 'T00:00:00')
+  return d.toLocaleDateString('en-CA')
 }
 
 function formatCurrency(amount?: number): string {

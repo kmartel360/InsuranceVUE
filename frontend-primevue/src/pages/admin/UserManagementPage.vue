@@ -69,7 +69,9 @@ const getBrokerageName = (brokerageId: any) => {
 
 const formatDate = (d: any) => {
   if (!d) return '—'
-  return new Date(d).toLocaleDateString('en-CA')
+  const s = String(d)
+  const dt = s.includes('T') ? new Date(s) : new Date(s + 'T00:00:00')
+  return dt.toLocaleDateString('en-CA')
 }
 
 // ─── Data loading ─────────────────────────────────────────────────────────────

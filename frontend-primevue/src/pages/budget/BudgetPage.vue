@@ -667,7 +667,8 @@ function fmtCompact(val: number): string {
 
 function formatDate(d?: string): string {
   if (!d) return '—'
-  return new Date(d).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })
+  const dt = d.includes('T') ? new Date(d) : new Date(d + 'T00:00:00')
+  return dt.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function annualTotal(budget: Budget): number {

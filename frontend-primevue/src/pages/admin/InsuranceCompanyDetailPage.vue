@@ -766,7 +766,8 @@ function formatRate(rate: number): string {
 }
 
 function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-CA')
+  const d = date.includes('T') ? new Date(date) : new Date(date + 'T00:00:00')
+  return d.toLocaleDateString('en-CA')
 }
 
 function isAgreementActive(agreement: CompanyAgreement): boolean {

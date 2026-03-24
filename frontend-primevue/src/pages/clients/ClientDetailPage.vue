@@ -1284,7 +1284,9 @@ const addressStreet = computed(() => {
 
 function formatDate(val: string | null | undefined): string {
   if (!val) return '—'
-  return new Date(val).toLocaleDateString('en-US', {
+  const s = String(val)
+  const d = s.includes('T') ? new Date(s) : new Date(s + 'T00:00:00')
+  return d.toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric',
   })
 }
