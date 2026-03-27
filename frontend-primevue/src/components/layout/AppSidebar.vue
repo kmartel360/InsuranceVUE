@@ -136,7 +136,7 @@ const navItems = [
   { label: 'Insurers',    to: '/insurance-companies', icon: 'pi-building'    },
   { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },
   { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },
-  { label: 'Reports',     to: '/reports',          icon: 'pi-chart-bar'     },
+  { label: 'Report',     to: '/reports',          icon: 'pi-chart-bar'     },
   { label: 'Budget & Tax', to: '/budget',           icon: 'pi-wallet'        },
   { label: 'Tax Estimator',     to: '/tax-estimator',    icon: 'pi-calculator'    },
   { label: 'Account Settings',   to: '/account-settings', icon: 'pi-user-edit'     },
