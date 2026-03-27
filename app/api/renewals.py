@@ -84,6 +84,7 @@ def get_renewals():
         schema = PolicySchema(many=True, only=[
             'id', 'policy_number', 'client_customer_code', 'start_date', 'expiry_date',
             'premium', 'latest_premium', 'line_of_business_id', 'line_of_business',
+            'insurance_company_id', 'insurance_company', 'commission_agreement_id',
             'is_active', 'is_renewal'
         ])
         terms = schema.dump(paginated_policies)

@@ -123,6 +123,7 @@
       v-model="showActionDialog"
       :policy="selectedPolicy"
       :action="selectedAction"
+      :client-customer-code="selectedCustomerCode"
       @success="onActionSuccess"
       @error="onActionError"
     />
@@ -155,6 +156,7 @@ interface RenewalTerm {
   insurance_company_id?: number
   premium?: number
   commission_rate?: number
+  commission_agreement_id?: number | null
 }
 
 type PolicyAction = 'renewal' | 'non_renew'
@@ -176,6 +178,7 @@ const loading = ref(false)
 
 const showActionDialog = ref(false)
 const selectedPolicy = ref<Policy | null>(null)
+const selectedCustomerCode = ref<string>('')
 const selectedAction = ref<PolicyAction>('renewal')
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
@@ -226,7 +229,7 @@ function buildPolicy(term: RenewalTerm): Policy {
     billing_type: '',
     commission_rate: term.commission_rate != null ? String(term.commission_rate) : null,
     actual_commission: null,
-    commission_agreement_id: null,
+    commission_agreement_id: term.commission_agreement_id ?? null,
     created_at: null,
     updated_at: null,
     version: 1,
@@ -236,12 +239,14 @@ function buildPolicy(term: RenewalTerm): Policy {
 
 function openRenewalDialog(term: RenewalTerm) {
   selectedPolicy.value = buildPolicy(term)
+  selectedCustomerCode.value = term.customer_code
   selectedAction.value = 'renewal'
   showActionDialog.value = true
 }
 
 function openNonRenewDialog(term: RenewalTerm) {
   selectedPolicy.value = buildPolicy(term)
+  selectedCustomerCode.value = term.customer_code
   selectedAction.value = 'non_renew'
   showActionDialog.value = true
 }
