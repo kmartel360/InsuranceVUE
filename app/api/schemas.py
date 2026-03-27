@@ -465,7 +465,7 @@ class VehicleExpenseSchema(ma.SQLAlchemySchema):
     id = ma.auto_field(dump_only=True)
     user_id = ma.auto_field(dump_only=True)
     year = ma.auto_field(required=True)
-    vehicle_description = ma.auto_field()
+    vehicle_description = ma.auto_field(required=True)
     purchase_date = ma.auto_field()
     purchase_price = ma.auto_field()
     sale_date = ma.auto_field()

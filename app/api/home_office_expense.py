@@ -1,4 +1,5 @@
 from flask import jsonify, request, g
+from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
@@ -43,7 +44,7 @@ def get_home_office_expenses():
         query = query.filter_by(year=int(year))
     
     expenses = query.order_by(models.HomeOfficeExpense.year.desc()).all()
-    return jsonify([e.to_dict() for e in expenses])
+    return jsonify(home_office_expenses_schema.dump(expenses))
 
 
 @api_bp.route('/home-office-expenses/<int:id>', methods=['GET'])
@@ -56,7 +57,7 @@ def get_home_office_expense(id):
     
     user_id = get_current_user_id()
     expense = models.HomeOfficeExpense.query.filter_by(id=id, user_id=user_id).first_or_404()
-    return jsonify(expense.to_dict())
+    return jsonify(home_office_expense_schema.dump(expense))
 
 
 @api_bp.route('/home-office-expenses/by-year/<int:year>', methods=['GET'])
@@ -69,7 +70,7 @@ def get_home_office_expense_by_year(year):
     
     user_id = get_current_user_id()
     expense = models.HomeOfficeExpense.query.filter_by(user_id=user_id, year=year).first_or_404()
-    return jsonify(expense.to_dict())
+    return jsonify(home_office_expense_schema.dump(expense))
 
 
 @api_bp.route('/home-office-expenses', methods=['POST'])
@@ -84,43 +85,27 @@ def create_home_office_expense():
         return auth_error
     
     user_id = get_current_user_id()
-    data = request.get_json()
-    
-    # Validate required fields
-    if not data.get('year'):
-        return jsonify({'error': 'year is required'}), 400
-    
-    # Check if expense already exists for this year
+    data = request.get_json() or {}
+
+    # Check if expense already exists for this year (schema validates 'year' as required)
+    try:
+        expense = home_office_expense_schema.load(data, session=db.session)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     existing = models.HomeOfficeExpense.query.filter_by(
         user_id=user_id,
-        year=data['year']
+        year=expense.year
     ).first()
-    
     if existing:
-        return jsonify({'error': f'Home office expense already exists for year {data["year"]}'}), 409
-    
-    # Create home office expense
-    expense = models.HomeOfficeExpense(
-        user_id=user_id,
-        year=data['year'],
-        home_type=data.get('home_type', 'rent'),
-        total_square_feet=data.get('total_square_feet', 0),
-        office_square_feet=data.get('office_square_feet', 0),
-        rent=data.get('rent', 0),
-        mortgage_interest=data.get('mortgage_interest', 0),
-        property_tax=data.get('property_tax', 0),
-        home_insurance=data.get('home_insurance', 0),
-        electricity=data.get('electricity', 0),
-        heat=data.get('heat', 0),
-        water=data.get('water', 0),
-        maintenance=data.get('maintenance', 0),
-        other_expenses=data.get('other_expenses', 0)
-    )
-    
+        return jsonify({'error': f'Home office expense already exists for year {expense.year}'}), 409
+
+    expense.user_id = user_id
+
     try:
         db.session.add(expense)
         db.session.commit()
-        return jsonify(expense.to_dict()), 201
+        return jsonify(home_office_expense_schema.dump(expense)), 201
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 400
@@ -136,22 +121,16 @@ def update_home_office_expense(id):
     user_id = get_current_user_id()
     expense = models.HomeOfficeExpense.query.filter_by(id=id, user_id=user_id).first_or_404()
     
-    data = request.get_json()
-    
-    # Update allowed fields
-    updatable_fields = [
-        'home_type', 'total_square_feet', 'office_square_feet',
-        'rent', 'mortgage_interest', 'property_tax', 'home_insurance',
-        'electricity', 'heat', 'water', 'maintenance', 'other_expenses'
-    ]
-    
-    for field in updatable_fields:
-        if field in data:
-            setattr(expense, field, data[field])
-    
+    data = request.get_json() or {}
+
+    try:
+        home_office_expense_schema.load(data, instance=expense, partial=True, session=db.session)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     try:
         db.session.commit()
-        return jsonify(expense.to_dict())
+        return jsonify(home_office_expense_schema.dump(expense))
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 400
