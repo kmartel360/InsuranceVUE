@@ -1,5 +1,6 @@
 from flask import jsonify, request, g
 from apifairy import authenticate, body, response, other_responses
+from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate
 from . import api_bp
@@ -109,7 +110,10 @@ def update_contact(id):
         return jsonify(errors), 400
     
     # Load validated data into the existing instance using Marshmallow
-    contact_schema.load(data, instance=contact, partial=True)
+    try:
+        contact_schema.load(data, instance=contact, partial=True)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     
     try:
         db.session.commit()

@@ -1,5 +1,6 @@
 from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
+from marshmallow import ValidationError
 from app.extensions import db, limiter
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
@@ -477,7 +478,10 @@ def update_client(customer_code):
                 changes[field] = {'old': old_value, 'new': new_value}
     
     # Use Marshmallow to update the client instance
-    client_schema.load(request_data, instance=existing_client, partial=True, session=db.session)
+    try:
+        client_schema.load(request_data, instance=existing_client, partial=True, session=db.session)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     
     # Increment version
     increment_version(existing_client)

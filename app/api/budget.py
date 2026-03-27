@@ -1,5 +1,6 @@
 from flask import jsonify, request, g
 from apifairy import authenticate, body, response, other_responses
+from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
@@ -148,7 +149,10 @@ def create_budget():
         return jsonify(errors), 400
     
     # Create budget using schema
-    budget = budget_schema.load(data, session=db.session)
+    try:
+        budget = budget_schema.load(data, session=db.session)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     budget.user_id = user_id
     
     try:
@@ -200,8 +204,11 @@ def update_budget(id):
         return jsonify(errors), 400
     
     # Load validated data into the existing instance using Marshmallow
-    budget_schema.load(data, instance=budget, partial=True, session=db.session)
-    
+    try:
+        budget_schema.load(data, instance=budget, partial=True, session=db.session)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     try:
         db.session.commit()
         return jsonify(BudgetSchema().dump(budget))

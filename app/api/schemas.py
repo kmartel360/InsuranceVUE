@@ -1303,3 +1303,331 @@ class ApplicationTypeListSchema(Schema):
     page = fields.Integer()
     limit = fields.Integer()
 
+
+# ============================================================================
+# ORGANIZATION SCHEMAS (Brokerage / Branch)
+# ============================================================================
+
+class BrokerageSchema(ma.SQLAlchemySchema):
+    """Schema for Brokerage model - top-level organization entity"""
+    class Meta:
+        model = models.Brokerage
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=255))
+    legal_name = ma.auto_field(validate=validate.Length(max=255))
+    tax_id = ma.auto_field(validate=validate.Length(max=50))
+    address_line1 = ma.auto_field(validate=validate.Length(max=255))
+    address_line2 = ma.auto_field(validate=validate.Length(max=255))
+    city = ma.auto_field(validate=validate.Length(max=100))
+    province = ma.auto_field(validate=validate.Length(max=2))
+    postal_code = ma.auto_field(validate=validate.Length(max=10))
+    country = ma.auto_field(validate=validate.Length(equal=2))
+    phone = ma.auto_field(validate=validate.Length(max=20))
+    email = ma.auto_field(validate=validate.Email())
+    website = ma.auto_field(validate=validate.Length(max=255))
+    logo_url = ma.auto_field(validate=validate.Length(max=500))
+    primary_color = ma.auto_field(validate=validate.Length(max=7))
+    default_commission_structure_id = ma.auto_field()
+    settings = fields.Raw()
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class BranchSchema(ma.SQLAlchemySchema):
+    """Schema for Branch model - branch/office entity"""
+    class Meta:
+        model = models.Branch
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    brokerage_id = ma.auto_field(required=True)
+    office_code = ma.auto_field(required=True, validate=validate.Length(min=1, max=20))
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=255))
+    address1 = ma.auto_field(validate=validate.Length(max=255))
+    address2 = ma.auto_field(validate=validate.Length(max=255))
+    city = ma.auto_field(validate=validate.Length(max=100))
+    province = ma.auto_field(validate=validate.Length(max=2))
+    postal_code = ma.auto_field(validate=validate.Length(max=10))
+    phone = ma.auto_field(validate=validate.Length(max=20))
+    email = ma.auto_field(validate=validate.Email())
+    manager_user_id = ma.auto_field()
+    commission_structure_id = ma.auto_field()
+    branch_type = ma.auto_field(validate=validate.OneOf(['standard', 'sub', 'virtual', 'remote']))
+    parent_branch_id = ma.auto_field()
+    cost_center_code = ma.auto_field(validate=validate.Length(max=50))
+    region = ma.auto_field(validate=validate.Length(max=100))
+    separate_accounting = ma.auto_field()
+    bank_account = ma.auto_field(validate=validate.Length(max=100))
+    operating_hours = fields.Raw()
+    target_monthly_revenue = ma.auto_field()
+    target_monthly_policies = ma.auto_field()
+    is_active = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+# ============================================================================
+# COMMISSION SCHEMAS
+# ============================================================================
+
+class CommissionStructureSchema(ma.SQLAlchemySchema):
+    """Schema for CommissionStructure model - three-way commission split"""
+    class Meta:
+        model = models.CommissionStructure
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=255))
+    code = ma.auto_field(required=True, validate=validate.Length(min=1, max=50))
+    description = ma.auto_field()
+    brokerage_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    branch_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    user_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    is_active = ma.auto_field()
+    is_default = ma.auto_field()
+    transaction_types = ma.auto_field(validate=validate.Length(max=100))
+    user_id = ma.auto_field()
+    branch_id = ma.auto_field()
+    effective_date = ma.auto_field()
+    end_date = ma.auto_field()
+    notes = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    created_by = ma.auto_field(dump_only=True)
+
+
+class CommissionCalculationSchema(ma.SQLAlchemySchema):
+    """Schema for CommissionCalculation model - audit record of commission calculation"""
+    class Meta:
+        model = models.CommissionCalculation
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    policy_event_id = ma.auto_field()
+    policy_id = ma.auto_field(required=True)
+    commission_structure_id = ma.auto_field()
+    premium = ma.auto_field(required=True)
+    commission_rate = ma.auto_field(required=True)
+    total_commission = ma.auto_field(required=True)
+    brokerage_amount = ma.auto_field(required=True)
+    branch_amount = ma.auto_field(required=True)
+    user_amount = ma.auto_field(required=True)
+    override_reason = ma.auto_field()
+    calculated_at = ma.auto_field(dump_only=True)
+    calculated_by = ma.auto_field(dump_only=True)
+    notes = ma.auto_field()
+
+
+class CommissionCompanyAgreementSchema(ma.SQLAlchemySchema):
+    """Schema for CommissionCompanyAgreement model - insurer-specific commission rates"""
+    class Meta:
+        model = models.CommissionCompanyAgreement
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    insurance_company_id = ma.auto_field(required=True)
+    line_of_business_id = ma.auto_field(required=True)
+    label = ma.auto_field(validate=validate.Length(max=100))
+    transaction_types = ma.auto_field(validate=validate.Length(max=100))
+    commission_rate = ma.auto_field(required=True, validate=validate.Range(min=0, max=1))
+    criteria = fields.Raw()
+    commission_structure_id = ma.auto_field()
+    effective_date = ma.auto_field(required=True)
+    end_date = ma.auto_field()
+    priority = ma.auto_field(validate=validate.Range(min=0))
+    notes = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+    created_by = ma.auto_field(dump_only=True)
+
+
+class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
+    """Schema for BrokerageBranchAgreement model - brokerage/branch commission split"""
+    class Meta:
+        model = models.BrokerageBranchAgreement
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    brokerage_id = ma.auto_field(required=True)
+    branch_id = ma.auto_field(required=True)
+    transaction_type = ma.auto_field(required=True, validate=validate.OneOf(['NBS', 'RWL']))
+    brokerage_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    effective_date = ma.auto_field()
+    end_date = ma.auto_field()
+    is_active = ma.auto_field()
+    notes = ma.auto_field(validate=validate.Length(max=512))
+    created_at = ma.auto_field(dump_only=True)
+    created_by = ma.auto_field(dump_only=True)
+
+
+class UserCommissionAgreementSchema(ma.SQLAlchemySchema):
+    """Schema for UserCommissionAgreement model - user commission percentage"""
+    class Meta:
+        model = models.UserCommissionAgreement
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    branch_id = ma.auto_field(required=True)
+    user_id = ma.auto_field(required=True)
+    transaction_type = ma.auto_field(required=True, validate=validate.OneOf(['NBS', 'RWL']))
+    user_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    effective_date = ma.auto_field()
+    end_date = ma.auto_field()
+    is_active = ma.auto_field()
+    notes = ma.auto_field(validate=validate.Length(max=512))
+    created_at = ma.auto_field(dump_only=True)
+    created_by = ma.auto_field(dump_only=True)
+
+
+# ============================================================================
+# BILLING / STATEMENTS SCHEMAS
+# ============================================================================
+
+class BillingLedgerSchema(ma.SQLAlchemySchema):
+    """Schema for BillingLedger model - transaction-level financial ledger"""
+    class Meta:
+        model = models.BillingLedger
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    policy_id = ma.auto_field(required=True)
+    policy_event_id = ma.auto_field()
+    insurance_company_id = ma.auto_field()
+    entry_type = ma.auto_field(required=True, validate=validate.OneOf([
+        'PREMIUM_RECEIVABLE', 'PREMIUM_RECEIVED', 'REMITTANCE_DUE',
+        'REMITTANCE_PAID', 'COMMISSION_EARNED', 'COMMISSION_RECEIVED',
+    ]))
+    amount = ma.auto_field(required=True)
+    entry_date = ma.auto_field(required=True)
+    statement_month = ma.auto_field(validate=validate.Regexp(r'^\d{4}-\d{2}$'))
+    reconciled = ma.auto_field()
+    notes = ma.auto_field(validate=validate.Length(max=512))
+    created_at = ma.auto_field(dump_only=True)
+    created_by = ma.auto_field(dump_only=True)
+
+
+class StatementItemSchema(ma.SQLAlchemySchema):
+    """Schema for StatementItem model - single line on an insurer statement"""
+    class Meta:
+        model = models.StatementItem
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    statement_id = ma.auto_field(required=True)
+    raw_policy_number = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
+    raw_transaction_type = ma.auto_field(validate=validate.Length(max=32))
+    raw_premium = ma.auto_field()
+    raw_commission_rate = ma.auto_field()
+    raw_commission = ma.auto_field(required=True)
+    raw_insured_name = ma.auto_field(validate=validate.Length(max=256))
+    policy_id = ma.auto_field()
+    policy_event_id = ma.auto_field()
+    match_status = ma.auto_field(validate=validate.OneOf(['unmatched', 'auto', 'manual']))
+    discrepancy_amount = ma.auto_field()
+    ledger_entry_id = ma.auto_field(dump_only=True)
+    notes = ma.auto_field(validate=validate.Length(max=512))
+    created_at = ma.auto_field(dump_only=True)
+
+
+class InsurerStatementSchema(ma.SQLAlchemySchema):
+    """Schema for InsurerStatement model - monthly statement from insurance company"""
+    class Meta:
+        model = models.InsurerStatement
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    insurance_company_id = ma.auto_field(required=True)
+    statement_month = ma.auto_field(
+        required=True,
+        validate=validate.Regexp(r'^\d{4}-\d{2}$', error='Must be YYYY-MM format')
+    )
+    statement_date = ma.auto_field()
+    reported_premium = ma.auto_field()
+    reported_commission = ma.auto_field()
+    status = ma.auto_field(validate=validate.OneOf([
+        'uploaded', 'in_review', 'reconciled', 'discrepancy'
+    ]))
+    file_name = ma.auto_field(validate=validate.Length(max=255))
+    notes = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    uploaded_by = ma.auto_field(dump_only=True)
+    reconciled_at = ma.auto_field(dump_only=True)
+    reconciled_by = ma.auto_field(dump_only=True)
+
+    # Nested items (dump only — items are created separately)
+    items = fields.Nested(StatementItemSchema, many=True, dump_only=True)
+
+
+# ============================================================================
+# PROSPECT SCHEMA
+# ============================================================================
+
+class ProspectSchema(ma.SQLAlchemySchema):
+    """Schema for Prospect model - prospective clients in the sales pipeline"""
+    class Meta:
+        model = models.Prospect
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    brokerage_id = ma.auto_field()
+    branch_id = ma.auto_field()
+    assigned_user_id = ma.auto_field()
+    customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial']))
+    first_name = ma.auto_field(validate=validate.Length(max=64))
+    last_name = ma.auto_field(validate=validate.Length(max=64))
+    company_name = ma.auto_field(validate=validate.Length(max=128))
+    phones = fields.Raw()
+    emails = fields.Raw()
+    address = ma.auto_field(validate=validate.Length(max=512))
+    city = ma.auto_field(validate=validate.Length(max=128))
+    province = ma.auto_field(validate=validate.Length(max=64))
+    postal_code = ma.auto_field(validate=validate.Length(max=32))
+    source = ma.auto_field(validate=validate.OneOf(['referral', 'cold_call', 'web', 'walk_in', 'other']))
+    status = ma.auto_field(validate=validate.OneOf(['new', 'contacted', 'quoted', 'won', 'lost']))
+    lines_of_business_interest = fields.Raw()
+    estimated_annual_premium = ma.auto_field()
+    notes = ma.auto_field()
+    follow_up_date = ma.auto_field()
+    converted_at = ma.auto_field(dump_only=True)
+    converted_client_code = ma.auto_field(dump_only=True)
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+# ============================================================================
+# MISC MISSING SCHEMAS
+# ============================================================================
+
+class HomeOfficeSettingsSchema(ma.SQLAlchemySchema):
+    """Schema for HomeOfficeSettings model - per-user home office room ratio"""
+    class Meta:
+        model = models.HomeOfficeSettings
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    user_id = ma.auto_field(dump_only=True)
+    total_rooms = ma.auto_field(required=True, validate=validate.Range(min=0))
+    office_rooms = ma.auto_field(required=True, validate=validate.Range(min=0))
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class TaxBracketSchema(ma.SQLAlchemySchema):
+    """Schema for TaxBracket model - CRA tax brackets per year/jurisdiction"""
+    class Meta:
+        model = models.TaxBracket
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    year = ma.auto_field(required=True, validate=validate.Range(min=2000, max=2100))
+    jurisdiction = ma.auto_field(required=True, validate=validate.Length(min=1, max=32))
+    bracket_min = ma.auto_field(required=True)
+    bracket_max = ma.auto_field()
+    rate = ma.auto_field(required=True, validate=validate.Range(min=0, max=1))
+    basic_personal_amount = ma.auto_field()
+    lowest_rate = ma.auto_field()
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+

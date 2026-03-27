@@ -5,6 +5,7 @@ Provides CRUD operations for tracking client interactions and activities.
 from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
 from datetime import datetime
+from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
@@ -158,7 +159,10 @@ def update_activity(id):
     old_status = activity.status
     
     # Load data into instance
-    activity = activity_schema.load(data, instance=activity, partial=True)
+    try:
+        activity = activity_schema.load(data, instance=activity, partial=True)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
     
     # Handle status change to closed
     if old_status != 'closed' and activity.status == 'closed':
