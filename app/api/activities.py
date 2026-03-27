@@ -150,15 +150,10 @@ def update_activity(id):
     activity = models.ClientActivity.query.get_or_404(id)
     data = request.get_json()
     
-    # Validate partial update
-    errors = activity_schema.validate(data, partial=True)
-    if errors:
-        return jsonify({'errors': errors}), 400
-    
     # Track status change
     old_status = activity.status
-    
-    # Load data into instance
+
+    # Load and validate data into instance
     try:
         activity = activity_schema.load(data, instance=activity, partial=True)
     except ValidationError as err:

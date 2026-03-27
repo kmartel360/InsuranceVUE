@@ -1,4 +1,5 @@
 from flask import jsonify, request
+from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
@@ -276,17 +277,15 @@ def update_policy_event(id):
         return jsonify({'error': 'No data provided'}), 400
     
     try:
-        # Validate with schema (partial=True for updates)
-        errors = policy_event_schema.validate(data, partial=True)
-        if errors:
-            return jsonify({'error': 'Validation failed', 'details': errors}), 400
-        
-        # Track if policy_number changed
+        # Track if policy_number changed before loading
         policy_number_changed = 'policy_number' in data
         old_policy_number = event.policy_number
-        
-        # Use Marshmallow to update the event instance
-        policy_event_schema.load(data, instance=event, partial=True, session=db.session)
+
+        # Load and validate data into the event instance using Marshmallow
+        try:
+            policy_event_schema.load(data, instance=event, partial=True, session=db.session)
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
         
         # If policy_number was updated, also update it on the parent Policy record
         if policy_number_changed:

@@ -143,11 +143,6 @@ def create_budget():
     # Extract initial_amount (not part of schema) before validation
     initial_amount = float(data.pop('initial_amount', 0))
     
-    # Validate with schema
-    errors = budget_schema.validate(data, partial=True)
-    if errors:
-        return jsonify(errors), 400
-    
     # Create budget using schema
     try:
         budget = budget_schema.load(data, session=db.session)
@@ -198,12 +193,7 @@ def update_budget(id):
     if not data:
         return jsonify({'error': 'Request body is required'}), 400
     
-    # Validate with schema (partial=True allows updating only some fields)
-    errors = budget_schema.validate(data, partial=True)
-    if errors:
-        return jsonify(errors), 400
-    
-    # Load validated data into the existing instance using Marshmallow
+    # Load and validate data into the existing instance using Marshmallow
     try:
         budget_schema.load(data, instance=budget, partial=True, session=db.session)
     except ValidationError as err:

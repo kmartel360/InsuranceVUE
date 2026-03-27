@@ -1,4 +1,5 @@
 from flask import jsonify, request
+from marshmallow import ValidationError
 from apifairy import body, response, other_responses
 from app.extensions import db
 from . import api_bp
@@ -60,14 +61,11 @@ def update_insurance_company(id):
         return jsonify({'error': 'No data provided'}), 400
     
     # Validate and load data with Marshmallow (partial=True allows updating only some fields)
-    errors = company_schema.validate(data, partial=True)
-    if errors:
-        return jsonify(errors), 400
-    
-    # Load validated data into the existing instance using Marshmallow
-    # This properly handles all field types including JSON fields
-    company_schema.load(data, instance=company, partial=True)
-    
+    try:
+        company_schema.load(data, instance=company, partial=True)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     try:
         db.session.commit()
     except Exception as e:

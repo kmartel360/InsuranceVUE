@@ -442,11 +442,6 @@ def update_client(customer_code):
     if not request_data:
         return jsonify({'error': 'No data provided'}), 400
     
-    # Validate with marshmallow schema (partial=True for updates)
-    errors = client_schema.validate(request_data, partial=True)
-    if errors:
-        return jsonify({'error': 'Validation failed', 'details': errors}), 400
-    
     # Check version if provided (optimistic locking)
     if 'version' in request_data:
         try:

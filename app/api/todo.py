@@ -1,5 +1,6 @@
 from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
+from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
@@ -106,14 +107,12 @@ def update_todo(id):
     if not data:
         return jsonify({'error': 'No data provided'}), 400
     
-    # Validate with schema (partial=True allows updating only some fields)
-    errors = todo_schema.validate(data, partial=True)
-    if errors:
-        return jsonify(errors), 400
-    
-    # Load validated data into the existing instance using Marshmallow
-    todo_schema.load(data, instance=existing, partial=True)
-    
+    # Load and validate data into the existing instance using Marshmallow
+    try:
+        todo_schema.load(data, instance=existing, partial=True)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     try:
         db.session.commit()
     except Exception as e:

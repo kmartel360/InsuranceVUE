@@ -1,6 +1,7 @@
 """Auto Coverage API - Manage auto insurance coverages (drivers, vehicles, coverages, endorsements)."""
 
 from flask import jsonify, request, current_app
+from marshmallow import ValidationError
 from apifairy import other_responses
 from app.extensions import db
 from app.utils.pagination import paginate
@@ -46,10 +47,6 @@ def create_or_update_auto_coverage(policy_id):
     if not data:
         return jsonify({'error': 'No data provided'}), 400
 
-    errors = auto_coverage_schema.validate(data, partial=True)
-    if errors:
-        return jsonify({'error': 'Validation error', 'details': errors}), 400
-
     current_app.logger.debug(f"[Auto Coverage] Received data keys: {list(data.keys())}")
 
     coverage = models.AutoCoverage.query.filter_by(policy_id=policy_id).first()
@@ -60,7 +57,13 @@ def create_or_update_auto_coverage(policy_id):
     else:
         current_app.logger.info(f"[Auto Coverage] Updating existing coverage {coverage.id} for policy {policy_id}")
 
-    for field_name in ('drivers', 'vehicles', 'coverages', 'endorsements'):
+    try:
+        auto_coverage_schema.load(data, instance=coverage, partial=True)
+    except ValidationError as err:
+        return jsonify({'error': 'Validation error', 'details': err.messages}), 422
+
+    # Handle fields not tracked by schema (legacy/extra JSON columns)
+    for field_name in ('coverages', 'endorsements'):
         if field_name in data:
             setattr(coverage, field_name, data.get(field_name))
 
