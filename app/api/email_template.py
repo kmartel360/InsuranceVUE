@@ -6,8 +6,13 @@ from app.extensions import db
 from models import EmailTemplate, Client, Policy, InsuranceCompany
 from sqlalchemy import inspect
 from app.utils.email_renderer import render_email_template, get_preview_context
+from marshmallow import ValidationError
+from .schemas import EmailTemplateSchema
 
 bp = Blueprint("email_template", __name__, url_prefix="/api/email-templates")
+
+_template_schema = EmailTemplateSchema()
+_templates_schema = EmailTemplateSchema(many=True)
 
 
 @bp.route("", methods=["GET"])
@@ -22,7 +27,7 @@ def get_templates():
     templates = query.limit(per_page).offset((page - 1) * per_page).all()
     
     return jsonify({
-        "data": [template.to_dict() for template in templates],
+        "data": _templates_schema.dump(templates),
         "total": total,
         "page": page,
         "per_page": per_page
@@ -36,7 +41,7 @@ def get_template(key):
     if not template:
         return jsonify({"error": "Template not found"}), 404
     
-    return jsonify(template.to_dict())
+    return jsonify(_template_schema.dump(template))
 
 
 @bp.route("", methods=["POST"])
@@ -44,28 +49,22 @@ def create_template():
     """Create a new email template."""
     data = request.get_json()
     
-    # Validate required fields
-    if not data.get("key") or not data.get("name"):
-        return jsonify({"error": "key and name are required"}), 400
-    
     # Check if key already exists
-    existing = EmailTemplate.query.filter_by(key=data["key"]).first()
-    if existing:
-        return jsonify({"error": "A template with this key already exists"}), 400
+    if data and data.get("key"):
+        existing = EmailTemplate.query.filter_by(key=data["key"]).first()
+        if existing:
+            return jsonify({"error": "A template with this key already exists"}), 400
     
-    # Create new template
-    template = EmailTemplate(
-        key=data["key"],
-        name=data["name"],
-        subject=data.get("subject", ""),
-        body=data.get("body", ""),
-        is_system=False  # User-created templates are never system templates
-    )
+    try:
+        template = _template_schema.load(data or {})
+    except ValidationError as err:
+        return jsonify({"error": "Validation failed", "details": err.messages}), 422
     
+    template.is_system = False  # User-created templates are never system templates
     db.session.add(template)
     db.session.commit()
     
-    return jsonify(template.to_dict()), 201
+    return jsonify(_template_schema.dump(template)), 201
 
 
 @bp.route("/<string:key>", methods=["PUT"])
@@ -75,21 +74,18 @@ def update_template(key):
     if not template:
         return jsonify({"error": "Template not found"}), 404
     
-    data = request.get_json()
-    
-    # Update fields
-    if "name" in data:
-        template.name = data["name"]
-    if "subject" in data:
-        template.subject = data["subject"]
-    if "body" in data:
-        template.body = data["body"]
-    
+    data = request.get_json() or {}
     # Can't change key or is_system flag
+    data.pop("key", None)
+    
+    try:
+        _template_schema.load(data, instance=template, partial=True)
+    except ValidationError as err:
+        return jsonify({"error": "Validation failed", "details": err.messages}), 422
     
     db.session.commit()
     
-    return jsonify(template.to_dict())
+    return jsonify(_template_schema.dump(template))
 
 
 @bp.route("/<string:key>", methods=["DELETE"])
@@ -130,7 +126,7 @@ def reset_template(key):
     
     db.session.commit()
     
-    return jsonify(template.to_dict())
+    return jsonify(_template_schema.dump(template))
 
 
 @bp.route("/available-variables", methods=["GET"])

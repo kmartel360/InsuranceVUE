@@ -4,8 +4,12 @@ from app.extensions import db
 from app.utils.settings_service import SettingsService
 from app.utils.audit import create_audit_log
 from . import api_bp
+from .schemas import SystemSettingsSchema
 from models import SystemSettings, User
 import traceback
+
+_setting_schema = SystemSettingsSchema()
+_settings_schema = SystemSettingsSchema(many=True)
 
 
 def get_current_user():
@@ -94,7 +98,7 @@ def get_system_settings():
         # Group by category
         if category:
             # Single category - return flat list
-            result = [setting.to_dict() for setting in settings]
+            result = _settings_schema.dump(settings)
             return jsonify({
                 'category': category,
                 'data': result,
@@ -109,7 +113,7 @@ def get_system_settings():
                 cat = setting.category
                 if cat not in grouped:
                     grouped[cat] = []
-                grouped[cat].append(setting.to_dict())
+                grouped[cat].append(_setting_schema.dump(setting))
             
             return jsonify({
                 'data': grouped,
@@ -140,7 +144,7 @@ def get_system_setting(setting_id):
         setting = SystemSettings.query.get_or_404(setting_id)
         
         return jsonify({
-            'data': setting.to_dict()
+            'data': _setting_schema.dump(setting)
         }), 200
     
     except Exception as e:
@@ -240,7 +244,7 @@ def update_system_setting(setting_id):
         
         return jsonify({
             'message': 'Setting updated successfully',
-            'data': setting.to_dict()
+            'data': _setting_schema.dump(setting)
         }), 200
     
     except Exception as e:

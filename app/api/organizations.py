@@ -17,6 +17,11 @@ from models import Brokerage, Branch, User, Policy, CommissionStructure, Commiss
 from app.services.validation_helpers import (
     validate_office_code, validate_percentage_range, ValidationError
 )
+from marshmallow import ValidationError as MarshmallowValidationError
+from .schemas import (
+    BrokerageSchema, BranchSchema,
+    BrokerageBranchAgreementSchema, UserCommissionAgreementSchema,
+)
 from .utils import register_error_handlers
 from app.auth import get_current_user
 
@@ -24,6 +29,13 @@ organizations_bp = Blueprint('organizations', __name__, url_prefix='/organizatio
 
 # Register error handlers
 register_error_handlers(organizations_bp)
+
+_brokerage_schema = BrokerageSchema()
+_brokerages_schema = BrokerageSchema(many=True)
+_branch_schema = BranchSchema()
+_branches_schema = BranchSchema(many=True)
+_brokerage_agreement_schema = BrokerageBranchAgreementSchema()
+_brokerage_agreements_schema = BrokerageBranchAgreementSchema(many=True)
 
 
 # ============================================================================
@@ -61,38 +73,23 @@ def create_brokerage():
     }
     """
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         
-        # Validate required fields
-        if not data.get('name'):
-            return jsonify({'success': False, 'error': 'Name is required'}), 400
+        # Handle 'address' alias
+        if 'address' in data and 'address_line1' not in data:
+            data['address_line1'] = data.pop('address')
         
-        # Create brokerage
-        brokerage = Brokerage(
-            name=data['name'],
-            legal_name=data.get('legal_name'),
-            tax_id=data.get('tax_id'),
-            address_line1=data.get('address_line1') or data.get('address'),
-            address_line2=data.get('address_line2'),
-            city=data.get('city'),
-            province=data.get('province'),
-            postal_code=data.get('postal_code'),
-            country=data.get('country', 'CA'),
-            phone=data.get('phone'),
-            email=data.get('email'),
-            website=data.get('website'),
-            logo_url=data.get('logo_url'),
-            primary_color=data.get('primary_color'),
-            is_active=data.get('is_active', True),
-            settings=data.get('settings', {})
-        )
+        try:
+            brokerage = _brokerage_schema.load(data)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
         
         db.session.add(brokerage)
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'brokerage': brokerage.to_dict(),
+            'brokerage': _brokerage_schema.dump(brokerage),
             'message': 'Brokerage created successfully'
         }), 201
         
@@ -141,7 +138,7 @@ def list_brokerages():
         
         return jsonify({
             'success': True,
-            'brokerages': [b.to_dict() for b in brokerages],
+            'brokerages': _brokerages_schema.dump(brokerages),
             'count': len(brokerages)
         })
         
@@ -183,7 +180,7 @@ def get_brokerage(brokerage_id):
         
         return jsonify({
             'success': True,
-            'brokerage': brokerage.to_dict(),
+            'brokerage': _brokerage_schema.dump(brokerage),
             'stats': stats
         })
         
@@ -218,29 +215,22 @@ def update_brokerage(brokerage_id):
         if not brokerage:
             return jsonify({'success': False, 'error': 'Brokerage not found'}), 404
         
-        data = request.get_json()
+        data = request.get_json() or {}
         
-        # Update fields if provided
-        updatable_fields = [
-            'name', 'legal_name', 'tax_id', 'address_line1', 'address_line2',
-            'city', 'province', 'postal_code', 'country', 'phone', 'email',
-            'website', 'logo_url', 'primary_color',
-            'is_active', 'settings', 'default_commission_structure_id'
-        ]
-        
-        for field in updatable_fields:
-            if field in data:
-                setattr(brokerage, field, data[field])
-        
-        # Handle 'address' field if sent (map to address_line1)
+        # Handle 'address' alias
         if 'address' in data and 'address_line1' not in data:
-            brokerage.address_line1 = data['address']
+            data['address_line1'] = data.pop('address')
+        
+        try:
+            _brokerage_schema.load(data, instance=brokerage, partial=True)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
         
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'brokerage': brokerage.to_dict(),
+            'brokerage': _brokerage_schema.dump(brokerage),
             'message': 'Brokerage updated successfully'
         })
         
@@ -329,17 +319,14 @@ def create_branch():
     }
     """
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         
-        # Validate required fields
+        # Domain validation before schema load
         if not data.get('brokerage_id'):
             return jsonify({'success': False, 'error': 'Brokerage ID is required'}), 400
         
         if not data.get('office_code'):
             return jsonify({'success': False, 'error': 'Office code is required'}), 400
-        
-        if not data.get('name'):
-            return jsonify({'success': False, 'error': 'Name is required'}), 400
         
         # Validate office code format
         try:
@@ -357,32 +344,17 @@ def create_branch():
         if not brokerage:
             return jsonify({'success': False, 'error': 'Brokerage not found'}), 404
         
-        # Create branch
-        branch = Branch(
-            brokerage_id=data['brokerage_id'],
-            office_code=data['office_code'],
-            name=data['name'],
-            address1=data.get('address1'),
-            address2=data.get('address2'),
-            city=data.get('city'),
-            province=data.get('province'),
-            postal_code=data.get('postal_code'),
-            phone=data.get('phone'),
-            email=data.get('email'),
-            manager_user_id=data.get('manager_user_id'),
-            parent_branch_id=data.get('parent_branch_id'),
-            commission_structure_id=data.get('commission_structure_id'),
-            separate_accounting=data.get('separate_accounting', False),
-            cost_center_code=data.get('cost_center_code'),
-            is_active=data.get('is_active', True)
-        )
+        try:
+            branch = _branch_schema.load(data)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
         
         db.session.add(branch)
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'branch': branch.to_dict(),
+            'branch': _branch_schema.dump(branch),
             'message': 'Branch created successfully'
         }), 201
         
@@ -437,7 +409,7 @@ def list_branches():
         
         return jsonify({
             'success': True,
-            'branches': [b.to_dict() for b in branches],
+            'branches': _branches_schema.dump(branches),
             'count': len(branches)
         })
         
@@ -510,12 +482,12 @@ def get_branch(branch_id):
         
         return jsonify({
             'success': True,
-            'branch': branch.to_dict(),
-            'brokerage': branch.brokerage.to_dict(),
+            'branch': _branch_schema.dump(branch),
+            'brokerage': _brokerage_schema.dump(branch.brokerage),
             'users': users,
             'stats': stats,
             'brokerage_agreements': [
-                a.to_dict() for a in
+                _brokerage_agreement_schema.dump(a) for a in
                 BrokerageBranchAgreement.query.filter_by(branch_id=branch_id)
                                               .order_by(BrokerageBranchAgreement.transaction_type,
                                                         BrokerageBranchAgreement.effective_date.desc())
@@ -560,25 +532,18 @@ def update_branch(branch_id):
         if not branch:
             return jsonify({'success': False, 'error': 'Branch not found'}), 404
         
-        data = request.get_json()
+        data = request.get_json() or {}
         
-        # Update fields if provided
-        updatable_fields = [
-            'name', 'address1', 'address2', 'city', 'province',
-            'postal_code', 'phone', 'email', 'manager_user_id',
-            'parent_branch_id', 'commission_structure_id', 'separate_accounting',
-            'cost_center_code', 'is_active'
-        ]
-        
-        for field in updatable_fields:
-            if field in data:
-                setattr(branch, field, data[field])
+        try:
+            _branch_schema.load(data, instance=branch, partial=True)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
         
         db.session.commit()
         
         return jsonify({
             'success': True,
-            'branch': branch.to_dict(),
+            'branch': _branch_schema.dump(branch),
             'message': 'Branch updated successfully'
         })
         
@@ -772,7 +737,7 @@ def list_brokerage_agreements(branch_id):
         ).all()
         return jsonify({
             'success': True,
-            'agreements': [a.to_dict() for a in agreements],
+            'agreements': _brokerage_agreements_schema.dump(agreements),
             'branch_id': branch_id,
         })
     except Exception as e:
@@ -786,36 +751,18 @@ def create_brokerage_agreement(branch_id):
         branch = Branch.query.get_or_404(branch_id)
         data = request.get_json() or {}
 
-        required = ['transaction_type', 'brokerage_percentage', 'effective_date']
-        for field in required:
-            if field not in data:
-                return jsonify({'success': False, 'error': f'Missing field: {field}'}), 400
+        data['brokerage_id'] = branch.brokerage_id
+        data['branch_id'] = branch_id
 
-        if data['transaction_type'] not in ('NBS', 'RWL'):
-            return jsonify({'success': False, 'error': 'transaction_type must be NBS or RWL'}), 400
+        try:
+            agreement = _brokerage_agreement_schema.load(data)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        brokerage_pct = float(data['brokerage_percentage'])
-        if not (0 <= brokerage_pct <= 100):
-            return jsonify({'success': False, 'error': 'brokerage_percentage must be 0-100'}), 400
-
-        from datetime import date as _date
-        effective_date = _date.fromisoformat(data['effective_date'])
-        end_date = _date.fromisoformat(data['end_date']) if data.get('end_date') else None
-
-        agreement = BrokerageBranchAgreement(
-            brokerage_id=branch.brokerage_id,
-            branch_id=branch_id,
-            transaction_type=data['transaction_type'],
-            brokerage_percentage=brokerage_pct,
-            effective_date=effective_date,
-            end_date=end_date,
-            is_active=data.get('is_active', True),
-            notes=data.get('notes', ''),
-            created_by=(get_current_user().id if get_current_user() else None),
-        )
+        agreement.created_by = (get_current_user().id if get_current_user() else None)
         db.session.add(agreement)
         db.session.commit()
-        return jsonify({'success': True, 'agreement': agreement.to_dict()}), 201
+        return jsonify({'success': True, 'agreement': _brokerage_agreement_schema.dump(agreement)}), 201
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -828,27 +775,13 @@ def update_brokerage_agreement(branch_id, agr_id):
         agreement = BrokerageBranchAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         data = request.get_json() or {}
 
-        from datetime import date as _date
-        if 'transaction_type' in data:
-            if data['transaction_type'] not in ('NBS', 'RWL'):
-                return jsonify({'success': False, 'error': 'transaction_type must be NBS or RWL'}), 400
-            agreement.transaction_type = data['transaction_type']
-        if 'brokerage_percentage' in data:
-            pct = float(data['brokerage_percentage'])
-            if not (0 <= pct <= 100):
-                return jsonify({'success': False, 'error': 'brokerage_percentage must be 0-100'}), 400
-            agreement.brokerage_percentage = pct
-        if 'effective_date' in data:
-            agreement.effective_date = _date.fromisoformat(data['effective_date'])
-        if 'end_date' in data:
-            agreement.end_date = _date.fromisoformat(data['end_date']) if data['end_date'] else None
-        if 'is_active' in data:
-            agreement.is_active = bool(data['is_active'])
-        if 'notes' in data:
-            agreement.notes = data['notes']
+        try:
+            _brokerage_agreement_schema.load(data, instance=agreement, partial=True)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
         db.session.commit()
-        return jsonify({'success': True, 'agreement': agreement.to_dict()})
+        return jsonify({'success': True, 'agreement': _brokerage_agreement_schema.dump(agreement)})
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -901,33 +834,14 @@ def create_user_agreement(branch_id):
         Branch.query.get_or_404(branch_id)
         data = request.get_json() or {}
 
-        required = ['user_id', 'transaction_type', 'user_percentage', 'effective_date']
-        for field in required:
-            if field not in data:
-                return jsonify({'success': False, 'error': f'Missing field: {field}'}), 400
+        data['branch_id'] = branch_id
 
-        if data['transaction_type'] not in ('NBS', 'RWL'):
-            return jsonify({'success': False, 'error': 'transaction_type must be NBS or RWL'}), 400
+        try:
+            agreement = UserCommissionAgreementSchema().load(data)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        user_pct = float(data['user_percentage'])
-        if not (0 <= user_pct <= 100):
-            return jsonify({'success': False, 'error': 'user_percentage must be 0-100'}), 400
-
-        from datetime import date as _date
-        effective_date = _date.fromisoformat(data['effective_date'])
-        end_date = _date.fromisoformat(data['end_date']) if data.get('end_date') else None
-
-        agreement = UserCommissionAgreement(
-            branch_id=branch_id,
-            user_id=int(data['user_id']),
-            transaction_type=data['transaction_type'],
-            user_percentage=user_pct,
-            effective_date=effective_date,
-            end_date=end_date,
-            is_active=data.get('is_active', True),
-            notes=data.get('notes', ''),
-            created_by=(get_current_user().id if get_current_user() else None),
-        )
+        agreement.created_by = (get_current_user().id if get_current_user() else None)
         db.session.add(agreement)
         db.session.commit()
         return jsonify({'success': True, 'agreement': agreement.to_dict(include_user=True)}), 201
@@ -943,24 +857,10 @@ def update_user_agreement(branch_id, agr_id):
         agreement = UserCommissionAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         data = request.get_json() or {}
 
-        from datetime import date as _date
-        if 'transaction_type' in data:
-            if data['transaction_type'] not in ('NBS', 'RWL'):
-                return jsonify({'success': False, 'error': 'transaction_type must be NBS or RWL'}), 400
-            agreement.transaction_type = data['transaction_type']
-        if 'user_percentage' in data:
-            pct = float(data['user_percentage'])
-            if not (0 <= pct <= 100):
-                return jsonify({'success': False, 'error': 'user_percentage must be 0-100'}), 400
-            agreement.user_percentage = pct
-        if 'effective_date' in data:
-            agreement.effective_date = _date.fromisoformat(data['effective_date'])
-        if 'end_date' in data:
-            agreement.end_date = _date.fromisoformat(data['end_date']) if data['end_date'] else None
-        if 'is_active' in data:
-            agreement.is_active = bool(data['is_active'])
-        if 'notes' in data:
-            agreement.notes = data['notes']
+        try:
+            UserCommissionAgreementSchema().load(data, instance=agreement, partial=True)
+        except MarshmallowValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
         db.session.commit()
         return jsonify({'success': True, 'agreement': agreement.to_dict(include_user=True)})

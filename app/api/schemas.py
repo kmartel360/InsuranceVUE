@@ -568,15 +568,18 @@ class ReferralSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     referrer_customer_code = ma.auto_field()
-    referrer_name = fields.String(dump_only=True)  # From relationship
+    referrer_name = fields.Method('get_referrer_name', dump_only=True)
     prospect_name = ma.auto_field(required=True)
     prospect_phone = ma.auto_field()
     prospect_email = ma.auto_field()
-    status = ma.auto_field()  # new, contacted, scheduled, quoted, converted, lost
+    status = ma.auto_field(validate=validate.OneOf(['new', 'contacted', 'scheduled', 'quoted', 'converted', 'lost']))
     notes = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
     converted_customer_code = ma.auto_field()
+
+    def get_referrer_name(self, obj):
+        return obj.referrer.name if obj.referrer else None
 
 
 class EmailTemplateSchema(ma.SQLAlchemySchema):
@@ -588,9 +591,9 @@ class EmailTemplateSchema(ma.SQLAlchemySchema):
     id = ma.auto_field(dump_only=True)
     key = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
-    subject = ma.auto_field(required=True, validate=validate.Length(min=1))
-    body = ma.auto_field(required=True, validate=validate.Length(min=1))
-    is_system = ma.auto_field()
+    subject = ma.auto_field(load_default="")
+    body = ma.auto_field(load_default="")
+    is_system = ma.auto_field(dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -1455,12 +1458,18 @@ class BrokerageBranchAgreementSchema(ma.SQLAlchemySchema):
     branch_id = ma.auto_field(required=True)
     transaction_type = ma.auto_field(required=True, validate=validate.OneOf(['NBS', 'RWL']))
     brokerage_percentage = ma.auto_field(required=True, validate=validate.Range(min=0, max=100))
+    branch_percentage = fields.Method('get_branch_percentage', dump_only=True)
     effective_date = ma.auto_field()
     end_date = ma.auto_field()
     is_active = ma.auto_field()
     notes = ma.auto_field(validate=validate.Length(max=512))
     created_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)
+
+    def get_branch_percentage(self, obj):
+        if obj.brokerage_percentage is not None:
+            return float(100 - float(obj.brokerage_percentage))
+        return 100.0
 
 
 class UserCommissionAgreementSchema(ma.SQLAlchemySchema):

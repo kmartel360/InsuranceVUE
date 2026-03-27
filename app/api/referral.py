@@ -5,8 +5,13 @@ from flask import Blueprint, jsonify, request
 from app.extensions import db
 from models import Referral, Client
 from datetime import date
+from marshmallow import ValidationError
+from .schemas import ReferralSchema
 
 referral_bp = Blueprint("referral_bp", __name__)
+
+_referral_schema = ReferralSchema()
+_referrals_schema = ReferralSchema(many=True)
 
 
 @referral_bp.route("/api/referrals", methods=["GET"])
@@ -37,7 +42,7 @@ def get_referrals():
         referrals = query.limit(per_page).offset((page - 1) * per_page).all()
         
         return jsonify({
-            "data": [r.to_dict() for r in referrals],
+            "data": _referrals_schema.dump(referrals),
             "total": total,
             "page": page,
             "per_page": per_page
@@ -51,7 +56,7 @@ def get_referral(referral_id):
     """Get a single referral by ID."""
     try:
         referral = Referral.query.get_or_404(referral_id)
-        return jsonify(referral.to_dict())
+        return jsonify(_referral_schema.dump(referral))
     except Exception as e:
         return jsonify({"error": str(e)}), 404
 
@@ -62,36 +67,21 @@ def create_referral():
     try:
         data = request.get_json()
         
-        # Validate required fields
-        if not data.get("prospect_name"):
-            return jsonify({"error": "prospect_name is required"}), 400
-        
         # Validate referrer exists if provided
-        if data.get("referrer_customer_code"):
+        if data and data.get("referrer_customer_code"):
             referrer = Client.query.get(data["referrer_customer_code"])
             if not referrer:
                 return jsonify({"error": "Referrer client not found"}), 404
         
-        # Validate status if provided
-        valid_statuses = ["new", "contacted", "scheduled", "quoted", "converted", "lost"]
-        if data.get("status") and data["status"] not in valid_statuses:
-            return jsonify({"error": f"Status must be one of: {', '.join(valid_statuses)}"}), 400
-        
-        # Create referral
-        referral = Referral(
-            referrer_customer_code=data.get("referrer_customer_code"),
-            prospect_name=data["prospect_name"],
-            prospect_phone=data.get("prospect_phone"),
-            prospect_email=data.get("prospect_email"),
-            status=data.get("status", "new"),
-            notes=data.get("notes"),
-            converted_customer_code=data.get("converted_customer_code")
-        )
+        try:
+            referral = _referral_schema.load(data or {})
+        except ValidationError as err:
+            return jsonify({"error": "Validation failed", "details": err.messages}), 422
         
         db.session.add(referral)
         db.session.commit()
         
-        return jsonify(referral.to_dict()), 201
+        return jsonify(_referral_schema.dump(referral)), 201
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
@@ -105,36 +95,20 @@ def update_referral(referral_id):
         data = request.get_json()
         
         # Validate referrer exists if provided
-        if data.get("referrer_customer_code"):
+        if data and data.get("referrer_customer_code"):
             referrer = Client.query.get(data["referrer_customer_code"])
             if not referrer:
                 return jsonify({"error": "Referrer client not found"}), 404
         
-        # Validate status if provided
-        valid_statuses = ["new", "contacted", "scheduled", "quoted", "converted", "lost"]
-        if data.get("status") and data["status"] not in valid_statuses:
-            return jsonify({"error": f"Status must be one of: {', '.join(valid_statuses)}"}), 400
-        
-        # Update fields
-        if "referrer_customer_code" in data:
-            referral.referrer_customer_code = data["referrer_customer_code"]
-        if "prospect_name" in data:
-            referral.prospect_name = data["prospect_name"]
-        if "prospect_phone" in data:
-            referral.prospect_phone = data["prospect_phone"]
-        if "prospect_email" in data:
-            referral.prospect_email = data["prospect_email"]
-        if "status" in data:
-            referral.status = data["status"]
-        if "notes" in data:
-            referral.notes = data["notes"]
-        if "converted_customer_code" in data:
-            referral.converted_customer_code = data["converted_customer_code"]
+        try:
+            _referral_schema.load(data or {}, instance=referral, partial=True)
+        except ValidationError as err:
+            return jsonify({"error": "Validation failed", "details": err.messages}), 422
         
         referral.updated_at = date.today()
         db.session.commit()
         
-        return jsonify(referral.to_dict())
+        return jsonify(_referral_schema.dump(referral))
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500

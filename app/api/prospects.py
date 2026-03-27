@@ -6,7 +6,12 @@ from flask import jsonify, request
 from app.extensions import db
 from app.utils.audit import get_operator
 from . import api_bp
+from .schemas import ProspectSchema
+from marshmallow import ValidationError
 import models
+
+_prospect_schema = ProspectSchema()
+_prospects_schema = ProspectSchema(many=True)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -75,7 +80,7 @@ def list_prospects():
             pagination = q.paginate(page=page, per_page=per_page, error_out=False)
             return jsonify({
                 'success': True,
-                'data': [p.to_dict() for p in pagination.items],
+                'data': _prospects_schema.dump(pagination.items),
                 'meta': {
                     'page': page,
                     'per_page': per_page,
@@ -85,7 +90,7 @@ def list_prospects():
             })
 
         prospects = q.limit(per_page).all()
-        return jsonify({'success': True, 'data': [p.to_dict() for p in prospects]})
+        return jsonify({'success': True, 'data': _prospects_schema.dump(prospects)})
 
     except Exception as exc:
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
@@ -115,30 +120,14 @@ def create_prospect():
                 'message': 'At least one of company_name or first_name/last_name is required.',
             }), 422
 
-        prospect = models.Prospect(
-            brokerage_id=data.get('brokerage_id'),
-            branch_id=data.get('branch_id'),
-            assigned_user_id=data.get('assigned_user_id'),
-            customer_type=data.get('customer_type', 'personal'),
-            first_name=data.get('first_name'),
-            last_name=data.get('last_name'),
-            company_name=data.get('company_name'),
-            phones=data.get('phones', []),
-            emails=data.get('emails', []),
-            address=data.get('address'),
-            city=data.get('city'),
-            province=data.get('province'),
-            postal_code=data.get('postal_code'),
-            source=data.get('source'),
-            status=data.get('status', 'new'),
-            lines_of_business_interest=data.get('lines_of_business_interest', []),
-            estimated_annual_premium=data.get('estimated_annual_premium'),
-            notes=data.get('notes'),
-            follow_up_date=_parse_date(data.get('follow_up_date')),
-        )
+        try:
+            prospect = _prospect_schema.load(data)
+        except ValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
         db.session.add(prospect)
         db.session.commit()
-        return jsonify({'success': True, 'data': prospect.to_dict()}), 201
+        return jsonify({'success': True, 'data': _prospect_schema.dump(prospect)}), 201
 
     except Exception as exc:
         db.session.rollback()
@@ -153,7 +142,7 @@ def get_prospect(prospect_id):
     prospect = models.Prospect.query.get(prospect_id)
     if not prospect:
         return _prospect_not_found()
-    return jsonify({'success': True, 'data': prospect.to_dict()})
+    return jsonify({'success': True, 'data': _prospect_schema.dump(prospect)})
 
 
 # ─── Update ───────────────────────────────────────────────────────────────────
@@ -168,25 +157,14 @@ def update_prospect(prospect_id):
     try:
         data = request.get_json() or {}
 
-        updatable = [
-            'brokerage_id', 'branch_id', 'assigned_user_id',
-            'customer_type', 'first_name', 'last_name', 'company_name',
-            'phones', 'emails',
-            'address', 'city', 'province', 'postal_code',
-            'source', 'status',
-            'lines_of_business_interest', 'estimated_annual_premium',
-            'notes',
-        ]
-        for field in updatable:
-            if field in data:
-                setattr(prospect, field, data[field])
-
-        if 'follow_up_date' in data:
-            prospect.follow_up_date = _parse_date(data['follow_up_date'])
+        try:
+            _prospect_schema.load(data, instance=prospect, partial=True)
+        except ValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
         prospect.updated_at = datetime.utcnow()
         db.session.commit()
-        return jsonify({'success': True, 'data': prospect.to_dict()})
+        return jsonify({'success': True, 'data': _prospect_schema.dump(prospect)})
 
     except Exception as exc:
         db.session.rollback()
@@ -277,7 +255,7 @@ def convert_prospect(prospect_id):
             'success': True,
             'message': 'Prospect successfully converted to client.',
             'customer_code': customer_code,
-            'data': prospect.to_dict(),
+            'data': _prospect_schema.dump(prospect),
         }), 201
 
     except Exception as exc:
