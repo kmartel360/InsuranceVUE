@@ -1,14 +1,40 @@
 """Document management API endpoints."""
 from flask import jsonify, request, send_file
 from werkzeug.exceptions import BadRequest
+from werkzeug.utils import secure_filename
 from datetime import date
 import os
-from app.extensions import db
+from app.extensions import db, limiter
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
 from . import api_bp
 from models import Document, DocumentCategory, Client, Policy
 import traceback
+
+# Allowed upload extensions — only known safe document/image formats.
+_ALLOWED_EXTENSIONS = {
+    '.pdf', '.docx', '.doc', '.xlsx', '.xls',
+    '.jpg', '.jpeg', '.png', '.gif', '.tiff', '.tif',
+    '.txt', '.csv',
+}
+
+def _validate_upload(file) -> tuple[str, str]:
+    """
+    Validate an uploaded file and return (safe_filename, extension).
+    Raises ValueError with a user-safe message on invalid input.
+    """
+    if not file or not file.filename:
+        raise ValueError('No file selected')
+    safe_name = secure_filename(file.filename)
+    if not safe_name:
+        raise ValueError('Invalid filename')
+    _root, ext = os.path.splitext(safe_name)
+    if ext.lower() not in _ALLOWED_EXTENSIONS:
+        raise ValueError(
+            f'File type "{ext}" is not allowed. '
+            f'Allowed types: {", ".join(sorted(_ALLOWED_EXTENSIONS))}'
+        )
+    return safe_name, ext.lower()
 
 
 # =============================================================================
@@ -16,6 +42,7 @@ import traceback
 # =============================================================================
 
 @api_bp.route('/documents', methods=['GET'])
+@limiter.limit('300 per hour')
 def list_all_documents():
     """
     Get all documents across all clients (for dashboard recent documents).
@@ -388,6 +415,7 @@ def get_client_documents(customer_code):
 
 
 @api_bp.route('/clients/<customer_code>/documents', methods=['POST'])
+@limiter.limit('60 per hour')
 def upload_client_document(customer_code):
     """
     Upload a document for a client.
@@ -412,7 +440,11 @@ def upload_client_document(customer_code):
             return jsonify({'error': 'No file provided'}), 400
         
         file = request.files['file']
-        
+        try:
+            _validate_upload(file)
+        except ValueError as ve:
+            return jsonify({'error': str(ve)}), 400
+
         # Get form data
         document_category_id = request.form.get('document_category_id', type=int)
         if not document_category_id:
@@ -553,10 +585,15 @@ def view_document(document_id):
         # Resolve file path relative to project root
         from pathlib import Path
         project_root = Path(__file__).parent.parent.parent
-        
+        safe_base = (project_root / 'docs').resolve()
+
         # Check if we have a pre-generated PDF version
         if document.pdf_version_path:
-            pdf_path = project_root / document.pdf_version_path
+            pdf_path = (project_root / document.pdf_version_path).resolve()
+            try:
+                pdf_path.relative_to(safe_base)
+            except ValueError:
+                return jsonify({'error': 'Access denied'}), 403
             if pdf_path.exists():
                 return send_file(
                     str(pdf_path),
@@ -566,7 +603,11 @@ def view_document(document_id):
                 )
         
         # Use original file
-        file_path = project_root / document.file_path
+        file_path = (project_root / document.file_path).resolve()
+        try:
+            file_path.relative_to(safe_base)
+        except ValueError:
+            return jsonify({'error': 'Access denied'}), 403
         
         if not file_path.exists():
             return jsonify({'error': f'File not found on disk: {file_path}'}), 404
@@ -645,7 +686,13 @@ def download_document(document_id):
         # Resolve file path relative to project root
         from pathlib import Path
         project_root = Path(__file__).parent.parent.parent
-        file_path = project_root / document.file_path
+        safe_base = (project_root / 'docs').resolve()
+        file_path = (project_root / document.file_path).resolve()
+
+        try:
+            file_path.relative_to(safe_base)
+        except ValueError:
+            return jsonify({'error': 'Access denied'}), 403
         
         if not file_path.exists():
             return jsonify({'error': f'File not found on disk: {file_path}'}), 404
@@ -835,6 +882,11 @@ def business_documents():
             file = request.files['file']
             if not file or file.filename == '':
                 return jsonify({'error': 'No file selected'}), 400
+
+            try:
+                _validate_upload(file)
+            except ValueError as ve:
+                return jsonify({'error': str(ve)}), 400
             
             # Get form data
             document_category_id = request.form.get('document_category_id')

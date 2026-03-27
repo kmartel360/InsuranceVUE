@@ -14,6 +14,7 @@ interface User {
 interface AuthState {
   user: User | null
   token: string | null
+  refreshToken: string | null
   _initPromise: Promise<void> | null
 }
 
@@ -21,6 +22,7 @@ export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     user: null,
     token: localStorage.getItem('auth_token'),
+    refreshToken: localStorage.getItem('refresh_token'),
     _initPromise: null,
   }),
 
@@ -49,34 +51,52 @@ export const useAuthStore = defineStore('auth', {
         this.user = data.user
       } catch {
         // Token is invalid or expired — clear it silently
-        this._clearAuth()
+        this.clearAuth()
       }
     },
 
     async login(email: string, password: string) {
       const { data } = await api.post('/auth/login', { email, password })
-      // Backend returns access_token (not token)
       this.token = data.access_token
+      this.refreshToken = data.refresh_token
       this.user = data.user
       localStorage.setItem('auth_token', data.access_token)
+      localStorage.setItem('refresh_token', data.refresh_token)
       localStorage.setItem('operator', data.user.email)
     },
 
     async logout() {
       try {
-        await api.post('/auth/logout')
+        await api.post('/auth/logout', {
+          refresh_token: this.refreshToken ?? localStorage.getItem('refresh_token'),
+        })
       } catch {
         // Ignore — clear locally regardless
       } finally {
-        this._clearAuth()
+        this.clearAuth()
       }
     },
 
-    _clearAuth() {
+    /** Exchange the stored refresh token for a new access + refresh token pair. */
+    async refreshAccessToken(): Promise<string> {
+      const storedRefresh = this.refreshToken ?? localStorage.getItem('refresh_token') ?? ''
+      if (!storedRefresh) throw new Error('No refresh token available')
+
+      const { data } = await api.post('/auth/refresh', { refresh_token: storedRefresh })
+      this.token = data.access_token
+      this.refreshToken = data.refresh_token
+      localStorage.setItem('auth_token', data.access_token)
+      localStorage.setItem('refresh_token', data.refresh_token)
+      return data.access_token
+    },
+
+    clearAuth() {
       this.token = null
+      this.refreshToken = null
       this.user = null
       this._initPromise = null
       localStorage.removeItem('auth_token')
+      localStorage.removeItem('refresh_token')
       localStorage.removeItem('operator')
     },
   },

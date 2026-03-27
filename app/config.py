@@ -9,10 +9,16 @@ if env_path.exists():
 
 
 class Config:
-    SECRET_KEY = os.getenv("SECRET_KEY", "change-me-dev-only")
+    _secret_key = os.getenv("SECRET_KEY", "change-me-dev-only")
+    if os.getenv("FLASK_ENV", "production") == "production" and _secret_key in ("change-me-dev-only", "change-me", ""):
+        raise ValueError("CRITICAL: SECRET_KEY is not set. Configure the SECRET_KEY environment variable.")
+    SECRET_KEY = _secret_key
+
     SECURITY_PASSWORD_SALT = os.getenv("SECURITY_PASSWORD_SALT", "change-me-too-dev-only")
 
     _database_url = os.getenv("DATABASE_URL", "sqlite:///data.db")
+    if os.getenv("FLASK_ENV", "production") == "production" and _database_url == "sqlite:///data.db":
+        raise ValueError("CRITICAL: DATABASE_URL is not set. Configure the DATABASE_URL environment variable.")
     # Flask-SQLAlchemy treats relative sqlite paths as relative to app.instance_path.
     # Normalize common repo-relative URLs (like sqlite:///instance/data.db) to an
     # absolute path so it works consistently across entrypoints.

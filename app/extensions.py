@@ -15,11 +15,20 @@ migrate = Migrate()
 ma = Marshmallow()
 
 # CORS configuration - allow both /api and /auth routes
-# Configure allowed origins from environment or use defaults
-allowed_origins = os.getenv(
-    "CORS_ORIGINS", 
-    "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com,http://localhost:5173,http://localhost:3000,http://localhost:3001,http://0.0.0.0:3000,http://192.168.0.19:3000,http://localhost:8080,http://192.168.0.19:8080"
-).split(",")
+# In production, only HTTPS origins should be listed.
+# Dev origins (localhost) are added automatically when FLASK_ENV=development.
+import os as _os
+
+_production_origins = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com"
+_dev_origins = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
+
+if _os.getenv("FLASK_ENV", "production") == "development":
+    _default_origins = f"{_production_origins},{_dev_origins}"
+else:
+    _default_origins = _production_origins
+
+allowed_origins = _os.getenv("CORS_ORIGINS", _default_origins).split(",")
+allowed_origins = [o.strip() for o in allowed_origins if o.strip()]
 
 cors = CORS(
     resources={

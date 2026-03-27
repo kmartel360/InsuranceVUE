@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, request
 from .config import Config
 from .extensions import db, migrate, ma, cors, admin, sess, apifairy, limiter
 import click
@@ -76,6 +76,25 @@ def create_app(config_object=Config):
         # HSTS: tell browsers to use HTTPS for 1 year, include subdomains.
         # Only effective over HTTPS — harmless on HTTP dev traffic.
         response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+        # Content-Security-Policy: mitigates XSS and data injection attacks.
+        # unsafe-inline / unsafe-eval are required by Vue 3's runtime compiler and PrimeVue.
+        response.headers['Content-Security-Policy'] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: https:; "
+            "font-src 'self' data:; "
+            "connect-src 'self' https:; "
+            "frame-ancestors 'none'; "
+            "object-src 'none'; "
+            "base-uri 'self'"
+        )
+        # Prevent sensitive API responses from being cached by browsers/proxies.
+        if request.path.startswith('/api/'):
+            response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
+            response.headers['Pragma'] = 'no-cache'
+        # Remove Flask/Werkzeug version fingerprint from response headers.
+        response.headers.pop('Server', None)
         return response
 
     @app.before_request

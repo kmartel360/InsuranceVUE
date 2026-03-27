@@ -6,14 +6,99 @@ from app.extensions import db, limiter
 import models
 import jwt
 import os
+import re
 import uuid
+import smtplib
+import logging
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+
+logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 # JWT Configuration
 JWT_SECRET = os.getenv('SECRET_KEY', 'change-me')
+if not JWT_SECRET or JWT_SECRET in ('change-me', 'change-me-dev-only'):
+    import logging as _log
+    _log.getLogger(__name__).warning(
+        'JWT_SECRET is using an insecure default. Set SECRET_KEY environment variable.'
+    )
 JWT_ALGORITHM = 'HS256'
-JWT_EXPIRATION_HOURS = 24  # Token expires after 24 hours
+JWT_EXPIRATION_HOURS = 1        # Access token — short-lived (1 hour)
+REFRESH_TOKEN_EXPIRATION_DAYS = 30  # Refresh token — long-lived (30 days)
+
+
+def _validate_password_strength(password: str) -> str | None:
+    """Return an error message if the password is too weak, otherwise None."""
+    if len(password) < 12:
+        return 'Password must be at least 12 characters'
+    if not re.search(r'[A-Z]', password):
+        return 'Password must contain at least one uppercase letter'
+    if not re.search(r'[a-z]', password):
+        return 'Password must contain at least one lowercase letter'
+    if not re.search(r'[0-9]', password):
+        return 'Password must contain at least one number'
+    return None
+
+
+def _send_reset_email(to_email: str, reset_token: str) -> None:
+    """Send a password-reset link via Gmail SMTP (STARTTLS on port 587).
+
+    Reads GMAIL_USER, GMAIL_APP_PASSWORD, and FRONTEND_URL from environment.
+    Raises RuntimeError if credentials are not configured.
+    Logs a warning and raises on SMTP failure so the caller can handle it.
+    """
+    gmail_user = os.environ.get('GMAIL_USER', '').strip()
+    gmail_password = os.environ.get('GMAIL_APP_PASSWORD', '').strip()
+    frontend_url = os.environ.get('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
+    if not gmail_user or not gmail_password:
+        raise RuntimeError(
+            'GMAIL_USER and GMAIL_APP_PASSWORD environment variables must be set '
+            'to send password-reset emails.'
+        )
+
+    reset_link = f'{frontend_url}/reset-password?token={reset_token}'
+
+    msg = MIMEMultipart('alternative')
+    msg['Subject'] = 'InsureManager — Password Reset'
+    msg['From'] = f'InsureManager <{gmail_user}>'
+    msg['To'] = to_email
+
+    text_body = (
+        f'You requested a password reset for InsureManager.\n\n'
+        f'Click the link below to set a new password (valid for 1 hour):\n\n'
+        f'{reset_link}\n\n'
+        f'If you did not request this, you can safely ignore this email.'
+    )
+    html_body = f'''\
+<html><body style="font-family:sans-serif;color:#333;max-width:480px;margin:auto">
+  <h2 style="color:#1d4ed8">InsureManager — Password Reset</h2>
+  <p>You requested a password reset. Click the button below to set a new password.
+     This link is valid for <strong>1 hour</strong>.</p>
+  <p style="margin:24px 0">
+    <a href="{reset_link}"
+       style="background:#1d4ed8;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">
+      Reset My Password
+    </a>
+  </p>
+  <p style="font-size:12px;color:#888">
+    Or copy this link: <a href="{reset_link}">{reset_link}</a>
+  </p>
+  <p style="font-size:12px;color:#888">If you did not request this, ignore this email.</p>
+</body></html>'''
+
+    msg.attach(MIMEText(text_body, 'plain'))
+    msg.attach(MIMEText(html_body, 'html'))
+
+    with smtplib.SMTP('smtp.gmail.com', 587, timeout=10) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
+        server.login(gmail_user, gmail_password)
+        server.sendmail(gmail_user, to_email, msg.as_string())
+
 
 # Create HTTPTokenAuth instance for APIFairy
 token_auth = HTTPTokenAuth(scheme='Bearer')
@@ -32,6 +117,10 @@ def verify_bearer_token(token):
 
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+
+        # Reject non-access tokens (e.g. refresh or password-reset tokens)
+        if payload.get('type') != 'access':
+            return None
 
         # Reject tokens that have been explicitly revoked (logout blacklist)
         jti = payload.get('jti')
@@ -68,31 +157,60 @@ def token_auth_error(status):
     }), 401
 
 
-def generate_token(user, expiration_hours=None):
-    """Generate JWT token for a user.
+def generate_token(user, expiration_hours=None, token_type='access'):
+    """Generate a signed access JWT for a user.
 
     Args:
         user: User model instance
-        expiration_hours: Override the default expiry (e.g. 1 for password-reset tokens)
+        expiration_hours: Override the default expiry.
+        token_type: JWT ``type`` claim — 'access' (default) or 'password_reset'.
     """
     hours = expiration_hours if expiration_hours is not None else JWT_EXPIRATION_HOURS
     payload = {
-        'jti': str(uuid.uuid4()),  # Unique token ID — used for server-side blacklisting
+        'jti': str(uuid.uuid4()),
+        'type': token_type,
         'user_id': user.id,
         'email': user.email,
         'username': user.username,
         'exp': datetime.utcnow() + timedelta(hours=hours),
-        'iat': datetime.utcnow()
+        'iat': datetime.utcnow(),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def generate_refresh_token(user) -> str:
+    """Generate a long-lived refresh JWT and persist its JTI in RefreshToken.
+
+    Each call commits a new RefreshToken row.  The token can be revoked
+    server-side by setting that row's ``revoked`` flag.
+    """
+    jti = str(uuid.uuid4())
+    expires_at = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRATION_DAYS)
+    payload = {
+        'jti': jti,
+        'type': 'refresh',
+        'user_id': user.id,
+        'exp': expires_at,
+        'iat': datetime.utcnow(),
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    db.session.add(models.RefreshToken(jti=jti, user_id=user.id, expires_at=expires_at))
+    db.session.commit()
     return token
 
 
-def verify_token(token):
-    """Verify JWT token and return payload, or None if invalid/blacklisted."""
+def verify_token(token: str, expected_type: str = 'access') -> dict | None:
+    """Decode and validate a JWT.  Returns the payload or None on failure.
+
+    Args:
+        token: The raw JWT string.
+        expected_type: Required value of the ``type`` claim.  Tokens with a
+                       different type are rejected even if the signature is valid.
+    """
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        # Reject blacklisted tokens
+        if payload.get('type') != expected_type:
+            return None
         jti = payload.get('jti')
         if jti and models.TokenBlacklist.query.filter_by(jti=jti).first():
             return None
@@ -142,9 +260,10 @@ def login():
     if not user.active:
         return jsonify({'error': 'Account is deactivated'}), 401
     
-    # Generate token
-    token = generate_token(user)
-    
+    # Generate token pair
+    access_token = generate_token(user)
+    refresh_token = generate_refresh_token(user)
+
     # Return user data
     user_data = {
         'id': user.id,
@@ -156,9 +275,10 @@ def login():
         'branch_id': user.branch_id,
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
-    
+
     return jsonify({
-        'access_token': token,
+        'access_token': access_token,
+        'refresh_token': refresh_token,
         'user': user_data,
         'message': 'Login successful'
     }), 200
@@ -166,12 +286,14 @@ def login():
 
 @auth_bp.route('/logout', methods=['POST'])
 def logout():
-    """Logout user — blacklists the current JWT so it cannot be reused."""
+    """Logout user — blacklists the access JWT and revokes the refresh token."""
+    data = request.get_json(silent=True) or {}
+
+    # Blacklist the access token so it cannot be reused within its 1-hour window
     auth_header = request.headers.get('Authorization', '')
     if auth_header.startswith('Bearer '):
         token = auth_header.split(' ', 1)[1]
         try:
-            # Decode without blacklist check so we can read the jti before revoking
             payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
             jti = payload.get('jti')
             if jti:
@@ -180,19 +302,83 @@ def logout():
                     datetime.utcfromtimestamp(exp_ts) if exp_ts
                     else datetime.utcnow() + timedelta(hours=JWT_EXPIRATION_HOURS)
                 )
-                # Only insert if not already revoked
                 if not models.TokenBlacklist.query.filter_by(jti=jti).first():
-                    entry = models.TokenBlacklist(
-                        jti=jti,
-                        user_id=payload['user_id'],
-                        expires_at=expires_at,
-                    )
-                    db.session.add(entry)
-                    db.session.commit()
+                    db.session.add(models.TokenBlacklist(
+                        jti=jti, user_id=payload['user_id'], expires_at=expires_at,
+                    ))
         except (jwt.InvalidTokenError, KeyError):
-            # Expired or malformed token — nothing to blacklist
             pass
+
+    # Revoke the refresh token (accept expired tokens so logout always works)
+    refresh_token_str = data.get('refresh_token', '')
+    if refresh_token_str:
+        try:
+            rt_payload = jwt.decode(
+                refresh_token_str, JWT_SECRET, algorithms=[JWT_ALGORITHM],
+                options={'verify_exp': False},
+            )
+            rt_jti = rt_payload.get('jti')
+            if rt_jti:
+                rt_record = models.RefreshToken.query.filter_by(jti=rt_jti).first()
+                if rt_record and not rt_record.revoked:
+                    rt_record.revoked = True
+        except jwt.InvalidTokenError:
+            pass
+
+    db.session.commit()
     return jsonify({'message': 'Logout successful'}), 200
+
+
+@auth_bp.route('/refresh', methods=['POST'])
+@limiter.limit('60 per minute')
+def refresh():
+    """Issue a fresh token pair given a valid refresh token (token rotation)."""
+    data = request.get_json() or {}
+    refresh_token_str = data.get('refresh_token', '').strip()
+    if not refresh_token_str:
+        return jsonify({'error': 'Refresh token is required'}), 401
+
+    try:
+        payload = jwt.decode(refresh_token_str, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        return jsonify({'error': 'Refresh token has expired, please log in again'}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({'error': 'Invalid refresh token'}), 401
+
+    if payload.get('type') != 'refresh':
+        return jsonify({'error': 'Invalid token type'}), 401
+
+    jti = payload.get('jti')
+    db_token = models.RefreshToken.query.filter_by(jti=jti).first()
+    if not db_token:
+        return jsonify({'error': 'Refresh token not recognised'}), 401
+
+    if db_token.revoked:
+        # Reuse of a revoked token may indicate theft — invalidate all active
+        # refresh tokens for this user as a precaution.
+        models.RefreshToken.query.filter_by(
+            user_id=payload.get('user_id'), revoked=False
+        ).update({'revoked': True})
+        db.session.commit()
+        logger.warning(
+            'Revoked refresh token reuse for user_id=%s — all tokens invalidated',
+            payload.get('user_id'),
+        )
+        return jsonify({'error': 'Refresh token already used, please log in again'}), 401
+
+    user = models.User.query.get(payload['user_id'])
+    if not user or not user.active:
+        return jsonify({'error': 'User not found or inactive'}), 401
+
+    # Rotate: revoke the old token, issue a fresh pair
+    db_token.revoked = True
+    new_access_token = generate_token(user)
+    new_refresh_token = generate_refresh_token(user)  # commits new RefreshToken row
+
+    return jsonify({
+        'access_token': new_access_token,
+        'refresh_token': new_refresh_token,
+    }), 200
 
 
 @auth_bp.route('/forgot-password', methods=['POST'])
@@ -217,11 +403,22 @@ def forgot_password():
         return jsonify({'message': 'If that email exists, a reset link has been sent'}), 200
     
     # Generate reset token (valid for 1 hour)
-    reset_token = generate_token(user, expiration_hours=1)
-    
-    # TODO: send reset_token via email in production.
-    # Log to server console only — never expose the token in the API response.
-    print(f"[PASSWORD-RESET] Token for {email} (send via email, do not expose in response): {reset_token}")
+    reset_token = generate_token(user, expiration_hours=1, token_type='password_reset')
+
+    try:
+        _send_reset_email(user.email, reset_token)
+    except RuntimeError as exc:
+        # Credentials not configured — log server-side, return generic message
+        logger.error('Password reset email not configured: %s', exc)
+        return jsonify({
+            'message': 'If that email is registered, a password reset link has been sent.'
+        }), 200
+    except Exception:
+        logger.exception('Failed to send password reset email to %s', email)
+        # Still return the generic message — don't leak whether the email exists
+        return jsonify({
+            'message': 'If that email is registered, a password reset link has been sent.'
+        }), 200
 
     return jsonify({
         'message': 'If that email is registered, a password reset link has been sent.'
@@ -247,12 +444,13 @@ def reset_password():
         return jsonify({'error': 'New password is required'}), 400
     
     # Validate password strength
-    if len(new_password) < 8:
-        return jsonify({'error': 'Password must be at least 8 characters long'}), 400
+    pwd_error = _validate_password_strength(new_password)
+    if pwd_error:
+        return jsonify({'error': pwd_error}), 400
     
     # Verify token and get user
-    payload = verify_token(reset_token)
-    
+    payload = verify_token(reset_token, expected_type='password_reset')
+
     if not payload:
         return jsonify({'error': 'Invalid or expired reset token'}), 401
     
@@ -333,6 +531,7 @@ def get_current_user():
 PUBLIC_ENDPOINTS = [
     '/api/auth/login',
     # /auth/register is disabled — users are created by admins only
+    '/api/auth/refresh',
     '/api/auth/forgot-password',
     '/api/auth/reset-password',
     '/health',

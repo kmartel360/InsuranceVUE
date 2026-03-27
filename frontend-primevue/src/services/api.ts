@@ -20,24 +20,72 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
-// Normalise error responses
+// ---------------------------------------------------------------------------
+// 401 response interceptor — transparent access-token refresh
+// ---------------------------------------------------------------------------
+// Requests that arrive while a refresh is already in-flight are queued and
+// retried with the new token once the refresh completes.
+type QueueEntry = { resolve: (token: string) => void; reject: (err: unknown) => void }
+let _isRefreshing = false
+let _failedQueue: QueueEntry[] = []
+
+function _drainQueue(err: unknown, token: string | null) {
+  _failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve(token!)))
+  _failedQueue = []
+}
+
+type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+
 api.interceptors.response.use(
   (res) => res,
-  (error: AxiosError<{ error?: string; message?: string }>) => {
+  async (error: AxiosError<{ error?: string; message?: string }>) => {
     if (error.response?.status === 409) {
       return Promise.reject({ type: 'VERSION_CONFLICT', ...error.response.data })
     }
-    // On 401, clear the stored token so the router guard redirects to /login
-    // on the next navigation. Do NOT do a hard window.location redirect here —
-    // that bypasses Vue Router and causes flash/loop issues.
-    if (error.response?.status === 401) {
-      const url = error.config?.url ?? ''
-      // Don't clear token if the 401 came from the login or verify endpoint itself
-      if (!url.includes('/auth/login') && !url.includes('/auth/verify')) {
-        localStorage.removeItem('auth_token')
-        localStorage.removeItem('operator')
-      }
+
+    const originalRequest = error.config as RetryConfig
+    const url = originalRequest?.url ?? ''
+
+    // Don't attempt refresh for login/refresh endpoints or already-retried requests
+    const skipRefresh =
+      !error.response ||
+      error.response.status !== 401 ||
+      originalRequest?._retry ||
+      url.includes('/auth/login') ||
+      url.includes('/auth/refresh')
+
+    if (skipRefresh) return Promise.reject(error)
+
+    // Another refresh is already in-flight — queue this request
+    if (_isRefreshing) {
+      return new Promise<string>((resolve, reject) => {
+        _failedQueue.push({ resolve, reject })
+      }).then((token) => {
+        originalRequest.headers = originalRequest.headers ?? {}
+        originalRequest.headers.Authorization = `Bearer ${token}`
+        return api(originalRequest)
+      })
     }
-    return Promise.reject(error)
+
+    originalRequest._retry = true
+    _isRefreshing = true
+
+    try {
+      // Dynamic import avoids circular module dependency (auth.ts → api.ts → auth.ts)
+      const { useAuthStore } = await import('@/stores/auth')
+      const auth = useAuthStore()
+      const newToken = await auth.refreshAccessToken()
+      _drainQueue(null, newToken)
+      originalRequest.headers = originalRequest.headers ?? {}
+      originalRequest.headers.Authorization = `Bearer ${newToken}`
+      return api(originalRequest)
+    } catch (refreshErr) {
+      const { useAuthStore } = await import('@/stores/auth')
+      useAuthStore().clearAuth()
+      _drainQueue(refreshErr, null)
+      return Promise.reject(refreshErr)
+    } finally {
+      _isRefreshing = false
+    }
   },
 )

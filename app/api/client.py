@@ -1,6 +1,6 @@
 from flask import jsonify, request
 from apifairy import authenticate, body, response, other_responses
-from app.extensions import db
+from app.extensions import db, limiter
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
 from app.utils.query_optimization import optimize_client_query
@@ -25,9 +25,9 @@ todos_schema = TodoItemSchema(many=True)
 
 @api_bp.route('/clients', methods=['GET'])
 @other_responses({500: 'Internal server error'})
+@limiter.limit('300 per hour')
 def get_clients():
     """
-    Get all clients with optional pagination, filtering, sorting, and includes.
     
     Query Parameters:
     - page: Page number for pagination
@@ -194,6 +194,7 @@ def get_clients():
 
 
 @api_bp.route('/clients/search', methods=['GET'])
+@limiter.limit('120 per hour')
 def search_clients():
     """
         Quick search for clients (typeahead/search results).
@@ -343,6 +344,7 @@ def search_clients():
 
 
 @api_bp.route('/clients/<customer_code>', methods=['GET'])
+@limiter.limit('300 per hour')
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def get_client(customer_code):
     """
@@ -411,6 +413,7 @@ def get_client(customer_code):
 
 
 @api_bp.route('/clients', methods=['POST'])
+@limiter.limit('60 per hour')
 @body(client_schema)
 @response(client_schema, 201)
 @other_responses({400: 'Invalid request data', 409: 'Client already exists', 500: 'Internal server error'})
@@ -422,6 +425,7 @@ def create_client(client):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['PUT'])
+@limiter.limit('120 per hour')
 @other_responses({400: 'Invalid request data', 404: 'Client not found', 409: 'Version conflict', 500: 'Internal server error'})
 def update_client(customer_code):
     """
@@ -509,6 +513,7 @@ def update_client(customer_code):
 
 
 @api_bp.route('/clients/<customer_code>', methods=['DELETE'])
+@limiter.limit('30 per hour')
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def delete_client(customer_code):
     """Delete a client"""

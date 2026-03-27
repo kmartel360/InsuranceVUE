@@ -132,9 +132,10 @@ class TaxBracketAdminView(SecureAdminMixin, ModelView):
 
 
 class RefreshTokenAdminView(SecureAdminMixin, ModelView):
-    column_list = ('id', 'user_id', 'issued_at', 'expires_at', 'revoked')
-    column_filters = ('revoked',)
+    column_list = ('id', 'jti', 'user_id', 'issued_at', 'expires_at', 'revoked')
+    column_filters = ('revoked', 'user_id')
     form_excluded_columns = ('user',)
+    can_create = False
 
 
 class TokenBlacklistAdminView(SecureAdminMixin, ModelView):

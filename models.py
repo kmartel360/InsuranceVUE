@@ -1291,24 +1291,6 @@ class TaxProfile(db.Model):
         return result
 
 
-class RefreshToken(db.Model):
-    __tablename__ = "refresh_tokens"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    token_hash = db.Column(db.String(128), nullable=False, unique=True)
-    issued_at = db.Column(db.Date, default=date.today)
-    expires_at = db.Column(db.Date)
-    revoked = db.Column(db.Boolean, default=False)
-    replaced_by = db.Column(
-        db.Integer, db.ForeignKey("refresh_tokens.id"), nullable=True
-    )
-
-    user = db.relationship("User", foreign_keys=[user_id], backref="refresh_tokens")
-
-    def __repr__(self):
-        return f"<RefreshToken {self.id} user={self.user_id} revoked={self.revoked}>"
-
-
 class TokenBlacklist(db.Model):
     """Server-side JWT blacklist.  One row per revoked token (identified by jti claim).
 
@@ -1329,6 +1311,27 @@ class TokenBlacklist(db.Model):
 
     def __repr__(self):
         return f"<TokenBlacklist jti={self.jti} user={self.user_id}>"
+
+
+class RefreshToken(db.Model):
+    """Server-side refresh token store.
+
+    One row per issued refresh token.  On each use the old token is revoked
+    and a fresh pair is issued (rotation).  On logout the token is revoked.
+    Rows with ``revoked=True`` can be pruned once ``expires_at`` has passed.
+    """
+    __tablename__ = "refresh_tokens"
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(36), nullable=False, unique=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    issued_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    revoked = db.Column(db.Boolean, default=False, nullable=False, index=True)
+
+    user = db.relationship("User", foreign_keys=[user_id], backref="refresh_tokens")
+
+    def __repr__(self):
+        return f"<RefreshToken jti={self.jti} user={self.user_id} revoked={self.revoked}>"
 
 
 class AuditLog(db.Model):

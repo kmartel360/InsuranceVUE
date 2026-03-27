@@ -54,6 +54,12 @@
               :loading="loading"
               class="w-full"
             />
+
+            <div class="text-center">
+              <RouterLink to="/forgot-password" class="text-sm text-primary hover:underline">
+                Forgot your password?
+              </RouterLink>
+            </div>
           </form>
         </template>
       </Card>
