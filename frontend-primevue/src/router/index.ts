@@ -102,6 +102,12 @@ const router = createRouter({
           meta: { title: 'Renewals' },
         },
         {
+          path: 'email-templates',
+          name: 'email-templates',
+          component: () => import('@/pages/email-templates/EmailTemplatesPage.vue'),
+          meta: { title: 'Email Templates' },
+        },
+        {
           path: 'commissions',
           name: 'commissions',
           component: () => import('@/pages/commissions/CommissionsPage.vue'),
