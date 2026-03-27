@@ -16,11 +16,15 @@ from app.extensions import db
 from models import User, CommissionCalculation, PolicyEvent, Policy, Branch, Brokerage
 from app.services.validation_helpers import validate_user_level, ValidationError
 from .utils import register_error_handlers
+from .schemas import UserSchema
 
 users_extended_bp = Blueprint('users_extended', __name__, url_prefix='/users')
 
 # Register error handlers
 register_error_handlers(users_extended_bp)
+
+_user_schema = UserSchema()
+_users_schema = UserSchema(many=True)
 
 
 @users_extended_bp.route('/<int:user_id>/organizational', methods=['PUT'])
@@ -97,7 +101,7 @@ def update_user_organizational(user_id):
         
         return jsonify({
             'success': True,
-            'user': user.to_dict(),
+            'user': _user_schema.dump(user),
             'message': 'User organizational details updated successfully'
         })
         
@@ -453,7 +457,7 @@ def list_users_by_branch(branch_id):
         return jsonify({
             'success': True,
             'branch_id': branch_id,
-            'users': [u.to_dict() for u in users],
+            'users': _users_schema.dump(users),
             'count': len(users)
         })
         
