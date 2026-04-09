@@ -24,6 +24,7 @@ declare module 'vue' {
     Checkbox: typeof import('primevue/checkbox')['default']
     ClientFormDialog: typeof import('./components/clients/ClientFormDialog.vue')['default']
     Column: typeof import('primevue/column')['default']
+    ContactFormDialog: typeof import('./components/contacts/ContactFormDialog.vue')['default']
     ContactSelector: typeof import('./components/contacts/ContactSelector.vue')['default']
     CoverageStep: typeof import('./components/wizard/CoverageStep.vue')['default']
     DataTable: typeof import('primevue/datatable')['default']
