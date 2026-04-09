@@ -61,6 +61,27 @@
           >
             <i class="pi pi-times text-red-500 text-xs" />
           </button>
+          <!-- Width picker (edit mode) -->
+          <div
+            v-if="editMode"
+            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-1.5 py-1 shadow-sm"
+            @click.stop
+          >
+            <button
+              v-for="w in widthOptions"
+              :key="w.cols"
+              :title="w.label"
+              :class="[
+                'px-2 py-0.5 rounded text-xs font-semibold transition-colors border',
+                activeWidth(cardId) === w.cols
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100',
+              ]"
+              @click="setWidth(cardId, w.cols)"
+            >
+              {{ w.label }}
+            </button>
+          </div>
 
           <!-- ── KPI Stats ─────────────────────────────────────────────── -->
           <template v-if="cardId === 'kpi-stats'">
@@ -540,6 +561,14 @@ interface CardDef {
   colSpan: string
 }
 
+// Width options available in the picker
+const widthOptions = [
+  { cols: 4,  label: '⅓'    },
+  { cols: 6,  label: '½'    },
+  { cols: 8,  label: '⅔'    },
+  { cols: 12, label: 'Full' },
+]
+
 const allCardDefs: CardDef[] = [
   { id: 'kpi-stats',          title: 'KPI Stats',               description: 'Total clients, policies, activities, overdue counts', colSpan: 'col-span-12' },
   { id: 'monthly-perf',       title: 'Monthly Performance',     description: "This month's premium and commission breakdown",       colSpan: 'col-span-12 md:col-span-6' },
@@ -567,6 +596,7 @@ const STORAGE_KEY = 'dashboardConfig'
 
 // ─── Layout state ─────────────────────────────────────────────────────────────
 const activeCardIds = ref<string[]>(loadLayout())
+const cardWidths = ref<Record<string, number>>(loadWidths())
 const editMode = ref(false)
 const showCardPicker = ref(false)
 // ─── Quick action dialogs ─────────────────────────────────────────
@@ -586,12 +616,40 @@ function loadLayout(): string[] {
   return [...DEFAULT_CARD_ORDER]
 }
 
+function loadWidths(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY + ':widths')
+    if (raw) return JSON.parse(raw) as Record<string, number>
+  } catch {
+    // ignore
+  }
+  return {}
+}
+
 function persistLayout() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(activeCardIds.value))
+  localStorage.setItem(STORAGE_KEY + ':widths', JSON.stringify(cardWidths.value))
 }
 
 function colClass(cardId: string): string {
+  const override = cardWidths.value[cardId]
+  if (override) {
+    return override === 12 ? 'col-span-12' : `col-span-12 md:col-span-${override}`
+  }
   return cardDefMap[cardId]?.colSpan ?? 'col-span-12'
+}
+
+function activeWidth(cardId: string): number {
+  if (cardWidths.value[cardId]) return cardWidths.value[cardId]
+  // Parse the default colSpan to find the md: value
+  const cls = cardDefMap[cardId]?.colSpan ?? 'col-span-12'
+  const match = cls.match(/md:col-span-(\d+)/)
+  return match ? parseInt(match[1]) : 12
+}
+
+function setWidth(cardId: string, cols: number) {
+  cardWidths.value[cardId] = cols
+  persistLayout()
 }
 
 function toggleEditMode() {
