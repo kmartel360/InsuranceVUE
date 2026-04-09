@@ -1,19 +1,22 @@
 # PrimeVue Frontend Dockerfile
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
+
+# Enable corepack so pnpm is available without a separate install step
+RUN corepack enable
 
 # Build argument for API URL - injected at build time into the Vite bundle
 ARG VITE_API_BASE_URL=https://api.kmartel.com
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 # Copy package files and install dependencies
-COPY package*.json ./
-RUN npm ci --legacy-peer-deps
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 # Copy source and build
 COPY . .
-RUN npm run build
+RUN pnpm run build
 
 # Production stage with nginx
 FROM nginx:alpine
