@@ -443,11 +443,11 @@
               </template>
               <template #content>
                 <div class="flex flex-wrap gap-3">
-                  <Button label="Add Client" icon="pi pi-user-plus" outlined @click="router.push('/clients/new')" />
-                  <Button label="Add Policy" icon="pi pi-file-plus" outlined @click="router.push('/policies/new')" />
+                  <Button label="Add Client" icon="pi pi-user-plus" outlined @click="showAddClientDialog = true" />
                   <Button label="Renewals" icon="pi pi-refresh" outlined severity="secondary" @click="router.push('/renewals')" />
-                  <Button label="Commissions" icon="pi pi-dollar" outlined severity="secondary" @click="router.push('/commissions')" />
+                  <Button label="Commissions" icon="pi pi-dollar" outlined severity="secondary" @click="router.push('/earnings')" />
                   <Button label="Book of Business" icon="pi pi-book" outlined severity="secondary" @click="router.push('/book-of-business')" />
+                  <Button label="Add Contact" icon="pi pi-address-book" outlined severity="secondary" @click="showAddContactDialog = true" />
                 </div>
               </template>
             </Card>
@@ -455,6 +455,16 @@
         </div>
       </div>
     </VueDraggable>
+
+    <!-- ── Quick Action Dialogs ─────────────────────────────────────────────── -->
+    <ClientFormDialog
+      v-model="showAddClientDialog"
+      :initial-data="null"
+    />
+    <ContactFormDialog
+      :visible="showAddContactDialog"
+      @update:visible="showAddContactDialog = $event"
+    />
 
     <!-- ── Card Picker Dialog ─────────────────────────────────────────────── -->
     <Dialog
@@ -504,6 +514,8 @@ import Button from 'primevue/button'
 import Skeleton from 'primevue/skeleton'
 import Tag from 'primevue/tag'
 import Dialog from 'primevue/dialog'
+import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
+import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
 import {
   dashboardApi,
   type CardStats,
@@ -557,7 +569,9 @@ const STORAGE_KEY = 'dashboardConfig'
 const activeCardIds = ref<string[]>(loadLayout())
 const editMode = ref(false)
 const showCardPicker = ref(false)
-
+// ─── Quick action dialogs ─────────────────────────────────────────
+const showAddClientDialog = ref(false)
+const showAddContactDialog = ref(false)
 function loadLayout(): string[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
