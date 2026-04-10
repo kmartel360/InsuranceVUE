@@ -14,7 +14,10 @@ class Config:
         raise ValueError("CRITICAL: SECRET_KEY is not set. Configure the SECRET_KEY environment variable.")
     SECRET_KEY = _secret_key
 
-    SECURITY_PASSWORD_SALT = os.getenv("SECURITY_PASSWORD_SALT", "change-me-too-dev-only")
+    # Cookie security — httpOnly auth cookies
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SECURE = os.getenv('FLASK_ENV', 'production') != 'development'
+    SESSION_COOKIE_SAMESITE = 'Strict'
 
     _database_url = os.getenv("DATABASE_URL", "sqlite:///data.db")
     if os.getenv("FLASK_ENV", "production") == "production" and _database_url == "sqlite:///data.db":

@@ -4,12 +4,28 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
+  withCredentials: true,  // send httpOnly auth cookies on every request
 })
 
-// Attach auth token + operator header on every request
+/** Read the JS-readable csrf_token cookie for the double-submit CSRF pattern. */
+function _getCsrfToken(): string {
+  return (
+    document.cookie
+      .split('; ')
+      .find((row) => row.startsWith('csrf_token='))
+      ?.split('=')[1] ?? ''
+  )
+}
+
+// Attach X-CSRF-Token + X-Operator on every mutating request.
+// The Authorization header is no longer needed — the httpOnly access_token
+// cookie is sent automatically by the browser.
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = localStorage.getItem('auth_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  const method = (config.method ?? 'get').toLowerCase()
+  if (!['get', 'head', 'options'].includes(method)) {
+    const csrf = _getCsrfToken()
+    if (csrf) config.headers['X-CSRF-Token'] = csrf
+  }
 
   const operator = localStorage.getItem('operator') ?? 'system'
   config.headers['X-Operator'] = operator
@@ -24,13 +40,13 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // 401 response interceptor — transparent access-token refresh
 // ---------------------------------------------------------------------------
 // Requests that arrive while a refresh is already in-flight are queued and
-// retried with the new token once the refresh completes.
-type QueueEntry = { resolve: (token: string) => void; reject: (err: unknown) => void }
+// retried once the refresh completes (cookies are updated server-side).
+type QueueEntry = { resolve: () => void; reject: (err: unknown) => void }
 let _isRefreshing = false
 let _failedQueue: QueueEntry[] = []
 
-function _drainQueue(err: unknown, token: string | null) {
-  _failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve(token!)))
+function _drainQueue(err: unknown) {
+  _failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve()))
   _failedQueue = []
 }
 
@@ -58,11 +74,10 @@ api.interceptors.response.use(
 
     // Another refresh is already in-flight — queue this request
     if (_isRefreshing) {
-      return new Promise<string>((resolve, reject) => {
+      return new Promise<void>((resolve, reject) => {
         _failedQueue.push({ resolve, reject })
-      }).then((token) => {
-        originalRequest.headers = originalRequest.headers ?? {}
-        originalRequest.headers.Authorization = `Bearer ${token}`
+      }).then(() => {
+        // Cookies were updated server-side; just retry — no header needed
         return api(originalRequest)
       })
     }
@@ -74,15 +89,13 @@ api.interceptors.response.use(
       // Dynamic import avoids circular module dependency (auth.ts → api.ts → auth.ts)
       const { useAuthStore } = await import('@/stores/auth')
       const auth = useAuthStore()
-      const newToken = await auth.refreshAccessToken()
-      _drainQueue(null, newToken)
-      originalRequest.headers = originalRequest.headers ?? {}
-      originalRequest.headers.Authorization = `Bearer ${newToken}`
+      await auth.refreshAccessToken()
+      _drainQueue(null)
       return api(originalRequest)
     } catch (refreshErr) {
       const { useAuthStore } = await import('@/stores/auth')
       useAuthStore().clearAuth()
-      _drainQueue(refreshErr, null)
+      _drainQueue(refreshErr)
       return Promise.reject(refreshErr)
     } finally {
       _isRefreshing = false

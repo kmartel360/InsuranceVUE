@@ -13,27 +13,23 @@ interface User {
 
 interface AuthState {
   user: User | null
-  token: string | null
-  refreshToken: string | null
   _initPromise: Promise<void> | null
 }
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     user: null,
-    token: localStorage.getItem('auth_token'),
-    refreshToken: localStorage.getItem('refresh_token'),
     _initPromise: null,
   }),
 
   getters: {
-    isAuthenticated: (state) => !!state.token && !!state.user,
+    isAuthenticated: (state) => !!state.user,
     isAdmin: (state) => state.user?.is_admin ?? false,
   },
 
   actions: {
     /**
-     * Called once on first navigation. Verifies the stored token against the
+     * Called once on first navigation. Verifies the stored cookie against the
      * backend and loads the user object. Subsequent calls return the same
      * cached promise so only one request is ever made.
      */
@@ -45,31 +41,26 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async _verify(): Promise<void> {
-      if (!this.token) return
       try {
         const { data } = await api.get('/auth/verify')
         this.user = data.user
       } catch {
-        // Token is invalid or expired — clear it silently
+        // No valid cookie or token — clear state silently
         this.clearAuth()
       }
     },
 
     async login(email: string, password: string) {
       const { data } = await api.post('/auth/login', { email, password })
-      this.token = data.access_token
-      this.refreshToken = data.refresh_token
       this.user = data.user
-      localStorage.setItem('auth_token', data.access_token)
-      localStorage.setItem('refresh_token', data.refresh_token)
+      // Tokens are now stored exclusively in httpOnly cookies set by the server.
+      // Only the operator identifier (non-sensitive) is kept in localStorage.
       localStorage.setItem('operator', data.user.email)
     },
 
     async logout() {
       try {
-        await api.post('/auth/logout', {
-          refresh_token: this.refreshToken ?? localStorage.getItem('refresh_token'),
-        })
+        await api.post('/auth/logout')
       } catch {
         // Ignore — clear locally regardless
       } finally {
@@ -77,26 +68,17 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    /** Exchange the stored refresh token for a new access + refresh token pair. */
-    async refreshAccessToken(): Promise<string> {
-      const storedRefresh = this.refreshToken ?? localStorage.getItem('refresh_token') ?? ''
-      if (!storedRefresh) throw new Error('No refresh token available')
-
-      const { data } = await api.post('/auth/refresh', { refresh_token: storedRefresh })
-      this.token = data.access_token
-      this.refreshToken = data.refresh_token
-      localStorage.setItem('auth_token', data.access_token)
-      localStorage.setItem('refresh_token', data.refresh_token)
-      return data.access_token
+    /** Exchange the stored refresh cookie for a new access + refresh cookie pair. */
+    async refreshAccessToken(): Promise<void> {
+      // POST to /auth/refresh — browser sends the httpOnly refresh_token cookie
+      // automatically (path=/api/auth/refresh, withCredentials=true).
+      await api.post('/auth/refresh')
+      // Server sets updated cookies; nothing to store client-side.
     },
 
     clearAuth() {
-      this.token = null
-      this.refreshToken = null
       this.user = null
       this._initPromise = null
-      localStorage.removeItem('auth_token')
-      localStorage.removeItem('refresh_token')
       localStorage.removeItem('operator')
     },
   },

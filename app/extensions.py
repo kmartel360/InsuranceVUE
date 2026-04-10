@@ -36,8 +36,8 @@ cors = CORS(
             "origins": allowed_origins,
             "supports_credentials": True,
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization", "x-operator", "X-Operator"],
-            "expose_headers": ["Content-Type", "Authorization"]
+            "allow_headers": ["Content-Type", "Authorization", "x-operator", "X-Operator", "X-CSRF-Token"],
+            "expose_headers": ["Content-Type", "Authorization", "X-CSRF-Token"]
         },
     }
 )

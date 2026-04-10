@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, make_response
 from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
@@ -7,6 +7,7 @@ import models
 import jwt
 import os
 import re
+import secrets
 import uuid
 import smtplib
 import logging
@@ -27,6 +28,51 @@ if not JWT_SECRET or JWT_SECRET in ('change-me', 'change-me-dev-only'):
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRATION_HOURS = 1        # Access token — short-lived (1 hour)
 REFRESH_TOKEN_EXPIRATION_DAYS = 30  # Refresh token — long-lived (30 days)
+
+
+# ---------------------------------------------------------------------------
+# Cookie helpers
+# ---------------------------------------------------------------------------
+
+def _cookie_secure() -> bool:
+    """Return True when running in a production-like environment (HTTPS)."""
+    return os.getenv('FLASK_ENV', 'production') != 'development'
+
+
+def _set_auth_cookies(response, access_token: str, refresh_token: str | None = None) -> str:
+    """Attach httpOnly auth cookies to *response* and return the CSRF token string."""
+    secure = _cookie_secure()
+    csrf = secrets.token_hex(32)
+    response.set_cookie(
+        'access_token', access_token,
+        httponly=True, secure=secure, samesite='Strict',
+        max_age=JWT_EXPIRATION_HOURS * 3600,
+    )
+    # csrf_token is intentionally NOT httpOnly so JS can read and echo it back.
+    response.set_cookie(
+        'csrf_token', csrf,
+        httponly=False, secure=secure, samesite='Strict',
+        max_age=JWT_EXPIRATION_HOURS * 3600,
+    )
+    if refresh_token is not None:
+        response.set_cookie(
+            'refresh_token', refresh_token,
+            httponly=True, secure=secure, samesite='Strict',
+            max_age=REFRESH_TOKEN_EXPIRATION_DAYS * 86400,
+            path='/api/auth/refresh',
+        )
+    return csrf
+
+
+def _clear_auth_cookies(response) -> None:
+    """Expire all auth cookies on *response*."""
+    secure = _cookie_secure()
+    for name in ('access_token', 'csrf_token'):
+        response.set_cookie(name, '', expires=0, secure=secure, samesite='Strict')
+    response.set_cookie(
+        'refresh_token', '', expires=0, secure=secure,
+        samesite='Strict', path='/api/auth/refresh',
+    )
 
 
 def _validate_password_strength(password: str) -> str | None:
@@ -276,12 +322,9 @@ def login():
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
 
-    return jsonify({
-        'access_token': access_token,
-        'refresh_token': refresh_token,
-        'user': user_data,
-        'message': 'Login successful'
-    }), 200
+    resp = make_response(jsonify({'user': user_data, 'message': 'Login successful'}), 200)
+    _set_auth_cookies(resp, access_token, refresh_token)
+    return resp
 
 
 @auth_bp.route('/logout', methods=['POST'])
@@ -289,10 +332,15 @@ def logout():
     """Logout user — blacklists the access JWT and revokes the refresh token."""
     data = request.get_json(silent=True) or {}
 
-    # Blacklist the access token so it cannot be reused within its 1-hour window
-    auth_header = request.headers.get('Authorization', '')
-    if auth_header.startswith('Bearer '):
-        token = auth_header.split(' ', 1)[1]
+    # Blacklist the access token so it cannot be reused within its 1-hour window.
+    # Accept cookie-based token first, fall back to Authorization header.
+    token = request.cookies.get('access_token', '')
+    if not token:
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer '):
+            token = auth_header.split(' ', 1)[1]
+
+    if token:
         try:
             payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
             jti = payload.get('jti')
@@ -309,8 +357,8 @@ def logout():
         except (jwt.InvalidTokenError, KeyError):
             pass
 
-    # Revoke the refresh token (accept expired tokens so logout always works)
-    refresh_token_str = data.get('refresh_token', '')
+    # Revoke the refresh token — cookie first, then JSON body fallback.
+    refresh_token_str = request.cookies.get('refresh_token', '') or data.get('refresh_token', '')
     if refresh_token_str:
         try:
             rt_payload = jwt.decode(
@@ -326,15 +374,20 @@ def logout():
             pass
 
     db.session.commit()
-    return jsonify({'message': 'Logout successful'}), 200
+    resp = make_response(jsonify({'message': 'Logout successful'}), 200)
+    _clear_auth_cookies(resp)
+    return resp
 
 
 @auth_bp.route('/refresh', methods=['POST'])
 @limiter.limit('60 per minute')
 def refresh():
     """Issue a fresh token pair given a valid refresh token (token rotation)."""
-    data = request.get_json() or {}
-    refresh_token_str = data.get('refresh_token', '').strip()
+    # Accept cookie-based refresh token first, fall back to JSON body.
+    refresh_token_str = request.cookies.get('refresh_token', '').strip()
+    if not refresh_token_str:
+        data = request.get_json(silent=True) or {}
+        refresh_token_str = data.get('refresh_token', '').strip()
     if not refresh_token_str:
         return jsonify({'error': 'Refresh token is required'}), 401
 
@@ -375,10 +428,9 @@ def refresh():
     new_access_token = generate_token(user)
     new_refresh_token = generate_refresh_token(user)  # commits new RefreshToken row
 
-    return jsonify({
-        'access_token': new_access_token,
-        'refresh_token': new_refresh_token,
-    }), 200
+    resp = make_response(jsonify({'message': 'Token refreshed'}), 200)
+    _set_auth_cookies(resp, new_access_token, new_refresh_token)
+    return resp
 
 
 @auth_bp.route('/forgot-password', methods=['POST'])
@@ -473,12 +525,15 @@ def reset_password():
 @auth_bp.route('/verify', methods=['GET'])
 def verify():
     """Verify JWT token and return user data"""
-    auth_header = request.headers.get('Authorization', '')
-    
-    if not auth_header.startswith('Bearer '):
+    # Accept cookie-based token first, fall back to Authorization header.
+    token = request.cookies.get('access_token', '')
+    if not token:
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer '):
+            token = auth_header.split(' ', 1)[1]
+
+    if not token:
         return jsonify({'error': 'No token provided'}), 401
-    
-    token = auth_header.split(' ')[1]
     payload = verify_token(token)
     
     if not payload:
@@ -511,13 +566,15 @@ def ping():
 
 # Middleware to extract user from JWT token
 def get_current_user():
-    """Extract user from JWT token in request header"""
-    auth_header = request.headers.get('Authorization', '')
-    
-    if not auth_header.startswith('Bearer '):
+    """Extract user from JWT token in request cookie or header"""
+    token = request.cookies.get('access_token', '')
+    if not token:
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer '):
+            token = auth_header.split(' ', 1)[1]
+
+    if not token:
         return None
-    
-    token = auth_header.split(' ')[1]
     payload = verify_token(token)
     
     if not payload:
@@ -573,27 +630,23 @@ def load_user_from_token():
     if request.method == 'OPTIONS':
         return None
     
-    # Get Authorization header
-    auth_header = request.headers.get('Authorization', '')
+    # Get token from cookie first, then Authorization header
+    token = request.cookies.get('access_token', '')
+    if not token:
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer '):
+            token = auth_header.replace('Bearer ', '')
     
     # For API endpoints, require authentication
     if request.path.startswith('/api/'):
-        # print(f"[AUTH] ========== AUTH CHECK ==========")
-        # print(f"[AUTH] Method: {request.method}")
-        # print(f"[AUTH] Path: {request.path}")
-        # print(f"[AUTH] Content-Type: {request.content_type}")
-        # print(f"[AUTH] Auth header present: {bool(auth_header)}")
-        #print(f"[AUTH] Auth header value: {auth_header[:50] if auth_header else 'None'}...")
-        
-        if not auth_header or not auth_header.startswith('Bearer '):
-            print("[AUTH] No Bearer token found - returning 401")
+        if not token:
+            print("[AUTH] No token found - returning 401")
             return jsonify({
                 'error': 'Authentication required',
                 'message': 'Please provide a valid authentication token'
             }), 401
         
         # Extract and verify token
-        token = auth_header.replace('Bearer ', '')
         payload = verify_token(token)
         
         # Check if token verification failed
@@ -606,17 +659,13 @@ def load_user_from_token():
         
         # Load user from token payload
         user_id = payload.get('user_id')
-        # print(f"[AUTH] User ID from token: {user_id}")
         
         if user_id:
             user = models.User.query.get(user_id)
-          #  print(f"[AUTH] User found: {user.email if user else 'None'}")
-          #  print(f"[AUTH] User active: {user.active if user else 'N/A'}")
             
             if user and user.active:
                 g.current_user = user
                 g.current_user_id = user.id
-                # print(f"[AUTH] User authenticated: {user.id} - {user.email}")
                 return None
             else:
                 return jsonify({
@@ -630,8 +679,7 @@ def load_user_from_token():
             }), 401
     
     # For non-API endpoints, try to load user if token exists (optional auth)
-    elif auth_header and auth_header.startswith('Bearer '):
-        token = auth_header.replace('Bearer ', '')
+    elif token:
         payload = verify_token(token)
         if payload:
             user_id = payload.get('user_id')

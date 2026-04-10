@@ -106,6 +106,24 @@ def create_app(config_object=Config):
             if user is None or not (user.is_admin or any(r.name == 'admin' for r in user.roles)):
                 return _jsonify({'error': 'Admin authentication required to view API docs'}), 401
 
+    @app.before_request
+    def enforce_csrf():
+        """Double-submit CSRF check for cookie-based sessions.
+
+        Only applies when the request carries an ``access_token`` cookie (i.e.
+        the user is authenticated via httpOnly cookie).  Bearer-only API clients
+        skip this check entirely so existing integrations keep working.
+        """
+        from flask import request as _req, jsonify as _jsonify
+        if _req.method in ('GET', 'HEAD', 'OPTIONS'):
+            return None
+        if not _req.cookies.get('access_token'):
+            return None  # Bearer-only request — no CSRF needed
+        csrf_cookie = _req.cookies.get('csrf_token', '')
+        csrf_header = _req.headers.get('X-CSRF-Token', '')
+        if not csrf_cookie or csrf_cookie != csrf_header:
+            return _jsonify({'error': 'CSRF validation failed'}), 403
+
     # CLI helper: create DB tables
     @app.cli.command('init-db')
     @click.option('--seed', is_flag=True, help='Seed reference data after creating tables')
@@ -149,7 +167,7 @@ def create_app(config_object=Config):
     @click.option('--password', prompt=True, hide_input=True, confirmation_prompt=True)
     def create_admin(email, password):
         """Create an admin user with the provided email and password."""
-        from flask_security.utils import hash_password
+        from app.utils.password import hash_password
         with app.app_context():
             # Ensure admin role exists
             admin_role = app_models.Role.query.filter_by(name='admin').first()
