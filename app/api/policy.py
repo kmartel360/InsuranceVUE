@@ -173,7 +173,8 @@ def update_policy(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to update policy')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return jsonify(policy_schema.dump(existing_policy))
 
@@ -271,7 +272,8 @@ def issue_policy(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to issue policy')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
     return jsonify({'success': True, 'policy': policy_schema.dump(policy)})
 

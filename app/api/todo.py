@@ -1,4 +1,6 @@
 from flask import jsonify, request
+import logging
+logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
 from app.extensions import db
@@ -117,7 +119,7 @@ def update_todo(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return jsonify(todo_schema.dump(existing))
 

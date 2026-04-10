@@ -1,4 +1,6 @@
 from flask import jsonify, request, g
+import logging
+logger = logging.getLogger(__name__)
 from sqlalchemy import func, extract, case
 from app.extensions import db
 from . import api_bp
@@ -816,8 +818,8 @@ def get_customer_type_breakdown():
         
     except Exception as e:
         import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/analytics/top-insurance-companies', methods=['GET'])
@@ -870,6 +872,6 @@ def get_top_insurance_companies():
         
     except Exception as e:
         import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 

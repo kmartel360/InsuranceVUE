@@ -33,12 +33,11 @@ def create_app(config_object=Config):
     from .admin_views import init_admin
     try:
         init_admin(app, admin, db)
-    except Exception as e:
+    except Exception:
         # If the DB/tables aren't present yet or an optional dependency is missing,
         # log the error but continue so CLI commands (init-db) still work during setup.
-        import traceback
-        print(f"Warning: Admin initialization failed: {e}")
-        traceback.print_exc()
+        import logging
+        logging.getLogger(__name__).exception("Warning: Admin initialization failed")
 
     # Register application blueprints
     from .views import main_bp

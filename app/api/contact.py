@@ -1,4 +1,6 @@
 from flask import jsonify, request, g
+import logging
+logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
 from app.extensions import db
@@ -119,7 +121,7 @@ def update_contact(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return jsonify(contact_schema.dump(contact))
 
@@ -139,6 +141,6 @@ def delete_contact(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return '', 204

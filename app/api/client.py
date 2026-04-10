@@ -1,4 +1,6 @@
 from flask import jsonify, request
+import logging
+logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
 from app.extensions import db, limiter
@@ -11,7 +13,6 @@ from app.auth import token_auth
 from . import api_bp
 from .schemas import ClientSchema, TodoItemSchema
 import models
-import traceback
 import json
 from datetime import date
 from pathlib import Path
@@ -532,7 +533,7 @@ def delete_client(customer_code):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return '', 204
 
@@ -721,11 +722,8 @@ def merge_clients(customer_code, other_code):
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({
-            'error': 'Failed to merge',
-            'message': str(e),
-            'traceback': traceback.format_exc()
-        }), 500
+        logger.exception('Failed to merge clients')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/clients/<old_customer_code>/change-code', methods=['POST'])
@@ -931,8 +929,5 @@ def change_customer_code(old_customer_code):
         
     except Exception as e:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({
-            'error': 'Failed to change customer code',
-            'message': str(e)
-        }), 500
+        logger.exception('Failed to change customer code')
+        return jsonify({'error': 'An unexpected error occurred'}), 500

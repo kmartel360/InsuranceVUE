@@ -1,15 +1,17 @@
 """Document management API endpoints."""
-from flask import jsonify, request, send_file
+from flask import jsonify, request, send_file, g
 from werkzeug.exceptions import BadRequest
 from werkzeug.utils import secure_filename
 from datetime import date
 import os
+import logging
 from app.extensions import db, limiter
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
 from . import api_bp
 from models import Document, DocumentCategory, Client, Policy
-import traceback
+
+logger = logging.getLogger(__name__)
 
 # Allowed upload extensions — only known safe document/image formats.
 _ALLOWED_EXTENSIONS = {
@@ -99,8 +101,8 @@ def list_all_documents():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get documents')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -134,8 +136,8 @@ def get_document_categories():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get document categories')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/document-categories', methods=['POST'])
@@ -154,6 +156,9 @@ def create_document_category():
     Returns:
         Created category
     """
+    user = getattr(g, 'current_user', None)
+    if not user or not (user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)):
+        return jsonify({'error': 'Admin access required'}), 403
     try:
         data = request.get_json()
         
@@ -190,9 +195,9 @@ def create_document_category():
         }), 201
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Error creating document category')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/document-categories/<int:category_id>', methods=['PUT'])
@@ -244,9 +249,9 @@ def update_document_category(category_id):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Error updating document category %s', category_id)
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/document-categories/<int:category_id>', methods=['DELETE'])
@@ -280,9 +285,9 @@ def delete_document_category(category_id):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Error deleting document category %s', category_id)
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/document-categories/reorder', methods=['POST', 'OPTIONS'])
@@ -335,9 +340,9 @@ def reorder_categories():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to reorder document categories')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/document-categories/<int:category_id>/toggle-active', methods=['POST'])
@@ -365,9 +370,9 @@ def toggle_category_active(category_id):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to toggle category active status')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -410,8 +415,8 @@ def get_client_documents(customer_code):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get client documents')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/clients/<customer_code>/documents', methods=['POST'])
@@ -541,9 +546,9 @@ def upload_client_document(customer_code):
         return jsonify({'error': str(e)}), 400
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to upload client document')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -566,8 +571,8 @@ def get_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get document metadata')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/documents/<int:document_id>/view', methods=['GET'])
@@ -610,7 +615,7 @@ def view_document(document_id):
             return jsonify({'error': 'Access denied'}), 403
         
         if not file_path.exists():
-            return jsonify({'error': f'File not found on disk: {file_path}'}), 404
+            return jsonify({'error': 'File not found'}), 404
         
         # Check if it's a DOCX file - convert to PDF for viewing
         mime_type = document.mime_type or ''
@@ -668,8 +673,8 @@ def view_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to view document')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/documents/<int:document_id>/download', methods=['GET'])
@@ -695,7 +700,7 @@ def download_document(document_id):
             return jsonify({'error': 'Access denied'}), 403
         
         if not file_path.exists():
-            return jsonify({'error': f'File not found on disk: {file_path}'}), 404
+            return jsonify({'error': 'File not found'}), 404
         
         # Send file
         return send_file(
@@ -709,8 +714,8 @@ def download_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to download document')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/documents/<int:document_id>', methods=['PUT'])
@@ -759,9 +764,9 @@ def update_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to update document metadata')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/documents/<int:document_id>', methods=['DELETE'])
@@ -802,9 +807,9 @@ def delete_document(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to delete document')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -845,9 +850,9 @@ def reassign_document_to_policy(document_id):
         return jsonify({'error': str(e)}), 404
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to reassign document')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -931,9 +936,9 @@ def business_documents():
             return jsonify({'error': str(e)}), 400
         
         except Exception as e:
-            traceback.print_exc()
+            logger.exception('Failed to upload business document')
             db.session.rollback()
-            return jsonify({'error': str(e)}), 500
+            return jsonify({'error': 'An unexpected error occurred'}), 500
     
     else:  # GET request
         # Get business/tax documents for current user
@@ -978,8 +983,8 @@ def business_documents():
             }), 200
         
         except Exception as e:
-            traceback.print_exc()
-            return jsonify({'error': str(e)}), 500
+            logger.exception('Failed to get business documents')
+            return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/business/tax-summary', methods=['GET', 'OPTIONS'])
@@ -1065,8 +1070,8 @@ def get_tax_summary():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get tax summary')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/business/tax-export-data', methods=['GET', 'OPTIONS'])
@@ -1195,8 +1200,8 @@ def get_tax_export_data():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to get tax export data')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -1364,8 +1369,8 @@ def scan_client_documents(customer_code):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('Failed to scan client documents')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/clients/<customer_code>/documents/import', methods=['POST'])
@@ -1482,9 +1487,9 @@ def import_client_documents(customer_code):
         }), 200 if imported_count > 0 else 400
     
     except Exception as e:
-        traceback.print_exc()
+        logger.exception('Failed to import client documents')
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # =============================================================================
@@ -1922,15 +1927,13 @@ def merge_documents():
                      'Run: pip install PyPDF2 img2pdf pillow'
         }), 500
     except Exception as e:
+        logger.exception('Failed to merge documents')
+        db.session.rollback()
         # Clean up temp files on any error
         for temp_file in temp_files:
             try:
                 if os.path.exists(temp_file):
                     os.remove(temp_file)
-            except:
+            except Exception:
                 pass
-        return jsonify({'error': f'Unexpected error: {str(e)}'}), 500
-    except Exception as e:
-        db.session.rollback()
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500

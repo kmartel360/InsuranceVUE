@@ -2,6 +2,8 @@
 API endpoints for referral tracking.
 """
 from flask import Blueprint, jsonify, request
+import logging
+logger = logging.getLogger(__name__)
 from app.extensions import db
 from models import Referral, Client
 from datetime import date
@@ -48,7 +50,7 @@ def get_referrals():
             "per_page": per_page
         })
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
 @referral_bp.route("/api/referrals/<int:referral_id>", methods=["GET"])
@@ -84,7 +86,7 @@ def create_referral():
         return jsonify(_referral_schema.dump(referral)), 201
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
 @referral_bp.route("/api/referrals/<int:referral_id>", methods=["PUT"])
@@ -111,7 +113,7 @@ def update_referral(referral_id):
         return jsonify(_referral_schema.dump(referral))
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
 @referral_bp.route("/api/referrals/<int:referral_id>", methods=["DELETE"])
@@ -124,4 +126,4 @@ def delete_referral(referral_id):
         return jsonify({"message": "Referral deleted successfully"}), 200
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": 'An unexpected error occurred'}), 500

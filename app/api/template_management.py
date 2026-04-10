@@ -14,6 +14,8 @@ Reference: docs/MODULAR_DOCUMENT_SYSTEM_DESIGN.md
 """
 
 from flask import Blueprint, jsonify, request, current_app
+import logging
+logger = logging.getLogger(__name__)
 from werkzeug.utils import secure_filename
 from marshmallow import ValidationError
 import os
@@ -213,7 +215,7 @@ def refresh_placeholders(id):
         })
     
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_mgmt_bp.route('/templates/<int:id>', methods=['DELETE'])
@@ -757,7 +759,7 @@ def create_application_type():
     except Exception as e:
         current_app.logger.error(f"Exception: {str(e)}", exc_info=True)
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_mgmt_bp.route('/application-types/<int:id>', methods=['PUT'])

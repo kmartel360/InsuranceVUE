@@ -1,12 +1,13 @@
 """System Settings API endpoints."""
 from flask import jsonify, request, g
+import logging
+logger = logging.getLogger(__name__)
 from app.extensions import db
 from app.utils.settings_service import SettingsService
 from app.utils.audit import create_audit_log
 from . import api_bp
 from .schemas import SystemSettingsSchema
 from models import SystemSettings, User
-import traceback
 
 _setting_schema = SystemSettingsSchema()
 _settings_schema = SystemSettingsSchema(many=True)
@@ -123,8 +124,8 @@ def get_system_settings():
             }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/system-settings/<int:setting_id>', methods=['GET'])
@@ -148,8 +149,8 @@ def get_system_setting(setting_id):
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/system-settings/<int:setting_id>', methods=['PUT'])
@@ -249,8 +250,8 @@ def update_system_setting(setting_id):
     
     except Exception as e:
         db.session.rollback()
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/system-settings/cache/clear', methods=['POST'])
@@ -289,8 +290,8 @@ def clear_settings_cache():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/system-settings/categories', methods=['GET'])
@@ -327,5 +328,5 @@ def get_settings_categories():
         }), 200
     
     except Exception as e:
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500

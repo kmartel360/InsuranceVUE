@@ -9,8 +9,9 @@ Endpoints for managing document templates:
 """
 
 import os
+import logging
+logger = logging.getLogger(__name__)
 import json
-import traceback
 from flask import Blueprint, request, jsonify, g, send_file, current_app
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 
@@ -146,7 +147,7 @@ def list_templates():
         }), 200
         
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_bp.route('/document-templates/upload', methods=['POST', 'OPTIONS'])
@@ -316,7 +317,7 @@ def get_template(template_id):
         }), 200
         
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_bp.route('/document-templates/<int:template_id>', methods=['PUT', 'OPTIONS'])
@@ -396,7 +397,7 @@ def update_template(template_id):
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_bp.route('/document-templates/<int:template_id>', methods=['DELETE', 'OPTIONS'])
@@ -427,7 +428,7 @@ def delete_template(template_id):
     except Exception as e:
         current_app.logger.error(f"Error deleting template: {e}")
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # ============================================================================
@@ -509,7 +510,7 @@ def update_field_mappings(template_id):
         current_app.logger.error(f"Error updating field mappings: {e}")
         current_app.logger.error(traceback.format_exc())
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_bp.route('/template-fields/available-tables', methods=['GET', 'OPTIONS'])
@@ -522,7 +523,7 @@ def get_available_tables():
         tables = FieldResolver.get_available_tables()
         return jsonify({'tables': tables}), 200
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @template_bp.route('/template-fields/table/<string:table_name>/fields', methods=['GET', 'OPTIONS'])
@@ -537,7 +538,7 @@ def get_table_fields(table_name):
     except ValueError as e:
         return jsonify({'error': str(e)}), 404
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 # ============================================================================
@@ -652,4 +653,4 @@ def get_generation_history(template_id):
         }), 200
         
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500

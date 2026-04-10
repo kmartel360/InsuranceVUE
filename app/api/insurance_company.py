@@ -1,4 +1,6 @@
 from flask import jsonify, request
+import logging
+logger = logging.getLogger(__name__)
 from marshmallow import ValidationError
 from apifairy import body, response, other_responses
 from app.extensions import db
@@ -73,7 +75,7 @@ def update_insurance_company(id):
         # Check if it's a unique constraint violation (duplicate name)
         if 'unique' in str(e).lower() or 'duplicate' in str(e).lower():
             return jsonify({'error': 'A company with this name already exists'}), 409
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return jsonify(company_schema.dump(company))
 
@@ -94,6 +96,6 @@ def delete_insurance_company(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return '', 204

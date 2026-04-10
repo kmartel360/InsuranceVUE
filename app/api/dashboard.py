@@ -100,7 +100,7 @@ def get_dashboard_stats():
         return jsonify(stats)
         
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 def calculate_stats_from_events(events):
@@ -179,7 +179,7 @@ def get_card_stats():
     except Exception as e:
         import logging as _log
         _log.getLogger(__name__).exception('card-stats failed')
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/dashboard/cross-sell-opportunities', methods=['GET'])
@@ -226,8 +226,8 @@ def get_cross_sell_opportunities():
         
     except Exception as e:
         import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/dashboard/vip-clients', methods=['GET'])
@@ -273,5 +273,5 @@ def get_vip_clients():
         
     except Exception as e:
         import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e)}), 500
+        logger.exception('An error occurred')
+        return jsonify({'error': 'An unexpected error occurred'}), 500

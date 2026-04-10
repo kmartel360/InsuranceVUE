@@ -1,4 +1,6 @@
 from flask import jsonify, request, g
+import logging
+logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
 from app.extensions import db
@@ -170,7 +172,7 @@ def create_budget():
         return jsonify(BudgetSchema().dump(budget)), 201
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/budgets/<int:id>', methods=['PUT'])
@@ -204,7 +206,7 @@ def update_budget(id):
         return jsonify(BudgetSchema().dump(budget))
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/budgets/<int:id>/monthly/<int:month>', methods=['PUT'])
@@ -290,7 +292,7 @@ def update_budget_month(id, month):
         return jsonify(BudgetSchema().dump(budget))
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
 @api_bp.route('/budgets/<int:id>', methods=['DELETE'])
@@ -309,7 +311,7 @@ def delete_budget(id):
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'An unexpected error occurred'}), 500
     
     return '', 204
 

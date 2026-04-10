@@ -2,6 +2,8 @@
 API endpoints for policy renewals management.
 """
 from flask import Blueprint, request, jsonify
+import logging
+logger = logging.getLogger(__name__)
 from apifairy import other_responses
 from datetime import datetime, date
 from sqlalchemy import and_, or_
@@ -109,9 +111,8 @@ def get_renewals():
             'per_page': per_page
         })
         
-    except ValueError as e:
-        return jsonify({'error': f'Invalid month format. Use YYYY-MM. Details: {str(e)}'}), 400
+    except ValueError:
+        return jsonify({'error': 'Invalid month format. Use YYYY-MM.'}), 400
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({'error': str(e), 'type': type(e).__name__}), 500
+        logger.exception('Failed to get renewals')
+        return jsonify({'error': 'An unexpected error occurred'}), 500

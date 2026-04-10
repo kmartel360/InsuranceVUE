@@ -553,11 +553,9 @@ class CommercialApplicationGenerator:
             print("Activity added to session")
             db.session.commit()
             print(f"Activity committed successfully! Activity ID: {activity.id}")
-        except Exception as e:
-            print(f"ERROR creating activity: {e}")
-            print(f"Error type: {type(e)}")
-            import traceback
-            traceback.print_exc()
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("ERROR creating activity after document generation")
             # Don't fail the document generation if activity creation fails
             db.session.rollback()
         
