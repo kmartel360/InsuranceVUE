@@ -1,0 +1,148 @@
+import { api } from '@/services/api'
+
+// ─── Phone / email entry shapes ────────────────────────────────────────────
+
+export interface PhoneEntry {
+  type: string   // 'mobile' | 'home' | 'work' | 'primary' | ...
+  number: string
+}
+
+export interface EmailEntry {
+  type: string   // 'personal' | 'work' | 'primary' | ...
+  email: string
+}
+
+// ─── Policy Event ───────────────────────────────────────────────────────────
+
+export interface PolicyEvent {
+  id: number
+  policy_id: number
+  policy_number: string | null
+  transaction_type: string | null
+  transaction_category: string | null
+  start_date: string | null
+  expiry_date: string | null
+  transaction_date: string | null
+  premium: string | null
+  commission_rate: string | null
+  actual_commission: string | null
+  statement_month: string | null
+  notes: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+// ─── Policy ─────────────────────────────────────────────────────────────────
+
+export interface Policy {
+  id: number
+  policy_number: string
+  line_of_business: string | null
+  line_of_business_id: number | null
+  insurance_company: string | null
+  insurance_company_id: number | null
+  lob_coverage_type: string | null
+  start_date: string | null
+  expiry_date: string | null
+  is_renewal: boolean
+  term_type: string | null
+  issued_at: string | null
+  premium: string | null
+  latest_premium: string | null
+  is_active: boolean
+  policy_status: string
+  cancellation_date: string | null
+  billing_type: string
+  commission_rate: string | null
+  actual_commission: string | null
+  commission_agreement_id: number | null
+  events?: PolicyEvent[]
+  created_at: string | null
+  updated_at: string | null
+  version: number
+}
+
+// ─── Client ─────────────────────────────────────────────────────────────────
+
+export interface Client {
+  customer_code: string
+  customer_type: 'personal' | 'commercial' | null
+  name: string
+  first_name: string | null
+  last_name: string | null
+  first_name_2: string | null
+  last_name_2: string | null
+  company_name: string | null
+  contact: string | null
+  /** Legacy single phone — prefer phones[] */
+  phone: string | null
+  /** Legacy single email — prefer emails[] */
+  email: string | null
+  phones: PhoneEntry[]
+  emails: EmailEntry[]
+  address: string | null
+  address1: string | null
+  address2: string | null
+  city: string | null
+  province: string | null
+  postal_code: string | null
+  active: boolean
+  created_at: string | null
+  updated_at: string | null
+  version: number
+  total_premium: number | null
+  total_premium_formatted: string | null
+  total_commission: number | null
+  total_commission_formatted: string | null
+  policies?: Policy[]
+}
+
+export interface ClientListItem
+  extends Pick<Client,
+    | 'customer_code' | 'customer_type' | 'name'
+    | 'first_name' | 'last_name' | 'company_name'
+    | 'phone' | 'email' | 'city' | 'province' | 'active'
+  > {}
+
+export interface ClientsPage {
+  clients: ClientListItem[]
+  total: number
+  page: number
+  per_page: number
+  pages: number
+}
+
+// ─── API calls ───────────────────────────────────────────────────────────────
+
+export const clientsApi = {
+  list(params: {
+    page?: number
+    per_page?: number
+    search?: string
+    active?: boolean
+  } = {}): Promise<ClientsPage> {
+    return api.get<{ data?: ClientsPage } & ClientsPage>('/clients', { params })
+      .then(r => r.data.data ?? r.data as ClientsPage)
+  },
+
+  get(customerCode: string, include?: string[]): Promise<Client> {
+    return api.get<Client>(`/clients/${customerCode}`, {
+      params: include?.length ? { include: include.join(',') } : undefined,
+    }).then(r => r.data)
+  },
+
+  update(customerCode: string, data: Partial<Client> & {
+    phones?: PhoneEntry[]
+    emails?: EmailEntry[]
+  }): Promise<Client> {
+    return api.put<Client>(`/clients/${customerCode}`, data).then(r => r.data)
+  },
+
+  create(data: Partial<Client> & {
+    customer_code: string
+    phones: PhoneEntry[]
+    emails: EmailEntry[]
+  }): Promise<Client> {
+    return api.post<Client>('/clients', data).then(r => r.data)
+  },
+}

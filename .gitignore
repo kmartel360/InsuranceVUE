@@ -59,13 +59,16 @@ frontend-new/dist/
 frontend-new/.vite/
 frontend-new/package-lock.json
 temp-materio/
-
+.playwright-mcp/
 # Environment variables (keep .env.production as template)
 .env
 .env.local
 .env.development
 .env.test
-
+frontend-rust/node_modules/
+frontend-rust/dist/
+frontend-rust/.vite/
+frontend-new/package-lock.json
 # Docker volumes
 postgres_data/
 
@@ -91,7 +94,7 @@ htmlcov/
 docs/_build/
 tests/
 androidapp/
-
+backend-rust/target/
 # Scripts directory (development and maintenance scripts)
 scripts/
 

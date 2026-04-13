@@ -53,9 +53,11 @@ export const useAuthStore = defineStore('auth', {
     async login(email: string, password: string) {
       const { data } = await api.post('/auth/login', { email, password })
       this.user = data.user
-      // Tokens are now stored exclusively in httpOnly cookies set by the server.
-      // Only the operator identifier (non-sensitive) is kept in localStorage.
+      // Tokens are stored in httpOnly cookies set by the server.
+      // The CSRF token is stored in localStorage so the api.ts interceptor can
+      // read it across origins (document.cookie cannot see api subdomain cookies).
       localStorage.setItem('operator', data.user.email)
+      if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token)
     },
 
     async logout() {
@@ -72,14 +74,16 @@ export const useAuthStore = defineStore('auth', {
     async refreshAccessToken(): Promise<void> {
       // POST to /auth/refresh — browser sends the httpOnly refresh_token cookie
       // automatically (path=/api/auth/refresh, withCredentials=true).
-      await api.post('/auth/refresh')
-      // Server sets updated cookies; nothing to store client-side.
+      const { data } = await api.post('/auth/refresh')
+      // Rotate the stored CSRF token to match the newly-issued access token.
+      if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token)
     },
 
     clearAuth() {
       this.user = null
       this._initPromise = null
       localStorage.removeItem('operator')
+      localStorage.removeItem('csrf_token')
     },
   },
 })

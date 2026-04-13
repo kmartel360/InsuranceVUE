@@ -7,8 +7,19 @@ export const api: AxiosInstance = axios.create({
   withCredentials: true,  // send httpOnly auth cookies on every request
 })
 
-/** Read the JS-readable csrf_token cookie for the double-submit CSRF pattern. */
+/**
+ * Read the CSRF token for the double-submit pattern.
+ *
+ * When the frontend and API are on different subdomains (e.g. app.kmartel.com
+ * vs api.kmartel.com), document.cookie cannot see cookies set by the API
+ * origin.  The login/refresh endpoints therefore also return the token in the
+ * JSON body so we can store it in localStorage.  We prefer localStorage and
+ * fall back to document.cookie for backwards compatibility with same-origin
+ * deployments.
+ */
 function _getCsrfToken(): string {
+  const fromStorage = localStorage.getItem('csrf_token')
+  if (fromStorage) return fromStorage
   return (
     document.cookie
       .split('; ')

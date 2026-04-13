@@ -322,8 +322,13 @@ def login():
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
 
-    resp = make_response(jsonify({'user': user_data, 'message': 'Login successful'}), 200)
-    _set_auth_cookies(resp, access_token, refresh_token)
+    # Build the response object first (cookies need a Response to attach to),
+    # then set cookies and patch the CSRF token into the body so cross-origin
+    # JS frontends can store it in localStorage and echo it as X-CSRF-Token.
+    resp = make_response('', 200)
+    csrf = _set_auth_cookies(resp, access_token, refresh_token)
+    resp.set_data(jsonify({'user': user_data, 'message': 'Login successful', 'csrf_token': csrf}).get_data())
+    resp.headers['Content-Type'] = 'application/json'
     return resp
 
 
@@ -428,8 +433,12 @@ def refresh():
     new_access_token = generate_token(user)
     new_refresh_token = generate_refresh_token(user)  # commits new RefreshToken row
 
-    resp = make_response(jsonify({'message': 'Token refreshed'}), 200)
-    _set_auth_cookies(resp, new_access_token, new_refresh_token)
+    resp = make_response('', 200)
+    csrf = _set_auth_cookies(resp, new_access_token, new_refresh_token)
+    # Include csrf_token in body so the cross-origin frontend can store it.
+    import json as _json
+    resp.set_data(_json.dumps({'message': 'Token refreshed', 'csrf_token': csrf}))
+    resp.headers['Content-Type'] = 'application/json'
     return resp
 
 

@@ -6,7 +6,11 @@ import Components from 'unplugin-vue-components/vite'
 import { PrimeVueResolver } from 'unplugin-vue-components/resolvers'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // "rust" mode: point to Axum backend on :5001, serve on :5175
+  const isRustMode = mode === 'rust'
+
+  return {
   plugins: [
     vue(),
     tailwindcss(),
@@ -33,11 +37,10 @@ export default defineConfig({
   },
 
   server: {
-    port: 5174,
+    port: isRustMode ? 5175 : 5174,
     proxy: {
-      // All /api/* calls (including /api/auth/*) pass directly to Flask
       '/api': {
-        target: 'http://127.0.0.1:5000',
+        target: isRustMode ? 'http://127.0.0.1:5001' : 'http://127.0.0.1:5000',
         changeOrigin: true,
       },
     },
@@ -69,4 +72,5 @@ export default defineConfig({
       exclude: ['node_modules/', 'src/test/'],
     },
   },
-})
+  } // end returned config object
+}) // end defineConfig

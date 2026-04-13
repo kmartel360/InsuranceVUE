@@ -326,10 +326,9 @@ async function submit() {
   loading.value = true
   try {
     const f = form.value
-    // statement_month is required by the backend NBS endpoint — default to the current month
-    const statementMonth = new Date().toISOString().substring(0, 7) + '-18'
 
     const payload: Record<string, any> = {
+      client_customer_code: props.client.customer_code,
       policy_number:        f.policy_number.trim(),
       billing_type:         f.billing_type,
       insurance_company_id: f.insurance_company_id,
@@ -337,11 +336,11 @@ async function submit() {
       start_date:           f.start_date,
       expiry_date:          f.expiry_date,
       premium:              f.premium ?? 0,
-      statement_month:      statementMonth,
+      policy_status:        'quote',
     }
     if (f.commission_agreement_id) payload.commission_agreement_id = f.commission_agreement_id
 
-    await api.post(`/clients/${props.client.customer_code}/policies`, payload)
+    await api.post(`/policies`, payload)
     emit('success')
     close()
   } catch (err: unknown) {
