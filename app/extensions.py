@@ -14,33 +14,9 @@ db = SQLAlchemy()
 migrate = Migrate()
 ma = Marshmallow()
 
-# CORS configuration - allow both /api and /auth routes
-# In production, only HTTPS origins should be listed.
-# Dev origins (localhost) are added automatically when FLASK_ENV=development.
-import os as _os
-
-_production_origins = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com"
-_dev_origins = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
-
-if _os.getenv("FLASK_ENV", "production") == "development":
-    _default_origins = f"{_production_origins},{_dev_origins}"
-else:
-    _default_origins = _production_origins
-
-allowed_origins = _os.getenv("CORS_ORIGINS", _default_origins).split(",")
-allowed_origins = [o.strip() for o in allowed_origins if o.strip()]
-
-cors = CORS(
-    resources={
-        r"/api/*": {
-            "origins": allowed_origins,
-            "supports_credentials": True,
-            "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            "allow_headers": ["Content-Type", "Authorization", "x-operator", "X-Operator", "X-CSRF-Token"],
-            "expose_headers": ["Content-Type", "Authorization", "X-CSRF-Token"]
-        },
-    }
-)
+# CORS is configured inside create_app() so the app factory pattern
+# reliably applies resources. See app/__init__.py.
+cors = CORS()
 
 # SecureIndexView is wired in admin_views.init_admin at startup.
 admin = Admin(name='Insurance Admin')

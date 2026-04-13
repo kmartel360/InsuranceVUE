@@ -16,7 +16,25 @@ def create_app(config_object=Config):
     db.init_app(app)
     migrate.init_app(app, db)
     ma.init_app(app)
-    cors.init_app(app)
+
+    # CORS — configured here (inside create_app) so the app-factory init_app
+    # pattern reliably picks up the resources dict.
+    import os as _os
+    _cors_prod = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com"
+    _cors_dev  = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
+    _cors_raw  = _os.getenv(
+        "CORS_ORIGINS",
+        f"{_cors_prod},{_cors_dev}" if _os.getenv("FLASK_ENV", "production") == "development" else _cors_prod,
+    )
+    _cors_allowed = [o.strip() for o in _cors_raw.split(",") if o.strip()]
+    _cors_opts = dict(
+        origins=_cors_allowed,
+        supports_credentials=True,
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "x-operator", "X-Operator", "X-CSRF-Token"],
+        expose_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+    )
+    cors.init_app(app, resources={r"/api/*": _cors_opts, r"/auth/*": _cors_opts})
     
     # Pass existing db instance to Flask-Session
     app.config['SESSION_SQLALCHEMY'] = db
