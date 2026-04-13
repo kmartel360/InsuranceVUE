@@ -147,7 +147,7 @@ const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = []
 
 async function handleLogout() {
-  auth.logout()
+  await auth.logout()
   await router.push('/login')
 }
 </script>

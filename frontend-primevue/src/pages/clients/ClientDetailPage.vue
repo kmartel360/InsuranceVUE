@@ -1544,6 +1544,14 @@ watch(activeTab, (tab) => {
   // quotes tab uses already-loaded client.value.policies (no separate load needed)
 })
 
+// Re-fetch when navigating between clients (Vue Router reuses the component instance)
+watch(customerCode, () => {
+  activities.value = []
+  commercialApps.value = []
+  documents.value = []
+  void load()
+})
+
 // ── Data loading ────────────────────────────────────────────────────────────
 async function load() {
   loading.value = true
