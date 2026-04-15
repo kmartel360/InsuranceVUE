@@ -44,6 +44,10 @@ export const useAuthStore = defineStore('auth', {
       try {
         const { data } = await api.get('/auth/verify')
         this.user = data.user
+        // Sync the CSRF token on every page load / session restore.
+        // The server reads it from its own cookie and returns it in the body
+        // so cross-origin JS can store it for the double-submit pattern.
+        if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token)
       } catch {
         // No valid cookie or token — clear state silently
         this.clearAuth()

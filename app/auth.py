@@ -565,7 +565,12 @@ def verify():
         'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
     }
     
-    return jsonify({'user': user_data}), 200
+    # Return the csrf_token from the request cookie so cross-origin JS
+    # frontends can sync localStorage on every page load / session restore.
+    # The cookie was set by login/refresh on this same origin — the server
+    # can read it regardless of JS same-site restrictions.
+    csrf_token = request.cookies.get('csrf_token', '')
+    return jsonify({'user': user_data, 'csrf_token': csrf_token}), 200
 
 
 @auth_bp.route('/ping')
