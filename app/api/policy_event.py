@@ -6,10 +6,8 @@ from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
-from app.services import ledger_service
+from app.services.policy_event_service import PolicyEventService, PolicyEventError
 from app.auth import get_current_user
-from decimal import Decimal
-from datetime import date
 import models
 import logging
 
@@ -64,206 +62,79 @@ def get_policy_event(id):
 @other_responses({400: 'Invalid event data', 404: 'Policy or client not found'})
 def create_policy_event():
     """
-    Create a new policy event using PolicyEventHandler.
-    
-    For NBS events: Creates a new policy + event
-    For other events: Adds event to existing policy
-    
-    Required fields:
-    - transaction_type: Event type (NBS, RWL, PCH, XLC, REI, etc.)
-    - start_date: Event start date (YYYY-MM-DD)
-    - expiry_date: Event expiry date (YYYY-MM-DD)
-    - premium: Premium amount
-    - commission_rate: Commission rate (0-100)
-    - statement_month: Statement month (YYYY-MM or YYYY-MM-DD)
-    
-    For NBS (new policy):
-    - client_customer_code: Client customer code
-    - policy_number: Unique policy number
-    - insurance_company_id: Insurance company ID
-    - line_of_business_id: Line of business ID
-    
-    For other events (existing policy):
-    - policy_id: ID of existing policy
-    
-    Optional:
-    - transaction_date: Transaction date (defaults to start_date)
+    Create a new policy event.
+
+    For NBS events a new policy is created alongside the event.  For all other
+    transaction types the event is appended to an existing policy.
+
+    Required fields (all types):
+    - transaction_type: NBS | RWL | PCH | XLC | REI | NRW | LAP | REW | RII …
+    - start_date:       YYYY-MM-DD
+    - expiry_date:      YYYY-MM-DD
+    - premium:          numeric
+    - statement_month:  YYYY-MM
+
+    Additional fields for NBS only:
+    - client_customer_code, policy_number, insurance_company_id, line_of_business_id
+
+    Additional fields for all other types:
+    - policy_id: ID of the existing policy
     """
     data = request.get_json()
-    
     if not data:
         return jsonify({'error': 'No data provided'}), 400
-    
-    # Validate required fields
-    required_fields = ['transaction_type', 'start_date', 'expiry_date', 
-                      'premium', 'statement_month']
-    missing = [f for f in required_fields if f not in data]
-    if missing:
-        return jsonify({'error': f'Missing required fields: {", ".join(missing)}'}), 400
-    
-    transaction_type = data['transaction_type'].upper()
-    
+
+    tx_type = (data.get('transaction_type') or '').upper()
+    current_user = get_current_user()
+
     try:
-        # Convert date strings to date objects
-        start_date = data['start_date']
-        if isinstance(start_date, str):
-            start_date = date.fromisoformat(start_date)
-        
-        expiry_date = data['expiry_date']
-        if isinstance(expiry_date, str):
-            expiry_date = date.fromisoformat(expiry_date)
-        
-        # Handle optional transaction_date - default to start_date if empty
-        transaction_date = data.get('transaction_date')
-        if not transaction_date or transaction_date == '':
-            transaction_date = start_date
-        elif isinstance(transaction_date, str):
-            transaction_date = date.fromisoformat(transaction_date)
-        
-        handler = PolicyEventHandler()
-        
-        # Get current user for commission attribution
-        _current_user = get_current_user()
-        _current_user_id = _current_user.id if _current_user else None
-        
-        # Handle NBS (New Business) - creates new policy
-        if transaction_type == 'NBS':
-            # Validate NBS-specific fields
-            nbs_required = ['client_customer_code', 'policy_number', 'insurance_company_id', 'line_of_business_id']
-            missing_nbs = [f for f in nbs_required if f not in data]
-            if missing_nbs:
-                return jsonify({'error': f'NBS requires: {", ".join(missing_nbs)}'}), 400
-            
-            # Verify client exists
-            client = models.Client.query.get(data['client_customer_code'])
-            if not client:
-                return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
-            
-            # Check if policy number already exists
-            existing = models.Policy.query.filter_by(policy_number=data['policy_number']).first()
-            if existing:
-                return jsonify({'error': f'Policy number {data["policy_number"]} already exists'}), 400
-            
-            # commission_rate is informational only — actual commission is driven by CommissionCompanyAgreement
-            commission_rate = float(data.get('commission_rate') or 0)
-            
-            # Resolve branch/user: use explicit payload values, else fall back to current user
-            _branch_id = data.get('branch_id') or (_current_user.branch_id if _current_user else None)
-            _writing_user_id = data.get('writing_user_id') or (_current_user.id if _current_user else None)
-            _commission_agreement_id = data.get('commission_agreement_id')
-
-            # Create the policy using schema
-            policy_data = {
-                'policy_number': data['policy_number'],
-                'client_customer_code': data['client_customer_code'],
-                'insurance_company_id': data['insurance_company_id'],
-                'line_of_business_id': data['line_of_business_id'],
-                'start_date': start_date,
-                'expiry_date': expiry_date,
-                'premium': data['premium'],
-                'latest_premium': data['premium'],
-                'commission_rate': commission_rate,
-                'commission_agreement_id': _commission_agreement_id,
-                'branch_id': _branch_id,
-                'writing_user_id': _writing_user_id,
-                'is_active': True,
-                'is_renewal': False,
-                'term_type': 'NBS'
-            }
-            policy = policy_schema.load(policy_data, session=db.session)
-            
-            db.session.add(policy)
-            db.session.flush()  # Get policy ID
-            
-            # Create NBS event
-            event_data = {
-                'transaction_type': transaction_type,  # 'NBS' or 'RWL'
-                'start_date': start_date,
-                'expiry_date': expiry_date,
-                'transaction_date': transaction_date,
-                'premium': float(data['premium']),
-                'commission_rate': commission_rate,
-                'commission_agreement_id': _commission_agreement_id,
-                'statement_month': data['statement_month'],
-                'user_id': _current_user_id,  # for commission attribution
-            }
-            
-            # Include activity tracking parameters if provided
-            if 'activity' in data:
-                event_data['activity_params'] = data['activity']
-            
-            event = handler.create_event(policy=policy, event_data=event_data)
-
-            # Write ledger entries only for issued policies (not quotes)
-            if getattr(policy, 'issued_at', None) is not None:
-                ledger_service.write_transaction_entries(policy, event)
-
+        if tx_type == 'NBS':
+            policy, event = PolicyEventService.create_new_business(data, current_user)
             db.session.commit()
-            
-            # Create directory structure for the new policy
-            try:
-                directory = DocumentService.create_policy_directory(
-                    client_customer_code=client.customer_code,
-                    client_name=client.name,
-                    policy_number=policy.policy_number
-                )
-                logger.info(f"Created directory structure for policy {policy.policy_number} at {directory}")
-            except Exception as e:
-                # Log error but don't fail policy creation
-                logger.error(f"Failed to create directory for policy {policy.policy_number}: {e}", exc_info=True)
-            
-            # Return created policy with event using schemas
+
+            # Post-commit side-effect: create the client/policy directory tree.
+            # Failures are logged but must not affect the committed transaction.
+            client = models.Client.query.get(policy.client_customer_code)
+            if client:
+                try:
+                    directory = DocumentService.create_policy_directory(
+                        client_customer_code=client.customer_code,
+                        client_name=client.name,
+                        policy_number=policy.policy_number,
+                    )
+                    logger.info("Created directory for policy %s at %s", policy.policy_number, directory)
+                except Exception as exc:
+                    logger.error(
+                        "Failed to create directory for policy %s: %s",
+                        policy.policy_number, exc, exc_info=True,
+                    )
+
             return jsonify({
-                'message': f'Policy and {transaction_type} event created successfully',
+                'message': f'Policy and {tx_type} event created successfully',
                 'policy': policy_schema.dump(policy),
-                'event': policy_event_schema.dump(event)
+                'event': policy_event_schema.dump(event),
             }), 201
-        
+
         else:
-            # Handle other event types - requires existing policy
-            if 'policy_id' not in data:
-                return jsonify({'error': 'policy_id required for non-NBS events'}), 400
-            
-            policy = models.Policy.query.get(data['policy_id'])
-            if not policy:
-                return jsonify({'error': f'Policy {data["policy_id"]} not found'}), 404
-            
-            # Create event using handler
-            event = handler.create_event(
-                policy=policy,
-                event_data={
-                    'transaction_type': transaction_type,
-                    'start_date': start_date,
-                    'expiry_date': expiry_date,
-                    'transaction_date': transaction_date,
-                    'premium': float(data['premium']),
-                    'commission_rate': float(data.get('commission_rate', 0)),
-                    'commission_agreement_id': data.get('commission_agreement_id'),
-                    'statement_month': data['statement_month'],
-                    'notes': data.get('notes'),
-                    'user_id': _current_user_id,  # for commission attribution
-                    'activity_params': data.get('activity'),
-                }
-            )
-
-            # Write ledger entries for this transaction (same DB transaction)
-            ledger_service.write_transaction_entries(policy, event)
-
+            policy, event = PolicyEventService.create_event(data, current_user)
             db.session.commit()
 
-            # Return created event with updated policy state using schemas
             return jsonify({
-                'message': f'{transaction_type} event created successfully',
+                'message': f'{tx_type} event created successfully',
                 'event': policy_event_schema.dump(event),
-                'policy': policy_schema.dump(policy)
+                'policy': policy_schema.dump(policy),
             }), 201
-            
-    except ValueError as e:
+
+    except PolicyEventError as exc:
         db.session.rollback()
-        return jsonify({'error': f'Invalid data format: {str(e)}'}), 400
-    except Exception as e:
+        return jsonify({'error': str(exc)}), exc.status_code
+    except ValueError as exc:
         db.session.rollback()
-        return jsonify({'error': f'Failed to create event: {str(e)}'}), 500
+        return jsonify({'error': f'Invalid data format: {exc}'}), 400
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception("Unexpected error creating policy event")
+        return jsonify({'error': f'Failed to create event: {exc}'}), 500
 
 
 @api_bp.route('/policy-events/<int:id>', methods=['PUT'])
