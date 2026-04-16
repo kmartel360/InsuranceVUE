@@ -348,9 +348,24 @@ def admin_hard_delete_policy(id):
     events = models.PolicyEvent.query.filter_by(policy_id=id).all()
     event_ids = [e.id for e in events]
 
-    calc_count  = models.CommissionCalculation.query.filter_by(policy_id=id).count()
+    calc_count   = models.CommissionCalculation.query.filter_by(policy_id=id).count()
     ledger_count = models.BillingLedger.query.filter_by(policy_id=id).count()
     event_count  = len(event_ids)
+
+    # Look for a prior term with the same policy_number that was marked 'renewed'
+    # (same number, status 'renewed', different id, latest start_date before this one)
+    prior_term = None
+    if policy.policy_number:
+        prior_term = (
+            models.Policy.query
+            .filter(
+                models.Policy.policy_number == policy.policy_number,
+                models.Policy.id != id,
+                models.Policy.policy_status == 'renewed',
+            )
+            .order_by(models.Policy.start_date.desc())
+            .first()
+        )
 
     try:
         # 1. NULL statement-item references to these events
@@ -379,6 +394,20 @@ def admin_hard_delete_policy(id):
 
         # 6. Delete the policy itself
         db.session.delete(policy)
+
+        # 7. If a prior term was found, restore it to active
+        prior_term_info = None
+        if prior_term:
+            prior_term.policy_status = 'active'
+            prior_term.is_active = True
+            db.session.add(prior_term)
+            prior_term_info = {
+                'id': prior_term.id,
+                'policy_number': prior_term.policy_number,
+                'term_type': prior_term.term_type,
+                'start_date': prior_term.start_date.isoformat() if prior_term.start_date else None,
+            }
+
         db.session.commit()
 
     except Exception as exc:
@@ -391,10 +420,12 @@ def admin_hard_delete_policy(id):
         'deleted': {
             'policy_id': id,
             'policy_number': policy.policy_number,
+            'term_type': policy.term_type,
             'events': event_count,
             'commission_calculations': calc_count,
             'ledger_entries': ledger_count,
-        }
+        },
+        'prior_term_restored': prior_term_info,
     }), 200
 
 

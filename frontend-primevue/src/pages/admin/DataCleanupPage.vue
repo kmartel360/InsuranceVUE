@@ -4,7 +4,7 @@
     <div class="flex items-start justify-between">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Data Cleanup</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Hard-delete policies and all associated records — irreversible</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Delete individual transactions or entire policies — irreversible</p>
       </div>
       <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200">
         <i class="pi pi-exclamation-triangle text-red-600 text-xs" />
@@ -25,201 +25,173 @@
             class="w-full"
             @keyup.enter="search"
           />
-          <Button
-            label="Search"
-            icon="pi pi-search"
-            :loading="searching"
-            @click="search"
-          />
+          <Button label="Search" icon="pi pi-search" :loading="searching" @click="search" />
         </div>
-
-        <!-- Results table -->
-        <DataTable
-          v-if="results.length > 0"
-          :value="results"
-          size="small"
-          class="mt-4"
-        >
-          <Column field="policy_number" header="Policy #">
-            <template #body="{ data }">
-              <span class="text-sm font-semibold text-surface-900">{{ data.policy_number }}</span>
-            </template>
-          </Column>
-          <Column field="client_name" header="Client">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{ data.client_name ?? data.client_customer_code }}</span>
-            </template>
-          </Column>
-          <Column field="insurance_company_name" header="Insurer">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-500">{{ data.insurance_company_name }}</span>
-            </template>
-          </Column>
-          <Column field="policy_status" header="Status">
-            <template #body="{ data }">
-              <Tag
-                :severity="statusSeverity(data.policy_status)"
-                :value="data.policy_status ?? '—'"
-              />
-            </template>
-          </Column>
-          <Column field="event_count" header="Events">
-            <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{ data.event_count ?? '?' }}</span>
-            </template>
-          </Column>
-          <Column header="" style="width: 120px">
-            <template #body="{ data }">
-              <Button
-                label="Select"
-                size="small"
-                severity="secondary"
-                @click="selectPolicy(data)"
-              />
-            </template>
-          </Column>
-        </DataTable>
-        <p v-else-if="searched && results.length === 0" class="text-sm text-surface-500 mt-3">
-          No policies found.
-        </p>
+        <p v-if="searched && results.length === 0" class="text-sm text-surface-500 mt-3">No policies found.</p>
       </template>
     </Card>
 
-    <!-- Selected policy detail & confirm delete -->
-    <Card v-if="selected" class="!shadow-sm border border-red-200">
-      <template #title>
-        <div class="flex items-center gap-2">
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Selected Policy</span>
-          <span class="text-xs text-red-500 font-normal ml-2">All records below will be permanently deleted</span>
-        </div>
-      </template>
-      <template #content>
-        <!-- Policy summary -->
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy #</p>
-            <p class="text-sm font-semibold text-surface-900">{{ selected.policy_number }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Client</p>
-            <p class="text-sm text-surface-700">{{ selected.client_name ?? selected.client_customer_code }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Insurer</p>
-            <p class="text-sm text-surface-700">{{ selected.insurance_company_name ?? '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Status</p>
-            <Tag :severity="statusSeverity(selected.policy_status)" :value="selected.policy_status ?? '—'" />
-          </div>
-        </div>
-
-        <!-- Events list -->
-        <div v-if="selectedEvents.length > 0" class="mb-5">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Events to be Deleted</p>
-          <DataTable :value="selectedEvents" size="small" class="text-xs">
-            <Column field="transaction_type" header="Type">
-              <template #body="{ data }">
-                <span class="font-semibold text-surface-900">{{ data.transaction_type }}</span>
-              </template>
-            </Column>
-            <Column field="transaction_date" header="Date">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ data.transaction_date ?? data.start_date }}</span>
-              </template>
-            </Column>
-            <Column field="premium" header="Premium">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ formatCurrency(data.premium) }}</span>
-              </template>
-            </Column>
-            <Column field="statement_month" header="Statement Month">
-              <template #body="{ data }">
-                <span class="text-surface-500">{{ data.statement_month ?? '—' }}</span>
-              </template>
-            </Column>
-          </DataTable>
-        </div>
-
-        <!-- Confirmation input -->
-        <div class="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <p class="text-sm font-semibold text-red-800 mb-2">
-            Type the policy number <strong>{{ selected.policy_number }}</strong> to confirm deletion:
-          </p>
-          <div class="flex gap-3">
-            <InputText
-              v-model="confirmInput"
-              placeholder="Policy number"
-              class="w-full"
-              :class="{ '!border-red-400': confirmInput && confirmInput !== selected.policy_number }"
-            />
+    <!-- Results -->
+    <div v-for="policy in results" :key="policy.id" class="space-y-0">
+      <Card class="!shadow-sm" :class="expandedId === policy.id ? 'border border-surface-300' : ''">
+        <template #content>
+          <!-- Policy row -->
+          <div class="flex items-center gap-4">
+            <button
+              class="flex items-center gap-1.5 shrink-0 text-surface-400 hover:text-surface-700 border-none bg-transparent cursor-pointer p-0"
+              @click="toggleExpand(policy)"
+            >
+              <i :class="['pi text-xs', expandedId === policy.id ? 'pi-chevron-down' : 'pi-chevron-right']" />
+            </button>
+            <div class="flex-1 grid grid-cols-2 md:grid-cols-6 gap-3 min-w-0">
+              <div>
+                <p class="text-xs text-surface-400 m-0">Policy #</p>
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ policy.policy_number }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-surface-400 m-0">Term</p>
+                <Tag
+                  :severity="policy.term_type === 'RWL' ? 'info' : 'secondary'"
+                  :value="policy.term_type ?? '—'"
+                  class="mt-0.5"
+                />
+              </div>
+              <div>
+                <p class="text-xs text-surface-400 m-0">Client</p>
+                <p class="text-sm text-surface-700 m-0">{{ policy.client_name ?? policy.client_customer_code }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-surface-400 m-0">Insurer</p>
+                <p class="text-sm text-surface-500 m-0">{{ policy.insurance_company_name ?? '—' }}</p>
+              </div>
+              <div>
+                <p class="text-xs text-surface-400 m-0">Status</p>
+                <Tag :severity="statusSeverity(policy.policy_status)" :value="policy.policy_status ?? '—'" class="mt-0.5" />
+              </div>
+              <div>
+                <p class="text-xs text-surface-400 m-0">Events</p>
+                <p class="text-sm text-surface-700 m-0">{{ eventsMap[policy.id]?.length ?? '…' }}</p>
+              </div>
+            </div>
+            <!-- Delete whole policy -->
             <Button
-              label="Hard Delete"
               icon="pi pi-trash"
+              label="Delete Policy"
               severity="danger"
-              :disabled="confirmInput !== selected.policy_number"
-              :loading="deleting"
-              @click="confirmDelete"
+              size="small"
+              outlined
+              @click="promptDeletePolicy(policy)"
             />
           </div>
-          <p v-if="confirmInput && confirmInput !== selected.policy_number" class="text-xs text-red-600 mt-1">
-            Policy number does not match.
-          </p>
-        </div>
-      </template>
-    </Card>
 
-    <!-- After deletion result -->
-    <Card v-if="deleteResult" class="!shadow-sm border border-emerald-200">
-      <template #title>
-        <span class="text-sm font-semibold text-emerald-600 uppercase tracking-wider">Deletion Complete</span>
-      </template>
-      <template #content>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div>
-            <p class="text-xs uppercase tracking-wide text-surface-400">Policy</p>
-            <p class="text-sm font-semibold text-surface-900">{{ deleteResult.policy_number }}</p>
+          <!-- Expanded events sub-table -->
+          <div v-if="expandedId === policy.id" class="mt-4 border-t pt-4">
+            <p v-if="loadingEvents === policy.id" class="text-sm text-surface-500">Loading transactions…</p>
+            <DataTable
+              v-else-if="eventsMap[policy.id]?.length"
+              :value="eventsMap[policy.id]"
+              size="small"
+              class="text-xs"
+            >
+              <Column field="transaction_type" header="Type" style="width:80px">
+                <template #body="{ data }">
+                  <span class="font-semibold text-surface-900">{{ data.transaction_type }}</span>
+                </template>
+              </Column>
+              <Column field="transaction_date" header="Date" style="width:110px">
+                <template #body="{ data }">
+                  <span class="text-surface-700">{{ data.transaction_date ?? data.start_date ?? '—' }}</span>
+                </template>
+              </Column>
+              <Column field="premium" header="Premium" style="width:120px">
+                <template #body="{ data }">
+                  <span class="font-semibold text-surface-900">{{ formatCurrency(data.premium) }}</span>
+                </template>
+              </Column>
+              <Column field="statement_month" header="Stmt Month" style="width:110px">
+                <template #body="{ data }">
+                  <span class="text-surface-500">{{ data.statement_month ?? '—' }}</span>
+                </template>
+              </Column>
+              <Column header="" style="width:130px">
+                <template #body="{ data }">
+                  <Button
+                    icon="pi pi-trash"
+                    label="Delete"
+                    severity="danger"
+                    size="small"
+                    text
+                    @click="promptDeleteEvent(policy, data)"
+                  />
+                </template>
+              </Column>
+            </DataTable>
+            <p v-else class="text-sm text-surface-500">No transactions found.</p>
           </div>
-          <div>
-            <p class="text-xs uppercase tracking-wide text-surface-400">Events Deleted</p>
-            <p class="text-2xl font-bold text-surface-700">{{ deleteResult.events }}</p>
-          </div>
-          <div>
-            <p class="text-xs uppercase tracking-wide text-surface-400">Calculations Deleted</p>
-            <p class="text-2xl font-bold text-surface-700">{{ deleteResult.commission_calculations }}</p>
-          </div>
-          <div>
-            <p class="text-xs uppercase tracking-wide text-surface-400">Ledger Entries Deleted</p>
-            <p class="text-2xl font-bold text-surface-700">{{ deleteResult.ledger_entries }}</p>
-          </div>
+        </template>
+      </Card>
+    </div>
+
+    <!-- Confirm dialog -->
+    <Dialog v-model:visible="confirmVisible" :header="confirmTitle" :style="{ width: '480px' }" modal>
+      <div class="space-y-4">
+        <p class="text-sm text-surface-700 m-0">{{ confirmMessage }}</p>
+        <div class="p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p class="text-xs font-semibold text-red-700 mb-1">Type <strong>{{ confirmKey }}</strong> to confirm:</p>
+          <InputText v-model="confirmInput" class="w-full" :placeholder="confirmKey" />
+          <p v-if="confirmInput && confirmInput !== confirmKey" class="text-xs text-red-600 mt-1">Does not match.</p>
         </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" @click="confirmVisible = false" />
+        <Button
+          label="Permanently Delete"
+          icon="pi pi-trash"
+          severity="danger"
+          :disabled="confirmInput !== confirmKey"
+          :loading="deleting"
+          @click="runDelete"
+        />
       </template>
-    </Card>
+    </Dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Tag from 'primevue/tag'
+import Dialog from 'primevue/dialog'
 import { useToast } from 'primevue/usetoast'
 import { api } from '@/services/api'
 
 const toast = useToast()
 
+// ── Search ────────────────────────────────────────────────────────────────────
 const searchQuery = ref('')
 const searching   = ref(false)
 const searched    = ref(false)
 const results     = ref<any[]>([])
-const selected    = ref<any | null>(null)
-const selectedEvents = ref<any[]>([])
-const confirmInput = ref('')
-const deleting    = ref(false)
-const deleteResult = ref<any | null>(null)
+
+// ── Expanded events ───────────────────────────────────────────────────────────
+const expandedId   = ref<number | null>(null)
+const loadingEvents = ref<number | null>(null)
+const eventsMap    = reactive<Record<number, any[]>>({})
+
+// ── Confirm dialog ────────────────────────────────────────────────────────────
+const confirmVisible = ref(false)
+const confirmTitle   = ref('')
+const confirmMessage = ref('')
+const confirmKey     = ref('')
+const confirmInput   = ref('')
+const deleting       = ref(false)
+let   pendingAction: (() => Promise<void>) | null = null
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 function statusSeverity(status: string | null): string {
   switch (status) {
@@ -231,28 +203,25 @@ function statusSeverity(status: string | null): string {
   }
 }
 
-function formatCurrency(val: number | null): string {
-  if (val == null) return '—'
-  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(val)
+function formatCurrency(val: number | null | string): string {
+  const n = Number(val)
+  if (val == null || isNaN(n)) return '—'
+  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n)
 }
 
 async function search() {
   if (!searchQuery.value.trim()) return
-  searching.value  = true
-  searched.value   = false
-  selected.value   = null
-  deleteResult.value = null
+  searching.value = true
+  searched.value  = false
+  expandedId.value = null
   try {
-    const q = searchQuery.value.trim()
     const res = await api.get('/policies', {
-      params: {
-        'filter[policy_number_icontains]': q,
-        per_page: 20,
-      },
+      params: { 'filter[policy_number_icontains]': searchQuery.value.trim(), per_page: 20 },
     })
-    const raw: any[] = res.data.policies ?? res.data.data ?? res.data ?? []
-    results.value = raw
+    results.value = res.data.policies ?? res.data.data ?? res.data ?? []
     searched.value = true
+    // Pre-load events for all returned policies
+    results.value.forEach(p => loadEventsFor(p.id))
   } catch (err: any) {
     toast.add({ severity: 'error', summary: 'Search failed', detail: err?.response?.data?.message ?? String(err), life: 5000 })
   } finally {
@@ -260,32 +229,85 @@ async function search() {
   }
 }
 
-async function selectPolicy(policy: any) {
-  selected.value    = policy
-  confirmInput.value = ''
-  deleteResult.value = null
-
-  // Load events for this policy
+async function loadEventsFor(policyId: number) {
+  if (eventsMap[policyId]) return
+  loadingEvents.value = policyId
   try {
-    const res = await api.get('/policy-events', { params: { policy_id: policy.id, per_page: 200 } })
-    selectedEvents.value = res.data ?? []
+    const res = await api.get('/policy-events', { params: { policy_id: policyId, per_page: 200 } })
+    eventsMap[policyId] = res.data ?? []
   } catch {
-    selectedEvents.value = []
+    eventsMap[policyId] = []
+  } finally {
+    if (loadingEvents.value === policyId) loadingEvents.value = null
   }
 }
 
-async function confirmDelete() {
-  if (!selected.value || confirmInput.value !== selected.value.policy_number) return
+async function toggleExpand(policy: any) {
+  if (expandedId.value === policy.id) {
+    expandedId.value = null
+    return
+  }
+  expandedId.value = policy.id
+  await loadEventsFor(policy.id)
+}
+
+// ── Delete single event ────────────────────────────────────────────────────────
+function promptDeleteEvent(policy: any, event: any) {
+  confirmTitle.value   = 'Delete Transaction'
+  confirmMessage.value = `This will permanently delete the ${event.transaction_type} event for policy ${policy.policy_number}.`
+  confirmKey.value     = event.transaction_type
+  confirmInput.value   = ''
+  pendingAction = async () => {
+    await api.delete(`/policy-events/${event.id}`)
+    // Remove from local events list
+    eventsMap[policy.id] = (eventsMap[policy.id] ?? []).filter((e: any) => e.id !== event.id)
+    toast.add({ severity: 'success', summary: 'Transaction deleted', detail: `${event.transaction_type} removed from ${policy.policy_number}.`, life: 5000 })
+  }
+  confirmVisible.value = true
+}
+
+// ── Delete whole policy ────────────────────────────────────────────────────────
+function promptDeletePolicy(policy: any) {
+  const isRenewal = policy.term_type === 'RWL' || policy.is_renewal
+  const renewalNote = isRenewal
+    ? ' The prior term (same policy number, status "renewed") will be restored to active.'
+    : ''
+  confirmTitle.value   = 'Delete Entire Policy'
+  confirmMessage.value = `This will permanently delete policy ${policy.policy_number} (${policy.term_type ?? 'term'}) and ALL of its transactions, commission records, and ledger entries.${renewalNote}`
+  confirmKey.value     = policy.policy_number
+  confirmInput.value   = ''
+  pendingAction = async () => {
+    const res = await api.post(`/admin/policies/${policy.id}/hard-delete`)
+    const d = res.data.deleted
+    const restored = res.data.prior_term_restored
+
+    results.value = results.value.filter(p => p.id !== policy.id)
+    delete eventsMap[policy.id]
+
+    // If the prior term was restored, update it in the results list if present
+    if (restored) {
+      const priorInResults = results.value.find(p => p.id === restored.id)
+      if (priorInResults) {
+        priorInResults.policy_status = 'active'
+        priorInResults.is_active = true
+      }
+    }
+
+    let detail = `${d.policy_number}: ${d.events} events, ${d.commission_calculations} calculations, ${d.ledger_entries} ledger entries removed.`
+    if (restored) {
+      detail += ` Prior term (${restored.term_type ?? 'NBS'}, started ${restored.start_date ?? '?'}) restored to active.`
+    }
+    toast.add({ severity: 'success', summary: 'Policy deleted', detail, life: 8000 })
+  }
+  confirmVisible.value = true
+}
+
+async function runDelete() {
+  if (!pendingAction || confirmInput.value !== confirmKey.value) return
   deleting.value = true
   try {
-    const res = await api.post(`/admin/policies/${selected.value.id}/hard-delete`)
-    deleteResult.value = res.data.deleted
-    toast.add({ severity: 'success', summary: 'Policy deleted', detail: `Policy ${selected.value.policy_number} and all records removed.`, life: 6000 })
-    selected.value     = null
-    selectedEvents.value = []
-    confirmInput.value = ''
-    // Remove from results list
-    results.value = results.value.filter(p => p.id !== deleteResult.value?.policy_id)
+    await pendingAction()
+    confirmVisible.value = false
   } catch (err: any) {
     toast.add({ severity: 'error', summary: 'Delete failed', detail: err?.response?.data?.message ?? String(err), life: 8000 })
   } finally {
@@ -293,3 +315,4 @@ async function confirmDelete() {
   }
 }
 </script>
+
