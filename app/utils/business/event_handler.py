@@ -22,7 +22,7 @@ from typing import Dict, Optional, List
 import json
 import re
 
-from models import db, Policy, PolicyEvent
+from models import db, Policy, PolicyEvent, CommissionCalculation, BillingLedger, StatementItem
 from sqlalchemy import func
 
 
@@ -450,6 +450,23 @@ class PolicyEventHandler:
         # No events and no earlier policy = new business
         return False
     
+    def _nullify_event_fk_references(self, event_id: int) -> None:
+        """
+        Explicitly NULL out all FK references to a PolicyEvent before deleting it.
+        This guards against databases where ON DELETE SET NULL DDL was not applied.
+        """
+        db.session.query(CommissionCalculation).filter_by(
+            policy_event_id=event_id
+        ).update({'policy_event_id': None}, synchronize_session=False)
+
+        db.session.query(BillingLedger).filter_by(
+            policy_event_id=event_id
+        ).update({'policy_event_id': None}, synchronize_session=False)
+
+        db.session.query(StatementItem).filter_by(
+            policy_event_id=event_id
+        ).update({'policy_event_id': None}, synchronize_session=False)
+
     def delete_event(self, event: PolicyEvent) -> None:
         """
         Delete event and recalculate parent policy state.
@@ -462,7 +479,10 @@ class PolicyEventHandler:
         """
         policy = Policy.query.get(event.policy_id)
         transaction_type = event.transaction_type.upper()
-        
+
+        # Always NULL FK references before deleting so DB constraints don't block us
+        self._nullify_event_fk_references(event.id)
+
         # If deleting an NBS event, delete the entire policy
         # NBS is the event that creates the policy, so without it the policy shouldn't exist
         if transaction_type == 'NBS':

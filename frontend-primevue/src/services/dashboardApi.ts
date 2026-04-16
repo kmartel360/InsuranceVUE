@@ -93,10 +93,17 @@ export const dashboardApi = {
   getCardStats: (): Promise<CardStats> =>
     api.get<CardStats>('/dashboard/card-stats').then(r => r.data),
 
-  getMonthStats: (month?: string): Promise<MonthStats> =>
-    api.get<MonthStats>('/dashboard/stats', {
-      params: month ? { month } : {},
-    }).then(r => r.data),
+  getMonthStats: (month?: string): Promise<MonthStats> => {
+    // Default to the previous calendar month: earnings paid THIS month
+    // come from policies whose statement_month is LAST month.
+    const param = month ?? (() => {
+      const d = new Date()
+      d.setDate(1)
+      d.setMonth(d.getMonth() - 1)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    })()
+    return api.get<MonthStats>('/dashboard/stats', { params: { month: param } }).then(r => r.data)
+  },
 
   getRecentClients: (limit = 5): Promise<DashClient[]> =>
     api.get('/clients', {

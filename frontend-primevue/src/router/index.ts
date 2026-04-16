@@ -252,6 +252,12 @@ const router = createRouter({
           meta: { title: 'Edit User', requiresAdmin: true },
         },
         {
+          path: 'admin/data-cleanup',
+          name: 'admin-data-cleanup',
+          component: () => import('@/pages/admin/DataCleanupPage.vue'),
+          meta: { title: 'Data Cleanup', requiresAdmin: true },
+        },
+        {
           path: 'clients/:clientCode/commercial-applications/:id',
           name: 'commercial-application-wizard',
           component: () => import('@/pages/commercial-applications/CommercialApplicationWizardPage.vue'),

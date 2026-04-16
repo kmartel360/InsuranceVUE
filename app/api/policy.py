@@ -331,6 +331,73 @@ def delete_policy(id):
     return '', 204
 
 
+@api_bp.route('/admin/policies/<int:id>/hard-delete', methods=['POST'])
+@other_responses({403: 'Admin access required', 404: 'Policy not found'})
+def admin_hard_delete_policy(id):
+    """
+    Permanently purge a policy and all associated records.
+    Admin-only. Deletes all events, commission calculations, ledger entries, and the policy itself.
+    """
+    current_user = get_current_user()
+    if not current_user or not current_user.is_admin:
+        return jsonify({'error': 'Admin access required'}), 403
+
+    policy = models.Policy.query.get_or_404(id)
+
+    # Collect stats for the response summary
+    events = models.PolicyEvent.query.filter_by(policy_id=id).all()
+    event_ids = [e.id for e in events]
+
+    calc_count  = models.CommissionCalculation.query.filter_by(policy_id=id).count()
+    ledger_count = models.BillingLedger.query.filter_by(policy_id=id).count()
+    event_count  = len(event_ids)
+
+    try:
+        # 1. NULL statement-item references to these events
+        if event_ids:
+            models.StatementItem.query.filter(
+                models.StatementItem.policy_event_id.in_(event_ids)
+            ).update({'policy_event_id': None}, synchronize_session=False)
+            models.StatementItem.query.filter(
+                models.StatementItem.policy_id == id
+            ).update({'policy_id': None}, synchronize_session=False)
+
+        # 2. Delete commission calculations (references both policy_id and policy_event_id)
+        models.CommissionCalculation.query.filter_by(policy_id=id).delete(synchronize_session=False)
+
+        # 3. Delete ledger entries
+        models.BillingLedger.query.filter_by(policy_id=id).delete(synchronize_session=False)
+
+        # 4. Delete client activities linked to this policy
+        models.ClientActivity.query.filter_by(related_policy_id=id).delete(synchronize_session=False)
+
+        # 5. Delete events
+        if event_ids:
+            models.PolicyEvent.query.filter(
+                models.PolicyEvent.id.in_(event_ids)
+            ).delete(synchronize_session=False)
+
+        # 6. Delete the policy itself
+        db.session.delete(policy)
+        db.session.commit()
+
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('admin_hard_delete_policy failed for policy %s', id)
+        return jsonify({'error': 'Delete failed', 'message': str(exc)}), 500
+
+    return jsonify({
+        'success': True,
+        'deleted': {
+            'policy_id': id,
+            'policy_number': policy.policy_number,
+            'events': event_count,
+            'commission_calculations': calc_count,
+            'ledger_entries': ledger_count,
+        }
+    }), 200
+
+
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields', 422: 'Validation error'})
 def perform_policy_action(id):

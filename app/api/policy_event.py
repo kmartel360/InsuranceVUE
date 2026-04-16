@@ -229,8 +229,13 @@ def delete_policy_event(id):
     
     # Use handler to properly delete event (and policy if NBS)
     handler = PolicyEventHandler()
-    handler.delete_event(event)
-    db.session.commit()
+    try:
+        handler.delete_event(event)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('Failed to delete policy event %s', id)
+        return jsonify({'error': 'Delete failed', 'message': str(exc)}), 500
     
     # Check if policy still exists (it won't if NBS was deleted)
     policy_after = models.Policy.query.get(policy_id)
