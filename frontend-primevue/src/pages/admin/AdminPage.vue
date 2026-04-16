@@ -161,7 +161,6 @@ const sections: AdminSection[] = [
     links: [
       { label: 'System Settings',  to: '/admin/system-settings',  icon: 'pi-sliders-h'     },
       { label: 'Data Migration',   to: '/admin/data-migration',   icon: 'pi-database'      },
-      { label: 'Data Integrity',   to: '/admin/data-integrity',   icon: 'pi-shield'        },
       { label: 'Data Cleanup',     to: '/admin/data-cleanup',     icon: 'pi-trash'         },
       { label: 'Email Templates',  to: '/admin/email-templates',  icon: 'pi-envelope'      },
     ],
