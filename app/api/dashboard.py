@@ -44,9 +44,16 @@ def get_dashboard_stats():
             for month in month_list:
                 try:
                     year, mon = map(int, month.split('-'))
-                    events = models.PolicyEvent.query.filter(
-                        models.PolicyEvent.statement_month == month
-                    ).all()
+                    events = (
+                        db.session.query(models.PolicyEvent)
+                        .join(models.Policy, models.PolicyEvent.policy_id == models.Policy.id)
+                        .filter(
+                            models.PolicyEvent.statement_month == month,
+                            models.PolicyEvent.deleted_at.is_(None),
+                            models.Policy.issued_at.isnot(None),
+                        )
+                        .all()
+                    )
                     
                     # Calculate stats for this month
                     stats = calculate_stats_from_events(events)
@@ -81,15 +88,23 @@ def get_dashboard_stats():
         month_str = f"{year:04d}-{month:02d}"
     
     try:
-        # Query PolicyEvent table
+        # Query PolicyEvent table — exclude deleted events and unissued policies
+        base_q = (
+            db.session.query(models.PolicyEvent)
+            .join(models.Policy, models.PolicyEvent.policy_id == models.Policy.id)
+            .filter(
+                models.PolicyEvent.deleted_at.is_(None),
+                models.Policy.issued_at.isnot(None),
+            )
+        )
         if month_str:
             # Single month query
-            events = models.PolicyEvent.query.filter(
+            events = base_q.filter(
                 models.PolicyEvent.statement_month == month_str
             ).all()
         else:
             # Year query - get all months in the year
-            events = models.PolicyEvent.query.filter(
+            events = base_q.filter(
                 models.PolicyEvent.statement_month.like(f"{year}-%")
             ).all()
         
