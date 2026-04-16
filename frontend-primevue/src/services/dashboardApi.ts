@@ -94,12 +94,11 @@ export const dashboardApi = {
     api.get<CardStats>('/dashboard/card-stats').then(r => r.data),
 
   getMonthStats: (month?: string): Promise<MonthStats> => {
-    // Default to the previous calendar month: earnings paid THIS month
-    // come from policies whose statement_month is LAST month.
+    // Default to the current calendar month (statement_month == this month).
+    // The Earnings page offsets +1 (statement_month → payment_month), so the
+    // same data appears there as the *next* month's payment.
     const param = month ?? (() => {
       const d = new Date()
-      d.setDate(1)
-      d.setMonth(d.getMonth() - 1)
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
     })()
     return api.get<MonthStats>('/dashboard/stats', { params: { month: param } }).then(r => r.data)

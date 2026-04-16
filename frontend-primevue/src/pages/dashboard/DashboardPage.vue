@@ -113,7 +113,7 @@
             <Card class="!shadow-sm">
               <template #title>
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">This Month's Performance</span>
-                <span class="text-xs text-surface-400 font-normal ml-2">{{ monthLabel }} — matches Earnings page</span>
+                <span class="text-xs text-surface-400 font-normal ml-2">{{ monthLabel }} statement month</span>
               </template>
               <template #content>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
