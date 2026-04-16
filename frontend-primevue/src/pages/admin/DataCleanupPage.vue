@@ -21,7 +21,7 @@
         <div class="flex gap-3">
           <InputText
             v-model="searchQuery"
-            placeholder="Policy number or client code"
+            placeholder="Policy number (partial match)"
             class="w-full"
             @keyup.enter="search"
           />
@@ -243,9 +243,10 @@ async function search() {
   selected.value   = null
   deleteResult.value = null
   try {
+    const q = searchQuery.value.trim()
     const res = await api.get('/policies', {
       params: {
-        search: searchQuery.value.trim(),
+        'filter[policy_number_icontains]': q,
         per_page: 20,
       },
     })
