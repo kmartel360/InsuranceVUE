@@ -227,6 +227,7 @@ def issue_policy(id):
         db.session.flush()
 
     policy.issued_at = datetime.utcnow()
+    policy.policy_status = 'active'
     db.session.flush()
 
     # Find the original NBS event and sync current policy values into it
@@ -266,6 +267,48 @@ def issue_policy(id):
         )
 
         # Write ledger entries now that the policy is issued
+        _ledger_service.write_transaction_entries(policy, nbs_event)
+
+    else:
+        # Quote was created without an NBS event — create one now at issue time.
+        from app.utils.business.event_handler import PolicyEventHandler
+        from app.services.commission_calculator import CommissionCalculationError as _CCError
+
+        _today = _date.today()
+        _event_data = {
+            'transaction_type': 'NBS',
+            'start_date': policy.start_date or _today,
+            'expiry_date': policy.expiry_date,
+            'transaction_date': tx_date or _today,
+            'premium': float(policy.premium or 0),
+            'commission_rate': float(policy.commission_rate or 0),
+            'commission_agreement_id': policy.commission_agreement_id,
+            'statement_month': stmt_month or _today.strftime('%Y-%m'),
+            'line_of_business_id': policy.line_of_business_id,
+            'insurance_company_id': policy.insurance_company_id,
+        }
+        if body_notes is not None:
+            _event_data['notes'] = body_notes
+
+        _current_user = get_current_user()
+        if _current_user:
+            _event_data['user_id'] = _current_user.id
+
+        try:
+            nbs_event = PolicyEventHandler().create_event(policy=policy, event_data=_event_data)
+        except _CCError as ce:
+            db.session.rollback()
+            return jsonify({'error': f'Commission calculation failed: {str(ce)}'}), 400
+
+        db.session.flush()
+
+        # Aggregate policy.actual_commission
+        policy.actual_commission = sum(
+            (e.actual_commission or Decimal('0'))
+            for e in policy.events
+        )
+
+        # Write ledger entries
         _ledger_service.write_transaction_entries(policy, nbs_event)
 
     try:
