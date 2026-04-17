@@ -39,7 +39,7 @@ def get_dashboard_stats():
                 models.PolicyEvent.statement_month,
                 models.PolicyEvent.premium,
                 models.PolicyEvent.actual_commission,
-                models.Policy.is_renewal,
+                models.Policy.term_type,
             )
             .join(models.Policy, models.PolicyEvent.policy_id == models.Policy.id)
             .filter(
@@ -106,7 +106,7 @@ def calculate_stats_from_rows(rows):
     Matches /analytics/earnings logic exactly:
     - Skip zero-commission events
     - NBS tx → new business; RWL tx → renewal;
-      everything else classified by policy.is_renewal
+      everything else classified by policy.term_type ('RWL' → renewal, else new business)
     - Premium only tracked for NBS/RWL (inception events), not PCH/REI adjustments
     """
     nbs_premium    = Decimal('0')
@@ -121,7 +121,7 @@ def calculate_stats_from_rows(rows):
 
         premium  = Decimal(str(row.premium or 0))
         tx_type  = (row.transaction_type or '').upper()
-        is_renew = bool(row.is_renewal)
+        is_renew = (row.term_type or 'NBS').upper() == 'RWL'
 
         if tx_type == 'NBS':
             nbs_premium    += premium
@@ -130,7 +130,7 @@ def calculate_stats_from_rows(rows):
             rwl_premium    += premium
             rwl_commission += commission
         else:
-            # PCH, REI, XLC, END, etc. — classify by policy origin
+            # PCH, REI, XLC, END, etc. — classify by policy.term_type
             if is_renew:
                 rwl_commission += commission
             else:

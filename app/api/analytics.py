@@ -290,7 +290,7 @@ def get_earnings():
         models.PolicyEvent.premium,
         models.PolicyEvent.commission_rate,
         models.PolicyEvent.actual_commission,
-        models.Policy.is_renewal,
+        models.Policy.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name')
@@ -366,13 +366,15 @@ def get_earnings():
         monthly_data[payment_month]['total'] += commission
         monthly_data[payment_month]['policy_count'] += 1
         
-        # Determine if new business or renewal from transaction type or policy flag
-        is_renewal = event.is_renewal
-        # Also check transaction type
-        if event.transaction_type and event.transaction_type.upper() in ['RWL', 'RENEWAL']:
+        # Determine NBS vs RWL: transaction_type is authoritative for inception events;
+        # policy.term_type is the fallback for mid-term adjustments (PCH, REI, etc.)
+        tx_upper = (event.transaction_type or '').upper()
+        if tx_upper in ('RWL', 'RENEWAL'):
             is_renewal = True
-        elif event.transaction_type and event.transaction_type.upper() in ['NBS', 'NEW BUSINESS']:
+        elif tx_upper in ('NBS', 'NEW BUSINESS'):
             is_renewal = False
+        else:
+            is_renewal = (event.term_type or 'NBS').upper() == 'RWL'
         
         if is_renewal:
             monthly_data[payment_month]['renewal'] += commission
@@ -492,7 +494,7 @@ def get_month_earnings_details():
         models.PolicyEvent.premium,
         models.PolicyEvent.commission_rate,
         models.PolicyEvent.actual_commission,
-        models.Policy.is_renewal,
+        models.Policy.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name'),
@@ -531,12 +533,15 @@ def get_month_earnings_details():
         premium = event.premium or Decimal('0')
         commission_rate = event.commission_rate or Decimal('0')
         
-        # Determine if renewal
-        is_renewal = event.is_renewal
-        if event.transaction_type and event.transaction_type.upper() in ['RWL', 'RENEWAL']:
+        # Determine NBS vs RWL: transaction_type is authoritative for inception events;
+        # policy.term_type is the fallback for mid-term adjustments (PCH, REI, etc.)
+        tx_upper = (event.transaction_type or '').upper()
+        if tx_upper in ('RWL', 'RENEWAL'):
             is_renewal = True
-        elif event.transaction_type and event.transaction_type.upper() in ['NBS', 'NEW BUSINESS']:
+        elif tx_upper in ('NBS', 'NEW BUSINESS'):
             is_renewal = False
+        else:
+            is_renewal = (event.term_type or 'NBS').upper() == 'RWL'
         
         transactions.append({
             'id': event.id,

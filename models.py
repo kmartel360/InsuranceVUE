@@ -675,7 +675,8 @@ class Policy(db.Model):
     is_renewal = db.Column(db.Boolean, default=False)
     # Explicit term origin: 'NBS' (new business) or 'RWL' (renewal).
     # Authoritative version of is_renewal; used by commission, reporting, and earnings breakdowns.
-    term_type = db.Column(db.String(10), nullable=True)
+    # Defaults to 'NBS'; renewal creation in perform_policy_action() overrides to 'RWL'.
+    term_type = db.Column(db.String(10), nullable=True, default='NBS')
     premium = db.Column(db.Numeric(12, 2))  # Original policy premium (RWL/NBS)
     latest_premium = db.Column(db.Numeric(12, 2))  # Current active premium (after all PCH/RII changes)
     is_active = db.Column(db.Boolean, default=True)  # False if cancelled without reinstatement

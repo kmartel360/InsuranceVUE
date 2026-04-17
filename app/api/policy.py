@@ -228,6 +228,13 @@ def issue_policy(id):
 
     policy.issued_at = datetime.utcnow()
     policy.policy_status = 'active'
+    # Ensure term_type and is_renewal are authoritative on the policy record.
+    # Renewal policies already have term_type='RWL' / is_renewal=True set at
+    # creation time; only set NBS defaults here so we never leave term_type NULL.
+    if not policy.term_type:
+        policy.term_type = 'NBS'
+    if policy.is_renewal is None:
+        policy.is_renewal = policy.term_type == 'RWL'
     db.session.flush()
 
     # Find the original NBS event and sync current policy values into it
