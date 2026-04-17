@@ -67,6 +67,60 @@
         </Card>
       </div>
 
+      <!-- ── YTD Comparison ──────────────────────────────────────────── -->
+      <Card v-if="ytdComparison">
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">YTD Comparison</span>
+          <span class="text-xs text-surface-400 font-normal ml-2">
+            {{ ytdComparison.periodLabel }} — FY {{ selectedYear }} vs FY {{ selectedYear - 1 }}
+            ({{ ytdComparison.monthCount }} month{{ ytdComparison.monthCount !== 1 ? 's' : '' }})
+          </span>
+        </template>
+        <template #content>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <!-- New Business -->
+            <div class="bg-surface-50 rounded-lg p-3">
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">New Business</p>
+              <p class="text-xl font-bold text-emerald-600 m-0">{{ fmt(ytdComparison.curr.new_business) }}</p>
+              <p class="text-xs m-0 mt-1" :class="deltaClass(ytdComparison.curr.new_business, ytdComparison.prev.new_business)">
+                {{ fmtDelta(ytdComparison.curr.new_business, ytdComparison.prev.new_business) }}
+              </p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">prior: {{ fmt(ytdComparison.prev.new_business) }}</p>
+            </div>
+            <!-- Renewals -->
+            <div class="bg-surface-50 rounded-lg p-3">
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Renewals</p>
+              <p class="text-xl font-bold text-blue-600 m-0">{{ fmt(ytdComparison.curr.renewal) }}</p>
+              <p class="text-xs m-0 mt-1" :class="deltaClass(ytdComparison.curr.renewal, ytdComparison.prev.renewal)">
+                {{ fmtDelta(ytdComparison.curr.renewal, ytdComparison.prev.renewal) }}
+              </p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">prior: {{ fmt(ytdComparison.prev.renewal) }}</p>
+            </div>
+            <!-- Total Commission -->
+            <div class="bg-surface-50 rounded-lg p-3">
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Total Commission</p>
+              <p class="text-2xl font-bold text-primary m-0">{{ fmt(ytdComparison.curr.total) }}</p>
+              <p class="text-xs font-semibold m-0 mt-1" :class="deltaClass(ytdComparison.curr.total, ytdComparison.prev.total)">
+                {{ fmtDelta(ytdComparison.curr.total, ytdComparison.prev.total) }}
+              </p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">prior: {{ fmt(ytdComparison.prev.total) }}</p>
+            </div>
+            <!-- Transactions -->
+            <div class="bg-surface-50 rounded-lg p-3">
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
+              <p class="text-2xl font-bold text-surface-700 m-0">{{ ytdComparison.curr.count }}</p>
+              <p class="text-xs m-0 mt-1" :class="deltaClass(ytdComparison.curr.count, ytdComparison.prev.count)">
+                <template v-if="ytdComparison.prev.count">
+                  {{ ytdComparison.curr.count >= ytdComparison.prev.count ? '+' : '' }}{{ ytdComparison.curr.count - ytdComparison.prev.count }} vs prior
+                </template>
+                <template v-else>—</template>
+              </p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">prior: {{ ytdComparison.prev.count }}</p>
+            </div>
+          </div>
+        </template>
+      </Card>
+
       <!-- ── Monthly bar + LOB horizontal ───────────────────────── -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card class="lg:col-span-2">
@@ -431,6 +485,57 @@ const yoyData = computed(() => {
   return { labels, currData, prevData }
 })
 
+// ─── YTD comparison summary ───────────────────────────────────────────────────
+
+const ytdComparison = computed(() => {
+  if (!data.value?.monthly?.length) return null
+  const today = new Date()
+  const isCurrentFY = selectedYear.value === currentYear
+  const cutoffYM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+
+  const currMonths = [...data.value.monthly]
+    .filter(m => !isCurrentFY || m.month <= cutoffYM)
+    .sort((a, b) => a.month.localeCompare(b.month))
+  if (!currMonths.length) return null
+
+  const zero = { new_business: 0, renewal: 0, total: 0, count: 0 }
+  const curr = currMonths.reduce(
+    (acc, m) => ({
+      new_business: acc.new_business + m.new_business,
+      renewal: acc.renewal + m.renewal,
+      total: acc.total + m.total,
+      count: acc.count + m.policy_count,
+    }),
+    { ...zero },
+  )
+
+  const prevMap = new Map<string, EarningsMonthly>(
+    (dataPrevYear.value?.monthly ?? []).map((m: EarningsMonthly) => [m.month, m] as [string, EarningsMonthly]),
+  )
+  const prev = currMonths.reduce(
+    (acc, m) => {
+      const [y, mo] = m.month.split('-').map(Number)
+      const prevYM = `${y - 1}-${String(mo).padStart(2, '0')}`
+      const pm = prevMap.get(prevYM)
+      return {
+        new_business: acc.new_business + (pm?.new_business ?? 0),
+        renewal: acc.renewal + (pm?.renewal ?? 0),
+        total: acc.total + (pm?.total ?? 0),
+        count: acc.count + (pm?.policy_count ?? 0),
+      }
+    },
+    { ...zero },
+  )
+
+  const first = currMonths[0]
+  const last = currMonths[currMonths.length - 1]
+  const periodLabel = isCurrentFY
+    ? `${fmtMonthShort(first.month)}–${fmtMonthShort(last.month)} ${today.getFullYear()}`
+    : 'Full Year'
+
+  return { curr, prev, periodLabel, isCurrentFY, monthCount: currMonths.length }
+})
+
 const yoySeries = computed(() => {
   if (!yoyData.value) return []
   return [
@@ -505,6 +610,19 @@ function fmt(v: number | null | undefined): string {
   return new Intl.NumberFormat('en-CA', {
     style: 'currency', currency: 'CAD', maximumFractionDigits: 0,
   }).format(v)
+}
+
+function fmtDelta(curr: number, prev: number): string {
+  if (!prev) return curr > 0 ? 'New' : '—'
+  const diff = curr - prev
+  const pct = ((diff / prev) * 100).toFixed(0)
+  const sign = diff >= 0 ? '+' : ''
+  return `${sign}${fmt(diff)} (${sign}${pct}%)`
+}
+
+function deltaClass(curr: number, prev: number): string {
+  if (!prev) return 'text-surface-400'
+  return curr >= prev ? 'text-emerald-600' : 'text-red-500'
 }
 
 function pct(part: number, total: number): string {

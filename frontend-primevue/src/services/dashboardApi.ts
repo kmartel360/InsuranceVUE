@@ -71,6 +71,12 @@ export interface YtdEarnings {
   newbusinesspremium: number
   renewalpremium: number
   totalpremium: number
+  // Prior calendar year, same months
+  prev_newbusinesscommission: number
+  prev_renewalcommission: number
+  prev_totalcommission: number
+  prev_totalpremium: number
+  months_label: string  // e.g. "Jan–Apr"
 }
 
 export interface BookOfBusiness {
@@ -165,33 +171,46 @@ export const dashboardApi = {
     }).then(r => (r.data.policies ?? r.data.data ?? r.data) as DashPolicy[]),
 
   getYtdEarnings: (): Promise<YtdEarnings> => {
-    const year = new Date().getFullYear()
-    // Sum each month Jan–current by calling /dashboard/stats for each month
     const current = new Date()
+    const year = current.getFullYear()
     const months: string[] = []
     for (let m = 1; m <= current.getMonth() + 1; m++) {
       months.push(`${year}-${String(m).padStart(2, '0')}`)
     }
-    return Promise.all(
-      months.map(month => api.get<MonthStats>('/dashboard/stats', { params: { month } }).then(r => r.data)),
-    ).then(results => {
-      const ytd: YtdEarnings = {
-        newbusinesscommission: 0,
-        renewalcommission: 0,
-        totalcommission: 0,
-        newbusinesspremium: 0,
-        renewalpremium: 0,
-        totalpremium: 0,
+    const prevMonths = months.map(ym => `${year - 1}-${ym.slice(5)}`)
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const firstLabel = monthNames[0]
+    const lastLabel = monthNames[current.getMonth()]
+    const months_label = firstLabel === lastLabel ? firstLabel : `${firstLabel}–${lastLabel}`
+
+    return Promise.all([
+      ...months.map(month => api.get<MonthStats>('/dashboard/stats', { params: { month } }).then(r => r.data)),
+      ...prevMonths.map(month => api.get<MonthStats>('/dashboard/stats', { params: { month } }).then(r => r.data)),
+    ]).then(results => {
+      const currResults = results.slice(0, months.length)
+      const prevResults = results.slice(months.length)
+      const sum = (arr: MonthStats[]) => arr.reduce(
+        (acc, r) => ({
+          newbusinesscommission: acc.newbusinesscommission + r.newbusinesscommission,
+          renewalcommission: acc.renewalcommission + r.renewalcommission,
+          totalcommission: acc.totalcommission + r.totalcommission,
+          newbusinesspremium: acc.newbusinesspremium + r.newbusinesspremium,
+          renewalpremium: acc.renewalpremium + r.renewalpremium,
+          totalpremium: acc.totalpremium + r.totalpremium,
+        }),
+        { newbusinesscommission: 0, renewalcommission: 0, totalcommission: 0, newbusinesspremium: 0, renewalpremium: 0, totalpremium: 0 },
+      )
+      const curr = sum(currResults)
+      const prev = sum(prevResults)
+      return {
+        ...curr,
+        prev_newbusinesscommission: prev.newbusinesscommission,
+        prev_renewalcommission: prev.renewalcommission,
+        prev_totalcommission: prev.totalcommission,
+        prev_totalpremium: prev.totalpremium,
+        months_label,
       }
-      for (const r of results) {
-        ytd.newbusinesscommission += r.newbusinesscommission
-        ytd.renewalcommission += r.renewalcommission
-        ytd.totalcommission += r.totalcommission
-        ytd.newbusinesspremium += r.newbusinesspremium
-        ytd.renewalpremium += r.renewalpremium
-        ytd.totalpremium += r.totalpremium
-      }
-      return ytd
     })
   },
 

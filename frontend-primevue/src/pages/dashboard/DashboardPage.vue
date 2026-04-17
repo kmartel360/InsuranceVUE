@@ -357,29 +357,53 @@
             <Card class="!shadow-sm">
               <template #title>
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">YTD Earnings</span>
-                <span class="text-xs text-surface-400 font-normal ml-2">{{ currentYear }}</span>
+                <span class="text-xs text-surface-400 font-normal ml-2">
+                  {{ ytdEarnings?.months_label ?? '' }} {{ currentYear }} vs {{ currentYear - 1 }}
+                </span>
               </template>
               <template #content>
                 <div v-if="loadingYtd" class="flex justify-center py-6">
                   <i class="pi pi-spin pi-spinner text-surface-400" />
                 </div>
-                <div v-else-if="ytdEarnings" class="space-y-3">
-                  <div class="flex justify-between items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">New Business Commission</span>
-                    <span class="text-sm font-semibold text-emerald-700">{{ fmt(ytdEarnings.newbusinesscommission) }}</span>
+                <div v-else-if="ytdEarnings" class="space-y-2">
+                  <!-- Header row -->
+                  <div class="grid grid-cols-3 gap-2 pb-1 border-b border-surface-100">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide col-span-1"></span>
+                    <span class="text-xs font-semibold text-surface-700 text-right">{{ currentYear }}</span>
+                    <span class="text-xs font-semibold text-surface-400 text-right">vs {{ currentYear - 1 }}</span>
                   </div>
-                  <div class="flex justify-between items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Renewal Commission</span>
-                    <span class="text-sm font-semibold text-sky-700">{{ fmt(ytdEarnings.renewalcommission) }}</span>
+                  <!-- New Business -->
+                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide">New Biz</span>
+                    <span class="text-sm font-semibold text-emerald-700 text-right">{{ fmtDash(ytdEarnings.newbusinesscommission) }}</span>
+                    <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission)">
+                      {{ ytdDelta(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission) }}
+                    </span>
+                  </div>
+                  <!-- Renewals -->
+                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide">Renewals</span>
+                    <span class="text-sm font-semibold text-sky-700 text-right">{{ fmtDash(ytdEarnings.renewalcommission) }}</span>
+                    <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission)">
+                      {{ ytdDelta(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission) }}
+                    </span>
                   </div>
                   <div class="h-px bg-surface-100" />
-                  <div class="flex justify-between items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Total Commission</span>
-                    <span class="text-xl font-bold text-primary">{{ fmt(ytdEarnings.totalcommission) }}</span>
+                  <!-- Total Commission -->
+                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide">Total</span>
+                    <span class="text-xl font-bold text-primary text-right">{{ fmtDash(ytdEarnings.totalcommission) }}</span>
+                    <span class="text-sm font-semibold text-right" :class="ytdDeltaClass(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission)">
+                      {{ ytdDelta(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) }}
+                    </span>
                   </div>
-                  <div class="flex justify-between items-baseline pt-1">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Total Premium</span>
-                    <span class="text-sm font-semibold text-surface-900">{{ fmt(ytdEarnings.totalpremium) }}</span>
+                  <!-- Prior year total -->
+                  <div class="grid grid-cols-3 gap-2 items-baseline pt-1 border-t border-surface-100">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide">Prior Total</span>
+                    <span class="text-sm font-semibold text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_totalcommission) }}</span>
+                    <span class="text-xs text-surface-400 text-right">
+                      {{ ytdEarnings.prev_totalcommission > 0 ? ytdPct(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) + ' change' : '—' }}
+                    </span>
                   </div>
                 </div>
                 <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load YTD data</div>
@@ -687,6 +711,30 @@ function fmt(value: number | null | undefined): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(value ?? 0)
+}
+
+function fmtDash(value: number | null | undefined): string {
+  if (value == null) return '—'
+  return fmt(value)
+}
+
+function ytdDelta(curr: number, prev: number): string {
+  if (!prev) return curr > 0 ? '+∞' : '—'
+  const diff = curr - prev
+  const sign = diff >= 0 ? '+' : ''
+  const pct = ((diff / prev) * 100).toFixed(0)
+  return `${sign}${pct}%`
+}
+
+function ytdPct(curr: number, prev: number): string {
+  if (!prev) return '—'
+  const diff = ((curr - prev) / prev) * 100
+  return `${diff >= 0 ? '+' : ''}${diff.toFixed(0)}%`
+}
+
+function ytdDeltaClass(curr: number, prev: number): string {
+  if (!prev) return 'text-surface-400'
+  return curr >= prev ? 'text-emerald-600 font-semibold' : 'text-red-500 font-semibold'
 }
 
 function fmtShort(value: number | null | undefined): string {
