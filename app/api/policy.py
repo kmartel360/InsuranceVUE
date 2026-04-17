@@ -377,7 +377,14 @@ def admin_hard_delete_policy(id):
                 models.StatementItem.policy_id == id
             ).update({'policy_id': None}, synchronize_session=False)
 
-        # 2. Delete commission calculations (references both policy_id and policy_event_id)
+        # 2. NULL commission_calculation_id on policy events to break the FK
+        #    (policy_event.commission_calculation_id → commission_calculations.id)
+        if event_ids:
+            models.PolicyEvent.query.filter(
+                models.PolicyEvent.id.in_(event_ids)
+            ).update({'commission_calculation_id': None}, synchronize_session=False)
+
+        # 3a. Delete commission calculations (references both policy_id and policy_event_id)
         models.CommissionCalculation.query.filter_by(policy_id=id).delete(synchronize_session=False)
 
         # 3. Delete ledger entries
