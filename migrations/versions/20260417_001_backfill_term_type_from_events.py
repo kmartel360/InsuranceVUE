@@ -47,7 +47,7 @@ def upgrade():
             FROM   policy_event
             WHERE  transaction_type IN ('NBS', 'RWL')
               AND  deleted_at IS NULL
-            ORDER  BY policy_id, effective_date ASC NULLS LAST, id ASC
+            ORDER  BY policy_id, start_date ASC NULLS LAST, id ASC
         ) pe
         WHERE p.id = pe.policy_id
     """)
