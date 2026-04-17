@@ -1,5 +1,14 @@
 # Copilot Instructions — Insurance Client Management
 
+## Pre-Change Checklist (MANDATORY for every backend change)
+
+Before writing any backend code that touches data models, queries, or migrations:
+
+1. **Read the relevant model** in `models.py` (root) — check the exact column names, types, nullability, defaults, and FK constraints. Never assume a column name; always verify it in the file. `models.py` line index: [models/MODELS_REFERENCE.md](../memory-bank/models/MODELS_REFERENCE.md)
+2. **Read the relevant schema** in `app/api/schemas.py` — check what fields are exposed, which are `dump_only` or `load_only`, and whether `partial=True` is needed. Schema line index: same reference file.
+3. **Check FK delete rules** (`ondelete='SET NULL'` vs `CASCADE`) before writing delete logic — always null FK references in the correct order before deleting the referenced row.
+4. **Check existing migrations** in `migrations/versions/` before writing SQL in a new migration — confirm the column/table already exists and its actual name in the DB (may differ from the ORM attribute name).
+
 ## Architecture Overview
 
 Full-stack insurance broker management system:
