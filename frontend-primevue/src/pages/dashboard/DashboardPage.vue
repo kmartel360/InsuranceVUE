@@ -722,12 +722,6 @@ function ytdDelta(curr: number, prev: number): string {
   return `${sign}${pct}%`
 }
 
-function ytdPct(curr: number, prev: number): string {
-  if (!prev) return '—'
-  const diff = ((curr - prev) / prev) * 100
-  return `${diff >= 0 ? '+' : ''}${diff.toFixed(0)}%`
-}
-
 function ytdDeltaClass(curr: number, prev: number): string {
   if (!prev) return 'text-surface-400'
   return curr >= prev ? 'text-emerald-600 font-semibold' : 'text-red-500 font-semibold'
