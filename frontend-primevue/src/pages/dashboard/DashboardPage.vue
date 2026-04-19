@@ -367,42 +367,38 @@
                 </div>
                 <div v-else-if="ytdEarnings" class="space-y-2">
                   <!-- Header row -->
-                  <div class="grid grid-cols-3 gap-2 pb-1 border-b border-surface-100">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide col-span-1"></span>
+                  <div class="grid grid-cols-4 gap-2 pb-1 border-b border-surface-100">
+                    <span class="text-xs text-surface-400 uppercase tracking-wide"></span>
                     <span class="text-xs font-semibold text-surface-700 text-right">{{ currentYear }}</span>
-                    <span class="text-xs font-semibold text-surface-400 text-right">vs {{ currentYear - 1 }}</span>
+                    <span class="text-xs font-semibold text-surface-400 text-right">{{ currentYear - 1 }}</span>
+                    <span class="text-xs font-semibold text-surface-400 text-right">Δ</span>
                   </div>
                   <!-- New Business -->
-                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                  <div class="grid grid-cols-4 gap-2 items-baseline">
                     <span class="text-xs text-surface-400 uppercase tracking-wide">New Biz</span>
                     <span class="text-sm font-semibold text-emerald-700 text-right">{{ fmtDash(ytdEarnings.newbusinesscommission) }}</span>
+                    <span class="text-sm text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_newbusinesscommission) }}</span>
                     <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission)">
                       {{ ytdDelta(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission) }}
                     </span>
                   </div>
                   <!-- Renewals -->
-                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                  <div class="grid grid-cols-4 gap-2 items-baseline">
                     <span class="text-xs text-surface-400 uppercase tracking-wide">Renewals</span>
                     <span class="text-sm font-semibold text-sky-700 text-right">{{ fmtDash(ytdEarnings.renewalcommission) }}</span>
+                    <span class="text-sm text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_renewalcommission) }}</span>
                     <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission)">
                       {{ ytdDelta(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission) }}
                     </span>
                   </div>
                   <div class="h-px bg-surface-100" />
                   <!-- Total Commission -->
-                  <div class="grid grid-cols-3 gap-2 items-baseline">
+                  <div class="grid grid-cols-4 gap-2 items-baseline">
                     <span class="text-xs text-surface-400 uppercase tracking-wide">Total</span>
                     <span class="text-xl font-bold text-primary text-right">{{ fmtDash(ytdEarnings.totalcommission) }}</span>
+                    <span class="text-sm font-semibold text-surface-500 text-right">{{ fmtDash(ytdEarnings.prev_totalcommission) }}</span>
                     <span class="text-sm font-semibold text-right" :class="ytdDeltaClass(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission)">
                       {{ ytdDelta(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) }}
-                    </span>
-                  </div>
-                  <!-- Prior year total -->
-                  <div class="grid grid-cols-3 gap-2 items-baseline pt-1 border-t border-surface-100">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Prior Total</span>
-                    <span class="text-sm font-semibold text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_totalcommission) }}</span>
-                    <span class="text-xs text-surface-400 text-right">
-                      {{ ytdEarnings.prev_totalcommission > 0 ? ytdPct(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) + ' change' : '—' }}
                     </span>
                   </div>
                 </div>

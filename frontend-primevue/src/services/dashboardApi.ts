@@ -176,12 +176,11 @@ export const dashboardApi = {
     const currentMonth = current.getMonth() + 1  // 1-based
 
     // The earnings page uses statement_month + 1 = payment_month.
-    // YTD through payment month = currentMonth means statement months:
-    //   Dec (prev year) + Jan … (currentMonth - 1) of this year.
-    // Build that same list here so numbers always match.
+    // We include the current calendar month's statements (which pay next month),
+    // so statement months = Dec (prev year) + Jan … currentMonth of this year.
     const months: string[] = []
-    months.push(`${year - 1}-12`)                          // December of prior year
-    for (let m = 1; m < currentMonth; m++) {
+    months.push(`${year - 1}-12`)                           // December of prior year
+    for (let m = 1; m <= currentMonth; m++) {
       months.push(`${year}-${String(m).padStart(2, '0')}`)
     }
 
@@ -192,12 +191,10 @@ export const dashboardApi = {
     })
 
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-    // Label as payment months (what the earnings page shows)
-    const firstPayment = 1  // Dec stmt → Jan payment
-    const lastPayment = currentMonth
-    const months_label = firstPayment === lastPayment
-      ? monthNames[firstPayment - 1]
-      : `${monthNames[firstPayment - 1]}–${monthNames[lastPayment - 1]}`
+    // Label as payment months (stmt + 1): Dec stmt → Jan payment, Apr stmt → May payment
+    const firstPayment = 1
+    const lastPaymentM = currentMonth === 12 ? 1 : currentMonth + 1
+    const months_label = `${monthNames[firstPayment - 1]}–${monthNames[lastPaymentM - 1]}`
 
     return Promise.all([
       ...months.map(month => api.get<MonthStats>('/dashboard/stats', { params: { month } }).then(r => r.data)),

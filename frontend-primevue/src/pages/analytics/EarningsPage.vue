@@ -491,7 +491,11 @@ const ytdComparison = computed(() => {
   if (!data.value?.monthly?.length) return null
   const today = new Date()
   const isCurrentFY = selectedYear.value === currentYear
-  const cutoffYM = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  // Include current statement month (which pays next month), so cutoff = payment month after current
+  const cutoffM = today.getMonth() + 2  // +1 for 1-based, +1 to include current stmt month
+  const cutoffYear = cutoffM > 12 ? today.getFullYear() + 1 : today.getFullYear()
+  const cutoffMonth = cutoffM > 12 ? 1 : cutoffM
+  const cutoffYM = `${cutoffYear}-${String(cutoffMonth).padStart(2, '0')}`
 
   const currMonths = [...data.value.monthly]
     .filter(m => !isCurrentFY || m.month <= cutoffYM)
