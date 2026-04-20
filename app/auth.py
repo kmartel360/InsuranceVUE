@@ -327,7 +327,13 @@ def login():
     # JS frontends can store it in localStorage and echo it as X-CSRF-Token.
     resp = make_response('', 200)
     csrf = _set_auth_cookies(resp, access_token, refresh_token)
-    resp.set_data(jsonify({'user': user_data, 'message': 'Login successful', 'csrf_token': csrf}).get_data())
+    resp.set_data(jsonify({
+        'user': user_data,
+        'message': 'Login successful',
+        'csrf_token': csrf,
+        'access_token': access_token,
+        'refresh_token': refresh_token,
+    }).get_data())
     resp.headers['Content-Type'] = 'application/json'
     return resp
 
@@ -435,9 +441,15 @@ def refresh():
 
     resp = make_response('', 200)
     csrf = _set_auth_cookies(resp, new_access_token, new_refresh_token)
-    # Include csrf_token in body so the cross-origin frontend can store it.
+    # Include csrf_token and tokens in body so the cross-origin frontend and mobile
+    # clients can store them without relying on Set-Cookie headers.
     import json as _json
-    resp.set_data(_json.dumps({'message': 'Token refreshed', 'csrf_token': csrf}))
+    resp.set_data(_json.dumps({
+        'message': 'Token refreshed',
+        'csrf_token': csrf,
+        'access_token': new_access_token,
+        'refresh_token': new_refresh_token,
+    }))
     resp.headers['Content-Type'] = 'application/json'
     return resp
 
