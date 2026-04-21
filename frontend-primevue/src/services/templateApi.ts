@@ -4,6 +4,8 @@ import { api } from '@/services/api'
 
 export interface CustomFieldDef {
   name: string
+  /** Human-readable label shown to users. Falls back to auto-formatted name if omitted. */
+  label?: string
   field_type: 'text' | 'checkbox' | 'date'
   default_value: string | boolean | null
 }

@@ -186,9 +186,9 @@
                   class="border border-surface-200 rounded-lg p-3 bg-surface-50"
                 >
                   <div class="grid grid-cols-12 gap-2 items-end">
-                    <!-- Field name -->
-                    <div class="col-span-12 sm:col-span-4">
-                      <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Field Name</label>
+                    <!-- Field name (template variable) -->
+                    <div class="col-span-12 sm:col-span-3">
+                      <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Variable Name</label>
                       <InputText
                         v-model="field.name"
                         placeholder="e.g., broker_name"
@@ -196,8 +196,18 @@
                         size="small"
                       />
                     </div>
-                    <!-- Field type -->
+                    <!-- Plain language label -->
                     <div class="col-span-12 sm:col-span-3">
+                      <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Display Label</label>
+                      <InputText
+                        v-model="field.label"
+                        placeholder="e.g., Broker Name"
+                        class="w-full"
+                        size="small"
+                      />
+                    </div>
+                    <!-- Field type -->
+                    <div class="col-span-12 sm:col-span-2">
                       <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Type</label>
                       <Select
                         v-model="field.field_type"
@@ -209,7 +219,7 @@
                       />
                     </div>
                     <!-- Default value -->
-                    <div class="col-span-12 sm:col-span-4">
+                    <div class="col-span-12 sm:col-span-3">
                       <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Default Value</label>
                       <InputText
                         v-if="field.field_type !== 'checkbox'"
@@ -387,7 +397,7 @@ function removeDatabaseField(idx: number) {
 }
 
 function addCustomField(varName: string) {
-  customFields.value.push({ name: varName, field_type: 'text', default_value: null })
+  customFields.value.push({ name: varName, label: '', field_type: 'text', default_value: null })
   activeTab.value = 'custom'
 }
 

@@ -132,7 +132,7 @@
           :key="field.name"
         >
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            {{ formatFieldLabel(field.name) }}
+            {{ field.label || formatFieldLabel(field.name) }}
           </label>
           <!-- Checkbox -->
           <div v-if="field.field_type === 'checkbox'" class="flex items-center gap-2 h-8">
