@@ -97,7 +97,33 @@
           class="w-full"
           size="small"
           show-clear
-        />
+        >
+          <template #option="{ option }">
+            <div class="flex flex-col gap-0.5 py-0.5">
+              <span class="text-sm font-semibold text-surface-900">{{ option.label }}</span>
+              <span class="text-xs text-surface-500">
+                {{ option.start_date ? formatDate(option.start_date) : '—' }}
+                &nbsp;→&nbsp;
+                {{ option.expiry_date ? formatDate(option.expiry_date) : '—' }}
+              </span>
+            </div>
+          </template>
+          <template #value="{ value }">
+            <template v-if="value !== null && value !== undefined">
+              <span v-for="opt in policyOptions" :key="opt.value">
+                <template v-if="opt.value === value">
+                  {{ opt.label }}
+                  <span class="text-surface-500 font-normal">
+                    &nbsp;({{ opt.start_date ? formatDate(opt.start_date) : '—' }} → {{ opt.expiry_date ? formatDate(opt.expiry_date) : '—' }})
+                  </span>
+                </template>
+              </span>
+            </template>
+            <template v-else>
+              <span class="text-surface-400">{{ selectedTemplate?.requires_policy ? 'Select a policy...' : 'Assign to a policy (optional)...' }}</span>
+            </template>
+          </template>
+        </Select>
       </div>
 
       <!-- Certificate Holder -->
@@ -302,6 +328,8 @@ const policyOptions = computed(() =>
   props.policies.map(p => ({
     value: p.id,
     label: `${p.policy_number}${p.insurance_company ? ' — ' + p.insurance_company : ''}${p.line_of_business ? ' · ' + p.line_of_business : ''}`,
+    start_date: p.start_date,
+    expiry_date: p.expiry_date,
   })),
 )
 
@@ -398,6 +426,13 @@ async function generate() {
 
 function formatFieldLabel(name: string): string {
   return name.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
+function formatDate(dateStr: string): string {
+  // Accepts 'YYYY-MM-DD' or ISO datetime — returns 'MMM D, YYYY'
+  const d = new Date(dateStr)
+  if (isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function reset() {
