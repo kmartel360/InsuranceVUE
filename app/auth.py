@@ -253,18 +253,33 @@ def verify_token(token: str, expected_type: str = 'access') -> dict | None:
         expected_type: Required value of the ``type`` claim.  Tokens with a
                        different type are rejected even if the signature is valid.
     """
+    payload, _ = _verify_token_with_reason(token, expected_type)
+    return payload
+
+
+def _verify_token_with_reason(
+    token: str, expected_type: str = 'access'
+) -> tuple[dict | None, str | None]:
+    """Decode and validate a JWT.  Returns ``(payload, None)`` on success or
+    ``(None, error_code)`` on failure.
+
+    Error codes:
+        TOKEN_EXPIRED      — valid signature but past the ``exp`` claim
+        TOKEN_REVOKED      — JTI found in the blacklist
+        TOKEN_INVALID      — malformed, bad signature, or wrong type
+    """
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         if payload.get('type') != expected_type:
-            return None
+            return None, 'TOKEN_INVALID'
         jti = payload.get('jti')
         if jti and models.TokenBlacklist.query.filter_by(jti=jti).first():
-            return None
-        return payload
+            return None, 'TOKEN_REVOKED'
+        return payload, None
     except jwt.ExpiredSignatureError:
-        return None
+        return None, 'TOKEN_EXPIRED'
     except jwt.InvalidTokenError:
-        return None
+        return None, 'TOKEN_INVALID'
 
 
 @auth_bp.route('/register', methods=['POST'])
@@ -673,14 +688,27 @@ def load_user_from_token():
             }), 401
         
         # Extract and verify token
-        payload = verify_token(token)
-        
+        payload, error_code = _verify_token_with_reason(token)
+
         # Check if token verification failed
         if not payload:
-            print("[AUTH] Token verification failed")
+            print(f"[AUTH] Token verification failed: {error_code}")
+            if error_code == 'TOKEN_EXPIRED':
+                return jsonify({
+                    'error': 'Token expired',
+                    'code': 'TOKEN_EXPIRED',
+                    'message': 'Access token has expired. Please refresh.'
+                }), 401
+            if error_code == 'TOKEN_REVOKED':
+                return jsonify({
+                    'error': 'Token revoked',
+                    'code': 'TOKEN_REVOKED',
+                    'message': 'This token has been revoked. Please log in again.'
+                }), 401
             return jsonify({
-                'error': 'Invalid or expired token',
-                'message': 'Please log in again'
+                'error': 'Invalid token',
+                'code': 'TOKEN_INVALID',
+                'message': 'The provided token is not valid. Please log in again.'
             }), 401
         
         # Load user from token payload
