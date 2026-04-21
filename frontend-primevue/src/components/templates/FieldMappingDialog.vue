@@ -350,7 +350,7 @@ async function loadData() {
     // Parse existing field mappings
     const fm = tpl.field_mappings
     databaseFields.value = fm?.database_fields?.map((f) => ({ ...f })) ?? []
-    customFields.value = fm?.custom_fields?.map((f) => ({ ...f })) ?? []
+    customFields.value = fm?.custom_fields?.map((f) => ({ label: '', ...f })) ?? []
 
     // Pre-load table fields for already-mapped tables
     const uniqueTables = [...new Set(databaseFields.value.map((f) => f.source_table).filter(Boolean))]
