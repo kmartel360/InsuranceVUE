@@ -290,7 +290,39 @@ class CompanyAgreementService:
             db.session.commit()
         
         return agreement
-    
+
+    @staticmethod
+    def delete(agreement_id: int, commit: bool = True) -> None:
+        """Hard-delete a commission agreement.
+
+        NULLs ``commission_agreement_id`` on any :class:`~models.Policy` and
+        :class:`~models.PolicyEvent` rows that reference the agreement before
+        deleting, so the delete never fails on a FK constraint.
+
+        Args:
+            agreement_id: PK of the agreement to delete.
+            commit:        Whether to commit after deletion.
+
+        Raises:
+            CompanyAgreementError: If the agreement does not exist.
+        """
+        from models import Policy, PolicyEvent
+
+        agreement = CommissionCompanyAgreement.query.get(agreement_id)
+        if not agreement:
+            raise CompanyAgreementError(f'Agreement {agreement_id} not found')
+
+        Policy.query.filter_by(commission_agreement_id=agreement_id).update(
+            {'commission_agreement_id': None}, synchronize_session=False
+        )
+        PolicyEvent.query.filter_by(commission_agreement_id=agreement_id).update(
+            {'commission_agreement_id': None}, synchronize_session=False
+        )
+
+        db.session.delete(agreement)
+        if commit:
+            db.session.commit()
+
     @staticmethod
     def find_conflicts(
         insurance_company_id: int,

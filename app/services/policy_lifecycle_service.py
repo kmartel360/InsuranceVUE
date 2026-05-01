@@ -341,6 +341,7 @@ class PolicyLifecycleService:
         # issued_at is dump_only in the schema — set directly on the model
         new_policy.issued_at = datetime.utcnow()
         new_policy.is_active = True
+        new_policy.is_renewal = True
         new_policy.policy_status = 'active'
         new_policy.term_type = 'RWL'
         db.session.add(new_policy)

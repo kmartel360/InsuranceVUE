@@ -273,6 +273,59 @@ def get_commission_summary(start_date, end_date,
     }
 
 
+def backfill_ledger_entries(dry_run: bool = False) -> dict:
+    """Idempotent backfill: write BillingLedger entries for every PolicyEvent
+    that does not yet have any ledger rows.
+
+    Args:
+        dry_run: If True, reports counts without writing anything.
+
+    Returns:
+        Summary dict with keys: total_events, already_had_entries,
+        processed, skipped, errors, dry_run.
+    """
+    from models import PolicyEvent, BillingLedger, Policy
+
+    already_done = {
+        row[0]
+        for row in db.session.query(BillingLedger.policy_event_id)
+                              .filter(BillingLedger.policy_event_id.isnot(None))
+                              .all()
+    }
+
+    events = PolicyEvent.query.all()
+    to_process = [e for e in events if e.id not in already_done]
+
+    processed = 0
+    skipped = 0
+    errors = []
+
+    for event in to_process:
+        try:
+            policy = Policy.query.get(event.policy_id)
+            if policy is None:
+                skipped += 1
+                continue
+            if not dry_run:
+                write_transaction_entries(policy=policy, event=event, created_by='backfill')
+            processed += 1
+        except Exception as exc:
+            errors.append({'event_id': event.id, 'error': str(exc)})
+            skipped += 1
+
+    if not dry_run:
+        db.session.commit()
+
+    return {
+        'dry_run': dry_run,
+        'total_events': len(events),
+        'already_had_entries': len(already_done),
+        'processed': processed,
+        'skipped': skipped,
+        'errors': errors,
+    }
+
+
 def get_remittance_summary(insurance_company_id: Optional[int] = None) -> dict:
     """
     What we owe the insurer vs what we've already paid.

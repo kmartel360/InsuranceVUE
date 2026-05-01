@@ -278,8 +278,9 @@ class PolicyEventHandler:
             if transaction_type == 'NBS':
                 policy.term_type = 'NBS'
             else:
-                # RWL/REW/RII — use is_renewal flag, defaulting to RWL for renewals
-                policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
+                # RWL/REW/RII are all renewal-family types — always RWL
+                policy.term_type = 'RWL'
+                policy.is_renewal = True
         
         # 13. Aggregate policy.actual_commission from all events
         total_actual_commission = db.session.query(
@@ -527,6 +528,7 @@ class PolicyEventHandler:
                 # Reactivate the previous policy term
                 if previous_policy:
                     previous_policy.is_active = True
+                    previous_policy.policy_status = 'active'
                     db.session.flush()
             else:
                 # Multiple events on this renewal term - just delete the event and rebuild

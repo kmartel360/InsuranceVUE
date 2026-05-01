@@ -249,6 +249,7 @@ def create_app(config_object=Config):
                 print(f"  Policy {policy.policy_number} (Client {policy.client_customer_code}): "
                       f"Expired on {policy.expiry_date}")
                 policy.is_active = False
+                policy.policy_status = 'expired'
             
             try:
                 db.session.commit()

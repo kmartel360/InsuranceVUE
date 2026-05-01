@@ -683,22 +683,10 @@ def delete_agreement(agreement_id):
     Clears commission_agreement_id on any policies/events that reference it first.
     """
     try:
-        from models import Policy, PolicyEvent
-        agreement = CommissionCompanyAgreement.query.get(agreement_id)
-        if not agreement:
-            return jsonify({'success': False, 'error': 'Agreement not found'}), 404
-
-        # Clear FK references so the delete doesn't fail
-        Policy.query.filter_by(commission_agreement_id=agreement_id).update(
-            {'commission_agreement_id': None}, synchronize_session=False
-        )
-        PolicyEvent.query.filter_by(commission_agreement_id=agreement_id).update(
-            {'commission_agreement_id': None}, synchronize_session=False
-        )
-
-        db.session.delete(agreement)
-        db.session.commit()
+        CompanyAgreementService.delete(agreement_id, commit=True)
         return jsonify({'success': True, 'message': 'Agreement deleted'})
+    except CompanyAgreementError as e:
+        return jsonify({'success': False, 'error': str(e)}), 404
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500

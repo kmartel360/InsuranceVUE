@@ -330,60 +330,17 @@ def backfill_ledger():
     Body (optional JSON):
       { "dry_run": true }   – report counts without writing anything
     """
-    from app.models import PolicyEvent, BillingLedger, Policy
     from app.services import ledger_service
 
     data = request.get_json() or {}
     dry_run = bool(data.get('dry_run', False))
 
     try:
-        # Find policy_event IDs that already have ledger entries
-        already_done = {
-            row[0]
-            for row in db.session.query(BillingLedger.policy_event_id)
-                                  .filter(BillingLedger.policy_event_id.isnot(None))
-                                  .all()
-        }
-
-        events = PolicyEvent.query.all()
-        to_process = [e for e in events if e.id not in already_done]
-
-        processed = 0
-        skipped = 0
-        errors = []
-
-        for event in to_process:
-            try:
-                policy = Policy.query.get(event.policy_id)
-                if policy is None:
-                    skipped += 1
-                    continue
-
-                if not dry_run:
-                    ledger_service.write_transaction_entries(
-                        policy=policy,
-                        event=event,
-                        created_by='backfill',
-                    )
-                processed += 1
-
-            except Exception as exc:
-                errors.append({'event_id': event.id, 'error': str(exc)})
-                skipped += 1
-
-        if not dry_run:
-            db.session.commit()
-
+        result = ledger_service.backfill_ledger_entries(dry_run=dry_run)
         return _ok({
             'message': 'Backfill complete' if not dry_run else 'Dry run complete',
-            'dry_run': dry_run,
-            'total_events': len(events),
-            'already_had_entries': len(already_done),
-            'processed': processed,
-            'skipped': skipped,
-            'errors': errors,
+            **result,
         })
-
     except Exception as e:
         db.session.rollback()
         return _bad(f'Backfill failed: {e}', 500)

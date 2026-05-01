@@ -128,14 +128,24 @@ def get_clients():
     
     # Custom filter: missing_auto_or_home (has auto but no home, or home but no auto)
     if request.args.get('filter[missing_auto_or_home]') == 'true':
-        # Subquery to get clients with auto policies (line_of_business_id = 4)
+        # Resolve LOB IDs by name so we never rely on hardcoded integer PKs
+        auto_lob_ids = db.session.query(models.LineOfBusiness.id).filter(
+            func.lower(models.LineOfBusiness.name).in_(
+                ['auto', 'automobile', 'personal auto']
+            )
+        )
+        home_lob_ids = db.session.query(models.LineOfBusiness.id).filter(
+            func.lower(models.LineOfBusiness.name).in_(
+                ['home', 'homeowners', 'tenant', 'condo']
+            )
+        )
+
         has_auto = db.session.query(models.Policy.client_customer_code).filter(
-            models.Policy.line_of_business_id == 4
+            models.Policy.line_of_business_id.in_(auto_lob_ids)
         ).distinct().subquery()
-        
-        # Subquery to get clients with home policies (line_of_business_id = 7)
+
         has_home = db.session.query(models.Policy.client_customer_code).filter(
-            models.Policy.line_of_business_id == 7
+            models.Policy.line_of_business_id.in_(home_lob_ids)
         ).distinct().subquery()
         
         # Filter: (has auto AND not has home) OR (has home AND not has auto)
