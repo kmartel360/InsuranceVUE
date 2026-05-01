@@ -318,6 +318,137 @@ class DocumentService:
         return document
     
     @classmethod
+    def rename_policy_folder(
+        cls,
+        client_customer_code: str,
+        client_name: str,
+        old_policy_number: str,
+        new_policy_number: str,
+    ) -> tuple[Path | None, int]:
+        """Rename a policy folder when a quote is issued with a new policy number.
+
+        Moves all files from the old folder to the new folder, updates the
+        ``file_path`` column on every affected Document row, and removes the
+        empty old folder.
+
+        Args:
+            client_customer_code: Client customer code.
+            client_name: Client name (for directory name construction).
+            old_policy_number: The folder name currently on disk (e.g. ``QTE-001``).
+            new_policy_number: The new policy number to rename to (e.g. ``HM-2025-001``).
+
+        Returns:
+            Tuple of (new_directory_path, files_moved_count). Returns (None, 0)
+            when the old folder does not exist or the numbers are identical.
+        """
+        import shutil
+        import logging
+        _logger = logging.getLogger(__name__)
+
+        if not old_policy_number or not new_policy_number or old_policy_number == new_policy_number:
+            return None, 0
+
+        old_dir = cls.build_client_directory_path(
+            client_customer_code=client_customer_code,
+            client_name=client_name,
+            policy_number=old_policy_number,
+        )
+        new_dir = cls.build_client_directory_path(
+            client_customer_code=client_customer_code,
+            client_name=client_name,
+            policy_number=new_policy_number,
+        )
+
+        if not old_dir.exists():
+            _logger.info(
+                "rename_policy_folder: old directory not found, nothing to rename: %s", old_dir
+            )
+            return None, 0
+
+        cls.ensure_directory(new_dir)
+        files_moved = 0
+
+        # Move every file from old_dir → new_dir
+        for item in list(old_dir.iterdir()):
+            if item.is_file():
+                dest = new_dir / item.name
+                shutil.move(str(item), str(dest))
+                try:
+                    os.chmod(dest, 0o666)
+                    puid = os.environ.get('PUID')
+                    pgid = os.environ.get('PGID')
+                    if puid and pgid:
+                        os.chown(dest, int(puid), int(pgid))
+                except Exception:
+                    pass
+                files_moved += 1
+
+        # Update Document.file_path for all affected rows
+        old_relative = old_dir.relative_to(cls.PROJECT_ROOT)
+        new_relative = new_dir.relative_to(cls.PROJECT_ROOT)
+        old_prefix = str(old_relative).replace('\\', '/')
+        new_prefix = str(new_relative).replace('\\', '/')
+
+        from models import Document as _Doc
+        affected_docs = _Doc.query.filter(
+            _Doc.file_path.like(f"{old_prefix}/%")
+        ).all()
+        for doc in affected_docs:
+            doc.file_path = doc.file_path.replace(old_prefix, new_prefix, 1)
+        # Caller is responsible for committing the session.
+
+        # Remove the now-empty old directory (best-effort)
+        try:
+            old_dir.rmdir()
+        except OSError:
+            pass
+
+        _logger.info(
+            "rename_policy_folder: %s → %s (%d file(s) moved, %d DB record(s) updated)",
+            old_dir, new_dir, files_moved, len(affected_docs),
+        )
+        return new_dir, files_moved
+
+    @classmethod
+    def rename_client_directory(
+        cls,
+        old_customer_code: str,
+        new_customer_code: str,
+    ) -> int:
+        """Rename client document directories after a customer-code change.
+
+        Handles directories named ``{old_code}`` or ``{old_code}_{anything}``.
+
+        Args:
+            old_customer_code: The customer code being changed from.
+            new_customer_code: The new customer code.
+
+        Returns:
+            Number of directories renamed.
+        """
+        import logging
+        _logger = logging.getLogger(__name__)
+
+        if not cls.BASE_UPLOAD_DIR.exists():
+            return 0
+
+        dirs_renamed = 0
+        for entry in list(cls.BASE_UPLOAD_DIR.iterdir()):
+            if not entry.is_dir():
+                continue
+            name = entry.name
+            if name == old_customer_code or name.startswith(old_customer_code + '_'):
+                new_dir_name = new_customer_code + name[len(old_customer_code):]
+                new_dir_path = cls.BASE_UPLOAD_DIR / new_dir_name
+                if not new_dir_path.exists():
+                    entry.rename(new_dir_path)
+                    dirs_renamed += 1
+                    _logger.info(
+                        "rename_client_directory: %s → %s", entry, new_dir_path
+                    )
+        return dirs_renamed
+
+    @classmethod
     def create_policy_directory(
         cls,
         client_customer_code: str,

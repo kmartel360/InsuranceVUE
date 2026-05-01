@@ -890,19 +890,7 @@ def change_customer_code(old_customer_code):
         db.session.commit()
 
         # Step 4: Rename client document directories on disk.
-        # Directory format: docs/clientdocuments/{code}_{name}  OR  {code}
-        client_docs_base = Path(__file__).parent.parent.parent / 'docs' / 'clientdocuments'
-        dirs_renamed = 0
-        if client_docs_base.exists():
-            for entry in list(client_docs_base.iterdir()):
-                if entry.is_dir():
-                    name = entry.name
-                    if name == old_customer_code or name.startswith(old_customer_code + '_'):
-                        new_dir_name = new_customer_code + name[len(old_customer_code):]
-                        new_dir_path = client_docs_base / new_dir_name
-                        if not new_dir_path.exists():
-                            entry.rename(new_dir_path)
-                            dirs_renamed += 1
+        dirs_renamed = DocumentService.rename_client_directory(old_customer_code, new_customer_code)
         affected_records['directories_renamed'] = dirs_renamed
         
         # Log the change

@@ -192,11 +192,17 @@ def issue_policy(id):
     import re as _re
     from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
     from app.services import ledger_service as _ledger_service
+    from app.utils.document_service import DocumentService
 
     policy = models.Policy.query.get_or_404(id)
 
     if policy.issued_at is not None:
         return jsonify({'error': 'Policy is already issued'}), 400
+
+    # Capture the pre-issue policy number so we can rename the folder after issue.
+    # When a quote is saved, a folder is created under this number.  If the number
+    # changes at issue time (body overrides it) the folder must be renamed to match.
+    pre_issue_policy_number = policy.policy_number
 
     # Accept optional override fields from request body
     body = request.get_json(silent=True) or {}
@@ -324,6 +330,28 @@ def issue_policy(id):
         db.session.rollback()
         logger.exception('Failed to issue policy')
         return jsonify({'error': 'An unexpected error occurred'}), 500
+
+    # Rename the on-disk folder when the policy number changed at issue time.
+    # This is a best-effort operation — a failure does NOT roll back the issue.
+    if pre_issue_policy_number and policy.policy_number != pre_issue_policy_number:
+        try:
+            client = models.Client.query.filter_by(
+                customer_code=policy.client_customer_code
+            ).first()
+            client_name = client.name if client else policy.client_customer_code
+            _, files_moved = DocumentService.rename_policy_folder(
+                client_customer_code=policy.client_customer_code,
+                client_name=client_name,
+                old_policy_number=pre_issue_policy_number,
+                new_policy_number=policy.policy_number,
+            )
+            if files_moved:
+                db.session.commit()  # persist Document.file_path updates
+        except Exception:
+            logger.exception(
+                'Failed to rename policy folder from %s to %s (non-fatal)',
+                pre_issue_policy_number, policy.policy_number,
+            )
 
     return jsonify({'success': True, 'policy': policy_schema.dump(policy)})
 
