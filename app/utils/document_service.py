@@ -157,7 +157,28 @@ class DocumentService:
             pass  # Continue even if chmod/chown fails
         
         return directory_path
-    
+
+    @classmethod
+    def set_file_permissions(cls, path: Path) -> None:
+        """Set permissions and ownership on a file for Docker/Unraid compatibility.
+
+        Use this after writing any file to ``clientdocuments/`` (or any path
+        managed by this service) so the file is accessible by the app user and
+        not locked to root.  Silently ignored when chmod/chown are unavailable
+        (e.g. Windows dev machines).
+
+        Args:
+            path: Absolute path to the file.
+        """
+        try:
+            os.chmod(path, 0o666)
+            puid = os.environ.get('PUID')
+            pgid = os.environ.get('PGID')
+            if puid and pgid:
+                os.chown(path, int(puid), int(pgid))
+        except Exception:
+            pass
+
     @classmethod
     def validate_file(cls, file: FileStorage) -> tuple[str, str]:
         """

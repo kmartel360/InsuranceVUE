@@ -1800,18 +1800,7 @@ def merge_documents():
             with open(output_path, 'wb') as output_file:
                 merger.write(output_file)
             merger.close()
-            
-            # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
-            try:
-                os.chmod(output_path, 0o666)
-                # Set ownership if running in Docker
-                puid = os.environ.get('PUID')
-                pgid = os.environ.get('PGID')
-                if puid and pgid:
-                    os.chown(output_path, int(puid), int(pgid))
-            except Exception:
-                pass  # Continue even if chmod/chown fails
-                
+            DocumentService.set_file_permissions(output_path)
         except Exception as e:
             merger.close()
             # Clean up temp files

@@ -231,16 +231,7 @@ class TemplateService:
         
         # Save file to disk
         file.save(file_path)
-        
-        # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
-        try:
-            os.chmod(file_path, 0o666)
-            puid = os.environ.get('PUID')
-            pgid = os.environ.get('PGID')
-            if puid and pgid:
-                os.chown(file_path, int(puid), int(pgid))
-        except Exception:
-            pass  # Continue even if chmod/chown fails
+        DocumentService.set_file_permissions(Path(file_path))
         
         try:
             # Extract variables from template
@@ -515,20 +506,11 @@ class TemplateService:
             # Save as temporary .docx first
             temp_docx_path = output_path.replace('.pdf', '.docx')
             doc.save(temp_docx_path)
-            
-            # Set file permissions and ownership for Docker/Unraid compatibility (umask=000)
-            try:
-                os.chmod(temp_docx_path, 0o666)
-                puid = os.environ.get('PUID')
-                pgid = os.environ.get('PGID')
-                if puid and pgid:
-                    os.chown(temp_docx_path, int(puid), int(pgid))
-            except Exception:
-                pass  # Continue even if chmod/chown fails
-            
+            DocumentService.set_file_permissions(Path(temp_docx_path))
+
             # Convert to PDF using platform-appropriate method
             conversion_success = TemplateService.convert_docx_to_pdf(temp_docx_path, output_path)
-            
+
             if conversion_success:
                 # Delete temporary .docx file after successful conversion
                 if os.path.exists(temp_docx_path):
@@ -543,6 +525,8 @@ class TemplateService:
                 stored_filename = stored_filename.replace('.pdf', '.docx')
                 output_filename = output_filename.replace('.pdf', '.docx')
                 file_ext = 'docx'
+                # Ensure the fallback .docx has correct permissions
+                DocumentService.set_file_permissions(Path(output_path))
             
             # Find document category based on template's category name
             doc_category = None

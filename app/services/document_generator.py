@@ -478,7 +478,8 @@ class CommercialApplicationGenerator:
         
         # Save document to filesystem
         doc.save(str(output_path))
-        
+        DocumentService.set_file_permissions(output_path)
+
         # Get file size
         file_size = os.path.getsize(str(output_path))
         
