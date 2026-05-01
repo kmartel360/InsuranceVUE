@@ -119,6 +119,9 @@ def create_policy(policy):
             policy.branch_id = resolved_branch_id
         if not policy.writing_user_id:
             policy.writing_user_id = current_user.id
+    # New policies start as quotes (unissued) — mark status clearly so the
+    # nightly expiry job and reporting filters can exclude them.
+    policy.policy_status = 'pending'
     db.session.add(policy)
     db.session.commit()
     
@@ -240,8 +243,29 @@ def issue_policy(id):
 @api_bp.route('/policies/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Policy not found'})
 def delete_policy(id):
-    """Delete a policy"""
+    """Delete a policy.
+
+    If the deleted policy was the current renewal term, the prior term
+    (policy_status='renewed') is reactivated so it isn't orphaned.
+    """
     policy = models.Policy.query.get_or_404(id)
+
+    # Restore the most-recent prior term if this was a renewal
+    if policy.policy_number:
+        prior_term = (
+            models.Policy.query
+            .filter(
+                models.Policy.policy_number == policy.policy_number,
+                models.Policy.id != id,
+                models.Policy.policy_status == 'renewed',
+            )
+            .order_by(models.Policy.start_date.desc())
+            .first()
+        )
+        if prior_term:
+            prior_term.is_active = True
+            prior_term.policy_status = 'active'
+
     db.session.delete(policy)
     db.session.commit()
     return '', 204

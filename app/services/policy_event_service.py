@@ -875,6 +875,7 @@ class PolicyEventService:
                 'is_active': True,
                 'is_renewal': False,
                 'term_type': 'NBS',
+                'policy_status': 'pending',  # unissued quote — issue() sets 'active'
             },
             session=db.session,
         )

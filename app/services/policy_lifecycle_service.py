@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from decimal import Decimal
 from typing import Optional, Tuple
 
@@ -108,7 +108,7 @@ class PolicyLifecycleService:
             policy.commission_agreement_id = body_agreement_id
             db.session.flush()
 
-        policy.issued_at = datetime.utcnow()
+        policy.issued_at = datetime.now(timezone.utc)
         policy.policy_status = 'active'
         if not policy.term_type:
             policy.term_type = 'NBS'
@@ -212,6 +212,11 @@ class PolicyLifecycleService:
         Raises:
             :class:`PolicyLifecycleError`: Validation failure or missing required fields.
         """
+        if policy.issued_at is None:
+            raise PolicyLifecycleError(
+                'Cannot perform actions on an unissued policy (quote). Issue the policy first.'
+            )
+
         action = data['action']
         action_map = {
             'renewal': 'RWL',
@@ -339,7 +344,7 @@ class PolicyLifecycleService:
             session=db.session,
         )
         # issued_at is dump_only in the schema — set directly on the model
-        new_policy.issued_at = datetime.utcnow()
+        new_policy.issued_at = datetime.now(timezone.utc)
         new_policy.is_active = True
         new_policy.is_renewal = True
         new_policy.policy_status = 'active'

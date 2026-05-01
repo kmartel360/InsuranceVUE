@@ -233,9 +233,11 @@ def create_app(config_object=Config):
             today = date.today()
             print(f"Checking for expired policies as of {today}...")
             
-            # Find all active policies with expiry_date in the past
+            # Find all active, *issued* policies with expiry_date in the past.
+            # Exclude unissued quotes (issued_at IS NULL) \u2014 they have no expiry meaning.
             expired_policies = app_models.Policy.query.filter(
                 app_models.Policy.is_active == True,
+                app_models.Policy.issued_at != None,
                 app_models.Policy.expiry_date < today
             ).all()
             
