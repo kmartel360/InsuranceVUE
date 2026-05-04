@@ -23,7 +23,8 @@ class FieldResolver:
     TABLE_MODEL_MAP = {
         'client': Client,
         'policy': Policy,
-        'contact': Contact,
+        'contact': Contact,                    # certificate holder contact
+        'named_insured_contact': Contact,      # named insured contact (separate resolver path)
         'insurance_company': InsuranceCompany,
         'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
@@ -74,16 +75,28 @@ class FieldResolver:
             query = model.query.get(policy_id)
             
         elif table_name == 'contact':
-            # Use certificate_holder_id if provided, otherwise fall back to policy contact
+            # Certificate holder contact: use certificate_holder_id if provided,
+            # otherwise fall back to the policy's primary contact.
             if certificate_holder_id:
                 query = model.query.get(certificate_holder_id)
             elif policy_id:
-                # Get contact through policy relationship
                 policy = Policy.query.get(policy_id)
                 if policy and policy.contact_id:
                     query = model.query.get(policy.contact_id)
             else:
                 raise ValueError("Either certificate_holder_id or policy_id required to resolve contact fields")
+
+        elif table_name == 'named_insured_contact':
+            # Named insured contact: use named_insured_id if provided,
+            # otherwise fall back to the policy's primary contact.
+            if named_insured_id:
+                query = model.query.get(named_insured_id)
+            elif policy_id:
+                policy = Policy.query.get(policy_id)
+                if policy and policy.contact_id:
+                    query = model.query.get(policy.contact_id)
+            else:
+                raise ValueError("Either named_insured_id or policy_id required to resolve named insured fields")
                 
         elif table_name == 'insurance_company':
             if not policy_id:
@@ -182,8 +195,14 @@ class FieldResolver:
             },
             {
                 'name': 'contact',
-                'label': 'Contact',
-                'description': 'Primary contact information',
+                'label': 'Certificate Holder Contact',
+                'description': 'Certificate holder contact (or policy primary contact as fallback)',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'named_insured_contact',
+                'label': 'Named Insured Contact',
+                'description': 'Named insured contact (or policy primary contact as fallback)',
                 'requires': ['policy_id']
             },
             {

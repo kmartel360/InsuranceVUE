@@ -316,12 +316,19 @@ class TemplateService:
                 continue  # Skip incomplete mappings
             
             try:
+                # Backward-compat: if a field is mapped to the generic 'contact' table
+                # but its variable name starts with 'named_insured', route it to the
+                # named insured contact so both contacts resolve independently.
+                effective_cert_id = certificate_holder_id
+                if source_table == 'contact' and var_name.startswith('named_insured'):
+                    effective_cert_id = named_insured_id
+
                 value = FieldResolver.resolve(
                     source_table, 
                     source_field, 
                     client_code, 
                     policy_id,
-                    certificate_holder_id=certificate_holder_id,
+                    certificate_holder_id=effective_cert_id,
                     named_insured_id=named_insured_id
                 )
                 
