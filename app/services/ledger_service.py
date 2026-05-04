@@ -44,7 +44,10 @@ from app.extensions import db
 # (models ← app ← services ← models would be a cycle)
 
 
-REVERSAL_TYPES = {'XLC', 'CAN', 'CNL'}   # transaction types that reverse premium
+# XLC is NOT in REVERSAL_TYPES: cancellation events carry a negative premium at source,
+# so the ledger amounts are already negative without any multiplier.
+# CAN/CNL are legacy type codes that may arrive from older data paths.
+REVERSAL_TYPES = {'CAN', 'CNL'}   # transaction types that reverse premium via multiplier
 
 
 def _to_decimal(value) -> Decimal:

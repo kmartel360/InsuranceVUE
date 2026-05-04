@@ -180,6 +180,16 @@ def update_policy_event(id):
                 db.session.rollback()
                 return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
 
+        # Refresh ledger entries for this event — delete stale rows and rewrite so
+        # the ledger reflects any premium or commission change made in this edit.
+        if policy and _policy_is_issued:
+            from app.services import ledger_service
+            models.BillingLedger.query.filter_by(
+                policy_event_id=event.id
+            ).delete(synchronize_session=False)
+            db.session.flush()
+            ledger_service.write_transaction_entries(policy, event)
+
         # Rebuild policy state
         if policy:
             handler = PolicyEventHandler()

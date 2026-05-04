@@ -44,7 +44,10 @@ class PolicyEventHandler:
     DELTA_TYPES = {'PCH'}  # Add delta to current premium
     CANCEL_TYPES = {'XLC', 'NRW', 'LAP'}  # Mark policy as inactive
     REINSTATE_TYPES = {'REI'}  # Mark policy as active
-    # These types create no premium/commission — skip the commission calculator
+    # These types create no premium/commission — skip the commission calculator.
+    # XLC is intentionally NOT here: cancellations carry a negative return premium so
+    # the calculator naturally produces a negative commission that reduces the agent's
+    # net earnings in CommissionCalculation and policy.actual_commission.
     NO_COMMISSION_TYPES = {'NRW', 'LAP'}
 
     # Maps transaction_type → transaction_category stored on PolicyEvent
@@ -98,7 +101,14 @@ class PolicyEventHandler:
             raise ValueError("transaction_type is required")
         
         transaction_type = transaction_type.upper()
-        
+
+        # Guard: non-NBS events cannot be created on an unissued policy (quote).
+        # Issue the policy first, then add events.
+        if transaction_type != 'NBS' and getattr(policy, 'issued_at', None) is None:
+            raise ValueError(
+                'Cannot create events on an unissued policy. Issue the policy first.'
+            )
+
         start_date = event_data.get('start_date')
         if not start_date:
             raise ValueError("start_date is required")
@@ -136,8 +146,10 @@ class PolicyEventHandler:
             ).all()
             
             for event in existing_rwl_events:
+                # NULL FK references before deleting so DB constraints don't block us
+                self._nullify_event_fk_references(event.id)
                 db.session.delete(event)
-            
+
             if existing_rwl_events:
                 db.session.flush()
         
@@ -151,6 +163,13 @@ class PolicyEventHandler:
                     premium_val = Decimal(str(premium_val))
                 except:
                     premium_val = None
+
+        # XLC (cancellation) return premiums must be zero or negative.
+        # A positive value would indicate a charge rather than a refund.
+        if transaction_type == 'XLC' and premium_val is not None and premium_val > 0:
+            raise ValueError(
+                'Cancellation (XLC) premium must be zero or negative (return/refund amount).'
+            )
         
         # 5. Extract commission_rate
         commission_rate = event_data.get('commission_rate')
@@ -267,6 +286,9 @@ class PolicyEventHandler:
             # XLC/NRW/LAP: Mark policy as inactive
             policy.is_active = False
             policy.policy_status = self.POLICY_STATUS_MAP.get(transaction_type, 'cancelled')
+            # Record effective cancellation date on the policy for XLC
+            if transaction_type == 'XLC':
+                policy.cancellation_date = start_date
         elif transaction_type in self.REINSTATE_TYPES:
             # REI: Mark policy as active again
             policy.is_active = True
@@ -405,6 +427,11 @@ class PolicyEventHandler:
         # Determine is_renewal from event history
         policy.is_renewal = self._determine_is_renewal(policy, events)
         policy.term_type = 'RWL' if policy.is_renewal else 'NBS'
+
+        # Preserve pending status for unissued quotes: event replay would set 'active'
+        # but an unissued policy should always remain 'pending'.
+        if getattr(policy, 'issued_at', None) is None:
+            policy.policy_status = 'pending'
 
         # Rebuild events_json cache
         self._rebuild_events_json(policy)
@@ -777,7 +804,9 @@ class PolicyEventService:
     """
 
     # Fields required for every event type
-    _BASE_REQUIRED = ['transaction_type', 'start_date', 'expiry_date', 'premium', 'statement_month']
+    # expiry_date is intentionally excluded — it is only meaningful for NBS/RWL and is
+    # optional for endorsements (PCH), cancellations (XLC/NRW/LAP) and reinstatements (REI).
+    _BASE_REQUIRED = ['transaction_type', 'start_date', 'premium', 'statement_month']
 
     # Extra fields required only for NBS (creates a brand-new policy)
     _NBS_REQUIRED = ['client_customer_code', 'policy_number', 'insurance_company_id', 'line_of_business_id']

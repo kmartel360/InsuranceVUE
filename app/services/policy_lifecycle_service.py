@@ -218,6 +218,11 @@ class PolicyLifecycleService:
             )
 
         action = data['action']
+
+        if action == 'reinstate' and policy.is_active:
+            raise PolicyLifecycleError(
+                'Policy is not cancelled — cannot reinstate an active policy.'
+            )
         action_map = {
             'renewal': 'RWL',
             'policy_change': 'PCH',
@@ -285,6 +290,9 @@ class PolicyLifecycleService:
 
         # All non-renewal actions: attach event to the existing policy
         event = handler.create_event(policy, event_data)
+        # NRW and LAP carry no premium — skip ledger entries (no financial movement)
+        if transaction_type not in {'NRW', 'LAP'}:
+            ledger_service.write_transaction_entries(policy, event)
         return policy, event
 
     @classmethod
@@ -392,6 +400,7 @@ class PolicyLifecycleService:
             'commission_rate': commission_rate,
         }
         event = handler.create_event(new_policy, rwl_event_data)
+        ledger_service.write_transaction_entries(new_policy, event)
         return new_policy, event
 
     # ── Hard delete ────────────────────────────────────────────────────────

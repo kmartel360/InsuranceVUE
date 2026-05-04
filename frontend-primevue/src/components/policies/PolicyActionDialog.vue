@@ -56,6 +56,7 @@
             v-model="form.premium"
             :min-fraction-digits="2"
             :max-fraction-digits="2"
+            :max="action === 'cancel' ? 0 : undefined"
             prefix="$"
             class="w-full"
           />
@@ -63,7 +64,7 @@
             Positive for increase, negative for decrease
           </p>
           <p v-else-if="action === 'cancel'" class="text-xs text-surface-400 m-0 mt-0.5">
-            Enter negative value for refund (optional)
+            Return premium must be 0 or negative (e.g. −$500.00 for a pro-rated refund)
           </p>
         </div>
 

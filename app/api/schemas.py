@@ -1007,7 +1007,7 @@ class PolicyActionSchema(Schema):
     premium = fields.Decimal(as_string=True, allow_none=True)
     commission_rate = fields.Decimal(as_string=True, allow_none=True)
     commission_agreement_id = fields.Integer(allow_none=True)
-    statement_month = fields.Date(allow_none=True)
+    statement_month = fields.String(validate=validate.Regexp(r'^\d{4}-\d{2}$'), allow_none=True)
     transaction_date = fields.Date(allow_none=True)
     expiry_date = fields.Date(allow_none=True)
     notes = fields.String(allow_none=True)
