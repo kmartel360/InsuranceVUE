@@ -41,6 +41,9 @@
               class="ml-2 px-1.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700"
             >{{ activeAgreementsCount }}</span>
           </Tab>
+          <Tab v-if="isAdmin" value="short-rate">
+            <i class="pi pi-table mr-2" />Short Rate Tables
+          </Tab>
         </TabList>
 
         <TabPanels>
@@ -238,6 +241,16 @@
               </DataTable>
             </div>
           </TabPanel>
+
+          <!-- ─── Short Rate Tables Tab ───────────────────────────────────── -->
+          <TabPanel v-if="isAdmin" value="short-rate">
+            <div class="mt-4">
+              <ShortRateTablesPanel
+                :insuranceCompanyId="companyId"
+                :lobOptions="lobOptions"
+              />
+            </div>
+          </TabPanel>
         </TabPanels>
       </Tabs>
     </template>
@@ -418,6 +431,7 @@ import { insuranceCompaniesApi, type InsuranceCompany, type PhoneEntry, type Ema
 import { commissionsApi, type CompanyAgreement, type LineOfBusiness } from '@/services/commissionsApi'
 import PhoneEmailEditor from '@/components/ui/PhoneEmailEditor.vue'
 import { useAuthStore } from '@/stores/auth'
+import ShortRateTablesPanel from '@/components/insurance/ShortRateTablesPanel.vue'
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
@@ -500,6 +514,10 @@ const activeAgreementsCount = computed(() => {
     a.effective_date <= today && (!a.end_date || a.end_date >= today),
   ).length
 })
+
+const lobOptions = computed(() =>
+  linesOfBusiness.value.map(l => ({ label: l.name, value: l.id })),
+)
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
