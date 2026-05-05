@@ -274,10 +274,13 @@ async function loadTables() {
   }
   tablesLoading.value = true
   try {
-    availableTables.value = await getShortRateTables({
+    const params: { insurance_company_id: number; line_of_business_id?: number } = {
       insurance_company_id: form.value.insurance_company_id,
-      line_of_business_id: form.value.line_of_business_id ?? undefined,
-    })
+    }
+    if (form.value.line_of_business_id != null) {
+      params.line_of_business_id = form.value.line_of_business_id
+    }
+    availableTables.value = await getShortRateTables(params)
   } catch {
     availableTables.value = []
   } finally {

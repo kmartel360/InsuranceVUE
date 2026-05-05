@@ -71,7 +71,7 @@ export interface ShortRateCalculateResult {
 
 export async function getShortRateTables(params?: {
   insurance_company_id?: number
-  line_of_business_id?: number
+  line_of_business_id?: number | null
   include_inactive?: boolean
 }): Promise<ShortRateTable[]> {
   const res = await api.get('/short-rate/tables', { params })
