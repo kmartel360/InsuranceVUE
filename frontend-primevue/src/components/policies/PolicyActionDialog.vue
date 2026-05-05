@@ -458,7 +458,7 @@ async function submit() {
     if (f.expiry_date)               payload.expiry_date               = f.expiry_date
     if (f.premium != null)           payload.premium                   = f.premium
     if (f.commission_agreement_id)   payload.commission_agreement_id   = f.commission_agreement_id
-    if (f.statement_month)           payload.statement_month           = f.statement_month + '-18'
+    if (f.statement_month)           payload.statement_month           = f.statement_month.slice(0, 7)
     if (f.transaction_date)          payload.transaction_date          = f.transaction_date
     if (f.notes?.trim())             payload.notes                     = f.notes.trim()
 
