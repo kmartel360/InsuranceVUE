@@ -171,7 +171,7 @@ async function submit() {
   if (form.value.start_date) payload.start_date = form.value.start_date
   if (form.value.expiry_date) payload.expiry_date = form.value.expiry_date
   if (form.value.premium != null) payload.premium = form.value.premium
-  if (form.value.statement_month) payload.statement_month = form.value.statement_month
+  if (form.value.statement_month) payload.statement_month = form.value.statement_month.slice(0, 7)
   if (form.value.transaction_date) payload.transaction_date = form.value.transaction_date
   // Always include notes so it can be cleared
   payload.notes = form.value.notes || null

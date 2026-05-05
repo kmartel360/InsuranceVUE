@@ -456,7 +456,7 @@ async function submit() {
     // 2. Issue the policy
     const issuePayload: Record<string, any> = {
       transaction_date: f.transaction_date,
-      statement_month:  f.statement_month,
+      statement_month:  f.statement_month.slice(0, 7),
     }
     if (f.commission_agreement_id != null) {
       issuePayload.commission_agreement_id = f.commission_agreement_id
