@@ -972,6 +972,46 @@ class InsuranceCompany(db.Model):
         return f"<InsuranceCompany {self.name} ({self.id})>"
 
 
+class ShortRateCancellationTable(db.Model):
+    """
+    Short rate cancellation table for an insurance company / line of business.
+
+    table_type = 'lookup':
+        tiers = [{"day_from": 1, "day_to": 3, "retained_pct": 8}, ...]
+        Lookup the tier matching days-in-force → broker retains retained_pct % of premium.
+
+    table_type = 'formula':
+        tiers = [
+            {"day_from": 1, "day_to": 180, "formula": "pro_rata"},
+            {"day_from": 181, "day_to": 270, "formula": "pro_rata_plus_penalty", "penalty_pct": 7},
+            ...
+        ]
+        pro_rata: retained = (days_in_force / 365) * premium
+        pro_rata_plus_penalty: retained = pro_rata + (penalty_pct / 100) * premium
+    """
+    __tablename__ = "short_rate_cancellation_table"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    insurance_company_id = db.Column(
+        db.Integer, db.ForeignKey("insurance_company.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    line_of_business_id = db.Column(
+        db.Integer, db.ForeignKey("policy_type.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    name = db.Column(db.String(200), nullable=False)
+    table_type = db.Column(db.String(32), nullable=False, default="lookup")  # 'lookup' | 'formula'
+    tiers = db.Column(db.JSON, nullable=False, default=list)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    insurance_company = db.relationship("InsuranceCompany", backref=db.backref("short_rate_tables", lazy="dynamic"))
+    line_of_business = db.relationship("LineOfBusiness", backref=db.backref("short_rate_tables", lazy="dynamic"))
+
+    def __repr__(self):
+        return f"<ShortRateCancellationTable {self.name} ({self.table_type})>"
+
+
 # Commercial coverage information tied to a specific Term (policy term)
 class CommercialCoverage(db.Model):
     __tablename__ = "commercial_coverage"

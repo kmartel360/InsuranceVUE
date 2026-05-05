@@ -23,7 +23,16 @@
       </div>
 
       <!-- Detail cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+      <Tabs v-model:value="activeTab">
+        <TabList>
+          <Tab value="details">Details</Tab>
+          <Tab value="short-rate">Short Rate Tables</Tab>
+        </TabList>
+
+        <TabPanels>
+          <!-- ── Details tab ── -->
+          <TabPanel value="details">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mt-4">
 
         <!-- Address card -->
         <Card>
@@ -77,7 +86,20 @@
           </template>
         </Card>
 
-      </div>
+            </div>
+          </TabPanel>
+
+          <!-- ── Short Rate Tables tab ── -->
+          <TabPanel value="short-rate">
+            <div class="mt-4">
+              <ShortRateTablesPanel
+                :insuranceCompanyId="company.id"
+                :lobOptions="lobOptions"
+              />
+            </div>
+          </TabPanel>
+        </TabPanels>
+      </Tabs>
     </template>
   </div>
 </template>
@@ -88,7 +110,14 @@ import { useRouter, useRoute } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
 import Card from 'primevue/card'
+import Tabs from 'primevue/tabs'
+import TabList from 'primevue/tablist'
+import Tab from 'primevue/tab'
+import TabPanels from 'primevue/tabpanels'
+import TabPanel from 'primevue/tabpanel'
 import { insuranceCompaniesApi, type InsuranceCompany } from '@/services/insuranceCompaniesApi'
+import { api } from '@/services/api'
+import ShortRateTablesPanel from '@/components/insurance/ShortRateTablesPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -96,6 +125,8 @@ const toast = useToast()
 
 const company = ref<InsuranceCompany | null>(null)
 const loading = ref(false)
+const activeTab = ref('details')
+const lobOptions = ref<{ label: string; value: number }[]>([])
 
 onMounted(async () => {
   const id = Number(route.params.id)
@@ -103,7 +134,15 @@ onMounted(async () => {
 
   loading.value = true
   try {
-    company.value = await insuranceCompaniesApi.get(id)
+    const [comp, lobsRes] = await Promise.all([
+      insuranceCompaniesApi.get(id),
+      api.get('/line-of-business', { params: { per_page: 200 } }).catch(() => null),
+    ])
+    company.value = comp
+    if (lobsRes?.data) {
+      const lobArr = Array.isArray(lobsRes.data) ? lobsRes.data : (lobsRes.data?.data ?? [])
+      lobOptions.value = lobArr.map((l: any) => ({ label: l.name, value: l.id }))
+    }
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load company details', life: 4000 })
   } finally {

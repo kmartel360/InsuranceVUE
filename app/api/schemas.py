@@ -1015,9 +1015,40 @@ class PolicyActionSchema(Schema):
 
 
 # ============================================================================
-# PHASE 1: MODULAR COMMERCIAL DOCUMENT SYSTEM SCHEMAS
+# SHORT RATE CANCELLATION TABLE SCHEMAS
 # ============================================================================
 
+class ShortRateCancellationTableSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.ShortRateCancellationTable
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    insurance_company_id = ma.auto_field(required=True)
+    line_of_business_id = ma.auto_field(allow_none=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    table_type = ma.auto_field(validate=validate.OneOf(['lookup', 'formula']))
+    tiers = fields.Raw()          # JSON array validated at service layer
+    is_active = ma.auto_field()
+    notes = ma.auto_field(allow_none=True)
+    created_at = ma.auto_field(dump_only=True)
+
+    # Read-only denormalized names for display
+    insurance_company_name = fields.String(dump_only=True, attribute='insurance_company.name')
+    line_of_business_name = fields.String(dump_only=True, attribute='line_of_business.name')
+
+
+class ShortRateCalculateSchema(Schema):
+    """Input schema for the calculate endpoint."""
+    table_id = fields.Integer(required=True)
+    annual_premium = fields.Decimal(required=True, as_string=True)
+    start_date = fields.Date(required=True)
+    cancellation_date = fields.Date(required=True)
+
+
+# ============================================================================
+# PHASE 1: MODULAR COMMERCIAL DOCUMENT SYSTEM SCHEMAS
+# ============================================================================
 
 class CommAppDocumentTemplateSchema(ma.SQLAlchemySchema):
     """Schema for commercial application document templates"""

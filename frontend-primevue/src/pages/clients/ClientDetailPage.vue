@@ -281,6 +281,7 @@
                       <Button icon="pi pi-shield" size="small" text severity="secondary" v-tooltip.top="'Coverage'" @click.stop="onCoverage(p)" />
                       <Button icon="pi pi-calendar-plus" size="small" text severity="secondary" v-tooltip.top="'Renew Policy'" :disabled="p.policy_status !== 'active' || !isRenewable(p.expiry_date)" @click.stop="onRenew(p)" />
                       <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Policy Change'" @click.stop="onPolicyChange(p)" />
+                      <Button icon="pi pi-calculator" size="small" text severity="secondary" v-tooltip.top="'Short Rate Calculator'" @click.stop="onShortRateCalc(p)" />
                       <span class="inline-block w-px h-5 bg-surface-200 mx-1" />
                       <Button icon="pi pi-times-circle" size="small" text severity="danger" v-tooltip.top="'Cancel'" :disabled="p.policy_status !== 'active'" @click.stop="onCancel(p)" />
                       <Button icon="pi pi-ban" size="small" text severity="danger" v-tooltip.top="'Non-Renew'" :disabled="p.policy_status !== 'active'" @click.stop="onNonRenew(p)" />
@@ -799,6 +800,13 @@
       @error="onActionError"
     />
 
+    <!-- ── Short Rate Calculator Dialog ─────────────────────────────────── -->
+    <ShortRateCalculatorDialog
+      v-model="showShortRateCalcDialog"
+      :initialCompanyId="shortRateCalcPolicy?.insurance_company_id ?? null"
+      :initialLobId="shortRateCalcPolicy?.line_of_business_id ?? null"
+    />
+
     <!-- ── Edit Event Dialog ─────────────────────────────────────────────── -->
     <EditEventDialog
       v-model="showEditEventDialog"
@@ -845,6 +853,7 @@ import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
 import IssueQuoteDialog from '@/components/policies/IssueQuoteDialog.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
+import ShortRateCalculatorDialog from '@/components/insurance/ShortRateCalculatorDialog.vue'
 import { activitiesApi } from '@/services/activitiesApi'
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
@@ -1160,6 +1169,15 @@ type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_
 const showActionDialog = ref(false)
 const actionPolicy = ref<Policy | null>(null)
 const actionType = ref<PolicyAction>('renewal')
+
+// Short Rate Calculator
+const showShortRateCalcDialog = ref(false)
+const shortRateCalcPolicy = ref<Policy | null>(null)
+
+function onShortRateCalc(p: Policy) {
+  shortRateCalcPolicy.value = p
+  showShortRateCalcDialog.value = true
+}
 
 function openAction(p: Policy, action: PolicyAction) {
   actionPolicy.value = p
