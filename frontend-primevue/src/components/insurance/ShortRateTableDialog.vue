@@ -276,12 +276,21 @@ function onCellEditComplete(event: any) {
 
 // ── Paste parser ───────────────────────────────────────────────────────────
 /**
- * Smart multi-column parser.
+ * Smart multi-format parser. Handles three layouts:
  *
- * Handles two major formats:
- *   1. Simple two-column: "1-3\t8%" or "1-3\t8"
- *   2. Aviva 6-column interleaved: "1-3\t8%\t4-7\t9%\t8-14\t10%"
- *      (each row has 3 pairs of day_range / retained_pct across 6 cols)
+ * 1. Column-split (PDF copy-paste) — each line is a single token; ranges and
+ *    percentages appear in separate vertical blocks in document order:
+ *      1-3          ← range block
+ *      4-7
+ *      ...
+ *      8            ← percentage block
+ *      9
+ *    Ranges and numbers are collected independently then zipped together.
+ *
+ * 2. Simple two-column: "1-3\t8%" or "1-3  8%"
+ *
+ * 3. Aviva 6-column interleaved: "1-3\t8%\t4-7\t9%\t8-14\t10%"
+ *    (each row has 3 pairs of day_range / retained_pct across 6 cols)
  *
  * Also handles formula tables: "1-180\tpro_rata" or "181-270\tpro_rata+penalty\t7"
  */
@@ -292,27 +301,70 @@ function parsePaste() {
   const lines = pasteText.value
     .split('\n')
     .map(l => l.trim())
-    .filter(l => l.length > 0 && !/^(day|days|range|period|retained|%)/i.test(l))
+    .filter(l => l.length > 0 && !/^(day|days|range|period|retained|terms|%)/i.test(l))
 
   if (!lines.length) {
     parseError.value = 'Nothing to parse. Paste some table text first.'
     return
   }
 
+  const isRangeLike = (s: string) => /^\d+\s*[-–]\s*\d+$/.test(s)
+  const isNumberLike = (s: string) => /^\d+(\.\d+)?%?$/.test(s)
+
+  const parseRange = (s: string): [number, number] | null => {
+    const m = s.replace(/–/g, '-').match(/(\d+)\s*-\s*(\d+)/)
+    return m ? [parseInt(m[1]), parseInt(m[2])] : null
+  }
+
   const result: ShortRateTier[] = []
 
+  // ── Strategy 1: detect column-split (single-token lines only) ────────────
+  // PDFs often paste as separate range-column and percentage-column blocks.
+  // Collect all range tokens and all number tokens in document order, then zip.
+  const rangeTokens: string[] = []
+  const numberTokens: string[] = []
+  let hasPairedLines = false
+
   for (const line of lines) {
-    // Split on tabs or 2+ spaces
+    const cols = line.split(/\t|  +/).map(c => c.trim()).filter(Boolean)
+    if (cols.length > 1) { hasPairedLines = true; break }
+    if (cols.length === 1) {
+      if (isRangeLike(cols[0])) rangeTokens.push(cols[0])
+      else if (isNumberLike(cols[0])) numberTokens.push(cols[0])
+    }
+  }
+
+  if (!hasPairedLines && rangeTokens.length > 0 && rangeTokens.length === numberTokens.length) {
+    for (let i = 0; i < rangeTokens.length; i++) {
+      const parsed = parseRange(rangeTokens[i])
+      if (!parsed) continue
+      const [dayFrom, dayTo] = parsed
+
+      if (form.value.table_type === 'lookup') {
+        const pct = parseFloat(numberTokens[i].replace('%', ''))
+        if (!isNaN(pct)) result.push({ day_from: dayFrom, day_to: dayTo, retained_pct: pct } as any)
+      } else {
+        result.push({ day_from: dayFrom, day_to: dayTo, formula: 'pro_rata' } as any)
+      }
+    }
+
+    if (result.length) {
+      parsedTiers.value = result
+      return
+    }
+    parseError.value = 'Detected column-split format but could not pair ranges with values. Check the pasted text.'
+    return
+  }
+
+  // ── Strategy 2: paired rows (tab / multi-space delimited) ────────────────
+  for (const line of lines) {
     const cols = line.split(/\t|  +/).map(c => c.trim()).filter(Boolean)
     if (!cols.length) continue
 
-    // Process columns in pairs (supports multi-column layout)
+    // Process columns in pairs (supports multi-column interleaved layout)
     const pairs: [string, string][] = []
     if (cols.length >= 4 && cols.length % 2 === 0) {
-      // Multi-column (Aviva-style)
-      for (let i = 0; i + 1 < cols.length; i += 2) {
-        pairs.push([cols[i], cols[i + 1]])
-      }
+      for (let i = 0; i + 1 < cols.length; i += 2) pairs.push([cols[i], cols[i + 1]])
     } else {
       pairs.push([cols[0], cols[1] ?? ''])
     }
@@ -320,34 +372,25 @@ function parsePaste() {
     for (const [rangePart, valuePart] of pairs) {
       if (!rangePart || !valuePart) continue
 
-      // Parse day range: "1-3", "1 to 3", "1–3"
-      const rangeMatch = rangePart.replace(/–/g, '-').match(/(\d+)\s*[-to]+\s*(\d+)/)
-      if (!rangeMatch) continue
-
-      const dayFrom = parseInt(rangeMatch[1])
-      const dayTo = parseInt(rangeMatch[2])
+      const parsed = parseRange(rangePart)
+      if (!parsed) continue
+      const [dayFrom, dayTo] = parsed
 
       if (form.value.table_type === 'lookup') {
         const pct = parseFloat(valuePart.replace('%', ''))
         if (isNaN(pct)) continue
         result.push({ day_from: dayFrom, day_to: dayTo, retained_pct: pct } as any)
       } else {
-        // formula type
         const val = valuePart.toLowerCase().replace(/\s/g, '')
         let formula: 'pro_rata' | 'pro_rata_plus_penalty' = 'pro_rata'
         let penaltyPct: number | undefined
-
         if (val.includes('penalty') || val.includes('+')) {
           formula = 'pro_rata_plus_penalty'
-          // Try to pull penalty pct from next column
           const pctPart = cols[2] ?? ''
           penaltyPct = parseFloat(pctPart.replace('%', ''))
         }
-
         const tier: any = { day_from: dayFrom, day_to: dayTo, formula }
-        if (formula === 'pro_rata_plus_penalty' && !isNaN(penaltyPct!)) {
-          tier.penalty_pct = penaltyPct
-        }
+        if (formula === 'pro_rata_plus_penalty' && !isNaN(penaltyPct!)) tier.penalty_pct = penaltyPct
         result.push(tier)
       }
     }
