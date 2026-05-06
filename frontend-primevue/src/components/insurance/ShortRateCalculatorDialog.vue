@@ -174,6 +174,14 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
+import Dialog from 'primevue/dialog'
+import Select from 'primevue/select'
+import InputNumber from 'primevue/inputnumber'
+import DatePicker from 'primevue/datepicker'
+import Button from 'primevue/button'
+import Tag from 'primevue/tag'
+import Divider from 'primevue/divider'
+import Message from 'primevue/message'
 import {
   getShortRateTables,
   calculateShortRate,
