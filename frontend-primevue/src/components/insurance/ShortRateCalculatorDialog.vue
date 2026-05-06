@@ -7,6 +7,34 @@
     @hide="onHide"
   >
     <div class="flex flex-col gap-4">
+      <!-- Policy picker (shown when opened from client context) -->
+      <div v-if="policies && policies.length > 0" class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Select Policy</label>
+        <Select
+          v-model="selectedPolicy"
+          :options="policies"
+          optionLabel="policy_number"
+          placeholder="Select policy to pre-fill…"
+          :showClear="true"
+          class="w-full"
+          @change="onPolicySelect"
+        >
+          <template #option="{ option }">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-surface-900">{{ option.policy_number }}</span>
+              <span v-if="option.insurance_company" class="text-xs text-surface-500">{{ option.insurance_company }}</span>
+              <span v-if="option.line_of_business" class="text-xs text-surface-400">· {{ option.line_of_business }}</span>
+            </div>
+          </template>
+          <template #value="{ value }">
+            <span v-if="value" class="text-sm">
+              {{ value.policy_number }}<span v-if="value.insurance_company" class="text-surface-500 ml-1">— {{ value.insurance_company }}</span>
+            </span>
+            <span v-else class="text-surface-400 text-sm">Select policy to pre-fill…</span>
+          </template>
+        </Select>
+      </div>
+
       <!-- Inputs -->
       <div class="grid grid-cols-2 gap-4">
         <!-- Insurer -->
@@ -190,12 +218,15 @@ import {
 } from '@/services/shortRateApi'
 import { insuranceCompaniesApi, type InsuranceCompany } from '@/services/insuranceCompaniesApi'
 import { api } from '@/services/api'
+import type { Policy } from '@/services/clientsApi'
 
 // ── Props ──────────────────────────────────────────────────────────────────
 interface Props {
   /** Pre-populate from policy context */
   initialCompanyId?: number | null
   initialLobId?: number | null
+  /** Client policies for the policy picker (shown when non-empty) */
+  policies?: Policy[] | undefined
 }
 const props = withDefaults(defineProps<Props>(), {
   initialCompanyId: null,
@@ -210,6 +241,7 @@ const calculating = ref(false)
 const tablesLoading = ref(false)
 const result = ref<ShortRateCalculateResult | null>(null)
 const calcError = ref('')
+const selectedPolicy = ref<Policy | null>(null)
 
 const companies = ref<InsuranceCompany[]>([])
 const lobOptions = ref<{ label: string; value: number }[]>([])
@@ -236,8 +268,19 @@ const daysInForce = computed<number | null>(() => {
 watch(visible, async (v) => {
   if (!v) return
 
+  // Reset state
   result.value = null
   calcError.value = ''
+  selectedPolicy.value = null
+  form.value = {
+    insurance_company_id: null,
+    line_of_business_id: null,
+    table_id: null,
+    annual_premium: null,
+    start_date: null,
+    cancellation_date: null,
+  }
+  availableTables.value = []
 
   // Load companies and LOBs in parallel if not already loaded
   if (!companies.value.length) {
@@ -261,6 +304,29 @@ watch(visible, async (v) => {
     form.value.line_of_business_id = props.initialLobId
   }
 })
+
+// ── Policy picker ─────────────────────────────────────────────────────────
+async function onPolicySelect() {
+  const p = selectedPolicy.value
+  result.value = null
+  if (!p) {
+    form.value.insurance_company_id = null
+    form.value.line_of_business_id = null
+    form.value.start_date = null
+    form.value.annual_premium = null
+    form.value.table_id = null
+    availableTables.value = []
+    return
+  }
+  form.value.insurance_company_id = p.insurance_company_id
+  form.value.line_of_business_id = p.line_of_business_id
+  if (p.start_date) {
+    form.value.start_date = new Date(p.start_date + 'T00:00:00')
+  }
+  const prem = parseFloat(p.latest_premium ?? p.premium ?? '')
+  if (!isNaN(prem)) form.value.annual_premium = prem
+  await loadTables()
+}
 
 // ── Watchers ───────────────────────────────────────────────────────────────
 async function onCompanyChange() {

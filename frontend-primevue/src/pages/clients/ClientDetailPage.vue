@@ -805,6 +805,7 @@
       v-model="showShortRateCalcDialog"
       :initialCompanyId="shortRateCalcPolicy?.insurance_company_id ?? null"
       :initialLobId="shortRateCalcPolicy?.line_of_business_id ?? null"
+      :policies="shortRateCalcPolicy ? [] : issuedPolicies"
     />
 
     <!-- ── Edit Event Dialog ─────────────────────────────────────────────── -->
@@ -968,6 +969,11 @@ const actionItems = computed(() => [
         label: 'New Policy',
         icon: 'pi pi-file-plus',
         command: () => { showNewPolicyDialog.value = true },
+      },
+      {
+        label: 'Calculate Short Rate',
+        icon: 'pi pi-calculator',
+        command: () => { shortRateCalcPolicy.value = null; showShortRateCalcDialog.value = true },
       },
     ],
   },
