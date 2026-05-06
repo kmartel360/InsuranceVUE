@@ -18,6 +18,7 @@
           :showClear="true"
           class="w-full"
           @change="onPolicySelect"
+          @clear="onPolicySelect({ value: null })"
         >
           <template #option="{ option }">
             <div class="flex items-center gap-2">
@@ -47,6 +48,7 @@
             optionValue="id"
             placeholder="Select insurer"
             filter
+            :loading="companiesLoading"
             class="w-full"
             @change="onCompanyChange"
           />
@@ -200,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
@@ -244,8 +246,27 @@ const calcError = ref('')
 const selectedPolicy = ref<Policy | null>(null)
 
 const companies = ref<InsuranceCompany[]>([])
+const companiesLoading = ref(false)
 const lobOptions = ref<{ label: string; value: number }[]>([])
 const availableTables = ref<ShortRateTable[]>([])
+
+// ── Eager load companies + LOBs on mount ──────────────────────────────────
+onMounted(async () => {
+  companiesLoading.value = true
+  try {
+    const [comps, lobsRes] = await Promise.all([
+      insuranceCompaniesApi.list().catch(() => [] as InsuranceCompany[]),
+      api.get('/line-of-business', { params: { per_page: 200 } }).catch(() => null),
+    ])
+    companies.value = comps
+    if (lobsRes?.data) {
+      const lobArr = Array.isArray(lobsRes.data) ? lobsRes.data : (lobsRes.data?.data ?? [])
+      lobOptions.value = lobArr.map((l: any) => ({ label: l.name, value: l.id }))
+    }
+  } finally {
+    companiesLoading.value = false
+  }
+})
 
 const form = ref({
   insurance_company_id: null as number | null,
@@ -282,16 +303,21 @@ watch(visible, async (v) => {
   }
   availableTables.value = []
 
-  // Load companies and LOBs in parallel if not already loaded
-  if (!companies.value.length) {
-    const [comps, lobsRes] = await Promise.all([
-      insuranceCompaniesApi.list().catch(() => []),
-      api.get('/line-of-business', { params: { per_page: 200 } }).catch(() => null),
-    ])
-    companies.value = comps
-    if (lobsRes?.data) {
-      const lobArr = Array.isArray(lobsRes.data) ? lobsRes.data : (lobsRes.data?.data ?? [])
-      lobOptions.value = lobArr.map((l: any) => ({ label: l.name, value: l.id }))
+  // Load companies and LOBs in parallel if not already loaded (fallback if mount didn't finish)
+  if (!companies.value.length && !companiesLoading.value) {
+    companiesLoading.value = true
+    try {
+      const [comps, lobsRes] = await Promise.all([
+        insuranceCompaniesApi.list().catch(() => [] as InsuranceCompany[]),
+        api.get('/line-of-business', { params: { per_page: 200 } }).catch(() => null),
+      ])
+      companies.value = comps
+      if (lobsRes?.data) {
+        const lobArr = Array.isArray(lobsRes.data) ? lobsRes.data : (lobsRes.data?.data ?? [])
+        lobOptions.value = lobArr.map((l: any) => ({ label: l.name, value: l.id }))
+      }
+    } finally {
+      companiesLoading.value = false
     }
   }
 
@@ -306,8 +332,9 @@ watch(visible, async (v) => {
 })
 
 // ── Policy picker ─────────────────────────────────────────────────────────
-async function onPolicySelect() {
-  const p = selectedPolicy.value
+async function onPolicySelect(event: { value: Policy | null }) {
+  const p = event.value
+  selectedPolicy.value = p
   result.value = null
   if (!p) {
     form.value.insurance_company_id = null
