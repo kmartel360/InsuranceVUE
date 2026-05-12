@@ -339,7 +339,6 @@ import Select from 'primevue/select'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Skeleton from 'primevue/skeleton'
-import Tag from 'primevue/tag'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
@@ -470,7 +469,9 @@ async function deleteAdj() {
   } finally {
     adjDialog.saving = false
   }
-} ──────────────────────────────────────────────────────
+}
+
+// ─── Monthly stacked bar ──────────────────────────────────────────────────────
 
 const monthlySeries = computed(() => {
   if (!data.value?.monthly) return []
