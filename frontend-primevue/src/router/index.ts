@@ -120,6 +120,12 @@ const router = createRouter({
           meta: { title: 'Earnings' },
         },
         {
+          path: 'earnings/:month',
+          name: 'earnings-month-detail',
+          component: () => import('@/pages/analytics/EarningsMonthDetailPage.vue'),
+          meta: { title: 'Earnings Detail' },
+        },
+        {
           path: 'book-of-business',
           name: 'book-of-business',
           component: () => import('@/pages/analytics/BookOfBusinessPage.vue'),

@@ -187,6 +187,18 @@
                 <span class="text-sm font-semibold text-sky-700">{{ fmt(row.renewal) }}</span>
               </template>
             </Column>
+            <Column field="adjustment" header="Adjustment" sortable style="width: 150px">
+              <template #body="{ data: row }: { data: EarningsMonthly }">
+                <span
+                  v-if="row.adjustment !== 0"
+                  :class="[
+                    'text-sm font-semibold',
+                    row.adjustment > 0 ? 'text-violet-700' : 'text-red-600',
+                  ]"
+                >{{ fmt(row.adjustment) }}</span>
+                <span v-else class="text-surface-300">—</span>
+              </template>
+            </Column>
             <Column field="total" header="Total" sortable style="width: 140px">
               <template #body="{ data: row }: { data: EarningsMonthly }">
                 <span class="text-sm font-semibold text-surface-900">{{ fmt(row.total) }}</span>
@@ -197,12 +209,79 @@
                 <span class="text-sm text-surface-700">{{ row.policy_count }}</span>
               </template>
             </Column>
-            <Column header="" style="width: 40px">
-              <template #body><i class="pi pi-chevron-right text-surface-400 text-xs" /></template>
+            <Column header="" style="width: 70px">
+              <template #body="{ data: row }: { data: EarningsMonthly }">
+                <div class="flex items-center gap-1" @click.stop>
+                  <Button
+                    icon="pi pi-sliders-h"
+                    text
+                    rounded
+                    size="small"
+                    severity="secondary"
+                    v-tooltip.top="'Edit adjustment'"
+                    @click="openAdjDialog(row)"
+                  />
+                  <i class="pi pi-chevron-right text-surface-400 text-xs" />
+                </div>
+              </template>
             </Column>
           </DataTable>
         </template>
       </Card>
+
+      <!-- ── Adjustment edit dialog ─────────────────────────────── -->
+      <Dialog
+        v-model:visible="adjDialog.visible"
+        :header="`Adjustment — ${adjDialog.month ? fmtMonth(adjDialog.month) : ''}`"
+        :style="{ width: '440px' }"
+        modal
+      >
+        <div class="flex flex-col gap-4">
+          <p class="text-sm text-surface-600 m-0">
+            Enter a one-time dollar adjustment to reconcile this month's earnings
+            with the accounting statement. Use a negative value to deduct.
+          </p>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Amount ($)</label>
+            <InputNumber
+              v-model="adjDialog.amount"
+              mode="decimal"
+              :min-fraction-digits="2"
+              :max-fraction-digits="2"
+              class="w-full"
+              placeholder="0.00"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Description / note</label>
+            <Textarea
+              v-model="adjDialog.description"
+              rows="2"
+              class="w-full"
+              placeholder="e.g. Orphaned transactions from prior years processed by accounting"
+              auto-resize
+            />
+          </div>
+        </div>
+        <template #footer>
+          <div class="flex justify-between w-full">
+            <Button
+              v-if="adjDialog.existingId"
+              label="Remove adjustment"
+              icon="pi pi-trash"
+              severity="danger"
+              text
+              :loading="adjDialog.saving"
+              @click="deleteAdj"
+            />
+            <div v-else />
+            <div class="flex gap-2">
+              <Button label="Cancel" severity="secondary" @click="adjDialog.visible = false" />
+              <Button label="Save" icon="pi pi-check" :loading="adjDialog.saving" @click="saveAdj" />
+            </div>
+          </div>
+        </template>
+      </Dialog>
 
       <!-- ── Company breakdown table ────────────────────────────── -->
       <Card>
@@ -248,71 +327,12 @@
 
     </template>
 
-    <!-- ── Month detail drawer ────────────────────────────────── -->
-    <Drawer v-model:visible="detailVisible" position="right" style="width: 680px" :header="detailHeader">
-      <div v-if="detailLoading" class="space-y-2 pt-2">
-        <Skeleton v-for="i in 8" :key="i" height="2.2rem" />
-      </div>
-      <div v-else-if="detail">
-        <div class="grid grid-cols-3 gap-3 mb-4">
-          <div class="bg-surface-50 rounded-lg p-3 text-center">
-            <p class="text-xs text-surface-400 m-0">Commission</p>
-            <p class="text-lg font-bold text-primary m-0">{{ fmt(detailTotals.commission) }}</p>
-          </div>
-          <div class="bg-surface-50 rounded-lg p-3 text-center">
-            <p class="text-xs text-surface-400 m-0">Premium</p>
-            <p class="text-lg font-bold m-0">{{ fmt(detailTotals.premium) }}</p>
-          </div>
-          <div class="bg-surface-50 rounded-lg p-3 text-center">
-            <p class="text-xs text-surface-400 m-0">Transactions</p>
-            <p class="text-lg font-bold m-0">{{ detail.transactions.length }}</p>
-          </div>
-        </div>
-        <DataTable :value="detail.transactions" size="small" striped-rows paginator :rows="20"
-          scroll-height="calc(100vh - 320px)" scrollable>
-          <template #empty>No transactions.</template>
-          <Column field="policy_number" header="Policy #" style="min-width: 120px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <RouterLink :to="`/clients/${tx.client_customer_code}`"
-                class="text-primary hover:underline text-sm font-semibold">{{ tx.policy_number }}</RouterLink>
-            </template>
-          </Column>
-          <Column field="client_name" header="Client" style="min-width: 140px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <RouterLink :to="`/clients/${tx.client_customer_code}`"
-                class="text-primary hover:underline text-sm">{{ tx.client_name }}</RouterLink>
-            </template>
-          </Column>
-          <Column field="company_name" header="Company" style="min-width: 100px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <span class="text-sm text-surface-700">{{ tx.company_name }}</span>
-            </template>
-          </Column>
-          <Column field="transaction_type" header="Type" style="width: 60px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <Tag :value="tx.transaction_type" :severity="txSeverity(tx.transaction_type)" class="text-xs" />
-            </template>
-          </Column>
-          <Column field="premium" header="Premium" style="width: 100px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <span class="text-sm font-semibold text-surface-900">{{ fmt(tx.premium) }}</span>
-            </template>
-          </Column>
-          <Column field="commission" header="Commission" style="width: 100px">
-            <template #body="{ data: tx }: { data: EarningsTransaction }">
-              <span class="text-sm font-semibold text-primary">{{ fmt(tx.commission) }}</span>
-            </template>
-          </Column>
-        </DataTable>
-      </div>
-    </Drawer>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, computed, onMounted, reactive } from 'vue'
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Card from 'primevue/card'
 import Select from 'primevue/select'
@@ -320,7 +340,10 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Skeleton from 'primevue/skeleton'
 import Tag from 'primevue/tag'
-import Drawer from 'primevue/drawer'
+import Dialog from 'primevue/dialog'
+import InputNumber from 'primevue/inputnumber'
+import Textarea from 'primevue/textarea'
+import { useToast } from 'primevue/usetoast'
 import type { DataTableRowClickEvent } from 'primevue/datatable'
 import ApexChart from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
@@ -329,8 +352,7 @@ import {
   type EarningsResponse,
   type EarningsMonthly,
   type EarningsBreakdown,
-  type EarningsMonthDetail,
-  type EarningsTransaction,
+  type EarningsAdjustment,
 } from '@/services/analyticsApi'
 
 // ─── Fiscal year selector ────────────────────────────────────────────────────
@@ -363,6 +385,7 @@ async function load() {
     ])
     data.value = curr
     dataPrevYear.value = prev
+    await loadAdjustments()
   } catch {
     error.value = 'Failed to load earnings data.'
   } finally {
@@ -372,7 +395,82 @@ async function load() {
 
 onMounted(load)
 
-// ─── Monthly stacked bar ──────────────────────────────────────────────────────
+const toast = useToast()
+
+// ─── Adjustment dialog ────────────────────────────────────────────────────────
+
+// Build a map from the monthly data: payment_month → existing adjustment id
+// (the backend already merges adjustments into monthly rows, so we need a separate
+//  fetch to get the adjustment IDs for edit/delete)
+const adjMap = ref<Record<string, EarningsAdjustment>>({})
+
+async function loadAdjustments() {
+  try {
+    const adjs = await analyticsApi.getAdjustments(selectedYear.value)
+    const m: Record<string, EarningsAdjustment> = {}
+    for (const a of adjs) m[a.payment_month] = a
+    adjMap.value = m
+  } catch {
+    // non-fatal
+  }
+}
+
+const adjDialog = reactive({
+  visible: false,
+  month: '' as string,
+  amount: null as number | null,
+  description: '' as string,
+  existingId: null as number | null,
+  saving: false,
+})
+
+function openAdjDialog(row: EarningsMonthly) {
+  const existing = adjMap.value[row.month]
+  adjDialog.month = row.month
+  adjDialog.amount = existing ? existing.amount : (row.adjustment !== 0 ? row.adjustment : null)
+  adjDialog.description = existing?.description ?? ''
+  adjDialog.existingId = existing?.id ?? null
+  adjDialog.saving = false
+  adjDialog.visible = true
+}
+
+async function saveAdj() {
+  if (adjDialog.amount === null) {
+    toast.add({ severity: 'warn', summary: 'Amount required', life: 3000 })
+    return
+  }
+  adjDialog.saving = true
+  try {
+    await analyticsApi.saveAdjustment(
+      adjDialog.month,
+      adjDialog.amount,
+      adjDialog.description,
+      adjDialog.existingId ?? undefined,
+    )
+    adjDialog.visible = false
+    toast.add({ severity: 'success', summary: 'Adjustment saved', life: 3000 })
+    await Promise.all([load(), loadAdjustments()])
+  } catch {
+    toast.add({ severity: 'error', summary: 'Failed to save adjustment', life: 4000 })
+  } finally {
+    adjDialog.saving = false
+  }
+}
+
+async function deleteAdj() {
+  if (!adjDialog.existingId) return
+  adjDialog.saving = true
+  try {
+    await analyticsApi.deleteAdjustment(adjDialog.existingId)
+    adjDialog.visible = false
+    toast.add({ severity: 'success', summary: 'Adjustment removed', life: 3000 })
+    await Promise.all([load(), loadAdjustments()])
+  } catch {
+    toast.add({ severity: 'error', summary: 'Failed to remove adjustment', life: 4000 })
+  } finally {
+    adjDialog.saving = false
+  }
+} ──────────────────────────────────────────────────────
 
 const monthlySeries = computed(() => {
   if (!data.value?.monthly) return []
@@ -572,39 +670,17 @@ const yoyChartOptions = computed<ApexOptions>(() => ({
   grid: { borderColor: '#f0f0f0' },
 }))
 
-// ─── Month detail drawer ─────────────────────────────────────────────────────
+// ─── Month row navigation ─────────────────────────────────────────────────────
 
-const detailVisible = ref(false)
-const detailLoading = ref(false)
-const detail = ref<EarningsMonthDetail | null>(null)
-const detailMonth = ref('')
+const router = useRouter()
 
-const detailHeader = computed(() =>
-  detailMonth.value ? `Transactions — ${fmtMonth(detailMonth.value)}` : 'Transactions'
-)
-
-const detailTotals = computed(() => {
-  if (!detail.value) return { commission: 0, premium: 0 }
-  return detail.value.transactions.reduce(
-    (acc: { commission: number; premium: number }, tx: EarningsTransaction) => ({
-      commission: acc.commission + tx.commission,
-      premium: acc.premium + tx.premium,
-    }),
-    { commission: 0, premium: 0 },
-  )
-})
-
-async function onMonthRowClick(e: DataTableRowClickEvent) {
+function onMonthRowClick(e: DataTableRowClickEvent) {
   const row = e.data as EarningsMonthly
-  detailMonth.value = row.month
-  detailVisible.value = true
-  detailLoading.value = true
-  detail.value = null
-  try {
-    detail.value = await analyticsApi.getEarningsMonthDetail(row.month, selectedYear.value)
-  } finally {
-    detailLoading.value = false
-  }
+  router.push({
+    name: 'earnings-month-detail',
+    params: { month: row.month },
+    query: { fiscal_year: selectedYear.value },
+  })
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -644,13 +720,5 @@ function fmtMonthShort(ym: string): string {
   if (!ym) return ''
   const [year, month] = ym.split('-').map(Number)
   return new Date(year, month - 1, 1).toLocaleDateString('en-CA', { month: 'short' })
-}
-
-function txSeverity(type: string): 'success' | 'info' | 'danger' | 'warn' | undefined {
-  if (type === 'NBS') return 'success'
-  if (type === 'RWL') return 'info'
-  if (type === 'XLC' || type === 'CAN') return 'danger'
-  if (type === 'CHG' || type === 'END') return 'warn'
-  return undefined
 }
 </script>

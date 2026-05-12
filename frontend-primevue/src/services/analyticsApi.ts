@@ -16,6 +16,19 @@ export interface EarningsMonthly {
   renewal: number
   total: number
   policy_count: number
+  adjustment: number   // manual adjustment amount (0 if none)
+}
+
+// ─── Earnings Adjustments ─────────────────────────────────────────────────────
+
+export interface EarningsAdjustment {
+  id: number
+  payment_month: string   // YYYY-MM
+  amount: number
+  description: string | null
+  created_by: string | null
+  created_at: string | null
+  updated_at: string | null
 }
 
 export interface EarningsBreakdown {
@@ -108,6 +121,31 @@ export const analyticsApi = {
       params: { month, ...(fiscalYear ? { fiscal_year: fiscalYear } : {}) },
     })
     return res.data as EarningsMonthDetail
+  },
+
+  // ── Earnings Adjustments ────────────────────────────────────────────────
+
+  async getAdjustments(fiscalYear: number): Promise<EarningsAdjustment[]> {
+    const res = await api.get('/earnings-adjustments', { params: { fiscal_year: fiscalYear } })
+    return (res.data as { data: EarningsAdjustment[] }).data
+  },
+
+  async saveAdjustment(
+    paymentMonth: string,
+    amount: number,
+    description: string,
+    existingId?: number,
+  ): Promise<EarningsAdjustment> {
+    if (existingId) {
+      const res = await api.put(`/earnings-adjustments/${existingId}`, { amount, description })
+      return (res.data as { data: EarningsAdjustment }).data
+    }
+    const res = await api.post('/earnings-adjustments', { payment_month: paymentMonth, amount, description })
+    return (res.data as { data: EarningsAdjustment }).data
+  },
+
+  async deleteAdjustment(id: number): Promise<void> {
+    await api.delete(`/earnings-adjustments/${id}`)
   },
 
   async getBookOfBusiness(params: {

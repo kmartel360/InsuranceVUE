@@ -12,6 +12,7 @@ from .users_extended import users_extended_bp
 from .statements import statements_bp
 from .migration import migration_bp
 from .short_rate import short_rate_bp
+from .earnings_adjustments import adj_bp
 
 api_bp.register_blueprint(organizations_bp)
 api_bp.register_blueprint(commissions_bp)
@@ -19,3 +20,4 @@ api_bp.register_blueprint(users_extended_bp)
 api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
 api_bp.register_blueprint(short_rate_bp)
+api_bp.register_blueprint(adj_bp)

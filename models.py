@@ -1012,6 +1012,31 @@ class ShortRateCancellationTable(db.Model):
         return f"<ShortRateCancellationTable {self.name} ({self.table_type})>"
 
 
+class EarningsAdjustment(db.Model):
+    """
+    One-time manual adjustment to a single earnings payment month.
+
+    Used to reconcile drift where accounting processes old/orphaned transactions
+    that are no longer in the system, so the earnings totals match the insurer
+    statements.  The adjustment is applied as a signed dollar amount on top of
+    the calculated commission totals for the given payment_month.
+    """
+    __tablename__ = "earnings_adjustment"
+
+    id          = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    # Payment month the adjustment belongs to (YYYY-MM), e.g. "2025-03"
+    payment_month = db.Column(db.String(7), nullable=False, index=True)
+    # Signed adjustment amount in dollars (positive = add, negative = deduct)
+    amount      = db.Column(db.Numeric(14, 2), nullable=False)
+    description = db.Column(db.String(500), nullable=True)
+    created_by  = db.Column(db.String(200), nullable=True)
+    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at  = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f"<EarningsAdjustment {self.payment_month} {self.amount}>"
+
+
 # Commercial coverage information tied to a specific Term (policy term)
 class CommercialCoverage(db.Model):
     __tablename__ = "commercial_coverage"

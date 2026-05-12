@@ -409,6 +409,48 @@ def get_earnings():
         month['new_business'] = float(month['new_business'])
         month['renewal'] = float(month['renewal'])
         month['total'] = float(month['total'])
+
+    # ------------------------------------------------------------------
+    # Merge earnings adjustments
+    # ------------------------------------------------------------------
+    # Payment months for this fiscal year: Jan FY – Dec FY
+    fy_payment_months = [f"{fiscal_year}-{m:02d}" for m in range(1, 13)]
+    adj_rows = db.session.query(models.EarningsAdjustment).filter(
+        models.EarningsAdjustment.payment_month.in_(fy_payment_months)
+    ).all()
+
+    # Build a lookup: payment_month → list of adjustments
+    adj_by_month: dict = {}
+    for adj in adj_rows:
+        adj_by_month.setdefault(adj.payment_month, []).append(adj)
+
+    # Add adjustment total to each existing monthly row
+    for month in monthly_list:
+        adjs = adj_by_month.pop(month['month'], [])
+        adj_total = sum(float(a.amount) for a in adjs)
+        month['adjustment'] = adj_total
+        month['total'] = round(month['total'] + adj_total, 2)
+
+    # Months that have adjustments but no transaction data → add synthetic rows
+    for pm, adjs in adj_by_month.items():
+        adj_total = sum(float(a.amount) for a in adjs)
+        monthly_list.append({
+            'month': pm,
+            'new_business': 0.0,
+            'renewal': 0.0,
+            'adjustment': adj_total,
+            'total': round(adj_total, 2),
+            'policy_count': 0,
+        })
+
+    monthly_list.sort(key=lambda x: x['month'])
+
+    # Ensure adjustment key exists on all rows (zero if no adjustment)
+    for month in monthly_list:
+        month.setdefault('adjustment', 0.0)
+
+    # Recalculate summary totals to include adjustments
+    total_commission = sum(m['total'] for m in monthly_list)
     
     # Convert LOB breakdown
     lob_list = [
@@ -440,7 +482,7 @@ def get_earnings():
         'summary': {
             'new_business': float(new_business_total),
             'renewal': float(renewal_total),
-            'total': float(new_business_total + renewal_total),
+            'total': round(float(new_business_total + renewal_total) + sum(float(a.amount) for a in adj_rows), 2),
             'policy_count': len(events)
         },
         'monthly': monthly_list,
