@@ -16,7 +16,7 @@
       @close="mobileDrawerOpen = false"
     />
 
-    <!-- Main content area -->
+    <!-- Main content are -->
     <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
       <!-- Top header -->
       <AppHeader @toggle-sidebar="handleToggleSidebar" />
