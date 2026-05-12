@@ -896,6 +896,37 @@ def change_customer_code(old_customer_code):
             sa.delete(models.Client).where(models.Client.customer_code == old_customer_code)
         )
 
+        # Step 4: Rename client document directories on disk.
+        dirs_renamed = DocumentService.rename_client_directory(old_customer_code, new_customer_code)
+        affected_records['directories_renamed'] = dirs_renamed
+
+        # Log the change
+        create_audit_log(
+            db,
+            operation='customer_code_change',
+            entity_type='client',
+            entity_id=new_customer_code,
+            changes={
+                'old_customer_code': old_customer_code,
+                'new_customer_code': new_customer_code,
+                'affected_records': affected_records
+            },
+            note=f"Changed customer code from {old_customer_code} to {new_customer_code}"
+        )
+        db.session.commit()
+
+        return jsonify({
+            'message': 'Customer code changed successfully',
+            'old_code': old_customer_code,
+            'new_code': new_customer_code,
+            'affected_records': affected_records
+        }), 200
+
+    except Exception as e:
+        db.session.rollback()
+        logger.exception('Failed to change customer code')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
 
 # ── Client Financials ────────────────────────────────────────────────────────
 
@@ -1020,37 +1051,3 @@ def get_client_financials(customer_code):
             'lifetime_premium': lifetime_premium,
         }
     })
-        
-        # Commit all changes
-        db.session.commit()
-
-        # Step 4: Rename client document directories on disk.
-        dirs_renamed = DocumentService.rename_client_directory(old_customer_code, new_customer_code)
-        affected_records['directories_renamed'] = dirs_renamed
-        
-        # Log the change
-        create_audit_log(
-            db,
-            operation='customer_code_change',
-            entity_type='client',
-            entity_id=new_customer_code,
-            changes={
-                'old_customer_code': old_customer_code,
-                'new_customer_code': new_customer_code,
-                'affected_records': affected_records
-            },
-            note=f"Changed customer code from {old_customer_code} to {new_customer_code}"
-        )
-        db.session.commit()
-        
-        return jsonify({
-            'message': 'Customer code changed successfully',
-            'old_code': old_customer_code,
-            'new_code': new_customer_code,
-            'affected_records': affected_records
-        }), 200
-        
-    except Exception as e:
-        db.session.rollback()
-        logger.exception('Failed to change customer code')
-        return jsonify({'error': 'An unexpected error occurred'}), 500
