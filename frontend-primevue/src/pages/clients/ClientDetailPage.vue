@@ -202,6 +202,10 @@
                 {{ documents.length }}
               </span>
             </Tab>
+            <Tab value="financials">
+              <i class="pi pi-chart-bar mr-1.5" />
+              Financials
+            </Tab>
             <Tab v-if="client?.customer_type === 'commercial'" value="commercial-apps">
               <i class="pi pi-briefcase mr-1.5" />
               Commercial Applications
@@ -647,6 +651,171 @@
               </DataTable>
             </TabPanel>
 
+            <!-- ─── Financials ──────────────────────────────────────── -->
+            <TabPanel value="financials">
+              <div v-if="loadingFinancials" class="flex justify-center py-10">
+                <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
+              </div>
+
+              <template v-else-if="financials">
+                <!-- KPI row -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  <div class="bg-surface-50 rounded-lg p-4">
+                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Lifetime Commission</p>
+                    <p class="text-2xl font-bold text-primary m-0">{{ formatCurrency(financials.lifetime_commission) }}</p>
+                  </div>
+                  <div class="bg-surface-50 rounded-lg p-4">
+                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Lifetime Premium</p>
+                    <p class="text-2xl font-bold text-surface-700 m-0">{{ formatCurrency(financials.lifetime_premium) }}</p>
+                  </div>
+                  <div class="bg-surface-50 rounded-lg p-4">
+                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Policies</p>
+                    <p class="text-2xl font-bold text-surface-700 m-0">{{ financials.policy_summary.length }}</p>
+                  </div>
+                  <div class="bg-surface-50 rounded-lg p-4">
+                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
+                    <p class="text-2xl font-bold text-surface-700 m-0">{{ financials.transactions.length }}</p>
+                  </div>
+                </div>
+
+                <!-- Year-by-year summary -->
+                <div class="mb-6">
+                  <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider m-0 mb-3">Annual Summary</h3>
+                  <DataTable :value="financials.yearly_summary" size="small" striped-rows>
+                    <template #empty><div class="text-center py-6 text-sm text-surface-400">No data.</div></template>
+                    <Column header="Year" style="width: 80px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ d.year }}</span>
+                      </template>
+                    </Column>
+                    <Column header="New Business">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-emerald-700">{{ formatCurrency(d.new_biz_commission) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Renewals">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-blue-700">{{ formatCurrency(d.renewal_commission) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Total Commission">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-primary">{{ formatCurrency(d.total_commission) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Total Premium">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ formatCurrency(d.total_premium) }}</span>
+                      </template>
+                    </Column>
+                  </DataTable>
+                </div>
+
+                <!-- Per-policy lifetime summary -->
+                <div class="mb-6">
+                  <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider m-0 mb-3">By Policy</h3>
+                  <DataTable :value="financials.policy_summary" size="small" striped-rows>
+                    <template #empty><div class="text-center py-6 text-sm text-surface-400">No data.</div></template>
+                    <Column header="Policy #" style="min-width: 130px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ d.policy_number || '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="LOB">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-700">{{ d.line_of_business ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Insurer">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-700">{{ d.insurance_company ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Premium">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ formatCurrency(d.total_premium) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Commission">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-primary">{{ formatCurrency(d.total_commission) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="First Txn" style="width: 110px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-500">{{ d.first_date ? formatDate(d.first_date) : '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Last Txn" style="width: 110px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-500">{{ d.last_date ? formatDate(d.last_date) : '—' }}</span>
+                      </template>
+                    </Column>
+                  </DataTable>
+                </div>
+
+                <!-- Full transaction list -->
+                <div>
+                  <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider m-0 mb-3">Transaction History</h3>
+                  <DataTable
+                    :value="financials.transactions"
+                    size="small"
+                    striped-rows
+                    paginator
+                    :rows="50"
+                    :rows-per-page-options="[25, 50, 100]"
+                  >
+                    <template #empty><div class="text-center py-6 text-sm text-surface-400">No transactions.</div></template>
+                    <Column header="Date" style="width: 110px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-700">{{ d.date ? formatDate(d.date) : '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Policy #" style="min-width: 130px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ d.policy_number ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Type" style="width: 70px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-500">{{ d.type ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="LOB">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-700">{{ d.lob ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Insurer">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-700">{{ d.insurer ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Statement" style="width: 100px">
+                      <template #body="{ data: d }">
+                        <span class="text-sm text-surface-500">{{ d.statement_month ?? '—' }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Premium" style="width: 110px" class="text-right">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-surface-900">{{ formatCurrency(d.premium) }}</span>
+                      </template>
+                    </Column>
+                    <Column header="Commission" style="width: 120px" class="text-right">
+                      <template #body="{ data: d }">
+                        <span class="text-sm font-semibold text-primary">{{ formatCurrency(d.commission) }}</span>
+                      </template>
+                    </Column>
+                  </DataTable>
+                </div>
+              </template>
+
+              <div v-else class="text-center py-10 text-surface-400 text-sm">
+                <i class="pi pi-chart-bar text-4xl mb-3 block opacity-30" />
+                <p class="m-0">No financial data available.</p>
+              </div>
+            </TabPanel>
+
           </TabPanels>
         </Tabs>
       </template>
@@ -856,6 +1025,7 @@ import IssueQuoteDialog from '@/components/policies/IssueQuoteDialog.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
 import ShortRateCalculatorDialog from '@/components/insurance/ShortRateCalculatorDialog.vue'
 import { activitiesApi } from '@/services/activitiesApi'
+import { saveRecentClient } from '@/utils/recentClients'
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
 const InfoField = defineComponent({
@@ -942,6 +1112,24 @@ interface ClientDocument {
 }
 const documents = ref<ClientDocument[]>([])
 const loadingDocuments = ref(false)
+
+// Financials
+const financials = ref<import('@/services/clientsApi').ClientFinancials | null>(null)
+const loadingFinancials = ref(false)
+const financialsLoaded = ref(false)
+
+async function loadFinancials() {
+  if (financialsLoaded.value) return
+  loadingFinancials.value = true
+  try {
+    financials.value = await clientsApi.getFinancials(customerCode.value)
+    financialsLoaded.value = true
+  } catch {
+    financials.value = null
+  } finally {
+    loadingFinancials.value = false
+  }
+}
 
 // ── Actions menu ────────────────────────────────────────────────────────────
 const actionsMenu = ref()
@@ -1565,6 +1753,7 @@ watch(activeTab, (tab) => {
   if (tab === 'activities' && !activities.value.length && !loadingActivities.value) loadActivities()
   if (tab === 'commercial-apps' && !commercialApps.value.length && !loadingCommercialApps.value) loadCommercialApps()
   if (tab === 'documents' && !documents.value.length && !loadingDocuments.value) loadDocuments()
+  if (tab === 'financials' && !financialsLoaded.value && !loadingFinancials.value) loadFinancials()
   // quotes tab uses already-loaded client.value.policies (no separate load needed)
 })
 
@@ -1582,6 +1771,16 @@ async function load() {
   error.value = null
   try {
     client.value = await clientsApi.get(customerCode.value, ['policies', 'events'])
+    // Save to recent clients for GlobalSearch history
+    if (client.value) {
+      const rec: import('@/utils/recentClients').RecentClientRecord = {
+        customer_code: client.value.customer_code,
+        name: client.value.name,
+      }
+      if (client.value.city) rec.city = client.value.city
+      if (client.value.province) rec.province = client.value.province
+      saveRecentClient(rec)
+    }
     // Pre-load activities in background
     loadActivities()
   } catch (e: unknown) {
@@ -1592,6 +1791,13 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  // Honor ?tab= query param from GlobalSearch navigation
+  const tabParam = route.query.tab
+  if (typeof tabParam === 'string' && tabParam) {
+    activeTab.value = tabParam
+  }
+  load()
+})
 </script>
 

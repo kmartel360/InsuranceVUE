@@ -5,114 +5,160 @@ from flask import Blueprint, request, jsonify
 import logging
 logger = logging.getLogger(__name__)
 from apifairy import other_responses
-from datetime import datetime, date
-from sqlalchemy import and_, or_
-from models import Policy, Client, LineOfBusiness
+from datetime import datetime, date, timedelta
+from sqlalchemy import and_
+from models import Policy, Client
 from app.extensions import db
 from app.api.schemas import PolicySchema
 
 renewals_bp = Blueprint('renewals', __name__, url_prefix='/api/renewals')
-policy_schema = PolicySchema()
+
+VALID_RENEWAL_STATUSES = {'pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed'}
+
+
+def _build_date_range(month_str, window_days):
+    """Return (range_start, range_end, label) from either a month string or a day window."""
+    today = date.today()
+    if window_days is not None:
+        range_start = today
+        range_end = today + timedelta(days=int(window_days))
+        label = f'next_{window_days}_days'
+        return range_start, range_end, label
+    # month=YYYY-MM
+    year, month = map(int, month_str.split('-'))
+    range_start = date(year, month, 1)
+    range_end = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    return range_start, range_end, month_str
+
+
+def _fetch_renewals(range_start, range_end):
+    """Return policies expiring in [range_start, range_end) that have not yet been renewed."""
+    expiring = Policy.query.filter(
+        and_(
+            Policy.expiry_date >= range_start,
+            Policy.expiry_date < range_end,
+            Policy.is_active == True,
+            Policy.issued_at != None,
+        )
+    ).all()
+
+    result = []
+    for policy in expiring:
+        has_renewal = Policy.query.filter(
+            and_(
+                Policy.policy_number == policy.policy_number,
+                Policy.start_date >= policy.expiry_date,
+                Policy.id != policy.id,
+            )
+        ).first()
+        if not has_renewal:
+            result.append(policy)
+    return result
 
 
 @renewals_bp.route('', methods=['GET'])
-@other_responses({400: 'Invalid month format', 500: 'Internal server error'})
+@other_responses({400: 'Invalid parameters', 500: 'Internal server error'})
 def get_renewals():
     """
-    Get policies expiring in a specific month that haven't been renewed yet with pagination.
-    
-    Query params:
-    - month: YYYY-MM format (required)
-    - page: Page number (default: 1)
-    - per_page: Items per page (default: 25)
-    
-    Returns policies that:
-    1. Expire in the specified month
-    2. Are active (is_active = True)
-    3. Don't have a subsequent renewal (no policy with same policy_number and later start_date)
+    Get policies expiring in a date range that have not yet been renewed.
+
+    Query params (provide one):
+    - month: YYYY-MM — all policies expiring in that calendar month
+    - window: 30 | 60 | 90 — policies expiring within N days from today
+
+    Optional:
+    - page: page number (default 1)
+    - per_page: items per page (default 25)
     """
     try:
         month_str = request.args.get('month')
-        if not month_str:
-            return jsonify({'error': 'month parameter required (format: YYYY-MM)'}), 400
-        
+        window_str = request.args.get('window')
+
+        if not month_str and not window_str:
+            return jsonify({'error': 'Provide either month (YYYY-MM) or window (30/60/90)'}), 400
+
+        if window_str and window_str not in ('30', '60', '90'):
+            return jsonify({'error': 'window must be 30, 60, or 90'}), 400
+
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 25, type=int)
-        
-        # Parse month (YYYY-MM format)
-        year, month = map(int, month_str.split('-'))
-        
-        # Get first and last day of the month
-        month_start = date(year, month, 1)
-        if month == 12:
-            month_end = date(year + 1, 1, 1)
-        else:
-            month_end = date(year, month + 1, 1)
-        
-        # Find policies expiring in this month that are active
-        expiring_policies = Policy.query.filter(
-            and_(
-                Policy.expiry_date >= month_start,
-                Policy.expiry_date < month_end,
-                Policy.is_active == True
-            )
-        ).all()
-        
-        # Filter out policies that already have renewals
-        # A policy has a renewal if there's another policy with:
-        # - Same policy_number
-        # - Start date on or after this policy's expiry date
-        result_policies = []
-        for policy in expiring_policies:
-            # Check if there's a renewal for this policy
-            has_renewal = Policy.query.filter(
-                and_(
-                    Policy.policy_number == policy.policy_number,
-                    Policy.start_date >= policy.expiry_date,
-                    Policy.id != policy.id
-                )
-            ).first()
-            
-            if not has_renewal:
-                result_policies.append(policy)
-        
-        # Apply pagination to result set
+
+        window_days = int(window_str) if window_str else None
+        range_start, range_end, label = _build_date_range(month_str, window_days)
+
+        result_policies = _fetch_renewals(range_start, range_end)
+
         total = len(result_policies)
         start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_policies = result_policies[start_idx:end_idx]
-        
-        # Serialize policies using schema
+        paginated = result_policies[start_idx: start_idx + per_page]
+
         schema = PolicySchema(many=True, only=[
             'id', 'policy_number', 'client_customer_code', 'start_date', 'expiry_date',
             'premium', 'latest_premium', 'line_of_business_id', 'line_of_business',
             'insurance_company_id', 'insurance_company', 'commission_agreement_id',
-            'is_active', 'is_renewal'
+            'is_active', 'is_renewal', 'renewal_status',
         ])
-        terms = schema.dump(paginated_policies)
-        
-        # Add client_name and aliases for backward compatibility
+        terms = schema.dump(paginated)
+
+        # Enrich with client name and backward-compat aliases
+        client_cache = {}
         for i, term in enumerate(terms):
-            policy = paginated_policies[i]
-            client = Client.query.filter_by(customer_code=policy.client_customer_code).first()
+            code = paginated[i].client_customer_code
+            if code not in client_cache:
+                client_cache[code] = Client.query.filter_by(customer_code=code).first()
+            client = client_cache[code]
             term['client_name'] = client.name if client else None
             term['customer_code'] = term['client_customer_code']
             term['client_id'] = term['client_customer_code']
-        
-        # Sort by client name
+
         terms.sort(key=lambda x: (x.get('client_name') or x.get('customer_code') or '').lower())
-        
+
         return jsonify({
-            'terms': terms,
-            'month': month_str,
-            'count': len(terms),
-            'total': total,
-            'page': page,
-            'per_page': per_page
+            'success': True,
+            'data': {
+                'terms': terms,
+                'label': label,
+                'count': len(terms),
+                'total': total,
+                'page': page,
+                'per_page': per_page,
+            }
         })
-        
+
     except ValueError:
         return jsonify({'error': 'Invalid month format. Use YYYY-MM.'}), 400
-    except Exception as e:
+    except Exception:
         logger.exception('Failed to get renewals')
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+
+@renewals_bp.route('/<int:policy_id>/status', methods=['PATCH'])
+def update_renewal_status(policy_id):
+    """
+    Update the renewal pipeline status for a policy.
+
+    Body: { "renewal_status": "pending|contacted|quoted|renewed|lost|non_renewed" }
+    """
+    try:
+        body = request.get_json(silent=True) or {}
+        new_status = body.get('renewal_status', '').strip()
+
+        if new_status not in VALID_RENEWAL_STATUSES:
+            return jsonify({
+                'error': 'Invalid renewal_status',
+                'allowed': sorted(VALID_RENEWAL_STATUSES),
+            }), 422
+
+        policy = Policy.query.get(policy_id)
+        if policy is None:
+            return jsonify({'error': 'Policy not found'}), 404
+
+        policy.renewal_status = new_status
+        db.session.commit()
+
+        return jsonify({'success': True, 'data': {'id': policy_id, 'renewal_status': new_status}})
+
+    except Exception:
+        db.session.rollback()
+        logger.exception('Failed to update renewal status')
         return jsonify({'error': 'An unexpected error occurred'}), 500

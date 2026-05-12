@@ -922,3 +922,119 @@ def get_top_insurance_companies():
         logger.exception('An error occurred')
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
+
+@api_bp.route('/analytics/renewal-pipeline-summary', methods=['GET'])
+def get_renewal_pipeline_summary():
+    """
+    Current-month renewal pipeline status breakdown.
+    Returns counts and total premium at risk for each renewal_status,
+    scoped to active policies expiring in the current calendar month.
+    """
+    from datetime import date as _date
+    today = _date.today()
+    month_start = today.replace(day=1)
+    if today.month == 12:
+        month_end = _date(today.year + 1, 1, 1)
+    else:
+        month_end = _date(today.year, today.month + 1, 1)
+
+    rows = db.session.query(
+        models.Policy.renewal_status,
+        func.count(models.Policy.id).label('count'),
+        func.sum(
+            func.coalesce(models.Policy.latest_premium, models.Policy.premium)
+        ).label('total_premium'),
+    ).filter(
+        models.Policy.is_active == True,
+        models.Policy.expiry_date >= month_start,
+        models.Policy.expiry_date < month_end,
+    ).group_by(models.Policy.renewal_status).all()
+
+    statuses = ['pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed']
+    lookup = {r.renewal_status: r for r in rows}
+
+    result = []
+    for s in statuses:
+        r = lookup.get(s)
+        result.append({
+            'status': s,
+            'count': r.count if r else 0,
+            'total_premium': float(r.total_premium or 0) if r else 0.0,
+        })
+
+    total_count = sum(x['count'] for x in result)
+    total_premium = sum(x['total_premium'] for x in result)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'month': month_start.strftime('%Y-%m'),
+            'statuses': result,
+            'total_count': total_count,
+            'total_premium': total_premium,
+        }
+    })
+
+
+@api_bp.route('/analytics/statements-pending', methods=['GET'])
+def get_statements_pending():
+    """
+    Count and total value of unreconciled (unmatched) statement items.
+    """
+    row = db.session.query(
+        func.count(models.StatementItem.id).label('count'),
+        func.sum(models.StatementItem.raw_commission).label('total_commission'),
+    ).filter(
+        models.StatementItem.match_status == models.StatementItem.MATCH_UNMATCHED
+    ).one()
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'unmatched_count': row.count or 0,
+            'total_commission': float(row.total_commission or 0),
+        }
+    })
+
+
+@api_bp.route('/analytics/commission-trend', methods=['GET'])
+def get_commission_trend():
+    """
+    Monthly total commission for the last N months (default 6).
+    Based on PolicyEvent.transaction_date (non-deleted events).
+    """
+    try:
+        months = min(int(request.args.get('months', 6)), 24)
+    except (ValueError, TypeError):
+        months = 6
+
+    from datetime import date as _date
+    from dateutil.relativedelta import relativedelta as _rd
+    today = _date.today()
+    month_start = today.replace(day=1)
+    window_start = month_start - _rd(months=months - 1)
+
+    rows = db.session.query(
+        extract('year',  models.PolicyEvent.transaction_date).label('yr'),
+        extract('month', models.PolicyEvent.transaction_date).label('mo'),
+        func.sum(
+            func.coalesce(models.PolicyEvent.actual_commission, 0)
+        ).label('commission'),
+    ).filter(
+        models.PolicyEvent.transaction_date >= window_start,
+        models.PolicyEvent.deleted_at.is_(None),
+    ).group_by('yr', 'mo').order_by('yr', 'mo').all()
+
+    lookup = {(int(r.yr), int(r.mo)): float(r.commission or 0) for r in rows}
+
+    result = []
+    for i in range(months):
+        d = month_start - _rd(months=months - 1 - i)
+        result.append({
+            'month': d.strftime('%Y-%m'),
+            'label': d.strftime('%b'),
+            'commission': lookup.get((d.year, d.month), 0.0),
+        })
+
+    return jsonify({'success': True, 'data': result})
+

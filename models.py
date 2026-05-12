@@ -688,6 +688,8 @@ class Policy(db.Model):
     last_statement_date = db.Column(db.Date)
     # Policy lifecycle: active | cancelled | lapsed | non_renewed | expired
     policy_status = db.Column(db.String(20), nullable=False, default='active')
+    # Renewal pipeline tracking: pending | contacted | quoted | renewed | lost | non_renewed
+    renewal_status = db.Column(db.String(20), nullable=False, default='pending')
     cancellation_date = db.Column(db.Date, nullable=True)  # Effective date for XLC events
     # Timestamp when the policy was officially issued (NULL = still a quote/unissued)
     issued_at = db.Column(db.DateTime, nullable=True)

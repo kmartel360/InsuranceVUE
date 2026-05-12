@@ -895,6 +895,131 @@ def change_customer_code(old_customer_code):
         db.session.execute(
             sa.delete(models.Client).where(models.Client.customer_code == old_customer_code)
         )
+
+
+# ── Client Financials ────────────────────────────────────────────────────────
+
+@api_bp.route('/clients/<customer_code>/financials', methods=['GET'])
+def get_client_financials(customer_code):
+    """
+    Return financial history for a client.
+
+    Response:
+    {
+      "success": true,
+      "data": {
+        "yearly_summary": [{"year": 2025, "new_biz_commission": 0.0, "renewal_commission": 0.0, "total_commission": 0.0, "total_premium": 0.0}],
+        "policy_summary": [{"policy_number": "...", "line_of_business": "...", "insurance_company": "...", "total_premium": 0.0, "total_commission": 0.0, "first_date": "...", "last_date": "..."}],
+        "transactions": [{"date": "...", "policy_number": "...", "type": "...", "lob": "...", "insurer": "...", "premium": 0.0, "commission": 0.0, "statement_month": "..."}],
+        "lifetime_commission": 0.0,
+        "lifetime_premium": 0.0
+      }
+    }
+    """
+    from sqlalchemy import func, case, Integer
+    from decimal import Decimal
+
+    # Verify client exists
+    models.Client.query.filter_by(customer_code=customer_code).first_or_404()
+
+    events = (
+        models.PolicyEvent.query
+        .filter(
+            models.PolicyEvent.client_customer_code == customer_code,
+            models.PolicyEvent.deleted_at == None,
+        )
+        .options(
+            db.joinedload(models.PolicyEvent.line_of_business_rel),
+            db.joinedload(models.PolicyEvent.insurance_company_rel),
+        )
+        .order_by(models.PolicyEvent.transaction_date.desc().nullslast())
+        .all()
+    )
+
+    # ── Year-by-year aggregation ─────────────────────────────────────────────
+    yearly: dict[int, dict] = {}
+    for ev in events:
+        ref_date = ev.transaction_date or ev.start_date
+        if ref_date is None:
+            continue
+        yr = ref_date.year
+        if yr not in yearly:
+            yearly[yr] = {'year': yr, 'new_biz_commission': 0.0, 'renewal_commission': 0.0,
+                          'total_commission': 0.0, 'total_premium': 0.0}
+        comm = float(ev.actual_commission or ev.commission_amount() or 0)
+        prem = float(ev.premium or 0)
+        yearly[yr]['total_commission'] += comm
+        yearly[yr]['total_premium'] += prem
+        tt = (ev.transaction_type or '').upper()
+        if tt in ('RWL',):
+            yearly[yr]['renewal_commission'] += comm
+        elif tt in ('NBS',):
+            yearly[yr]['new_biz_commission'] += comm
+
+    for yr in yearly.values():
+        for k in ('new_biz_commission', 'renewal_commission', 'total_commission', 'total_premium'):
+            yr[k] = round(yr[k], 2)
+
+    yearly_list = sorted(yearly.values(), key=lambda x: x['year'], reverse=True)
+
+    # ── Per-policy summary ───────────────────────────────────────────────────
+    policy_map: dict[str, dict] = {}
+    for ev in events:
+        pnum = ev.policy_number or ''
+        if pnum not in policy_map:
+            policy_map[pnum] = {
+                'policy_number': pnum,
+                'line_of_business': ev.line_of_business_rel.name if ev.line_of_business_rel else None,
+                'insurance_company': ev.insurance_company_rel.name if ev.insurance_company_rel else None,
+                'total_premium': 0.0,
+                'total_commission': 0.0,
+                'first_date': None,
+                'last_date': None,
+            }
+        entry = policy_map[pnum]
+        entry['total_premium'] += float(ev.premium or 0)
+        entry['total_commission'] += float(ev.actual_commission or ev.commission_amount() or 0)
+        ref_date = str(ev.transaction_date or ev.start_date or '')
+        if ref_date:
+            if entry['first_date'] is None or ref_date < entry['first_date']:
+                entry['first_date'] = ref_date
+            if entry['last_date'] is None or ref_date > entry['last_date']:
+                entry['last_date'] = ref_date
+
+    for p in policy_map.values():
+        p['total_premium'] = round(p['total_premium'], 2)
+        p['total_commission'] = round(p['total_commission'], 2)
+
+    policy_list = sorted(policy_map.values(), key=lambda x: x['total_commission'], reverse=True)
+
+    # ── Transaction list ─────────────────────────────────────────────────────
+    transactions = []
+    for ev in events:
+        transactions.append({
+            'id': ev.id,
+            'date': str(ev.transaction_date or ev.start_date or ''),
+            'policy_number': ev.policy_number,
+            'type': ev.transaction_type,
+            'lob': ev.line_of_business_rel.name if ev.line_of_business_rel else None,
+            'insurer': ev.insurance_company_rel.name if ev.insurance_company_rel else None,
+            'premium': round(float(ev.premium or 0), 2),
+            'commission': round(float(ev.actual_commission or ev.commission_amount() or 0), 2),
+            'statement_month': ev.statement_month,
+        })
+
+    lifetime_commission = round(sum(t['commission'] for t in transactions), 2)
+    lifetime_premium = round(sum(t['premium'] for t in transactions), 2)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'yearly_summary': yearly_list,
+            'policy_summary': policy_list,
+            'transactions': transactions,
+            'lifetime_commission': lifetime_commission,
+            'lifetime_premium': lifetime_premium,
+        }
+    })
         
         # Commit all changes
         db.session.commit()

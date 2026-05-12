@@ -111,6 +111,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     commission_rate = ma.auto_field()
     last_statement_date = ma.auto_field()
     policy_status = ma.auto_field()
+    renewal_status = ma.auto_field()
     cancellation_date = ma.auto_field()
     issued_at = ma.auto_field(dump_only=True)
     insurance_company_id = ma.auto_field()

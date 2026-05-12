@@ -1,61 +1,130 @@
 <template>
-  <div class="p-6">
-    <!-- Header ------------------------------------------------------------->
-    <div class="mb-6">
+  <div class="p-6 space-y-5">
+
+    <!-- ── Header ──────────────────────────────────────────────────────────── -->
+    <div>
       <h2 class="text-xl font-semibold text-surface-900 m-0">Renewals</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">Policies expiring in the selected month</p>
+      <p class="text-sm text-surface-500 m-0 mt-0.5">Pipeline view of upcoming policy renewals</p>
     </div>
 
-    <!-- Month selector ----------------------------------------------------->
-    <div class="flex items-end gap-3 mb-6">
-      <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Month</label>
-        <InputText
-          v-model="selectedMonth"
-          type="month"
-          class="w-52"
-          @change="loadRenewals"
-        />
+    <!-- ── Quick filter toolbar ────────────────────────────────────────────── -->
+    <div class="flex flex-wrap items-center gap-3">
+      <SelectButton
+        v-model="activeFilter"
+        :options="filterOptions"
+        option-label="label"
+        option-value="value"
+        @change="onFilterChange"
+      />
+      <div v-if="activeFilter === 'month'" class="flex items-center gap-2">
+        <InputText v-model="selectedMonth" type="month" class="w-44" @change="loadRenewals" />
+        <Button label="Load" icon="pi pi-search" size="small" @click="loadRenewals" />
       </div>
-      <Button label="Load" icon="pi pi-search" @click="loadRenewals" />
     </div>
 
-    <!-- Loading ------------------------------------------------------------>
+    <!-- ── Loading ─────────────────────────────────────────────────────────── -->
     <div v-if="loading" class="flex items-center justify-center py-20">
       <i class="pi pi-spin pi-spinner text-3xl text-surface-400" />
     </div>
 
-    <!-- Empty state --------------------------------------------------------->
-    <div v-else-if="terms.length === 0" class="text-center py-20">
-      <i class="pi pi-calendar-times text-5xl text-surface-300 mb-4 block" />
-      <p class="text-sm font-semibold text-surface-700 m-0">No policies expiring in {{ selectedMonthLabel }}</p>
-      <p class="text-sm text-surface-400 m-0 mt-1">Try selecting a different month</p>
-    </div>
-
-    <!-- Results ----------------------------------------------------------->
     <template v-else>
-      <p class="text-sm text-surface-500 mb-3">
-        <span class="font-semibold text-surface-900">{{ terms.length }}</span>
-        {{ terms.length === 1 ? 'policy' : 'policies' }} expiring in {{ selectedMonthLabel }}
-      </p>
 
+      <!-- ── KPI row ───────────────────────────────────────────────────────── -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card class="!shadow-sm">
+          <template #content>
+            <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Expiring</p>
+            <p class="text-2xl font-bold text-surface-700 m-0 mt-1">{{ terms.length }}</p>
+          </template>
+        </Card>
+        <Card class="!shadow-sm">
+          <template #content>
+            <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Premium at Risk</p>
+            <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ fmtShort(totalPremium) }}</p>
+          </template>
+        </Card>
+        <Card class="!shadow-sm">
+          <template #content>
+            <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Actioned</p>
+            <p class="text-2xl font-bold text-blue-600 m-0 mt-1">{{ actionedCount }}</p>
+            <p class="text-xs text-surface-400 m-0">of {{ terms.length }}</p>
+          </template>
+        </Card>
+        <Card class="!shadow-sm">
+          <template #content>
+            <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Renewed</p>
+            <p class="text-2xl font-bold text-emerald-600 m-0 mt-1">{{ renewedCount }}</p>
+          </template>
+        </Card>
+      </div>
+
+      <!-- ── Filter chips ──────────────────────────────────────────────────── -->
+      <div
+        v-if="uniqueInsurers.length > 0 || uniqueLobs.length > 0"
+        class="flex flex-wrap gap-2 items-center"
+      >
+        <span class="text-xs text-surface-400 uppercase tracking-wide mr-1">Filter:</span>
+        <button
+          v-for="ins in uniqueInsurers"
+          :key="'ins-' + ins"
+          class="text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer"
+          :class="activeInsurers.includes(ins)
+            ? 'bg-primary text-white border-primary'
+            : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'"
+          @click="toggleInsurer(ins)"
+        >
+          {{ ins }}
+        </button>
+        <div v-if="uniqueInsurers.length && uniqueLobs.length" class="w-px h-4 bg-surface-200" />
+        <button
+          v-for="lob in uniqueLobs"
+          :key="'lob-' + lob"
+          class="text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer"
+          :class="activeLobs.includes(lob)
+            ? 'bg-primary text-white border-primary'
+            : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'"
+          @click="toggleLob(lob)"
+        >
+          {{ lob }}
+        </button>
+        <button
+          v-if="activeInsurers.length || activeLobs.length"
+          class="text-xs text-surface-400 hover:text-surface-700 ml-1 cursor-pointer"
+          @click="clearFilters"
+        >
+          Clear ×
+        </button>
+      </div>
+
+      <!-- ── Empty state ───────────────────────────────────────────────────── -->
+      <div v-if="filteredTerms.length === 0" class="text-center py-20">
+        <i class="pi pi-calendar-times text-5xl text-surface-300 mb-4 block" />
+        <p class="text-sm font-semibold text-surface-700 m-0">No renewals found</p>
+        <p class="text-sm text-surface-400 m-0 mt-1">Try adjusting your filter</p>
+      </div>
+
+      <!-- ── Table ─────────────────────────────────────────────────────────── -->
       <DataTable
-        :value="terms"
+        v-else
+        :value="filteredTerms"
         size="small"
         row-hover
         striped-rows
-        :sort-field="'expiry_date'"
+        sort-field="expiry_date"
         :sort-order="1"
+        paginator
+        :rows="25"
+        :rows-per-page-options="[25, 50, 100]"
       >
-        <!-- Policy # -------------------------------------------------------->
-        <Column header="Policy #" sortable sort-field="policy_number">
+        <!-- Policy # -->
+        <Column header="Policy #" sortable sort-field="policy_number" style="min-width: 130px">
           <template #body="{ data }: { data: RenewalTerm }">
             <span class="text-sm font-semibold text-surface-900">{{ data.policy_number }}</span>
           </template>
         </Column>
 
-        <!-- Client ---------------------------------------------------------->
-        <Column header="Client" sortable sort-field="client_name">
+        <!-- Client -->
+        <Column header="Client" sortable sort-field="client_name" style="min-width: 160px">
           <template #body="{ data }: { data: RenewalTerm }">
             <RouterLink
               :to="`/clients/${data.customer_code}`"
@@ -66,32 +135,54 @@
           </template>
         </Column>
 
-        <!-- LOB ------------------------------------------------------------->
-        <Column header="Line of Business" sortable sort-field="line_of_business">
+        <!-- LOB -->
+        <Column header="Line of Business" sortable sort-field="line_of_business" style="min-width: 130px">
           <template #body="{ data }: { data: RenewalTerm }">
             <span class="text-sm text-surface-700">{{ data.line_of_business || '—' }}</span>
           </template>
         </Column>
 
-        <!-- Expiry ---------------------------------------------------------->
-        <Column header="Expiry Date" sortable sort-field="expiry_date">
+        <!-- Insurer -->
+        <Column header="Insurer" sortable sort-field="insurance_company" style="min-width: 140px">
+          <template #body="{ data }: { data: RenewalTerm }">
+            <span class="text-sm text-surface-700">{{ data.insurance_company || '—' }}</span>
+          </template>
+        </Column>
+
+        <!-- Expiry -->
+        <Column header="Expiry" sortable sort-field="expiry_date" style="min-width: 110px">
           <template #body="{ data }: { data: RenewalTerm }">
             <span class="text-sm text-surface-700">{{ formatDate(data.expiry_date) }}</span>
           </template>
         </Column>
 
-        <!-- Premium --------------------------------------------------------->
-        <Column header="Premium" sortable sort-field="premium">
+        <!-- Premium -->
+        <Column header="Premium" sortable sort-field="premium" style="min-width: 120px">
           <template #body="{ data }: { data: RenewalTerm }">
-            <span v-if="data.premium" class="text-sm font-semibold text-surface-900">
+            <span v-if="data.premium != null" class="text-sm font-semibold text-surface-900">
               ${{ formatCurrency(data.premium) }}
             </span>
             <span v-else class="text-surface-300">—</span>
           </template>
         </Column>
 
-        <!-- Actions --------------------------------------------------------->
-        <Column header="Actions" style="width: 14rem">
+        <!-- Renewal Status -->
+        <Column header="Pipeline Status" style="min-width: 165px">
+          <template #body="{ data }: { data: RenewalTerm }">
+            <Select
+              :model-value="data.renewal_status"
+              :options="statusOptions"
+              option-label="label"
+              option-value="value"
+              class="w-full"
+              :pt="{ root: { class: 'h-8' }, label: { class: 'text-xs py-1.5' } }"
+              @change="(e: { value: string }) => updateStatus(data, e.value)"
+            />
+          </template>
+        </Column>
+
+        <!-- Actions -->
+        <Column header="Actions" style="width: 13rem">
           <template #body="{ data }: { data: RenewalTerm }">
             <div class="flex gap-2">
               <Button
@@ -116,9 +207,10 @@
           <div class="text-center py-8 text-sm text-surface-400">No renewals found</div>
         </template>
       </DataTable>
+
     </template>
 
-    <!-- Policy Action Dialog ---------------------------------------------->
+    <!-- ── Policy Action Dialog ─────────────────────────────────────────────── -->
     <PolicyActionDialog
       v-model="showActionDialog"
       :policy="selectedPolicy"
@@ -127,21 +219,28 @@
       @success="onActionSuccess"
       @error="onActionError"
     />
+
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import SelectButton from 'primevue/selectbutton'
+import Select from 'primevue/select'
+import Card from 'primevue/card'
 import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
 import { api } from '@/services/api'
 import type { Policy } from '@/services/clientsApi'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type RenewalStatus = 'pending' | 'contacted' | 'quoted' | 'renewed' | 'lost' | 'non_renewed'
 
 interface RenewalTerm {
   id: number
@@ -157,13 +256,33 @@ interface RenewalTerm {
   premium?: number
   commission_rate?: number
   commission_agreement_id?: number | null
+  renewal_status: RenewalStatus
 }
 
 type PolicyAction = 'renewal' | 'non_renew'
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
-const toast = useToast()
+const toast  = useToast()
+const route  = useRoute()
+
+// ─── Filter config ────────────────────────────────────────────────────────────
+
+const filterOptions = [
+  { label: 'This Month', value: 'month' },
+  { label: '30 Days',    value: '30' },
+  { label: '60 Days',    value: '60' },
+  { label: '90 Days',    value: '90' },
+]
+
+const statusOptions: { label: string; value: RenewalStatus }[] = [
+  { label: 'Pending',     value: 'pending' },
+  { label: 'Contacted',   value: 'contacted' },
+  { label: 'Quoted',      value: 'quoted' },
+  { label: 'Renewed',     value: 'renewed' },
+  { label: 'Lost',        value: 'lost' },
+  { label: 'Non-Renewed', value: 'non_renewed' },
+]
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -172,30 +291,85 @@ function getCurrentMonth(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
+const activeFilter  = ref<string>('month')
 const selectedMonth = ref(getCurrentMonth())
-const terms = ref<RenewalTerm[]>([])
-const loading = ref(false)
+const terms         = ref<RenewalTerm[]>([])
+const loading       = ref(false)
+const activeInsurers = ref<string[]>([])
+const activeLobs     = ref<string[]>([])
 
-const showActionDialog = ref(false)
-const selectedPolicy = ref<Policy | null>(null)
+const showActionDialog    = ref(false)
+const selectedPolicy      = ref<Policy | null>(null)
 const selectedCustomerCode = ref<string>('')
-const selectedAction = ref<PolicyAction>('renewal')
+const selectedAction      = ref<PolicyAction>('renewal')
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
-const selectedMonthLabel = computed(() => {
-  if (!selectedMonth.value) return ''
-  const [year, month] = selectedMonth.value.split('-')
-  return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString('en-CA', { year: 'numeric', month: 'long' })
+const totalPremium = computed(() =>
+  terms.value.reduce((sum, t) => sum + (t.premium ?? 0), 0)
+)
+
+const actionedCount = computed(() =>
+  terms.value.filter(t => t.renewal_status !== 'pending').length
+)
+
+const renewedCount = computed(() =>
+  terms.value.filter(t => t.renewal_status === 'renewed').length
+)
+
+const uniqueInsurers = computed(() =>
+  [...new Set(terms.value.map(t => t.insurance_company).filter(Boolean) as string[])].sort()
+)
+
+const uniqueLobs = computed(() =>
+  [...new Set(terms.value.map(t => t.line_of_business).filter(Boolean) as string[])].sort()
+)
+
+const filteredTerms = computed(() => {
+  let result = terms.value
+  if (activeInsurers.value.length) {
+    result = result.filter(t => t.insurance_company && activeInsurers.value.includes(t.insurance_company))
+  }
+  if (activeLobs.value.length) {
+    result = result.filter(t => t.line_of_business && activeLobs.value.includes(t.line_of_business))
+  }
+  return result
 })
+
+// ─── Filter helpers ───────────────────────────────────────────────────────────
+
+function onFilterChange() {
+  if (activeFilter.value !== 'month') loadRenewals()
+}
+
+function toggleInsurer(ins: string) {
+  activeInsurers.value = activeInsurers.value.includes(ins)
+    ? activeInsurers.value.filter(i => i !== ins)
+    : [...activeInsurers.value, ins]
+}
+
+function toggleLob(lob: string) {
+  activeLobs.value = activeLobs.value.includes(lob)
+    ? activeLobs.value.filter(l => l !== lob)
+    : [...activeLobs.value, lob]
+}
+
+function clearFilters() {
+  activeInsurers.value = []
+  activeLobs.value = []
+}
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function loadRenewals() {
   loading.value = true
+  clearFilters()
   try {
-    const res = await api.get('/renewals', { params: { month: selectedMonth.value } })
-    terms.value = res.data.terms || []
+    const params: Record<string, string> = activeFilter.value === 'month'
+      ? { month: selectedMonth.value }
+      : { window: activeFilter.value }
+    const res = await api.get('/renewals', { params })
+    terms.value = (res.data.data?.terms ?? res.data.terms) || []
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load renewals', life: 4000 })
     terms.value = []
@@ -204,7 +378,27 @@ async function loadRenewals() {
   }
 }
 
-onMounted(loadRenewals)
+onMounted(() => {
+  const w = route.query.window as string | undefined
+  if (w && ['30', '60', '90'].includes(w)) {
+    activeFilter.value = w
+  }
+  loadRenewals()
+})
+
+// ─── Status update ────────────────────────────────────────────────────────────
+
+async function updateStatus(term: RenewalTerm, newStatus: string) {
+  const prev = term.renewal_status
+  term.renewal_status = newStatus as RenewalStatus
+  try {
+    await api.patch(`/renewals/${term.id}/status`, { renewal_status: newStatus })
+    toast.add({ severity: 'success', summary: 'Updated', detail: 'Pipeline status saved', life: 2500 })
+  } catch {
+    term.renewal_status = prev
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update status', life: 4000 })
+  }
+}
 
 // ─── Dialog helpers ───────────────────────────────────────────────────────────
 
@@ -271,6 +465,12 @@ function formatDate(dateStr?: string): string {
 }
 
 function formatCurrency(amount?: number): string {
-  return Number(amount ?? 0).toFixed(2)
+  return Number(amount ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function fmtShort(amount: number): string {
+  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`
+  if (amount >= 1_000) return `$${(amount / 1_000).toFixed(0)}K`
+  return `$${amount.toFixed(0)}`
 }
 </script>

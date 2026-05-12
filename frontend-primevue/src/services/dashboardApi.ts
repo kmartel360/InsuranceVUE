@@ -95,6 +95,30 @@ export interface CommercialApp {
   created_at: string | null
 }
 
+export interface RenewalPipelineStatus {
+  status: string
+  count: number
+  total_premium: number
+}
+
+export interface RenewalPipelineSummary {
+  month: string
+  statuses: RenewalPipelineStatus[]
+  total_count: number
+  total_premium: number
+}
+
+export interface StatementsPending {
+  unmatched_count: number
+  total_commission: number
+}
+
+export interface CommissionTrendPoint {
+  month: string
+  label: string
+  commission: number
+}
+
 export const dashboardApi = {
   getCardStats: (): Promise<CardStats> =>
     api.get<CardStats>('/dashboard/card-stats').then(r => r.data),
@@ -230,4 +254,17 @@ export const dashboardApi = {
     api.get('/commercial-applications', {
       params: { limit },
     }).then(r => (r.data.data ?? r.data) as CommercialApp[]),
+
+  getRenewalPipelineSummary: (): Promise<RenewalPipelineSummary> =>
+    api.get<{ success: boolean; data: RenewalPipelineSummary }>('/analytics/renewal-pipeline-summary')
+      .then(r => r.data.data),
+
+  getStatementsPending: (): Promise<StatementsPending> =>
+    api.get<{ success: boolean; data: StatementsPending }>('/analytics/statements-pending')
+      .then(r => r.data.data),
+
+  getCommissionTrend: (months = 6): Promise<CommissionTrendPoint[]> =>
+    api.get<{ success: boolean; data: CommissionTrendPoint[] }>('/analytics/commission-trend', {
+      params: { months },
+    }).then(r => r.data.data),
 }

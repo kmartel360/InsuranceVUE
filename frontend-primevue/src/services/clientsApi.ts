@@ -114,6 +114,46 @@ export interface ClientsPage {
 
 // ─── API calls ───────────────────────────────────────────────────────────────
 
+// ─── Client Financials ────────────────────────────────────────────────────────
+
+export interface FinancialYearlySummary {
+  year: number
+  new_biz_commission: number
+  renewal_commission: number
+  total_commission: number
+  total_premium: number
+}
+
+export interface FinancialPolicySummary {
+  policy_number: string
+  line_of_business: string | null
+  insurance_company: string | null
+  total_premium: number
+  total_commission: number
+  first_date: string | null
+  last_date: string | null
+}
+
+export interface FinancialTransaction {
+  id: number
+  date: string
+  policy_number: string | null
+  type: string | null
+  lob: string | null
+  insurer: string | null
+  premium: number
+  commission: number
+  statement_month: string | null
+}
+
+export interface ClientFinancials {
+  yearly_summary: FinancialYearlySummary[]
+  policy_summary: FinancialPolicySummary[]
+  transactions: FinancialTransaction[]
+  lifetime_commission: number
+  lifetime_premium: number
+}
+
 export const clientsApi = {
   list(params: {
     page?: number
@@ -144,5 +184,10 @@ export const clientsApi = {
     emails: EmailEntry[]
   }): Promise<Client> {
     return api.post<Client>('/clients', data).then(r => r.data)
+  },
+
+  getFinancials(customerCode: string): Promise<ClientFinancials> {
+    return api.get<{ success: boolean; data: ClientFinancials }>(`/clients/${customerCode}/financials`)
+      .then(r => r.data.data)
   },
 }

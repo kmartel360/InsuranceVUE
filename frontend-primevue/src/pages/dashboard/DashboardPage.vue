@@ -178,7 +178,7 @@
                     </div>
                   </div>
                 </div>
-                <RouterLink to="/renewals" class="text-xs text-primary hover:underline mt-3 block">
+                <RouterLink to="/renewals?window=60" class="text-xs text-primary hover:underline mt-3 block">
                   View all renewals →
                 </RouterLink>
               </template>
@@ -401,6 +401,19 @@
                       {{ ytdDelta(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) }}
                     </span>
                   </div>
+                  <!-- 6-month sparkline -->
+                  <div v-if="commissionTrend.length" class="mt-3 pt-3 border-t border-surface-100">
+                    <p class="text-xs text-surface-400 uppercase tracking-wide mb-1">6-Month Trend</p>
+                    <ApexChart
+                      type="line"
+                      height="50"
+                      :options="sparklineOptions"
+                      :series="sparklineSeries"
+                    />
+                    <div class="flex justify-between mt-0.5">
+                      <span v-for="p in commissionTrend" :key="p.month" class="text-xs text-surface-300">{{ p.label }}</span>
+                    </div>
+                  </div>
                 </div>
                 <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load YTD data</div>
               </template>
@@ -434,6 +447,89 @@
                 <RouterLink to="/book-of-business" class="text-xs text-primary hover:underline mt-3 block">
                   View full book →
                 </RouterLink>
+              </template>
+            </Card>
+          </template>
+
+          <!-- ── Renewal Pipeline ───────────────────────────────────── -->
+          <template v-else-if="cardId === 'renewal-pipeline'">
+            <Card class="!shadow-sm">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Renewal Pipeline</span>
+                <span v-if="renewalPipeline" class="text-xs text-surface-400 font-normal ml-2">{{ renewalPipeline.month }}</span>
+              </template>
+              <template #content>
+                <div v-if="loadingRenewalPipeline" class="flex justify-center py-6">
+                  <i class="pi pi-spin pi-spinner text-surface-400" />
+                </div>
+                <div v-else-if="renewalPipeline && renewalPipeline.total_count === 0" class="text-sm text-surface-400 py-4 text-center">
+                  No renewals this month
+                </div>
+                <div v-else-if="renewalPipeline" class="space-y-1.5">
+                  <div
+                    v-for="s in renewalPipeline.statuses.filter(x => x.count > 0)"
+                    :key="s.status"
+                    class="flex items-center justify-between gap-2"
+                  >
+                    <Tag
+                      :severity="renewalStatusSeverity(s.status)"
+                      :value="renewalStatusLabel[s.status] ?? s.status"
+                      class="text-xs shrink-0"
+                    />
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="text-sm font-semibold text-surface-900">{{ s.count }}</span>
+                      <span class="text-xs text-surface-400">{{ fmtShort(s.total_premium) }}</span>
+                    </div>
+                  </div>
+                  <div class="pt-2 border-t border-surface-100 flex items-center justify-between">
+                    <span class="text-xs text-surface-400">Total at risk</span>
+                    <span class="text-sm font-semibold text-surface-700">{{ fmtShort(renewalPipeline.total_premium) }}</span>
+                  </div>
+                  <RouterLink to="/renewals" class="text-xs text-primary hover:underline block mt-1">
+                    View all renewals →
+                  </RouterLink>
+                </div>
+                <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load</div>
+              </template>
+            </Card>
+          </template>
+
+          <!-- ── Statements Pending ─────────────────────────────────── -->
+          <template v-else-if="cardId === 'statements-pending'">
+            <Card class="!shadow-sm">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Statements Pending</span>
+              </template>
+              <template #content>
+                <div v-if="loadingStatementsPending" class="flex justify-center py-6">
+                  <i class="pi pi-spin pi-spinner text-surface-400" />
+                </div>
+                <div v-else-if="statementsPending !== null" class="space-y-3">
+                  <div class="flex items-end gap-4">
+                    <div>
+                      <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Unmatched Items</p>
+                      <p class="text-2xl font-bold m-0 mt-1" :class="statementsPending.unmatched_count > 0 ? 'text-amber-600' : 'text-emerald-600'">
+                        {{ statementsPending.unmatched_count }}
+                      </p>
+                    </div>
+                    <div>
+                      <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Commission Value</p>
+                      <p class="text-2xl font-bold text-primary m-0 mt-1">
+                        {{ fmtShort(statementsPending.total_commission) }}
+                      </p>
+                    </div>
+                  </div>
+                  <p v-if="statementsPending.unmatched_count === 0" class="text-sm text-emerald-600 m-0">
+                    <i class="pi pi-check-circle mr-1" />All items reconciled
+                  </p>
+                  <p v-else class="text-sm text-surface-500 m-0">
+                    {{ statementsPending.unmatched_count }} item{{ statementsPending.unmatched_count === 1 ? '' : 's' }} awaiting reconciliation
+                  </p>
+                  <RouterLink to="/statements" class="text-xs text-primary hover:underline block">
+                    Go to Statements →
+                  </RouterLink>
+                </div>
+                <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load</div>
               </template>
             </Card>
           </template>
@@ -548,6 +644,8 @@
 </template>
 
 <script setup lang="ts">
+import ApexChart from 'vue3-apexcharts'
+import type { ApexOptions } from 'apexcharts'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { VueDraggable } from 'vue-draggable-plus'
@@ -569,6 +667,9 @@ import {
   type TopCompanyItem,
   type YtdEarnings,
   type CommercialApp,
+  type RenewalPipelineSummary,
+  type StatementsPending,
+  type CommissionTrendPoint,
 } from '@/services/dashboardApi'
 
 // ─── Router ──────────────────────────────────────────────────────────────────
@@ -601,6 +702,8 @@ const allCardDefs: CardDef[] = [
   { id: 'top-companies',      title: 'Top Insurers',            description: 'Most-used insurers by policy count',                 colSpan: 'col-span-12 md:col-span-4' },
   { id: 'ytd-earnings',       title: 'YTD Earnings',            description: 'Year-to-date commission and premium totals',         colSpan: 'col-span-12 md:col-span-6' },
   { id: 'book-of-business',   title: 'Book of Business',        description: 'Total active premium and commission',               colSpan: 'col-span-12 md:col-span-6' },
+  { id: 'renewal-pipeline',   title: 'Renewal Pipeline',        description: 'This month\'s renewal status breakdown',             colSpan: 'col-span-12 md:col-span-4' },
+  { id: 'statements-pending', title: 'Statements Pending',      description: 'Unreconciled statement items awaiting matching',     colSpan: 'col-span-12 md:col-span-4' },
   { id: 'commercial-apps',    title: 'Commercial Applications', description: 'Recent commercial insurance applications',           colSpan: 'col-span-12 md:col-span-4' },
   { id: 'quick-actions',      title: 'Quick Actions',           description: 'Common navigation shortcuts',                        colSpan: 'col-span-12' },
 ]
@@ -770,6 +873,9 @@ const topCompanies = ref<TopCompanyItem[]>([])
 const ytdEarnings = ref<YtdEarnings | null>(null)
 const bookOfBusiness = ref({ totalActivePremium: 0, totalActiveCommission: 0, activePolicyCount: 0 })
 const commercialApps = ref<CommercialApp[]>([])
+const renewalPipeline = ref<RenewalPipelineSummary | null>(null)
+const statementsPending = ref<StatementsPending | null>(null)
+const commissionTrend = ref<CommissionTrendPoint[]>([])
 
 const loadingUpcomingRenewals = ref(false)
 const loadingRecentClients = ref(false)
@@ -778,6 +884,9 @@ const loadingOverdueActivities = ref(false)
 const loadingPolicySummary = ref(false)
 const loadingYtd = ref(false)
 const loadingCommercialApps = ref(false)
+const loadingRenewalPipeline = ref(false)
+const loadingStatementsPending = ref(false)
+const loadingCommissionTrend = ref(false)
 
 // ─── KPI computed ─────────────────────────────────────────────────────────────
 const kpiCards = computed(() => {
@@ -889,6 +998,52 @@ async function loadPolicySummary() {
   }
 }
 
+// ─── Renewal pipeline helpers ─────────────────────────────────────────────────
+const renewalStatusLabel: Record<string, string> = {
+  pending: 'Pending',
+  contacted: 'Contacted',
+  quoted: 'Quoted',
+  renewed: 'Renewed',
+  lost: 'Lost',
+  non_renewed: 'Non-Renewed',
+}
+
+function renewalStatusSeverity(status: string): 'secondary' | 'info' | 'warn' | 'success' | 'danger' {
+  switch (status) {
+    case 'pending':     return 'secondary'
+    case 'contacted':   return 'info'
+    case 'quoted':      return 'warn'
+    case 'renewed':     return 'success'
+    case 'lost':        return 'danger'
+    case 'non_renewed': return 'danger'
+    default:            return 'secondary'
+  }
+}
+
+// ─── Commission trend sparkline ───────────────────────────────────────────────
+const sparklineOptions = computed<ApexOptions>(() => ({
+  chart: {
+    type: 'line',
+    sparkline: { enabled: true },
+    animations: { enabled: false },
+  },
+  stroke: { curve: 'smooth', width: 2 },
+  colors: ['#6366f1'],
+  tooltip: {
+    fixed: { enabled: false },
+    x: { show: false },
+    y: {
+      formatter: (val: number) =>
+        val >= 1000 ? `$${(val / 1000).toFixed(1)}k` : `$${val.toFixed(0)}`,
+    },
+    marker: { show: false },
+  },
+}))
+
+const sparklineSeries = computed(() => [
+  { name: 'Commission', data: commissionTrend.value.map(p => Math.round(p.commission)) },
+])
+
 onMounted(async () => {
   // Core stats (fast, always load)
   try {
@@ -940,5 +1095,23 @@ onMounted(async () => {
     .then(d => { commercialApps.value = d })
     .catch(e => console.error('Commercial apps failed:', e))
     .finally(() => { loadingCommercialApps.value = false })
+
+  loadingRenewalPipeline.value = true
+  dashboardApi.getRenewalPipelineSummary()
+    .then(d => { renewalPipeline.value = d })
+    .catch(e => console.error('Renewal pipeline failed:', e))
+    .finally(() => { loadingRenewalPipeline.value = false })
+
+  loadingStatementsPending.value = true
+  dashboardApi.getStatementsPending()
+    .then(d => { statementsPending.value = d })
+    .catch(e => console.error('Statements pending failed:', e))
+    .finally(() => { loadingStatementsPending.value = false })
+
+  loadingCommissionTrend.value = true
+  dashboardApi.getCommissionTrend(6)
+    .then(d => { commissionTrend.value = d })
+    .catch(e => console.error('Commission trend failed:', e))
+    .finally(() => { loadingCommissionTrend.value = false })
 })
 </script>
