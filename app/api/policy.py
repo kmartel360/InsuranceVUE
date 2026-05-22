@@ -168,16 +168,45 @@ def update_policy(id):
                 'message': f'Fields {sorted(changed_locked)} cannot be changed after a policy has been issued.'
             }), 400
 
+    # Capture old policy number before any changes — needed for directory rename
+    old_policy_number = existing_policy.policy_number
+
     # Load validated data into the existing instance using Marshmallow
     policy_schema.load(data, instance=existing_policy, partial=True)
-    
+
     try:
         db.session.commit()
     except Exception as e:
         db.session.rollback()
         logger.exception('Failed to update policy')
         return jsonify({'error': 'An unexpected error occurred'}), 500
-    
+
+    # Rename the on-disk folder if the policy number changed (best-effort).
+    new_policy_number = existing_policy.policy_number
+    if (
+        old_policy_number
+        and new_policy_number
+        and old_policy_number != new_policy_number
+    ):
+        try:
+            client = models.Client.query.filter_by(
+                customer_code=existing_policy.client_customer_code
+            ).first()
+            client_name = client.name if client else existing_policy.client_customer_code
+            _, files_moved = DocumentService.rename_policy_folder(
+                client_customer_code=existing_policy.client_customer_code,
+                client_name=client_name,
+                old_policy_number=old_policy_number,
+                new_policy_number=new_policy_number,
+            )
+            if files_moved:
+                db.session.commit()  # persist Document.file_path updates
+        except Exception:
+            logger.exception(
+                'Failed to rename policy folder from %s to %s (non-fatal)',
+                old_policy_number, new_policy_number,
+            )
+
     return jsonify(policy_schema.dump(existing_policy))
 
 
