@@ -25,6 +25,11 @@
             :severity="client.active ? 'success' : 'danger'"
             class="text-xs"
           />
+          <Tag
+            :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
+            :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
+            class="text-xs"
+          />
         </div>
        
       </div>
@@ -63,9 +68,6 @@
                 class="text-xs"
               />
             </div>
-            <InfoField label="Customer Type" 
-            :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
-            :severity="client.customer_type === 'commercial' ? 'warn' : 'info'" />
             <!-- Name split (personal) -->
             <template v-if="client.customer_type !== 'commercial'">
               <InfoField label="First Name" :value="client.first_name" />
