@@ -135,9 +135,10 @@ def create_app(config_object=Config):
         from flask import request as _req, jsonify as _jsonify
         if _req.method in ('GET', 'HEAD', 'OPTIONS'):
             return None
-        # Logout must always be allowed — blocking it traps the user in a
-        # broken state, which is worse than the theoretical CSRF-logout risk.
-        if _req.path == '/api/auth/logout':
+        # Logout and login must always be allowed — blocking logout traps the
+        # user in a broken state; blocking login creates a chicken-and-egg
+        # problem where an expired cookie prevents re-authentication.
+        if _req.path in ('/api/auth/logout', '/api/auth/login'):
             return None
         if not _req.cookies.get('access_token'):
             return None  # Bearer-only request — no CSRF needed

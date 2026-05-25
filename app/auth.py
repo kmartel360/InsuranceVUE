@@ -561,43 +561,46 @@ def reset_password():
 @auth_bp.route('/verify', methods=['GET'])
 def verify():
     """Verify JWT token and return user data"""
-    # Accept cookie-based token first, fall back to Authorization header.
-    token = request.cookies.get('access_token', '')
-    if not token:
-        auth_header = request.headers.get('Authorization', '')
-        if auth_header.startswith('Bearer '):
-            token = auth_header.split(' ', 1)[1]
+    try:
+        # Accept cookie-based token first, fall back to Authorization header.
+        token = request.cookies.get('access_token', '')
+        if not token:
+            auth_header = request.headers.get('Authorization', '')
+            if auth_header.startswith('Bearer '):
+                token = auth_header.split(' ', 1)[1]
 
-    if not token:
-        return jsonify({'error': 'No token provided'}), 401
-    payload = verify_token(token)
-    
-    if not payload:
-        return jsonify({'error': 'Invalid or expired token'}), 401
-    
-    # Get user from database
-    user = models.User.query.get(payload['user_id'])
-    
-    if not user or not user.active:
-        return jsonify({'error': 'User not found or inactive'}), 401
-    
-    user_data = {
-        'id': user.id,
-        'email': user.email,
-        'username': user.username,
-        'active': user.active,
-        'is_admin': user.is_admin,
-        'brokerage_id': user.brokerage_id,
-        'branch_id': user.branch_id,
-        'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
-    }
-    
-    # Return the csrf_token from the request cookie so cross-origin JS
-    # frontends can sync localStorage on every page load / session restore.
-    # The cookie was set by login/refresh on this same origin — the server
-    # can read it regardless of JS same-site restrictions.
-    csrf_token = request.cookies.get('csrf_token', '')
-    return jsonify({'user': user_data, 'csrf_token': csrf_token}), 200
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+        payload = verify_token(token)
+
+        if not payload:
+            return jsonify({'error': 'Invalid or expired token'}), 401
+
+        # Get user from database
+        user = models.User.query.get(payload['user_id'])
+
+        if not user or not user.active:
+            return jsonify({'error': 'User not found or inactive'}), 401
+
+        user_data = {
+            'id': user.id,
+            'email': user.email,
+            'username': user.username,
+            'active': user.active,
+            'is_admin': user.is_admin,
+            'brokerage_id': user.brokerage_id,
+            'branch_id': user.branch_id,
+            'roles': [{'id': role.id, 'name': role.name} for role in user.roles]
+        }
+
+        # Return the csrf_token from the request cookie so cross-origin JS
+        # frontends can sync localStorage on every page load / session restore.
+        csrf_token = request.cookies.get('csrf_token', '')
+        return jsonify({'user': user_data, 'csrf_token': csrf_token}), 200
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('Unhandled error in /auth/verify')
+        return jsonify({'error': 'Internal server error'}), 500
 
 
 @auth_bp.route('/ping')
