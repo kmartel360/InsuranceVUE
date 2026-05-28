@@ -26,7 +26,16 @@ mkdir -p $HOME/.config/libreoffice/4/user
 mkdir -p /app/instance/fonts
 
 # Refresh font cache so LibreOffice picks up any fonts in instance/fonts/
-fc-cache -fv /usr/share/fonts/custom 2>/dev/null || true
+mkdir -p /usr/share/fonts/custom
+FONT_COUNT=$(find /usr/share/fonts/custom -type f \( -name "*.ttf" -o -name "*.otf" -o -name "*.TTF" -o -name "*.OTF" \) 2>/dev/null | wc -l)
+echo "Custom fonts found in /usr/share/fonts/custom: $FONT_COUNT"
+if [ "$FONT_COUNT" -gt 0 ]; then
+    find /usr/share/fonts/custom -type f \( -name "*.ttf" -o -name "*.otf" -o -name "*.TTF" -o -name "*.OTF" \) | sort | while read f; do echo "  - $(basename $f)"; done
+    fc-cache -f /usr/share/fonts/custom
+    echo "Font cache updated."
+else
+    echo "WARNING: No custom fonts found. Place .ttf/.otf files in instance/fonts/ on the host."
+fi
 
 # Set ownership and permissions of application directories
 echo "Setting ownership and permissions of /app directories"

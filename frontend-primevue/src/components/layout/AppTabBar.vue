@@ -4,7 +4,7 @@
     class="tab-bar flex items-stretch border-b border-surface-200 bg-surface-50 overflow-hidden shrink-0"
     style="min-height: 36px"
   >
-    <!-- Scrollable tab list -->
+    <!-- Scrollable tab list + inline "+" button -->
     <div ref="scrollEl" class="flex items-stretch overflow-x-auto flex-1 scroll-smooth" style="scrollbar-width: none">
       <div
         v-for="tab in tabStore.tabs"
@@ -31,21 +31,18 @@
           <i class="pi pi-times text-[10px] text-surface-400" />
         </button>
       </div>
+
+      <!-- "+" sits right after the last tab, scrolls with them -->
+      <button
+        class="shrink-0 flex items-center justify-center w-8 h-full bg-surface-50 text-surface-400 hover:text-surface-700 hover:bg-surface-100 transition-colors cursor-pointer border-none border-r border-surface-200"
+        title="New tab"
+        @click="addTab"
+      >
+        <i class="pi pi-plus text-xs" />
+      </button>
     </div>
 
-    <!-- + New tab button -->
-    <button
-      class="shrink-0 flex items-center justify-center w-8 border-r border-surface-200 bg-surface-50 text-surface-400 hover:text-surface-700 hover:bg-surface-100 transition-colors cursor-pointer border-t-0 border-l-0 border-b-0"
-      title="New tab"
-      @click="addTab"
-    >
-      <i class="pi pi-plus text-xs" />
-    </button>
-
-    <!-- Spacer -->
-    <div class="flex-1" />
-
-    <!-- Close-all button -->
+    <!-- Close-all button — fixed at the far right -->
     <button
       v-if="tabStore.tabs.some(t => t.closable)"
       class="shrink-0 flex items-center justify-center w-8 border-l border-surface-200 bg-surface-50 text-surface-400 hover:text-surface-700 hover:bg-surface-100 transition-colors cursor-pointer border-t-0 border-r-0 border-b-0"
