@@ -704,6 +704,7 @@ class CommercialCoverageSchema(ma.SQLAlchemySchema):
     property_data = fields.Raw()  # JSON field - property coverage amounts
     additional_coverages = fields.Raw()  # JSON field - checkboxes and deductibles
     custom_coverages = fields.Raw()  # JSON field - user-defined coverages
+    automobile_liability_data = fields.Raw()  # JSON field - automobile liability section
     description_of_operations = ma.auto_field()
     insurance_company_id = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
