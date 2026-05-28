@@ -59,6 +59,7 @@ export interface DocumentTemplate {
   description: string | null
   category: string | null
   template_filename: string
+  template_path?: string | null
   file_size: number | null
   uploaded_at: string | null
   is_active: boolean

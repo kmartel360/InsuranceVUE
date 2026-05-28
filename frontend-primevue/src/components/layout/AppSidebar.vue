@@ -2,7 +2,7 @@
   <aside
     :class="[
       'flex flex-col bg-navy-900 transition-all duration-300',
-      // Mobile: fixed overlay controlled by transform
+      // Mobile: fixed overlay controlled by transform and shadow
       'fixed inset-y-0 left-0 z-50 w-[260px]',
       mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
       // Desktop: back to normal flow
