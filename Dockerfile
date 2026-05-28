@@ -16,10 +16,6 @@ RUN apt-get update && apt-get install -y \
     fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
-# Install custom fonts (for LibreOffice PDF conversion)
-COPY fonts/ /usr/share/fonts/custom/
-RUN fc-cache -fv
-
 # Copy requirements and install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

@@ -44,6 +44,7 @@ services:
     volumes:
       - ./instance:/app/instance
       - ./docs:/app/docs
+      - ./instance/fonts:/usr/share/fonts/custom
     depends_on:
       db:
         condition: service_healthy

@@ -23,6 +23,10 @@ mkdir -p /app/docs/clientdocuments
 mkdir -p /app/flask_session
 mkdir -p $HOME/.cache
 mkdir -p $HOME/.config/libreoffice/4/user
+mkdir -p /app/instance/fonts
+
+# Refresh font cache so LibreOffice picks up any fonts in instance/fonts/
+fc-cache -fv /usr/share/fonts/custom 2>/dev/null || true
 
 # Set ownership and permissions of application directories
 echo "Setting ownership and permissions of /app directories"
