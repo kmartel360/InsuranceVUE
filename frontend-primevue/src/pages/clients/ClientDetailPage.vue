@@ -1032,12 +1032,14 @@ import ActivityDialog from '@/components/ActivityDialog.vue'
 import ShortRateCalculatorDialog from '@/components/insurance/ShortRateCalculatorDialog.vue'
 import { activitiesApi } from '@/services/activitiesApi'
 import { saveRecentClient } from '@/utils/recentClients'
+import { usePageTab } from '@/composables/usePageTab'
 
 // ── Coverage schemas (dynamic) ─────────────────────────────────────────────
 const coverageSchemas = ref<CoverageSchemaRecord[]>([])
 const coverageMenuRef = ref<InstanceType<typeof Menu> | null>(null)
 const coverageMenuPolicyId = ref<number>(0)
-const coverageMenuItems = ref<Array<{ label?: string; icon?: string; command?: () => void; separator?: boolean }>>([]) 
+const coverageMenuItems = ref<Array<{ label?: string; icon?: string; command?: () => void; separator?: boolean }>>([])
+const { setTabTitle } = usePageTab() 
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
 const InfoField = defineComponent({
@@ -1813,6 +1815,7 @@ async function load() {
       if (client.value.city) rec.city = client.value.city
       if (client.value.province) rec.province = client.value.province
       saveRecentClient(rec)
+      setTabTitle(client.value.name)
     }
     // Pre-load activities in background
     loadActivities()

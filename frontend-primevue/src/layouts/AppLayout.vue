@@ -20,9 +20,16 @@
       <!-- Top header -->
       <AppHeader @toggle-sidebar="handleToggleSidebar" />
 
+      <!-- Open-tab strip -->
+      <AppTabBar />
+
       <!-- Page content -->
       <main class="flex-1 overflow-y-auto p-5">
-        <RouterView />
+        <RouterView v-slot="{ Component, route }">
+          <keep-alive :max="15">
+            <component :is="Component" :key="route.fullPath" />
+          </keep-alive>
+        </RouterView>
       </main>
     </div>
 
@@ -35,14 +42,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Toast from 'primevue/toast'
 import ConfirmDialog from 'primevue/confirmdialog'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import AppTabBar from '@/components/layout/AppTabBar.vue'
+import { useTabStore } from '@/stores/tabs'
 
 const sidebarCollapsed = ref(false)
 const mobileDrawerOpen = ref(false)
+const route = useRoute()
+const tabStore = useTabStore()
 
 function handleToggleSidebar() {
   if (window.innerWidth < 768) {
@@ -51,6 +63,42 @@ function handleToggleSidebar() {
     sidebarCollapsed.value = !sidebarCollapsed.value
   }
 }
+
+// Icon hints for common routes
+const routeIcons: Record<string, string> = {
+  dashboard:       'pi-home',
+  clients:         'pi-users',
+  'client-detail': 'pi-user',
+  prospects:       'pi-user-plus',
+  contacts:        'pi-address-book',
+  activities:      'pi-list-check',
+  policies:        'pi-file',
+  renewals:        'pi-calendar',
+  commissions:     'pi-percentage',
+  earnings:        'pi-chart-line',
+  admin:           'pi-cog',
+  'auto-coverage': 'pi-car',
+  'commercial-coverage': 'pi-building',
+  'dynamic-coverage': 'pi-th-large',
+}
+
+// Register every navigation as a tab
+watch(
+  () => route.fullPath,
+  () => {
+    if (!route.name) return           // skip non-named routes (404, etc.)
+    const name = String(route.name)
+    const isDashboard = name === 'dashboard'
+    tabStore.open({
+      key: route.fullPath,
+      path: route.fullPath,
+      title: String(route.meta.title ?? 'Page'),
+      icon: routeIcons[name] ?? 'pi-file',
+      closable: !isDashboard,
+    })
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
@@ -63,3 +111,4 @@ function handleToggleSidebar() {
   opacity: 0;
 }
 </style>
+

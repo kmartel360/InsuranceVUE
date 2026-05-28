@@ -17,6 +17,7 @@ declare module 'vue' {
     AddressAutocomplete: typeof import('./components/ui/AddressAutocomplete.vue')['default']
     AppHeader: typeof import('./components/layout/AppHeader.vue')['default']
     AppSidebar: typeof import('./components/layout/AppSidebar.vue')['default']
+    AppTabBar: typeof import('./components/layout/AppTabBar.vue')['default']
     AutoComplete: typeof import('primevue/autocomplete')['default']
     Avatar: typeof import('primevue/avatar')['default']
     Badge: typeof import('primevue/badge')['default']
