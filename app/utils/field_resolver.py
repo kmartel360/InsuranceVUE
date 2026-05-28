@@ -30,6 +30,74 @@ class FieldResolver:
         'policy_type': LineOfBusiness,
         'user': User,
     }
+
+    # Expanded field list for the commercial_coverage JSON columns.
+    # Returned instead of raw SQLAlchemy introspection so the UI shows
+    # human-readable labels rather than bare dot-paths.
+    COMMERCIAL_COVERAGE_FIELDS = [
+        # ── Top-level ──────────────────────────────────────────────────
+        {'name': 'description_of_operations', 'label': 'Description of Operations', 'type': 'String'},
+
+        # ── Liability ──────────────────────────────────────────────────
+        {'name': 'liability_data.general_aggregate',                          'label': 'Liability — General Aggregate',                           'type': 'String'},
+        {'name': 'liability_data.each_occurrence',                            'label': 'Liability — Each Occurrence',                             'type': 'String'},
+        {'name': 'liability_data.products_and_completed_operations_aggregate','label': 'Liability — Products & Completed Ops Aggregate',          'type': 'String'},
+        {'name': 'liability_data.personal_and_advertising_injury_liability',  'label': 'Liability — Personal & Advertising Injury',               'type': 'String'},
+        {'name': 'liability_data.medical_payments',                           'label': 'Liability — Medical Payments',                            'type': 'String'},
+        {'name': 'liability_data.tenants_legal_liability',                    'label': 'Liability — Tenants Legal Liability',                     'type': 'String'},
+        {'name': 'liability_data.non_owned_automobiles',                      'label': 'Liability — Non-Owned Automobiles',                       'type': 'String'},
+        {'name': 'liability_data.hired_automobiles',                          'label': 'Liability — Hired Automobiles',                           'type': 'String'},
+        {'name': 'liability_data.pollution_liability',                        'label': 'Liability — Pollution Liability Extension',               'type': 'String'},
+
+        # ── Liability deductibles ──────────────────────────────────────
+        {'name': 'additional_coverages.deductibles.each_occurrence_deductible',                               'label': 'Deductible — Each Occurrence',                                    'type': 'String'},
+        {'name': 'additional_coverages.deductibles.products_and_completed_operations_aggregate_deductible',   'label': 'Deductible — Products & Completed Ops',                          'type': 'String'},
+        {'name': 'additional_coverages.deductibles.personal_and_advertising_injury_liability_deductible',     'label': 'Deductible — Personal & Advertising Injury',                     'type': 'String'},
+        {'name': 'additional_coverages.deductibles.tenants_legal_liability_deductible',                       'label': 'Deductible — Tenants Legal Liability',                           'type': 'String'},
+        {'name': 'additional_coverages.deductibles.non_owned_automobiles_deductible',                         'label': 'Deductible — Non-Owned Automobiles',                             'type': 'String'},
+        {'name': 'additional_coverages.deductibles.hired_automobiles_deductible',                             'label': 'Deductible — Hired Automobiles',                                 'type': 'String'},
+        {'name': 'additional_coverages.deductibles.pollution_liability_deductible',                           'label': 'Deductible — Pollution Liability Extension',                     'type': 'String'},
+
+        # ── Liability checkboxes ───────────────────────────────────────
+        {'name': 'additional_coverages.checkboxes.chk_claims_made',                               'label': 'Checkbox — Claims Made',                                         'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_occurrence',                                'label': 'Checkbox — Occurrence',                                          'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_products_and_completed_operations_aggregate','label': 'Checkbox — Products & Completed Ops Aggregate',                 'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_personal_and_advertising_injury_liability', 'label': 'Checkbox — Personal & Advertising Injury',                      'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_medical_payments',                          'label': 'Checkbox — Medical Payments',                                   'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_tenants_legal_liability',                   'label': 'Checkbox — Tenants Legal Liability',                            'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_non_owned_automobiles',                     'label': 'Checkbox — Non-Owned Automobiles',                              'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_hired_automobiles',                         'label': 'Checkbox — Hired Automobiles',                                  'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_employers_liability',                       'label': 'Checkbox — Employers\' Liability',                              'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_cross_liability',                           'label': 'Checkbox — Cross Liability',                                    'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_waiver_of_subrogation',                     'label': 'Checkbox — Waiver of Subrogation',                              'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_productions_and_completed_operations',      'label': 'Checkbox — Productions & Completed Operations',                 'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_excess_liability',                          'label': 'Checkbox — Excess Liability',                                   'type': 'Boolean'},
+        {'name': 'additional_coverages.checkboxes.chk_pollution_liability',                       'label': 'Checkbox — Pollution Liability Extension',                      'type': 'Boolean'},
+
+        # ── Excess liability ───────────────────────────────────────────
+        {'name': 'additional_coverages.excess_liability.amount',            'label': 'Excess Liability — Amount',             'type': 'String'},
+        {'name': 'additional_coverages.excess_liability.policy_number',     'label': 'Excess Liability — Policy Number',      'type': 'String'},
+        {'name': 'additional_coverages.excess_liability.insurance_company', 'label': 'Excess Liability — Insurance Company',  'type': 'String'},
+        {'name': 'additional_coverages.excess_liability.start_date',        'label': 'Excess Liability — Effective Date',     'type': 'String'},
+        {'name': 'additional_coverages.excess_liability.end_date',          'label': 'Excess Liability — Expiry Date',        'type': 'String'},
+
+        # ── Automobile liability ───────────────────────────────────────
+        {'name': 'automobile_liability_data.chk_described_automobiles',  'label': 'Auto Liability — Checkbox: Described Automobiles',   'type': 'Boolean'},
+        {'name': 'automobile_liability_data.chk_all_owned_automobiles',  'label': 'Auto Liability — Checkbox: All Owned Automobiles',   'type': 'Boolean'},
+        {'name': 'automobile_liability_data.chk_leased_automobiles',     'label': 'Auto Liability — Checkbox: Leased Automobiles',      'type': 'Boolean'},
+        {'name': 'automobile_liability_data.insurance_company',          'label': 'Auto Liability — Insurance Company',                 'type': 'String'},
+        {'name': 'automobile_liability_data.policy_number',              'label': 'Auto Liability — Policy Number',                    'type': 'String'},
+        {'name': 'automobile_liability_data.effective_date',             'label': 'Auto Liability — Effective Date',                   'type': 'String'},
+        {'name': 'automobile_liability_data.expiry_date',                'label': 'Auto Liability — Expiry Date',                      'type': 'String'},
+        {'name': 'automobile_liability_data.bi_pd_deductible',           'label': 'Auto Liability — BI & PD Deductible',               'type': 'String'},
+        {'name': 'automobile_liability_data.bi_pd_limit',                'label': 'Auto Liability — BI & PD Limit',                    'type': 'String'},
+
+        # ── Property ───────────────────────────────────────────────────
+        {'name': 'property_data.building_limit',            'label': 'Property — Building Limit',                'type': 'String'},
+        {'name': 'property_data.building_deductible',       'label': 'Property — Building Deductible',           'type': 'String'},
+        {'name': 'property_data.business_personal_property','label': 'Property — Business Personal Property',    'type': 'String'},
+        {'name': 'property_data.bpp_deductible',            'label': 'Property — BPP Deductible',                'type': 'String'},
+    ]
     
     @staticmethod
     def resolve(table_name: str, 
@@ -241,6 +309,14 @@ class FieldResolver:
         """
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             raise ValueError(f"Unknown table: {table_name}")
+
+        # commercial_coverage uses JSON columns — return the expanded curated list
+        # so users see labelled paths instead of bare column names.
+        if table_name == 'commercial_coverage':
+            return [
+                {**f, 'nullable': True, 'is_json': True}
+                for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS
+            ]
         
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)

@@ -26,7 +26,7 @@
         <div class="min-w-0">
           <p class="text-sm font-semibold text-surface-900 m-0">{{ template.name }}</p>
           <p class="text-xs text-surface-500 m-0">
-            {{ template.category || 'Uncategorized' }} · {{ template.template_filename }}
+            {{ template.category || 'Uncategorized' }} · <span class="font-mono">{{ template.template_path?.split('/').pop() ?? template.template_filename }}</span>
           </p>
         </div>
       </div>
