@@ -1059,6 +1059,7 @@ class CommercialCoverage(db.Model):
     property_data = db.Column(db.JSON, nullable=True)   # property coverage amounts
     additional_coverages = db.Column(db.JSON, nullable=True)  # checkboxes and deductibles
     custom_coverages = db.Column(db.JSON, nullable=True)  # user-defined custom coverages
+    automobile_liability_data = db.Column(db.JSON, nullable=True)  # automobile liability section
 
     # Required fields
     description_of_operations = db.Column(db.String(512))
