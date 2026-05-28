@@ -1072,6 +1072,63 @@ class CommercialCoverage(db.Model):
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
 
 
+# ============================================================================
+# Dynamic Coverage Schema System
+# ============================================================================
+
+class CoverageSchema(db.Model):
+    """Defines a coverage type (e.g. 'Home Insurance') and its form fields."""
+    __tablename__ = "coverage_schema"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)          # "Commercial General Liability"
+    slug = db.Column(db.String(100), nullable=False, unique=True)  # "commercial_general_liability"
+    description = db.Column(db.Text, nullable=True)
+    icon = db.Column(db.String(50), nullable=True)            # "pi pi-building"
+    sections = db.Column(db.JSON, nullable=False, default=list)   # section/field definitions
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    coverages = db.relationship("PolicyCoverage", back_populates="schema", lazy="dynamic")
+
+
+class PolicyCoverage(db.Model):
+    """A single policy's form data for one coverage schema."""
+    __tablename__ = "policy_coverage"
+
+    id = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    coverage_schema_id = db.Column(
+        db.Integer,
+        db.ForeignKey("coverage_schema.id"),
+        nullable=False,
+        index=True,
+    )
+    form_data = db.Column(db.JSON, nullable=True, default=dict)
+    insurance_company_id = db.Column(
+        db.Integer,
+        db.ForeignKey("insurance_company.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    policy = db.relationship("Policy", foreign_keys=[policy_id])
+    schema = db.relationship("CoverageSchema", back_populates="coverages", lazy="joined")
+    insurance_company = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
+
+    __table_args__ = (
+        db.UniqueConstraint("policy_id", "coverage_schema_id", name="uq_policy_coverage_schema"),
+    )
+
+
 # Auto coverage information tied to a specific Policy
 class AutoCoverage(db.Model):
     __tablename__ = "auto_coverage"

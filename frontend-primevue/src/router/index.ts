@@ -264,6 +264,18 @@ const router = createRouter({
           meta: { title: 'Data Cleanup', requiresAdmin: true },
         },
         {
+          path: 'admin/coverage-schemas',
+          name: 'admin-coverage-schemas',
+          component: () => import('@/pages/admin/CoverageSchemaListPage.vue'),
+          meta: { title: 'Coverage Schemas', requiresAdmin: true },
+        },
+        {
+          path: 'admin/coverage-schemas/:id',
+          name: 'admin-coverage-schema-edit',
+          component: () => import('@/pages/admin/CoverageSchemaEditPage.vue'),
+          meta: { title: 'Coverage Schema', requiresAdmin: true },
+        },
+        {
           path: 'clients/:clientCode/commercial-applications/:id',
           name: 'commercial-application-wizard',
           component: () => import('@/pages/commercial-applications/CommercialApplicationWizardPage.vue'),
@@ -280,6 +292,12 @@ const router = createRouter({
           name: 'commercial-coverage',
           component: () => import('@/pages/policies/CommercialCoveragePage.vue'),
           meta: { title: 'Commercial Coverage' },
+        },
+        {
+          path: 'policies/:policyId/coverage/:slug',
+          name: 'dynamic-coverage',
+          component: () => import('@/pages/policies/DynamicCoveragePage.vue'),
+          meta: { title: 'Coverage' },
         },
       ],
     },

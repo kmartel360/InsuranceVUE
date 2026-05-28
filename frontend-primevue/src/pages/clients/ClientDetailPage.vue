@@ -284,7 +284,7 @@
                 <Column header="Actions" style="width: 220px">
                   <template #body="{ data: p }">
                     <div class="flex items-center gap-0.5">
-                      <Button icon="pi pi-shield" size="small" text severity="secondary" v-tooltip.top="'Coverage'" @click.stop="onCoverage(p)" />
+                      <Button icon="pi pi-shield" size="small" text severity="secondary" v-tooltip.top="'Coverage'" @click.stop="onCoverage(p, $event)" />
                       <Button icon="pi pi-calendar-plus" size="small" text severity="secondary" v-tooltip.top="'Renew Policy'" :disabled="p.policy_status !== 'active' || !isRenewable(p.expiry_date)" @click.stop="onRenew(p)" />
                       <Button icon="pi pi-pencil" size="small" text severity="secondary" v-tooltip.top="'Policy Change'" @click.stop="onPolicyChange(p)" />
                       <Button icon="pi pi-calculator" size="small" text severity="secondary" v-tooltip.top="'Short Rate Calculator'" @click.stop="onShortRateCalc(p)" />
@@ -987,6 +987,9 @@
       @error="onEditEventError"
     />
 
+    <!-- ── Coverage type menu (non-auto policies) ────────────────────────── -->
+    <Menu ref="coverageMenuRef" :model="coverageMenuItems" popup />
+
   </div>
 </template>
 
@@ -1012,6 +1015,7 @@ import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
 import { clientsApi, type Client, type Policy, type PolicyEvent } from '@/services/clientsApi'
 import { api } from '@/services/api'
+import { listCoverageSchemas, type CoverageSchemaRecord } from '@/services/coverageSchemaApi'
 import { commercialApplicationsApi } from '@/services/commercialApplicationsApi'
 import { useConfirm } from 'primevue/useconfirm'
 import EditEventDialog from '@/components/policies/EditEventDialog.vue'
@@ -1028,6 +1032,12 @@ import ActivityDialog from '@/components/ActivityDialog.vue'
 import ShortRateCalculatorDialog from '@/components/insurance/ShortRateCalculatorDialog.vue'
 import { activitiesApi } from '@/services/activitiesApi'
 import { saveRecentClient } from '@/utils/recentClients'
+
+// ── Coverage schemas (dynamic) ─────────────────────────────────────────────
+const coverageSchemas = ref<CoverageSchemaRecord[]>([])
+const coverageMenuRef = ref<InstanceType<typeof Menu> | null>(null)
+const coverageMenuPolicyId = ref<number>(0)
+const coverageMenuItems = ref<Array<{ label?: string; icon?: string; command?: () => void; separator?: boolean }>>([]) 
 
 // ── Internal sub-component: labelled field ─────────────────────────────────
 const InfoField = defineComponent({
@@ -1559,14 +1569,35 @@ const quotePolicies = computed(() => {
 })
 
 // ── Policy action stubs ─────────────────────────────────────────────────────
-function onCoverage(p: Policy) {
+function onCoverage(p: Policy, event: MouseEvent) {
   const lob = (p.line_of_business ?? '').toLowerCase()
   const isAuto = lob.includes('auto') || lob.includes('automobile')
   if (isAuto) {
     router.push({ name: 'auto-coverage', params: { policyId: p.id } })
-  } else {
-    router.push({ name: 'commercial-coverage', params: { policyId: p.id } })
+    return
   }
+  // Build menu: static commercial + dynamic schemas
+  coverageMenuPolicyId.value = p.id
+  const items: typeof coverageMenuItems.value = [
+    {
+      label: 'Commercial Coverage',
+      icon: 'pi pi-building',
+      command: () => router.push({ name: 'commercial-coverage', params: { policyId: p.id } }),
+    },
+  ]
+  if (coverageSchemas.value.length > 0) {
+    items.push({ separator: true })
+    for (const schema of coverageSchemas.value) {
+      const capturedSchema = schema
+      items.push({
+        label: capturedSchema.name,
+        icon: capturedSchema.icon ? `pi ${capturedSchema.icon}` : 'pi pi-th-large',
+        command: () => router.push({ name: 'dynamic-coverage', params: { policyId: p.id, slug: capturedSchema.slug } }),
+      })
+    }
+  }
+  coverageMenuItems.value = items
+  coverageMenuRef.value?.show(event)
 }
 function isRenewable(expiryDate: string | null | undefined): boolean {
   if (!expiryDate) return false
@@ -1800,6 +1831,8 @@ onMounted(() => {
     activeTab.value = tabParam
   }
   load()
+  // Load active coverage schemas for the coverage dropdown menu
+  listCoverageSchemas(true).then(schemas => { coverageSchemas.value = schemas }).catch(() => {})
 })
 </script>
 
