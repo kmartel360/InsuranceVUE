@@ -156,7 +156,7 @@
                 </td>
               </tr>
               <!-- Hired Automobiles -->
-              <tr>
+              <tr class="border-b border-surface-100">
                 <td class="py-2 text-center">
                   <Checkbox v-model="form.additional_coverages.checkboxes.chk_hired_automobiles" :binary="true" />
                 </td>
@@ -166,6 +166,19 @@
                 </td>
                 <td class="py-2 pl-2">
                   <InputText v-model="form.liability_data.hired_automobiles" placeholder="e.g. $50,000" class="w-full" size="small" />
+                </td>
+              </tr>
+              <!-- Pollution Liability Extension -->
+              <tr>
+                <td class="py-2 text-center">
+                  <Checkbox v-model="form.additional_coverages.checkboxes.chk_pollution_liability" :binary="true" />
+                </td>
+                <td class="py-2 text-surface-700">Pollution Liability Extension</td>
+                <td class="py-2 pl-2">
+                  <InputText v-model="form.additional_coverages.deductibles.pollution_liability_deductible" placeholder="e.g. $5,000" class="w-full" size="small" />
+                </td>
+                <td class="py-2 pl-2">
+                  <InputText v-model="form.liability_data.pollution_liability" placeholder="e.g. $1,000,000" class="w-full" size="small" />
                 </td>
               </tr>
             </tbody>
@@ -215,6 +228,10 @@
                 <InputText v-model="form.additional_coverages.excess_liability!.amount" placeholder="e.g. $3,000,000" class="w-full" />
               </div>
               <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Policy Number</label>
+                <InputText v-model="form.additional_coverages.excess_liability!.policy_number" placeholder="e.g. XS-123456" class="w-full" />
+              </div>
+              <div class="flex flex-col gap-1">
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurance Company</label>
                 <InputText v-model="form.additional_coverages.excess_liability!.insurance_company" placeholder="e.g. Totten" class="w-full" />
               </div>
@@ -228,6 +245,72 @@
               </div>
             </div>
           </div>
+        </template>
+      </Card>
+
+      <!-- Automobile Liability -->
+      <Card>
+        <template #title>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Automobile Liability</span>
+        </template>
+        <template #content>
+          <!-- Vehicle type checkboxes -->
+          <div class="flex flex-wrap gap-x-6 gap-y-2 mb-5">
+            <div class="flex items-center gap-2">
+              <Checkbox v-model="form.automobile_liability_data.chk_described_automobiles" :binary="true" inputId="chk_described_autos" />
+              <label for="chk_described_autos" class="text-sm text-surface-700 cursor-pointer">Described Automobiles</label>
+            </div>
+            <div class="flex items-center gap-2">
+              <Checkbox v-model="form.automobile_liability_data.chk_all_owned_automobiles" :binary="true" inputId="chk_all_owned_autos" />
+              <label for="chk_all_owned_autos" class="text-sm text-surface-700 cursor-pointer">All Owned Automobiles</label>
+            </div>
+            <div class="flex items-center gap-2">
+              <Checkbox v-model="form.automobile_liability_data.chk_leased_automobiles" :binary="true" inputId="chk_leased_autos" />
+              <label for="chk_leased_autos" class="text-sm text-surface-700 cursor-pointer">Leased Automobiles</label>
+            </div>
+          </div>
+
+          <!-- Auto insurer details -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurance Company</label>
+              <InputText v-model="form.automobile_liability_data.insurance_company" placeholder="e.g. Intact" class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Policy Number</label>
+              <InputText v-model="form.automobile_liability_data.policy_number" placeholder="e.g. AUTO-123456" class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
+              <InputText v-model="form.automobile_liability_data.effective_date" placeholder="YYYY-MM-DD" class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expiry Date</label>
+              <InputText v-model="form.automobile_liability_data.expiry_date" placeholder="YYYY-MM-DD" class="w-full" />
+            </div>
+          </div>
+
+          <!-- BI & PD Combined table -->
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="border-b border-surface-200">
+                <th class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2">Coverage</th>
+                <th class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2">Deductible</th>
+                <th class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2">Limit / Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="py-2 text-surface-700 font-semibold">Bodily Injury &amp; Property Damage Combined</td>
+                <td class="py-2 pl-2">
+                  <InputText v-model="form.automobile_liability_data.bi_pd_deductible" placeholder="e.g. $500" class="w-full" size="small" />
+                </td>
+                <td class="py-2 pl-2">
+                  <InputText v-model="form.automobile_liability_data.bi_pd_limit" placeholder="e.g. $2,000,000" class="w-full" size="small" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </template>
       </Card>
 
@@ -318,7 +401,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
-import { commercialCoverageApi, type CommercialCoverage, type CustomCoverage, type AdditionalCoverages, type LiabilityData, type PropertyData, type ExcessLiability } from '@/services/coverageApi'
+import { commercialCoverageApi, type CommercialCoverage, type CustomCoverage, type AdditionalCoverages, type LiabilityData, type PropertyData, type ExcessLiability, type AutomobileLiabilityData } from '@/services/coverageApi'
 import { api } from '@/services/api'
 
 const route = useRoute()
@@ -342,6 +425,7 @@ function emptyAdditionalCoverages(): AdditionalCoverages {
       tenants_legal_liability_deductible: '',
       non_owned_automobiles_deductible: '',
       hired_automobiles_deductible: '',
+      pollution_liability_deductible: '',
     },
     checkboxes: {
       chk_claims_made: false,
@@ -357,6 +441,7 @@ function emptyAdditionalCoverages(): AdditionalCoverages {
       chk_cross_liability: false,
       chk_waiver_of_subrogation: false,
       chk_excess_liability: false,
+      chk_pollution_liability: false,
     },
     checkbox_only_fields: {
       claims_made: '',
@@ -365,7 +450,7 @@ function emptyAdditionalCoverages(): AdditionalCoverages {
       cross_liability: '',
       waiver_of_subrogation: '',
     },
-    excess_liability: { amount: '', insurance_company: '', start_date: '', end_date: '' } as ExcessLiability,
+    excess_liability: { amount: '', policy_number: '', insurance_company: '', start_date: '', end_date: '' } as ExcessLiability,
   }
 }
 
@@ -374,6 +459,7 @@ const form = reactive<{
   liability_data: LiabilityData
   additional_coverages: AdditionalCoverages
   property_data: PropertyData
+  automobile_liability_data: AutomobileLiabilityData
 }>({
   description_of_operations: '',
   liability_data: {
@@ -392,6 +478,17 @@ const form = reactive<{
     business_personal_property: '',
     building_deductible: '',
     bpp_deductible: '',
+  },
+  automobile_liability_data: {
+    chk_described_automobiles: false,
+    chk_all_owned_automobiles: false,
+    chk_leased_automobiles: false,
+    insurance_company: '',
+    policy_number: '',
+    effective_date: '',
+    expiry_date: '',
+    bi_pd_deductible: '',
+    bi_pd_limit: '',
   },
 })
 
@@ -439,6 +536,18 @@ function applyServerData(data: CommercialCoverage) {
     Object.assign(form.additional_coverages, merged)
   }
   form.property_data = { ...data.property_data }
+  form.automobile_liability_data = {
+    chk_described_automobiles: false,
+    chk_all_owned_automobiles: false,
+    chk_leased_automobiles: false,
+    insurance_company: '',
+    policy_number: '',
+    effective_date: '',
+    expiry_date: '',
+    bi_pd_deductible: '',
+    bi_pd_limit: '',
+    ...data.automobile_liability_data,
+  }
   customCoverages.value = data.custom_coverages?.coverages ? JSON.parse(JSON.stringify(data.custom_coverages.coverages)) : []
 }
 
@@ -469,6 +578,7 @@ async function save() {
       liability_data: form.liability_data,
       additional_coverages: form.additional_coverages,
       property_data: form.property_data,
+      automobile_liability_data: form.automobile_liability_data,
       custom_coverages: { coverages: customCoverages.value },
     }
     await commercialCoverageApi.save(policyId.value, payload)

@@ -108,6 +108,7 @@ export interface LiabilityData {
   tenants_legal_liability?: string
   non_owned_automobiles?: string
   hired_automobiles?: string
+  pollution_liability?: string
 }
 
 export interface AdditionalCoveragesDeductibles {
@@ -117,6 +118,7 @@ export interface AdditionalCoveragesDeductibles {
   tenants_legal_liability_deductible?: string
   non_owned_automobiles_deductible?: string
   hired_automobiles_deductible?: string
+  pollution_liability_deductible?: string
 }
 
 export interface AdditionalCoveragesCheckboxes {
@@ -133,10 +135,12 @@ export interface AdditionalCoveragesCheckboxes {
   chk_cross_liability?: boolean
   chk_waiver_of_subrogation?: boolean
   chk_excess_liability?: boolean
+  chk_pollution_liability?: boolean
 }
 
 export interface ExcessLiability {
   amount?: string
+  policy_number?: string
   insurance_company?: string
   start_date?: string
   end_date?: string
@@ -147,6 +151,18 @@ export interface AdditionalCoverages {
   checkboxes: AdditionalCoveragesCheckboxes
   checkbox_only_fields: Record<string, string>
   excess_liability?: ExcessLiability
+}
+
+export interface AutomobileLiabilityData {
+  chk_described_automobiles?: boolean
+  chk_all_owned_automobiles?: boolean
+  chk_leased_automobiles?: boolean
+  insurance_company?: string
+  policy_number?: string
+  effective_date?: string
+  expiry_date?: string
+  bi_pd_deductible?: string
+  bi_pd_limit?: string
 }
 
 export interface PropertyData {
@@ -171,6 +187,7 @@ export interface CommercialCoverage {
   liability_data?: LiabilityData
   additional_coverages?: AdditionalCoverages
   property_data?: PropertyData
+  automobile_liability_data?: AutomobileLiabilityData
   custom_coverages?: { coverages?: CustomCoverage[] }
 }
 
