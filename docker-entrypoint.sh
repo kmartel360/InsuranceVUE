@@ -26,7 +26,6 @@ mkdir -p $HOME/.config/libreoffice/4/user
 mkdir -p /app/instance/fonts
 
 # Refresh font cache so LibreOffice picks up any fonts in instance/fonts/
-mkdir -p /usr/share/fonts/custom
 FONT_COUNT=$(find /usr/share/fonts/custom -type f \( -name "*.ttf" -o -name "*.otf" -o -name "*.TTF" -o -name "*.OTF" \) 2>/dev/null | wc -l)
 echo "Custom fonts found in /usr/share/fonts/custom: $FONT_COUNT"
 if [ "$FONT_COUNT" -gt 0 ]; then
