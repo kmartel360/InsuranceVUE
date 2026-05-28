@@ -48,6 +48,12 @@ const router = createRouter({
           meta: { title: 'Dashboard' },
         },
         {
+          path: 'new-tab',
+          name: 'new-tab',
+          component: () => import('@/pages/NewTabPage.vue'),
+          meta: { title: 'New Tab' },
+        },
+        {
           path: 'clients',
           name: 'clients',
           component: () => import('@/pages/clients/ClientsPage.vue'),

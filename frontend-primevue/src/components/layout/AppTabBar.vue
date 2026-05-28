@@ -33,6 +33,18 @@
       </div>
     </div>
 
+    <!-- + New tab button -->
+    <button
+      class="shrink-0 flex items-center justify-center w-8 border-r border-surface-200 bg-surface-50 text-surface-400 hover:text-surface-700 hover:bg-surface-100 transition-colors cursor-pointer border-t-0 border-l-0 border-b-0"
+      title="New tab"
+      @click="addTab"
+    >
+      <i class="pi pi-plus text-xs" />
+    </button>
+
+    <!-- Spacer -->
+    <div class="flex-1" />
+
     <!-- Close-all button -->
     <button
       v-if="tabStore.tabs.some(t => t.closable)"
@@ -53,6 +65,11 @@ import { useTabStore, type AppTab } from '@/stores/tabs'
 const router = useRouter()
 const tabStore = useTabStore()
 const scrollEl = ref<HTMLElement | null>(null)
+
+function addTab() {
+  tabStore.pendingNewTab = true
+  router.push({ path: '/new-tab', query: { t: Date.now() } })
+}
 
 function navigateTo(tab: AppTab) {
   tabStore.activeKey = tab.key

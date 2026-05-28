@@ -18,15 +18,31 @@ export const useTabStore = defineStore('tabs', () => {
   const tabs = ref<AppTab[]>([])
   const activeKey = ref<string>('')
 
-  /** Open a route as a tab (or activate it if already open). */
-  function open(tab: AppTab) {
-    const existing = tabs.value.find(t => t.key === tab.key)
-    if (existing) {
-      activeKey.value = tab.key
-    } else {
-      tabs.value.push(tab)
-      activeKey.value = tab.key
+  /**
+   * Set this to true before navigating to force the next route change to open
+   * in a new tab rather than replacing the current one.
+   * Automatically reset to false after the next navigation is processed.
+   */
+  const pendingNewTab = ref(false)
+
+  /** Add a brand-new tab and make it active. */
+  function openInNewTab(tab: AppTab) {
+    tabs.value.push(tab)
+    activeKey.value = tab.key
+  }
+
+  /**
+   * Replace the currently active tab in-place with new route data.
+   * Used when navigating within the same tab context.
+   */
+  function replaceCurrentTab(tab: AppTab) {
+    const idx = tabs.value.findIndex(t => t.key === activeKey.value)
+    if (idx === -1) {
+      openInNewTab(tab)
+      return
     }
+    tabs.value[idx] = tab
+    activeKey.value = tab.key
   }
 
   /** Update the display title of an already-open tab (call after data loads). */
@@ -35,7 +51,7 @@ export const useTabStore = defineStore('tabs', () => {
     if (tab) tab.title = title
   }
 
-  /** Close a tab by key. Navigates to the adjacent tab. Returns the path to navigate to, or null if it was not active. */
+  /** Close a tab by key. Returns the path to navigate to if it was active, or null. */
   function close(key: string): string | null {
     const idx = tabs.value.findIndex(t => t.key === key)
     if (idx === -1) return null
@@ -57,5 +73,5 @@ export const useTabStore = defineStore('tabs', () => {
     activeKey.value = pinned?.key ?? ''
   }
 
-  return { tabs, activeKey, open, setTitle, close, closeAll }
+  return { tabs, activeKey, pendingNewTab, openInNewTab, replaceCurrentTab, setTitle, close, closeAll }
 })

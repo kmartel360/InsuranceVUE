@@ -66,7 +66,8 @@ function handleToggleSidebar() {
 
 // Icon hints for common routes
 const routeIcons: Record<string, string> = {
-  dashboard:       'pi-home',
+  'new-tab':           'pi-plus',
+  dashboard:           'pi-home',
   clients:         'pi-users',
   'client-detail': 'pi-user',
   prospects:       'pi-user-plus',
@@ -82,20 +83,38 @@ const routeIcons: Record<string, string> = {
   'dynamic-coverage': 'pi-th-large',
 }
 
-// Register every navigation as a tab
+// Register every navigation — reuse current tab unless a new tab was requested
 watch(
   () => route.fullPath,
   () => {
     if (!route.name) return           // skip non-named routes (404, etc.)
     const name = String(route.name)
     const isDashboard = name === 'dashboard'
-    tabStore.open({
+    const tab = {
       key: route.fullPath,
       path: route.fullPath,
       title: String(route.meta.title ?? 'Page'),
       icon: routeIcons[name] ?? 'pi-file',
       closable: !isDashboard,
-    })
+    }
+
+    // 1. Path already has an open tab — just activate it
+    const existing = tabStore.tabs.find(t => t.key === route.fullPath)
+    if (existing) {
+      tabStore.activeKey = route.fullPath
+      tabStore.pendingNewTab = false
+      return
+    }
+
+    // 2. No tabs yet, or a new tab was explicitly requested
+    if (tabStore.tabs.length === 0 || tabStore.pendingNewTab) {
+      tabStore.openInNewTab(tab)
+      tabStore.pendingNewTab = false
+      return
+    }
+
+    // 3. Normal navigation — replace the current tab in-place
+    tabStore.replaceCurrentTab(tab)
   },
   { immediate: true }
 )
