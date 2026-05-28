@@ -61,11 +61,10 @@
       <div class="flex justify-end gap-2">
         <Button label="Cancel" severity="secondary" @click="visible = false" />
         <Button
-          label="Send Email"
-          icon="pi pi-send"
-          :loading="sending"
-          :disabled="!form.to || !form.subject || !form.body"
-          @click="send"
+          label="Open in Mail App"
+          icon="pi pi-external-link"
+          :disabled="!form.to"
+          @click="openMailApp"
         />
       </div>
     </template>
@@ -74,7 +73,6 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
-import { useToast } from 'primevue/usetoast'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
@@ -90,10 +88,7 @@ const props = defineProps<{
 
 const visible = defineModel<boolean>('visible', { required: true })
 
-const toast = useToast()
-
 const form = ref({ to: '', subject: '', body: '' })
-const sending = ref(false)
 
 // Templates
 const templates = ref<EmailTemplate[]>([])
@@ -151,25 +146,12 @@ async function onTemplateChange() {
   }
 }
 
-async function send() {
-  sending.value = true
-  try {
-    await emailTemplatesApi.send({
-      to_email: form.value.to.trim(),
-      subject: form.value.subject.trim(),
-      body: form.value.body.trim(),
-      customer_code: props.customerCode,
-    })
-    toast.add({ severity: 'success', summary: 'Email Sent', detail: `Message delivered to ${form.value.to}`, life: 4000 })
-    visible.value = false
-  } catch (err: unknown) {
-    const detail =
-      (err as { response?: { data?: { error?: string; detail?: string } } })?.response?.data?.error
-      ?? 'Could not send email. Check Gmail is configured.'
-    toast.add({ severity: 'error', summary: 'Send Failed', detail, life: 6000 })
-  } finally {
-    sending.value = false
-  }
+function openMailApp() {
+  const to = encodeURIComponent(form.value.to.trim())
+  const subject = encodeURIComponent(form.value.subject.trim())
+  const body = encodeURIComponent(form.value.body.trim())
+  window.location.href = `mailto:${to}?subject=${subject}&body=${body}`
+  visible.value = false
 }
 
 function reset() {
