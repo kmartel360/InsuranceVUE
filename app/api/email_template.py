@@ -8,11 +8,47 @@ from sqlalchemy import inspect
 from app.utils.email_renderer import render_email_template, get_preview_context
 from marshmallow import ValidationError
 from .schemas import EmailTemplateSchema
+import smtplib
+import os
+import logging
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+
+logger = logging.getLogger(__name__)
 
 bp = Blueprint("email_template", __name__, url_prefix="/api/email-templates")
 
 _template_schema = EmailTemplateSchema()
 _templates_schema = EmailTemplateSchema(many=True)
+
+
+def _send_client_email(to_email: str, subject: str, body: str) -> None:
+    """Send a plain-text email via Gmail SMTP.  Raises RuntimeError if unconfigured."""
+    gmail_user = os.environ.get('GMAIL_USER', '').strip()
+    gmail_password = os.environ.get('GMAIL_APP_PASSWORD', '').strip()
+
+    if not gmail_user or not gmail_password:
+        raise RuntimeError('Gmail is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD environment variables.')
+
+    msg = MIMEMultipart('alternative')
+    msg['Subject'] = subject
+    msg['From'] = f'InsureManager <{gmail_user}>'
+    msg['To'] = to_email
+
+    msg.attach(MIMEText(body, 'plain'))
+    html_body = (
+        '<html><body style="font-family:sans-serif;color:#333;max-width:600px;line-height:1.6">'
+        + body.replace('\n', '<br>')
+        + '</body></html>'
+    )
+    msg.attach(MIMEText(html_body, 'html'))
+
+    with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
+        server.login(gmail_user, gmail_password)
+        server.sendmail(gmail_user, [to_email], msg.as_string())
 
 
 @bp.route("", methods=["GET"])
@@ -415,3 +451,39 @@ Best regards,
 [Your Phone Number]"""
         }
     }
+
+
+@bp.route("/send", methods=["POST"])
+def send_email():
+    """Send an email to a client.
+
+    Request body:
+      to_email   (str, required)
+      subject    (str, required)
+      body       (str, required)
+      customer_code (str, optional) – used only for audit/logging purposes
+    """
+    data = request.get_json() or {}
+    to_email = (data.get('to_email') or '').strip()
+    subject  = (data.get('subject') or '').strip()
+    body     = (data.get('body') or '').strip()
+
+    if not to_email:
+        return jsonify({'error': 'to_email is required'}), 422
+    if not subject:
+        return jsonify({'error': 'subject is required'}), 422
+    if not body:
+        return jsonify({'error': 'body is required'}), 422
+
+    try:
+        _send_client_email(to_email, subject, body)
+        logger.info('Email sent to %s (subject: %s)', to_email, subject)
+        return jsonify({'message': f'Email sent to {to_email}'})
+    except RuntimeError as exc:
+        return jsonify({'error': str(exc)}), 503
+    except smtplib.SMTPException as exc:
+        logger.error('SMTP error sending to %s: %s', to_email, exc)
+        return jsonify({'error': 'Failed to send email', 'detail': str(exc)}), 502
+    except Exception as exc:
+        logger.exception('Unexpected error sending email to %s', to_email)
+        return jsonify({'error': 'Unexpected error', 'detail': str(exc)}), 500

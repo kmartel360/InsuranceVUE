@@ -56,4 +56,7 @@ export const emailTemplatesApi = {
     key: string,
     data: { customer_code?: string; policy_id?: number; use_sample_data?: boolean },
   ) => api.post<PreviewResult>(`/email-templates/${key}/preview`, data),
+
+  send: (data: { to_email: string; subject: string; body: string; customer_code?: string }) =>
+    api.post<{ message: string }>('/email-templates/send', data),
 }

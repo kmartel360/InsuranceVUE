@@ -60,6 +60,7 @@ declare module 'vue' {
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SendEmailDialog: typeof import('./components/client/SendEmailDialog.vue')['default']
     ShortRateCalculatorDialog: typeof import('./components/insurance/ShortRateCalculatorDialog.vue')['default']
     ShortRateTableDialog: typeof import('./components/insurance/ShortRateTableDialog.vue')['default']
     ShortRateTablesPanel: typeof import('./components/insurance/ShortRateTablesPanel.vue')['default']

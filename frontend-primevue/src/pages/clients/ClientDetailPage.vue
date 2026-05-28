@@ -990,6 +990,15 @@
     <!-- ── Coverage type menu (non-auto policies) ────────────────────────── -->
     <Menu ref="coverageMenuRef" :model="coverageMenuItems" popup />
 
+    <!-- ── Send Email dialog ──────────────────────────────────────────────── -->
+    <SendEmailDialog
+      v-if="client"
+      v-model:visible="showEmailDialog"
+      :customer-code="customerCode"
+      :client-name="client.name"
+      :client-email="clientPrimaryEmail"
+    />
+
   </div>
 </template>
 
@@ -998,6 +1007,7 @@ import { ref, computed, onMounted, watch, defineComponent, h } from 'vue'
 import { type PropType } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Tag from 'primevue/tag'
+import SendEmailDialog from '@/components/client/SendEmailDialog.vue'
 import Skeleton from 'primevue/skeleton'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -1226,6 +1236,7 @@ const actionItems = computed(() => [
 
 // ── Activity dialog ────────────────────────────────────────────────────────
 const showActivityDialog = ref(false)
+const showEmailDialog = ref(false)
 
 function onActivitySaved() {
   showActivityDialog.value = false
@@ -1484,7 +1495,7 @@ function sendEmail() {
     toast.add({ severity: 'warn', summary: 'No Email', detail: 'This client has no email address on file.', life: 3500 })
     return
   }
-  window.location.href = `mailto:${emailAddr}`
+  showEmailDialog.value = true
 }
 
 const customerCode = computed(() => route.params['id'] as string)
@@ -1501,6 +1512,10 @@ const emails = computed(() => {
   if (client.value?.email) return [{ type: 'email', email: client.value.email }]
   return []
 })
+
+const clientPrimaryEmail = computed<string | undefined>(() =>
+  emails.value[0]?.email ?? undefined
+)
 
 const addressStreet = computed(() => {
   const c = client.value
