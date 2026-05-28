@@ -362,7 +362,22 @@ class FieldResolver:
         # Check table exists
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             return False, f"Unknown table: {table_name}"
-        
+
+        # For commercial_coverage, validate against the curated field list
+        # instead of SQLAlchemy columns (which only hold top-level JSON column names).
+        if table_name == 'commercial_coverage':
+            known_names = {f['name'] for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS}
+            # Accept both exact nested paths (e.g. automobile_liability_data.bi_pd_limit)
+            # and bare top-level column names in case the caller passes one.
+            if field_path in known_names:
+                return True, None
+            # Also accept any path whose first segment matches a known top-level key
+            first_part = field_path.split('.')[0]
+            top_level_keys = {f['name'].split('.')[0] for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS}
+            if first_part in top_level_keys:
+                return True, None
+            return False, f"Field '{field_path}' not found in table 'commercial_coverage'"
+
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
         
