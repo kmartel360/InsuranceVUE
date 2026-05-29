@@ -279,11 +279,20 @@ def list_events():
     try:
         from googleapiclient.discovery import build
 
+        def _rfc3339(s: str) -> str:
+            """Ensure RFC 3339 format. Only appends Z when there is no timezone info at all."""
+            if not s:
+                return s
+            # Already has Z or has a UTC offset like +05:00 / -04:00
+            if s.endswith('Z') or (len(s) > 19 and s[-6] in ('+', '-')):
+                return s
+            return s + 'Z'
+
         service = build('calendar', 'v3', credentials=creds)
         result = service.events().list(
             calendarId='primary',
-            timeMin=start if start.endswith('Z') else start + 'Z',
-            timeMax=end   if end.endswith('Z')   else end   + 'Z',
+            timeMin=_rfc3339(start),
+            timeMax=_rfc3339(end),
             singleEvents=True,
             orderBy='startTime',
             maxResults=500,
