@@ -7,7 +7,7 @@ use tauri_plugin_store::StoreExt;
 
 const STORE_FILE: &str = "config.json";
 const SERVER_URL_KEY: &str = "server_url";
-const SETUP_HTML: &str = "ui/setup.html";
+const SETUP_HTML: &str = "setup.html";
 
 #[tauri::command]
 fn save_server_url(app: AppHandle, url: String) -> Result<(), String> {
