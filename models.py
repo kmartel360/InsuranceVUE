@@ -412,6 +412,7 @@ class ClientActivity(db.Model):
     # Core content
     title = db.Column(db.String(256), nullable=False)
     description = db.Column(db.Text)
+    notes = db.Column(db.Text, nullable=True)  # Closing/resolution note
     
     # Status tracking
     status = db.Column(db.String(16), default='open', nullable=False, index=True)

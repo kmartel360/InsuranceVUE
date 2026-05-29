@@ -81,18 +81,18 @@
             class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
           >
             <div class="min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0">{{ p.policy_number }}</p>
-              <p class="text-xs text-surface-500 m-0">{{ p.line_of_business || '—' }}</p>
-            </div>
-            <div class="text-right shrink-0">
-              <p class="text-xs text-surface-500 m-0">{{ ctx.formatDate(p.expiry_date) }}</p>
               <RouterLink
                 v-if="p.client_customer_code"
                 :to="`/clients/${p.client_customer_code}`"
-                class="text-xs text-primary hover:underline"
+                class="text-sm font-semibold text-primary hover:underline truncate block"
               >
                 {{ p.client_name || p.client_customer_code }}
               </RouterLink>
+              <p v-else class="text-sm font-semibold text-surface-900 m-0 truncate">{{ p.policy_number }}</p>
+              <p class="text-xs text-surface-500 m-0">{{ p.policy_number }} · {{ p.line_of_business || '—' }}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs text-surface-500 m-0">{{ ctx.formatDate(p.expiry_date) }}</p>
             </div>
           </div>
         </div>

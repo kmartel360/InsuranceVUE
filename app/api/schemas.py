@@ -291,6 +291,7 @@ class ClientActivitySchema(ma.SQLAlchemySchema):
     description = ma.auto_field(
         validate=validate.Length(max=5000)
     )
+    notes = ma.auto_field()
     
     # Status fields
     status = ma.auto_field(
