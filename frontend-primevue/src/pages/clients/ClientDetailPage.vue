@@ -1595,11 +1595,16 @@ const quotePolicies = computed(() => {
 })
 
 // ── Policy action stubs ─────────────────────────────────────────────────────
+function openCoverageTab(route: Parameters<typeof router.resolve>[0]) {
+  const { href } = router.resolve(route)
+  window.open(href, '_blank')
+}
+
 function onCoverage(p: Policy, event: MouseEvent) {
   const lob = (p.line_of_business ?? '').toLowerCase()
   const isAuto = lob.includes('auto') || lob.includes('automobile')
   if (isAuto) {
-    router.push({ name: 'auto-coverage', params: { policyId: p.id } })
+    openCoverageTab({ name: 'auto-coverage', params: { policyId: p.id } })
     return
   }
   // Build menu: static commercial + dynamic schemas
@@ -1608,7 +1613,7 @@ function onCoverage(p: Policy, event: MouseEvent) {
     {
       label: 'Commercial Coverage',
       icon: 'pi pi-building',
-      command: () => router.push({ name: 'commercial-coverage', params: { policyId: p.id } }),
+      command: () => openCoverageTab({ name: 'commercial-coverage', params: { policyId: p.id } }),
     },
   ]
   if (coverageSchemas.value.length > 0) {
@@ -1618,7 +1623,7 @@ function onCoverage(p: Policy, event: MouseEvent) {
       items.push({
         label: capturedSchema.name,
         icon: capturedSchema.icon ? `pi ${capturedSchema.icon}` : 'pi pi-th-large',
-        command: () => router.push({ name: 'dynamic-coverage', params: { policyId: p.id, slug: capturedSchema.slug } }),
+        command: () => openCoverageTab({ name: 'dynamic-coverage', params: { policyId: p.id, slug: capturedSchema.slug } }),
       })
     }
   }

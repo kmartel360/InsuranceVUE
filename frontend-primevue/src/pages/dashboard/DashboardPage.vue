@@ -229,7 +229,7 @@
 
 <script setup lang="ts">
 import type { ApexOptions } from 'apexcharts'
-import { ref, computed, onMounted, provide, reactive } from 'vue'
+import { ref, computed, onMounted, onActivated, provide, reactive } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
@@ -709,7 +709,12 @@ provide('dashCtx', reactive({
   currentYear, renewalStatusLabel,
 }))
 
-onMounted(async () => {
+// ─── Dashboard load (called on mount and on re-activation) ───────────────────
+const _dashLastLoaded = ref(0)
+
+async function loadDashboard() {
+  _dashLastLoaded.value = Date.now()
+
   // Core stats (fast, always load)
   try {
     const [cards, month] = await Promise.all([
@@ -772,5 +777,11 @@ onMounted(async () => {
     .then(d => { commissionTrend.value = d })
     .catch(e => console.error('Commission trend failed:', e))
     .finally(() => { loadingCommissionTrend.value = false })
+}
+
+onMounted(loadDashboard)
+onActivated(() => {
+  // Re-fetch if data is older than 60 seconds
+  if (Date.now() - _dashLastLoaded.value > 60_000) loadDashboard()
 })
 </script>

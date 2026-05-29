@@ -240,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onActivated } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
@@ -444,4 +444,5 @@ async function bulkOpen() {
 }
 
 onMounted(loadActivities)
+onActivated(loadActivities)
 </script>

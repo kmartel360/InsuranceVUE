@@ -123,7 +123,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onActivated } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
@@ -177,6 +177,7 @@ async function loadContacts() {
 }
 
 onMounted(loadContacts)
+onActivated(loadContacts)
 
 // ─── Dialog / form ───────────────────────────────────────────────────────────
 

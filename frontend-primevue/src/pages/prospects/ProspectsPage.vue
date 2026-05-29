@@ -188,7 +188,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
@@ -367,4 +367,5 @@ function confirmDelete(p: Prospect) {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 onMounted(loadProspects)
+onActivated(loadProspects)
 </script>

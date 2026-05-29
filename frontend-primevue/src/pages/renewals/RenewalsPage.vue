@@ -224,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onActivated } from 'vue'
 import { useRoute } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import DataTable from 'primevue/datatable'
@@ -385,6 +385,7 @@ onMounted(() => {
   }
   loadRenewals()
 })
+onActivated(loadRenewals)
 
 // ─── Status update ────────────────────────────────────────────────────────────
 
