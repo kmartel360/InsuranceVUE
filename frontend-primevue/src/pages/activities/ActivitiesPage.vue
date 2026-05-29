@@ -531,19 +531,47 @@ async function fetchGcalEvents(
   }
 }
 
+const GCAL_STORAGE_KEY = 'gcal_state'
+
+function loadCachedGcalState() {
+  try {
+    const raw = localStorage.getItem(GCAL_STORAGE_KEY)
+    if (!raw) return
+    const { connected, email } = JSON.parse(raw)
+    gcalConnected.value = !!connected
+    gcalEmail.value     = email ?? null
+    if (gcalConnected.value) startGcalSyncTimer()
+  } catch { /* ignore corrupt cache */ }
+}
+
+function saveGcalState() {
+  localStorage.setItem(GCAL_STORAGE_KEY, JSON.stringify({
+    connected: gcalConnected.value,
+    email:     gcalEmail.value,
+  }))
+}
+
+function clearGcalState() {
+  localStorage.removeItem(GCAL_STORAGE_KEY)
+}
+
 async function checkGcalStatus() {
   try {
-    const result = await googleCalendarApi.getStatus()
+    const result        = await googleCalendarApi.getStatus()
     const wasConnected  = gcalConnected.value
     gcalConnected.value = result.data.data.connected
     gcalEmail.value     = result.data.data.email ?? null
-    // Start the auto-sync timer whenever we confirm Google is connected
     if (gcalConnected.value) {
+      saveGcalState()
       startGcalSyncTimer()
-    } else if (wasConnected) {
-      stopGcalSyncTimer()
+    } else {
+      clearGcalState()
+      if (wasConnected) stopGcalSyncTimer()
     }
-  } catch { /* non-critical */ }
+  } catch {
+    // API unreachable — keep cached state so UI stays usable
+    console.warn('[GCal] Status check failed; using cached connection state')
+  }
 }
 
 async function connectGcal() {
@@ -564,6 +592,7 @@ async function disconnectGcal() {
     gcalConnected.value  = false
     gcalEmail.value      = null
     gcalLastSynced.value = null
+    clearGcalState()
     stopGcalSyncTimer()
     calendarRef.value?.getApi().getEventSourceById('google-calendar')?.refetch()
     toast.add({ severity: 'info', summary: 'Disconnected', detail: 'Google Calendar disconnected', life: 3000 })
@@ -870,10 +899,17 @@ watch(viewMode, (mode) => {
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
+  // Load cached connection state immediately (before async status check)
+  loadCachedGcalState()
+
   // Handle return from Google OAuth flow
   if (route.query.google_connected === '1') {
     toast.add({ severity: 'success', summary: 'Connected', detail: 'Google Calendar connected successfully', life: 4000 })
     router.replace({ query: { ...route.query, google_connected: undefined } })
+    // Mark as connected immediately — don't wait for the status API
+    gcalConnected.value = true
+    saveGcalState()
+    startGcalSyncTimer()
   } else if (route.query.google_error) {
     const msg = String(route.query.google_error).replace(/_/g, ' ')
     toast.add({ severity: 'error', summary: 'Google Calendar error', detail: msg, life: 5000 })
