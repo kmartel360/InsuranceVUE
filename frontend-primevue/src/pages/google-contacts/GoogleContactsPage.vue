@@ -499,10 +499,10 @@ let   searchTimer: ReturnType<typeof setTimeout> | null = null
 const allCounts = ref({ total: 0, pending: 0, approved: 0, rejected: 0 })
 
 const statusTabs = computed(() => [
-  { label: 'All',      value: 'all',      count: allCounts.value.total    },
-  { label: 'Pending',  value: 'pending',  count: allCounts.value.pending  },
-  { label: 'Approved', value: 'approved', count: allCounts.value.approved },
-  { label: 'Rejected', value: 'rejected', count: allCounts.value.rejected },
+  { label: 'All',      value: 'all'      as const, count: allCounts.value.total    },
+  { label: 'Pending',  value: 'pending'  as const, count: allCounts.value.pending  },
+  { label: 'Approved', value: 'approved' as const, count: allCounts.value.approved },
+  { label: 'Rejected', value: 'rejected' as const, count: allCounts.value.rejected },
 ])
 
 const stats = computed(() => [
@@ -514,8 +514,7 @@ const stats = computed(() => [
 
 async function loadCounts() {
   try {
-    const r = await googleContactsApi.list({ status: 'all', per_page: 1 })
-    // The API doesn't return status breakdown, so load all briefly
+    // Load all contacts briefly to compute per-status counts
     const full = await googleContactsApi.list({ status: 'all', per_page: 1000 })
     const all  = full.data.data.contacts
     allCounts.value = {
@@ -532,12 +531,13 @@ async function loadContacts(page = 1) {
   loading.value     = true
   currentPage.value = page
   try {
-    const r = await googleContactsApi.list({
+    const params: Parameters<typeof googleContactsApi.list>[0] = {
       status:   activeStatus.value,
-      search:   searchQuery.value || undefined,
       page,
       per_page: PER_PAGE,
-    })
+    }
+    if (searchQuery.value) params.search = searchQuery.value
+    const r = await googleContactsApi.list(params)
     contacts.value      = r.data.data.contacts
     totalContacts.value = r.data.data.total
   } catch {
