@@ -6,16 +6,31 @@
         <h2 class="text-2xl font-bold text-surface-900 m-0">Dashboard</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">{{ monthLabel }}</p>
       </div>
-      <div class="flex gap-2">
-        <Button
-          v-if="editMode"
-          label="Add Card"
-          icon="pi pi-plus"
-          size="small"
-          severity="secondary"
-          outlined
-          @click="showCardPicker = true"
-        />
+      <div class="flex gap-2 flex-wrap">
+        <template v-if="editMode">
+          <Button
+            label="Add Card"
+            icon="pi pi-plus"
+            size="small"
+            severity="secondary"
+            outlined
+            @click="showCardPicker = true"
+          />
+          <Button
+            label="2 Col"
+            size="small"
+            :severity="numCols === 2 ? 'primary' : 'secondary'"
+            :outlined="numCols !== 2"
+            @click="setNumCols(2)"
+          />
+          <Button
+            label="3 Col"
+            size="small"
+            :severity="numCols === 3 ? 'primary' : 'secondary'"
+            :outlined="numCols !== 3"
+            @click="setNumCols(3)"
+          />
+        </template>
         <Button
           :label="editMode ? 'Done' : 'Customize'"
           :icon="editMode ? 'pi pi-check' : 'pi pi-sliders-h'"
@@ -27,21 +42,71 @@
       </div>
     </div>
 
-    <!-- ── Draggable card grid ───────────────────────────────────────────────── -->
+    <!-- ── Top section (full-width cards) ──────────────────────────────────── -->
     <VueDraggable
-      v-model="activeCardIds"
-      :disabled="!editMode"
+      v-model="topCards"
+      :group="{ name: 'dashboard', pull: true, put: true }"
       :animation="180"
       :force-fallback="true"
+      :disabled="!editMode"
       handle=".drag-handle"
-      tag="div"
-      class="grid grid-cols-12 gap-4 items-start"
+      class="space-y-4"
+      :class="editMode && topCards.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
       @end="persistLayout"
     >
-      <div v-for="cardId in activeCardIds" :key="cardId" :class="['min-w-0', colClass(cardId)]">
-        <!-- Card wrapper with edit controls -->
-        <div class="relative group">
-          <!-- Drag handle + remove overlay (edit mode) -->
+      <div v-for="id in topCards" :key="id" class="relative group">
+        <div
+          v-if="editMode"
+          class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
+        />
+        <button
+          v-if="editMode"
+          class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+          title="Drag to reorder"
+          @click.stop
+        >
+          <i class="pi pi-bars text-surface-500 text-xs" />
+        </button>
+        <button
+          v-if="editMode"
+          class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+          title="Remove card"
+          @click="removeCard(id)"
+        >
+          <i class="pi pi-times text-red-500 text-xs" />
+        </button>
+        <div
+          v-if="editMode"
+          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          @click.stop
+        >
+          <button
+            class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+            title="Move to columns"
+            @click="unpinFromTop(id)"
+          >
+            <i class="pi pi-arrow-down text-xs" /> Column
+          </button>
+        </div>
+        <DashboardCardContent :card-id="id" />
+      </div>
+    </VueDraggable>
+
+    <!-- ── Column layout ─────────────────────────────────────────────────────── -->
+    <div :class="['grid gap-4 items-start', numCols === 3 ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1 lg:grid-cols-2']">
+      <!-- Column 0 -->
+      <VueDraggable
+        v-model="col0"
+        :group="{ name: 'dashboard', pull: true, put: true }"
+        :animation="180"
+        :force-fallback="true"
+        :disabled="!editMode"
+        handle=".drag-handle"
+        class="space-y-4"
+        :class="editMode && col0.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
+        @end="persistLayout"
+      >
+        <div v-for="id in col0" :key="id" class="relative group">
           <div
             v-if="editMode"
             class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
@@ -58,542 +123,129 @@
             v-if="editMode"
             class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
             title="Remove card"
-            @click="removeCard(cardId)"
+            @click="removeCard(id)"
           >
             <i class="pi pi-times text-red-500 text-xs" />
           </button>
-          <!-- Width picker (edit mode) -->
           <div
             v-if="editMode"
-            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-1.5 py-1 shadow-sm"
+            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
             @click.stop
           >
             <button
-              v-for="w in widthOptions"
-              :key="w.cols"
-              :title="w.label"
-              :class="[
-                'px-2 py-0.5 rounded text-xs font-semibold transition-colors border',
-                activeWidth(cardId) === w.cols
-                  ? 'bg-primary text-white border-primary'
-                  : 'bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100',
-              ]"
-              @click="setWidth(cardId, w.cols)"
+              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+              title="Pin to top as full-width"
+              @click="pinToTop(id)"
             >
-              {{ w.label }}
+              <i class="pi pi-arrow-up text-xs" /> Full width
             </button>
           </div>
-
-          <!-- ── KPI Stats ─────────────────────────────────────────────── -->
-          <template v-if="cardId === 'kpi-stats'">
-            <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
-              <Card v-for="card in kpiCards" :key="card.label" class="!shadow-sm">
-                <template #content>
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                      <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-2">{{ card.label }}</p>
-                      <p class="text-2xl font-bold text-surface-900 m-0 leading-none">
-                        <template v-if="cardStats !== null">{{ card.value }}</template>
-                        <Skeleton v-else height="2.25rem" width="3.5rem" />
-                      </p>
-                      <p v-if="card.sub && cardStats !== null" class="text-xs mt-2 mb-0" :class="card.subClass">
-                        {{ card.sub }}
-                      </p>
-                    </div>
-                    <div :class="['shrink-0 w-11 h-11 rounded-xl flex items-center justify-center', card.bgClass]">
-                      <i :class="['pi text-lg', card.icon, card.textClass]" />
-                    </div>
-                  </div>
-                </template>
-              </Card>
-            </div>
-          </template>
-
-          <!-- ── Monthly Performance ──────────────────────────────────── -->
-          <template v-else-if="cardId === 'monthly-perf'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">This Month's Performance</span>
-                <span class="text-xs text-surface-400 font-normal ml-2">{{ monthLabel }} statement month</span>
-              </template>
-              <template #content>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div v-for="perf in perfCards" :key="perf.label" class="space-y-3">
-                    <div class="flex items-center gap-2">
-                      <span :class="['w-2.5 h-2.5 rounded-full shrink-0', perf.dotClass]" />
-                      <span class="text-sm font-semibold text-surface-900">{{ perf.label }}</span>
-                    </div>
-                    <div class="flex justify-between items-baseline">
-                      <span class="text-xs text-surface-400 uppercase tracking-wide">Premium</span>
-                      <span class="font-semibold text-surface-900">
-                        <template v-if="monthStats !== null">{{ fmt(perf.premium) }}</template>
-                        <Skeleton v-else height="1.1rem" width="70px" />
-                      </span>
-                    </div>
-                    <div class="flex justify-between items-baseline">
-                      <span class="text-xs text-surface-400 uppercase tracking-wide">Commission</span>
-                      <span :class="['font-semibold', perf.commClass]">
-                        <template v-if="monthStats !== null">{{ fmt(perf.commission) }}</template>
-                        <Skeleton v-else height="1.1rem" width="70px" />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Upcoming Renewals ─────────────────────────────────────── -->
-          <template v-else-if="cardId === 'upcoming-renewals'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Upcoming Renewals</span>
-                <span class="text-xs text-surface-400 font-normal ml-2">next 60 days</span>
-              </template>
-              <template #content>
-                <div v-if="loadingUpcomingRenewals" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="upcomingRenewals.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No renewals in the next 60 days
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="p in upcomingRenewals"
-                    :key="p.id"
-                    class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-                  >
-                    <div class="min-w-0">
-                      <p class="text-sm font-semibold text-surface-900 m-0">{{ p.policy_number }}</p>
-                      <p class="text-xs text-surface-500 m-0">{{ p.line_of_business || '—' }}</p>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <p class="text-xs text-surface-500 m-0">{{ formatDate(p.expiry_date) }}</p>
-                      <RouterLink
-                        v-if="p.client_customer_code"
-                        :to="`/clients/${p.client_customer_code}`"
-                        class="text-xs text-primary hover:underline"
-                      >
-                        {{ p.client_name || p.client_customer_code }}
-                      </RouterLink>
-                    </div>
-                  </div>
-                </div>
-                <RouterLink to="/renewals?window=60" class="text-xs text-primary hover:underline mt-3 block">
-                  View all renewals →
-                </RouterLink>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Recent Clients ──────────────────────────────────────────── -->
-          <template v-else-if="cardId === 'recent-clients'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Recent Clients</span>
-              </template>
-              <template #content>
-                <div v-if="loadingRecentClients" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="recentClients.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No clients yet
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="c in recentClients"
-                    :key="c.customer_code"
-                    class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-                  >
-                    <RouterLink
-                      :to="`/clients/${c.customer_code}`"
-                      class="text-sm font-semibold text-primary hover:underline truncate"
-                    >
-                      {{ c.name }}
-                    </RouterLink>
-                    <span class="text-xs text-surface-500 shrink-0">{{ c.city || '—' }}</span>
-                  </div>
-                </div>
-                <RouterLink to="/clients" class="text-xs text-primary hover:underline mt-3 block">
-                  View all clients →
-                </RouterLink>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Open Activities ─────────────────────────────────────────── -->
-          <template v-else-if="cardId === 'open-activities'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Open Activities</span>
-              </template>
-              <template #content>
-                <div v-if="loadingOpenActivities" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="openActivities.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No open activities
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="a in openActivities"
-                    :key="a.id"
-                    class="flex items-start justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-                  >
-                    <div class="min-w-0">
-                      <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ a.title }}</p>
-                      <p class="text-xs text-surface-500 m-0">
-                        {{ a.activity_type || '—' }}
-                        <span v-if="a.client_customer_code"> · <RouterLink :to="`/clients/${a.client_customer_code}`" class="text-primary hover:underline">{{ a.client_name || a.client_customer_code }}</RouterLink></span>
-                      </p>
-                    </div>
-                    <span
-                      v-if="a.follow_up_date"
-                      class="text-xs shrink-0 mt-0.5"
-                      :class="isOverdue(a.follow_up_date) ? 'text-red-500 font-semibold' : 'text-surface-500'"
-                    >{{ formatDate(a.follow_up_date) }}</span>
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Overdue Activities ──────────────────────────────────────── -->
-          <template v-else-if="cardId === 'overdue-activities'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Overdue Activities</span>
-                <span v-if="overdueActivities.length" class="text-xs font-semibold text-red-500 ml-2">
-                  {{ overdueActivities.length }}
-                </span>
-              </template>
-              <template #content>
-                <div v-if="loadingOverdueActivities" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="overdueActivities.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  <i class="pi pi-check-circle text-emerald-500 mr-1" />
-                  All caught up!
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="a in overdueActivities"
-                    :key="a.id"
-                    class="flex items-start justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-                  >
-                    <div class="min-w-0">
-                      <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ a.title }}</p>
-                      <p v-if="a.client_customer_code" class="text-xs text-surface-500 m-0">
-                        <RouterLink :to="`/clients/${a.client_customer_code}`" class="text-primary hover:underline">
-                          {{ a.client_name || a.client_customer_code }}
-                        </RouterLink>
-                      </p>
-                    </div>
-                    <span class="text-xs text-red-500 font-semibold shrink-0 mt-0.5">
-                      {{ formatDate(a.follow_up_date) }}
-                    </span>
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── LOB Breakdown ───────────────────────────────────────────── -->
-          <template v-else-if="cardId === 'lob-breakdown'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Line of Business</span>
-              </template>
-              <template #content>
-                <div v-if="loadingPolicySummary" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="lobBreakdown.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No active policies
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="item in lobBreakdown"
-                    :key="item.lob"
-                    class="flex items-center justify-between gap-2 py-1 border-b border-surface-100 last:border-0"
-                  >
-                    <span class="text-sm text-surface-700 truncate">{{ item.lob }}</span>
-                    <span class="text-sm font-semibold text-surface-900 shrink-0">{{ item.count }}</span>
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Top Insurance Companies ─────────────────────────────────── -->
-          <template v-else-if="cardId === 'top-companies'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Top Insurers</span>
-              </template>
-              <template #content>
-                <div v-if="loadingPolicySummary" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="topCompanies.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No active policies
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="(item, i) in topCompanies"
-                    :key="item.name"
-                    class="flex items-center gap-3 py-1 border-b border-surface-100 last:border-0"
-                  >
-                    <span class="text-xs font-semibold text-surface-400 w-4 shrink-0">{{ i + 1 }}</span>
-                    <span class="text-sm text-surface-700 truncate flex-1">{{ item.name }}</span>
-                    <span class="text-sm font-semibold text-surface-900 shrink-0">{{ item.count }}</span>
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── YTD Earnings ────────────────────────────────────────────── -->
-          <template v-else-if="cardId === 'ytd-earnings'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">YTD Earnings</span>
-                <span class="text-xs text-surface-400 font-normal ml-2">
-                  {{ ytdEarnings?.months_label ?? '' }} {{ currentYear }} vs {{ currentYear - 1 }}
-                </span>
-              </template>
-              <template #content>
-                <div v-if="loadingYtd" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="ytdEarnings" class="space-y-2">
-                  <!-- Header row -->
-                  <div class="grid grid-cols-4 gap-2 pb-1 border-b border-surface-100">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide"></span>
-                    <span class="text-xs font-semibold text-surface-700 text-right">{{ currentYear }}</span>
-                    <span class="text-xs font-semibold text-surface-400 text-right">{{ currentYear - 1 }}</span>
-                    <span class="text-xs font-semibold text-surface-400 text-right">Δ</span>
-                  </div>
-                  <!-- New Business -->
-                  <div class="grid grid-cols-4 gap-2 items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">New Biz</span>
-                    <span class="text-sm font-semibold text-emerald-700 text-right">{{ fmtDash(ytdEarnings.newbusinesscommission) }}</span>
-                    <span class="text-sm text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_newbusinesscommission) }}</span>
-                    <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission)">
-                      {{ ytdDelta(ytdEarnings.newbusinesscommission, ytdEarnings.prev_newbusinesscommission) }}
-                    </span>
-                  </div>
-                  <!-- Renewals -->
-                  <div class="grid grid-cols-4 gap-2 items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Renewals</span>
-                    <span class="text-sm font-semibold text-sky-700 text-right">{{ fmtDash(ytdEarnings.renewalcommission) }}</span>
-                    <span class="text-sm text-surface-400 text-right">{{ fmtDash(ytdEarnings.prev_renewalcommission) }}</span>
-                    <span class="text-xs text-right" :class="ytdDeltaClass(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission)">
-                      {{ ytdDelta(ytdEarnings.renewalcommission, ytdEarnings.prev_renewalcommission) }}
-                    </span>
-                  </div>
-                  <div class="h-px bg-surface-100" />
-                  <!-- Total Commission -->
-                  <div class="grid grid-cols-4 gap-2 items-baseline">
-                    <span class="text-xs text-surface-400 uppercase tracking-wide">Total</span>
-                    <span class="text-xl font-bold text-primary text-right">{{ fmtDash(ytdEarnings.totalcommission) }}</span>
-                    <span class="text-sm font-semibold text-surface-500 text-right">{{ fmtDash(ytdEarnings.prev_totalcommission) }}</span>
-                    <span class="text-sm font-semibold text-right" :class="ytdDeltaClass(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission)">
-                      {{ ytdDelta(ytdEarnings.totalcommission, ytdEarnings.prev_totalcommission) }}
-                    </span>
-                  </div>
-                  <!-- 6-month sparkline -->
-                  <div v-if="commissionTrend.length" class="mt-3 pt-3 border-t border-surface-100">
-                    <p class="text-xs text-surface-400 uppercase tracking-wide mb-1">6-Month Trend</p>
-                    <ApexChart
-                      type="line"
-                      height="50"
-                      :options="sparklineOptions"
-                      :series="sparklineSeries"
-                    />
-                    <div class="flex justify-between mt-0.5">
-                      <span v-for="p in commissionTrend" :key="p.month" class="text-xs text-surface-300">{{ p.label }}</span>
-                    </div>
-                  </div>
-                </div>
-                <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load YTD data</div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Book of Business ───────────────────────────────────────── -->
-          <template v-else-if="cardId === 'book-of-business'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Book of Business</span>
-              </template>
-              <template #content>
-                <div v-if="loadingPolicySummary" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else class="grid grid-cols-3 gap-4">
-                  <div class="text-center">
-                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Active Policies</p>
-                    <p class="text-2xl font-bold text-surface-700 m-0 mt-1">{{ bookOfBusiness.activePolicyCount }}</p>
-                  </div>
-                  <div class="text-center">
-                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Total Premium</p>
-                    <p class="text-2xl font-bold text-surface-900 m-0 mt-1">{{ fmtShort(bookOfBusiness.totalActivePremium) }}</p>
-                  </div>
-                  <div class="text-center">
-                    <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Annual Commission</p>
-                    <p class="text-2xl font-bold text-primary m-0 mt-1">{{ fmtShort(bookOfBusiness.totalActiveCommission) }}</p>
-                  </div>
-                </div>
-                <RouterLink to="/book-of-business" class="text-xs text-primary hover:underline mt-3 block">
-                  View full book →
-                </RouterLink>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Renewal Pipeline ───────────────────────────────────── -->
-          <template v-else-if="cardId === 'renewal-pipeline'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Renewal Pipeline</span>
-                <span v-if="renewalPipeline" class="text-xs text-surface-400 font-normal ml-2">{{ renewalPipeline.month }}</span>
-              </template>
-              <template #content>
-                <div v-if="loadingRenewalPipeline" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="renewalPipeline && renewalPipeline.total_count === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No renewals this month
-                </div>
-                <div v-else-if="renewalPipeline" class="space-y-1.5">
-                  <div
-                    v-for="s in renewalPipeline.statuses.filter(x => x.count > 0)"
-                    :key="s.status"
-                    class="flex items-center justify-between gap-2"
-                  >
-                    <Tag
-                      :severity="renewalStatusSeverity(s.status)"
-                      :value="renewalStatusLabel[s.status] ?? s.status"
-                      class="text-xs shrink-0"
-                    />
-                    <div class="flex items-center gap-3 min-w-0">
-                      <span class="text-sm font-semibold text-surface-900">{{ s.count }}</span>
-                      <span class="text-xs text-surface-400">{{ fmtShort(s.total_premium) }}</span>
-                    </div>
-                  </div>
-                  <div class="pt-2 border-t border-surface-100 flex items-center justify-between">
-                    <span class="text-xs text-surface-400">Total at risk</span>
-                    <span class="text-sm font-semibold text-surface-700">{{ fmtShort(renewalPipeline.total_premium) }}</span>
-                  </div>
-                  <RouterLink to="/renewals" class="text-xs text-primary hover:underline block mt-1">
-                    View all renewals →
-                  </RouterLink>
-                </div>
-                <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load</div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Statements Pending ─────────────────────────────────── -->
-          <template v-else-if="cardId === 'statements-pending'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Statements Pending</span>
-              </template>
-              <template #content>
-                <div v-if="loadingStatementsPending" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="statementsPending !== null" class="space-y-3">
-                  <div class="flex items-end gap-4">
-                    <div>
-                      <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Unmatched Items</p>
-                      <p class="text-2xl font-bold m-0 mt-1" :class="statementsPending.unmatched_count > 0 ? 'text-amber-600' : 'text-emerald-600'">
-                        {{ statementsPending.unmatched_count }}
-                      </p>
-                    </div>
-                    <div>
-                      <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Commission Value</p>
-                      <p class="text-2xl font-bold text-primary m-0 mt-1">
-                        {{ fmtShort(statementsPending.total_commission) }}
-                      </p>
-                    </div>
-                  </div>
-                  <p v-if="statementsPending.unmatched_count === 0" class="text-sm text-emerald-600 m-0">
-                    <i class="pi pi-check-circle mr-1" />All items reconciled
-                  </p>
-                  <p v-else class="text-sm text-surface-500 m-0">
-                    {{ statementsPending.unmatched_count }} item{{ statementsPending.unmatched_count === 1 ? '' : 's' }} awaiting reconciliation
-                  </p>
-                  <RouterLink to="/statements" class="text-xs text-primary hover:underline block">
-                    Go to Statements →
-                  </RouterLink>
-                </div>
-                <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load</div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Commercial Applications ───────────────────────────────── -->
-          <template v-else-if="cardId === 'commercial-apps'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Commercial Apps</span>
-              </template>
-              <template #content>
-                <div v-if="loadingCommercialApps" class="flex justify-center py-6">
-                  <i class="pi pi-spin pi-spinner text-surface-400" />
-                </div>
-                <div v-else-if="commercialApps.length === 0" class="text-sm text-surface-400 py-4 text-center">
-                  No applications
-                </div>
-                <div v-else class="space-y-2">
-                  <div
-                    v-for="app in commercialApps"
-                    :key="app.id"
-                    class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
-                  >
-                    <div class="min-w-0">
-                      <RouterLink
-                        :to="`/clients/${app.client_customer_code}`"
-                        class="text-sm font-semibold text-primary hover:underline truncate block"
-                      >
-                        {{ app.client_name || app.client_customer_code }}
-                      </RouterLink>
-                      <p class="text-xs text-surface-500 m-0">{{ app.application_type }}</p>
-                    </div>
-                    <Tag
-                      :value="app.status"
-                      :severity="appStatusSeverity(app.status)"
-                      class="text-xs shrink-0"
-                    />
-                  </div>
-                </div>
-              </template>
-            </Card>
-          </template>
-
-          <!-- ── Quick Actions ──────────────────────────────────────────── -->
-          <template v-else-if="cardId === 'quick-actions'">
-            <Card class="!shadow-sm">
-              <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Quick Actions</span>
-              </template>
-              <template #content>
-                <div class="flex flex-wrap gap-3">
-                  <Button label="Add Client" icon="pi pi-user-plus" outlined @click="showAddClientDialog = true" />
-                  <Button label="Renewals" icon="pi pi-refresh" outlined severity="secondary" @click="router.push('/renewals')" />
-                  <Button label="Commissions" icon="pi pi-dollar" outlined severity="secondary" @click="router.push('/earnings')" />
-                  <Button label="Book of Business" icon="pi pi-book" outlined severity="secondary" @click="router.push('/book-of-business')" />
-                  <Button label="Add Contact" icon="pi pi-address-book" outlined severity="secondary" @click="showAddContactDialog = true" />
-                </div>
-              </template>
-            </Card>
-          </template>
+          <DashboardCardContent :card-id="id" />
         </div>
-      </div>
-    </VueDraggable>
+      </VueDraggable>
+
+      <!-- Column 1 -->
+      <VueDraggable
+        v-model="col1"
+        :group="{ name: 'dashboard', pull: true, put: true }"
+        :animation="180"
+        :force-fallback="true"
+        :disabled="!editMode"
+        handle=".drag-handle"
+        class="space-y-4"
+        :class="editMode && col1.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
+        @end="persistLayout"
+      >
+        <div v-for="id in col1" :key="id" class="relative group">
+          <div
+            v-if="editMode"
+            class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
+          />
+          <button
+            v-if="editMode"
+            class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+            title="Drag to reorder"
+            @click.stop
+          >
+            <i class="pi pi-bars text-surface-500 text-xs" />
+          </button>
+          <button
+            v-if="editMode"
+            class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+            title="Remove card"
+            @click="removeCard(id)"
+          >
+            <i class="pi pi-times text-red-500 text-xs" />
+          </button>
+          <div
+            v-if="editMode"
+            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+            @click.stop
+          >
+            <button
+              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+              title="Pin to top as full-width"
+              @click="pinToTop(id)"
+            >
+              <i class="pi pi-arrow-up text-xs" /> Full width
+            </button>
+          </div>
+          <DashboardCardContent :card-id="id" />
+        </div>
+      </VueDraggable>
+
+      <!-- Column 2 (3-col mode only) -->
+      <VueDraggable
+        v-if="numCols === 3"
+        v-model="col2"
+        :group="{ name: 'dashboard', pull: true, put: true }"
+        :animation="180"
+        :force-fallback="true"
+        :disabled="!editMode"
+        handle=".drag-handle"
+        class="space-y-4"
+        :class="editMode && col2.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
+        @end="persistLayout"
+      >
+        <div v-for="id in col2" :key="id" class="relative group">
+          <div
+            v-if="editMode"
+            class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
+          />
+          <button
+            v-if="editMode"
+            class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+            title="Drag to reorder"
+            @click.stop
+          >
+            <i class="pi pi-bars text-surface-500 text-xs" />
+          </button>
+          <button
+            v-if="editMode"
+            class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+            title="Remove card"
+            @click="removeCard(id)"
+          >
+            <i class="pi pi-times text-red-500 text-xs" />
+          </button>
+          <div
+            v-if="editMode"
+            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+            @click.stop
+          >
+            <button
+              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+              title="Pin to top as full-width"
+              @click="pinToTop(id)"
+            >
+              <i class="pi pi-arrow-up text-xs" /> Full width
+            </button>
+          </div>
+          <DashboardCardContent :card-id="id" />
+        </div>
+      </VueDraggable>
+    </div>
+
 
     <!-- ── Quick Action Dialogs ─────────────────────────────────────────────── -->
     <ClientFormDialog
@@ -623,7 +275,7 @@
             <p class="text-xs text-surface-500 m-0">{{ card.description }}</p>
           </div>
           <button
-            v-if="activeCardIds.includes(card.id)"
+            v-if="allActiveCardIds.includes(card.id)"
             class="w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shrink-0"
             title="Remove"
             @click="removeCard(card.id)"
@@ -645,18 +297,14 @@
 </template>
 
 <script setup lang="ts">
-import ApexChart from 'vue3-apexcharts'
 import type { ApexOptions } from 'apexcharts'
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, provide, reactive } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
-import Card from 'primevue/card'
-import Button from 'primevue/button'
-import Skeleton from 'primevue/skeleton'
-import Tag from 'primevue/tag'
 import Dialog from 'primevue/dialog'
+import Button from 'primevue/button'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
+import DashboardCardContent from './DashboardCardContent.vue'
 import {
   dashboardApi,
   type CardStats,
@@ -673,9 +321,6 @@ import {
   type CommissionTrendPoint,
 } from '@/services/dashboardApi'
 
-// ─── Router ──────────────────────────────────────────────────────────────────
-const router = useRouter()
-
 // ─── Card definitions ─────────────────────────────────────────────────────────
 interface CardDef {
   id: string
@@ -683,14 +328,6 @@ interface CardDef {
   description: string
   colSpan: string
 }
-
-// Width options available in the picker
-const widthOptions = [
-  { cols: 4,  label: '⅓'    },
-  { cols: 6,  label: '½'    },
-  { cols: 8,  label: '⅔'    },
-  { cols: 12, label: 'Full' },
-]
 
 const allCardDefs: CardDef[] = [
   { id: 'kpi-stats',          title: 'KPI Stats',               description: 'Total clients, policies, activities, overdue counts', colSpan: 'col-span-12' },
@@ -711,70 +348,69 @@ const allCardDefs: CardDef[] = [
 
 const cardDefMap = Object.fromEntries(allCardDefs.map(c => [c.id, c]))
 
-const DEFAULT_CARD_ORDER = [
-  'kpi-stats', 'monthly-perf', 'upcoming-renewals', 'recent-clients',
-  'open-activities', 'overdue-activities', 'lob-breakdown', 'top-companies',
-  'ytd-earnings', 'book-of-business', 'commercial-apps', 'quick-actions',
-]
+const LAYOUT_KEY = 'dashboardLayout'
 
-const STORAGE_KEY = 'dashboardConfig'
+// ─── Layout state (v2: zones) ─────────────────────────────────────────────────
+interface LayoutV2 { version: 2; top: string[]; cols: string[][]; numCols: 2 | 3 }
 
-// ─── Layout state ─────────────────────────────────────────────────────────────
-const activeCardIds = ref<string[]>(loadLayout())
-const cardWidths = ref<Record<string, number>>(loadWidths())
+function loadLayoutV2(): LayoutV2 {
+  const DEFAULT: LayoutV2 = {
+    version: 2,
+    top: ['kpi-stats', 'quick-actions'],
+    cols: [
+      ['ytd-earnings', 'upcoming-renewals', 'lob-breakdown'],
+      ['monthly-perf', 'book-of-business', 'overdue-activities', 'open-activities', 'recent-clients', 'commercial-apps', 'renewal-pipeline', 'statements-pending', 'top-companies'],
+    ],
+    numCols: 2,
+  }
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as LayoutV2
+      if (parsed.version === 2) return parsed
+    }
+    // v1 migration: old flat list → split into cols
+    const oldLayout = localStorage.getItem('dashboardConfig')
+    if (oldLayout) {
+      const oldIds = (JSON.parse(oldLayout) as string[]).filter(id => cardDefMap[id])
+      if (oldIds.length) {
+        const mid = Math.ceil(oldIds.length / 2)
+        return { version: 2, top: [], cols: [oldIds.slice(0, mid), oldIds.slice(mid)], numCols: 2 }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT
+}
+
+const _layout = loadLayoutV2()
+const topCards = ref<string[]>(_layout.top)
+const col0 = ref<string[]>(_layout.cols[0] ?? [])
+const col1 = ref<string[]>(_layout.cols[1] ?? [])
+const col2 = ref<string[]>(_layout.cols[2] ?? [])
+const numCols = ref<2 | 3>(_layout.numCols ?? 2)
 const editMode = ref(false)
 const showCardPicker = ref(false)
 // ─── Quick action dialogs ─────────────────────────────────────────
 const showAddClientDialog = ref(false)
 const showAddContactDialog = ref(false)
-function loadLayout(): string[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as string[]
-      const valid = parsed.filter(id => cardDefMap[id])
-      if (valid.length > 0) return valid
-    }
-  } catch {
-    // ignore
-  }
-  return [...DEFAULT_CARD_ORDER]
-}
 
-function loadWidths(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY + ':widths')
-    if (raw) return JSON.parse(raw) as Record<string, number>
-  } catch {
-    // ignore
-  }
-  return {}
-}
+const allActiveCardIds = computed(() => [
+  ...topCards.value,
+  ...col0.value,
+  ...col1.value,
+  ...col2.value,
+])
 
 function persistLayout() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(activeCardIds.value))
-  localStorage.setItem(STORAGE_KEY + ':widths', JSON.stringify(cardWidths.value))
-}
-
-function colClass(cardId: string): string {
-  const override = cardWidths.value[cardId]
-  if (override) {
-    return override === 12 ? 'col-span-12' : `col-span-12 md:col-span-${override}`
+  const layout: LayoutV2 = {
+    version: 2,
+    top: topCards.value,
+    cols: [col0.value, col1.value, col2.value],
+    numCols: numCols.value,
   }
-  return cardDefMap[cardId]?.colSpan ?? 'col-span-12'
-}
-
-function activeWidth(cardId: string): number {
-  if (cardWidths.value[cardId]) return cardWidths.value[cardId]
-  // Parse the default colSpan to find the md: value
-  const cls = cardDefMap[cardId]?.colSpan ?? 'col-span-12'
-  const match = cls.match(/md:col-span-(\d+)/)
-  return match ? parseInt(match[1]) : 12
-}
-
-function setWidth(cardId: string, cols: number) {
-  cardWidths.value[cardId] = cols
-  persistLayout()
+  localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout))
 }
 
 function toggleEditMode() {
@@ -785,16 +421,52 @@ function toggleEditMode() {
   }
 }
 
-function removeCard(cardId: string) {
-  activeCardIds.value = activeCardIds.value.filter(id => id !== cardId)
+function removeCard(id: string) {
+  topCards.value = topCards.value.filter(x => x !== id)
+  col0.value = col0.value.filter(x => x !== id)
+  col1.value = col1.value.filter(x => x !== id)
+  col2.value = col2.value.filter(x => x !== id)
   persistLayout()
 }
 
-function addCard(cardId: string) {
-  if (!activeCardIds.value.includes(cardId)) {
-    activeCardIds.value = [...activeCardIds.value, cardId]
-    persistLayout()
+function addCard(id: string) {
+  if (allActiveCardIds.value.includes(id)) return
+  const colLengths = [col0.value.length, col1.value.length]
+  if (numCols.value === 3) colLengths.push(col2.value.length)
+  const minIdx = colLengths.indexOf(Math.min(...colLengths))
+  if (minIdx === 0) col0.value = [...col0.value, id]
+  else if (minIdx === 1) col1.value = [...col1.value, id]
+  else col2.value = [...col2.value, id]
+  persistLayout()
+}
+
+function pinToTop(id: string) {
+  removeCard(id)
+  topCards.value = [...topCards.value, id]
+  persistLayout()
+}
+
+function unpinFromTop(id: string) {
+  topCards.value = topCards.value.filter(x => x !== id)
+  const colLengths = [col0.value.length, col1.value.length]
+  if (numCols.value === 3) colLengths.push(col2.value.length)
+  const minIdx = colLengths.indexOf(Math.min(...colLengths))
+  if (minIdx === 0) col0.value = [...col0.value, id]
+  else if (minIdx === 1) col1.value = [...col1.value, id]
+  else col2.value = [...col2.value, id]
+  persistLayout()
+}
+
+function setNumCols(n: 2 | 3) {
+  if (n === 2 && numCols.value === 3) {
+    col2.value.forEach(id => {
+      if (col0.value.length <= col1.value.length) col0.value.push(id)
+      else col1.value.push(id)
+    })
+    col2.value = []
   }
+  numCols.value = n
+  persistLayout()
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
@@ -1044,6 +716,22 @@ const sparklineOptions = computed<ApexOptions>(() => ({
 const sparklineSeries = computed(() => [
   { name: 'Commission', data: commissionTrend.value.map(p => Math.round(p.commission)) },
 ])
+
+// ─── Provide dashboard context to DashboardCardContent ───────────────────────
+provide('dashCtx', reactive({
+  cardStats, monthStats, recentClients, upcomingRenewals, openActivities,
+  overdueActivities, lobBreakdown, topCompanies, ytdEarnings, bookOfBusiness,
+  commercialApps, renewalPipeline, statementsPending, commissionTrend,
+  kpiCards, perfCards, monthLabel, sparklineOptions, sparklineSeries,
+  loadingUpcomingRenewals, loadingRecentClients, loadingOpenActivities,
+  loadingOverdueActivities, loadingPolicySummary, loadingYtd,
+  loadingCommercialApps, loadingRenewalPipeline, loadingStatementsPending,
+  loadingCommissionTrend,
+  showAddClientDialog, showAddContactDialog,
+  fmt, fmtDash, fmtShort, formatDate, isOverdue,
+  ytdDelta, ytdDeltaClass, appStatusSeverity, renewalStatusSeverity,
+  currentYear, renewalStatusLabel,
+}))
 
 onMounted(async () => {
   // Core stats (fast, always load)
