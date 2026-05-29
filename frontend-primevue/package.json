@@ -24,6 +24,7 @@
     "@fullcalendar/interaction": "^6.1.20",
     "@fullcalendar/list": "^6.1.20",
     "@fullcalendar/vue3": "^6.1.20",
+    "@googlemaps/js-api-loader": "^1.16.8",
     "@primeuix/themes": "^2.0.3",
     "@primevue/themes": "^4.5.4",
     "@vueuse/core": "^14.2.1",
@@ -43,6 +44,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.2",
+    "@types/google.maps": "^3.65.0",
     "@types/node": "^24.12.2",
     "@vitejs/plugin-vue": "^6.0.5",
     "@vitest/ui": "^4.1.4",

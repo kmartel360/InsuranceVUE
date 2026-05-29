@@ -2,20 +2,22 @@
   <AutoComplete
     v-model="displayValue"
     :suggestions="suggestions"
-    :delay="350"
+    option-label="description"
+    :delay="300"
     class="w-full"
     :input-class="inputClass"
     :placeholder="placeholder"
-    :disabled="disabled"
+    :disabled="disabled || !mapsLoaded"
     @complete="fetchSuggestions"
     @item-select="handleSelect"
   />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import axios from 'axios'
+/// <reference types="@types/google.maps" />
+import { ref, computed, watch, onMounted } from 'vue'
 import AutoComplete from 'primevue/autocomplete'
+import { Loader } from '@googlemaps/js-api-loader'
 
 interface AddressResult {
   street: string
@@ -39,14 +41,40 @@ const emit = defineEmits<{
   'address-selected': [data: AddressResult]
 }>()
 
-// Env var preferred; hardcoded constant as fallback
-const GEOAPIFY_KEY: string =
-  (import.meta.env.VITE_GEOAPIFY_KEY as string | undefined) ||
-  'c78e1f2b70d540ed801b063c73cc6f92'
+const GOOGLE_MAPS_KEY: string = import.meta.env.VITE_GOOGLE_MAPS_KEY || ''
 
 const displayValue = ref(props.modelValue ?? '')
-const suggestions = ref<string[]>([])
-const resultsMap = new Map<string, AddressResult>()
+const suggestions = ref<any[]>([]) // Store full prediction objects
+const mapsLoaded = ref(false)
+
+let autocompleteService: google.maps.places.AutocompleteService | null = null
+let placesService: google.maps.places.PlacesService | null = null
+
+onMounted(async () => {
+  if (!GOOGLE_MAPS_KEY) {
+    console.error('[AddressAutocomplete] Missing VITE_GOOGLE_MAPS_KEY')
+    return
+  }
+  
+  try {
+    const loader = new Loader({
+      apiKey: GOOGLE_MAPS_KEY,
+      version: 'weekly',
+      libraries: ['places']
+    })
+    
+    await loader.load()
+    autocompleteService = new google.maps.places.AutocompleteService()
+    
+    // PlacesService needs a dummy element to initialize
+    const dummyElement = document.createElement('div')
+    placesService = new google.maps.places.PlacesService(dummyElement)
+    
+    mapsLoaded.value = true
+  } catch (err) {
+    console.error('[AddressAutocomplete] Failed to load Google Maps script', err)
+  }
+})
 
 // Sync when parent updates modelValue (e.g. edit mode pre-population)
 watch(() => props.modelValue, (val) => {
@@ -68,58 +96,65 @@ const inputClass = computed(() =>
 
 async function fetchSuggestions(event: { query: string }) {
   const q = event.query.trim()
-  if (q.length < 3) {
+  if (q.length < 3 || !autocompleteService) {
     suggestions.value = []
     return
   }
 
   try {
-    const { data } = await axios.get(
-      'https://api.geoapify.com/v1/geocode/autocomplete',
-      {
-        params: {
-          text: q,
-          filter: 'countrycode:ca',
-          limit: 5,
-          apiKey: GEOAPIFY_KEY,
-        },
-      }
-    )
-
-    resultsMap.clear()
-    const next: string[] = []
-
-    // Default Geoapify response is GeoJSON: { type: "FeatureCollection", features: [...] }
-    for (const feature of data.features ?? []) {
-      const p = feature.properties ?? {}
-      const houseNum   = (p.housenumber ?? '').trim()
-      const streetName = (p.street ?? '').trim()
-      const street     = [houseNum, streetName].filter(Boolean).join(' ')
-      const city       = (p.city ?? p.county ?? '').trim()
-      const province   = (p.state_code ?? '').trim()
-      const postalCode = (p.postcode ?? '').trim()
-
-      const label = [street, city, province, postalCode].filter(Boolean).join(', ')
-      if (label && street) {
-        next.push(label)
-        resultsMap.set(label, { street, city, province, postalCode })
-      }
+    const request: google.maps.places.AutocompletionRequest = {
+      input: q,
+      componentRestrictions: { country: 'ca' },
+      types: ['address']
     }
-
-    suggestions.value = next
+    
+    const response = await autocompleteService.getPlacePredictions(request)
+    // We return the raw predictions to AutoComplete so we can extract the place_id later
+    suggestions.value = response.predictions || []
   } catch (err) {
-    console.error('[AddressAutocomplete] request failed', err)
+    console.error('[AddressAutocomplete] fetch failed', err)
     suggestions.value = []
   }
 }
 
-function handleSelect(event: { value: string }) {
-  const result = resultsMap.get(event.value)
-  if (!result) return
-
-  // Show only the street portion in the input after selection
-  displayValue.value = result.street
-  emit('update:modelValue', result.street)
-  emit('address-selected', result)
+function handleSelect(event: { value: google.maps.places.AutocompletePrediction | string }) {
+  if (!placesService || typeof event.value === 'string' || !event.value.place_id) return
+  
+  const placeId = event.value.place_id
+  
+  // Set immediate text to description while fetching details
+  displayValue.value = event.value.structured_formatting.main_text
+  
+  placesService.getDetails(
+    {
+      placeId,
+      fields: ['address_components', 'name']
+    },
+    (place, status) => {
+      if (status !== google.maps.places.PlacesServiceStatus.OK || !place?.address_components) return
+      
+      let streetNum = ''
+      let route = ''
+      let city = ''
+      let province = ''
+      let postalCode = ''
+      
+      place.address_components.forEach(comp => {
+        const types = comp.types
+        if (types.includes('street_number')) streetNum = comp.long_name
+        if (types.includes('route')) route = comp.short_name || comp.long_name
+        if (types.includes('locality')) city = comp.long_name
+        if (types.includes('administrative_area_level_1')) province = comp.short_name
+        if (types.includes('postal_code')) postalCode = comp.long_name
+      })
+      
+      const street = [streetNum, route].filter(Boolean).join(' ')
+      
+      // Update display value to exactly the street portion
+      displayValue.value = street
+      emit('update:modelValue', street)
+      emit('address-selected', { street, city, province, postalCode })
+    }
+  )
 }
 </script>

@@ -3,9 +3,12 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Build argument for API URL - injected at build time into the Vite bundle
+# Build arguments injected at build time into the Vite bundle
 ARG VITE_API_BASE_URL=https://api.kmartel.com
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+ARG VITE_GOOGLE_MAPS_KEY
+ENV VITE_GOOGLE_MAPS_KEY=$VITE_GOOGLE_MAPS_KEY
 
 # Copy package files and install dependencies
 COPY package*.json ./
