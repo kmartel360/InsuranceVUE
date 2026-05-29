@@ -32,6 +32,7 @@
       v-model="activeCardIds"
       :disabled="!editMode"
       :animation="180"
+      :force-fallback="true"
       handle=".drag-handle"
       tag="div"
       class="grid grid-cols-12 gap-4 items-start"

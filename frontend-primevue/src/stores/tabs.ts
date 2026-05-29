@@ -14,9 +14,20 @@ export interface AppTab {
   closable: boolean
 }
 
+/** The pinned dashboard tab — always first, never closable, never replaced. */
+export const DASHBOARD_KEY = '/dashboard'
+
+const DASHBOARD_TAB: AppTab = {
+  key: DASHBOARD_KEY,
+  path: DASHBOARD_KEY,
+  title: 'Dashboard',
+  icon: 'pi-home',
+  closable: false,
+}
+
 export const useTabStore = defineStore('tabs', () => {
-  const tabs = ref<AppTab[]>([])
-  const activeKey = ref<string>('')
+  const tabs = ref<AppTab[]>([DASHBOARD_TAB])
+  const activeKey = ref<string>(DASHBOARD_KEY)
 
   /**
    * Set this to true before navigating to force the next route change to open
@@ -34,10 +45,11 @@ export const useTabStore = defineStore('tabs', () => {
   /**
    * Replace the currently active tab in-place with new route data.
    * Used when navigating within the same tab context.
+   * Never replaces the pinned dashboard tab.
    */
   function replaceCurrentTab(tab: AppTab) {
     const idx = tabs.value.findIndex(t => t.key === activeKey.value)
-    if (idx === -1) {
+    if (idx === -1 || tabs.value[idx].key === DASHBOARD_KEY) {
       openInNewTab(tab)
       return
     }
@@ -53,6 +65,8 @@ export const useTabStore = defineStore('tabs', () => {
 
   /** Close a tab by key. Returns the path to navigate to if it was active, or null. */
   function close(key: string): string | null {
+    const tab = tabs.value.find(t => t.key === key)
+    if (!tab || !tab.closable) return null   // guard: dashboard can never be closed
     const idx = tabs.value.findIndex(t => t.key === key)
     if (idx === -1) return null
     const wasActive = activeKey.value === key
@@ -67,10 +81,9 @@ export const useTabStore = defineStore('tabs', () => {
   }
 
   function closeAll() {
-    // Keep only the first non-closable tab (Dashboard)
-    const pinned = tabs.value.find(t => !t.closable)
-    tabs.value = pinned ? [pinned] : []
-    activeKey.value = pinned?.key ?? ''
+    // Always keep the pinned dashboard tab first
+    tabs.value = [DASHBOARD_TAB]
+    activeKey.value = DASHBOARD_KEY
   }
 
   return { tabs, activeKey, pendingNewTab, openInNewTab, replaceCurrentTab, setTitle, close, closeAll }

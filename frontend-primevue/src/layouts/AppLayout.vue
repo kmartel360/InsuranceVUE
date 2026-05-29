@@ -49,7 +49,7 @@ import ConfirmDialog from 'primevue/confirmdialog'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppTabBar from '@/components/layout/AppTabBar.vue'
-import { useTabStore } from '@/stores/tabs'
+import { useTabStore, DASHBOARD_KEY } from '@/stores/tabs'
 
 const sidebarCollapsed = ref(false)
 const mobileDrawerOpen = ref(false)
@@ -90,15 +90,23 @@ watch(
     if (!route.name) return           // skip non-named routes (404, etc.)
     const name = String(route.name)
     const isDashboard = name === 'dashboard'
+
+    // 1. Dashboard: always activate the pinned tab — never replace or open a new one
+    if (isDashboard) {
+      tabStore.activeKey = DASHBOARD_KEY
+      tabStore.pendingNewTab = false
+      return
+    }
+
     const tab = {
       key: route.fullPath,
       path: route.fullPath,
       title: String(route.meta.title ?? 'Page'),
       icon: routeIcons[name] ?? 'pi-file',
-      closable: !isDashboard,
+      closable: true,
     }
 
-    // 1. Path already has an open tab — just activate it
+    // 2. Path already has an open tab — just activate it
     const existing = tabStore.tabs.find(t => t.key === route.fullPath)
     if (existing) {
       tabStore.activeKey = route.fullPath
@@ -106,14 +114,15 @@ watch(
       return
     }
 
-    // 2. No tabs yet, or a new tab was explicitly requested
-    if (tabStore.tabs.length === 0 || tabStore.pendingNewTab) {
+    // 3. New tab explicitly requested, OR current active tab is the pinned dashboard
+    //    (first navigation from dashboard always opens a new tab)
+    if (tabStore.pendingNewTab || tabStore.activeKey === DASHBOARD_KEY) {
       tabStore.openInNewTab(tab)
       tabStore.pendingNewTab = false
       return
     }
 
-    // 3. Normal navigation — replace the current tab in-place
+    // 4. Normal navigation — replace the current focused tab in-place
     tabStore.replaceCurrentTab(tab)
   },
   { immediate: true }

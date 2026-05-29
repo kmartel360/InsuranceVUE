@@ -83,7 +83,7 @@ function tryClose(tab: AppTab) {
 
 function closeAll() {
   tabStore.closeAll()
-  router.push('/')
+  router.push('/dashboard')
 }
 
 // Scroll the active tab into view whenever it changes
