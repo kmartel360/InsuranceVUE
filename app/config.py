@@ -59,3 +59,8 @@ class Config:
     BROKER_NAME = os.getenv('BROKER_NAME', 'Your Insurance Broker')
     BROKER_EMAIL = os.getenv('BROKER_EMAIL', 'broker@example.com')
     BROKER_PHONE = os.getenv('BROKER_PHONE', '(555) 123-4567')
+
+    # Google Calendar OAuth2
+    GOOGLE_CLIENT_ID     = os.getenv('GOOGLE_CLIENT_ID', '')
+    GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
+    GOOGLE_REDIRECT_URI  = os.getenv('GOOGLE_REDIRECT_URI', 'http://localhost:5000/auth/google-calendar/callback')

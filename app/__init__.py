@@ -67,9 +67,11 @@ def create_app(config_object=Config):
     from .api.email_template import bp as email_template_bp
     from .api.template import template_bp
     from .api.template_management import template_mgmt_bp  # Phase 2: Modular Document System
+    from .api.google_calendar import google_calendar_oauth_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(google_calendar_oauth_bp)
     app.register_blueprint(user_management_bp)
     app.register_blueprint(renewals_bp)
     app.register_blueprint(referral_bp)

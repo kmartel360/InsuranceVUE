@@ -21,3 +21,7 @@ api_bp.register_blueprint(statements_bp)
 api_bp.register_blueprint(migration_bp)
 api_bp.register_blueprint(short_rate_bp)
 api_bp.register_blueprint(adj_bp)
+
+# Google Calendar integration
+from .google_calendar import google_calendar_api_bp
+api_bp.register_blueprint(google_calendar_api_bp)

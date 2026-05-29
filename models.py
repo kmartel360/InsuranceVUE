@@ -1215,6 +1215,12 @@ class User(db.Model):
     monthly_target_policies = db.Column(db.Integer, nullable=True)
     monthly_target_revenue = db.Column(db.Numeric(12, 2), nullable=True)
 
+    # Google Calendar integration
+    google_calendar_access_token  = db.Column(db.Text, nullable=True)
+    google_calendar_refresh_token = db.Column(db.Text, nullable=True)
+    google_calendar_token_expiry  = db.Column(db.DateTime, nullable=True)
+    google_calendar_email         = db.Column(db.String(256), nullable=True)
+
     # One-to-one relationship to PersonalInfo and HomeOfficeSettings
     personal_info = db.relationship(
         "PersonalInfo", uselist=False, backref="user", foreign_keys="PersonalInfo.user_id"

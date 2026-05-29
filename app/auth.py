@@ -639,6 +639,7 @@ PUBLIC_ENDPOINTS = [
     '/static',  # Static files
     # NOTE: /admin is NOT a public endpoint — it uses SecureAdminMixin (is_accessible check).
     # NOTE: /api/policy-types removed from public list; authenticated users only.
+    '/auth/google-calendar/callback',  # Google OAuth callback — no JWT (browser redirect from Google)
 ]
 
 def is_public_endpoint(path):

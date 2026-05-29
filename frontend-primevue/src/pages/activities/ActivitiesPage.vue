@@ -25,24 +25,46 @@
           </button>
         </div>
 
-        <Button
-          label="Export .ics"
-          icon="pi pi-download"
-          severity="secondary"
-          size="small"
+        <Button label="Export .ics" icon="pi pi-download" severity="secondary" size="small"
           v-tooltip.top="'Download activities as iCal — import into Google Calendar, Outlook, Apple Calendar'"
-          :loading="exporting"
-          @click="exportIcs"
-        />
+          :loading="exporting" @click="exportIcs" />
+        <Button label="Import .ics" icon="pi pi-upload" severity="secondary" size="small"
+          v-tooltip.top="'Overlay an external .ics calendar on the grid'"
+          @click="importFileRef?.click()" />
+        <input ref="importFileRef" type="file" accept=".ics" class="hidden" @change="onImportFile" />
+
+        <!-- Google Calendar connect / disconnect -->
+        <template v-if="gcalConnected">
+          <Button
+            label="Sync Google"
+            icon="pi pi-refresh"
+            severity="secondary"
+            size="small"
+            :loading="gcalLoading"
+            v-tooltip.top="'Reload Google Calendar events'"
+            @click="refetchGcal"
+          />
+          <Button
+            :label="gcalEmail || 'Disconnect Google'"
+            icon="pi pi-times"
+            severity="danger"
+            size="small"
+            text
+            v-tooltip.top="'Disconnect Google Calendar'"
+            @click="disconnectGcal"
+          />
+        </template>
         <Button
-          label="Import .ics"
-          icon="pi pi-upload"
+          v-else
+          label="Connect Google Calendar"
+          icon="pi pi-google"
           severity="secondary"
           size="small"
-          v-tooltip.top="'Overlay an external .ics calendar on the grid'"
-          @click="importFileRef?.click()"
+          :loading="gcalLoading"
+          v-tooltip.top="'Overlay your Google Calendar events on the grid'"
+          @click="connectGcal"
         />
-        <input ref="importFileRef" type="file" accept=".ics" class="hidden" @change="onImportFile" />
+
         <Button label="New Activity" icon="pi pi-plus" @click="openCreate()" />
       </div>
     </div>
@@ -115,6 +137,16 @@
             <span class="text-xs text-violet-500 ml-1">(purple events)</span>
           </span>
           <Button label="Clear" size="small" severity="secondary" text @click="clearImport" />
+        </div>
+
+        <!-- Google Calendar indicator -->
+        <div v-if="gcalConnected" class="mt-3 flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
+          <i class="pi pi-google text-green-700" />
+          <span class="text-sm text-green-800">
+            Google Calendar connected
+            <span v-if="gcalEmail" class="font-semibold ml-1">{{ gcalEmail }}</span>
+            <span class="text-xs text-green-600 ml-1">(green events)</span>
+          </span>
         </div>
 
         <!-- List mode bulk actions -->
@@ -312,6 +344,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onActivated } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
@@ -327,14 +360,17 @@ import FullCalendar from '@fullcalendar/vue3'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import listPlugin from '@fullcalendar/list'
 import interactionPlugin from '@fullcalendar/interaction'
-import iCalendarPlugin from '@fullcalendar/icalendar'
 import type { CalendarOptions, EventClickArg } from '@fullcalendar/core'
+import ICAL from 'ical.js'
 import type { DateClickArg } from '@fullcalendar/interaction'
 import { api } from '@/services/api'
 import { activitiesApi, type ClientActivity } from '@/services/activitiesApi'
+import { googleCalendarApi } from '@/services/googleCalendarApi'
 import ActivityDialog from '@/components/ActivityDialog.vue'
 
-const toast = useToast()
+const toast  = useToast()
+const route  = useRoute()
+const router = useRouter()
 
 // ─── View mode ────────────────────────────────────────────────────────────────
 
@@ -357,7 +393,12 @@ const importFileRef       = ref<HTMLInputElement | null>(null)
 const hasImportedCalendar = ref(false)
 const importedFileName    = ref('')
 const exporting           = ref(false)
-let importedObjectUrl: string | null = null
+
+// ─── Google Calendar state ────────────────────────────────────────────────────
+
+const gcalConnected = ref(false)
+const gcalEmail     = ref<string | null>(null)
+const gcalLoading   = ref(false)
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
@@ -438,6 +479,60 @@ function buildFilterParams(): Record<string, unknown> {
   return p
 }
 
+// ─── Google Calendar event source ────────────────────────────────────────────
+
+async function fetchGcalEvents(
+  fetchInfo: { startStr: string; endStr: string },
+  successCallback: (events: object[]) => void,
+  failureCallback: (error: Error) => void,
+) {
+  if (!gcalConnected.value) { successCallback([]); return }
+  try {
+    const result = await googleCalendarApi.getEvents(fetchInfo.startStr, fetchInfo.endStr)
+    successCallback(result.data.data)
+  } catch (e) {
+    failureCallback(e instanceof Error ? e : new Error('Failed to load Google Calendar events'))
+  }
+}
+
+async function checkGcalStatus() {
+  try {
+    const result = await googleCalendarApi.getStatus()
+    gcalConnected.value = result.data.data.connected
+    gcalEmail.value     = result.data.data.email ?? null
+  } catch { /* non-critical */ }
+}
+
+async function connectGcal() {
+  gcalLoading.value = true
+  try {
+    const result = await googleCalendarApi.getAuthUrl()
+    window.location.href = result.data.auth_url
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not initiate Google Calendar connection', life: 3000 })
+    gcalLoading.value = false
+  }
+}
+
+async function disconnectGcal() {
+  gcalLoading.value = true
+  try {
+    await googleCalendarApi.disconnect()
+    gcalConnected.value = false
+    gcalEmail.value     = null
+    calendarRef.value?.getApi().getEventSourceById('google-calendar')?.refetch()
+    toast.add({ severity: 'info', summary: 'Disconnected', detail: 'Google Calendar disconnected', life: 3000 })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to disconnect Google Calendar', life: 3000 })
+  } finally {
+    gcalLoading.value = false
+  }
+}
+
+function refetchGcal() {
+  calendarRef.value?.getApi().getEventSourceById('google-calendar')?.refetch()
+}
+
 // ─── Calendar event source ────────────────────────────────────────────────────
 
 async function fetchCalendarEvents(
@@ -476,7 +571,7 @@ async function loadUnscheduled() {
 // ─── Calendar options ─────────────────────────────────────────────────────────
 
 const calendarOptions = computed<CalendarOptions>(() => ({
-  plugins: [dayGridPlugin, listPlugin, interactionPlugin, iCalendarPlugin],
+  plugins: [dayGridPlugin, listPlugin, interactionPlugin],
   initialView: 'dayGridMonth',
   headerToolbar: {
     left:   'prev,next today',
@@ -484,7 +579,10 @@ const calendarOptions = computed<CalendarOptions>(() => ({
     right:  'dayGridMonth,listMonth',
   },
   buttonText: { today: 'Today', month: 'Month', list: 'Agenda' },
-  events: fetchCalendarEvents,
+  eventSources: [
+    { id: 'activities', events: fetchCalendarEvents },
+    { id: 'google-calendar', events: fetchGcalEvents },
+  ],
   dateClick: onDateClick,
   eventClick: onEventClick,
   height: 'auto',
@@ -546,22 +644,46 @@ function onImportFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
   clearImport()
-  importedObjectUrl = URL.createObjectURL(file)
-  calendarRef.value?.getApi().addEventSource({
-    id:        'imported-ics',
-    url:       importedObjectUrl,
-    format:    'ics',
-    color:     '#8b5cf6',
-    textColor: '#ffffff',
-  })
-  hasImportedCalendar.value = true
-  importedFileName.value    = file.name
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    try {
+      const text = e.target?.result as string
+      const jcal = ICAL.parse(text)
+      const comp  = new ICAL.Component(jcal)
+      const vevents = comp.getAllSubcomponents('vevent')
+      const fcEvents = vevents.map((vevent: ICAL.Component) => {
+        const ev    = new ICAL.Event(vevent)
+        const start = ev.startDate
+        const end   = ev.endDate
+        const base = {
+          id:              `ics-${ev.uid ?? Math.random()}`,
+          title:           ev.summary ?? '(no title)',
+          start:           start.toJSDate(),
+          allDay:          start.isDate,
+          backgroundColor: '#8b5cf6',
+          borderColor:     '#8b5cf6',
+          textColor:       '#ffffff',
+          extendedProps:   { imported: true },
+        }
+        return end ? { ...base, end: end.toJSDate() } : base
+      })
+      calendarRef.value?.getApi().addEventSource({
+        id:     'imported-ics',
+        events: fcEvents,
+      })
+      hasImportedCalendar.value = true
+      importedFileName.value    = file.name
+      toast.add({ severity: 'info', summary: 'Imported', detail: `${fcEvents.length} events overlaid`, life: 2500 })
+    } catch {
+      toast.add({ severity: 'error', summary: 'Import failed', detail: 'Could not parse the .ics file', life: 3500 })
+    }
+  }
+  reader.readAsText(file)
   if (importFileRef.value) importFileRef.value.value = ''
 }
 
 function clearImport() {
   calendarRef.value?.getApi().getEventSourceById('imported-ics')?.remove()
-  if (importedObjectUrl) { URL.revokeObjectURL(importedObjectUrl); importedObjectUrl = null }
   hasImportedCalendar.value = false
   importedFileName.value    = ''
 }
@@ -702,19 +824,30 @@ watch(viewMode, (mode) => {
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
-onMounted(() => {
+onMounted(async () => {
+  // Handle return from Google OAuth flow
+  if (route.query.google_connected === '1') {
+    toast.add({ severity: 'success', summary: 'Connected', detail: 'Google Calendar connected successfully', life: 4000 })
+    router.replace({ query: { ...route.query, google_connected: undefined } })
+  } else if (route.query.google_error) {
+    const msg = String(route.query.google_error).replace(/_/g, ' ')
+    toast.add({ severity: 'error', summary: 'Google Calendar error', detail: msg, life: 5000 })
+    router.replace({ query: { ...route.query, google_error: undefined } })
+  }
+
+  await checkGcalStatus()
   if (viewMode.value === 'list') loadActivities()
   else loadUnscheduled()
 })
 
-onActivated(() => {
+onActivated(async () => {
+  // Re-check Google status in case user connected / disconnected in another tab
+  await checkGcalStatus()
   if (viewMode.value === 'list') loadActivities()
   else calendarRef.value?.getApi().refetchEvents()
 })
 
-onUnmounted(() => {
-  if (importedObjectUrl) URL.revokeObjectURL(importedObjectUrl)
-})
+onUnmounted(() => { /* nothing to clean up */ })
 </script>
 
 <style>

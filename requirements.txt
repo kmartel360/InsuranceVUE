@@ -41,6 +41,10 @@ img2pdf==0.5.1
 pdf2image==1.17.0
 pytesseract==0.3.13
 
+# Google Calendar OAuth
+google-auth-oauthlib==1.2.1
+google-api-python-client==2.169.0
+
 # Server
 gunicorn==25.3.0
 
