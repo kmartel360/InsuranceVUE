@@ -101,7 +101,7 @@
       :disabled="!editMode"
       handle=".drag-handle"
       :class="[
-        'grid gap-4 items-start',
+        'grid gap-4 [grid-auto-rows:220px]',
         numCols === 3 ? 'grid-cols-3' : 'grid-cols-2',
         editMode && colCards.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : '',
       ]"
@@ -404,27 +404,14 @@ function changeSpan(id: string, delta: number) {
 }
 
 // ─── Column card height + item classes ───────────────────────────────────────────────────────────────
-// sm (220px): compact cards  |  lg (456px): tall cards  — lg = 2×sm + gap-4
-// Two sm cards + one gap-4 (16px) stack perfectly beside one lg card.
-const CARD_HEIGHTS: Record<string, string> = {
-  'monthly-perf':       'h-[220px]',
-  'book-of-business':   'h-[220px]',
-  'quick-actions':      'h-[220px]',
-  'lob-breakdown':      'h-[220px]',
-  'top-companies':      'h-[220px]',
-  'statements-pending': 'h-[220px]',
-  'commercial-apps':    'h-[220px]',
-  'renewal-pipeline':   'h-[220px]',
-  'kpi-stats':          'h-[220px]',
-  'ytd-earnings':       'h-[456px]',
-  'upcoming-renewals':  'h-[456px]',
-  'recent-clients':     'h-[456px]',
-  'open-activities':    'h-[456px]',
-  'overdue-activities': 'h-[456px]',
-}
+// Grid uses grid-auto-rows:220px. Tall cards span 2 rows (= 220+16+220 = 456px); short cards span 1 row.
+const TALL_CARDS = new Set([
+  'ytd-earnings', 'upcoming-renewals', 'recent-clients', 'open-activities', 'overdue-activities',
+])
 function colItemClass(card: ColCard): string[] {
   const colSpan = `col-span-${Math.min(card.colSpan, numCols.value)}`
-  return ['relative group', CARD_HEIGHTS[card.id] ?? 'h-[220px]', colSpan]
+  const rowSpan = TALL_CARDS.has(card.id) ? 'row-span-2' : 'row-span-1'
+  return ['relative group h-full', rowSpan, colSpan]
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
