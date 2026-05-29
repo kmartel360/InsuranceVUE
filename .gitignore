@@ -60,11 +60,14 @@ frontend-new/.vite/
 frontend-new/package-lock.json
 temp-materio/
 .playwright-mcp/
-# Environment variables (keep .env.production as template)
+# Environment variables — never commit real secrets
 .env
-.env.local
-.env.development
-.env.test
+.env.*
+!.env.example
+!.env.*.example
+frontend-primevue/.env
+frontend-primevue/.env.*
+!frontend-primevue/.env.example
 frontend-rust/node_modules/
 frontend-rust/dist/
 frontend-rust/.vite/
