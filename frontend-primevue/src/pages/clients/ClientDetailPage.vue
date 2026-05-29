@@ -830,6 +830,14 @@
       @saved="onActivitySaved"
     />
 
+    <!-- ── Close Activity dialog ─────────────────────────────── -->
+    <CloseActivityDialog
+      :visible="showCloseDialog"
+      :activity="activityToClose"
+      @update:visible="showCloseDialog = $event"
+      @closed="loadActivities"
+    />
+
     <!-- ── Edit Client dialog ─────────────────────────────────── -->
     <ClientFormDialog
       v-model="showEditDialog"
@@ -1039,6 +1047,7 @@ import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
 import IssueQuoteDialog from '@/components/policies/IssueQuoteDialog.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
+import CloseActivityDialog from '@/components/CloseActivityDialog.vue'
 import ShortRateCalculatorDialog from '@/components/insurance/ShortRateCalculatorDialog.vue'
 import { activitiesApi } from '@/services/activitiesApi'
 import { saveRecentClient } from '@/utils/recentClients'
@@ -1727,18 +1736,26 @@ function appStatusSeverity(status: string): 'secondary' | 'info' | 'warn' | 'suc
 }
 
 const closingActivityId = ref<number | null>(null)
+const showCloseDialog = ref(false)
+const activityToClose = ref<{ id: number; title: string; client_name?: string | null } | null>(null)
 
-async function toggleActivityStatus(activity: { id: number; status: string }) {
+async function toggleActivityStatus(activity: { id: number; status: string; title: string }) {
+  if (activity.status === 'open') {
+    activityToClose.value = {
+      id: activity.id,
+      title: activity.title,
+      client_name: client.value?.name ?? null,
+    }
+    showCloseDialog.value = true
+    return
+  }
+  // Reopen: no dialog needed
   closingActivityId.value = activity.id
   try {
-    if (activity.status === 'open') {
-      await activitiesApi.markComplete(activity.id)
-    } else {
-      await activitiesApi.reopen(activity.id)
-    }
+    await activitiesApi.reopen(activity.id)
     await loadActivities()
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update activity status', life: 3000 })
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to reopen activity', life: 3000 })
   } finally {
     closingActivityId.value = null
   }

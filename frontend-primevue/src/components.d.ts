@@ -25,6 +25,7 @@ declare module 'vue' {
     Card: typeof import('primevue/card')['default']
     Checkbox: typeof import('primevue/checkbox')['default']
     ClientFormDialog: typeof import('./components/clients/ClientFormDialog.vue')['default']
+    CloseActivityDialog: typeof import('./components/CloseActivityDialog.vue')['default']
     Column: typeof import('primevue/column')['default']
     ContactFormDialog: typeof import('./components/contacts/ContactFormDialog.vue')['default']
     ContactSelector: typeof import('./components/contacts/ContactSelector.vue')['default']

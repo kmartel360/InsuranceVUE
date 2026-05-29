@@ -181,6 +181,13 @@
       @update:visible="showAddActivityDialog = $event"
     />
 
+    <CloseActivityDialog
+      :visible="showCloseActivityDialog"
+      :activity="activityToClose"
+      @update:visible="showCloseActivityDialog = $event"
+      @closed="onDashActivityClosed"
+    />
+
     <!-- ── Card Picker Dialog ─────────────────────────────────────────────── -->
     <Dialog
       v-model:visible="showCardPicker"
@@ -229,6 +236,8 @@ import Button from 'primevue/button'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
 import ActivityDialog from '@/components/ActivityDialog.vue'
+import CloseActivityDialog from '@/components/CloseActivityDialog.vue'
+import type { CloseActivityTarget } from '@/components/CloseActivityDialog.vue'
 import DashboardCardContent from './DashboardCardContent.vue'
 import {
   dashboardApi,
@@ -242,7 +251,6 @@ import {
   type YtdEarnings,
   type CommercialApp,
   type RenewalPipelineSummary,
-  type StatementsPending,
   type CommissionTrendPoint,
 } from '@/services/dashboardApi'
 
@@ -266,7 +274,6 @@ const allCardDefs: CardDef[] = [
   { id: 'ytd-earnings',       title: 'YTD Earnings',            description: 'Year-to-date commission and premium totals',         colSpan: 'col-span-12 md:col-span-6' },
   { id: 'book-of-business',   title: 'Book of Business',        description: 'Total active premium and commission',               colSpan: 'col-span-12 md:col-span-6' },
   { id: 'renewal-pipeline',   title: 'Renewal Pipeline',        description: 'This month\'s renewal status breakdown',             colSpan: 'col-span-12 md:col-span-4' },
-  { id: 'statements-pending', title: 'Statements Pending',      description: 'Unreconciled statement items awaiting matching',     colSpan: 'col-span-12 md:col-span-4' },
   { id: 'commercial-apps',    title: 'Commercial Applications', description: 'Recent commercial insurance applications',           colSpan: 'col-span-12 md:col-span-4' },
   { id: 'quick-actions',      title: 'Quick Actions',           description: 'Common navigation shortcuts',                        colSpan: 'col-span-12' },
 ]
@@ -294,7 +301,6 @@ function loadLayoutV3(): LayoutV3 {
       { id: 'recent-clients',     colSpan: 1 },
       { id: 'commercial-apps',    colSpan: 1 },
       { id: 'renewal-pipeline',   colSpan: 1 },
-      { id: 'statements-pending', colSpan: 1 },
       { id: 'top-companies',      colSpan: 1 },
     ],
     numCols: 2,
@@ -343,7 +349,27 @@ const showCardPicker = ref(false)
 const showAddClientDialog = ref(false)
 const showAddContactDialog = ref(false)
 const showAddActivityDialog = ref(false)
+// ─── Close Activity dialog (used by open/overdue cards) ─────────────────────
+const showCloseActivityDialog = ref(false)
+const activityToClose = ref<CloseActivityTarget | null>(null)
 
+function openCloseActivityDialog(a: CloseActivityTarget) {
+  activityToClose.value = a
+  showCloseActivityDialog.value = true
+}
+
+function onDashActivityClosed() {
+  loadingOpenActivities.value = true
+  dashboardApi.getOpenActivities(8)
+    .then(d => { openActivities.value = d })
+    .catch(e => console.error('Open activities failed:', e))
+    .finally(() => { loadingOpenActivities.value = false })
+  loadingOverdueActivities.value = true
+  dashboardApi.getOverdueActivities(8)
+    .then(d => { overdueActivities.value = d })
+    .catch(e => console.error('Overdue activities failed:', e))
+    .finally(() => { loadingOverdueActivities.value = false })
+}
 const allActiveCardIds = computed(() => [
   ...topCards.value,
   ...colCards.value.map(c => c.id),
@@ -412,7 +438,7 @@ function changeSpan(id: string, delta: number) {
 // ─── Column card height + item classes ───────────────────────────────────────────────────────────────
 // Grid uses grid-auto-rows:220px. Tall cards span 2 rows (= 220+16+220 = 456px); short cards span 1 row.
 const TALL_CARDS = new Set([
-  'ytd-earnings', 'upcoming-renewals', 'recent-clients', 'open-activities', 'overdue-activities',
+  'ytd-earnings', 'upcoming-renewals', 'recent-clients', 'open-activities', 'overdue-activities', 'commercial-apps',
 ])
 function colItemClass(card: ColCard): string[] {
   const colSpan = `col-span-${Math.min(card.colSpan, numCols.value)}`
@@ -498,7 +524,6 @@ const ytdEarnings = ref<YtdEarnings | null>(null)
 const bookOfBusiness = ref({ totalActivePremium: 0, totalActiveCommission: 0, activePolicyCount: 0 })
 const commercialApps = ref<CommercialApp[]>([])
 const renewalPipeline = ref<RenewalPipelineSummary | null>(null)
-const statementsPending = ref<StatementsPending | null>(null)
 const commissionTrend = ref<CommissionTrendPoint[]>([])
 
 const loadingUpcomingRenewals = ref(false)
@@ -509,7 +534,6 @@ const loadingPolicySummary = ref(false)
 const loadingYtd = ref(false)
 const loadingCommercialApps = ref(false)
 const loadingRenewalPipeline = ref(false)
-const loadingStatementsPending = ref(false)
 const loadingCommissionTrend = ref(false)
 
 // ─── KPI computed ─────────────────────────────────────────────────────────────
@@ -672,13 +696,14 @@ const sparklineSeries = computed(() => [
 provide('dashCtx', reactive({
   cardStats, monthStats, recentClients, upcomingRenewals, openActivities,
   overdueActivities, lobBreakdown, topCompanies, ytdEarnings, bookOfBusiness,
-  commercialApps, renewalPipeline, statementsPending, commissionTrend,
+  commercialApps, renewalPipeline, commissionTrend,
   kpiCards, perfCards, monthLabel, sparklineOptions, sparklineSeries,
   loadingUpcomingRenewals, loadingRecentClients, loadingOpenActivities,
   loadingOverdueActivities, loadingPolicySummary, loadingYtd,
-  loadingCommercialApps, loadingRenewalPipeline, loadingStatementsPending,
+  loadingCommercialApps, loadingRenewalPipeline,
   loadingCommissionTrend,
   showAddClientDialog, showAddContactDialog, showAddActivityDialog,
+  openCloseActivityDialog,
   fmt, fmtDash, fmtShort, formatDate, isOverdue,
   ytdDelta, ytdDeltaClass, appStatusSeverity, renewalStatusSeverity,
   currentYear, renewalStatusLabel,
@@ -699,7 +724,7 @@ onMounted(async () => {
 
   // Lazy-load remaining cards in parallel (fire-and-forget)
   loadingRecentClients.value = true
-  dashboardApi.getRecentClients(6)
+  dashboardApi.getRecentClients(10)
     .then(d => { recentClients.value = d })
     .catch(e => console.error('Recent clients failed:', e))
     .finally(() => { loadingRecentClients.value = false })
@@ -731,7 +756,7 @@ onMounted(async () => {
     .finally(() => { loadingYtd.value = false })
 
   loadingCommercialApps.value = true
-  dashboardApi.getCommercialApps(5)
+  dashboardApi.getCommercialApps(10)
     .then(d => { commercialApps.value = d })
     .catch(e => console.error('Commercial apps failed:', e))
     .finally(() => { loadingCommercialApps.value = false })
@@ -741,12 +766,6 @@ onMounted(async () => {
     .then(d => { renewalPipeline.value = d })
     .catch(e => console.error('Renewal pipeline failed:', e))
     .finally(() => { loadingRenewalPipeline.value = false })
-
-  loadingStatementsPending.value = true
-  dashboardApi.getStatementsPending()
-    .then(d => { statementsPending.value = d })
-    .catch(e => console.error('Statements pending failed:', e))
-    .finally(() => { loadingStatementsPending.value = false })
 
   loadingCommissionTrend.value = true
   dashboardApi.getCommissionTrend(6)

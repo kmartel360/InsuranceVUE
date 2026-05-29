@@ -35,6 +35,7 @@ export interface ClientActivity {
   related_document_category?: string | null
   source: 'manual' | 'system'
   metadata?: Record<string, unknown>
+  notes?: string | null
   created_at: string
   created_by?: string | null
   updated_at?: string | null
@@ -82,6 +83,7 @@ export interface UpdateActivityPayload {
   follow_up_date?: string | null
   related_policy_id?: number | null
   related_document_id?: number | null
+  notes?: string | null
 }
 
 // ─── API calls ───────────────────────────────────────────────────────────────
@@ -114,11 +116,11 @@ export const activitiesApi = {
   },
 
   markComplete(id: number): Promise<ClientActivity> {
-    return api.post(`/activities/${id}/complete`).then(r => r.data)
+    return api.put(`/activities/${id}`, { status: 'closed' }).then(r => r.data)
   },
 
   reopen(id: number): Promise<ClientActivity> {
-    return api.post(`/activities/${id}/reopen`).then(r => r.data)
+    return api.put(`/activities/${id}`, { status: 'open' }).then(r => r.data)
   },
 
   listByClient(customerCode: string, params: ActivityListParams = {}): Promise<ClientActivity[]> {

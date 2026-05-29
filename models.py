@@ -2270,6 +2270,7 @@ class CommercialApplication(db.Model):
         data = {
             'id': self.id,
             'client_customer_code': self.client_customer_code,
+            'client_name': self.client.name if self.client else None,
             'application_type': self.application_type,
             'application_type_id': self.application_type_id,
             'template_id': self.template_id,

@@ -164,11 +164,20 @@
                 <span v-if="a.client_customer_code"> · <RouterLink :to="`/clients/${a.client_customer_code}`" class="text-primary hover:underline">{{ a.client_name || a.client_customer_code }}</RouterLink></span>
               </p>
             </div>
-            <span
-              v-if="a.follow_up_date"
-              class="text-xs shrink-0 mt-0.5"
-              :class="ctx.isOverdue(a.follow_up_date) ? 'text-red-500 font-semibold' : 'text-surface-500'"
-            >{{ ctx.formatDate(a.follow_up_date) }}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span
+                v-if="a.follow_up_date"
+                class="text-xs mt-0.5"
+                :class="ctx.isOverdue(a.follow_up_date) ? 'text-red-500 font-semibold' : 'text-surface-500'"
+              >{{ ctx.formatDate(a.follow_up_date) }}</span>
+              <Button
+                icon="pi pi-check"
+                text rounded size="small"
+                severity="secondary"
+                v-tooltip.left="'Close activity'"
+                @click="ctx.openCloseActivityDialog({ id: a.id, title: a.title, client_name: a.client_name })"
+              />
+            </div>
           </div>
         </div>
       </template>
@@ -206,9 +215,18 @@
                 </RouterLink>
               </p>
             </div>
-            <span class="text-xs text-red-500 font-semibold shrink-0 mt-0.5">
-              {{ ctx.formatDate(a.follow_up_date) }}
-            </span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs text-red-500 font-semibold mt-0.5">
+                {{ ctx.formatDate(a.follow_up_date) }}
+              </span>
+              <Button
+                icon="pi pi-check"
+                text rounded size="small"
+                severity="secondary"
+                v-tooltip.left="'Close activity'"
+                @click="ctx.openCloseActivityDialog({ id: a.id, title: a.title, client_name: a.client_name })"
+              />
+            </div>
           </div>
         </div>
       </template>
@@ -407,46 +425,6 @@
     </Card>
   </template>
 
-  <!-- ── Statements Pending ─────────────────────────────────────────────────── -->
-  <template v-else-if="cardId === 'statements-pending'">
-    <Card class="!shadow-sm">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Statements Pending</span>
-      </template>
-      <template #content>
-        <div v-if="ctx.loadingStatementsPending" class="flex justify-center py-6">
-          <i class="pi pi-spin pi-spinner text-surface-400" />
-        </div>
-        <div v-else-if="ctx.statementsPending !== null" class="space-y-3">
-          <div class="flex items-end gap-4">
-            <div>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Unmatched Items</p>
-              <p class="text-2xl font-bold m-0 mt-1" :class="ctx.statementsPending.unmatched_count > 0 ? 'text-amber-600' : 'text-emerald-600'">
-                {{ ctx.statementsPending.unmatched_count }}
-              </p>
-            </div>
-            <div>
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Commission Value</p>
-              <p class="text-2xl font-bold text-primary m-0 mt-1">
-                {{ ctx.fmtShort(ctx.statementsPending.total_commission) }}
-              </p>
-            </div>
-          </div>
-          <p v-if="ctx.statementsPending.unmatched_count === 0" class="text-sm text-emerald-600 m-0">
-            <i class="pi pi-check-circle mr-1" />All items reconciled
-          </p>
-          <p v-else class="text-sm text-surface-500 m-0">
-            {{ ctx.statementsPending.unmatched_count }} item{{ ctx.statementsPending.unmatched_count === 1 ? '' : 's' }} awaiting reconciliation
-          </p>
-          <RouterLink to="/statements" class="text-xs text-primary hover:underline block">
-            Go to Statements →
-          </RouterLink>
-        </div>
-        <div v-else class="text-sm text-surface-400 py-4 text-center">Unable to load</div>
-      </template>
-    </Card>
-  </template>
-
   <!-- ── Commercial Applications ───────────────────────────────────────────── -->
   <template v-else-if="cardId === 'commercial-apps'">
     <Card class="!shadow-sm">
@@ -475,13 +453,19 @@
               </RouterLink>
               <p class="text-xs text-surface-500 m-0">{{ app.application_type }}</p>
             </div>
-            <Tag
-              :value="app.status"
-              :severity="ctx.appStatusSeverity(app.status)"
-              class="text-xs shrink-0"
-            />
+            <div class="text-right shrink-0">
+              <Tag
+                :value="app.status"
+                :severity="ctx.appStatusSeverity(app.status)"
+                class="text-xs"
+              />
+              <p v-if="app.updated_at" class="text-xs text-surface-400 m-0 mt-0.5">{{ ctx.formatDate(app.updated_at) }}</p>
+            </div>
           </div>
         </div>
+        <RouterLink to="/commercial-applications" class="text-xs text-primary hover:underline mt-3 block">
+          View all applications →
+        </RouterLink>
       </template>
     </Card>
   </template>
