@@ -2,9 +2,9 @@
 Client Activity API endpoints.
 Provides CRUD operations for tracking client interactions and activities.
 """
-from flask import jsonify, request
+from flask import jsonify, request, make_response
 from apifairy import authenticate, body, response, other_responses
-from datetime import datetime
+from datetime import datetime, timedelta
 from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate, get_sort_params, apply_sorting
@@ -334,3 +334,114 @@ def get_activity_statistics():
         'by_type': [{'activity_type': t[0], 'count': t[1]} for t in type_stats],
         'by_priority': [{'priority': p[0], 'count': p[1]} for p in priority_stats],
     })
+
+
+# ── iCal helpers ──────────────────────────────────────────────────────────────
+
+def _ical_escape(text):
+    """Escape special characters per RFC 5545."""
+    if not text:
+        return ''
+    text = str(text)
+    text = text.replace('\\', '\\\\')
+    text = text.replace(';', '\\;')
+    text = text.replace(',', '\\,')
+    text = text.replace('\n', '\\n')
+    text = text.replace('\r', '')
+    return text
+
+
+def _fold_line(line):
+    """Fold long iCal lines at 75 octets per RFC 5545."""
+    if len(line.encode('utf-8')) <= 75:
+        return line
+    result = []
+    encoded = line.encode('utf-8')
+    while len(encoded) > 75:
+        chunk = encoded[:75].decode('utf-8', errors='ignore')
+        result.append(chunk)
+        encoded = encoded[75:]
+        encoded = b' ' + encoded
+    result.append(encoded.decode('utf-8'))
+    return '\r\n'.join(result)
+
+
+@api_bp.route('/activities/export.ics', methods=['GET'])
+def export_activities_ics():
+    """
+    Export activities as iCalendar (.ics) format.
+    Only exports activities that have a follow_up_date set.
+    Supports same filter params as GET /activities.
+    """
+    from app.utils.filters import apply_filters as _apply_filters
+
+    query = models.ClientActivity.query.options(
+        db.joinedload(models.ClientActivity.client),
+        db.joinedload(models.ClientActivity.policy),
+    ).filter(models.ClientActivity.follow_up_date.isnot(None))
+
+    query = _apply_filters(
+        query,
+        models.ClientActivity,
+        allowed_fields=[
+            'client_customer_code', 'status', 'activity_type', 'priority',
+            'follow_up_date', 'created_at',
+        ]
+    )
+
+    activities = query.order_by(models.ClientActivity.follow_up_date.asc()).limit(2000).all()
+
+    priority_to_ical = {'urgent': 1, 'high': 3, 'medium': 5, 'low': 9}
+
+    lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Insurance Client Management//Activities//EN',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        'X-WR-CALNAME:ICM Activities',
+        'X-WR-TIMEZONE:UTC',
+    ]
+
+    for a in activities:
+        client_name = a.client.name if a.client else a.client_customer_code
+        policy_number = a.policy.policy_number if a.policy else None
+        dt = a.follow_up_date
+        dt_str = dt.strftime('%Y%m%d')
+        dt_end_str = (dt + timedelta(days=1)).strftime('%Y%m%d')
+        dtstamp = (a.created_at or datetime.utcnow()).strftime('%Y%m%dT%H%M%SZ')
+        status_str = 'COMPLETED' if a.status == 'closed' else 'NEEDS-ACTION'
+        priority_val = priority_to_ical.get(a.priority, 5)
+
+        desc_parts = []
+        if client_name:
+            desc_parts.append(f'Client: {client_name}')
+        if policy_number:
+            desc_parts.append(f'Policy: {policy_number}')
+        if a.description:
+            desc_parts.append(a.description)
+        if a.notes:
+            desc_parts.append(f'Notes: {a.notes}')
+        description = '\\n'.join(_ical_escape(p) for p in desc_parts)
+
+        lines += [
+            'BEGIN:VEVENT',
+            f'UID:activity-{a.id}@insurance-client-management',
+            f'DTSTAMP:{dtstamp}',
+            f'DTSTART;VALUE=DATE:{dt_str}',
+            f'DTEND;VALUE=DATE:{dt_end_str}',
+            f'SUMMARY:{_ical_escape(a.title)}',
+            f'DESCRIPTION:{description}',
+            f'CATEGORIES:{a.activity_type.upper()},{a.priority.upper()}',
+            f'PRIORITY:{priority_val}',
+            f'STATUS:{status_str}',
+            'END:VEVENT',
+        ]
+
+    lines.append('END:VCALENDAR')
+    ics_content = '\r\n'.join(_fold_line(l) for l in lines) + '\r\n'
+
+    resp = make_response(ics_content)
+    resp.headers['Content-Type'] = 'text/calendar; charset=utf-8'
+    resp.headers['Content-Disposition'] = 'attachment; filename="activities.ics"'
+    return resp

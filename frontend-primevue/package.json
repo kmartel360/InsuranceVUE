@@ -18,6 +18,12 @@
     "format:check": "oxfmt src --check"
   },
   "dependencies": {
+    "@fullcalendar/core": "^6.1.20",
+    "@fullcalendar/daygrid": "^6.1.20",
+    "@fullcalendar/icalendar": "^6.1.20",
+    "@fullcalendar/interaction": "^6.1.20",
+    "@fullcalendar/list": "^6.1.20",
+    "@fullcalendar/vue3": "^6.1.20",
     "@primeuix/themes": "^2.0.3",
     "@primevue/themes": "^4.5.4",
     "@vueuse/core": "^14.2.1",

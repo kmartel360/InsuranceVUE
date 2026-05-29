@@ -175,12 +175,14 @@ interface Props {
   activity?: ClientActivity | null
   prefilledClientCode?: string | null
   prefilledPolicyId?: number | null
+  prefilledFollowUpDate?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   activity: null,
   prefilledClientCode: null,
   prefilledPolicyId: null,
+  prefilledFollowUpDate: null,
 })
 
 const emit = defineEmits<{
@@ -321,6 +323,9 @@ watch(() => props.visible, async (opened) => {
     }
     if (props.prefilledPolicyId) {
       form.value.related_policy_id = props.prefilledPolicyId
+    }
+    if (props.prefilledFollowUpDate) {
+      form.value.follow_up_date = props.prefilledFollowUpDate
     }
   }
 })
