@@ -142,11 +142,15 @@
         <!-- Google Calendar indicator -->
         <div v-if="gcalConnected" class="mt-3 flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
           <i class="pi pi-google text-green-700" />
-          <span class="text-sm text-green-800">
+          <span class="text-sm text-green-800 flex-1">
             Google Calendar connected
             <span v-if="gcalEmail" class="font-semibold ml-1">{{ gcalEmail }}</span>
             <span class="text-xs text-green-600 ml-1">(green events)</span>
           </span>
+          <span v-if="gcalLastSynced" class="text-xs text-green-600 shrink-0">
+            Synced {{ gcalLastSyncedLabel }}
+          </span>
+          <span class="text-xs text-green-500 shrink-0">· auto-syncs every 5 min</span>
         </div>
 
         <!-- List mode bulk actions -->
@@ -343,7 +347,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, onActivated } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import Card from 'primevue/card'
@@ -396,9 +400,40 @@ const exporting           = ref(false)
 
 // ─── Google Calendar state ────────────────────────────────────────────────────
 
-const gcalConnected = ref(false)
-const gcalEmail     = ref<string | null>(null)
-const gcalLoading   = ref(false)
+const gcalConnected  = ref(false)
+const gcalEmail      = ref<string | null>(null)
+const gcalLoading    = ref(false)
+const gcalLastSynced = ref<Date | null>(null)
+const gcalTickCount  = ref(0)   // incremented each minute so the "X min ago" label re-renders
+let   gcalSyncTimer: ReturnType<typeof setInterval> | null = null
+let   gcalTickTimer: ReturnType<typeof setInterval> | null = null
+
+const GCAL_SYNC_INTERVAL_MS = 5 * 60 * 1000  // 5 minutes
+
+const gcalLastSyncedLabel = computed(() => {
+  gcalTickCount.value  // reactive dependency
+  if (!gcalLastSynced.value) return ''
+  const diffMin = Math.floor((Date.now() - gcalLastSynced.value.getTime()) / 60000)
+  if (diffMin < 1) return 'just now'
+  if (diffMin === 1) return '1 min ago'
+  return `${diffMin} min ago`
+})
+
+function startGcalSyncTimer() {
+  stopGcalSyncTimer()
+  gcalSyncTimer = setInterval(() => {
+    if (gcalConnected.value && viewMode.value === 'calendar') {
+      calendarRef.value?.getApi().getEventSourceById('google-calendar')?.refetch()
+    }
+  }, GCAL_SYNC_INTERVAL_MS)
+  // Tick every 60s so the "X min ago" label stays current
+  gcalTickTimer = setInterval(() => { gcalTickCount.value++ }, 60000)
+}
+
+function stopGcalSyncTimer() {
+  if (gcalSyncTimer !== null) { clearInterval(gcalSyncTimer); gcalSyncTimer = null }
+  if (gcalTickTimer !== null) { clearInterval(gcalTickTimer); gcalTickTimer = null }
+}
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
@@ -489,6 +524,7 @@ async function fetchGcalEvents(
   if (!gcalConnected.value) { successCallback([]); return }
   try {
     const result = await googleCalendarApi.getEvents(fetchInfo.startStr, fetchInfo.endStr)
+    gcalLastSynced.value = new Date()
     successCallback(result.data.data)
   } catch (e) {
     failureCallback(e instanceof Error ? e : new Error('Failed to load Google Calendar events'))
@@ -498,8 +534,15 @@ async function fetchGcalEvents(
 async function checkGcalStatus() {
   try {
     const result = await googleCalendarApi.getStatus()
+    const wasConnected  = gcalConnected.value
     gcalConnected.value = result.data.data.connected
     gcalEmail.value     = result.data.data.email ?? null
+    // Start the auto-sync timer whenever we confirm Google is connected
+    if (gcalConnected.value) {
+      startGcalSyncTimer()
+    } else if (wasConnected) {
+      stopGcalSyncTimer()
+    }
   } catch { /* non-critical */ }
 }
 
@@ -518,8 +561,10 @@ async function disconnectGcal() {
   gcalLoading.value = true
   try {
     await googleCalendarApi.disconnect()
-    gcalConnected.value = false
-    gcalEmail.value     = null
+    gcalConnected.value  = false
+    gcalEmail.value      = null
+    gcalLastSynced.value = null
+    stopGcalSyncTimer()
     calendarRef.value?.getApi().getEventSourceById('google-calendar')?.refetch()
     toast.add({ severity: 'info', summary: 'Disconnected', detail: 'Google Calendar disconnected', life: 3000 })
   } catch {
@@ -847,7 +892,14 @@ onActivated(async () => {
   else calendarRef.value?.getApi().refetchEvents()
 })
 
-onUnmounted(() => { /* nothing to clean up */ })
+onDeactivated(() => {
+  // Pause background sync while the page is not visible (KeepAlive)
+  stopGcalSyncTimer()
+})
+
+onUnmounted(() => {
+  stopGcalSyncTimer()
+})
 </script>
 
 <style>
