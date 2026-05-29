@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 export interface AppTab {
   /** Unique key — route.fullPath */
@@ -25,9 +25,31 @@ const DASHBOARD_TAB: AppTab = {
   closable: false,
 }
 
+const STORAGE_KEY = 'icm-tabs-state'
+
+function loadPersistedState(): { tabs: AppTab[]; activeKey: string } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { tabs: [DASHBOARD_TAB], activeKey: DASHBOARD_KEY }
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed.tabs) || parsed.tabs.length === 0) {
+      return { tabs: [DASHBOARD_TAB], activeKey: DASHBOARD_KEY }
+    }
+    // Ensure dashboard is always present and first
+    const withoutDash = (parsed.tabs as AppTab[]).filter(t => t.key !== DASHBOARD_KEY)
+    const restored: AppTab[] = [DASHBOARD_TAB, ...withoutDash]
+    const restoredKeys = new Set(restored.map(t => t.key))
+    const activeKey = restoredKeys.has(parsed.activeKey) ? parsed.activeKey : DASHBOARD_KEY
+    return { tabs: restored, activeKey }
+  } catch {
+    return { tabs: [DASHBOARD_TAB], activeKey: DASHBOARD_KEY }
+  }
+}
+
 export const useTabStore = defineStore('tabs', () => {
-  const tabs = ref<AppTab[]>([DASHBOARD_TAB])
-  const activeKey = ref<string>(DASHBOARD_KEY)
+  const persisted = loadPersistedState()
+  const tabs = ref<AppTab[]>(persisted.tabs)
+  const activeKey = ref<string>(persisted.activeKey)
 
   /**
    * Set this to true before navigating to force the next route change to open
@@ -85,6 +107,20 @@ export const useTabStore = defineStore('tabs', () => {
     tabs.value = [DASHBOARD_TAB]
     activeKey.value = DASHBOARD_KEY
   }
+
+  // Persist tabs and activeKey to localStorage on every change
+  watch(
+    [tabs, activeKey],
+    () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          tabs: tabs.value,
+          activeKey: activeKey.value,
+        }))
+      } catch { /* storage unavailable */ }
+    },
+    { deep: true },
+  )
 
   return { tabs, activeKey, pendingNewTab, openInNewTab, replaceCurrentTab, setTitle, close, closeAll }
 })

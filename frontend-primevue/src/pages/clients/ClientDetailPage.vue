@@ -1014,6 +1014,7 @@
 import { ref, computed, onMounted, watch, defineComponent, h } from 'vue'
 import { type PropType } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useTabStore } from '@/stores/tabs'
 import Tag from 'primevue/tag'
 import SendEmailDialog from '@/components/client/SendEmailDialog.vue'
 import Skeleton from 'primevue/skeleton'
@@ -1078,6 +1079,7 @@ const InfoField = defineComponent({
 // ── Page state ─────────────────────────────────────────────────────────────
 const route = useRoute()
 const router = useRouter()
+const tabStore = useTabStore()
 const toast = useToast()
 const client = ref<Client | null>(null)
 const loading = ref(false)
@@ -1595,9 +1597,9 @@ const quotePolicies = computed(() => {
 })
 
 // ── Policy action stubs ─────────────────────────────────────────────────────
-function openCoverageTab(route: Parameters<typeof router.resolve>[0]) {
-  const { href } = router.resolve(route)
-  window.open(href, '_blank')
+function openCoverageTab(route: Parameters<typeof router.push>[0]) {
+  tabStore.pendingNewTab = true
+  router.push(route)
 }
 
 function onCoverage(p: Policy, event: MouseEvent) {
