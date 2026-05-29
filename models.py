@@ -2964,6 +2964,19 @@ class BillingLedger(db.Model):
     statement_month = db.Column(db.String(7), nullable=True, index=True)  # YYYY-MM
     reconciled = db.Column(db.Boolean, nullable=False, default=False)
     notes = db.Column(db.String(512), nullable=True)
+    
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_by = db.Column(
+        db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True
+    )
+
+    # Relationships
+    policy = db.relationship('Policy', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
+    policy_event_rel = db.relationship('PolicyEvent', backref='ledger_entries', foreign_keys=[policy_event_id])
+    insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
+
+    def __repr__(self):
+        return f'<BillingLedger {self.entry_type} {self.amount} policy={self.policy_id}>'
 
 
 # ---------------------------------------------------------------------------
@@ -3015,19 +3028,6 @@ class GoogleContact(db.Model):
     __table_args__ = (
         db.UniqueConstraint('user_id', 'google_resource_name', name='uq_google_contact_user_resource'),
     )
-
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    created_by = db.Column(
-        db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True
-    )
-
-    # Relationships
-    policy = db.relationship('Policy', backref=sa_backref('ledger_entries', passive_deletes=True), foreign_keys=[policy_id])
-    policy_event_rel = db.relationship('PolicyEvent', backref='ledger_entries', foreign_keys=[policy_event_id])
-    insurance_company_rel = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
-
-    def __repr__(self):
-        return f'<BillingLedger {self.entry_type} {self.amount} policy={self.policy_id}>'
 
     def to_dict(self):
         return {
