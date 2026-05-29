@@ -46,6 +46,8 @@ google_calendar_api_bp = Blueprint(
 # ---------------------------------------------------------------------------
 
 _SCOPES = [
+    'openid',
+    'https://www.googleapis.com/auth/userinfo.email',
     'https://www.googleapis.com/auth/calendar.readonly',
     'https://www.googleapis.com/auth/calendar.events',
 ]
@@ -188,11 +190,15 @@ def oauth_callback():
         user.google_calendar_refresh_token = creds.refresh_token
         user.google_calendar_token_expiry  = creds.expiry
 
-        # Fetch the connected Google account email
-        from googleapiclient.discovery import build
-        oauth2_service = build('oauth2', 'v2', credentials=creds)
-        user_info = oauth2_service.userinfo().get().execute()
-        user.google_calendar_email = user_info.get('email')
+        # Fetch the connected Google account email (best-effort; non-fatal)
+        try:
+            from googleapiclient.discovery import build
+            oauth2_service = build('oauth2', 'v2', credentials=creds)
+            user_info = oauth2_service.userinfo().get().execute()
+            user.google_calendar_email = user_info.get('email')
+        except Exception as email_exc:
+            logger.warning('Could not fetch Google user email for user %s: %s', user_id, email_exc)
+            user.google_calendar_email = None
 
         db.session.commit()
         logger.info('User %s connected Google Calendar (%s)', user.id, user.google_calendar_email)
