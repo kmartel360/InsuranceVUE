@@ -45,7 +45,7 @@
     <!-- ── Top section (full-width cards) ──────────────────────────────────── -->
     <VueDraggable
       v-model="topCards"
-      :group="{ name: 'dashboard', pull: true, put: true }"
+      :group="{ name: 'dashboard-top' }"
       :animation="180"
       :force-fallback="true"
       :disabled="!editMode"
@@ -93,158 +93,78 @@
     </VueDraggable>
 
     <!-- ── Column layout ─────────────────────────────────────────────────────── -->
-    <div :class="['grid gap-4 items-start', numCols === 3 ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1 lg:grid-cols-2']">
-      <!-- Column 0 -->
-      <VueDraggable
-        v-model="col0"
-        :group="{ name: 'dashboard', pull: true, put: true }"
-        :animation="180"
-        :force-fallback="true"
-        :disabled="!editMode"
-        handle=".drag-handle"
-        class="space-y-4"
-        :class="editMode && col0.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
-        @end="persistLayout"
-      >
-        <div v-for="id in col0" :key="id" :class="colCardClass(id)">
-          <div
-            v-if="editMode"
-            class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
-          />
+    <VueDraggable
+      v-model="colCards"
+      :group="{ name: 'dashboard-cols' }"
+      :animation="180"
+      :force-fallback="true"
+      :disabled="!editMode"
+      handle=".drag-handle"
+      :class="[
+        'grid gap-4 items-start',
+        numCols === 3 ? 'grid-cols-3' : 'grid-cols-2',
+        editMode && colCards.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : '',
+      ]"
+      @end="persistLayout"
+    >
+      <div v-for="card in colCards" :key="card.id" :class="colItemClass(card)">
+        <div
+          v-if="editMode"
+          class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
+        />
+        <button
+          v-if="editMode"
+          class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+          title="Drag to reorder"
+          @click.stop
+        >
+          <i class="pi pi-bars text-surface-500 text-xs" />
+        </button>
+        <button
+          v-if="editMode"
+          class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+          title="Remove card"
+          @click="removeCard(card.id)"
+        >
+          <i class="pi pi-times text-red-500 text-xs" />
+        </button>
+        <!-- Width + pin controls -->
+        <div
+          v-if="editMode"
+          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          @click.stop
+        >
           <button
-            v-if="editMode"
-            class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
-            title="Drag to reorder"
-            @click.stop
+            class="w-6 h-6 rounded flex items-center justify-center border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Narrower"
+            :disabled="card.colSpan <= 1"
+            @click="changeSpan(card.id, -1)"
           >
-            <i class="pi pi-bars text-surface-500 text-xs" />
+            <i class="pi pi-minus text-[10px]" />
           </button>
+          <span class="text-xs font-semibold text-surface-700 px-0.5 select-none w-8 text-center">
+            {{ Math.min(card.colSpan, numCols) }}/{{ numCols }}
+          </span>
           <button
-            v-if="editMode"
-            class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
-            title="Remove card"
-            @click="removeCard(id)"
+            class="w-6 h-6 rounded flex items-center justify-center border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Wider"
+            :disabled="card.colSpan >= numCols"
+            @click="changeSpan(card.id, 1)"
           >
-            <i class="pi pi-times text-red-500 text-xs" />
+            <i class="pi pi-plus text-[10px]" />
           </button>
-          <div
-            v-if="editMode"
-            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
-            @click.stop
+          <span class="w-px bg-surface-200 self-stretch mx-0.5" />
+          <button
+            class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+            title="Pin to top as full-width"
+            @click="pinToTop(card.id)"
           >
-            <button
-              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
-              title="Pin to top as full-width"
-              @click="pinToTop(id)"
-            >
-              <i class="pi pi-arrow-up text-xs" /> Full width
-            </button>
-          </div>
-          <DashboardCardContent :card-id="id" :fixed-height="true" />
+            <i class="pi pi-arrow-up text-xs" /> Full width
+          </button>
         </div>
-      </VueDraggable>
-
-      <!-- Column 1 -->
-      <VueDraggable
-        v-model="col1"
-        :group="{ name: 'dashboard', pull: true, put: true }"
-        :animation="180"
-        :force-fallback="true"
-        :disabled="!editMode"
-        handle=".drag-handle"
-        class="space-y-4"
-        :class="editMode && col1.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
-        @end="persistLayout"
-      >
-        <div v-for="id in col1" :key="id" :class="colCardClass(id)">
-          <div
-            v-if="editMode"
-            class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
-          />
-          <button
-            v-if="editMode"
-            class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
-            title="Drag to reorder"
-            @click.stop
-          >
-            <i class="pi pi-bars text-surface-500 text-xs" />
-          </button>
-          <button
-            v-if="editMode"
-            class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
-            title="Remove card"
-            @click="removeCard(id)"
-          >
-            <i class="pi pi-times text-red-500 text-xs" />
-          </button>
-          <div
-            v-if="editMode"
-            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
-            @click.stop
-          >
-            <button
-              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
-              title="Pin to top as full-width"
-              @click="pinToTop(id)"
-            >
-              <i class="pi pi-arrow-up text-xs" /> Full width
-            </button>
-          </div>
-          <DashboardCardContent :card-id="id" :fixed-height="true" />
-        </div>
-      </VueDraggable>
-
-      <!-- Column 2 (3-col mode only) -->
-      <VueDraggable
-        v-if="numCols === 3"
-        v-model="col2"
-        :group="{ name: 'dashboard', pull: true, put: true }"
-        :animation="180"
-        :force-fallback="true"
-        :disabled="!editMode"
-        handle=".drag-handle"
-        class="space-y-4"
-        :class="editMode && col2.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
-        @end="persistLayout"
-      >
-        <div v-for="id in col2" :key="id" :class="colCardClass(id)">
-          <div
-            v-if="editMode"
-            class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
-          />
-          <button
-            v-if="editMode"
-            class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
-            title="Drag to reorder"
-            @click.stop
-          >
-            <i class="pi pi-bars text-surface-500 text-xs" />
-          </button>
-          <button
-            v-if="editMode"
-            class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
-            title="Remove card"
-            @click="removeCard(id)"
-          >
-            <i class="pi pi-times text-red-500 text-xs" />
-          </button>
-          <div
-            v-if="editMode"
-            class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
-            @click.stop
-          >
-            <button
-              class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
-              title="Pin to top as full-width"
-              @click="pinToTop(id)"
-            >
-              <i class="pi pi-arrow-up text-xs" /> Full width
-            </button>
-          </div>
-          <DashboardCardContent :card-id="id" :fixed-height="true" />
-        </div>
-      </VueDraggable>
-    </div>
+        <DashboardCardContent :card-id="card.id" :fixed-height="true" />
+      </div>
+    </VueDraggable>
 
 
     <!-- ── Quick Action Dialogs ─────────────────────────────────────────────── -->
@@ -350,32 +270,56 @@ const cardDefMap = Object.fromEntries(allCardDefs.map(c => [c.id, c]))
 
 const LAYOUT_KEY = 'dashboardLayout'
 
-// ─── Layout state (v2: zones) ─────────────────────────────────────────────────
-interface LayoutV2 { version: 2; top: string[]; cols: string[][]; numCols: 2 | 3 }
+// ─── Layout state (v3: flat grid with column spans) ────────────────────────────
+interface ColCard { id: string; colSpan: number }
+interface LayoutV3 { version: 3; top: string[]; col: ColCard[]; numCols: 2 | 3 }
 
-function loadLayoutV2(): LayoutV2 {
-  const DEFAULT: LayoutV2 = {
-    version: 2,
+function loadLayoutV3(): LayoutV3 {
+  const DEFAULT: LayoutV3 = {
+    version: 3,
     top: ['kpi-stats', 'quick-actions'],
-    cols: [
-      ['ytd-earnings', 'upcoming-renewals', 'lob-breakdown'],
-      ['monthly-perf', 'book-of-business', 'overdue-activities', 'open-activities', 'recent-clients', 'commercial-apps', 'renewal-pipeline', 'statements-pending', 'top-companies'],
+    col: [
+      { id: 'ytd-earnings',       colSpan: 1 },
+      { id: 'monthly-perf',       colSpan: 1 },
+      { id: 'upcoming-renewals',  colSpan: 1 },
+      { id: 'book-of-business',   colSpan: 1 },
+      { id: 'lob-breakdown',      colSpan: 1 },
+      { id: 'overdue-activities', colSpan: 1 },
+      { id: 'open-activities',    colSpan: 1 },
+      { id: 'recent-clients',     colSpan: 1 },
+      { id: 'commercial-apps',    colSpan: 1 },
+      { id: 'renewal-pipeline',   colSpan: 1 },
+      { id: 'statements-pending', colSpan: 1 },
+      { id: 'top-companies',      colSpan: 1 },
     ],
     numCols: 2,
   }
   try {
     const raw = localStorage.getItem(LAYOUT_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as LayoutV2
-      if (parsed.version === 2) return parsed
+      const parsed = JSON.parse(raw)
+      if (parsed.version === 3) return parsed as LayoutV3
+      // v2 migration: interleave col0/col1 so pairs stay side-by-side in flat grid
+      if (parsed.version === 2) {
+        const col0: string[] = parsed.cols?.[0] ?? []
+        const col1: string[] = parsed.cols?.[1] ?? []
+        const col2: string[] = parsed.cols?.[2] ?? []
+        const col: ColCard[] = []
+        const maxLen = Math.max(col0.length, col1.length)
+        for (let i = 0; i < maxLen; i++) {
+          if (col0[i]) col.push({ id: col0[i], colSpan: 1 })
+          if (col1[i]) col.push({ id: col1[i], colSpan: 1 })
+        }
+        col2.forEach(id => col.push({ id, colSpan: 1 }))
+        return { version: 3, top: parsed.top ?? [], col, numCols: parsed.numCols ?? 2 }
+      }
     }
-    // v1 migration: old flat list → split into cols
+    // v1 migration: old flat list
     const oldLayout = localStorage.getItem('dashboardConfig')
     if (oldLayout) {
       const oldIds = (JSON.parse(oldLayout) as string[]).filter(id => cardDefMap[id])
       if (oldIds.length) {
-        const mid = Math.ceil(oldIds.length / 2)
-        return { version: 2, top: [], cols: [oldIds.slice(0, mid), oldIds.slice(mid)], numCols: 2 }
+        return { version: 3, top: [], col: oldIds.map(id => ({ id, colSpan: 1 })), numCols: 2 }
       }
     }
   } catch {
@@ -384,11 +328,9 @@ function loadLayoutV2(): LayoutV2 {
   return DEFAULT
 }
 
-const _layout = loadLayoutV2()
+const _layout = loadLayoutV3()
 const topCards = ref<string[]>(_layout.top)
-const col0 = ref<string[]>(_layout.cols[0] ?? [])
-const col1 = ref<string[]>(_layout.cols[1] ?? [])
-const col2 = ref<string[]>(_layout.cols[2] ?? [])
+const colCards = ref<ColCard[]>(_layout.col)
 const numCols = ref<2 | 3>(_layout.numCols ?? 2)
 const editMode = ref(false)
 const showCardPicker = ref(false)
@@ -398,16 +340,14 @@ const showAddContactDialog = ref(false)
 
 const allActiveCardIds = computed(() => [
   ...topCards.value,
-  ...col0.value,
-  ...col1.value,
-  ...col2.value,
+  ...colCards.value.map(c => c.id),
 ])
 
 function persistLayout() {
-  const layout: LayoutV2 = {
-    version: 2,
+  const layout: LayoutV3 = {
+    version: 3,
     top: topCards.value,
-    cols: [col0.value, col1.value, col2.value],
+    col: colCards.value,
     numCols: numCols.value,
   }
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout))
@@ -423,53 +363,47 @@ function toggleEditMode() {
 
 function removeCard(id: string) {
   topCards.value = topCards.value.filter(x => x !== id)
-  col0.value = col0.value.filter(x => x !== id)
-  col1.value = col1.value.filter(x => x !== id)
-  col2.value = col2.value.filter(x => x !== id)
+  colCards.value = colCards.value.filter(c => c.id !== id)
   persistLayout()
 }
 
 function addCard(id: string) {
   if (allActiveCardIds.value.includes(id)) return
-  const colLengths = [col0.value.length, col1.value.length]
-  if (numCols.value === 3) colLengths.push(col2.value.length)
-  const minIdx = colLengths.indexOf(Math.min(...colLengths))
-  if (minIdx === 0) col0.value = [...col0.value, id]
-  else if (minIdx === 1) col1.value = [...col1.value, id]
-  else col2.value = [...col2.value, id]
+  colCards.value = [...colCards.value, { id, colSpan: 1 }]
   persistLayout()
 }
 
 function pinToTop(id: string) {
-  removeCard(id)
+  colCards.value = colCards.value.filter(c => c.id !== id)
   topCards.value = [...topCards.value, id]
   persistLayout()
 }
 
 function unpinFromTop(id: string) {
   topCards.value = topCards.value.filter(x => x !== id)
-  const colLengths = [col0.value.length, col1.value.length]
-  if (numCols.value === 3) colLengths.push(col2.value.length)
-  const minIdx = colLengths.indexOf(Math.min(...colLengths))
-  if (minIdx === 0) col0.value = [...col0.value, id]
-  else if (minIdx === 1) col1.value = [...col1.value, id]
-  else col2.value = [...col2.value, id]
+  colCards.value = [...colCards.value, { id, colSpan: 1 }]
   persistLayout()
 }
 
 function setNumCols(n: 2 | 3) {
-  if (n === 2 && numCols.value === 3) {
-    col2.value.forEach(id => {
-      if (col0.value.length <= col1.value.length) col0.value.push(id)
-      else col1.value.push(id)
-    })
-    col2.value = []
+  if (n === 2) {
+    // Clamp any span-3 cards to span-2 when switching to 2-col mode
+    colCards.value = colCards.value.map(c => c.colSpan > 2 ? { ...c, colSpan: 2 } : c)
   }
   numCols.value = n
   persistLayout()
 }
 
-// ─── Column card height classes ───────────────────────────────────────────────
+function changeSpan(id: string, delta: number) {
+  colCards.value = colCards.value.map(c =>
+    c.id === id
+      ? { ...c, colSpan: Math.max(1, Math.min(numCols.value, c.colSpan + delta)) }
+      : c
+  )
+  persistLayout()
+}
+
+// ─── Column card height + item classes ───────────────────────────────────────────────────────────────
 // sm (220px): compact cards  |  lg (456px): tall cards  — lg = 2×sm + gap-4
 // Two sm cards + one gap-4 (16px) stack perfectly beside one lg card.
 const CARD_HEIGHTS: Record<string, string> = {
@@ -488,8 +422,9 @@ const CARD_HEIGHTS: Record<string, string> = {
   'open-activities':    'h-[456px]',
   'overdue-activities': 'h-[456px]',
 }
-function colCardClass(id: string): string[] {
-  return ['relative group', CARD_HEIGHTS[id] ?? 'h-[220px]']
+function colItemClass(card: ColCard): string[] {
+  const colSpan = `col-span-${Math.min(card.colSpan, numCols.value)}`
+  return ['relative group', CARD_HEIGHTS[card.id] ?? 'h-[220px]', colSpan]
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
