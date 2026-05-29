@@ -30,6 +30,7 @@
     "@vueuse/math": "^14.2.1",
     "apexcharts": "^5.10.5",
     "axios": "^1.15.0",
+    "ical.js": "^2.2.1",
     "pinia": "^3.0.4",
     "primeicons": "^7.0.0",
     "primevue": "^4.5.4",
