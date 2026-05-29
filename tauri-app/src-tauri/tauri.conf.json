@@ -1,11 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Insurance Client Management",
-<<<<<<< HEAD
   "version": "1.0.4",
-=======
-  "version": "1.0.3",
->>>>>>> 777eee4571973142f317de3a473f62fba1c8b953
   "identifier": "com.kmartel.insurance-client-management",
   "build": {
     "frontendDist": "../ui"
