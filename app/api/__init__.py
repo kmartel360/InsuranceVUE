@@ -25,3 +25,7 @@ api_bp.register_blueprint(adj_bp)
 # Google Calendar integration
 from .google_calendar import google_calendar_api_bp
 api_bp.register_blueprint(google_calendar_api_bp)
+
+# Google Contacts integration
+from .google_contacts import google_contacts_bp
+api_bp.register_blueprint(google_contacts_bp)

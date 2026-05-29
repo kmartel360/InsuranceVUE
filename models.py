@@ -2965,6 +2965,57 @@ class BillingLedger(db.Model):
     reconciled = db.Column(db.Boolean, nullable=False, default=False)
     notes = db.Column(db.String(512), nullable=True)
 
+
+# ---------------------------------------------------------------------------
+# Google Contacts
+# ---------------------------------------------------------------------------
+
+class GoogleContact(db.Model):
+    """
+    A contact synced from a user's Google account via the People API.
+    Stores raw contact data and tracks whether it has been matched to a Client.
+    """
+    __tablename__ = 'google_contact'
+
+    id                   = db.Column(db.Integer, primary_key=True)
+    user_id              = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    # Google People API resource name — e.g. "people/c1234567890"
+    google_resource_name = db.Column(db.String(256), nullable=False)
+
+    display_name   = db.Column(db.String(256), nullable=True)
+    given_name     = db.Column(db.String(128), nullable=True)
+    family_name    = db.Column(db.String(128), nullable=True)
+    organization   = db.Column(db.String(256), nullable=True)
+    photo_url      = db.Column(db.String(512), nullable=True)
+
+    # JSON arrays of {"value": "...", "type": "..."} dicts as returned by People API
+    emails         = db.Column(db.JSON, nullable=True, default=list)
+    phone_numbers  = db.Column(db.JSON, nullable=True, default=list)
+
+    synced_at      = db.Column(db.DateTime, nullable=True)
+
+    # --- Client matching ---
+    # match_status:  'pending' | 'approved' | 'rejected'
+    match_status      = db.Column(db.String(32), nullable=False, default='pending', index=True)
+    match_score       = db.Column(db.Float, nullable=True)   # 0–1 score of best auto-candidate
+    matched_client_id = db.Column(
+        db.String(6),
+        db.ForeignKey('client.customer_code', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    # Relationships
+    user           = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
+    matched_client = db.relationship('Client', foreign_keys=[matched_client_id])
+
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'google_resource_name', name='uq_google_contact_user_resource'),
+    )
+
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     created_by = db.Column(
         db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True

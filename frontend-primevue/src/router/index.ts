@@ -90,6 +90,12 @@ const router = createRouter({
           meta: { title: 'Contacts' },
         },
         {
+          path: 'google-contacts',
+          name: 'google-contacts',
+          component: () => import('@/pages/google-contacts/GoogleContactsPage.vue'),
+          meta: { title: 'Google Contacts' },
+        },
+        {
           path: 'activities',
           name: 'activities',
           component: () => import('@/pages/activities/ActivitiesPage.vue'),

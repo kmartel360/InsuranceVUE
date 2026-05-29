@@ -1,0 +1,475 @@
+"""
+Google Contacts integration — sync, fuzzy-match, and approve/reject against Clients.
+
+Routes (all under /api/google-contacts via api_bp sub-blueprint):
+  POST   /sync              — pull contacts from Google People API, upsert into google_contact table
+  GET    /                  — list synced contacts; filter by match_status
+  GET    /<id>/matches      — fuzzy-match candidates for a single contact
+  POST   /<id>/approve      — approve a match: link contact → client
+  POST   /<id>/reject       — reject (ignore) a contact
+  DELETE /<id>              — remove a contact record entirely
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+
+from flask import Blueprint, g, jsonify, request
+
+from app.extensions import db
+import models
+
+logger = logging.getLogger(__name__)
+
+google_contacts_bp = Blueprint(
+    'google_contacts', __name__, url_prefix='/google-contacts'
+)
+
+
+# ---------------------------------------------------------------------------
+# Auth helper (shared pattern with google_calendar.py)
+# ---------------------------------------------------------------------------
+
+def _require_auth():
+    user = getattr(g, 'current_user', None)
+    if not user:
+        return None, (jsonify({'error': 'Authentication required'}), 401)
+    return user, None
+
+
+def _get_google_credentials(user: models.User):
+    """Return refreshed Google credentials for user, or None if not connected."""
+    if not user.google_calendar_refresh_token:
+        return None
+
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+
+    _SCOPES = [
+        'openid',
+        'https://www.googleapis.com/auth/userinfo.email',
+        'https://www.googleapis.com/auth/calendar.readonly',
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/contacts.readonly',
+    ]
+
+    from flask import current_app
+    creds = Credentials(
+        token=user.google_calendar_access_token,
+        refresh_token=user.google_calendar_refresh_token,
+        token_uri='https://oauth2.googleapis.com/token',
+        client_id=current_app.config['GOOGLE_CLIENT_ID'],
+        client_secret=current_app.config['GOOGLE_CLIENT_SECRET'],
+        scopes=_SCOPES,
+    )
+
+    if not creds.valid:
+        try:
+            creds.refresh(Request())
+            user.google_calendar_access_token = creds.token
+            user.google_calendar_token_expiry = creds.expiry
+            db.session.commit()
+        except Exception as exc:
+            logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+            return None
+
+    return creds
+
+
+# ---------------------------------------------------------------------------
+# Fuzzy matching
+# ---------------------------------------------------------------------------
+
+def _normalize_phone(s: str) -> str:
+    """Strip all non-digit characters and return last 10 digits."""
+    digits = ''.join(c for c in (s or '') if c.isdigit())
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
+    """
+    Score every active Client against the Google contact.
+    Matching criteria (descending priority):
+      1. Email exact match       → score 1.0
+      2. Phone last-10 match     → score 0.90
+      3. Name token_sort_ratio   → scaled 0–1 (threshold 0.55)
+      4. Company name match      → scaled 0–1 (threshold 0.65)
+    Returns top `limit` candidates with score ≥ 0.50.
+    """
+    from rapidfuzz import fuzz
+
+    contact_name = (contact.display_name or
+                    f"{contact.given_name or ''} {contact.family_name or ''}".strip()).lower()
+    contact_emails = {e.get('value', '').lower() for e in (contact.emails or []) if e.get('value')}
+    contact_phones = {_normalize_phone(p.get('value', '')) for p in (contact.phone_numbers or []) if p.get('value')}
+    contact_phones.discard('')
+
+    clients = models.Client.query.filter_by(active=True).all()
+    candidates = []
+
+    for client in clients:
+        score = 0.0
+        reasons: list[str] = []
+
+        # --- Email ---
+        client_emails: set[str] = set()
+        if client.email:
+            client_emails.add(client.email.lower())
+        for e in (client.emails or []):
+            if isinstance(e, dict) and e.get('email'):
+                client_emails.add(e['email'].lower())
+
+        if contact_emails & client_emails:
+            score = 1.0
+            reasons.append('Email match')
+
+        # --- Phone ---
+        if score < 0.90:
+            client_phones: set[str] = set()
+            if client.phone:
+                client_phones.add(_normalize_phone(client.phone))
+            for p in (client.phones or []):
+                if isinstance(p, dict) and p.get('number'):
+                    client_phones.add(_normalize_phone(p['number']))
+            client_phones.discard('')
+
+            if contact_phones & client_phones:
+                score = max(score, 0.90)
+                reasons.append('Phone match')
+
+        # --- Name ---
+        if score < 0.90 and contact_name:
+            client_full = (client.name or
+                           f"{client.first_name or ''} {client.last_name or ''}".strip()).lower()
+            if client_full:
+                name_ratio = fuzz.token_sort_ratio(contact_name, client_full) / 100.0
+                if name_ratio >= 0.55:
+                    if name_ratio > score:
+                        score = name_ratio
+                    reasons.append(f'Name {int(name_ratio * 100)}%')
+
+            # Also try company name for commercial clients
+            if client.company_name:
+                company_ratio = fuzz.token_sort_ratio(contact_name, client.company_name.lower()) / 100.0
+                if company_ratio >= 0.65 and company_ratio > score:
+                    score = company_ratio
+                    reasons.append(f'Company {int(company_ratio * 100)}%')
+
+        if score >= 0.50:
+            candidates.append({
+                'customer_code':   client.customer_code,
+                'name':            client.name,
+                'company_name':    client.company_name,
+                'email':           client.email,
+                'phone':           client.phone,
+                'customer_type':   client.customer_type,
+                'score':           round(score, 3),
+                'reasons':         reasons,
+            })
+
+    candidates.sort(key=lambda x: x['score'], reverse=True)
+    return candidates[:limit]
+
+
+def _contact_to_dict(c: models.GoogleContact) -> dict:
+    return {
+        'id':                   c.id,
+        'google_resource_name': c.google_resource_name,
+        'display_name':         c.display_name,
+        'given_name':           c.given_name,
+        'family_name':          c.family_name,
+        'organization':         c.organization,
+        'photo_url':            c.photo_url,
+        'emails':               c.emails or [],
+        'phone_numbers':        c.phone_numbers or [],
+        'synced_at':            c.synced_at.isoformat() if c.synced_at else None,
+        'match_status':         c.match_status,
+        'match_score':          c.match_score,
+        'matched_client_id':    c.matched_client_id,
+        'matched_client_name':  c.matched_client.name if c.matched_client else None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+@google_contacts_bp.route('/sync', methods=['POST'])
+def sync_contacts():
+    """
+    Fetch all contacts from Google People API and upsert into google_contact table.
+    Returns counts of created / updated records.
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    if not user.google_calendar_refresh_token:
+        return jsonify({'success': False, 'error': 'Google account not connected'}), 400
+
+    creds = _get_google_credentials(user)
+    if not creds:
+        return jsonify({'success': False, 'error': 'Google token expired — please reconnect'}), 401
+
+    try:
+        from googleapiclient.discovery import build
+
+        service = build('people', 'v1', credentials=creds)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        page_token = None
+        created = 0
+        updated = 0
+
+        while True:
+            kwargs = {
+                'resourceName': 'people/me',
+                'pageSize': 1000,
+                'personFields': 'names,emailAddresses,phoneNumbers,organizations,photos',
+            }
+            if page_token:
+                kwargs['pageToken'] = page_token
+
+            resp = service.people().connections().list(**kwargs).execute()
+            connections = resp.get('connections', [])
+
+            for person in connections:
+                resource_name = person.get('resourceName', '')
+                if not resource_name:
+                    continue
+
+                # Extract fields
+                names        = person.get('names', [])
+                display_name = names[0].get('displayName') if names else None
+                given_name   = names[0].get('givenName')   if names else None
+                family_name  = names[0].get('familyName')  if names else None
+
+                orgs         = person.get('organizations', [])
+                organization = orgs[0].get('name') if orgs else None
+
+                photos   = person.get('photos', [])
+                photo_url = photos[0].get('url') if photos else None
+
+                emails = [
+                    {'value': e.get('value', ''), 'type': e.get('type', '')}
+                    for e in person.get('emailAddresses', [])
+                ]
+                phones = [
+                    {'value': p.get('value', ''), 'type': p.get('type', '')}
+                    for p in person.get('phoneNumbers', [])
+                ]
+
+                # Upsert
+                existing = models.GoogleContact.query.filter_by(
+                    user_id=user.id,
+                    google_resource_name=resource_name,
+                ).first()
+
+                if existing:
+                    existing.display_name  = display_name
+                    existing.given_name    = given_name
+                    existing.family_name   = family_name
+                    existing.organization  = organization
+                    existing.photo_url     = photo_url
+                    existing.emails        = emails
+                    existing.phone_numbers = phones
+                    existing.synced_at     = now
+                    existing.updated_at    = now
+                    updated += 1
+                else:
+                    contact = models.GoogleContact(
+                        user_id=user.id,
+                        google_resource_name=resource_name,
+                        display_name=display_name,
+                        given_name=given_name,
+                        family_name=family_name,
+                        organization=organization,
+                        photo_url=photo_url,
+                        emails=emails,
+                        phone_numbers=phones,
+                        synced_at=now,
+                        match_status='pending',
+                        created_at=now,
+                        updated_at=now,
+                    )
+                    db.session.add(contact)
+                    created += 1
+
+            page_token = resp.get('nextPageToken')
+            if not page_token:
+                break
+
+        db.session.commit()
+        logger.info('Google contacts sync for user %s: %d created, %d updated', user.id, created, updated)
+
+        return jsonify({
+            'success': True,
+            'data': {'created': created, 'updated': updated, 'total': created + updated},
+        })
+
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('Google contacts sync failed for user %s', user.id)
+        return jsonify({'success': False, 'error': str(exc)}), 500
+
+
+@google_contacts_bp.route('/', methods=['GET'])
+def list_contacts():
+    """
+    List synced Google contacts for the current user.
+    Query params:
+      status   — filter by match_status (pending|approved|rejected|all)  default: all
+      search   — fuzzy name/email filter
+      page     — 1-based page number  (default 1)
+      per_page — page size            (default 50, max 200)
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    status   = request.args.get('status', 'all')
+    search   = request.args.get('search', '').strip().lower()
+    page     = max(1, int(request.args.get('page', 1)))
+    per_page = min(200, max(1, int(request.args.get('per_page', 50))))
+
+    q = models.GoogleContact.query.filter_by(user_id=user.id)
+
+    if status != 'all':
+        q = q.filter_by(match_status=status)
+
+    contacts = q.order_by(models.GoogleContact.display_name).all()
+
+    if search:
+        contacts = [
+            c for c in contacts
+            if search in (c.display_name or '').lower()
+            or search in (c.organization or '').lower()
+            or any(search in (e.get('value', '')).lower() for e in (c.emails or []))
+        ]
+
+    total = len(contacts)
+    start = (page - 1) * per_page
+    page_contacts = contacts[start: start + per_page]
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'contacts': [_contact_to_dict(c) for c in page_contacts],
+            'total': total,
+            'page': page,
+            'per_page': per_page,
+        },
+    })
+
+
+@google_contacts_bp.route('/<int:contact_id>/matches', methods=['GET'])
+def get_matches(contact_id: int):
+    """Return fuzzy-match client candidates for a single Google contact."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    candidates = _fuzzy_match_clients(contact)
+
+    # Store the best score on the record (for display in list)
+    if candidates:
+        best = candidates[0]['score']
+        if contact.match_score != best:
+            contact.match_score = best
+            db.session.commit()
+
+    return jsonify({'success': True, 'data': candidates})
+
+
+@google_contacts_bp.route('/<int:contact_id>/approve', methods=['POST'])
+def approve_match(contact_id: int):
+    """
+    Approve a match between a Google contact and a Client.
+    Body: { customer_code: "123456" }
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    body = request.get_json() or {}
+    customer_code = body.get('customer_code', '').strip()
+    if not customer_code:
+        return jsonify({'error': 'customer_code is required'}), 422
+
+    client = models.Client.query.get(customer_code)
+    if not client:
+        return jsonify({'error': 'Client not found'}), 404
+
+    contact.matched_client_id = customer_code
+    contact.match_status      = 'approved'
+    contact.updated_at        = datetime.utcnow()
+    db.session.commit()
+
+    logger.info(
+        'User %s approved Google contact %s → client %s (%s)',
+        user.id, contact.google_resource_name, customer_code, client.name
+    )
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
+@google_contacts_bp.route('/<int:contact_id>/reject', methods=['POST'])
+def reject_match(contact_id: int):
+    """Mark a Google contact as rejected (no matching client)."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    contact.match_status      = 'rejected'
+    contact.matched_client_id = None
+    contact.updated_at        = datetime.utcnow()
+    db.session.commit()
+
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
+@google_contacts_bp.route('/<int:contact_id>/reset', methods=['POST'])
+def reset_match(contact_id: int):
+    """Reset a contact back to pending (undo reject or un-link an approved match)."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    contact.match_status      = 'pending'
+    contact.matched_client_id = None
+    contact.updated_at        = datetime.utcnow()
+    db.session.commit()
+
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
+@google_contacts_bp.route('/<int:contact_id>', methods=['DELETE'])
+def delete_contact(contact_id: int):
+    """Remove a synced Google contact record."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    db.session.delete(contact)
+    db.session.commit()
+    return jsonify({'success': True})
