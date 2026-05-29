@@ -2,27 +2,28 @@
   <div :class="fixedHeight ? 'card-fill' : ''">
   <!-- ── KPI Stats ─────────────────────────────────────────────────────────────────────────── -->
   <template v-if="cardId === 'kpi-stats'">
-    <div :class="['grid grid-cols-2 xl:grid-cols-4 gap-4', fixedHeight ? 'h-full content-start overflow-y-auto' : '']">
-      <Card v-for="card in ctx.kpiCards" :key="card.label" class="!shadow-sm">
-        <template #content>
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-2">{{ card.label }}</p>
-              <p class="text-2xl font-bold text-surface-900 m-0 leading-none">
-                <template v-if="ctx.cardStats !== null">{{ card.value }}</template>
-                <Skeleton v-else height="2.25rem" width="3.5rem" />
-              </p>
-              <p v-if="card.sub && ctx.cardStats !== null" class="text-xs mt-2 mb-0" :class="card.subClass">
-                {{ card.sub }}
-              </p>
+    <Card class="!shadow-sm">
+      <template #title>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Key Metrics</span>
+      </template>
+      <template #content>
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <div v-for="kpi in ctx.kpiCards" :key="kpi.label" class="flex items-center gap-3 p-3 rounded-lg bg-surface-50">
+            <div :class="['shrink-0 w-9 h-9 rounded-lg flex items-center justify-center', kpi.bgClass]">
+              <i :class="['pi text-base', kpi.icon, kpi.textClass]" />
             </div>
-            <div :class="['shrink-0 w-11 h-11 rounded-xl flex items-center justify-center', card.bgClass]">
-              <i :class="['pi text-lg', card.icon, card.textClass]" />
+            <div class="min-w-0">
+              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 leading-tight">{{ kpi.label }}</p>
+              <p class="text-xl font-bold text-surface-900 m-0 leading-tight">
+                <template v-if="ctx.cardStats !== null">{{ kpi.value }}</template>
+                <Skeleton v-else height="1.5rem" width="2.5rem" />
+              </p>
+              <p v-if="kpi.sub && ctx.cardStats !== null" class="text-xs m-0 leading-tight" :class="kpi.subClass">{{ kpi.sub }}</p>
             </div>
           </div>
-        </template>
-      </Card>
-    </div>
+        </div>
+      </template>
+    </Card>
   </template>
 
   <!-- ── Monthly Performance ──────────────────────────────────────────────── -->
@@ -492,12 +493,11 @@
         <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Quick Actions</span>
       </template>
       <template #content>
-        <div class="flex flex-wrap gap-3">
-          <Button label="Add Client" icon="pi pi-user-plus" outlined @click="ctx.showAddClientDialog = true" />
-          <Button label="Renewals" icon="pi pi-refresh" outlined severity="secondary" @click="router.push('/renewals')" />
-          <Button label="Commissions" icon="pi pi-dollar" outlined severity="secondary" @click="router.push('/earnings')" />
-          <Button label="Book of Business" icon="pi pi-book" outlined severity="secondary" @click="router.push('/book-of-business')" />
-          <Button label="Add Contact" icon="pi pi-address-book" outlined severity="secondary" @click="ctx.showAddContactDialog = true" />
+        <div class="grid grid-cols-2 gap-3">
+          <Button label="Add Client" icon="pi pi-user-plus" class="w-full justify-start" outlined @click="ctx.showAddClientDialog = true" />
+          <Button label="Add Contact" icon="pi pi-address-book" class="w-full justify-start" outlined @click="ctx.showAddContactDialog = true" />
+          <Button label="Add Activity" icon="pi pi-calendar-plus" class="w-full justify-start" outlined @click="ctx.showAddActivityDialog = true" />
+          <Button label="Add Prospect" icon="pi pi-star" class="w-full justify-start" outlined @click="router.push('/prospects/new')" />
         </div>
       </template>
     </Card>

@@ -176,6 +176,10 @@
       :visible="showAddContactDialog"
       @update:visible="showAddContactDialog = $event"
     />
+    <ActivityDialog
+      :visible="showAddActivityDialog"
+      @update:visible="showAddActivityDialog = $event"
+    />
 
     <!-- ── Card Picker Dialog ─────────────────────────────────────────────── -->
     <Dialog
@@ -224,6 +228,7 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
+import ActivityDialog from '@/components/ActivityDialog.vue'
 import DashboardCardContent from './DashboardCardContent.vue'
 import {
   dashboardApi,
@@ -337,6 +342,7 @@ const showCardPicker = ref(false)
 // ─── Quick action dialogs ─────────────────────────────────────────
 const showAddClientDialog = ref(false)
 const showAddContactDialog = ref(false)
+const showAddActivityDialog = ref(false)
 
 const allActiveCardIds = computed(() => [
   ...topCards.value,
@@ -672,7 +678,7 @@ provide('dashCtx', reactive({
   loadingOverdueActivities, loadingPolicySummary, loadingYtd,
   loadingCommercialApps, loadingRenewalPipeline, loadingStatementsPending,
   loadingCommissionTrend,
-  showAddClientDialog, showAddContactDialog,
+  showAddClientDialog, showAddContactDialog, showAddActivityDialog,
   fmt, fmtDash, fmtShort, formatDate, isOverdue,
   ytdDelta, ytdDeltaClass, appStatusSeverity, renewalStatusSeverity,
   currentYear, renewalStatusLabel,

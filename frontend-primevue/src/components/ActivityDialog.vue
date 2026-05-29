@@ -166,6 +166,7 @@ import DatePicker from 'primevue/datepicker'
 import Tag from 'primevue/tag'
 import { activitiesApi, type ClientActivity, type ActivityType, type ActivityStatus, type ActivityPriority } from '@/services/activitiesApi'
 import { clientsApi, type Policy } from '@/services/clientsApi'
+import { api } from '@/services/api'
 
 // ─── Props / emits ───────────────────────────────────────────────────────────
 
@@ -232,7 +233,7 @@ const clientSuggestions = ref<{ label: string; value: string }[]>([])
 const loadingClients = ref(false)
 
 // Policy options
-const policyOptions = ref<{ label: string; value: number }[]>([])
+const policyOptions = ref<{ label: string; value: number | null }[]>([])
 const loadingPolicies = ref(false)
 
 // Follow-up date as a Date object for DatePicker
@@ -335,10 +336,9 @@ async function searchClients(event: { query: string }) {
   if (event.query.length < 2) { clientSuggestions.value = []; return }
   loadingClients.value = true
   try {
-    const result = await clientsApi.list({ search: event.query, per_page: 10 })
-    const clients = result.clients ?? (result as any).data ?? []
-    clientSuggestions.value = clients.map((c: { customer_code: string; first_name?: string | null; last_name?: string | null; company_name?: string | null; name?: string }) => ({
-      label: `${c.customer_code} — ${c.name ?? [c.first_name, c.last_name].filter(Boolean).join(' ') ?? c.company_name ?? ''}`,
+    const { data } = await api.get<{ clients: { customer_code: string; name: string }[] }>('/search', { params: { q: event.query } })
+    clientSuggestions.value = (data.clients ?? []).map(c => ({
+      label: `${c.customer_code} — ${c.name}`,
       value: c.customer_code,
     }))
   } catch {
@@ -350,6 +350,8 @@ async function searchClients(event: { query: string }) {
 
 function onClientSelect(event: { value: { label: string; value: string } }) {
   form.value.client_customer_code = event.value.value
+  form.value.related_policy_id = null
+  loadPolicies(event.value.value)
 }
 
 async function populateClient(code: string, name?: string | null) {
@@ -376,12 +378,15 @@ async function loadPolicies(customerCode: string) {
   loadingPolicies.value = true
   try {
     const client = await clientsApi.get(customerCode, ['policies'])
-    policyOptions.value = (client.policies ?? [])
-      .filter((p: Policy) => p.is_active)
-      .map((p: Policy) => ({
-        label: `${p.policy_number}${p.line_of_business ? ` (${p.line_of_business})` : ''}`,
-        value: p.id,
-      }))
+    policyOptions.value = [
+      { label: 'None', value: null },
+      ...(client.policies ?? [])
+        .filter((p: Policy) => p.is_active)
+        .map((p: Policy) => ({
+          label: `${p.policy_number}${p.line_of_business ? ` (${p.line_of_business})` : ''}`,
+          value: p.id,
+        })),
+    ]
   } catch {
     policyOptions.value = []
   } finally {
