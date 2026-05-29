@@ -140,6 +140,11 @@ def _get_google_credentials(user: models.User):
 @google_calendar_oauth_bp.route('/google-calendar/callback')
 def oauth_callback():
     """Handle redirect from Google after user grants calendar access."""
+    # Flask sits behind an HTTPS-terminating nginx proxy; the internal request
+    # scheme appears as HTTP.  requests-oauthlib raises InsecureTransportError
+    # unless this flag is set.  The actual transport is HTTPS at the edge.
+    os.environ.setdefault('OAUTHLIB_INSECURE_TRANSPORT', '1')
+
     error = request.args.get('error')
     if error:
         logger.warning('Google OAuth denied: %s', error)
@@ -192,9 +197,10 @@ def oauth_callback():
         db.session.commit()
         logger.info('User %s connected Google Calendar (%s)', user.id, user.google_calendar_email)
     except Exception as exc:
-        logger.exception('Google OAuth token exchange failed for user %s: %s', user_id, exc)
+        exc_type = type(exc).__name__
+        logger.exception('Google OAuth token exchange failed for user %s (%s): %s', user_id, exc_type, exc)
         db.session.rollback()
-        return redirect('https://insure.kmartel.com/activities?google_error=token_exchange_failed')
+        return redirect(f'https://insure.kmartel.com/activities?google_error=token_exchange_failed&hint={exc_type}')
 
     return redirect('https://insure.kmartel.com/activities?google_connected=1')
 

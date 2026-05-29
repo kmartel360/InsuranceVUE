@@ -911,9 +911,10 @@ onMounted(async () => {
     saveGcalState()
     startGcalSyncTimer()
   } else if (route.query.google_error) {
-    const msg = String(route.query.google_error).replace(/_/g, ' ')
-    toast.add({ severity: 'error', summary: 'Google Calendar error', detail: msg, life: 5000 })
-    router.replace({ query: { ...route.query, google_error: undefined } })
+    const msg  = String(route.query.google_error).replace(/_/g, ' ')
+    const hint = route.query.hint ? ` (${route.query.hint})` : ''
+    toast.add({ severity: 'error', summary: 'Google Calendar error', detail: msg + hint, life: 8000 })
+    router.replace({ query: { ...route.query, google_error: undefined, hint: undefined } })
   }
 
   await checkGcalStatus()
