@@ -116,3 +116,6 @@ data_backup_20260112_151713.json
 data_backup_20260112_151902.json
 data_backup.json
 instance/data.db
+
+tauri-app/src-tauri/tauri-signing.key
+tauri-app/src-tauri/tauri-signing.key.pub
