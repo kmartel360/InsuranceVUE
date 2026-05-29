@@ -1,7 +1,8 @@
 <template>
-  <!-- ── KPI Stats ─────────────────────────────────────────────────────────── -->
+  <div :class="fixedHeight ? 'card-fill' : ''">
+  <!-- ── KPI Stats ─────────────────────────────────────────────────────────────────────────── -->
   <template v-if="cardId === 'kpi-stats'">
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+    <div :class="['grid grid-cols-2 xl:grid-cols-4 gap-4', fixedHeight ? 'h-full content-start overflow-y-auto' : '']">
       <Card v-for="card in ctx.kpiCards" :key="card.label" class="!shadow-sm">
         <template #content>
           <div class="flex items-start justify-between gap-3">
@@ -501,6 +502,7 @@
       </template>
     </Card>
   </template>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -512,7 +514,7 @@ import Skeleton from 'primevue/skeleton'
 import Tag from 'primevue/tag'
 import ApexChart from 'vue3-apexcharts'
 
-defineProps<{ cardId: string }>()
+defineProps<{ cardId: string; fixedHeight?: boolean }>()
 
 // All dashboard data is provided by DashboardPage via provide('dashCtx', reactive({...}))
 // reactive() auto-unwraps refs, so ctx.xyz gives the VALUE directly (no .value needed)
@@ -520,3 +522,34 @@ const ctx = inject('dashCtx') as any
 
 const router = useRouter()
 </script>
+
+<style scoped>
+/**
+ * .card-fill is applied to the wrapper div when :fixed-height="true" is passed.
+ * It makes the PrimeVue Card fill its fixed-height container and scroll
+ * the content area, keeping the card title always visible.
+ * sm=220px  |  lg=456px  (lg = 2×sm + gap-4)
+ */
+.card-fill {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.card-fill :deep(.p-card) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.card-fill :deep(.p-card-body) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.card-fill :deep(.p-card-content) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+</style>

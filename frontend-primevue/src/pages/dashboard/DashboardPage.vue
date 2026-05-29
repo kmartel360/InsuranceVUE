@@ -106,7 +106,7 @@
         :class="editMode && col0.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
         @end="persistLayout"
       >
-        <div v-for="id in col0" :key="id" class="relative group">
+        <div v-for="id in col0" :key="id" :class="colCardClass(id)">
           <div
             v-if="editMode"
             class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
@@ -140,7 +140,7 @@
               <i class="pi pi-arrow-up text-xs" /> Full width
             </button>
           </div>
-          <DashboardCardContent :card-id="id" />
+          <DashboardCardContent :card-id="id" :fixed-height="true" />
         </div>
       </VueDraggable>
 
@@ -156,7 +156,7 @@
         :class="editMode && col1.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
         @end="persistLayout"
       >
-        <div v-for="id in col1" :key="id" class="relative group">
+        <div v-for="id in col1" :key="id" :class="colCardClass(id)">
           <div
             v-if="editMode"
             class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
@@ -190,7 +190,7 @@
               <i class="pi pi-arrow-up text-xs" /> Full width
             </button>
           </div>
-          <DashboardCardContent :card-id="id" />
+          <DashboardCardContent :card-id="id" :fixed-height="true" />
         </div>
       </VueDraggable>
 
@@ -207,7 +207,7 @@
         :class="editMode && col2.length === 0 ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2' : ''"
         @end="persistLayout"
       >
-        <div v-for="id in col2" :key="id" class="relative group">
+        <div v-for="id in col2" :key="id" :class="colCardClass(id)">
           <div
             v-if="editMode"
             class="absolute inset-0 z-10 pointer-events-none rounded-lg ring-2 ring-primary/40"
@@ -241,7 +241,7 @@
               <i class="pi pi-arrow-up text-xs" /> Full width
             </button>
           </div>
-          <DashboardCardContent :card-id="id" />
+          <DashboardCardContent :card-id="id" :fixed-height="true" />
         </div>
       </VueDraggable>
     </div>
@@ -467,6 +467,29 @@ function setNumCols(n: 2 | 3) {
   }
   numCols.value = n
   persistLayout()
+}
+
+// ─── Column card height classes ───────────────────────────────────────────────
+// sm (220px): compact cards  |  lg (456px): tall cards  — lg = 2×sm + gap-4
+// Two sm cards + one gap-4 (16px) stack perfectly beside one lg card.
+const CARD_HEIGHTS: Record<string, string> = {
+  'monthly-perf':       'h-[220px]',
+  'book-of-business':   'h-[220px]',
+  'quick-actions':      'h-[220px]',
+  'lob-breakdown':      'h-[220px]',
+  'top-companies':      'h-[220px]',
+  'statements-pending': 'h-[220px]',
+  'commercial-apps':    'h-[220px]',
+  'renewal-pipeline':   'h-[220px]',
+  'kpi-stats':          'h-[220px]',
+  'ytd-earnings':       'h-[456px]',
+  'upcoming-renewals':  'h-[456px]',
+  'recent-clients':     'h-[456px]',
+  'open-activities':    'h-[456px]',
+  'overdue-activities': 'h-[456px]',
+}
+function colCardClass(id: string): string[] {
+  return ['relative group', CARD_HEIGHTS[id] ?? 'h-[220px]']
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
