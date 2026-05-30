@@ -345,7 +345,10 @@ def search_clients():
         
         results.append({
             'customer_code': client.customer_code,
+            'customer_type': client.customer_type,
             'name': client.name,
+            'company_name': client.company_name,
+            'email': client.email,
             'phone': client.primary_phone or client.phone,
             'city': client.city,
             'province': client.province,

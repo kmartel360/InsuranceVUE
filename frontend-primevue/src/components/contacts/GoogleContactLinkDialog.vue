@@ -471,9 +471,13 @@ async function loadMatches() {
 
 // ── Client search (manual) ────────────────────────────────────────────────────
 async function searchClients(event: { query: string }) {
+  if (!event.query || event.query.length < 2) {
+    clientSuggestions.value = []
+    return
+  }
   try {
-    const r = await api.get('/clients', { params: { search: event.query, limit: 20 } })
-    clientSuggestions.value = r.data.data || []
+    const r = await api.get('/clients/search', { params: { q: event.query, limit: 20 } })
+    clientSuggestions.value = Array.isArray(r.data) ? r.data : (r.data.data || [])
   } catch {
     clientSuggestions.value = []
   }
