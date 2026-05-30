@@ -197,6 +197,10 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
         'photo_url':            c.photo_url,
         'emails':               c.emails or [],
         'phone_numbers':        c.phone_numbers or [],
+        'google_address1':      c.google_address1,
+        'google_city':          c.google_city,
+        'google_province':      c.google_province,
+        'google_postal_code':   c.google_postal_code,
         'synced_at':            c.synced_at.isoformat() if c.synced_at else None,
         'match_status':         c.match_status,
         'match_score':          c.match_score,
@@ -247,7 +251,7 @@ def sync_contacts():
             kwargs = {
                 'resourceName': 'people/me',
                 'pageSize': 1000,
-                'personFields': 'names,emailAddresses,phoneNumbers,organizations,photos',
+                'personFields': 'names,emailAddresses,phoneNumbers,organizations,photos,addresses',
             }
             if page_token:
                 kwargs['pageToken'] = page_token
@@ -272,6 +276,13 @@ def sync_contacts():
                 photos   = person.get('photos', [])
                 photo_url = photos[0].get('url') if photos else None
 
+                addrs = person.get('addresses', [])
+                addr0 = addrs[0] if addrs else {}
+                google_address1    = (addr0.get('streetAddress') or addr0.get('formattedValue') or '').split('\n')[0].strip() or None
+                google_city        = addr0.get('city') or None
+                google_province    = addr0.get('region') or None
+                google_postal_code = addr0.get('postalCode') or None
+
                 emails = [
                     {'value': e.get('value', ''), 'type': e.get('type', '')}
                     for e in person.get('emailAddresses', [])
@@ -288,15 +299,19 @@ def sync_contacts():
                 ).first()
 
                 if existing:
-                    existing.display_name  = display_name
-                    existing.given_name    = given_name
-                    existing.family_name   = family_name
-                    existing.organization  = organization
-                    existing.photo_url     = photo_url
-                    existing.emails        = emails
-                    existing.phone_numbers = phones
-                    existing.synced_at     = now
-                    existing.updated_at    = now
+                    existing.display_name      = display_name
+                    existing.given_name        = given_name
+                    existing.family_name       = family_name
+                    existing.organization      = organization
+                    existing.photo_url         = photo_url
+                    existing.emails            = emails
+                    existing.phone_numbers     = phones
+                    existing.google_address1    = google_address1
+                    existing.google_city        = google_city
+                    existing.google_province    = google_province
+                    existing.google_postal_code = google_postal_code
+                    existing.synced_at         = now
+                    existing.updated_at        = now
                     updated += 1
                 else:
                     contact = models.GoogleContact(
@@ -309,6 +324,10 @@ def sync_contacts():
                         photo_url=photo_url,
                         emails=emails,
                         phone_numbers=phones,
+                        google_address1=google_address1,
+                        google_city=google_city,
+                        google_province=google_province,
+                        google_postal_code=google_postal_code,
                         synced_at=now,
                         match_status='pending',
                         created_at=now,
@@ -599,7 +618,7 @@ def sync_update(contact_id: int):
             # Fetch current person to get etag (required for updateContact)
             person = service.people().get(
                 resourceName=resource_name,
-                personFields='metadata,names,emailAddresses,phoneNumbers,organizations',
+                personFields='metadata,names,emailAddresses,phoneNumbers,organizations,addresses',
             ).execute()
             etag = person.get('etag', '')
 
@@ -632,6 +651,21 @@ def sync_update(contact_id: int):
                 ]
                 update_fields.append('phoneNumbers')
 
+            if any(k in google_data for k in ('address1', 'city', 'province', 'postal_code')):
+                street = (google_data.get('address1') or '').strip()
+                city   = (google_data.get('city')     or '').strip()
+                region = (google_data.get('province') or '').strip()
+                postal = (google_data.get('postal_code') or '').strip()
+                update_body['addresses'] = [{
+                    'streetAddress': street,
+                    'city':          city,
+                    'region':        region,
+                    'postalCode':    postal,
+                    'type':          'home',
+                    'formattedValue': ', '.join(p for p in [street, city, region, postal] if p),
+                }]
+                update_fields.append('addresses')
+
             if update_fields:
                 service.people().updateContact(
                     resourceName=resource_name,
@@ -657,6 +691,12 @@ def sync_update(contact_id: int):
                         {'value': p['value'], 'type': p.get('type', '')}
                         for p in update_body['phoneNumbers']
                     ]
+                if 'addresses' in update_body:
+                    a = update_body['addresses'][0]
+                    contact.google_address1    = a.get('streetAddress') or None
+                    contact.google_city        = a.get('city') or None
+                    contact.google_province    = a.get('region') or None
+                    contact.google_postal_code = a.get('postalCode') or None
                 contact.updated_at = datetime.utcnow()
                 db.session.commit()
 

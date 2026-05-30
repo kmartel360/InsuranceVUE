@@ -293,7 +293,76 @@
         </div>
 
       </div>
-    </div>
+
+      <Divider class="my-0" />
+
+      <!-- ── Address ────────────────────────────────────────────────────── -->
+      <div class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</div>
+          <div class="flex gap-1">
+            <Button label="← Use Google" size="small" text severity="secondary" @click="copyGoogleAddressToApp" />
+            <Button label="Use App →" size="small" text severity="secondary" @click="copyAppAddressToGoogle" />
+          </div>
+        </div>
+        <!-- Street -->
+        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Street Address</label>
+            <InputText v-model="appForm.address1" class="w-full" size="small" :class="diffClass(appForm.address1, googleForm.address1)" />
+          </div>
+          <div class="flex flex-col gap-1 items-center pb-0.5">
+            <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'Copy from Google'" @click="appForm.address1 = googleForm.address1" />
+            <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'Copy to Google'" @click="googleForm.address1 = appForm.address1" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Street Address</label>
+            <InputText v-model="googleForm.address1" class="w-full" size="small" :class="diffClass(appForm.address1, googleForm.address1)" />
+          </div>
+        </div>
+        <!-- City -->
+        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">City</label>
+            <InputText v-model="appForm.city" class="w-full" size="small" :class="diffClass(appForm.city, googleForm.city)" />
+          </div>
+          <div class="flex flex-col gap-1 items-center pb-0.5">
+            <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'Copy from Google'" @click="appForm.city = googleForm.city" />
+            <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'Copy to Google'" @click="googleForm.city = appForm.city" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">City</label>
+            <InputText v-model="googleForm.city" class="w-full" size="small" :class="diffClass(appForm.city, googleForm.city)" />
+          </div>
+        </div>
+        <!-- Province + Postal -->
+        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Province</label>
+              <InputText v-model="appForm.province" class="w-full" size="small" :class="diffClass(appForm.province, googleForm.province)" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Postal Code</label>
+              <InputText v-model="appForm.postal_code" class="w-full" size="small" :class="diffClass(appForm.postal_code, googleForm.postal_code)" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1 items-center pb-0.5">
+            <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'Copy prov/postal from Google'" @click="appForm.province = googleForm.province; appForm.postal_code = googleForm.postal_code" />
+            <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'Copy prov/postal to Google'" @click="googleForm.province = appForm.province; googleForm.postal_code = appForm.postal_code" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Region / Province</label>
+              <InputText v-model="googleForm.province" class="w-full" size="small" :class="diffClass(appForm.province, googleForm.province)" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Postal Code</label>
+              <InputText v-model="googleForm.postal_code" class="w-full" size="small" :class="diffClass(appForm.postal_code, googleForm.postal_code)" />
+            </div>
+          </div>
+        </div>
+      </div>
 
     <!-- ── Footer ─────────────────────────────────────────────────────────── -->
     <template #footer>
@@ -411,20 +480,24 @@ interface AppForm {
   company_name: string; contact: string
   emails: { type: string; email: string }[]
   phones: { type: string; number: string }[]
+  address1: string; city: string; province: string; postal_code: string
 }
 interface GoogleForm {
   given_name: string; family_name: string; organization: string
   emails: { value: string; type: string }[]
   phones: { value: string; type: string }[]
+  address1: string; city: string; province: string; postal_code: string
 }
 
 const appForm = ref<AppForm>({
   first_name: '', last_name: '', company_name: '', contact: '',
   emails: [], phones: [],
+  address1: '', city: '', province: '', postal_code: '',
 })
 const googleForm = ref<GoogleForm>({
   given_name: '', family_name: '', organization: '',
   emails: [], phones: [],
+  address1: '', city: '', province: '', postal_code: '',
 })
 
 const emailTypes = ['personal', 'work', 'home', 'other']
@@ -529,6 +602,10 @@ function populateForms() {
     contact:      c.contact      ?? '',
     emails: (c.emails  || []).map(e => ({ type: e.type  || 'personal', email:  e.email  || '' })),
     phones: (c.phones  || []).map(p => ({ type: p.type  || 'mobile',   number: p.number || '' })),
+    address1:    c.address1    ?? '',
+    city:        c.city        ?? '',
+    province:    c.province    ?? '',
+    postal_code: c.postal_code ?? '',
   }
   googleForm.value = {
     given_name:   g.given_name   ?? '',
@@ -536,6 +613,10 @@ function populateForms() {
     organization: g.organization ?? '',
     emails: (g.emails        || []).map(e => ({ value: e.value || '', type: e.type || '' })),
     phones: (g.phone_numbers || []).map(p => ({ value: p.value || '', type: p.type || '' })),
+    address1:    g.google_address1    ?? '',
+    city:        g.google_city        ?? '',
+    province:    g.google_province    ?? '',
+    postal_code: g.google_postal_code ?? '',
   }
 }
 
@@ -557,6 +638,19 @@ function copyGooglePhonesToApp() {
 }
 function copyAppPhonesToGoogle() {
   googleForm.value.phones = appForm.value.phones.map(p => ({ value: p.number || '', type: p.type || 'mobile' }))
+}
+
+function copyGoogleAddressToApp() {
+  appForm.value.address1    = googleForm.value.address1
+  appForm.value.city        = googleForm.value.city
+  appForm.value.province    = googleForm.value.province
+  appForm.value.postal_code = googleForm.value.postal_code
+}
+function copyAppAddressToGoogle() {
+  googleForm.value.address1    = appForm.value.address1
+  googleForm.value.city        = appForm.value.city
+  googleForm.value.province    = appForm.value.province
+  googleForm.value.postal_code = appForm.value.postal_code
 }
 
 // ── Save: Link Only ───────────────────────────────────────────────────────────
@@ -599,10 +693,10 @@ async function linkAndSync(target: 'app' | 'google' | 'both') {
         contact:      appForm.value.contact       || null,
         emails:       appForm.value.emails.filter(e => e.email),
         phones:       appForm.value.phones.filter(p => p.number),
-        address1:     null,
-        city:         null,
-        province:     null,
-        postal_code:  null,
+        address1:     appForm.value.address1    || null,
+        city:         appForm.value.city         || null,
+        province:     appForm.value.province     || null,
+        postal_code:  appForm.value.postal_code  || null,
       },
       google: {
         given_name:   googleForm.value.given_name   || null,
@@ -610,6 +704,10 @@ async function linkAndSync(target: 'app' | 'google' | 'both') {
         organization: googleForm.value.organization || null,
         emails:       googleForm.value.emails.filter(e => e.value),
         phones:       googleForm.value.phones.filter(p => p.value),
+        address1:     googleForm.value.address1    || null,
+        city:         googleForm.value.city         || null,
+        province:     googleForm.value.province     || null,
+        postal_code:  googleForm.value.postal_code  || null,
       },
     }
 

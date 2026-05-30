@@ -3006,6 +3006,12 @@ class GoogleContact(db.Model):
     emails         = db.Column(db.JSON, nullable=True, default=list)
     phone_numbers  = db.Column(db.JSON, nullable=True, default=list)
 
+    # Address (from Google People API addresses field)
+    google_address1  = db.Column(db.String(256), nullable=True)
+    google_city      = db.Column(db.String(128), nullable=True)
+    google_province  = db.Column(db.String(64),  nullable=True)
+    google_postal_code = db.Column(db.String(32), nullable=True)
+
     synced_at      = db.Column(db.DateTime, nullable=True)
 
     # --- Client matching ---

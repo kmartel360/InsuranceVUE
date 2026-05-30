@@ -20,6 +20,10 @@ export interface GoogleContact {
   photo_url: string | null
   emails: GoogleContactEmail[]
   phone_numbers: GoogleContactPhone[]
+  google_address1: string | null
+  google_city: string | null
+  google_province: string | null
+  google_postal_code: string | null
   synced_at: string | null
   match_status: 'pending' | 'approved' | 'rejected'
   match_score: number | null
@@ -63,6 +67,10 @@ export interface SyncUpdateGoogleData {
   organization: string | null
   emails: { value: string; type: string }[]
   phones: { value: string; type: string }[]
+  address1: string | null
+  city: string | null
+  province: string | null
+  postal_code: string | null
 }
 
 export interface SyncUpdatePayload {
