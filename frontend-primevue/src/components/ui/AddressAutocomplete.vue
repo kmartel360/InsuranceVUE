@@ -7,7 +7,7 @@
     class="w-full"
     :input-class="inputClass"
     :placeholder="placeholder"
-    :disabled="disabled || !mapsLoaded"
+    :disabled="disabled"
     @complete="fetchSuggestions"
     @item-select="handleSelect"
   />
