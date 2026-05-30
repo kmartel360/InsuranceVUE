@@ -131,6 +131,9 @@ def _get_google_credentials(user: models.User):
             db.session.commit()
         except Exception as exc:
             logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+            if 'invalid_scope' in str(exc):
+                # Token was issued before contacts scope was added — signal re-auth needed
+                return 'REAUTH_REQUIRED'
             return None
 
     return creds
@@ -269,6 +272,8 @@ def list_events():
         return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
 
     creds = _get_google_credentials(user)
+    if creds == 'REAUTH_REQUIRED':
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': 'Your Google account needs to be reconnected to grant Contacts access. Please disconnect and reconnect your Google account.'}), 403
     if not creds:
         return jsonify({'success': False, 'error': 'Google Calendar token expired or revoked. Please reconnect.'}), 401
 
@@ -343,6 +348,8 @@ def create_event():
         return jsonify({'success': False, 'error': 'Google Calendar not connected'}), 400
 
     creds = _get_google_credentials(user)
+    if creds == 'REAUTH_REQUIRED':
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': 'Your Google account needs to be reconnected to grant Contacts access. Please disconnect and reconnect your Google account.'}), 403
     if not creds:
         return jsonify({'success': False, 'error': 'Google Calendar token expired or revoked. Please reconnect.'}), 401
 

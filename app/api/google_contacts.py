@@ -235,6 +235,7 @@ def sync_contacts():
         return jsonify({'success': False, 'error': 'Google token expired — please reconnect'}), 401
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
+    page_token = None
     try:
         from googleapiclient.discovery import build
 

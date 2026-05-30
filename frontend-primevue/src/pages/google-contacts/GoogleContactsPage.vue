@@ -109,6 +109,7 @@
           :rows="PER_PAGE"
           :total-records="totalContacts"
           row-hover
+          data-key="id"
           v-model:expanded-rows="expandedRows"
           @page="onPage"
         >
