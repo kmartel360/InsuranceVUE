@@ -45,6 +45,7 @@ declare module 'vue' {
     FieldMappingDialog: typeof import('./components/templates/FieldMappingDialog.vue')['default']
     GenerateDocumentDialog: typeof import('./components/documents/GenerateDocumentDialog.vue')['default']
     GlobalSearch: typeof import('./components/ui/GlobalSearch.vue')['default']
+    GoogleContactSyncDialog: typeof import('./components/contacts/GoogleContactSyncDialog.vue')['default']
     HelloWorld: typeof import('./components/HelloWorld.vue')['default']
     IconField: typeof import('primevue/iconfield')['default']
     ImportDocumentsDialog: typeof import('./components/documents/ImportDocumentsDialog.vue')['default']

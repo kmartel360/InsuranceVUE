@@ -204,9 +204,17 @@
           </Column>
 
           <!-- Actions -->
-          <Column header="" style="width: 130px">
+          <Column header="" style="width: 160px">
             <template #body="{ data }">
               <div class="flex gap-0.5">
+                <Button
+                  v-if="data.match_status === 'approved'"
+                  icon="pi pi-sync"
+                  text rounded size="small"
+                  severity="success"
+                  v-tooltip.top="'Sync / update contact'"
+                  @click="openSyncDialog(data)"
+                />
                 <Button
                   icon="pi pi-link"
                   text rounded size="small"
@@ -286,6 +294,13 @@
         </DataTable>
       </template>
     </Card>
+
+    <!-- ── Sync / Update Dialog ─────────────────────────────────────────────── -->
+    <GoogleContactSyncDialog
+      v-model="syncDialogVisible"
+      :contact="syncDialogContact"
+      @synced="onContactSynced"
+    />
 
     <!-- ── Match / Link Dialog ────────────────────────────────────────────── -->
     <Dialog
@@ -454,6 +469,7 @@ import ProgressSpinner from 'primevue/progressspinner'
 import { googleContactsApi, type GoogleContact, type ContactMatchCandidate } from '@/services/googleContactsApi'
 import { googleCalendarApi } from '@/services/googleCalendarApi'
 import { api } from '@/services/api'
+import GoogleContactSyncDialog from '@/components/contacts/GoogleContactSyncDialog.vue'
 
 const toast   = useToast()
 const confirm = useConfirm()
@@ -579,6 +595,22 @@ async function syncContacts() {
   } finally {
     syncing.value = false
   }
+}
+
+// ── Sync dialog ───────────────────────────────────────────────────────────────
+const syncDialogVisible = ref(false)
+const syncDialogContact = ref<GoogleContact | null>(null)
+
+function openSyncDialog(contact: GoogleContact) {
+  syncDialogContact.value = contact
+  syncDialogVisible.value = true
+}
+
+async function onContactSynced(updatedContact: GoogleContact) {
+  // Refresh the row in place so the list reflects the latest data
+  const idx = contacts.value.findIndex(c => c.id === updatedContact.id)
+  if (idx !== -1) contacts.value[idx] = updatedContact
+  await loadCounts()
 }
 
 // ── Match dialog ──────────────────────────────────────────────────────────────

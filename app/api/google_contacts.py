@@ -51,7 +51,7 @@ def _get_google_credentials(user: models.User):
         'https://www.googleapis.com/auth/userinfo.email',
         'https://www.googleapis.com/auth/calendar.readonly',
         'https://www.googleapis.com/auth/calendar.events',
-        'https://www.googleapis.com/auth/contacts.readonly',
+        'https://www.googleapis.com/auth/contacts',
     ]
 
     from flask import current_app
@@ -473,3 +473,186 @@ def delete_contact(contact_id: int):
     db.session.delete(contact)
     db.session.commit()
     return jsonify({'success': True})
+
+
+@google_contacts_bp.route('/<int:contact_id>/sync-update', methods=['PUT'])
+def sync_update(contact_id: int):
+    """
+    Update the matched app Client record and/or the linked Google contact.
+
+    Body: {
+      update_app:    bool,   // default true
+      update_google: bool,   // default false
+      app: {
+        first_name, last_name, company_name, contact,
+        emails: [{type, email}], phones: [{type, number}]
+      },
+      google: {
+        given_name, family_name, organization,
+        emails: [{value, type}], phones: [{value, type}]
+      }
+    }
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    if contact.match_status != 'approved' or not contact.matched_client_id:
+        return jsonify({'error': 'Contact is not linked to a client'}), 400
+
+    client = models.Client.query.get(contact.matched_client_id)
+    if not client:
+        return jsonify({'error': 'Linked client not found'}), 404
+
+    body = request.get_json() or {}
+    update_app    = body.get('update_app', True)
+    update_google = body.get('update_google', False)
+    app_data      = body.get('app', {})
+    google_data   = body.get('google', {})
+
+    result = {'app_updated': False, 'google_updated': False}
+
+    # ── Update app client ────────────────────────────────────────────────────
+    if update_app and app_data:
+        scalar_fields = (
+            'first_name', 'last_name', 'company_name', 'contact',
+            'address1', 'city', 'province', 'postal_code',
+        )
+        for field in scalar_fields:
+            if field in app_data:
+                setattr(client, field, app_data[field] or None)
+
+        if 'emails' in app_data:
+            client.emails = [
+                {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
+                for e in (app_data['emails'] or []) if e.get('email')
+            ]
+        if 'phones' in app_data:
+            client.phones = [
+                {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
+                for p in (app_data['phones'] or []) if p.get('number')
+            ]
+
+        # Rebuild the display name
+        if client.customer_type == 'commercial':
+            client.name = client.company_name or client.name
+        else:
+            parts = [client.first_name, client.last_name]
+            display = ' '.join(p for p in parts if p)
+            if display:
+                client.name = display
+
+        # Increment version for optimistic-lock consumers
+        client._version = (client._version or 1) + 1
+        db.session.commit()
+        result['app_updated'] = True
+        logger.info('sync_update: client %s updated by user %s', client.customer_code, user.id)
+
+    # ── Update Google contact ────────────────────────────────────────────────
+    if update_google and google_data:
+        creds = _get_google_credentials(user)
+        if not creds:
+            return jsonify({
+                'success': False,
+                'error': 'Google token expired — please reconnect',
+            }), 401
+
+        try:
+            from googleapiclient.discovery import build
+
+            service       = build('people', 'v1', credentials=creds)
+            resource_name = contact.google_resource_name
+
+            # Fetch current person to get etag (required for updateContact)
+            person = service.people().get(
+                resourceName=resource_name,
+                personFields='metadata,names,emailAddresses,phoneNumbers,organizations',
+            ).execute()
+            etag = person.get('etag', '')
+
+            update_body   = {'etag': etag, 'resourceName': resource_name}
+            update_fields = []
+
+            if 'given_name' in google_data or 'family_name' in google_data:
+                given  = (google_data.get('given_name')  or '').strip()
+                family = (google_data.get('family_name') or '').strip()
+                display = f'{given} {family}'.strip() or google_data.get('organization', '') or ''
+                update_body['names'] = [{'givenName': given, 'familyName': family, 'displayName': display}]
+                update_fields.append('names')
+
+            if 'organization' in google_data:
+                org = (google_data.get('organization') or '').strip()
+                update_body['organizations'] = [{'name': org, 'type': 'work'}]
+                update_fields.append('organizations')
+
+            if 'emails' in google_data:
+                update_body['emailAddresses'] = [
+                    {'value': e.get('value', ''), 'type': e.get('type', 'other')}
+                    for e in (google_data['emails'] or []) if e.get('value')
+                ]
+                update_fields.append('emailAddresses')
+
+            if 'phones' in google_data:
+                update_body['phoneNumbers'] = [
+                    {'value': p.get('value', ''), 'type': p.get('type', 'other')}
+                    for p in (google_data['phones'] or []) if p.get('value')
+                ]
+                update_fields.append('phoneNumbers')
+
+            if update_fields:
+                service.people().updateContact(
+                    resourceName=resource_name,
+                    updatePersonFields=','.join(update_fields),
+                    body=update_body,
+                ).execute()
+
+                # Mirror the changes to our local google_contact row
+                if 'names' in update_body:
+                    n = update_body['names'][0]
+                    contact.given_name   = n.get('givenName', '')
+                    contact.family_name  = n.get('familyName', '')
+                    contact.display_name = n.get('displayName', '')
+                if 'organizations' in update_body:
+                    contact.organization = update_body['organizations'][0].get('name', '')
+                if 'emailAddresses' in update_body:
+                    contact.emails = [
+                        {'value': e['value'], 'type': e.get('type', '')}
+                        for e in update_body['emailAddresses']
+                    ]
+                if 'phoneNumbers' in update_body:
+                    contact.phone_numbers = [
+                        {'value': p['value'], 'type': p.get('type', '')}
+                        for p in update_body['phoneNumbers']
+                    ]
+                contact.updated_at = datetime.utcnow()
+                db.session.commit()
+
+            result['google_updated'] = True
+            logger.info('sync_update: Google contact %s updated by user %s', resource_name, user.id)
+
+        except Exception as exc:
+            db.session.rollback()
+            logger.exception('sync_update: Google People API call failed for contact %s', contact_id)
+            err_str = str(exc)
+            if any(kw in err_str for kw in ('403', 'PERMISSION_DENIED', 'insufficient', 'forbidden')):
+                return jsonify({
+                    'success': False,
+                    'error': 'INSUFFICIENT_SCOPE',
+                    'message': (
+                        'Google account needs re-authorization with contacts write permission. '
+                        'Please disconnect and reconnect your Google account.'
+                    ),
+                }), 403
+            return jsonify({'success': False, 'error': err_str}), 500
+
+    return jsonify({
+        'success': True,
+        'data': {
+            **result,
+            'contact': _contact_to_dict(contact),
+        },
+    })

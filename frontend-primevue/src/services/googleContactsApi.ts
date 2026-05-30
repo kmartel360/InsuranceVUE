@@ -44,6 +44,40 @@ export interface SyncResult {
   total: number
 }
 
+export interface SyncUpdateAppData {
+  first_name: string | null
+  last_name: string | null
+  company_name: string | null
+  contact: string | null
+  emails: { type: string; email: string }[]
+  phones: { type: string; number: string }[]
+  address1: string | null
+  city: string | null
+  province: string | null
+  postal_code: string | null
+}
+
+export interface SyncUpdateGoogleData {
+  given_name: string | null
+  family_name: string | null
+  organization: string | null
+  emails: { value: string; type: string }[]
+  phones: { value: string; type: string }[]
+}
+
+export interface SyncUpdatePayload {
+  update_app: boolean
+  update_google: boolean
+  app: SyncUpdateAppData
+  google: SyncUpdateGoogleData
+}
+
+export interface SyncUpdateResult {
+  app_updated: boolean
+  google_updated: boolean
+  contact: GoogleContact
+}
+
 export const googleContactsApi = {
   sync() {
     return api.post<{ success: boolean; data: SyncResult }>('/google-contacts/sync')
@@ -88,5 +122,12 @@ export const googleContactsApi = {
 
   remove(contactId: number) {
     return api.delete(`/google-contacts/${contactId}`)
+  },
+
+  syncUpdate(contactId: number, payload: SyncUpdatePayload) {
+    return api.put<{ success: boolean; data: SyncUpdateResult }>(
+      `/google-contacts/${contactId}/sync-update`,
+      payload
+    )
   },
 }
