@@ -167,6 +167,15 @@
             </div>
           </template>
         </Card>
+
+        <Card v-if="client.notes" class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notes</span>
+          </template>
+          <template #content>
+            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ client.notes }}</p>
+          </template>
+        </Card>
       </div>
 
     </div>

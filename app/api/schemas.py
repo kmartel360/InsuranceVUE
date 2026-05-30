@@ -38,6 +38,7 @@ class ClientSchema(ma.SQLAlchemySchema):
     city = ma.auto_field()
     province = ma.auto_field()
     postal_code = ma.auto_field()
+    notes = ma.auto_field()
     active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)

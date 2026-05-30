@@ -86,6 +86,7 @@ export interface Client {
   city: string | null
   province: string | null
   postal_code: string | null
+  notes: string | null
   active: boolean
   created_at: string | null
   updated_at: string | null

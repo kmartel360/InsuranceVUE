@@ -114,6 +114,12 @@
         </div>
       </div>
 
+      <!-- Notes -->
+      <div>
+        <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Notes</label>
+        <Textarea v-model="form.notes" rows="3" class="w-full" size="small" placeholder="Internal notes about this client..." />
+      </div>
+
       <!-- Active toggle -->
       <div class="flex items-center gap-3">
         <ToggleSwitch v-model="form.active" input-id="client-form-active" />
@@ -140,6 +146,7 @@ import { ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
@@ -183,6 +190,7 @@ interface FormData {
   province: string
   postal_code: string
   active: boolean
+  notes: string
 }
 
 function blankForm(): FormData {
@@ -196,6 +204,7 @@ function blankForm(): FormData {
     address1: '', address2: '',
     city: '', province: 'ON', postal_code: '',
     active: true,
+    notes: '',
   }
 }
 
@@ -225,6 +234,7 @@ function fromClient(c: Client): FormData {
     province: c.province ?? 'ON',
     postal_code: c.postal_code ?? '',
     active: c.active ?? true,
+    notes: c.notes ?? '',
   }
 }
 
@@ -322,6 +332,7 @@ async function submit() {
       city: f.city || null,
       province: f.province || null,
       postal_code: f.postal_code || null,
+      notes: f.notes || null,
       active: f.active,
     } as Partial<Client> & { customer_code: string; phones: PhoneEntry[]; emails: EmailEntry[] }
 

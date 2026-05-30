@@ -573,6 +573,7 @@ class Client(db.Model):
     city = db.Column(db.String(128))
     province = db.Column(db.String(64))
     postal_code = db.Column(db.String(32))
+    notes = db.Column(db.Text, nullable=True)
     active = db.Column(db.Boolean, default=True)
     # Timestamps
     created_at = db.Column(db.Date, default=date.today)

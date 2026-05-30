@@ -220,7 +220,7 @@
                   text rounded size="small"
                   severity="primary"
                   v-tooltip.top="data.match_status === 'approved' ? 'Re-link client' : 'Find matching client'"
-                  @click="openMatchDialog(data)"
+                  @click="openLinkDialog(data)"
                 />
                 <Button
                   v-if="data.match_status !== 'rejected'"
@@ -302,159 +302,12 @@
       @synced="onContactSynced"
     />
 
-    <!-- ── Match / Link Dialog ────────────────────────────────────────────── -->
-    <Dialog
-      v-model:visible="matchDialogVisible"
-      :header="`Link '${selectedContact?.display_name || 'Contact'}' to a Client`"
-      :style="{ width: '680px' }"
-      modal
-    >
-      <div v-if="selectedContact" class="flex flex-col gap-5">
-
-        <!-- Contact summary chip -->
-        <div class="flex items-center gap-3 p-3 bg-surface-50 rounded-lg border border-surface-200">
-          <Avatar
-            :image="selectedContact.photo_url || undefined"
-            :label="selectedContact.photo_url ? undefined : avatarInitials(selectedContact)"
-            shape="circle"
-            size="large"
-            class="!bg-primary/10 !text-primary font-bold shrink-0"
-          />
-          <div class="min-w-0">
-            <p class="text-sm font-semibold text-surface-900 m-0">{{ selectedContact.display_name }}</p>
-            <p v-if="selectedContact.organization" class="text-xs text-surface-500 m-0 mt-0.5">
-              {{ selectedContact.organization }}
-            </p>
-            <p v-if="selectedContact.emails.length" class="text-xs text-surface-500 m-0">
-              {{ selectedContact.emails[0].value }}
-            </p>
-            <p v-if="selectedContact.phone_numbers.length" class="text-xs text-surface-500 m-0">
-              {{ selectedContact.phone_numbers[0].value }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Manual search -->
-        <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Search &amp; Link Manually
-          </label>
-          <div class="flex gap-2">
-            <AutoComplete
-              v-model="manualClientSearch"
-              :suggestions="clientSuggestions"
-              option-label="name"
-              placeholder="Type client name or code…"
-              class="flex-1"
-              force-selection
-              @complete="searchClients"
-            >
-              <template #option="{ option }">
-                <div class="flex flex-col py-0.5">
-                  <span class="text-sm font-semibold text-surface-900">{{ option.name }}</span>
-                  <span class="text-xs text-surface-500">
-                    {{ option.customer_code }}
-                    <span v-if="option.email"> · {{ option.email }}</span>
-                  </span>
-                </div>
-              </template>
-            </AutoComplete>
-            <Button
-              label="Link"
-              icon="pi pi-check"
-              severity="success"
-              :disabled="!manualClientSearch?.customer_code"
-              :loading="approving"
-              @click="approveWithClient(manualClientSearch)"
-            />
-          </div>
-        </div>
-
-        <!-- Fuzzy match candidates -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-              Suggested Matches
-            </label>
-            <Button
-              icon="pi pi-refresh"
-              text size="small"
-              :loading="matchLoading"
-              v-tooltip.top="'Refresh suggestions'"
-              @click="loadMatches"
-            />
-          </div>
-
-          <div v-if="matchLoading" class="flex justify-center py-8">
-            <ProgressSpinner style="width:30px;height:30px" />
-          </div>
-
-          <DataTable
-            v-else
-            :value="matchCandidates"
-            size="small"
-            class="text-xs"
-          >
-            <template #empty>
-              <p class="text-center text-surface-400 py-5 text-sm">
-                No close matches found — use the search above
-              </p>
-            </template>
-
-            <Column header="Client" style="min-width: 160px">
-              <template #body="{ data }">
-                <div class="font-semibold text-surface-900">{{ data.name }}</div>
-                <div v-if="data.company_name" class="text-surface-500">{{ data.company_name }}</div>
-                <div class="text-surface-400">{{ data.customer_code }}</div>
-              </template>
-            </Column>
-            <Column header="Email" style="min-width: 150px">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ data.email || '—' }}</span>
-              </template>
-            </Column>
-            <Column header="Phone" style="min-width: 110px">
-              <template #body="{ data }">
-                <span class="text-surface-700">{{ data.phone || '—' }}</span>
-              </template>
-            </Column>
-            <Column header="Score" style="width: 100px">
-              <template #body="{ data }">
-                <div class="flex items-center gap-1.5">
-                  <div class="h-1.5 flex-1 bg-surface-200 rounded-full overflow-hidden">
-                    <div
-                      class="h-full rounded-full"
-                      :class="scoreBarColor(data.score)"
-                      :style="{ width: `${Math.round(data.score * 100)}%` }"
-                    />
-                  </div>
-                  <span class="text-surface-700 font-semibold shrink-0">
-                    {{ Math.round(data.score * 100) }}%
-                  </span>
-                </div>
-                <div class="text-surface-400 mt-0.5">{{ data.reasons.join(' · ') }}</div>
-              </template>
-            </Column>
-            <Column style="width: 70px">
-              <template #body="{ data }">
-                <Button
-                  label="Link"
-                  icon="pi pi-check"
-                  size="small"
-                  severity="success"
-                  :loading="approving"
-                  @click="approveWithClient(data)"
-                />
-              </template>
-            </Column>
-          </DataTable>
-        </div>
-      </div>
-
-      <template #footer>
-        <Button label="Close" severity="secondary" @click="matchDialogVisible = false" />
-      </template>
-    </Dialog>
+    <!-- ── Link Dialog (step 1: pick client → step 2: review data) ─────────── -->
+    <GoogleContactLinkDialog
+      v-model="linkDialogVisible"
+      :contact="linkDialogContact"
+      @linked="onContactLinked"
+    />
 
   </div>
 </template>
@@ -465,11 +318,10 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Avatar from 'primevue/avatar'
-import ProgressSpinner from 'primevue/progressspinner'
-import { googleContactsApi, type GoogleContact, type ContactMatchCandidate } from '@/services/googleContactsApi'
+import { googleContactsApi, type GoogleContact } from '@/services/googleContactsApi'
 import { googleCalendarApi } from '@/services/googleCalendarApi'
-import { api } from '@/services/api'
 import GoogleContactSyncDialog from '@/components/contacts/GoogleContactSyncDialog.vue'
+import GoogleContactLinkDialog from '@/components/contacts/GoogleContactLinkDialog.vue'
 
 const toast   = useToast()
 const confirm = useConfirm()
@@ -613,58 +465,19 @@ async function onContactSynced(updatedContact: GoogleContact) {
   await loadCounts()
 }
 
-// ── Match dialog ──────────────────────────────────────────────────────────────
-const matchDialogVisible = ref(false)
-const selectedContact    = ref<GoogleContact | null>(null)
-const matchCandidates    = ref<ContactMatchCandidate[]>([])
-const matchLoading       = ref(false)
-const approving          = ref(false)
-const manualClientSearch = ref<any>(null)
-const clientSuggestions  = ref<any[]>([])
+// ── Link dialog ───────────────────────────────────────────────────────────────
+const linkDialogVisible = ref(false)
+const linkDialogContact = ref<GoogleContact | null>(null)
 
-async function openMatchDialog(contact: GoogleContact) {
-  selectedContact.value    = contact
-  matchCandidates.value    = []
-  manualClientSearch.value = null
-  matchDialogVisible.value = true
-  await loadMatches()
+function openLinkDialog(contact: GoogleContact) {
+  linkDialogContact.value = contact
+  linkDialogVisible.value = true
 }
 
-async function loadMatches() {
-  if (!selectedContact.value) return
-  matchLoading.value = true
-  try {
-    const r = await googleContactsApi.getMatches(selectedContact.value.id)
-    matchCandidates.value = r.data.data
-  } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not load match candidates', life: 3000 })
-  } finally {
-    matchLoading.value = false
-  }
-}
-
-async function searchClients(event: { query: string }) {
-  try {
-    const r = await api.get('/clients', { params: { search: event.query, limit: 20 } })
-    clientSuggestions.value = r.data.data || []
-  } catch {
-    clientSuggestions.value = []
-  }
-}
-
-async function approveWithClient(client: any) {
-  if (!selectedContact.value || !client?.customer_code) return
-  approving.value = true
-  try {
-    await googleContactsApi.approve(selectedContact.value.id, client.customer_code)
-    toast.add({ severity: 'success', summary: 'Linked', detail: `Contact linked to ${client.name}`, life: 3000 })
-    matchDialogVisible.value = false
-    await Promise.all([loadContacts(currentPage.value), loadCounts()])
-  } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to link contact', life: 3000 })
-  } finally {
-    approving.value = false
-  }
+async function onContactLinked(updatedContact: GoogleContact) {
+  const idx = contacts.value.findIndex(c => c.id === updatedContact.id)
+  if (idx !== -1) contacts.value[idx] = updatedContact
+  await loadCounts()
 }
 
 // ── Status actions ────────────────────────────────────────────────────────────
@@ -720,12 +533,6 @@ function statusLabel(s: string) {
 
 function statusSeverity(s: string): 'warn' | 'success' | 'secondary' {
   return ({ pending: 'warn', approved: 'success', rejected: 'secondary' } as Record<string, 'warn' | 'success' | 'secondary'>)[s] ?? 'secondary'
-}
-
-function scoreBarColor(score: number) {
-  if (score >= 0.85) return 'bg-emerald-500'
-  if (score >= 0.65) return 'bg-yellow-400'
-  return 'bg-orange-400'
 }
 
 function formatDate(iso: string) {
