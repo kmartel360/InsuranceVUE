@@ -11,6 +11,12 @@ $FRONTEND_IMAGE = "$DOCKER_USERNAME/insurance-frontend"
 $TAG = "latest"
 $API_BASE_URL = "https://api.kmartel.com"
 
+# Read Google Maps key — set VITE_GOOGLE_MAPS_KEY in your environment before running
+$GOOGLE_MAPS_KEY = $env:VITE_GOOGLE_MAPS_KEY
+if (-not $GOOGLE_MAPS_KEY) {
+    Write-Host "⚠ VITE_GOOGLE_MAPS_KEY not set — address autocomplete will be disabled in the build" -ForegroundColor Yellow
+}
+
 # Check if logged in to Docker Hub
 Write-Host "Checking Docker Hub login..." -ForegroundColor Yellow
 docker info | Select-String "Username" | Out-Null
@@ -40,7 +46,8 @@ Write-Host "Image: ${FRONTEND_IMAGE}:${TAG}" -ForegroundColor White
 Write-Host "API Base URL: $API_BASE_URL" -ForegroundColor White
 docker build -t "${FRONTEND_IMAGE}:${TAG}" `
     --build-arg VITE_API_BASE_URL=$API_BASE_URL `
-    ./frontend-new
+    --build-arg VITE_GOOGLE_MAPS_KEY=$GOOGLE_MAPS_KEY `
+    ./frontend-primevue
 if ($LASTEXITCODE -ne 0) {
     Write-Host "✗ Frontend build failed" -ForegroundColor Red
     exit 1
