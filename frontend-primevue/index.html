@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Runtime config injected by docker-entrypoint.sh; empty object in local dev -->
+    <script>window.APP_CONFIG = window.APP_CONFIG || {};</script>
+    <script src="/config.js" onerror="void(0)"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>InsureManager</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />

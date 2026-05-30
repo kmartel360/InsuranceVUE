@@ -59,6 +59,8 @@ services:
   frontend:
     image: ${DOCKERHUB_USERNAME}/insurance_frontend:latest
     container_name: insurance_frontend
+    environment:
+      VITE_GOOGLE_MAPS_KEY: ${VITE_GOOGLE_MAPS_KEY:-}
     ports:
       - "80:80"
     depends_on:

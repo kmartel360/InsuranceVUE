@@ -41,7 +41,13 @@ const emit = defineEmits<{
   'address-selected': [data: AddressResult]
 }>()
 
-const GOOGLE_MAPS_KEY: string = import.meta.env.VITE_GOOGLE_MAPS_KEY || ''
+// Prefer runtime config (set via docker-entrypoint.sh) so the key can be
+// injected at deploy time without rebuilding the image. Falls back to the
+// build-time Vite env var for local dev.
+const GOOGLE_MAPS_KEY: string =
+  (window as Record<string, any>).APP_CONFIG?.GOOGLE_MAPS_KEY ||
+  import.meta.env.VITE_GOOGLE_MAPS_KEY ||
+  ''
 
 const displayValue = ref(props.modelValue ?? '')
 const suggestions = ref<any[]>([]) // Store full prediction objects
