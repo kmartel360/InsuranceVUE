@@ -442,8 +442,18 @@ async function syncContacts() {
       life: 4000,
     })
     await Promise.all([loadContacts(1), loadCounts()])
-  } catch {
-    toast.add({ severity: 'error', summary: 'Sync Failed', detail: 'Could not sync Google Contacts', life: 4000 })
+  } catch (err: unknown) {
+    const errData = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
+    if (errData?.error === 'REAUTH_REQUIRED') {
+      toast.add({
+        severity: 'warn',
+        summary: 'Google Re-authorization Required',
+        detail: errData?.message || 'Please disconnect and reconnect your Google account to grant Contacts access.',
+        life: 10000,
+      })
+    } else {
+      toast.add({ severity: 'error', summary: 'Sync Failed', detail: 'Could not sync Google Contacts', life: 4000 })
+    }
   } finally {
     syncing.value = false
   }

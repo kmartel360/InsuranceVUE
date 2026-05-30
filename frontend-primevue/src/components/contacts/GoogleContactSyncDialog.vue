@@ -436,7 +436,7 @@ async function save(target: 'app' | 'google' | 'both') {
     close()
   } catch (err: unknown) {
     const errData = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
-    if (errData?.error === 'INSUFFICIENT_SCOPE') {
+    if (errData?.error === 'INSUFFICIENT_SCOPE' || errData?.error === 'REAUTH_REQUIRED') {
       toast.add({
         severity: 'warn',
         summary: 'Google Re-authorization Required',

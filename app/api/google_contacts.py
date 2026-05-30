@@ -39,7 +39,11 @@ def _require_auth():
 
 
 def _get_google_credentials(user: models.User):
-    """Return refreshed Google credentials for user, or None if not connected."""
+    """Return refreshed Google credentials for user, or None if not connected.
+
+    Raises _ReauthRequired if the stored token was issued without the contacts
+    scope (user needs to disconnect and reconnect to grant the new scope).
+    """
     if not user.google_calendar_refresh_token:
         return None
 
@@ -71,10 +75,20 @@ def _get_google_credentials(user: models.User):
             user.google_calendar_token_expiry = creds.expiry
             db.session.commit()
         except Exception as exc:
+            err_str = str(exc)
             logger.warning('Google token refresh failed for user %s: %s', user.id, exc)
+            if 'invalid_scope' in err_str:
+                raise _ReauthRequired(
+                    'Your Google account needs to be reconnected to grant Contacts access. '
+                    'Please go to Activities, disconnect your Google account, then reconnect it.'
+                ) from exc
             return None
 
     return creds
+
+
+class _ReauthRequired(Exception):
+    """Raised when the stored refresh token lacks required scopes."""
 
 
 # ---------------------------------------------------------------------------
@@ -208,17 +222,23 @@ def sync_contacts():
     if not user.google_calendar_refresh_token:
         return jsonify({'success': False, 'error': 'Google account not connected'}), 400
 
-    creds = _get_google_credentials(user)
+    try:
+        creds = _get_google_credentials(user)
+    except _ReauthRequired as exc:
+        return jsonify({
+            'success': False,
+            'error': 'REAUTH_REQUIRED',
+            'message': str(exc),
+        }), 403
+
     if not creds:
         return jsonify({'success': False, 'error': 'Google token expired — please reconnect'}), 401
 
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     try:
         from googleapiclient.discovery import build
 
         service = build('people', 'v1', credentials=creds)
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
-
-        page_token = None
         created = 0
         updated = 0
 
@@ -554,7 +574,15 @@ def sync_update(contact_id: int):
 
     # ── Update Google contact ────────────────────────────────────────────────
     if update_google and google_data:
-        creds = _get_google_credentials(user)
+        try:
+            creds = _get_google_credentials(user)
+        except _ReauthRequired as exc:
+            return jsonify({
+                'success': False,
+                'error': 'REAUTH_REQUIRED',
+                'message': str(exc),
+            }), 403
+
         if not creds:
             return jsonify({
                 'success': False,
