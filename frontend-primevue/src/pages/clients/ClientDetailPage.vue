@@ -182,16 +182,18 @@
           <template #title>
             <div class="flex items-center justify-between">
               <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-                <i class="pi pi-google mr-1.5 text-blue-500" />Google Contact
+                <i class="pi pi-google mr-1.5 text-blue-500" />Google Contacts
+                <span v-if="linkedGoogleContacts.length" class="text-xs text-surface-400 font-normal ml-1">
+                  ({{ linkedGoogleContacts.length }})
+                </span>
               </span>
               <Button
-                v-if="linkedGoogleContact"
-                icon="pi pi-sync"
+                icon="pi pi-plus"
                 text
                 rounded
                 size="small"
-                v-tooltip.top="'Sync contact'"
-                @click="openGcSync(linkedGoogleContact)"
+                v-tooltip.top="'Link another Google contact'"
+                @click="openGcLink"
               />
             </div>
           </template>
@@ -199,46 +201,64 @@
             <div v-if="gcLoading" class="flex justify-center py-4">
               <i class="pi pi-spin pi-spinner text-surface-400" />
             </div>
-            <!-- Linked contact summary -->
-            <div v-else-if="linkedGoogleContact" class="space-y-2.5">
-              <div class="flex items-center gap-2.5">
+
+            <!-- Linked contacts list -->
+            <div v-else-if="linkedGoogleContacts.length" class="flex flex-col gap-2.5">
+              <div
+                v-for="gc in linkedGoogleContacts"
+                :key="gc.id"
+                class="flex items-center gap-2.5 p-2 rounded-lg border border-surface-200"
+              >
                 <Avatar
-                  :image="linkedGoogleContact.photo_url || undefined"
-                  :label="linkedGoogleContact.photo_url ? undefined : gcAvatarInitials"
+                  :image="gc.photo_url || undefined"
+                  :label="gc.photo_url ? undefined : gcInitials(gc)"
                   shape="circle"
                   size="normal"
                   class="!bg-primary/10 !text-primary font-bold shrink-0"
                 />
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ linkedGoogleContact.display_name }}</p>
-                  <p v-if="linkedGoogleContact.organization" class="text-xs text-surface-500 m-0">{{ linkedGoogleContact.organization }}</p>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ gc.display_name }}</p>
+                  <div class="flex items-center gap-1.5">
+                    <Tag v-if="gc.link_label" :value="gc.link_label" severity="secondary" class="!text-xs !py-0" />
+                    <p v-if="gc.synced_at" class="text-xs text-surface-400 m-0">
+                      Synced {{ new Date(gc.synced_at).toLocaleDateString() }}
+                    </p>
+                    <p v-else class="text-xs text-surface-400 m-0">Not synced</p>
+                  </div>
                 </div>
-              </div>
-              <p v-if="linkedGoogleContact.synced_at" class="text-xs text-surface-400 m-0">
-                Last synced: {{ new Date(linkedGoogleContact.synced_at).toLocaleDateString() }}
-              </p>
-              <p v-else class="text-xs text-surface-400 m-0">Not yet synced</p>
-              <div class="flex gap-1 pt-1">
                 <Button
-                  label="Sync"
                   icon="pi pi-sync"
+                  text
+                  rounded
                   size="small"
-                  class="flex-1"
-                  @click="openGcSync(linkedGoogleContact)"
+                  v-tooltip.top="'Sync ' + gc.display_name"
+                  @click="openGcSync(gc)"
                 />
                 <Button
-                  icon="pi pi-link"
+                  icon="pi pi-times"
+                  text
+                  rounded
                   size="small"
-                  severity="secondary"
-                  outlined
-                  v-tooltip.top="'Re-link to a different contact'"
-                  @click="openGcLink"
+                  severity="danger"
+                  v-tooltip.top="'Unlink from this client'"
+                  @click="unlinkGc(gc)"
                 />
               </div>
+
+              <Button
+                label="Link Another"
+                icon="pi pi-plus"
+                size="small"
+                severity="secondary"
+                text
+                class="self-start"
+                @click="openGcLink"
+              />
             </div>
-            <!-- No contact linked -->
+
+            <!-- No contacts linked -->
             <div v-else class="text-center py-2">
-              <p class="text-sm text-surface-500 m-0 mb-3">No Google contact linked</p>
+              <p class="text-sm text-surface-500 m-0 mb-3">No Google contacts linked</p>
               <Button
                 label="Find &amp; Link"
                 icon="pi pi-search"
@@ -1094,6 +1114,7 @@
     <GoogleContactSyncDialog
       v-model="gcSyncVisible"
       :contact="gcSyncContact"
+      :customer-code="customerCode"
       @synced="onGcSynced"
     />
 
@@ -1656,22 +1677,23 @@ function sendEmail() {
 const customerCode = computed(() => route.params['id'] as string)
 
 // ── Google Contact section ──────────────────────────────────────────────────
-const gcLoading = ref(false)
-const linkedGoogleContact = ref<GoogleContact | null>(null)
+type LinkedGoogleContact = GoogleContact & { link_label: string | null }
 
-const gcAvatarInitials = computed(() => {
-  const name = linkedGoogleContact.value?.display_name ?? ''
+const gcLoading = ref(false)
+const linkedGoogleContacts = ref<LinkedGoogleContact[]>([])
+
+function gcInitials(contact: GoogleContact): string {
+  const name = contact.display_name ?? ''
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'G'
-})
+}
 
 async function loadLinkedGoogleContact() {
   gcLoading.value = true
   try {
     const res = await googleContactsApi.byClient(customerCode.value)
-    const contacts: GoogleContact[] = res.data?.data ?? []
-    linkedGoogleContact.value = contacts.find(c => c.match_status === 'approved') ?? contacts[0] ?? null
+    linkedGoogleContacts.value = (res.data?.data ?? []) as LinkedGoogleContact[]
   } catch {
-    linkedGoogleContact.value = null
+    linkedGoogleContacts.value = []
   } finally {
     gcLoading.value = false
   }
@@ -1686,8 +1708,20 @@ function openGcSync(contact: GoogleContact) {
   gcSyncVisible.value = true
 }
 
-function onGcSynced(contact: GoogleContact) {
-  linkedGoogleContact.value = contact
+function onGcSynced(updated: GoogleContact) {
+  const idx = linkedGoogleContacts.value.findIndex(c => c.id === updated.id)
+  if (idx !== -1) linkedGoogleContacts.value[idx] = { ...updated, link_label: linkedGoogleContacts.value[idx].link_label }
+  else linkedGoogleContacts.value.push({ ...updated, link_label: null })
+}
+
+async function unlinkGc(gc: LinkedGoogleContact) {
+  try {
+    await googleContactsApi.unlinkClient(gc.id, customerCode.value)
+    linkedGoogleContacts.value = linkedGoogleContacts.value.filter(c => c.id !== gc.id)
+    toast.add({ severity: 'success', summary: 'Unlinked', detail: `${gc.display_name} unlinked`, life: 3000 })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to unlink contact', life: 3000 })
+  }
 }
 
 // Link dialog state — open a search+approve flow inline

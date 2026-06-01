@@ -366,14 +366,29 @@ def get_contacts_for_client(customer_code: str):
     if err:
         return err
 
-    contacts = (
-        models.GoogleContact.query
-        .filter_by(matched_client_id=customer_code)
-        .order_by(models.GoogleContact.display_name)
+    # Query via junction table so multi-linked contacts all appear
+    links = (
+        models.GoogleContactClient.query
+        .filter_by(customer_code=customer_code)
         .all()
     )
+    contact_ids = [l.google_contact_id for l in links]
+    contacts = (
+        models.GoogleContact.query
+        .filter(models.GoogleContact.id.in_(contact_ids))
+        .order_by(models.GoogleContact.display_name)
+        .all()
+    ) if contact_ids else []
 
-    return jsonify({'success': True, 'data': [_contact_to_dict(c) for c in contacts]})
+    # Annotate each contact with its label for this client
+    label_map = {l.google_contact_id: l.label for l in links}
+    result = []
+    for c in contacts:
+        d = _contact_to_dict(c)
+        d['link_label'] = label_map.get(c.id)
+        result.append(d)
+
+    return jsonify({'success': True, 'data': result})
 
 
 @google_contacts_bp.route('/', methods=['GET'])
@@ -474,6 +489,21 @@ def approve_match(contact_id: int):
     contact.matched_client_id = customer_code
     contact.match_status      = 'approved'
     contact.updated_at        = datetime.utcnow()
+
+    # Upsert into junction table (handles first link and re-links)
+    label = (request.get_json() or {}).get('label')  # optional e.g. "personal" / "business"
+    existing_link = models.GoogleContactClient.query.filter_by(
+        google_contact_id=contact.id, customer_code=customer_code
+    ).first()
+    if not existing_link:
+        db.session.add(models.GoogleContactClient(
+            google_contact_id=contact.id,
+            customer_code=customer_code,
+            label=label,
+        ))
+    elif label is not None:
+        existing_link.label = label
+
     db.session.commit()
 
     logger.info(
@@ -497,6 +527,8 @@ def reject_match(contact_id: int):
     contact.match_status      = 'rejected'
     contact.matched_client_id = None
     contact.updated_at        = datetime.utcnow()
+    # Clear all junction links on rejection
+    models.GoogleContactClient.query.filter_by(google_contact_id=contact.id).delete()
     db.session.commit()
 
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
@@ -516,8 +548,49 @@ def reset_match(contact_id: int):
     contact.match_status      = 'pending'
     contact.matched_client_id = None
     contact.updated_at        = datetime.utcnow()
+    # Clear all junction links on reset
+    models.GoogleContactClient.query.filter_by(google_contact_id=contact.id).delete()
     db.session.commit()
 
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
+@google_contacts_bp.route('/<int:contact_id>/clients/<string:customer_code>', methods=['DELETE'])
+def unlink_client(contact_id: int, customer_code: str):
+    """
+    Remove a single client link from a Google contact.
+    If it was the primary (matched_client_id), promote another linked client
+    as primary or null it out and set status back to pending.
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    link = models.GoogleContactClient.query.filter_by(
+        google_contact_id=contact.id, customer_code=customer_code
+    ).first()
+    if not link:
+        return jsonify({'error': 'Link not found'}), 404
+
+    db.session.delete(link)
+
+    # Update primary matched_client_id if this was it
+    if contact.matched_client_id == customer_code:
+        remaining = models.GoogleContactClient.query.filter_by(
+            google_contact_id=contact.id
+        ).first()
+        if remaining:
+            contact.matched_client_id = remaining.customer_code
+        else:
+            contact.matched_client_id = None
+            contact.match_status      = 'pending'
+
+    contact.updated_at = datetime.utcnow()
+    db.session.commit()
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
 
 

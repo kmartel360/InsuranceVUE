@@ -3031,9 +3031,40 @@ class GoogleContact(db.Model):
     # Relationships
     user           = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
     matched_client = db.relationship('Client', foreign_keys=[matched_client_id])
+    client_links   = db.relationship('GoogleContactClient', backref='google_contact', cascade='all, delete-orphan', lazy='dynamic')
 
     __table_args__ = (
         db.UniqueConstraint('user_id', 'google_resource_name', name='uq_google_contact_user_resource'),
+    )
+
+
+class GoogleContactClient(db.Model):
+    """
+    Junction table: one GoogleContact may be linked to multiple Client files.
+    E.g. Eduard's Google contact can link to both his personal client file
+    and the Eclipse Roofing commercial file.
+    """
+    __tablename__ = 'google_contact_clients'
+
+    id                = db.Column(db.Integer, primary_key=True)
+    google_contact_id = db.Column(
+        db.Integer,
+        db.ForeignKey('google_contact.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    customer_code     = db.Column(
+        db.String(6),
+        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    # Optional human label to distinguish context, e.g. "personal" or "business"
+    label             = db.Column(db.String(64), nullable=True)
+    created_at        = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint('google_contact_id', 'customer_code', name='uq_gc_client_link'),
     )
 
     def to_dict(self):

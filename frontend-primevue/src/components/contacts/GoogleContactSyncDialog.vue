@@ -320,8 +320,10 @@ import { clientsApi, type Client } from '@/services/clientsApi'
 // ── Props / emits ─────────────────────────────────────────────────────────────
 const props = defineProps<{
   modelValue: boolean
-  contact: GoogleContact | null
-}>()
+  contact: GoogleContact | null  /** Optional: override which client to load. Useful when a contact is linked
+   *  to multiple clients (e.g. personal + business) and the caller knows which
+   *  one to compare against. Defaults to contact.matched_client_id. */
+  customerCode?: string}>()
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
@@ -386,18 +388,20 @@ const phoneTypes = ['mobile', 'home', 'work', 'other']
 watch(
   () => props.modelValue,
   async (open) => {
-    if (open && props.contact?.matched_client_id) {
+    const code = props.customerCode ?? props.contact?.matched_client_id
+    if (open && code) {
       await fetchClientData()
     }
   },
 )
 
 async function fetchClientData() {
-  if (!props.contact?.matched_client_id) return
+  const code = props.customerCode ?? props.contact?.matched_client_id
+  if (!code) return
   loading.value    = true
   clientData.value = null
   try {
-    clientData.value = await clientsApi.get(props.contact.matched_client_id)
+    clientData.value = await clientsApi.get(code)
     populateForms()
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load client data', life: 3000 })

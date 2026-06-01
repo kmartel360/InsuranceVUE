@@ -140,8 +140,14 @@ export const googleContactsApi = {
   },
 
   byClient(customerCode: string) {
-    return api.get<{ success: boolean; data: GoogleContact[] }>(
+    return api.get<{ success: boolean; data: (GoogleContact & { link_label: string | null })[] }>(
       `/google-contacts/by-client/${customerCode}`
+    )
+  },
+
+  unlinkClient(contactId: number, customerCode: string) {
+    return api.delete<{ success: boolean; data: GoogleContact }>(
+      `/google-contacts/${contactId}/clients/${customerCode}`
     )
   },
 }
