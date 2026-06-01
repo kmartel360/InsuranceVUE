@@ -134,6 +134,7 @@ const navItems = [
   { label: 'Activities',  to: '/activities',  icon: 'pi-list-check'  },
   { label: 'Google Contacts', to: '/google-contacts', icon: 'pi-google' },
   { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
+  { label: 'Marketing',   to: '/marketing',   icon: 'pi-megaphone'   },
   { label: 'Email Templates', to: '/email-templates', icon: 'pi-envelope'  },
   { label: 'Insurers',    to: '/insurance-companies', icon: 'pi-building'    },
   { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },

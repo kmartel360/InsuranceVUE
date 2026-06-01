@@ -3315,3 +3315,163 @@ class Prospect(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Marketing Module
+# ─────────────────────────────────────────────────────────────────────────────
+
+class MarketingSegment(db.Model):
+    """Saved audience filter that re-evaluates dynamically at query time."""
+    __tablename__ = 'marketing_segment'
+
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(128), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    # filters schema: {"rules": [{"field": "customer_type|expiry_days|policy_status|province|lob_id", "op": "eq|neq|lte|gte|in", "value": ...}]}
+    filters     = db.Column(db.JSON, nullable=False, default=dict)
+    is_system   = db.Column(db.Boolean, default=False, nullable=False)
+    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at  = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            'id':          self.id,
+            'name':        self.name,
+            'description': self.description,
+            'filters':     self.filters or {},
+            'is_system':   self.is_system,
+            'created_at':  self.created_at.isoformat() if self.created_at else None,
+            'updated_at':  self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class MarketingCampaign(db.Model):
+    """One-time email blast sent to a segment."""
+    __tablename__ = 'marketing_campaign'
+
+    id                  = db.Column(db.Integer, primary_key=True)
+    name                = db.Column(db.String(256), nullable=False)
+    segment_id          = db.Column(db.Integer, db.ForeignKey('marketing_segment.id', ondelete='SET NULL'), nullable=True)
+    email_template_id   = db.Column(db.Integer, db.ForeignKey('email_template.id',    ondelete='SET NULL'), nullable=True)
+    subject_override    = db.Column(db.String(256), nullable=True)
+    # status: draft | sending | sent | cancelled
+    status              = db.Column(db.String(20),  nullable=False, default='draft')
+    scheduled_at        = db.Column(db.DateTime, nullable=True)
+    sent_at             = db.Column(db.DateTime, nullable=True)
+    total_recipients    = db.Column(db.Integer, default=0)
+    total_sent          = db.Column(db.Integer, default=0)
+    total_failed        = db.Column(db.Integer, default=0)
+    created_by_user_id  = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    created_at          = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at          = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    segment        = db.relationship('MarketingSegment', foreign_keys=[segment_id])
+    email_template = db.relationship('EmailTemplate',    foreign_keys=[email_template_id])
+
+    def to_dict(self):
+        return {
+            'id':                self.id,
+            'name':              self.name,
+            'segment_id':        self.segment_id,
+            'segment_name':      self.segment.name if self.segment else None,
+            'email_template_id': self.email_template_id,
+            'template_name':     self.email_template.name if self.email_template else None,
+            'subject_override':  self.subject_override,
+            'status':            self.status,
+            'scheduled_at':      self.scheduled_at.isoformat() if self.scheduled_at else None,
+            'sent_at':           self.sent_at.isoformat() if self.sent_at else None,
+            'total_recipients':  self.total_recipients,
+            'total_sent':        self.total_sent,
+            'total_failed':      self.total_failed,
+            'created_at':        self.created_at.isoformat() if self.created_at else None,
+            'updated_at':        self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class MarketingAutomation(db.Model):
+    """Trigger-based recurring email rule (e.g., renewal reminders)."""
+    __tablename__ = 'marketing_automation'
+
+    id                = db.Column(db.Integer, primary_key=True)
+    name              = db.Column(db.String(128), nullable=False)
+    # trigger_type: renewal_reminder | win_back | welcome | custom
+    trigger_type      = db.Column(db.String(32),  nullable=False)
+    # config examples:
+    #   renewal_reminder: {"days_before": 90}
+    #   win_back:         {"inactive_days": 365}
+    config            = db.Column(db.JSON, nullable=False, default=dict)
+    email_template_id = db.Column(db.Integer, db.ForeignKey('email_template.id',       ondelete='SET NULL'), nullable=True)
+    segment_id        = db.Column(db.Integer, db.ForeignKey('marketing_segment.id',    ondelete='SET NULL'), nullable=True)
+    is_active         = db.Column(db.Boolean, default=True, nullable=False)
+    created_at        = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at        = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    email_template = db.relationship('EmailTemplate',    foreign_keys=[email_template_id])
+    segment        = db.relationship('MarketingSegment', foreign_keys=[segment_id])
+
+    def to_dict(self):
+        return {
+            'id':                self.id,
+            'name':              self.name,
+            'trigger_type':      self.trigger_type,
+            'config':            self.config or {},
+            'email_template_id': self.email_template_id,
+            'template_name':     self.email_template.name if self.email_template else None,
+            'segment_id':        self.segment_id,
+            'segment_name':      self.segment.name if self.segment else None,
+            'is_active':         self.is_active,
+            'created_at':        self.created_at.isoformat() if self.created_at else None,
+            'updated_at':        self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class MarketingEmailSend(db.Model):
+    """Individual send record — one row per recipient per campaign or automation run."""
+    __tablename__ = 'marketing_email_send'
+
+    id                    = db.Column(db.Integer, primary_key=True)
+    campaign_id           = db.Column(db.Integer, db.ForeignKey('marketing_campaign.id',   ondelete='CASCADE'),  nullable=True, index=True)
+    automation_id         = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='SET NULL'), nullable=True, index=True)
+    client_customer_code  = db.Column(db.String(6), db.ForeignKey('client.customer_code',  ondelete='SET NULL'), nullable=True, index=True)
+    email_address         = db.Column(db.String(256), nullable=False)
+    subject               = db.Column(db.String(256), nullable=False)
+    # status: pending | sent | failed
+    status                = db.Column(db.String(20), nullable=False, default='pending')
+    error_message         = db.Column(db.Text, nullable=True)
+    sent_at               = db.Column(db.DateTime, nullable=True)
+    created_at            = db.Column(db.DateTime, default=datetime.utcnow)
+
+    campaign  = db.relationship('MarketingCampaign',   foreign_keys=[campaign_id],  backref='sends')
+    client    = db.relationship('Client',              foreign_keys=[client_customer_code])
+
+    def to_dict(self):
+        return {
+            'id':                   self.id,
+            'campaign_id':          self.campaign_id,
+            'automation_id':        self.automation_id,
+            'client_customer_code': self.client_customer_code,
+            'client_name':          self.client.display_name if self.client else None,
+            'email_address':        self.email_address,
+            'subject':              self.subject,
+            'status':               self.status,
+            'error_message':        self.error_message,
+            'sent_at':              self.sent_at.isoformat() if self.sent_at else None,
+            'created_at':           self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class MarketingAutomationLog(db.Model):
+    """Records every automation email fired, to prevent duplicate sends."""
+    __tablename__ = 'marketing_automation_log'
+
+    id                   = db.Column(db.Integer, primary_key=True)
+    automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
+    client_customer_code = db.Column(db.String(6), db.ForeignKey('client.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
+    policy_id            = db.Column(db.Integer, db.ForeignKey('policy.id',               ondelete='SET NULL'), nullable=True)
+    trigger_date         = db.Column(db.Date,     nullable=False)
+    email_send_id        = db.Column(db.Integer, db.ForeignKey('marketing_email_send.id', ondelete='SET NULL'), nullable=True)
+    status               = db.Column(db.String(20), nullable=False, default='fired')  # fired | skipped | failed
+    created_at           = db.Column(db.DateTime, default=datetime.utcnow)
+
+    automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])

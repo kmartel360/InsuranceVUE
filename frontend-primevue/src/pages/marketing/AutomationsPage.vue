@@ -1,0 +1,291 @@
+<template>
+  <div class="flex flex-col gap-5">
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Automations</h2>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Trigger-based email rules: renewal reminders, win-back, and more</p>
+      </div>
+      <div class="flex gap-2">
+        <Button label="Run Daily Pass" icon="pi pi-play" severity="secondary" :loading="runningDaily" @click="runDaily" />
+        <Button label="New Automation" icon="pi pi-plus" @click="openCreate" />
+      </div>
+    </div>
+
+    <!-- Table -->
+    <Card>
+      <template #content>
+        <DataTable :value="automations" size="small" :loading="loading" data-key="id">
+          <template #empty><span class="text-sm text-surface-500">No automations yet.</span></template>
+          <Column field="name" header="Name">
+            <template #body="{ data }">
+              <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
+            </template>
+          </Column>
+          <Column field="trigger_type" header="Trigger">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-700">{{ triggerLabel(data.trigger_type) }}</span>
+            </template>
+          </Column>
+          <Column field="config" header="Config">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-500">{{ configSummary(data) }}</span>
+            </template>
+          </Column>
+          <Column field="template_name" header="Template">
+            <template #body="{ data }">
+              <span class="text-sm text-surface-500">{{ data.template_name ?? '—' }}</span>
+            </template>
+          </Column>
+          <Column field="is_active" header="Status" style="width: 100px">
+            <template #body="{ data }">
+              <Tag :severity="data.is_active ? 'success' : 'secondary'" :value="data.is_active ? 'Active' : 'Paused'" />
+            </template>
+          </Column>
+          <Column header="" style="width: 120px; text-align: right">
+            <template #body="{ data }">
+              <div class="flex gap-1 justify-end">
+                <Button
+                  :icon="data.is_active ? 'pi pi-pause' : 'pi pi-play'"
+                  text rounded size="small"
+                  :title="data.is_active ? 'Pause' : 'Activate'"
+                  @click="toggle(data)"
+                />
+                <Button icon="pi pi-pencil" text rounded size="small" @click="openEdit(data)" />
+                <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="confirmDelete(data)" />
+              </div>
+            </template>
+          </Column>
+        </DataTable>
+      </template>
+    </Card>
+
+    <!-- Create/Edit dialog -->
+    <Dialog v-model:visible="showDialog" :header="editingId ? 'Edit Automation' : 'New Automation'" :style="{ width: '560px' }" modal>
+      <div class="flex flex-col gap-4 pt-2">
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name</label>
+          <InputText v-model="form.name" class="w-full" placeholder="e.g. 90-Day Renewal Reminder" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Trigger Type</label>
+          <Select
+            v-model="form.trigger_type"
+            :options="triggerOptions"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+          />
+        </div>
+
+        <!-- Config: renewal_reminder -->
+        <div v-if="form.trigger_type === 'renewal_reminder'">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Days Before Renewal</label>
+          <InputText v-model="form.config_days" class="w-full" type="number" placeholder="90" />
+          <p class="text-xs text-surface-400 mt-1">Fires each day for policies expiring exactly N days from today.</p>
+        </div>
+
+        <!-- Config: win_back -->
+        <div v-if="form.trigger_type === 'win_back'">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Inactive Days Threshold</label>
+          <InputText v-model="form.config_days" class="w-full" type="number" placeholder="365" />
+          <p class="text-xs text-surface-400 mt-1">Fires for clients with no active policies who haven't been contacted in N days.</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Email Template</label>
+          <Select
+            v-model="form.email_template_id"
+            :options="templates"
+            option-label="name"
+            option-value="id"
+            class="w-full"
+            placeholder="Select template"
+            show-clear
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <ToggleSwitch v-model="form.is_active" inputId="auto-active" />
+          <label for="auto-active" class="text-sm text-surface-700">Active</label>
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" @click="showDialog = false" />
+        <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
+      </template>
+    </Dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useConfirm } from 'primevue/useconfirm'
+import { useToast } from 'primevue/usetoast'
+import Card from 'primevue/card'
+import Button from 'primevue/button'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
+import Tag from 'primevue/tag'
+import ToggleSwitch from 'primevue/toggleswitch'
+import { api } from '@/services/api'
+import { automationsApi, type MarketingAutomation, type AutomationTrigger } from '@/services/marketingApi'
+
+const confirm = useConfirm()
+const toast   = useToast()
+
+const automations  = ref<MarketingAutomation[]>([])
+const templates    = ref<Array<{ id: number; name: string }>>([])
+const loading      = ref(false)
+const saving       = ref(false)
+const runningDaily = ref(false)
+
+const showDialog = ref(false)
+const editingId  = ref<number | null>(null)
+const form = ref<{
+  name: string
+  trigger_type: AutomationTrigger
+  config_days: string
+  email_template_id: number | null
+  is_active: boolean
+}>({ name: '', trigger_type: 'renewal_reminder', config_days: '90', email_template_id: null, is_active: true })
+
+const triggerOptions = [
+  { label: 'Renewal Reminder',  value: 'renewal_reminder' },
+  { label: 'Win-Back',          value: 'win_back' },
+  { label: 'Welcome',           value: 'welcome' },
+  { label: 'Custom',            value: 'custom' },
+]
+
+function triggerLabel(t: string) {
+  return triggerOptions.find(o => o.value === t)?.label ?? t
+}
+
+function configSummary(auto: MarketingAutomation) {
+  const cfg = auto.config || {}
+  if (auto.trigger_type === 'renewal_reminder') return `${cfg.days_before ?? '?'} days before`
+  if (auto.trigger_type === 'win_back')         return `${cfg.inactive_days ?? '?'} inactive days`
+  return JSON.stringify(cfg)
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const [autoResult, tmplResult] = await Promise.all([
+      automationsApi.list(),
+      api.get('/email-templates?per_page=200').then((r: import('axios').AxiosResponse) => r.data.data ?? r.data.items ?? []),
+    ])
+    automations.value = autoResult
+    templates.value   = tmplResult
+  } finally {
+    loading.value = false
+  }
+}
+
+function openCreate() {
+  editingId.value  = null
+  form.value       = { name: '', trigger_type: 'renewal_reminder', config_days: '90', email_template_id: null, is_active: true }
+  showDialog.value = true
+}
+
+function openEdit(a: MarketingAutomation) {
+  editingId.value  = a.id
+  const cfg        = a.config || {}
+  const days       = cfg.days_before ?? cfg.inactive_days ?? 90
+  form.value       = {
+    name:              a.name,
+    trigger_type:      a.trigger_type,
+    config_days:       String(days),
+    email_template_id: a.email_template_id,
+    is_active:         a.is_active,
+  }
+  showDialog.value = true
+}
+
+function buildConfig() {
+  const days = parseInt(form.value.config_days) || 90
+  if (form.value.trigger_type === 'renewal_reminder') return { days_before: days }
+  if (form.value.trigger_type === 'win_back')         return { inactive_days: days }
+  return {}
+}
+
+async function save() {
+  if (!form.value.name.trim()) {
+    toast.add({ severity: 'warn', summary: 'Name required', life: 3000 })
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      name:              form.value.name.trim(),
+      trigger_type:      form.value.trigger_type,
+      config:            buildConfig(),
+      email_template_id: form.value.email_template_id,
+      is_active:         form.value.is_active,
+    }
+    if (editingId.value) {
+      await automationsApi.update(editingId.value, payload)
+      toast.add({ severity: 'success', summary: 'Automation updated', life: 3000 })
+    } else {
+      await automationsApi.create(payload)
+      toast.add({ severity: 'success', summary: 'Automation created', life: 3000 })
+    }
+    showDialog.value = false
+    await load()
+  } catch {
+    toast.add({ severity: 'error', summary: 'Save failed', life: 4000 })
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggle(a: MarketingAutomation) {
+  try {
+    await automationsApi.toggle(a.id)
+    await load()
+  } catch {
+    toast.add({ severity: 'error', summary: 'Toggle failed', life: 3000 })
+  }
+}
+
+function confirmDelete(a: MarketingAutomation) {
+  confirm.require({
+    message: `Delete automation "${a.name}"?`,
+    header: 'Confirm Delete',
+    icon: 'pi pi-trash',
+    rejectLabel: 'Cancel',
+    acceptLabel: 'Delete',
+    acceptClass: 'p-button-danger',
+    accept: async () => {
+      try {
+        await automationsApi.delete(a.id)
+        toast.add({ severity: 'success', summary: 'Deleted', life: 3000 })
+        await load()
+      } catch {
+        toast.add({ severity: 'error', summary: 'Delete failed', life: 4000 })
+      }
+    },
+  })
+}
+
+async function runDaily() {
+  runningDaily.value = true
+  try {
+    const result = await automationsApi.runDaily()
+    toast.add({
+      severity: 'success',
+      summary: 'Daily pass complete',
+      detail: `${result.fired} fired, ${result.skipped} skipped, ${result.failed} failed`,
+      life: 6000,
+    })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Run failed', life: 4000 })
+  } finally {
+    runningDaily.value = false
+  }
+}
+
+onMounted(load)
+</script>

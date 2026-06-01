@@ -114,6 +114,30 @@ const router = createRouter({
           meta: { title: 'Renewals' },
         },
         {
+          path: 'marketing',
+          name: 'marketing',
+          component: () => import('@/pages/marketing/MarketingDashboardPage.vue'),
+          meta: { title: 'Marketing' },
+        },
+        {
+          path: 'marketing/segments',
+          name: 'marketing-segments',
+          component: () => import('@/pages/marketing/SegmentsPage.vue'),
+          meta: { title: 'Segments' },
+        },
+        {
+          path: 'marketing/campaigns',
+          name: 'marketing-campaigns',
+          component: () => import('@/pages/marketing/CampaignsPage.vue'),
+          meta: { title: 'Campaigns' },
+        },
+        {
+          path: 'marketing/automations',
+          name: 'marketing-automations',
+          component: () => import('@/pages/marketing/AutomationsPage.vue'),
+          meta: { title: 'Automations' },
+        },
+        {
           path: 'email-templates',
           name: 'email-templates',
           component: () => import('@/pages/email-templates/EmailTemplatesPage.vue'),

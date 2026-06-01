@@ -29,3 +29,7 @@ api_bp.register_blueprint(google_calendar_api_bp)
 # Google Contacts integration
 from .google_contacts import google_contacts_bp
 api_bp.register_blueprint(google_contacts_bp)
+
+# Marketing module
+from .marketing import marketing_bp
+api_bp.register_blueprint(marketing_bp)
