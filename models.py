@@ -3057,13 +3057,20 @@ class GoogleContact(db.Model):
         nullable=True,
         index=True,
     )
+    # Best candidate from fuzzy matching (may differ from matched_client_id which is the *approved* link)
+    best_candidate_id = db.Column(
+        db.String(6),
+        db.ForeignKey('client.customer_code', ondelete='SET NULL'),
+        nullable=True,
+    )
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
     user           = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
-    matched_client = db.relationship('Client', foreign_keys=[matched_client_id])
+    matched_client    = db.relationship('Client', foreign_keys=[matched_client_id])
+    best_candidate    = db.relationship('Client', foreign_keys=[best_candidate_id])
     client_links   = db.relationship('GoogleContactClient', backref='google_contact', cascade='all, delete-orphan', lazy='dynamic')
 
     __table_args__ = (

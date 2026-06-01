@@ -206,6 +206,8 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
         'match_score':          c.match_score,
         'matched_client_id':    c.matched_client_id,
         'matched_client_name':  c.matched_client.name if c.matched_client else None,
+        'best_candidate_id':    c.best_candidate_id,
+        'best_candidate_name':  c.best_candidate.name if c.best_candidate else None,
     }
 
 
@@ -407,6 +409,8 @@ def list_contacts():
 
     status   = request.args.get('status', 'all')
     search   = request.args.get('search', '').strip().lower()
+    sort     = request.args.get('sort', 'name')   # 'name' | 'match_score'
+    order    = request.args.get('order', 'asc' if sort == 'name' else 'desc')
     page     = max(1, int(request.args.get('page', 1)))
     per_page = min(200, max(1, int(request.args.get('per_page', 50))))
 
@@ -415,7 +419,15 @@ def list_contacts():
     if status != 'all':
         q = q.filter_by(match_status=status)
 
-    contacts = q.order_by(models.GoogleContact.display_name).all()
+    if sort == 'match_score':
+        score_col = models.GoogleContact.match_score
+        q = q.order_by(
+            score_col.desc().nullslast() if order == 'desc' else score_col.asc().nullsfirst()
+        )
+    else:
+        q = q.order_by(models.GoogleContact.display_name)
+
+    contacts = q.all()
 
     if search:
         contacts = [
@@ -453,12 +465,14 @@ def get_matches(contact_id: int):
 
     candidates = _fuzzy_match_clients(contact)
 
-    # Store the best score on the record (for display in list)
+    # Store the best score AND best candidate on the record (for display in list)
     if candidates:
-        best = candidates[0]['score']
-        if contact.match_score != best:
-            contact.match_score = best
-            db.session.commit()
+        best = candidates[0]
+        if contact.match_score != best['score']:
+            contact.match_score = best['score']
+        if contact.best_candidate_id != best['customer_code']:
+            contact.best_candidate_id = best['customer_code']
+        db.session.commit()
 
     return jsonify({'success': True, 'data': candidates})
 

@@ -187,9 +187,34 @@
             </template>
           </Column>
 
-          <!-- Linked client -->
-          <Column header="Linked Client" style="min-width: 160px">
+          <!-- Match score — sortable header -->
+          <Column style="width: 90px">
+            <template #header>
+              <button
+                class="flex items-center gap-1 text-xs font-semibold text-surface-500 uppercase tracking-wider hover:text-primary transition-colors"
+                @click="toggleSort"
+              >
+                Score
+                <i
+                  class="pi text-xs"
+                  :class="sortField === 'match_score'
+                    ? (sortOrder === 'desc' ? 'pi-sort-amount-down text-primary' : 'pi-sort-amount-up text-primary')
+                    : 'pi-sort-alt text-surface-300'"
+                />
+              </button>
+            </template>
             <template #body="{ data }">
+              <span v-if="data.match_score !== null" class="text-sm font-semibold" :class="scoreColor(data.match_score)">
+                {{ Math.round(data.match_score * 100) }}%
+              </span>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
+
+          <!-- Linked / potential client -->
+          <Column header="Match" style="min-width: 160px">
+            <template #body="{ data }">
+              <!-- Approved: show linked client as link -->
               <RouterLink
                 v-if="data.matched_client_id"
                 :to="`/clients/${data.matched_client_id}`"
@@ -197,8 +222,17 @@
               >
                 {{ data.matched_client_name }}
               </RouterLink>
+              <!-- Pending with best candidate name -->
+              <span
+                v-else-if="data.match_status === 'pending' && data.best_candidate_name"
+                class="text-xs text-surface-500 flex items-center gap-1"
+              >
+                <i class="pi pi-arrow-right text-surface-400" />
+                {{ data.best_candidate_name }}
+              </span>
+              <!-- Pending with score but no candidate name yet -->
               <span v-else-if="data.match_score !== null" class="text-xs text-surface-400">
-                Best {{ Math.round((data.match_score ?? 0) * 100) }}% match
+                Score computed
               </span>
               <span v-else class="text-surface-300">—</span>
             </template>
@@ -362,7 +396,25 @@ const expandedRows  = ref({})
 
 const activeStatus = ref<'all' | 'pending' | 'approved' | 'rejected'>('all')
 const searchQuery  = ref('')
+const sortField    = ref<'name' | 'match_score'>('name')
+const sortOrder    = ref<'asc' | 'desc'>('asc')
 let   searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function toggleSort() {
+  if (sortField.value === 'match_score') {
+    sortOrder.value = sortOrder.value === 'desc' ? 'asc' : 'desc'
+  } else {
+    sortField.value = 'match_score'
+    sortOrder.value = 'desc'
+  }
+  loadContacts(1)
+}
+
+function scoreColor(score: number): string {
+  if (score >= 0.85) return 'text-emerald-600'
+  if (score >= 0.65) return 'text-amber-600'
+  return 'text-surface-500'
+}
 
 // ── Counts for tab badges ─────────────────────────────────────────────────────
 const allCounts = ref({ total: 0, pending: 0, approved: 0, rejected: 0 })
@@ -404,6 +456,8 @@ async function loadContacts(page = 1) {
       status:   activeStatus.value,
       page,
       per_page: PER_PAGE,
+      sort:     sortField.value,
+      order:    sortOrder.value,
     }
     if (searchQuery.value) params.search = searchQuery.value
     const r = await googleContactsApi.list(params)

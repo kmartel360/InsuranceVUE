@@ -29,6 +29,8 @@ export interface GoogleContact {
   match_score: number | null
   matched_client_id: string | null
   matched_client_name: string | null
+  best_candidate_id: string | null
+  best_candidate_name: string | null
 }
 
 export interface ContactMatchCandidate {
@@ -96,6 +98,8 @@ export const googleContactsApi = {
     search?: string
     page?: number
     per_page?: number
+    sort?: 'name' | 'match_score'
+    order?: 'asc' | 'desc'
   }) {
     return api.get<{
       success: boolean
