@@ -211,3 +211,37 @@ export const marketingDashboardApi = {
     return api.get('/marketing/dashboard').then((r: AxiosResponse) => r.data.data)
   },
 }
+
+// ─── Document Templates (for mail merge picker) ───────────────────────────────
+
+export interface DocumentTemplateOption {
+  id: number
+  name: string
+  template_filename: string
+}
+
+export const letterTemplatesApi = {
+  list(): Promise<DocumentTemplateOption[]> {
+    return api
+      .get('/document-templates', { params: { is_active: true, per_page: 200 } })
+      .then((r: AxiosResponse) => r.data.data ?? r.data)
+  },
+}
+
+// ─── Mail Merge Export ────────────────────────────────────────────────────────
+
+export const mailMergeApi = {
+  /**
+   * Export a ZIP of mail-merge .docx files for all clients in the campaign's segment.
+   * Returns a Blob that can be downloaded by the browser.
+   */
+  export(campaignId: number, templateId: number): Promise<Blob> {
+    return api
+      .post(
+        `/marketing/campaigns/${campaignId}/export-mail-merge`,
+        { template_id: templateId },
+        { responseType: 'blob' },
+      )
+      .then((r: AxiosResponse) => r.data as Blob)
+  },
+}

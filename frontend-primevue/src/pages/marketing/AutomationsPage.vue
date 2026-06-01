@@ -75,6 +75,7 @@
             option-label="label"
             option-value="value"
             class="w-full"
+            @change="form.config_days = defaultConfigDays(form.trigger_type)"
           />
         </div>
 
@@ -87,9 +88,16 @@
 
         <!-- Config: win_back -->
         <div v-if="form.trigger_type === 'win_back'">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Inactive Days Threshold</label>
-          <InputText v-model="form.config_days" class="w-full" type="number" placeholder="365" />
-          <p class="text-xs text-surface-400 mt-1">Fires for clients with no active policies who haven't been contacted in N days.</p>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Sequence Days (comma-separated)</label>
+          <InputText v-model="form.config_days" class="w-full" placeholder="30, 60, 90" />
+          <p class="text-xs text-surface-400 mt-1">Send emails at these many days after the policy lapse date. e.g. "30, 60, 90".</p>
+        </div>
+
+        <!-- Config: welcome (lead nurture) -->
+        <div v-if="form.trigger_type === 'welcome'">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Sequence Days (comma-separated)</label>
+          <InputText v-model="form.config_days" class="w-full" placeholder="1, 3, 7, 14" />
+          <p class="text-xs text-surface-400 mt-1">Send emails at these many days after a Prospect is created. e.g. "1, 3, 7, 14".</p>
         </div>
 
         <div>
@@ -166,7 +174,8 @@ function triggerLabel(t: string) {
 function configSummary(auto: MarketingAutomation) {
   const cfg = auto.config || {}
   if (auto.trigger_type === 'renewal_reminder') return `${cfg.days_before ?? '?'} days before`
-  if (auto.trigger_type === 'win_back')         return `${cfg.inactive_days ?? '?'} inactive days`
+  if (auto.trigger_type === 'win_back')         return `days: ${Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(', ') : (cfg.sequence_days ?? '30,60,90')}`
+  if (auto.trigger_type === 'welcome')          return `days: ${Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(', ') : (cfg.sequence_days ?? '1,3,7,14')}`
   return JSON.stringify(cfg)
 }
 
@@ -190,14 +199,29 @@ function openCreate() {
   showDialog.value = true
 }
 
+function defaultConfigDays(trigger: AutomationTrigger): string {
+  if (trigger === 'win_back') return '30, 60, 90'
+  if (trigger === 'welcome')  return '1, 3, 7, 14'
+  return '90'
+}
+
 function openEdit(a: MarketingAutomation) {
   editingId.value  = a.id
   const cfg        = a.config || {}
-  const days       = cfg.days_before ?? cfg.inactive_days ?? 90
+  let configDays: string
+  if (a.trigger_type === 'renewal_reminder') {
+    configDays = String(cfg.days_before ?? 90)
+  } else if (a.trigger_type === 'win_back') {
+    configDays = Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(', ') : '30, 60, 90'
+  } else if (a.trigger_type === 'welcome') {
+    configDays = Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(', ') : '1, 3, 7, 14'
+  } else {
+    configDays = ''
+  }
   form.value       = {
     name:              a.name,
     trigger_type:      a.trigger_type,
-    config_days:       String(days),
+    config_days:       configDays,
     email_template_id: a.email_template_id,
     is_active:         a.is_active,
   }
@@ -205,9 +229,23 @@ function openEdit(a: MarketingAutomation) {
 }
 
 function buildConfig() {
-  const days = parseInt(form.value.config_days) || 90
-  if (form.value.trigger_type === 'renewal_reminder') return { days_before: days }
-  if (form.value.trigger_type === 'win_back')         return { inactive_days: days }
+  if (form.value.trigger_type === 'renewal_reminder') {
+    return { days_before: parseInt(form.value.config_days) || 90 }
+  }
+  if (form.value.trigger_type === 'win_back') {
+    const seqDays = form.value.config_days
+      .split(',')
+      .map(s => parseInt(s.trim()))
+      .filter(n => !isNaN(n) && n > 0)
+    return { sequence_days: seqDays.length ? seqDays : [30, 60, 90] }
+  }
+  if (form.value.trigger_type === 'welcome') {
+    const seqDays = form.value.config_days
+      .split(',')
+      .map(s => parseInt(s.trim()))
+      .filter(n => !isNaN(n) && n > 0)
+    return { sequence_days: seqDays.length ? seqDays : [1, 3, 7, 14] }
+  }
   return {}
 }
 

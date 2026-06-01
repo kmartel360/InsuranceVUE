@@ -3469,6 +3469,7 @@ class MarketingAutomationLog(db.Model):
     automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
     client_customer_code = db.Column(db.String(6), db.ForeignKey('client.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
     policy_id            = db.Column(db.Integer, db.ForeignKey('policy.id',               ondelete='SET NULL'), nullable=True)
+    prospect_id          = db.Column(db.Integer, db.ForeignKey('prospects.id',            ondelete='SET NULL'), nullable=True,  index=True)
     trigger_date         = db.Column(db.Date,     nullable=False)
     email_send_id        = db.Column(db.Integer, db.ForeignKey('marketing_email_send.id', ondelete='SET NULL'), nullable=True)
     status               = db.Column(db.String(20), nullable=False, default='fired')  # fired | skipped | failed

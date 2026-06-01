@@ -44,10 +44,11 @@
               <span class="text-sm text-surface-500">{{ data.sent_at ? fmtDate(data.sent_at) : '—' }}</span>
             </template>
           </Column>
-          <Column header="" style="width: 130px; text-align: right">
+          <Column header="" style="width: 160px; text-align: right">
             <template #body="{ data }">
               <div class="flex gap-1 justify-end">
                 <Button v-if="data.status === 'sent'" icon="pi pi-list" text rounded size="small" title="Send Log" @click="openSendLog(data)" />
+                <Button v-if="data.segment_id" icon="pi pi-file-export" text rounded size="small" title="Export Mail Merge" @click="openMailMerge(data)" />
                 <Button v-if="data.status === 'draft'" icon="pi pi-send" text rounded size="small" title="Send" @click="confirmSend(data)" />
                 <Button v-if="data.status === 'draft'" icon="pi pi-pencil" text rounded size="small" @click="openEdit(data)" />
                 <Button v-if="data.status === 'draft'" icon="pi pi-trash" text rounded size="small" severity="danger" @click="confirmDelete(data)" />
@@ -134,6 +135,30 @@
         <Button label="Close" severity="secondary" @click="showSendLog = false" />
       </template>
     </Dialog>
+    <!-- Mail Merge export dialog -->
+    <Dialog v-model:visible="showMailMerge" header="Export Mail Merge" :style="{ width: '460px' }" modal>
+      <div class="flex flex-col gap-4 pt-2">
+        <p class="text-sm text-surface-700 m-0">
+          Generate a personalised letter for each client in the campaign's segment using a Word template.
+          All documents will be downloaded as a single ZIP file.
+        </p>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Letter Template</label>
+          <Select
+            v-model="mailMergeTemplateId"
+            :options="letterTemplates"
+            option-label="name"
+            option-value="id"
+            class="w-full"
+            placeholder="Select a template"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" @click="showMailMerge = false" />
+        <Button label="Export ZIP" icon="pi pi-download" :loading="mailMergeLoading" :disabled="!mailMergeTemplateId" @click="runMailMerge" />
+      </template>
+    </Dialog>
   </div>
 </template>
 
@@ -150,7 +175,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import { api } from '@/services/api'
-import { campaignsApi, segmentsApi, type MarketingCampaign, type MarketingEmailSend, type MarketingSegment } from '@/services/marketingApi'
+import { campaignsApi, segmentsApi, letterTemplatesApi, mailMergeApi, type MarketingCampaign, type MarketingEmailSend, type MarketingSegment, type DocumentTemplateOption } from '@/services/marketingApi'
 
 const confirm = useConfirm()
 const toast   = useToast()
@@ -175,17 +200,26 @@ const sendLogLoading      = ref(false)
 const sendLogCampaignName = ref('')
 const sendLog             = ref<MarketingEmailSend[]>([])
 
+// Mail merge state
+const showMailMerge        = ref(false)
+const mailMergeLoading     = ref(false)
+const mailMergeCampaignId  = ref<number | null>(null)
+const mailMergeTemplateId  = ref<number | null>(null)
+const letterTemplates      = ref<DocumentTemplateOption[]>([])
+
 async function load() {
   loading.value = true
   try {
-    const [campResult, segResult, tmplResult] = await Promise.all([
+    const [campResult, segResult, tmplResult, letterTmplResult] = await Promise.all([
       campaignsApi.list(1, 50),
       segmentsApi.list(),
       api.get('/email-templates?per_page=200').then((r: import('axios').AxiosResponse) => r.data.data ?? r.data.items ?? []),
+      letterTemplatesApi.list(),
     ])
-    campaigns.value = campResult.data
-    segments.value  = segResult
-    templates.value = tmplResult
+    campaigns.value      = campResult.data
+    segments.value       = segResult
+    templates.value      = tmplResult
+    letterTemplates.value = letterTmplResult
   } finally {
     loading.value = false
   }
@@ -312,6 +346,32 @@ function sendStatusSeverity(status: string) {
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function openMailMerge(c: MarketingCampaign) {
+  mailMergeCampaignId.value = c.id
+  mailMergeTemplateId.value = null
+  showMailMerge.value       = true
+}
+
+async function runMailMerge() {
+  if (!mailMergeCampaignId.value || !mailMergeTemplateId.value) return
+  mailMergeLoading.value = true
+  try {
+    const blob = await mailMergeApi.export(mailMergeCampaignId.value, mailMergeTemplateId.value)
+    const url  = URL.createObjectURL(blob)
+    const a    = document.createElement('a')
+    a.href     = url
+    a.download = `mail_merge_${mailMergeCampaignId.value}.zip`
+    a.click()
+    URL.revokeObjectURL(url)
+    showMailMerge.value = false
+    toast.add({ severity: 'success', summary: 'Export ready', detail: 'ZIP downloaded', life: 3000 })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Export failed', life: 4000 })
+  } finally {
+    mailMergeLoading.value = false
+  }
 }
 
 onMounted(load)

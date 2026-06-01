@@ -48,6 +48,7 @@ from app.extensions import db
 from app.utils.email_renderer import render_email_template
 from models import (
     Client,
+    DocumentTemplate,
     EmailTemplate,
     MarketingAutomation,
     MarketingAutomationLog,
@@ -55,6 +56,7 @@ from models import (
     MarketingEmailSend,
     MarketingSegment,
     Policy,
+    Prospect,
 )
 
 logger = logging.getLogger(__name__)
@@ -179,6 +181,36 @@ def _get_client_emails(client: Client) -> List[str]:
     if isinstance(emails, list):
         return [e.get('address', e) if isinstance(e, dict) else str(e) for e in emails if e]
     return []
+
+
+def _get_prospect_emails(prospect: Prospect) -> List[str]:
+    """Return all non-empty email addresses for a prospect."""
+    emails = prospect.emails or []
+    if isinstance(emails, list):
+        return [e.get('address', e) if isinstance(e, dict) else str(e) for e in emails if e]
+    return []
+
+
+def _render_prospect_email(template_text: str, prospect: Prospect) -> str:
+    """Substitute {variable} placeholders in email templates with prospect fields."""
+    if not template_text:
+        return ''
+    name = prospect.display_name or ''
+    first = prospect.first_name or ''
+    last  = prospect.last_name  or ''
+    ctx   = {
+        'name':         name,
+        'first_name':   first,
+        'last_name':    last,
+        'company_name': prospect.company_name or '',
+        'email':        (_get_prospect_emails(prospect) or [''])[0],
+        'city':         prospect.city or '',
+        'province':     prospect.province or '',
+    }
+    result = template_text
+    for key, value in ctx.items():
+        result = result.replace('{' + key + '}', str(value))
+    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -627,72 +659,257 @@ def run_daily_automations():
                     db.session.commit()
 
         elif auto.trigger_type == 'win_back':
-            inactive_days = int((auto.config or {}).get('inactive_days', 365))
-            cutoff = today - timedelta(days=inactive_days)
+            # Multi-step sequence: fire at specific days after policy lapse.
+            # Config: {sequence_days: [30, 60, 90]}  (default: [30, 60, 90])
+            sequence_days = (auto.config or {}).get('sequence_days', [30, 60, 90])
+            if not isinstance(sequence_days, list):
+                sequence_days = [int(sequence_days)]
 
-            # Clients whose last policy expired before cutoff and have no active policies
-            from sqlalchemy import not_, exists
-            from sqlalchemy.orm import aliased
+            from sqlalchemy import not_
 
             active_sub = (
                 db.session.query(Policy.client_customer_code)
                 .filter(Policy.is_active == True, Policy.policy_status == 'active')
                 .subquery()
             )
-            inactive_clients = (
-                Client.query
-                .filter(not_(Client.customer_code.in_(active_sub)))
-                .all()
-            )
 
-            for client in inactive_clients:
-                already = MarketingAutomationLog.query.filter_by(
-                    automation_id        = auto.id,
-                    client_customer_code = client.customer_code,
-                    trigger_date         = today,
-                ).first()
-                if already:
-                    skipped += 1
-                    continue
+            for step_day in sequence_days:
+                step_day = int(step_day)
+                # The policy lapsed exactly step_day days ago
+                lapse_date = today - timedelta(days=step_day)
+                trigger_date = today  # == lapse_date + step_day
 
-                for email in _get_client_emails(client):
-                    rendered_body = render_email_template(template.body, client=client)
-                    rendered_subj = render_email_template(subject, client=client)
+                # Find clients whose most-recently-expired policy lapsed on lapse_date
+                # and who have no currently active policies
+                lapsed_policies = (
+                    Policy.query
+                    .filter(
+                        Policy.expiry_date == lapse_date,
+                        Policy.is_active == False,
+                    )
+                    .all()
+                )
 
-                    send_record = MarketingEmailSend(
+                seen_clients: set = set()
+                for policy in lapsed_policies:
+                    if not policy.client_customer_code:
+                        continue
+                    if policy.client_customer_code in seen_clients:
+                        continue
+                    # Skip if client has any active policy
+                    if db.session.query(
+                        db.session.query(Policy).filter(
+                            Policy.client_customer_code == policy.client_customer_code,
+                            Policy.is_active == True,
+                            Policy.policy_status == 'active',
+                        ).exists()
+                    ).scalar():
+                        continue
+
+                    seen_clients.add(policy.client_customer_code)
+                    client = policy.client
+                    if not client:
+                        continue
+
+                    # Dedup: one log per automation + client + trigger_date
+                    already = MarketingAutomationLog.query.filter_by(
                         automation_id        = auto.id,
                         client_customer_code = client.customer_code,
-                        email_address        = email,
-                        subject              = rendered_subj,
-                        status               = 'pending',
-                    )
-                    db.session.add(send_record)
-                    db.session.flush()
+                        trigger_date         = trigger_date,
+                    ).first()
+                    if already:
+                        skipped += 1
+                        continue
 
-                    try:
-                        _send_email(email, rendered_subj, rendered_body)
-                        send_record.status  = 'sent'
-                        send_record.sent_at = datetime.utcnow()
-                        fired += 1
-                    except Exception as exc:
-                        send_record.status        = 'failed'
-                        send_record.error_message = str(exc)
-                        failed_cnt += 1
+                    for email in _get_client_emails(client):
+                        rendered_body = render_email_template(template.body, client=client)
+                        rendered_subj = render_email_template(subject, client=client)
 
-                    log = MarketingAutomationLog(
-                        automation_id        = auto.id,
-                        client_customer_code = client.customer_code,
-                        trigger_date         = today,
-                        email_send_id        = send_record.id,
-                        status               = 'fired' if send_record.status == 'sent' else 'failed',
+                        send_record = MarketingEmailSend(
+                            automation_id        = auto.id,
+                            client_customer_code = client.customer_code,
+                            email_address        = email,
+                            subject              = rendered_subj,
+                            status               = 'pending',
+                        )
+                        db.session.add(send_record)
+                        db.session.flush()
+
+                        try:
+                            _send_email(email, rendered_subj, rendered_body)
+                            send_record.status  = 'sent'
+                            send_record.sent_at = datetime.utcnow()
+                            fired += 1
+                        except Exception as exc:
+                            logger.error('Automation %d win_back send failed: %s', auto.id, exc)
+                            send_record.status        = 'failed'
+                            send_record.error_message = str(exc)
+                            failed_cnt += 1
+
+                        log = MarketingAutomationLog(
+                            automation_id        = auto.id,
+                            client_customer_code = client.customer_code,
+                            policy_id            = policy.id,
+                            trigger_date         = trigger_date,
+                            email_send_id        = send_record.id,
+                            status               = 'fired' if send_record.status == 'sent' else 'failed',
+                        )
+                        db.session.add(log)
+                        db.session.commit()
+
+        elif auto.trigger_type == 'welcome':
+            # Lead-nurture sequence for Prospects.
+            # Config: {sequence_days: [1, 3, 7, 14]}  (default)
+            sequence_days = (auto.config or {}).get('sequence_days', [1, 3, 7, 14])
+            if not isinstance(sequence_days, list):
+                sequence_days = [int(sequence_days)]
+
+            for step_day in sequence_days:
+                step_day = int(step_day)
+                # Prospects created exactly step_day days ago
+                prospect_created_date = today - timedelta(days=step_day)
+                trigger_date = today  # == created_date + step_day
+
+                prospects = (
+                    Prospect.query
+                    .filter(
+                        db.func.date(Prospect.created_at) == prospect_created_date,
+                        Prospect.status != 'won',
                     )
-                    db.session.add(log)
-                    db.session.commit()
+                    .all()
+                )
+
+                for prospect in prospects:
+                    emails = _get_prospect_emails(prospect)
+                    if not emails:
+                        continue
+
+                    # Dedup by (automation_id, prospect_id, trigger_date)
+                    already = MarketingAutomationLog.query.filter_by(
+                        automation_id = auto.id,
+                        prospect_id   = prospect.id,
+                        trigger_date  = trigger_date,
+                    ).first()
+                    if already:
+                        skipped += 1
+                        continue
+
+                    # Build a minimal context for the email renderer
+                    rendered_body = _render_prospect_email(template.body, prospect)
+                    rendered_subj = _render_prospect_email(subject, prospect)
+
+                    for email in emails:
+                        send_record = MarketingEmailSend(
+                            automation_id = auto.id,
+                            email_address = email,
+                            subject       = rendered_subj,
+                            status        = 'pending',
+                        )
+                        db.session.add(send_record)
+                        db.session.flush()
+
+                        try:
+                            _send_email(email, rendered_subj, rendered_body)
+                            send_record.status  = 'sent'
+                            send_record.sent_at = datetime.utcnow()
+                            fired += 1
+                        except Exception as exc:
+                            logger.error('Automation %d welcome send failed: %s', auto.id, exc)
+                            send_record.status        = 'failed'
+                            send_record.error_message = str(exc)
+                            failed_cnt += 1
+
+                        log = MarketingAutomationLog(
+                            automation_id = auto.id,
+                            prospect_id   = prospect.id,
+                            trigger_date  = trigger_date,
+                            email_send_id = send_record.id,
+                            status        = 'fired' if send_record.status == 'sent' else 'failed',
+                        )
+                        db.session.add(log)
+                        db.session.commit()
 
     return jsonify({
         'success': True,
         'data': {'fired': fired, 'skipped': skipped, 'failed': failed_cnt},
     })
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Mail Merge Export
+# ─────────────────────────────────────────────────────────────────────────────
+
+@marketing_bp.route('/campaigns/<int:campaign_id>/export-mail-merge', methods=['POST'])
+def export_mail_merge(campaign_id: int):
+    """
+    Generate a .docx letter for every client in the campaign's segment
+    using the specified DocumentTemplate, zip them all, and return the ZIP.
+    """
+    import io
+    import zipfile
+    from flask import send_file
+    from app.utils.template_service import TemplateService
+
+    campaign = MarketingCampaign.query.get_or_404(campaign_id)
+    body = request.get_json() or {}
+    template_id = body.get('template_id')
+    if not template_id:
+        return jsonify({'success': False, 'error': 'template_id is required'}), 422
+
+    template_doc = DocumentTemplate.query.get(template_id)
+    if not template_doc or not template_doc.is_active:
+        return jsonify({'success': False, 'error': 'Template not found or inactive'}), 404
+
+    if not campaign.segment_id:
+        return jsonify({'success': False, 'error': 'Campaign has no segment'}), 422
+
+    segment = MarketingSegment.query.get(campaign.segment_id)
+    if not segment:
+        return jsonify({'success': False, 'error': 'Segment not found'}), 404
+
+    clients = _resolve_segment_clients(segment)
+    if not clients:
+        return jsonify({'success': False, 'error': 'No clients found in segment'}), 422
+
+    zip_buffer = io.BytesIO()
+    generated = 0
+    errors: List[str] = []
+
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for client in clients:
+            try:
+                doc = TemplateService.generate_document(
+                    template_id   = template_id,
+                    client_code   = client.customer_code,
+                    policy_id     = None,
+                    custom_values = {},
+                    generated_by  = 'marketing_export',
+                )
+                if doc and doc.file_path and os.path.exists(doc.file_path):
+                    arcname = f"{client.customer_code}_{(client.name or 'client').replace('/', '_')}.docx"
+                    with open(doc.file_path, 'rb') as fh:
+                        zf.writestr(arcname, fh.read())
+                    generated += 1
+            except Exception as exc:
+                logger.error('Mail merge failed for client %s: %s', client.customer_code, exc)
+                errors.append(f"{client.customer_code}: {exc}")
+
+    if generated == 0:
+        return jsonify({
+            'success': False,
+            'error': 'No documents were generated',
+            'details': errors,
+        }), 500
+
+    zip_buffer.seek(0)
+    from flask import send_file as _send_file
+    zip_name = f"mail_merge_{campaign.name.replace(' ', '_')}_{date.today().isoformat()}.zip"
+    return _send_file(
+        zip_buffer,
+        mimetype      = 'application/zip',
+        as_attachment = True,
+        download_name = zip_name,
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
