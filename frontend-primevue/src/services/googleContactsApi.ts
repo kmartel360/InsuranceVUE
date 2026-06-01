@@ -138,4 +138,10 @@ export const googleContactsApi = {
       payload
     )
   },
+
+  byClient(customerCode: string) {
+    return api.get<{ success: boolean; data: GoogleContact[] }>(
+      `/google-contacts/by-client/${customerCode}`
+    )
+  },
 }

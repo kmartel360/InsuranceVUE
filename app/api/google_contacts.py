@@ -354,6 +354,28 @@ def sync_contacts():
         return jsonify({'success': False, 'error': str(exc)}), 500
 
 
+@google_contacts_bp.route('/by-client/<string:customer_code>', methods=['GET'])
+def get_contacts_for_client(customer_code: str):
+    """
+    Return all GoogleContact records that are linked (approved) to a given client.
+    Also returns contacts for ALL users (not just the requester) so that the client
+    detail page can show every linked/pending contact regardless of whose account
+    synced it.
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contacts = (
+        models.GoogleContact.query
+        .filter_by(matched_client_id=customer_code)
+        .order_by(models.GoogleContact.display_name)
+        .all()
+    )
+
+    return jsonify({'success': True, 'data': [_contact_to_dict(c) for c in contacts]})
+
+
 @google_contacts_bp.route('/', methods=['GET'])
 def list_contacts():
     """

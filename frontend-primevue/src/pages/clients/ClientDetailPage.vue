@@ -176,6 +176,80 @@
             <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ client.notes }}</p>
           </template>
         </Card>
+
+        <!-- ── Google Contact card ─────────────────────────────── -->
+        <Card class="!shadow-sm">
+          <template #title>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                <i class="pi pi-google mr-1.5 text-blue-500" />Google Contact
+              </span>
+              <Button
+                v-if="linkedGoogleContact"
+                icon="pi pi-sync"
+                text
+                rounded
+                size="small"
+                v-tooltip.top="'Sync contact'"
+                @click="openGcSync(linkedGoogleContact)"
+              />
+            </div>
+          </template>
+          <template #content>
+            <div v-if="gcLoading" class="flex justify-center py-4">
+              <i class="pi pi-spin pi-spinner text-surface-400" />
+            </div>
+            <!-- Linked contact summary -->
+            <div v-else-if="linkedGoogleContact" class="space-y-2.5">
+              <div class="flex items-center gap-2.5">
+                <Avatar
+                  :image="linkedGoogleContact.photo_url || undefined"
+                  :label="linkedGoogleContact.photo_url ? undefined : gcAvatarInitials"
+                  shape="circle"
+                  size="normal"
+                  class="!bg-primary/10 !text-primary font-bold shrink-0"
+                />
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ linkedGoogleContact.display_name }}</p>
+                  <p v-if="linkedGoogleContact.organization" class="text-xs text-surface-500 m-0">{{ linkedGoogleContact.organization }}</p>
+                </div>
+              </div>
+              <p v-if="linkedGoogleContact.synced_at" class="text-xs text-surface-400 m-0">
+                Last synced: {{ new Date(linkedGoogleContact.synced_at).toLocaleDateString() }}
+              </p>
+              <p v-else class="text-xs text-surface-400 m-0">Not yet synced</p>
+              <div class="flex gap-1 pt-1">
+                <Button
+                  label="Sync"
+                  icon="pi pi-sync"
+                  size="small"
+                  class="flex-1"
+                  @click="openGcSync(linkedGoogleContact)"
+                />
+                <Button
+                  icon="pi pi-link"
+                  size="small"
+                  severity="secondary"
+                  outlined
+                  v-tooltip.top="'Re-link to a different contact'"
+                  @click="openGcLink"
+                />
+              </div>
+            </div>
+            <!-- No contact linked -->
+            <div v-else class="text-center py-2">
+              <p class="text-sm text-surface-500 m-0 mb-3">No Google contact linked</p>
+              <Button
+                label="Find &amp; Link"
+                icon="pi pi-search"
+                size="small"
+                severity="secondary"
+                outlined
+                @click="openGcLink"
+              />
+            </div>
+          </template>
+        </Card>
       </div>
 
     </div>
@@ -1016,6 +1090,64 @@
       :client-email="clientPrimaryEmail"
     />
 
+    <!-- ── Google Contact Sync dialog ───────────────────────────────────── -->
+    <GoogleContactSyncDialog
+      v-model="gcSyncVisible"
+      :contact="gcSyncContact"
+      @synced="onGcSynced"
+    />
+
+    <!-- ── Google Contact Find & Link dialog ─────────────────────────────── -->
+    <Dialog
+      v-model:visible="gcFindVisible"
+      header="Find &amp; Link Google Contact"
+      :style="{ width: '560px' }"
+      modal
+    >
+      <div class="flex flex-col gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Search by name or email</label>
+          <div class="flex gap-2">
+            <InputText v-model="gcFindQuery" class="flex-1" size="small" placeholder="Type to search…" @keyup.enter="searchGcContacts" />
+            <Button icon="pi pi-search" size="small" :loading="gcFindLoading" @click="searchGcContacts" />
+          </div>
+        </div>
+        <div v-if="gcFindResults.length" class="flex flex-col gap-1">
+          <div
+            v-for="gc in gcFindResults"
+            :key="gc.id"
+            class="flex items-center gap-3 p-2.5 rounded-lg border border-surface-200 hover:border-primary hover:bg-primary/5 cursor-pointer transition-colors"
+            :class="gcFindSelected?.id === gc.id ? 'border-primary bg-primary/5' : ''"
+            @click="gcFindSelected = gc"
+          >
+            <Avatar
+              :image="gc.photo_url || undefined"
+              :label="gc.photo_url ? undefined : (gc.display_name?.slice(0,2)?.toUpperCase() || 'G')"
+              shape="circle"
+              class="!bg-primary/10 !text-primary font-bold shrink-0"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ gc.display_name }}</p>
+              <p v-if="gc.organization" class="text-xs text-surface-500 m-0">{{ gc.organization }}</p>
+              <p v-if="gc.emails?.length" class="text-xs text-surface-400 m-0">{{ gc.emails[0].value }}</p>
+            </div>
+            <i v-if="gcFindSelected?.id === gc.id" class="pi pi-check-circle text-primary" />
+          </div>
+        </div>
+        <p v-else-if="gcFindSearched && !gcFindLoading" class="text-sm text-surface-400 text-center py-3 m-0">No contacts found</p>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" outlined @click="gcFindVisible = false" />
+        <Button
+          label="Link Contact"
+          icon="pi pi-link"
+          :disabled="!gcFindSelected"
+          :loading="gcLinkLoading"
+          @click="confirmGcLink"
+        />
+      </template>
+    </Dialog>
+
   </div>
 </template>
 
@@ -1052,6 +1184,9 @@ import GenerateDocumentDialog from '@/components/documents/GenerateDocumentDialo
 import UploadDocumentDialog from '@/components/documents/UploadDocumentDialog.vue'
 import ImportDocumentsDialog from '@/components/documents/ImportDocumentsDialog.vue'
 import MergeDocumentsDialog from '@/components/documents/MergeDocumentsDialog.vue'
+import GoogleContactSyncDialog from '@/components/contacts/GoogleContactSyncDialog.vue'
+import { googleContactsApi, type GoogleContact } from '@/services/googleContactsApi'
+import Avatar from 'primevue/avatar'
 import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
 import NewPolicyDialog from '@/components/policies/NewPolicyDialog.vue'
 import EditQuoteDialog from '@/components/policies/EditQuoteDialog.vue'
@@ -1520,6 +1655,89 @@ function sendEmail() {
 
 const customerCode = computed(() => route.params['id'] as string)
 
+// ── Google Contact section ──────────────────────────────────────────────────
+const gcLoading = ref(false)
+const linkedGoogleContact = ref<GoogleContact | null>(null)
+
+const gcAvatarInitials = computed(() => {
+  const name = linkedGoogleContact.value?.display_name ?? ''
+  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'G'
+})
+
+async function loadLinkedGoogleContact() {
+  gcLoading.value = true
+  try {
+    const res = await googleContactsApi.byClient(customerCode.value)
+    const contacts: GoogleContact[] = res.data?.data ?? []
+    linkedGoogleContact.value = contacts.find(c => c.match_status === 'approved') ?? contacts[0] ?? null
+  } catch {
+    linkedGoogleContact.value = null
+  } finally {
+    gcLoading.value = false
+  }
+}
+
+// Sync dialog state (reuse existing GoogleContact)
+const gcSyncVisible = ref(false)
+const gcSyncContact = ref<GoogleContact | null>(null)
+
+function openGcSync(contact: GoogleContact) {
+  gcSyncContact.value = contact
+  gcSyncVisible.value = true
+}
+
+function onGcSynced(contact: GoogleContact) {
+  linkedGoogleContact.value = contact
+}
+
+// Link dialog state — open a search+approve flow inline
+const gcFindVisible  = ref(false)
+const gcFindQuery    = ref('')
+const gcFindLoading  = ref(false)
+const gcFindResults  = ref<GoogleContact[]>([])
+const gcFindSelected = ref<GoogleContact | null>(null)
+const gcFindSearched = ref(false)
+const gcLinkLoading  = ref(false)
+
+async function openGcLink() {
+  gcFindQuery.value    = client.value?.name ?? ''
+  gcFindResults.value  = []
+  gcFindSelected.value = null
+  gcFindSearched.value = false
+  gcFindVisible.value  = true
+  // Auto-search with client name
+  if (gcFindQuery.value) searchGcContacts()
+}
+
+async function searchGcContacts() {
+  gcFindLoading.value = true
+  gcFindSearched.value = false
+  try {
+    const res = await googleContactsApi.list({ search: gcFindQuery.value, per_page: 20 })
+    gcFindResults.value = res.data?.data?.contacts ?? []
+    gcFindSearched.value = true
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to search Google Contacts', life: 3000 })
+  } finally {
+    gcFindLoading.value = false
+  }
+}
+
+async function confirmGcLink() {
+  if (!gcFindSelected.value) return
+  gcLinkLoading.value = true
+  try {
+    await googleContactsApi.approve(gcFindSelected.value.id, customerCode.value)
+    toast.add({ severity: 'success', summary: 'Linked', detail: 'Google contact linked successfully', life: 3000 })
+    gcFindVisible.value = false
+    await loadLinkedGoogleContact()
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to link contact', life: 3000 })
+  } finally {
+    gcLinkLoading.value = false
+  }
+}
+
 // ── Derived helpers ─────────────────────────────────────────────────────────
 const phones = computed(() => {
   if (client.value?.phones?.length) return client.value.phones
@@ -1882,6 +2100,7 @@ onMounted(() => {
     activeTab.value = tabParam
   }
   load()
+  loadLinkedGoogleContact()
   // Load active coverage schemas for the coverage dropdown menu
   listCoverageSchemas(true).then(schemas => { coverageSchemas.value = schemas }).catch(() => {})
 })
