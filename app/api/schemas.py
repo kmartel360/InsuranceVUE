@@ -3,6 +3,24 @@ from app.extensions import ma
 import models
 
 
+class ClientContactSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.ClientContact
+        load_instance = True
+
+    id            = ma.auto_field(dump_only=True)
+    customer_code = ma.auto_field(dump_only=True)
+    first_name    = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
+    last_name     = ma.auto_field(validate=validate.Length(max=64))
+    role          = ma.auto_field(validate=validate.Length(max=128))
+    phone         = ma.auto_field(validate=validate.Length(max=64))
+    email         = ma.auto_field(validate=validate.Email(), load_default=None)
+    is_primary    = ma.auto_field(load_default=False)
+    notes         = ma.auto_field()
+    created_at    = ma.auto_field(dump_only=True)
+    updated_at    = ma.auto_field(dump_only=True)
+
+
 class ClientSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Client
@@ -51,6 +69,7 @@ class ClientSchema(ma.SQLAlchemySchema):
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
     policies = fields.Nested('PolicySchema', many=True, dump_only=True)
     todos = fields.Nested('TodoItemSchema', many=True, dump_only=True)
+    client_contacts = fields.Nested('ClientContactSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
     total_premium = fields.Method('calculate_total_premium', dump_only=True)

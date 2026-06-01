@@ -657,6 +657,39 @@ class Client(db.Model):
     def __repr__(self):
         return f"<Client {self.name} ({self.customer_code})>"
 
+    # Contacts relationship
+    client_contacts = db.relationship(
+        'ClientContact',
+        backref='client',
+        cascade='all, delete-orphan',
+        order_by='ClientContact.is_primary.desc(), ClientContact.created_at',
+        lazy='dynamic',
+    )
+
+
+class ClientContact(db.Model):
+    """Additional contacts for a client (e.g. multiple people at a commercial business)."""
+    __tablename__ = 'client_contacts'
+
+    id            = db.Column(db.Integer, primary_key=True)
+    customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    first_name  = db.Column(db.String(64),  nullable=False)
+    last_name   = db.Column(db.String(64),  nullable=True)
+    role        = db.Column(db.String(128), nullable=True)   # e.g. "Owner", "Accountant"
+    phone       = db.Column(db.String(64),  nullable=True)
+    email       = db.Column(db.String(256), nullable=True)
+    is_primary  = db.Column(db.Boolean,     default=False, nullable=False)
+    notes       = db.Column(db.Text,        nullable=True)
+    created_at  = db.Column(db.DateTime,    default=datetime.utcnow, nullable=False)
+    updated_at  = db.Column(db.DateTime,    default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<ClientContact {self.first_name} {self.last_name} ({self.customer_code})>"
 
 
 class Policy(db.Model):

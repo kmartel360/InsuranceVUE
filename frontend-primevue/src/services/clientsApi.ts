@@ -155,6 +155,24 @@ export interface ClientFinancials {
   lifetime_premium: number
 }
 
+// ─── Client Contact ──────────────────────────────────────────────────────────
+
+export interface ClientContact {
+  id: number
+  customer_code: string
+  first_name: string
+  last_name: string | null
+  role: string | null
+  phone: string | null
+  email: string | null
+  is_primary: boolean
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ClientContactPayload = Omit<ClientContact, 'id' | 'customer_code' | 'created_at' | 'updated_at'>
+
 export const clientsApi = {
   list(params: {
     page?: number
@@ -190,5 +208,25 @@ export const clientsApi = {
   getFinancials(customerCode: string): Promise<ClientFinancials> {
     return api.get<{ success: boolean; data: ClientFinancials }>(`/clients/${customerCode}/financials`)
       .then(r => r.data.data)
+  },
+
+  // ─── Client contacts ──────────────────────────────────────────
+  listContacts(customerCode: string): Promise<ClientContact[]> {
+    return api.get<{ success: boolean; data: ClientContact[] }>(`/clients/${customerCode}/contacts`)
+      .then(r => r.data.data)
+  },
+
+  createContact(customerCode: string, payload: ClientContactPayload): Promise<ClientContact> {
+    return api.post<{ success: boolean; data: ClientContact }>(`/clients/${customerCode}/contacts`, payload)
+      .then(r => r.data.data)
+  },
+
+  updateContact(customerCode: string, contactId: number, payload: Partial<ClientContactPayload>): Promise<ClientContact> {
+    return api.put<{ success: boolean; data: ClientContact }>(`/clients/${customerCode}/contacts/${contactId}`, payload)
+      .then(r => r.data.data)
+  },
+
+  deleteContact(customerCode: string, contactId: number): Promise<void> {
+    return api.delete(`/clients/${customerCode}/contacts/${contactId}`).then(() => undefined)
   },
 }

@@ -177,6 +177,93 @@
           </template>
         </Card>
 
+        <!-- ── Client Contacts card ──────────────────────────── -->
+        <Card v-if="client.customer_type === 'commercial'" class="!shadow-sm">
+          <template #title>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                <i class="pi pi-users mr-1.5" />
+                Contacts
+                <span v-if="clientContacts.length" class="text-xs text-surface-400 font-normal ml-1">
+                  ({{ clientContacts.length }})
+                </span>
+              </span>
+              <Button
+                icon="pi pi-plus"
+                text
+                rounded
+                size="small"
+                v-tooltip.top="'Add contact'"
+                @click="openContactForm(null)"
+              />
+            </div>
+          </template>
+          <template #content>
+            <div v-if="contactsLoading" class="flex justify-center py-4">
+              <i class="pi pi-spin pi-spinner text-surface-400" />
+            </div>
+
+            <div v-else-if="clientContacts.length" class="flex flex-col divide-y divide-surface-100">
+              <div
+                v-for="c in clientContacts"
+                :key="c.id"
+                class="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <p class="text-sm font-semibold text-surface-900 m-0">
+                      {{ c.first_name }}{{ c.last_name ? ' ' + c.last_name : '' }}
+                    </p>
+                    <Tag v-if="c.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
+                  </div>
+                  <p v-if="c.role" class="text-xs text-surface-500 m-0">{{ c.role }}</p>
+                  <a
+                    v-if="c.phone"
+                    :href="'tel:' + c.phone"
+                    class="text-xs text-primary hover:underline block"
+                  >{{ c.phone }}</a>
+                  <a
+                    v-if="c.email"
+                    :href="'mailto:' + c.email"
+                    class="text-xs text-primary hover:underline block truncate"
+                  >{{ c.email }}</a>
+                </div>
+                <div class="flex shrink-0">
+                  <Button
+                    icon="pi pi-pencil"
+                    text
+                    rounded
+                    size="small"
+                    v-tooltip.top="'Edit'"
+                    @click="openContactForm(c)"
+                  />
+                  <Button
+                    icon="pi pi-trash"
+                    text
+                    rounded
+                    size="small"
+                    severity="danger"
+                    v-tooltip.top="'Delete'"
+                    @click="deleteContact(c)"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div v-else class="text-center py-2">
+              <p class="text-sm text-surface-500 m-0 mb-3">No contacts added</p>
+              <Button
+                label="Add Contact"
+                icon="pi pi-plus"
+                size="small"
+                severity="secondary"
+                outlined
+                @click="openContactForm(null)"
+              />
+            </div>
+          </template>
+        </Card>
+
         <!-- ── Google Contact card ─────────────────────────────── -->
         <Card class="!shadow-sm">
           <template #title>
@@ -1110,6 +1197,64 @@
       :client-email="clientPrimaryEmail"
     />
 
+    <!-- ── Client Contact add/edit dialog ────────────────────────────────── -->
+    <Dialog
+      v-model:visible="contactFormVisible"
+      :header="contactFormContact ? 'Edit Contact' : 'Add Contact'"
+      :style="{ width: '420px' }"
+      modal
+    >
+      <div class="flex flex-col gap-4 pt-1">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">First Name *</label>
+            <InputText v-model="contactForm.first_name" class="w-full" placeholder="First" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Last Name</label>
+            <InputText v-model="contactForm.last_name" class="w-full" placeholder="Last" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Role / Title</label>
+          <InputText v-model="contactForm.role" class="w-full" placeholder="e.g. Owner, Accountant" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Phone</label>
+          <InputText v-model="contactForm.phone" class="w-full" placeholder="555-123-4567" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Email</label>
+          <InputText v-model="contactForm.email" class="w-full" placeholder="name@example.com" />
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            id="contact-primary"
+            v-model="contactForm.is_primary"
+            type="checkbox"
+            class="accent-primary"
+          />
+          <label for="contact-primary" class="text-sm text-surface-700 cursor-pointer select-none">
+            Primary contact
+          </label>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Notes</label>
+          <Textarea v-model="contactForm.notes" rows="2" class="w-full" autoResize />
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" @click="contactFormVisible = false" />
+        <Button
+          :label="contactFormContact ? 'Save' : 'Add'"
+          icon="pi pi-check"
+          :loading="contactFormSaving"
+          :disabled="!contactForm.first_name.trim()"
+          @click="saveContact"
+        />
+      </template>
+    </Dialog>
+
     <!-- ── Google Contact Sync dialog ───────────────────────────────────── -->
     <GoogleContactSyncDialog
       v-model="gcSyncVisible"
@@ -1194,7 +1339,8 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
-import { clientsApi, type Client, type Policy, type PolicyEvent } from '@/services/clientsApi'
+import { clientsApi, type Client, type Policy, type PolicyEvent, type ClientContact } from '@/services/clientsApi'
+import Textarea from 'primevue/textarea'
 import { api } from '@/services/api'
 import { listCoverageSchemas, type CoverageSchemaRecord } from '@/services/coverageSchemaApi'
 import { commercialApplicationsApi } from '@/services/commercialApplicationsApi'
@@ -1676,6 +1822,100 @@ function sendEmail() {
 
 const customerCode = computed(() => route.params['id'] as string)
 
+// ── Client Contacts ────────────────────────────────────────────────────────
+const clientContacts = ref<ClientContact[]>([])
+const contactsLoading = ref(false)
+const contactFormVisible = ref(false)
+const contactFormSaving = ref(false)
+const contactFormContact = ref<ClientContact | null>(null)
+
+const emptyContactForm = () => ({
+  first_name: '',
+  last_name: '',
+  role: '',
+  phone: '',
+  email: '',
+  is_primary: false,
+  notes: '',
+})
+const contactForm = ref(emptyContactForm())
+
+async function loadContacts() {
+  contactsLoading.value = true
+  try {
+    clientContacts.value = await clientsApi.listContacts(customerCode.value)
+  } catch {
+    clientContacts.value = []
+  } finally {
+    contactsLoading.value = false
+  }
+}
+
+function openContactForm(c: ClientContact | null) {
+  contactFormContact.value = c
+  contactForm.value = c
+    ? { first_name: c.first_name, last_name: c.last_name ?? '', role: c.role ?? '', phone: c.phone ?? '', email: c.email ?? '', is_primary: c.is_primary, notes: c.notes ?? '' }
+    : emptyContactForm()
+  contactFormVisible.value = true
+}
+
+async function saveContact() {
+  if (!contactForm.value.first_name.trim()) return
+  contactFormSaving.value = true
+  try {
+    const payload = {
+      first_name: contactForm.value.first_name.trim(),
+      last_name:  contactForm.value.last_name?.trim() || null,
+      role:       contactForm.value.role?.trim()      || null,
+      phone:      contactForm.value.phone?.trim()     || null,
+      email:      contactForm.value.email?.trim()     || null,
+      is_primary: contactForm.value.is_primary,
+      notes:      contactForm.value.notes?.trim()     || null,
+    }
+    if (contactFormContact.value) {
+      const updated = await clientsApi.updateContact(customerCode.value, contactFormContact.value.id, payload)
+      const idx = clientContacts.value.findIndex(c => c.id === updated.id)
+      if (idx !== -1) clientContacts.value[idx] = updated
+      // If promoted to primary, demote others locally
+      if (updated.is_primary)
+        clientContacts.value = clientContacts.value.map(c =>
+          c.id !== updated.id ? { ...c, is_primary: false } : c
+        )
+    } else {
+      const created = await clientsApi.createContact(customerCode.value, payload)
+      if (created.is_primary)
+        clientContacts.value = clientContacts.value.map(c => ({ ...c, is_primary: false }))
+      clientContacts.value.push(created)
+      clientContacts.value.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
+    }
+    contactFormVisible.value = false
+    toast.add({ severity: 'success', summary: 'Saved', detail: 'Contact saved', life: 2500 })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save contact', life: 3000 })
+  } finally {
+    contactFormSaving.value = false
+  }
+}
+
+async function deleteContact(c: ClientContact) {
+  confirm.require({
+    message: `Remove ${c.first_name}${c.last_name ? ' ' + c.last_name : ''} from this client?`,
+    header: 'Delete Contact',
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: 'Delete',
+    rejectLabel: 'Cancel',
+    accept: async () => {
+      try {
+        await clientsApi.deleteContact(customerCode.value, c.id)
+        clientContacts.value = clientContacts.value.filter(x => x.id !== c.id)
+        toast.add({ severity: 'success', summary: 'Deleted', detail: 'Contact removed', life: 2500 })
+      } catch {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete contact', life: 3000 })
+      }
+    },
+  })
+}
+
 // ── Google Contact section ──────────────────────────────────────────────────
 type LinkedGoogleContact = GoogleContact & { link_label: string | null }
 
@@ -2135,6 +2375,7 @@ onMounted(() => {
   }
   load()
   loadLinkedGoogleContact()
+  loadContacts()
   // Load active coverage schemas for the coverage dropdown menu
   listCoverageSchemas(true).then(schemas => { coverageSchemas.value = schemas }).catch(() => {})
 })
