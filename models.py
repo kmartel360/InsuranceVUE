@@ -657,7 +657,7 @@ class Client(db.Model):
     def __repr__(self):
         return f"<Client {self.name} ({self.customer_code})>"
 
-    # Contacts relationship
+    # Contacts relationship (deprecated — use account_members)
     client_contacts = db.relationship(
         'ClientContact',
         backref='client',
@@ -666,9 +666,18 @@ class Client(db.Model):
         lazy='dynamic',
     )
 
+    # Members relationship (personal insureds + commercial contacts)
+    account_members = db.relationship(
+        'AccountMember',
+        backref='client',
+        cascade='all, delete-orphan',
+        order_by='AccountMember.is_primary.desc(), AccountMember.created_at',
+        lazy='dynamic',
+    )
+
 
 class ClientContact(db.Model):
-    """Additional contacts for a client (e.g. multiple people at a commercial business)."""
+    """DEPRECATED — kept only as a migration source. Use AccountMember instead."""
     __tablename__ = 'client_contacts'
 
     id            = db.Column(db.Integer, primary_key=True)
@@ -680,12 +689,11 @@ class ClientContact(db.Model):
     )
     first_name  = db.Column(db.String(64),  nullable=False)
     last_name   = db.Column(db.String(64),  nullable=True)
-    role        = db.Column(db.String(128), nullable=True)   # e.g. "Owner", "Accountant"
+    role        = db.Column(db.String(128), nullable=True)
     phone       = db.Column(db.String(64),  nullable=True)
     email       = db.Column(db.String(256), nullable=True)
     is_primary  = db.Column(db.Boolean,     default=False, nullable=False)
     notes       = db.Column(db.Text,        nullable=True)
-    # Optional link to a synced Google contact (set when approved via Google Contacts page)
     google_contact_id = db.Column(
         db.Integer,
         db.ForeignKey('google_contact.id', ondelete='SET NULL'),
@@ -698,6 +706,62 @@ class ClientContact(db.Model):
 
     def __repr__(self):
         return f"<ClientContact {self.first_name} {self.last_name} ({self.customer_code})>"
+
+
+class MemberRelationshipType(db.Model):
+    """Admin-managed lookup: defines the allowed relationship/role values for AccountMember."""
+    __tablename__ = 'member_relationship_types'
+
+    id          = db.Column(db.Integer, primary_key=True)
+    code        = db.Column(db.String(64),  nullable=False, unique=True)   # e.g. 'spouse'
+    label       = db.Column(db.String(128), nullable=False)                # e.g. 'Spouse'
+    # Which member_type this relationship applies to
+    member_type = db.Column(db.String(16),  nullable=False)                # 'insured' | 'contact' | 'both'
+    is_active   = db.Column(db.Boolean,     nullable=False, default=True)
+    sort_order  = db.Column(db.Integer,     nullable=False, default=0)
+
+    def __repr__(self):
+        return f"<MemberRelationshipType {self.code}>"
+
+
+class AccountMember(db.Model):
+    """
+    A person associated with a client account.
+    - member_type='insured'  → personal lines person who can be named on a policy
+    - member_type='contact'  → commercial account contact (owner, accountant, etc.)
+    """
+    __tablename__ = 'account_members'
+
+    id            = db.Column(db.Integer, primary_key=True)
+    customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    member_type   = db.Column(db.String(16),  nullable=False)    # 'insured' | 'contact'
+    relationship  = db.Column(db.String(64),  nullable=True)     # FK code from member_relationship_types
+    first_name    = db.Column(db.String(64),  nullable=False)
+    last_name     = db.Column(db.String(64),  nullable=True)
+    dob           = db.Column(db.Date,         nullable=True)    # date of birth (useful for auto underwriting)
+    phones        = db.Column(db.JSON,         default=list)     # [{"type":"mobile","number":"..."}]
+    emails        = db.Column(db.JSON,         default=list)     # [{"type":"personal","email":"..."}]
+    is_primary    = db.Column(db.Boolean,      default=False, nullable=False)
+    notes         = db.Column(db.Text,         nullable=True)
+    # Optional link to a synced Google contact
+    google_contact_id = db.Column(
+        db.Integer,
+        db.ForeignKey('google_contact.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
+    policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
+
+    def __repr__(self):
+        return f"<AccountMember {self.first_name} {self.last_name} ({self.customer_code}/{self.member_type})>"
 
 
 class Policy(db.Model):
@@ -858,6 +922,33 @@ class Policy(db.Model):
 
     def __repr__(self):
         return f"<Policy {self.policy_number} {self.start_date} - {self.expiry_date}>"
+
+    # Named insureds on this policy
+    policy_insureds = db.relationship('PolicyInsured', back_populates='policy', cascade='all, delete-orphan')
+
+
+class PolicyInsured(db.Model):
+    """
+    Junction table: which AccountMember(s) are named on a specific Policy.
+    role='named_insured' — the primary policy owner(s)
+    role='additional_insured' — e.g. a lienholder or secondary driver
+    """
+    __tablename__ = 'policy_insureds'
+
+    id        = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(db.Integer, db.ForeignKey('policy.id',          ondelete='CASCADE'), nullable=False, index=True)
+    member_id = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='CASCADE'), nullable=False, index=True)
+    role      = db.Column(db.String(32), nullable=False, default='named_insured')  # 'named_insured' | 'additional_insured'
+
+    __table_args__ = (
+        db.UniqueConstraint('policy_id', 'member_id', name='uq_policy_insured'),
+    )
+
+    policy = db.relationship('Policy',         back_populates='policy_insureds')
+    member = db.relationship('AccountMember',  back_populates='policy_insureds')
+
+    def __repr__(self):
+        return f"<PolicyInsured policy={self.policy_id} member={self.member_id} role={self.role}>"
 
 
 class PolicyEvent(db.Model):
@@ -3059,27 +3150,27 @@ class GoogleContact(db.Model):
     # match_status:  'pending' | 'approved' | 'rejected'
     match_status      = db.Column(db.String(32), nullable=False, default='pending', index=True)
     match_score       = db.Column(db.Float, nullable=True)   # 0–1 score of best auto-candidate
-    matched_client_id = db.Column(
-        db.String(6),
-        db.ForeignKey('client.customer_code', ondelete='SET NULL'),
+    # Legacy: customer_code of the approved client (plain string, FK constraint dropped in account_members migration)
+    matched_client_id = db.Column(db.String(6),  nullable=True, index=True)
+    # Legacy: best fuzzy-match candidate customer_code (plain string, FK constraint dropped)
+    best_candidate_id = db.Column(db.String(6),  nullable=True)
+    # New canonical link: the specific AccountMember this Google contact maps to
+    matched_member_id = db.Column(
+        db.Integer,
+        db.ForeignKey('account_members.id', ondelete='SET NULL'),
         nullable=True,
         index=True,
-    )
-    # Best candidate from fuzzy matching (may differ from matched_client_id which is the *approved* link)
-    best_candidate_id = db.Column(
-        db.String(6),
-        db.ForeignKey('client.customer_code', ondelete='SET NULL'),
-        nullable=True,
     )
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
-    user           = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
-    matched_client    = db.relationship('Client', foreign_keys=[matched_client_id])
-    best_candidate    = db.relationship('Client', foreign_keys=[best_candidate_id])
-    client_links   = db.relationship('GoogleContactClient', backref='google_contact', cascade='all, delete-orphan', lazy='dynamic')
+    user             = db.relationship('User', foreign_keys=[user_id], backref=db.backref('google_contacts', lazy='dynamic'))
+    # matched_client_id and best_candidate_id are kept as plain string columns after the
+    # account_members migration drops their FK constraints.  The canonical link direction
+    # is now AccountMember.google_contact_id (many Google contacts → one member).
+    matched_member   = db.relationship('AccountMember', foreign_keys=[matched_member_id], backref='google_contact_link')
 
     __table_args__ = (
         db.UniqueConstraint('user_id', 'google_resource_name', name='uq_google_contact_user_resource'),

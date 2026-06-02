@@ -29,6 +29,7 @@ export interface GoogleContact {
   match_score: number | null
   matched_client_id: string | null
   matched_client_name: string | null
+  matched_member_id: number | null
   best_candidate_id: string | null
   best_candidate_name: string | null
 }
@@ -113,10 +114,10 @@ export const googleContactsApi = {
     )
   },
 
-  approve(contactId: number, customerCode: string) {
+  approve(contactId: number, customerCode: string, memberId?: number) {
     return api.post<{ success: boolean; data: GoogleContact }>(
       `/google-contacts/${contactId}/approve`,
-      { customer_code: customerCode }
+      { customer_code: customerCode, ...(memberId !== undefined ? { member_id: memberId } : {}) }
     )
   },
 
@@ -144,14 +145,15 @@ export const googleContactsApi = {
   },
 
   byClient(customerCode: string) {
-    return api.get<{ success: boolean; data: (GoogleContact & { link_label: string | null })[] }>(
+    return api.get<{ success: boolean; data: (GoogleContact & { linked_member_id: number | null; linked_member_name: string | null })[] }>(
       `/google-contacts/by-client/${customerCode}`
     )
   },
 
-  unlinkClient(contactId: number, customerCode: string) {
-    return api.delete<{ success: boolean; data: GoogleContact }>(
-      `/google-contacts/${contactId}/clients/${customerCode}`
+  /** Unlink a Google contact from its matched AccountMember; resets to pending. */
+  unlink(contactId: number) {
+    return api.post<{ success: boolean; data: GoogleContact }>(
+      `/google-contacts/${contactId}/unlink`
     )
   },
 }

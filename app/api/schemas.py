@@ -22,6 +22,54 @@ class ClientContactSchema(ma.SQLAlchemySchema):
     updated_at    = ma.auto_field(dump_only=True)
 
 
+class MemberRelationshipTypeSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.MemberRelationshipType
+        load_instance = True
+
+    id          = ma.auto_field(dump_only=True)
+    code        = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
+    label       = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
+    member_type = ma.auto_field(required=True, validate=validate.OneOf(['insured', 'contact', 'both']))
+    is_active   = ma.auto_field(load_default=True)
+    sort_order  = ma.auto_field(load_default=0)
+
+
+class AccountMemberSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.AccountMember
+        load_instance = True
+
+    id            = ma.auto_field(dump_only=True)
+    customer_code = ma.auto_field(dump_only=True)
+    member_type   = ma.auto_field(required=True, validate=validate.OneOf(['insured', 'contact']))
+    relationship  = ma.auto_field(validate=validate.Length(max=64))
+    first_name    = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
+    last_name     = ma.auto_field(validate=validate.Length(max=64))
+    dob           = ma.auto_field()
+    phones        = fields.Raw(load_default=list)
+    emails        = fields.Raw(load_default=list)
+    is_primary    = ma.auto_field(load_default=False)
+    notes         = ma.auto_field()
+    google_contact_id = ma.auto_field(dump_only=True)
+    created_at    = ma.auto_field(dump_only=True)
+    updated_at    = ma.auto_field(dump_only=True)
+
+
+class PolicyInsuredSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.PolicyInsured
+        load_instance = True
+
+    id        = ma.auto_field(dump_only=True)
+    policy_id = ma.auto_field(dump_only=True)
+    member_id = ma.auto_field(required=True)
+    role      = ma.auto_field(load_default='named_insured',
+                              validate=validate.OneOf(['named_insured', 'additional_insured']))
+    # Nested member summary for read responses
+    member    = fields.Nested(AccountMemberSchema, dump_only=True)
+
+
 class ClientSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Client
@@ -71,6 +119,7 @@ class ClientSchema(ma.SQLAlchemySchema):
     policies = fields.Nested('PolicySchema', many=True, dump_only=True)
     todos = fields.Nested('TodoItemSchema', many=True, dump_only=True)
     client_contacts = fields.Nested('ClientContactSchema', many=True, dump_only=True)
+    account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
     total_premium = fields.Method('calculate_total_premium', dump_only=True)

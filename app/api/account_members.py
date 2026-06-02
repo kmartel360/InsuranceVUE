@@ -1,0 +1,188 @@
+"""
+Account Members API — CRUD for AccountMember records.
+
+Routes (registered under api_bp):
+  GET    /clients/<code>/members             — list members
+  POST   /clients/<code>/members             — create member
+  PUT    /clients/<code>/members/<id>        — update member
+  DELETE /clients/<code>/members/<id>        — delete member
+
+  GET    /member-relationship-types          — list all active types
+  POST   /member-relationship-types          — create (admin)
+  PUT    /member-relationship-types/<id>     — update (admin)
+  DELETE /member-relationship-types/<id>     — delete (admin)
+"""
+
+from flask import Blueprint, jsonify, request
+from marshmallow import ValidationError
+from app.extensions import db
+import models
+from .schemas import AccountMemberSchema, MemberRelationshipTypeSchema
+
+member_bp = Blueprint('account_members', __name__)
+
+_member_schema  = AccountMemberSchema()
+_members_schema = AccountMemberSchema(many=True)
+_mrt_schema     = MemberRelationshipTypeSchema()
+_mrts_schema    = MemberRelationshipTypeSchema(many=True)
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+def _auto_name(client: models.Client) -> str:
+    """Generate display name from primary + secondary insured members."""
+    members = (
+        models.AccountMember.query
+        .filter_by(customer_code=client.customer_code, member_type='insured')
+        .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
+        .all()
+    )
+    if not members:
+        # Fall back to company_name for commercial or existing name
+        return client.company_name or client.name or ''
+
+    parts = [
+        f"{m.first_name}{' ' + m.last_name if m.last_name else ''}"
+        for m in members
+    ]
+    return ' & '.join(parts)
+
+
+def _sync_client_name(client: models.Client) -> None:
+    """Recompute and persist Client.name from its insured members."""
+    if client.customer_type == 'commercial':
+        # Commercial: name is always company_name (not person-driven)
+        return
+    new_name = _auto_name(client)
+    if new_name and new_name != client.name:
+        client.name = new_name
+        client._version = (client._version or 1) + 1
+
+
+# ── Member CRUD ───────────────────────────────────────────────────────────────
+
+@member_bp.route('/clients/<string:customer_code>/members', methods=['GET'])
+def list_members(customer_code: str):
+    models.Client.query.get_or_404(customer_code)
+    members = (
+        models.AccountMember.query
+        .filter_by(customer_code=customer_code)
+        .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.created_at)
+        .all()
+    )
+    return jsonify({'success': True, 'data': _members_schema.dump(members)})
+
+
+@member_bp.route('/clients/<string:customer_code>/members', methods=['POST'])
+def create_member(customer_code: str):
+    client = models.Client.query.get_or_404(customer_code)
+    try:
+        member = _member_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    member.customer_code = customer_code
+
+    # If marking primary, demote all others of same member_type
+    if member.is_primary:
+        models.AccountMember.query.filter_by(
+            customer_code=customer_code,
+            member_type=member.member_type,
+            is_primary=True,
+        ).update({'is_primary': False})
+
+    db.session.add(member)
+    db.session.flush()  # get id before name sync
+
+    _sync_client_name(client)
+    db.session.commit()
+    return jsonify({'success': True, 'data': _member_schema.dump(member)}), 201
+
+
+@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['PUT'])
+def update_member(customer_code: str, member_id: int):
+    client = models.Client.query.get_or_404(customer_code)
+    member = models.AccountMember.query.filter_by(
+        id=member_id, customer_code=customer_code
+    ).first_or_404()
+
+    try:
+        updated = _member_schema.load(
+            request.get_json() or {}, instance=member, partial=True
+        )
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    if updated.is_primary:
+        models.AccountMember.query.filter(
+            models.AccountMember.customer_code == customer_code,
+            models.AccountMember.member_type   == updated.member_type,
+            models.AccountMember.id            != member_id,
+            models.AccountMember.is_primary    == True,  # noqa: E712
+        ).update({'is_primary': False})
+
+    _sync_client_name(client)
+    db.session.commit()
+    return jsonify({'success': True, 'data': _member_schema.dump(updated)})
+
+
+@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['DELETE'])
+def delete_member(customer_code: str, member_id: int):
+    client = models.Client.query.get_or_404(customer_code)
+    member = models.AccountMember.query.filter_by(
+        id=member_id, customer_code=customer_code
+    ).first_or_404()
+
+    db.session.delete(member)
+    db.session.flush()
+
+    _sync_client_name(client)
+    db.session.commit()
+    return '', 204
+
+
+# ── MemberRelationshipType CRUD ───────────────────────────────────────────────
+
+@member_bp.route('/member-relationship-types', methods=['GET'])
+def list_relationship_types():
+    active_only = request.args.get('active', 'true').lower() != 'false'
+    q = models.MemberRelationshipType.query
+    if active_only:
+        q = q.filter_by(is_active=True)
+    types = q.order_by(
+        models.MemberRelationshipType.sort_order,
+        models.MemberRelationshipType.label,
+    ).all()
+    return jsonify({'success': True, 'data': _mrts_schema.dump(types)})
+
+
+@member_bp.route('/member-relationship-types', methods=['POST'])
+def create_relationship_type():
+    try:
+        rtype = _mrt_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    db.session.add(rtype)
+    db.session.commit()
+    return jsonify({'success': True, 'data': _mrt_schema.dump(rtype)}), 201
+
+
+@member_bp.route('/member-relationship-types/<int:type_id>', methods=['PUT'])
+def update_relationship_type(type_id: int):
+    rtype = models.MemberRelationshipType.query.get_or_404(type_id)
+    try:
+        updated = _mrt_schema.load(request.get_json() or {}, instance=rtype, partial=True)
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    db.session.commit()
+    return jsonify({'success': True, 'data': _mrt_schema.dump(updated)})
+
+
+@member_bp.route('/member-relationship-types/<int:type_id>', methods=['DELETE'])
+def delete_relationship_type(type_id: int):
+    rtype = models.MemberRelationshipType.query.get_or_404(type_id)
+    db.session.delete(rtype)
+    db.session.commit()
+    return '', 204

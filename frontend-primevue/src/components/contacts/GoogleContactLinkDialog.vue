@@ -115,6 +115,44 @@
         </DataTable>
       </div>
 
+      <!-- Member picker — shows once a client is chosen -->
+      <Transition name="fade">
+        <div v-if="chosenCandidate" class="flex flex-col gap-2">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+            Link to Member
+            <span v-if="membersLoading" class="ml-1 text-surface-400 normal-case font-normal">Loading…</span>
+          </label>
+          <div v-if="!membersLoading && !clientMembers.length" class="text-xs text-surface-400">
+            No members found for this account — Google contact will be linked to the account only.
+          </div>
+          <div v-else-if="!membersLoading" class="flex flex-wrap gap-2">
+            <button
+              v-for="m in clientMembers"
+              :key="m.id"
+              type="button"
+              class="px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors"
+              :class="chosenMember?.id === m.id
+                ? 'bg-primary text-white border-primary'
+                : 'bg-surface-50 text-surface-700 border-surface-200 hover:border-primary/60'"
+              @click="chosenMember = m"
+            >
+              {{ m.first_name }}{{ m.last_name ? ' ' + m.last_name : '' }}
+              <span v-if="m.is_primary" class="opacity-60 ml-1">(primary)</span>
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors"
+              :class="chosenMember === null
+                ? 'bg-primary text-white border-primary'
+                : 'bg-surface-50 text-surface-500 border-surface-200 hover:border-primary/60'"
+              @click="chosenMember = null"
+            >
+              None
+            </button>
+          </div>
+        </div>
+      </Transition>
+
     </div>
 
     <!-- ── STEP 2: Review data ────────────────────────────────────────────── -->
@@ -441,7 +479,7 @@ import {
   type ContactMatchCandidate,
   type SyncUpdatePayload,
 } from '@/services/googleContactsApi'
-import { clientsApi, type Client } from '@/services/clientsApi'
+import { clientsApi, type Client, type AccountMember } from '@/services/clientsApi'
 import { api } from '@/services/api'
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
@@ -474,6 +512,25 @@ const fullClient      = ref<Client | null>(null)
 
 const manualSearch      = ref<any>(null)
 const clientSuggestions = ref<any[]>([])
+
+// ── Member picker (shown after client is chosen in step 1) ────────────────────
+const clientMembers    = ref<AccountMember[]>([])
+const chosenMember     = ref<AccountMember | null>(null)
+const membersLoading   = ref(false)
+
+async function loadMembersForClient(customerCode: string) {
+  membersLoading.value = true
+  chosenMember.value   = null
+  clientMembers.value  = []
+  try {
+    const members = await clientsApi.listMembers(customerCode)
+    clientMembers.value = members
+    // Auto-select the primary member if there is one
+    chosenMember.value = members.find(m => m.is_primary) ?? members[0] ?? null
+  } catch { /* non-critical */ } finally {
+    membersLoading.value = false
+  }
+}
 
 // ── Forms ─────────────────────────────────────────────────────────────────────
 interface AppForm {
@@ -522,6 +579,8 @@ watch(() => props.modelValue, async (open) => {
     fullClient.value     = null
     manualSearch.value   = null
     matchCandidates.value = []
+    clientMembers.value  = []
+    chosenMember.value   = null
     await loadMatches()
   }
 })
@@ -569,11 +628,13 @@ function onManualSelect(event: { value: any }) {
     score:         0,
     reasons:       [],
   }
+  loadMembersForClient(c.customer_code)
 }
 
 function selectCandidate(c: ContactMatchCandidate) {
   chosenCandidate.value = c
   manualSearch.value    = null
+  loadMembersForClient(c.customer_code)
 }
 
 // ── Step 2: fetch full client + populate forms ────────────────────────────────
@@ -583,6 +644,9 @@ async function proceedToStep2() {
   step.value = 2
   try {
     fullClient.value = await clientsApi.get(chosenCandidate.value.customer_code)
+    // Also ensure members are loaded (in case user skipped auto-load)
+    if (!clientMembers.value.length)
+      await loadMembersForClient(chosenCandidate.value.customer_code)
     populateForms()
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Could not load client data', life: 3000 })
@@ -596,9 +660,11 @@ function populateForms() {
   const c = fullClient.value
   const g = props.contact
   if (!c || !g) return
+  // If there's a chosen member, use their data as the app name/contact fields
+  const m = chosenMember.value
   appForm.value = {
-    first_name:   c.first_name   ?? '',
-    last_name:    c.last_name    ?? '',
+    first_name:   m?.first_name   ?? c.first_name   ?? '',
+    last_name:    m?.last_name    ?? c.last_name    ?? '',
     company_name: c.company_name ?? '',
     contact:      c.contact      ?? '',
     emails: (c.emails  || []).map(e => ({ type: e.type  || 'personal', email:  e.email  || '' })),
@@ -659,7 +725,11 @@ async function linkOnly() {
   if (!props.contact || !chosenCandidate.value) return
   saving.value = true
   try {
-    const r = await googleContactsApi.approve(props.contact.id, chosenCandidate.value.customer_code)
+    const r = await googleContactsApi.approve(
+      props.contact.id,
+      chosenCandidate.value.customer_code,
+      chosenMember.value?.id,
+    )
     toast.add({
       severity: 'success',
       summary: 'Linked',
@@ -681,7 +751,11 @@ async function linkAndSync(target: 'app' | 'google' | 'both') {
   saving.value = true
   try {
     // 1. Approve the link
-    await googleContactsApi.approve(props.contact.id, chosenCandidate.value.customer_code)
+    await googleContactsApi.approve(
+      props.contact.id,
+      chosenCandidate.value.customer_code,
+      chosenMember.value?.id,
+    )
 
     // 2. Sync data in the chosen direction
     const payload: SyncUpdatePayload = {

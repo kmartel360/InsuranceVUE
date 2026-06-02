@@ -34,6 +34,10 @@ api_bp.register_blueprint(google_contacts_bp)
 from .places import places_bp
 api_bp.register_blueprint(places_bp)
 
+# Account Members (personal insureds + commercial contacts)
+from .account_members import member_bp
+api_bp.register_blueprint(member_bp)
+
 # Marketing module
 from .marketing import marketing_bp
 api_bp.register_blueprint(marketing_bp)

@@ -155,7 +155,7 @@ export interface ClientFinancials {
   lifetime_premium: number
 }
 
-// ─── Client Contact ──────────────────────────────────────────────────────────
+// ─── Client Contact (legacy — kept for reference) ────────────────────────────
 
 export interface ClientContact {
   id: number
@@ -173,6 +173,46 @@ export interface ClientContact {
 }
 
 export type ClientContactPayload = Omit<ClientContact, 'id' | 'customer_code' | 'google_contact_id' | 'created_at' | 'updated_at'>
+
+// ─── Account Member ───────────────────────────────────────────────────────────
+
+export interface AccountMember {
+  id: number
+  customer_code: string
+  member_type: 'insured' | 'contact'
+  relationship: string | null
+  first_name: string
+  last_name: string | null
+  dob: string | null
+  phones: PhoneEntry[]
+  emails: EmailEntry[]
+  is_primary: boolean
+  notes: string | null
+  google_contact_id: number | null
+  created_at: string
+  updated_at: string
+}
+
+export type AccountMemberPayload = Omit<AccountMember, 'id' | 'customer_code' | 'google_contact_id' | 'created_at' | 'updated_at'>
+
+export interface MemberRelationshipType {
+  id: number
+  code: string
+  label: string
+  member_type: 'insured' | 'contact' | 'both'
+  is_active: boolean
+  sort_order: number
+}
+
+// ─── Policy Insured ───────────────────────────────────────────────────────────
+
+export interface PolicyInsured {
+  id: number
+  policy_id: number
+  member_id: number
+  role: 'named_insured' | 'additional_insured'
+  member?: AccountMember
+}
 
 export const clientsApi = {
   list(params: {
@@ -211,7 +251,27 @@ export const clientsApi = {
       .then(r => r.data.data)
   },
 
-  // ─── Client contacts ──────────────────────────────────────────
+  // ─── Account Members ───────────────────────────────────────────
+  listMembers(customerCode: string): Promise<AccountMember[]> {
+    return api.get<{ success: boolean; data: AccountMember[] }>(`/clients/${customerCode}/members`)
+      .then(r => r.data.data)
+  },
+
+  createMember(customerCode: string, payload: AccountMemberPayload): Promise<AccountMember> {
+    return api.post<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members`, payload)
+      .then(r => r.data.data)
+  },
+
+  updateMember(customerCode: string, memberId: number, payload: Partial<AccountMemberPayload>): Promise<AccountMember> {
+    return api.put<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members/${memberId}`, payload)
+      .then(r => r.data.data)
+  },
+
+  deleteMember(customerCode: string, memberId: number): Promise<void> {
+    return api.delete(`/clients/${customerCode}/members/${memberId}`).then(() => undefined)
+  },
+
+  // ─── Client contacts (legacy — preserved for backward compat) ─
   listContacts(customerCode: string): Promise<ClientContact[]> {
     return api.get<{ success: boolean; data: ClientContact[] }>(`/clients/${customerCode}/contacts`)
       .then(r => r.data.data)
@@ -230,4 +290,12 @@ export const clientsApi = {
   deleteContact(customerCode: string, contactId: number): Promise<void> {
     return api.delete(`/clients/${customerCode}/contacts/${contactId}`).then(() => undefined)
   },
+
+  // ─── Relationship types (lookup) ───────────────────────────────
+  listRelationshipTypes(activeOnly = true): Promise<MemberRelationshipType[]> {
+    return api.get<{ success: boolean; data: MemberRelationshipType[] }>('/member-relationship-types', {
+      params: { active: activeOnly ? 'true' : 'false' },
+    }).then(r => r.data.data)
+  },
 }
+

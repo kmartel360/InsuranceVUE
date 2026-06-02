@@ -187,6 +187,22 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
 
 
 def _contact_to_dict(c: models.GoogleContact) -> dict:
+    # Resolve display name for matched client via matched_member (avoid removed FK relationships)
+    matched_client_name: str | None = None
+    best_candidate_name: str | None = None
+
+    if c.matched_client_id:
+        mc = models.Client.query.get(c.matched_client_id)
+        matched_client_name = mc.name if mc else None
+
+    if c.best_candidate_id:
+        bc = models.Client.query.get(c.best_candidate_id)
+        best_candidate_name = bc.name if bc else None
+
+    matched_member_id: int | None = None
+    if c.matched_member:
+        matched_member_id = c.matched_member.id
+
     return {
         'id':                   c.id,
         'google_resource_name': c.google_resource_name,
@@ -205,9 +221,10 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
         'match_status':         c.match_status,
         'match_score':          c.match_score,
         'matched_client_id':    c.matched_client_id,
-        'matched_client_name':  c.matched_client.name if c.matched_client else None,
+        'matched_client_name':  matched_client_name,
+        'matched_member_id':    matched_member_id,
         'best_candidate_id':    c.best_candidate_id,
-        'best_candidate_name':  c.best_candidate.name if c.best_candidate else None,
+        'best_candidate_name':  best_candidate_name,
     }
 
 
@@ -359,35 +376,37 @@ def sync_contacts():
 @google_contacts_bp.route('/by-client/<string:customer_code>', methods=['GET'])
 def get_contacts_for_client(customer_code: str):
     """
-    Return all GoogleContact records that are linked (approved) to a given client.
-    Also returns contacts for ALL users (not just the requester) so that the client
-    detail page can show every linked/pending contact regardless of whose account
-    synced it.
+    Return all GoogleContact records linked to any AccountMember of this client.
     """
     user, err = _require_auth()
     if err:
         return err
 
-    # Query via junction table so multi-linked contacts all appear
-    links = (
-        models.GoogleContactClient.query
-        .filter_by(customer_code=customer_code)
+    # All members of this client that have a google_contact link
+    members = (
+        models.AccountMember.query
+        .filter(
+            models.AccountMember.customer_code == customer_code,
+            models.AccountMember.google_contact_id.isnot(None),
+        )
         .all()
     )
-    contact_ids = [l.google_contact_id for l in links]
+    gc_ids = [m.google_contact_id for m in members]
     contacts = (
         models.GoogleContact.query
-        .filter(models.GoogleContact.id.in_(contact_ids))
+        .filter(models.GoogleContact.id.in_(gc_ids))
         .order_by(models.GoogleContact.display_name)
         .all()
-    ) if contact_ids else []
+    ) if gc_ids else []
 
-    # Annotate each contact with its label for this client
-    label_map = {l.google_contact_id: l.label for l in links}
+    # Build member context per contact
+    member_map = {m.google_contact_id: m for m in members}
     result = []
     for c in contacts:
         d = _contact_to_dict(c)
-        d['link_label'] = label_map.get(c.id)
+        m = member_map.get(c.id)
+        d['linked_member_id']   = m.id if m else None
+        d['linked_member_name'] = f"{m.first_name}{' ' + m.last_name if m.last_name else ''}" if m else None
         result.append(d)
 
     return jsonify({'success': True, 'data': result})
@@ -502,29 +521,45 @@ def approve_match(contact_id: int):
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 
-    contact.matched_client_id = customer_code
+    body2 = request.get_json() or {}
+    member_id = body2.get('member_id')  # optional: link to specific member
+
+    # Find or fall back to primary insured member of the client
+    member: models.AccountMember | None = None
+    if member_id:
+        member = models.AccountMember.query.filter_by(
+            id=member_id, customer_code=customer_code
+        ).first()
+    if not member:
+        member = (
+            models.AccountMember.query
+            .filter_by(customer_code=customer_code, is_primary=True)
+            .first()
+            or models.AccountMember.query
+            .filter_by(customer_code=customer_code)
+            .order_by(models.AccountMember.id)
+            .first()
+        )
+
+    if member:
+        # Clear any previous Google link on that member
+        models.AccountMember.query.filter(
+            models.AccountMember.google_contact_id == contact.id,
+            models.AccountMember.id != member.id,
+        ).update({'google_contact_id': None})
+        member.google_contact_id = contact.id
+        contact.matched_member_id = member.id
+
+    contact.matched_client_id = customer_code  # keep for backward-compat display
     contact.match_status      = 'approved'
     contact.updated_at        = datetime.utcnow()
-
-    # Upsert into junction table (handles first link and re-links)
-    label = (request.get_json() or {}).get('label')  # optional e.g. "personal" / "business"
-    existing_link = models.GoogleContactClient.query.filter_by(
-        google_contact_id=contact.id, customer_code=customer_code
-    ).first()
-    if not existing_link:
-        db.session.add(models.GoogleContactClient(
-            google_contact_id=contact.id,
-            customer_code=customer_code,
-            label=label,
-        ))
-    elif label is not None:
-        existing_link.label = label
 
     db.session.commit()
 
     logger.info(
-        'User %s approved Google contact %s → client %s (%s)',
-        user.id, contact.google_resource_name, customer_code, client.name
+        'User %s approved Google contact %s → client %s member %s',
+        user.id, contact.google_resource_name, customer_code,
+        member.id if member else None,
     )
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
 
@@ -540,11 +575,12 @@ def reject_match(contact_id: int):
     if not contact:
         return jsonify({'error': 'Contact not found'}), 404
 
-    contact.match_status      = 'rejected'
-    contact.matched_client_id = None
-    contact.updated_at        = datetime.utcnow()
-    # Clear all junction links on rejection
-    models.GoogleContactClient.query.filter_by(google_contact_id=contact.id).delete()
+    contact.match_status       = 'rejected'
+    contact.matched_client_id  = None
+    contact.matched_member_id  = None
+    contact.updated_at         = datetime.utcnow()
+    # Clear google_contact_id on any linked members
+    models.AccountMember.query.filter_by(google_contact_id=contact.id).update({'google_contact_id': None})
     db.session.commit()
 
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
@@ -561,22 +597,22 @@ def reset_match(contact_id: int):
     if not contact:
         return jsonify({'error': 'Contact not found'}), 404
 
-    contact.match_status      = 'pending'
-    contact.matched_client_id = None
-    contact.updated_at        = datetime.utcnow()
-    # Clear all junction links on reset
-    models.GoogleContactClient.query.filter_by(google_contact_id=contact.id).delete()
+    contact.match_status       = 'pending'
+    contact.matched_client_id  = None
+    contact.matched_member_id  = None
+    contact.updated_at         = datetime.utcnow()
+    # Clear google_contact_id on any linked members
+    models.AccountMember.query.filter_by(google_contact_id=contact.id).update({'google_contact_id': None})
     db.session.commit()
 
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
 
 
-@google_contacts_bp.route('/<int:contact_id>/clients/<string:customer_code>', methods=['DELETE'])
-def unlink_client(contact_id: int, customer_code: str):
+@google_contacts_bp.route('/<int:contact_id>/unlink', methods=['POST'])
+def unlink_member(contact_id: int):
     """
-    Remove a single client link from a Google contact.
-    If it was the primary (matched_client_id), promote another linked client
-    as primary or null it out and set status back to pending.
+    Unlink a Google contact from its matched AccountMember.
+    Resets match_status to pending.
     """
     user, err = _require_auth()
     if err:
@@ -586,26 +622,13 @@ def unlink_client(contact_id: int, customer_code: str):
     if not contact:
         return jsonify({'error': 'Contact not found'}), 404
 
-    link = models.GoogleContactClient.query.filter_by(
-        google_contact_id=contact.id, customer_code=customer_code
-    ).first()
-    if not link:
-        return jsonify({'error': 'Link not found'}), 404
+    # Clear google_contact_id on all linked members
+    models.AccountMember.query.filter_by(google_contact_id=contact.id).update({'google_contact_id': None})
 
-    db.session.delete(link)
-
-    # Update primary matched_client_id if this was it
-    if contact.matched_client_id == customer_code:
-        remaining = models.GoogleContactClient.query.filter_by(
-            google_contact_id=contact.id
-        ).first()
-        if remaining:
-            contact.matched_client_id = remaining.customer_code
-        else:
-            contact.matched_client_id = None
-            contact.match_status      = 'pending'
-
-    contact.updated_at = datetime.utcnow()
+    contact.matched_client_id = None
+    contact.matched_member_id = None
+    contact.match_status      = 'pending'
+    contact.updated_at        = datetime.utcnow()
     db.session.commit()
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
 
@@ -659,6 +682,9 @@ def sync_update(contact_id: int):
     if not client:
         return jsonify({'error': 'Linked client not found'}), 404
 
+    # The specific member this contact is linked to (may be None for legacy links)
+    member: models.AccountMember | None = contact.matched_member
+
     body = request.get_json() or {}
     update_app    = body.get('update_app', True)
     update_google = body.get('update_google', False)
@@ -669,33 +695,48 @@ def sync_update(contact_id: int):
 
     # ── Update app client ────────────────────────────────────────────────────
     if update_app and app_data:
-        scalar_fields = (
-            'first_name', 'last_name', 'company_name',
-            'address1', 'city', 'province', 'postal_code',
-        )
-        for field in scalar_fields:
+        # Update the matched member's personal data
+        if member:
+            for field in ('first_name', 'last_name'):
+                if field in app_data:
+                    setattr(member, field, app_data[field] or None)
+            if 'emails' in app_data:
+                member.emails = [
+                    {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
+                    for e in (app_data['emails'] or []) if e.get('email')
+                ]
+            if 'phones' in app_data:
+                member.phones = [
+                    {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
+                    for p in (app_data['phones'] or []) if p.get('number')
+                ]
+
+        # Update account-level address and company info on Client
+        for field in ('company_name', 'address1', 'city', 'province', 'postal_code'):
             if field in app_data:
                 setattr(client, field, app_data[field] or None)
 
-        if 'emails' in app_data:
-            client.emails = [
-                {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
-                for e in (app_data['emails'] or []) if e.get('email')
-            ]
-        if 'phones' in app_data:
-            client.phones = [
-                {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
-                for p in (app_data['phones'] or []) if p.get('number')
-            ]
+        # Account-level emails/phones only if no member or commercial
+        if not member or client.customer_type == 'commercial':
+            if 'emails' in app_data:
+                client.emails = [
+                    {'type': e.get('type', 'personal'), 'email': e.get('email', '')}
+                    for e in (app_data['emails'] or []) if e.get('email')
+                ]
+            if 'phones' in app_data:
+                client.phones = [
+                    {'type': p.get('type', 'mobile'), 'number': p.get('number', '')}
+                    for p in (app_data['phones'] or []) if p.get('number')
+                ]
 
-        # Rebuild the display name
+        # Rebuild display name
         if client.customer_type == 'commercial':
             client.name = client.company_name or client.name
         else:
-            parts = [client.first_name, client.last_name]
-            display = ' '.join(p for p in parts if p)
-            if display:
-                client.name = display
+            from .account_members import _auto_name
+            new_name = _auto_name(client)
+            if new_name:
+                client.name = new_name
 
         # Increment version for optimistic-lock consumers
         client._version = (client._version or 1) + 1

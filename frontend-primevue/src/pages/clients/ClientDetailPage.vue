@@ -177,15 +177,15 @@
           </template>
         </Card>
 
-        <!-- ── Client Contacts card ──────────────────────────── -->
-        <Card v-if="client.customer_type === 'commercial'" class="!shadow-sm">
+        <!-- ── Account Members card ──────────────────────────── -->
+        <Card class="!shadow-sm">
           <template #title>
             <div class="flex items-center justify-between">
               <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
-                Contacts
-                <span v-if="clientContacts.length" class="text-xs text-surface-400 font-normal ml-1">
-                  ({{ clientContacts.length }})
+                {{ client.customer_type === 'commercial' ? 'Contacts' : 'Members' }}
+                <span v-if="accountMembers.length" class="text-xs text-surface-400 font-normal ml-1">
+                  ({{ accountMembers.length }})
                 </span>
               </span>
               <Button
@@ -193,45 +193,52 @@
                 text
                 rounded
                 size="small"
-                v-tooltip.top="'Add contact'"
-                @click="openContactForm(null)"
+                v-tooltip.top="client.customer_type === 'commercial' ? 'Add contact' : 'Add member'"
+                @click="openMemberForm(null)"
               />
             </div>
           </template>
           <template #content>
-            <div v-if="contactsLoading" class="flex justify-center py-4">
+            <div v-if="membersLoading" class="flex justify-center py-4">
               <i class="pi pi-spin pi-spinner text-surface-400" />
             </div>
 
-            <div v-else-if="clientContacts.length" class="flex flex-col divide-y divide-surface-100">
+            <div v-else-if="accountMembers.length" class="flex flex-col divide-y divide-surface-100">
               <div
-                v-for="c in clientContacts"
-                :key="c.id"
+                v-for="m in accountMembers"
+                :key="m.id"
                 class="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0"
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <p class="text-sm font-semibold text-surface-900 m-0">
-                      {{ c.first_name }}{{ c.last_name ? ' ' + c.last_name : '' }}
+                      {{ m.first_name }}{{ m.last_name ? ' ' + m.last_name : '' }}
                     </p>
-                    <Tag v-if="c.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
+                    <Tag v-if="m.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
                     <i
-                      v-if="c.google_contact_id"
+                      v-if="m.google_contact_id"
                       class="pi pi-google text-xs text-surface-400"
                       v-tooltip.top="'Synced from Google Contacts'"
                     />
                   </div>
-                  <p v-if="c.role" class="text-xs text-surface-500 m-0">{{ c.role }}</p>
-                  <a
-                    v-if="c.phone"
-                    :href="'tel:' + c.phone"
-                    class="text-xs text-primary hover:underline block"
-                  >{{ c.phone }}</a>
-                  <a
-                    v-if="c.email"
-                    :href="'mailto:' + c.email"
-                    class="text-xs text-primary hover:underline block truncate"
-                  >{{ c.email }}</a>
+                  <p v-if="m.relationship" class="text-xs text-surface-500 m-0 capitalize">{{ m.relationship }}</p>
+                  <p v-if="m.dob" class="text-xs text-surface-400 m-0">DOB: {{ m.dob }}</p>
+                  <template v-if="m.phones?.length">
+                    <a
+                      v-for="ph in m.phones.slice(0,1)"
+                      :key="ph.number"
+                      :href="'tel:' + ph.number"
+                      class="text-xs text-primary hover:underline block"
+                    >{{ ph.number }}</a>
+                  </template>
+                  <template v-if="m.emails?.length">
+                    <a
+                      v-for="em in m.emails.slice(0,1)"
+                      :key="em.email"
+                      :href="'mailto:' + em.email"
+                      class="text-xs text-primary hover:underline block truncate"
+                    >{{ em.email }}</a>
+                  </template>
                 </div>
                 <div class="flex shrink-0">
                   <Button
@@ -240,7 +247,7 @@
                     rounded
                     size="small"
                     v-tooltip.top="'Edit'"
-                    @click="openContactForm(c)"
+                    @click="openMemberForm(m)"
                   />
                   <Button
                     icon="pi pi-trash"
@@ -249,25 +256,109 @@
                     size="small"
                     severity="danger"
                     v-tooltip.top="'Delete'"
-                    @click="deleteContact(c)"
+                    @click="deleteMember(m)"
                   />
                 </div>
               </div>
             </div>
 
             <div v-else class="text-center py-2">
-              <p class="text-sm text-surface-500 m-0 mb-3">No contacts added</p>
+              <p class="text-sm text-surface-500 m-0 mb-3">
+                No {{ client.customer_type === 'commercial' ? 'contacts' : 'members' }} added
+              </p>
               <Button
-                label="Add Contact"
+                :label="client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member'"
                 icon="pi pi-plus"
                 size="small"
                 severity="secondary"
                 outlined
-                @click="openContactForm(null)"
+                @click="openMemberForm(null)"
               />
             </div>
           </template>
         </Card>
+
+        <!-- ── Member / Contact form dialog ──────────────────── -->
+        <Dialog
+          v-model:visible="memberFormVisible"
+          :header="memberFormMember ? 'Edit Member' : (client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member')"
+          :style="{ width: '480px' }"
+          modal
+        >
+          <div class="flex flex-col gap-4 pt-1">
+            <!-- member_type — only show for commercial where choice is meaningful -->
+            <div v-if="client.customer_type === 'commercial'" class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
+              <Select
+                v-model="memberForm.member_type"
+                :options="[{ label: 'Insured', value: 'insured' }, { label: 'Contact', value: 'contact' }]"
+                optionLabel="label"
+                optionValue="value"
+                class="w-full"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-400">*</span></label>
+                <InputText v-model="memberForm.first_name" class="w-full" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+                <InputText v-model="memberForm.last_name" class="w-full" />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
+              <Select
+                v-model="memberForm.relationship"
+                :options="relationshipTypeOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select…"
+                class="w-full"
+                showClear
+              />
+            </div>
+
+            <div v-if="memberForm.member_type === 'insured'" class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
+              <DatePicker v-model="memberForm.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone</label>
+              <InputText v-model="memberFormPhone" placeholder="e.g. 416-555-1234" class="w-full" />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email</label>
+              <InputText v-model="memberFormEmail" placeholder="e.g. name@example.com" class="w-full" />
+            </div>
+
+            <div class="flex items-center gap-2">
+              <Checkbox v-model="memberForm.is_primary" binary inputId="memberPrimary" />
+              <label for="memberPrimary" class="text-sm text-surface-700">Primary member</label>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+              <Textarea v-model="memberForm.notes" rows="2" class="w-full" />
+            </div>
+          </div>
+
+          <template #footer>
+            <Button label="Cancel" severity="secondary" @click="memberFormVisible = false" />
+            <Button
+              label="Save"
+              icon="pi pi-check"
+              :loading="memberFormSaving"
+              :disabled="!memberForm.first_name.trim()"
+              @click="saveMember"
+            />
+          </template>
+        </Dialog>
 
         <!-- ── Google Contact card ─────────────────────────────── -->
         <Card class="!shadow-sm">
@@ -311,7 +402,7 @@
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ gc.display_name }}</p>
                   <div class="flex items-center gap-1.5">
-                    <Tag v-if="gc.link_label" :value="gc.link_label" severity="secondary" class="!text-xs !py-0" />
+                    <Tag v-if="gc.linked_member_name" :value="gc.linked_member_name" severity="secondary" class="!text-xs !py-0" />
                     <p v-if="gc.synced_at" class="text-xs text-surface-400 m-0">
                       Synced {{ new Date(gc.synced_at).toLocaleDateString() }}
                     </p>
@@ -1202,64 +1293,6 @@
       :client-email="clientPrimaryEmail"
     />
 
-    <!-- ── Client Contact add/edit dialog ────────────────────────────────── -->
-    <Dialog
-      v-model:visible="contactFormVisible"
-      :header="contactFormContact ? 'Edit Contact' : 'Add Contact'"
-      :style="{ width: '420px' }"
-      modal
-    >
-      <div class="flex flex-col gap-4 pt-1">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">First Name *</label>
-            <InputText v-model="contactForm.first_name" class="w-full" placeholder="First" />
-          </div>
-          <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Last Name</label>
-            <InputText v-model="contactForm.last_name" class="w-full" placeholder="Last" />
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Role / Title</label>
-          <InputText v-model="contactForm.role" class="w-full" placeholder="e.g. Owner, Accountant" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Phone</label>
-          <InputText v-model="contactForm.phone" class="w-full" placeholder="555-123-4567" />
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Email</label>
-          <InputText v-model="contactForm.email" class="w-full" placeholder="name@example.com" />
-        </div>
-        <div class="flex items-center gap-2">
-          <input
-            id="contact-primary"
-            v-model="contactForm.is_primary"
-            type="checkbox"
-            class="accent-primary"
-          />
-          <label for="contact-primary" class="text-sm text-surface-700 cursor-pointer select-none">
-            Primary contact
-          </label>
-        </div>
-        <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Notes</label>
-          <Textarea v-model="contactForm.notes" rows="2" class="w-full" autoResize />
-        </div>
-      </div>
-      <template #footer>
-        <Button label="Cancel" severity="secondary" @click="contactFormVisible = false" />
-        <Button
-          :label="contactFormContact ? 'Save' : 'Add'"
-          icon="pi pi-check"
-          :loading="contactFormSaving"
-          :disabled="!contactForm.first_name.trim()"
-          @click="saveContact"
-        />
-      </template>
-    </Dialog>
-
     <!-- ── Google Contact Sync dialog ───────────────────────────────────── -->
     <GoogleContactSyncDialog
       v-model="gcSyncVisible"
@@ -1344,7 +1377,7 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
-import { clientsApi, type Client, type Policy, type PolicyEvent, type ClientContact } from '@/services/clientsApi'
+import { clientsApi, type Client, type Policy, type PolicyEvent, type AccountMember, type AccountMemberPayload, type MemberRelationshipType } from '@/services/clientsApi'
 import Textarea from 'primevue/textarea'
 import { api } from '@/services/api'
 import { listCoverageSchemas, type CoverageSchemaRecord } from '@/services/coverageSchemaApi'
@@ -1827,102 +1860,150 @@ function sendEmail() {
 
 const customerCode = computed(() => route.params['id'] as string)
 
-// ── Client Contacts ────────────────────────────────────────────────────────
-const clientContacts = ref<ClientContact[]>([])
-const contactsLoading = ref(false)
-const contactFormVisible = ref(false)
-const contactFormSaving = ref(false)
-const contactFormContact = ref<ClientContact | null>(null)
+// ── Account Members ────────────────────────────────────────────────────────
+const accountMembers      = ref<AccountMember[]>([])
+const membersLoading      = ref(false)
+const memberFormVisible   = ref(false)
+const memberFormSaving    = ref(false)
+const memberFormMember    = ref<AccountMember | null>(null)
+const relationshipTypes   = ref<MemberRelationshipType[]>([])
 
-const emptyContactForm = () => ({
+const relationshipTypeOptions = computed(() =>
+  relationshipTypes.value.map(r => ({ label: r.label, value: r.code }))
+)
+
+const emptyMemberForm = () => ({
+  member_type: 'insured' as 'insured' | 'contact',
+  relationship: null as string | null,
   first_name: '',
   last_name: '',
-  role: '',
-  phone: '',
-  email: '',
+  dob: null as Date | null,
   is_primary: false,
   notes: '',
 })
-const contactForm = ref(emptyContactForm())
+const memberForm      = ref(emptyMemberForm())
+// Simple single-value phone/email helpers for the form
+const memberFormPhone = ref('')
+const memberFormEmail = ref('')
 
-async function loadContacts() {
-  contactsLoading.value = true
+async function loadMembers() {
+  membersLoading.value = true
   try {
-    clientContacts.value = await clientsApi.listContacts(customerCode.value)
+    accountMembers.value = await clientsApi.listMembers(customerCode.value)
   } catch {
-    clientContacts.value = []
+    accountMembers.value = []
   } finally {
-    contactsLoading.value = false
+    membersLoading.value = false
   }
 }
 
-function openContactForm(c: ClientContact | null) {
-  contactFormContact.value = c
-  contactForm.value = c
-    ? { first_name: c.first_name, last_name: c.last_name ?? '', role: c.role ?? '', phone: c.phone ?? '', email: c.email ?? '', is_primary: c.is_primary, notes: c.notes ?? '' }
-    : emptyContactForm()
-  contactFormVisible.value = true
+async function loadRelationshipTypes() {
+  try {
+    relationshipTypes.value = await clientsApi.listRelationshipTypes()
+  } catch { /* non-critical */ }
 }
 
-async function saveContact() {
-  if (!contactForm.value.first_name.trim()) return
-  contactFormSaving.value = true
-  try {
-    const payload = {
-      first_name: contactForm.value.first_name.trim(),
-      last_name:  contactForm.value.last_name?.trim() || null,
-      role:       contactForm.value.role?.trim()      || null,
-      phone:      contactForm.value.phone?.trim()     || null,
-      email:      contactForm.value.email?.trim()     || null,
-      is_primary: contactForm.value.is_primary,
-      notes:      contactForm.value.notes?.trim()     || null,
+function openMemberForm(m: AccountMember | null) {
+  memberFormMember.value = m
+  if (m) {
+    memberForm.value = {
+      member_type:  m.member_type,
+      relationship: m.relationship,
+      first_name:   m.first_name,
+      last_name:    m.last_name ?? '',
+      dob:          m.dob ? new Date(m.dob) : null,
+      is_primary:   m.is_primary,
+      notes:        m.notes ?? '',
     }
-    if (contactFormContact.value) {
-      const updated = await clientsApi.updateContact(customerCode.value, contactFormContact.value.id, payload)
-      const idx = clientContacts.value.findIndex(c => c.id === updated.id)
-      if (idx !== -1) clientContacts.value[idx] = updated
-      // If promoted to primary, demote others locally
+    memberFormPhone.value = m.phones?.[0]?.number ?? ''
+    memberFormEmail.value = m.emails?.[0]?.email  ?? ''
+  } else {
+    memberForm.value = {
+      ...emptyMemberForm(),
+      member_type: client.value?.customer_type === 'commercial' ? 'contact' : 'insured',
+    }
+    memberFormPhone.value = ''
+    memberFormEmail.value = ''
+  }
+  memberFormVisible.value = true
+}
+
+async function saveMember() {
+  if (!memberForm.value.first_name.trim()) return
+  memberFormSaving.value = true
+  try {
+    const phones = memberFormPhone.value.trim()
+      ? [{ type: 'mobile', number: memberFormPhone.value.trim() }]
+      : (memberFormMember.value?.phones ?? [])
+    const emails = memberFormEmail.value.trim()
+      ? [{ type: 'personal', email: memberFormEmail.value.trim() }]
+      : (memberFormMember.value?.emails ?? [])
+
+    const payload: AccountMemberPayload = {
+      member_type:  memberForm.value.member_type,
+      relationship: memberForm.value.relationship || null,
+      first_name:   memberForm.value.first_name.trim(),
+      last_name:    memberForm.value.last_name?.trim() || null,
+      dob:          memberForm.value.dob
+        ? memberForm.value.dob.toISOString().slice(0, 10)
+        : null,
+      phones,
+      emails,
+      is_primary:   memberForm.value.is_primary,
+      notes:        memberForm.value.notes?.trim() || null,
+    }
+
+    if (memberFormMember.value) {
+      const updated = await clientsApi.updateMember(customerCode.value, memberFormMember.value.id, payload)
+      const idx = accountMembers.value.findIndex(m => m.id === updated.id)
+      if (idx !== -1) accountMembers.value[idx] = updated
       if (updated.is_primary)
-        clientContacts.value = clientContacts.value.map(c =>
-          c.id !== updated.id ? { ...c, is_primary: false } : c
+        accountMembers.value = accountMembers.value.map(m =>
+          m.id !== updated.id && m.member_type === updated.member_type ? { ...m, is_primary: false } : m
         )
+      // Reload client name (server may have changed it)
+      load()
     } else {
-      const created = await clientsApi.createContact(customerCode.value, payload)
+      const created = await clientsApi.createMember(customerCode.value, payload)
       if (created.is_primary)
-        clientContacts.value = clientContacts.value.map(c => ({ ...c, is_primary: false }))
-      clientContacts.value.push(created)
-      clientContacts.value.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
+        accountMembers.value = accountMembers.value.map(m =>
+          m.member_type === created.member_type ? { ...m, is_primary: false } : m
+        )
+      accountMembers.value.push(created)
+      accountMembers.value.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
+      load()
     }
-    contactFormVisible.value = false
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Contact saved', life: 2500 })
+    memberFormVisible.value = false
+    toast.add({ severity: 'success', summary: 'Saved', detail: 'Member saved', life: 2500 })
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save contact', life: 3000 })
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save member', life: 3000 })
   } finally {
-    contactFormSaving.value = false
+    memberFormSaving.value = false
   }
 }
 
-async function deleteContact(c: ClientContact) {
+async function deleteMember(m: AccountMember) {
   confirm.require({
-    message: `Remove ${c.first_name}${c.last_name ? ' ' + c.last_name : ''} from this client?`,
-    header: 'Delete Contact',
+    message: `Remove ${m.first_name}${m.last_name ? ' ' + m.last_name : ''} from this account?`,
+    header: 'Delete Member',
     icon: 'pi pi-exclamation-triangle',
     acceptLabel: 'Delete',
     rejectLabel: 'Cancel',
     accept: async () => {
       try {
-        await clientsApi.deleteContact(customerCode.value, c.id)
-        clientContacts.value = clientContacts.value.filter(x => x.id !== c.id)
-        toast.add({ severity: 'success', summary: 'Deleted', detail: 'Contact removed', life: 2500 })
+        await clientsApi.deleteMember(customerCode.value, m.id)
+        accountMembers.value = accountMembers.value.filter(x => x.id !== m.id)
+        load()
+        toast.add({ severity: 'success', summary: 'Deleted', detail: 'Member removed', life: 2500 })
       } catch {
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete contact', life: 3000 })
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete member', life: 3000 })
       }
     },
   })
 }
 
 // ── Google Contact section ──────────────────────────────────────────────────
-type LinkedGoogleContact = GoogleContact & { link_label: string | null }
+type LinkedGoogleContact = GoogleContact & { linked_member_id: number | null; linked_member_name: string | null }
 
 const gcLoading = ref(false)
 const linkedGoogleContacts = ref<LinkedGoogleContact[]>([])
@@ -1936,7 +2017,7 @@ async function loadLinkedGoogleContact() {
   gcLoading.value = true
   try {
     const res = await googleContactsApi.byClient(customerCode.value)
-    linkedGoogleContacts.value = (res.data?.data ?? []) as LinkedGoogleContact[]
+    linkedGoogleContacts.value = (res.data?.data ?? []) as unknown as LinkedGoogleContact[]
   } catch {
     linkedGoogleContacts.value = []
   } finally {
@@ -1955,13 +2036,13 @@ function openGcSync(contact: GoogleContact) {
 
 function onGcSynced(updated: GoogleContact) {
   const idx = linkedGoogleContacts.value.findIndex(c => c.id === updated.id)
-  if (idx !== -1) linkedGoogleContacts.value[idx] = { ...updated, link_label: linkedGoogleContacts.value[idx].link_label }
-  else linkedGoogleContacts.value.push({ ...updated, link_label: null })
+  if (idx !== -1) linkedGoogleContacts.value[idx] = { ...updated, linked_member_id: linkedGoogleContacts.value[idx].linked_member_id, linked_member_name: linkedGoogleContacts.value[idx].linked_member_name }
+  else linkedGoogleContacts.value.push({ ...updated, linked_member_id: null, linked_member_name: null })
 }
 
 async function unlinkGc(gc: LinkedGoogleContact) {
   try {
-    await googleContactsApi.unlinkClient(gc.id, customerCode.value)
+    await googleContactsApi.unlink(gc.id)
     linkedGoogleContacts.value = linkedGoogleContacts.value.filter(c => c.id !== gc.id)
     toast.add({ severity: 'success', summary: 'Unlinked', detail: `${gc.display_name} unlinked`, life: 3000 })
   } catch {
@@ -2380,7 +2461,8 @@ onMounted(() => {
   }
   load()
   loadLinkedGoogleContact()
-  loadContacts()
+  loadMembers()
+  loadRelationshipTypes()
   // Load active coverage schemas for the coverage dropdown menu
   listCoverageSchemas(true).then(schemas => { coverageSchemas.value = schemas }).catch(() => {})
 })
