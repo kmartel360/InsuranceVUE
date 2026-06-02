@@ -8,6 +8,46 @@
     @hide="onHide"
   >
     <div v-if="policy">
+      <!-- Named Insureds (renewal only) -->
+      <div v-if="action === 'renewal' && members.length > 0" class="flex flex-col gap-1.5 mb-4">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</label>
+        <div class="flex flex-col gap-1.5">
+          <div
+            v-for="m in members"
+            :key="m.id"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
+            :class="selectedMemberIds.includes(m.id)
+              ? 'border-primary bg-primary/5'
+              : 'border-surface-200 bg-surface-50 hover:border-surface-300'"
+          >
+            <i class="pi pi-building text-sm text-surface-400 shrink-0" v-if="m.member_type === 'entity'" />
+            <i class="pi pi-user text-sm text-surface-400 shrink-0" v-else />
+            <div class="flex-1 min-w-0">
+              <span class="text-sm font-semibold text-surface-900">
+                {{ m.member_type === 'entity' ? (m.company_name ?? '—') : `${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() }}
+              </span>
+              <span v-if="m.is_primary" class="ml-2 text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5">Primary</span>
+              <span v-if="m.relationship" class="ml-1.5 text-xs text-surface-400">{{ m.relationship }}</span>
+            </div>
+            <Button
+              v-if="!selectedMemberIds.includes(m.id)"
+              icon="pi pi-plus"
+              text rounded size="small"
+              v-tooltip.top="'Add as named insured'"
+              @click="toggleMember(m.id)"
+            />
+            <Button
+              v-else
+              icon="pi pi-check"
+              text rounded size="small"
+              severity="secondary"
+              v-tooltip.top="'Remove'"
+              @click="toggleMember(m.id)"
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- Policy info banner -->
       <div class="rounded-lg border px-4 py-3 mb-5 text-sm" :class="bannerClass">
         <div class="flex flex-wrap gap-x-6 gap-y-1.5">
@@ -187,7 +227,7 @@ import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
 import { api } from '@/services/api'
 import { activitiesApi, type ActivityType, type ActivityPriority } from '@/services/activitiesApi'
-import type { Policy } from '@/services/clientsApi'
+import type { Policy, AccountMember } from '@/services/clientsApi'
 
 type PolicyAction = 'renewal' | 'policy_change' | 'cancel' | 'reinstate' | 'non_renew' | 'lapse'
 
@@ -213,9 +253,19 @@ const props = withDefaults(defineProps<{
   policy: Policy | null
   action?: PolicyAction
   clientCustomerCode?: string
+  members?: AccountMember[]
 }>(), {
   action: 'renewal',
+  members: () => [],
 })
+
+const selectedMemberIds = ref<number[]>([])
+
+function toggleMember(id: number) {
+  const idx = selectedMemberIds.value.indexOf(id)
+  if (idx === -1) selectedMemberIds.value.push(id)
+  else selectedMemberIds.value.splice(idx, 1)
+}
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
@@ -385,6 +435,9 @@ watch(
       notes: '',
     }
 
+    // Pre-populate named insureds from existing policy_insureds
+    selectedMemberIds.value = (props.policy.policy_insureds ?? []).map(pi => pi.member_id)
+
     // Reset activity fields
     logActivity.value = false
     activityTitle.value = defaultActivityTitle(props.action, props.policy.policy_number)
@@ -453,6 +506,8 @@ async function submit() {
   try {
     const f = form.value
     const payload: Record<string, any> = { action: props.action }
+
+    if (selectedMemberIds.value.length > 0) payload.named_insured_ids = selectedMemberIds.value
 
     if (f.start_date)                payload.start_date                = f.start_date
     if (f.expiry_date)               payload.expiry_date               = f.expiry_date

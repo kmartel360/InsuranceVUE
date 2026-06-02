@@ -14,6 +14,46 @@
         Commission and statement details are set at issue time.
       </div>
 
+      <!-- Named Insureds (first-class, top of form) -->
+      <div v-if="(members ?? []).length > 0" class="flex flex-col gap-1.5">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</label>
+        <div class="flex flex-col gap-1.5">
+          <div
+            v-for="m in members"
+            :key="m.id"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
+            :class="selectedMemberIds.includes(m.id)
+              ? 'border-primary bg-primary/5'
+              : 'border-surface-200 bg-surface-50 hover:border-surface-300'"
+          >
+            <i class="pi pi-building text-sm text-surface-400 shrink-0" v-if="m.member_type === 'entity'" />
+            <i class="pi pi-user text-sm text-surface-400 shrink-0" v-else />
+            <div class="flex-1 min-w-0">
+              <span class="text-sm font-semibold text-surface-900">
+                {{ m.member_type === 'entity' ? (m.company_name ?? '—') : `${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() }}
+              </span>
+              <span v-if="m.is_primary" class="ml-2 text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5">Primary</span>
+              <span v-if="m.relationship" class="ml-1.5 text-xs text-surface-400">{{ m.relationship }}</span>
+            </div>
+            <Button
+              v-if="!selectedMemberIds.includes(m.id)"
+              icon="pi pi-plus"
+              text rounded size="small"
+              v-tooltip.top="'Add as named insured'"
+              @click="toggleMember(m.id)"
+            />
+            <Button
+              v-else
+              icon="pi pi-check"
+              text rounded size="small"
+              severity="secondary"
+              v-tooltip.top="'Remove'"
+              @click="toggleMember(m.id)"
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- Row 1: Policy number + Billing type -->
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
@@ -109,29 +149,6 @@
             class="w-full"
           />
         </div>
-      </div>
-
-      <!-- Named Insureds (shown when account members are available) -->
-      <div v-if="(members ?? []).length > 0" class="flex flex-col gap-2">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="m in members"
-            :key="m.id"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
-            :class="selectedMemberIds.includes(m.id)
-              ? 'bg-primary/10 border-primary text-primary font-semibold'
-              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
-            @click="toggleMember(m.id)"
-          >
-            <i class="pi pi-user text-xs" />
-            {{ m.first_name }} {{ m.last_name ?? '' }}
-            <span v-if="m.is_primary" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
-            <i v-if="m.google_contact_id" class="pi pi-google text-xs opacity-60" v-tooltip.top="'Linked to Google Contact'" />
-          </button>
-        </div>
-        <p class="text-xs text-surface-400 m-0">Click to select named insureds for this policy.</p>
       </div>
 
       <!-- Validation error -->

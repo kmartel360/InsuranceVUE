@@ -1088,6 +1088,7 @@
       :policy="actionPolicy"
       :action="actionType"
       :client-customer-code="customerCode"
+      :members="nonEntityMembers"
       @success="onActionSuccess"
       @error="onActionError"
     />
