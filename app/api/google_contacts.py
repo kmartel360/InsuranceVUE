@@ -427,15 +427,17 @@ def list_contacts():
     else:
         q = q.order_by(models.GoogleContact.display_name)
 
-    contacts = q.all()
-
     if search:
-        contacts = [
-            c for c in contacts
-            if search in (c.display_name or '').lower()
-            or search in (c.organization or '').lower()
-            or any(search in (e.get('value', '')).lower() for e in (c.emails or []))
-        ]
+        search_pat = f'%{search}%'
+        q = q.filter(
+            db.or_(
+                models.GoogleContact.display_name.ilike(search_pat),
+                models.GoogleContact.organization.ilike(search_pat),
+                db.cast(models.GoogleContact.emails, db.Text).ilike(search_pat),
+            )
+        )
+
+    contacts = q.all()
 
     total = len(contacts)
     start = (page - 1) * per_page
@@ -668,7 +670,7 @@ def sync_update(contact_id: int):
     # ── Update app client ────────────────────────────────────────────────────
     if update_app and app_data:
         scalar_fields = (
-            'first_name', 'last_name', 'company_name', 'contact',
+            'first_name', 'last_name', 'company_name',
             'address1', 'city', 'province', 'postal_code',
         )
         for field in scalar_fields:

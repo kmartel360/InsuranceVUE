@@ -17,6 +17,7 @@ class ClientContactSchema(ma.SQLAlchemySchema):
     email         = ma.auto_field(validate=validate.Email(), load_default=None)
     is_primary    = ma.auto_field(load_default=False)
     notes         = ma.auto_field()
+    google_contact_id = ma.auto_field(dump_only=True)
     created_at    = ma.auto_field(dump_only=True)
     updated_at    = ma.auto_field(dump_only=True)
 

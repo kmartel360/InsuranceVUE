@@ -167,11 +167,12 @@ export interface ClientContact {
   email: string | null
   is_primary: boolean
   notes: string | null
+  google_contact_id: number | null
   created_at: string
   updated_at: string
 }
 
-export type ClientContactPayload = Omit<ClientContact, 'id' | 'customer_code' | 'created_at' | 'updated_at'>
+export type ClientContactPayload = Omit<ClientContact, 'id' | 'customer_code' | 'google_contact_id' | 'created_at' | 'updated_at'>
 
 export const clientsApi = {
   list(params: {

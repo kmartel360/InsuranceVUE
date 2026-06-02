@@ -215,6 +215,11 @@
                       {{ c.first_name }}{{ c.last_name ? ' ' + c.last_name : '' }}
                     </p>
                     <Tag v-if="c.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
+                    <i
+                      v-if="c.google_contact_id"
+                      class="pi pi-google text-xs text-surface-400"
+                      v-tooltip.top="'Synced from Google Contacts'"
+                    />
                   </div>
                   <p v-if="c.role" class="text-xs text-surface-500 m-0">{{ c.role }}</p>
                   <a

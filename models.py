@@ -685,8 +685,16 @@ class ClientContact(db.Model):
     email       = db.Column(db.String(256), nullable=True)
     is_primary  = db.Column(db.Boolean,     default=False, nullable=False)
     notes       = db.Column(db.Text,        nullable=True)
+    # Optional link to a synced Google contact (set when approved via Google Contacts page)
+    google_contact_id = db.Column(
+        db.Integer,
+        db.ForeignKey('google_contact.id', ondelete='SET NULL'),
+        nullable=True,
+    )
     created_at  = db.Column(db.DateTime,    default=datetime.utcnow, nullable=False)
     updated_at  = db.Column(db.DateTime,    default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
 
     def __repr__(self):
         return f"<ClientContact {self.first_name} {self.last_name} ({self.customer_code})>"
