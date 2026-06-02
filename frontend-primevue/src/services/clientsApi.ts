@@ -67,6 +67,10 @@ export interface Policy {
   actual_commission: string | null
   commission_agreement_id: number | null
   events?: PolicyEvent[]
+  /** Nested list of named/additional insureds with member details */
+  policy_insureds?: PolicyInsured[]
+  /** Formatted string of all named insureds, e.g. "John Smith & Mary Smith" */
+  named_insureds_display?: string
   created_at: string | null
   updated_at: string | null
   version: number

@@ -204,13 +204,37 @@ class PolicySchema(ma.SQLAlchemySchema):
 
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
-    
+
+    # Named insureds on this policy
+    policy_insureds         = fields.Nested('PolicyInsuredSchema', many=True, dump_only=True)
+    named_insureds_display  = fields.Method('get_named_insureds_display', dump_only=True)
+
+    def get_named_insureds_display(self, obj):
+        """Single formatted string of all named insureds for document generation.
+        e.g. 'John Smith & Mary Smith'  or  'ABC Corp Ltd.'
+        Entity members use company_name; person members use first + last name."""
+        insureds = getattr(obj, 'policy_insureds', None) or []
+        names = []
+        for pi in insureds:
+            m = pi.member
+            if not m:
+                continue
+            if m.member_type == 'entity':
+                name = (m.company_name or '').strip()
+            else:
+                first = (m.first_name or '').strip()
+                last  = (m.last_name  or '').strip()
+                name  = f"{first}{' ' + last if last else ''}".strip()
+            if name:
+                names.append(name)
+        return ' & '.join(names)
+
     def get_line_of_business(self, obj):
         """Get line of business name from relationship"""
         if obj.line_of_business_rel:
             return obj.line_of_business_rel.name
         return None
-    
+
     def get_insurance_company(self, obj):
         """Get insurance company name from relationship"""
         if obj.insurance_company_rel:
