@@ -111,6 +111,28 @@
         </div>
       </div>
 
+      <!-- Named Insureds (shown when account members are available) -->
+      <div v-if="(members ?? []).length > 0" class="flex flex-col gap-2">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="m in members"
+            :key="m.id"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
+            :class="selectedMemberIds.includes(m.id)
+              ? 'bg-primary/10 border-primary text-primary font-semibold'
+              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
+            @click="toggleMember(m.id)"
+          >
+            <i class="pi pi-user text-xs" />
+            {{ m.first_name }} {{ m.last_name ?? '' }}
+            <span v-if="m.is_primary" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
+          </button>
+        </div>
+        <p class="text-xs text-surface-400 m-0">Click to select named insureds for this policy.</p>
+      </div>
+
       <!-- Validation error -->
       <p v-if="validationError" class="text-sm text-red-600 m-0">{{ validationError }}</p>
     </div>
@@ -125,7 +147,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '@/services/api'
-import type { Client } from '@/services/clientsApi'
+import type { Client, AccountMember } from '@/services/clientsApi'
 import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
@@ -148,10 +170,13 @@ interface FormData {
   premium: number | null
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   modelValue: boolean
   client: Client
-}>()
+  members?: AccountMember[]
+}>(), {
+  members: () => [],
+})
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
@@ -166,6 +191,7 @@ const billingTypeOptions = [
   { label: 'Agency Bill (We Collect)',        value: 'agency_bill' },
 ]
 
+const selectedMemberIds  = ref<number[]>([])
 const loading            = ref(false)
 const loadingLookup      = ref(false)
 const loadingLobs        = ref(false)
@@ -218,8 +244,18 @@ watch(() => props.modelValue, (open) => {
     lobIdsForCompany.value = null
     agreementOptions.value = []
     validationError.value  = ''
+    // Default: select all members with member_type 'insured'
+    selectedMemberIds.value = props.members
+      .filter(m => m.member_type === 'insured')
+      .map(m => m.id)
   }
 })
+
+function toggleMember(id: number) {
+  const idx = selectedMemberIds.value.indexOf(id)
+  if (idx === -1) selectedMemberIds.value.push(id)
+  else selectedMemberIds.value.splice(idx, 1)
+}
 
 // Auto-calc expiry = start + 1 year
 watch(() => form.value.start_date, (d) => {
@@ -340,7 +376,11 @@ async function submit() {
     }
     if (f.commission_agreement_id) payload.commission_agreement_id = f.commission_agreement_id
 
-    await api.post(`/policies`, payload)
+    const resp = await api.post(`/policies`, payload)
+    const policyId: number | undefined = resp.data?.id
+    if (policyId !== undefined && selectedMemberIds.value.length > 0) {
+      await api.put(`/policies/${policyId}/insureds`, { member_ids: selectedMemberIds.value })
+    }
     emit('success')
     close()
   } catch (err: unknown) {

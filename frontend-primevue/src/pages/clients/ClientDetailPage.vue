@@ -120,68 +120,11 @@
             </div>
 
           </div>
-        </template>
-      </Card>
 
-      <!-- Address + meta -->
-      <div class="space-y-4">
-        <Card class="!shadow-sm">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-              Address
-            </span>
-          </template>
-          <template #content>
-            <div class="space-y-3">
-              <InfoField label="Street" :value="addressStreet" />
-              <div class="grid grid-cols-2 gap-3">
-                <InfoField label="City" :value="client.city" />
-                <InfoField label="Province" :value="client.province" />
-              </div>
-              <InfoField label="Postal Code" :value="client.postal_code" />
-            </div>
-          </template>
-        </Card>
-
-        <Card class="!shadow-sm">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-              Financial
-            </span>
-          </template>
-          <template #content>
-            <div class="space-y-3">
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Premium</p>
-                <p class="text-lg font-bold text-surface-900 m-0">
-                  {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
-                </p>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Commission</p>
-                <p class="text-lg font-bold text-primary m-0">
-                  {{ client.total_commission_formatted ?? formatCurrency(client.total_commission) }}
-                </p>
-              </div>
-              <p class="text-xs text-surface-400 m-0 mt-1">Active policies only</p>
-            </div>
-          </template>
-        </Card>
-
-        <Card v-if="client.notes" class="!shadow-sm">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notes</span>
-          </template>
-          <template #content>
-            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ client.notes }}</p>
-          </template>
-        </Card>
-
-        <!-- ── Account Members card ──────────────────────────── -->
-        <Card class="!shadow-sm">
-          <template #title>
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+          <!-- ── Members / Contacts section ────────────────────────── -->
+          <div class="mt-5 pt-4 border-t border-surface-100">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
                 {{ client.customer_type === 'commercial' ? 'Contacts' : 'Members' }}
                 <span v-if="accountMembers.length" class="text-xs text-surface-400 font-normal ml-1">
@@ -197,9 +140,8 @@
                 @click="openMemberForm(null)"
               />
             </div>
-          </template>
-          <template #content>
-            <div v-if="membersLoading" class="flex justify-center py-4">
+
+            <div v-if="membersLoading" class="flex justify-center py-3">
               <i class="pi pi-spin pi-spinner text-surface-400" />
             </div>
 
@@ -262,8 +204,8 @@
               </div>
             </div>
 
-            <div v-else class="text-center py-2">
-              <p class="text-sm text-surface-500 m-0 mb-3">
+            <div v-else class="flex items-center gap-2 py-1">
+              <p class="text-sm text-surface-400 m-0 flex-1">
                 No {{ client.customer_type === 'commercial' ? 'contacts' : 'members' }} added
               </p>
               <Button
@@ -275,90 +217,64 @@
                 @click="openMemberForm(null)"
               />
             </div>
+          </div>
+
+        </template>
+      </Card>
+
+      <!-- Address + meta -->
+      <div class="space-y-4">
+        <Card class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+              Address
+            </span>
+          </template>
+          <template #content>
+            <div class="space-y-3">
+              <InfoField label="Street" :value="addressStreet" />
+              <div class="grid grid-cols-2 gap-3">
+                <InfoField label="City" :value="client.city" />
+                <InfoField label="Province" :value="client.province" />
+              </div>
+              <InfoField label="Postal Code" :value="client.postal_code" />
+            </div>
           </template>
         </Card>
 
-        <!-- ── Member / Contact form dialog ──────────────────── -->
-        <Dialog
-          v-model:visible="memberFormVisible"
-          :header="memberFormMember ? 'Edit Member' : (client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member')"
-          :style="{ width: '480px' }"
-          modal
-        >
-          <div class="flex flex-col gap-4 pt-1">
-            <!-- member_type — only show for commercial where choice is meaningful -->
-            <div v-if="client.customer_type === 'commercial'" class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
-              <Select
-                v-model="memberForm.member_type"
-                :options="[{ label: 'Insured', value: 'insured' }, { label: 'Contact', value: 'contact' }]"
-                optionLabel="label"
-                optionValue="value"
-                class="w-full"
-              />
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-400">*</span></label>
-                <InputText v-model="memberForm.first_name" class="w-full" />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
-                <InputText v-model="memberForm.last_name" class="w-full" />
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
-              <Select
-                v-model="memberForm.relationship"
-                :options="relationshipTypeOptions"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select…"
-                class="w-full"
-                showClear
-              />
-            </div>
-
-            <div v-if="memberForm.member_type === 'insured'" class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
-              <DatePicker v-model="memberForm.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone</label>
-              <InputText v-model="memberFormPhone" placeholder="e.g. 416-555-1234" class="w-full" />
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email</label>
-              <InputText v-model="memberFormEmail" placeholder="e.g. name@example.com" class="w-full" />
-            </div>
-
-            <div class="flex items-center gap-2">
-              <Checkbox v-model="memberForm.is_primary" binary inputId="memberPrimary" />
-              <label for="memberPrimary" class="text-sm text-surface-700">Primary member</label>
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
-              <Textarea v-model="memberForm.notes" rows="2" class="w-full" />
-            </div>
-          </div>
-
-          <template #footer>
-            <Button label="Cancel" severity="secondary" @click="memberFormVisible = false" />
-            <Button
-              label="Save"
-              icon="pi pi-check"
-              :loading="memberFormSaving"
-              :disabled="!memberForm.first_name.trim()"
-              @click="saveMember"
-            />
+        <Card class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+              Financial
+            </span>
           </template>
-        </Dialog>
+          <template #content>
+            <div class="space-y-3">
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Premium</p>
+                <p class="text-lg font-bold text-surface-900 m-0">
+                  {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Total Commission</p>
+                <p class="text-lg font-bold text-primary m-0">
+                  {{ client.total_commission_formatted ?? formatCurrency(client.total_commission) }}
+                </p>
+              </div>
+              <p class="text-xs text-surface-400 m-0 mt-1">Active policies only</p>
+            </div>
+          </template>
+        </Card>
+
+        <Card v-if="client.notes" class="!shadow-sm">
+          <template #title>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notes</span>
+          </template>
+          <template #content>
+            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ client.notes }}</p>
+          </template>
+        </Card>
 
         <!-- ── Google Contact card ─────────────────────────────── -->
         <Card class="!shadow-sm">
@@ -1215,6 +1131,7 @@
       v-if="client"
       v-model="showNewPolicyDialog"
       :client="client"
+      :members="accountMembers"
       @success="onNewPolicySuccess"
       @error="onNewPolicyError"
     />
@@ -1277,12 +1194,95 @@
     <EditEventDialog
       v-model="showEditEventDialog"
       :event="editingEvent"
+      :members="accountMembers"
       @success="onEditEventSuccess"
       @error="onEditEventError"
     />
 
     <!-- ── Coverage type menu (non-auto policies) ────────────────────────── -->
     <Menu ref="coverageMenuRef" :model="coverageMenuItems" popup />
+
+    <!-- ── Member / Contact form dialog ──────────────────── -->
+    <Dialog
+      v-model:visible="memberFormVisible"
+      :header="memberFormMember ? 'Edit Member' : (client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member')"
+      :style="{ width: '480px' }"
+      modal
+    >
+      <div class="flex flex-col gap-4 pt-1">
+        <!-- member_type — only show for commercial where choice is meaningful -->
+        <div v-if="client.customer_type === 'commercial'" class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
+          <Select
+            v-model="memberForm.member_type"
+            :options="[{ label: 'Insured', value: 'insured' }, { label: 'Contact', value: 'contact' }]"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-400">*</span></label>
+            <InputText v-model="memberForm.first_name" class="w-full" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+            <InputText v-model="memberForm.last_name" class="w-full" />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
+          <Select
+            v-model="memberForm.relationship"
+            :options="relationshipTypeOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Select…"
+            class="w-full"
+            showClear
+          />
+        </div>
+
+        <div v-if="memberForm.member_type === 'insured'" class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
+          <DatePicker v-model="memberForm.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone</label>
+          <InputText v-model="memberFormPhone" placeholder="e.g. 416-555-1234" class="w-full" />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email</label>
+          <InputText v-model="memberFormEmail" placeholder="e.g. name@example.com" class="w-full" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <Checkbox v-model="memberForm.is_primary" binary inputId="memberPrimary" />
+          <label for="memberPrimary" class="text-sm text-surface-700">Primary member</label>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+          <Textarea v-model="memberForm.notes" rows="2" class="w-full" />
+        </div>
+      </div>
+
+      <template #footer>
+        <Button label="Cancel" severity="secondary" @click="memberFormVisible = false" />
+        <Button
+          label="Save"
+          icon="pi pi-check"
+          :loading="memberFormSaving"
+          :disabled="!memberForm.first_name.trim()"
+          @click="saveMember"
+        />
+      </template>
+    </Dialog>
 
     <!-- ── Send Email dialog ──────────────────────────────────────────────── -->
     <SendEmailDialog

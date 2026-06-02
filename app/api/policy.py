@@ -321,6 +321,50 @@ def admin_hard_delete_policy(id):
     return jsonify({'success': True, **result}), 200
 
 
+# ── Policy Insureds ───────────────────────────────────────────────────────────
+
+@api_bp.route('/policies/<int:id>/insureds', methods=['GET'])
+@other_responses({404: 'Policy not found'})
+def get_policy_insureds(id):
+    """Get the named insured member list for a policy."""
+    policy = models.Policy.query.get_or_404(id)
+    rows = models.PolicyInsured.query.filter_by(policy_id=policy.id).all()
+    return jsonify({
+        'success': True,
+        'data': [{'id': r.id, 'member_id': r.member_id, 'role': r.role} for r in rows],
+    })
+
+
+@api_bp.route('/policies/<int:id>/insureds', methods=['PUT'])
+@other_responses({404: 'Policy not found', 400: 'Invalid request'})
+def update_policy_insureds(id):
+    """Replace the named insured list for a policy (full replace)."""
+    policy = models.Policy.query.get_or_404(id)
+    data = request.get_json() or {}
+    member_ids = data.get('member_ids', [])
+
+    if not isinstance(member_ids, list):
+        return jsonify({'error': 'member_ids must be a list'}), 400
+
+    models.PolicyInsured.query.filter_by(policy_id=policy.id).delete()
+
+    added = 0
+    for mid in member_ids:
+        member = models.AccountMember.query.filter_by(
+            id=mid, customer_code=policy.client_customer_code
+        ).first()
+        if member:
+            db.session.add(models.PolicyInsured(
+                policy_id=policy.id,
+                member_id=member.id,
+                role='named_insured',
+            ))
+            added += 1
+
+    db.session.commit()
+    return jsonify({'success': True, 'count': added})
+
+
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])
 @other_responses({404: 'Policy not found', 400: 'Invalid action or missing required fields', 422: 'Validation error'})
 def perform_policy_action(id):

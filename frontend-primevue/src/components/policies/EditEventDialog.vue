@@ -60,6 +60,28 @@
         <InputText v-model="form.transaction_date" type="date" class="w-full" :disabled="loading" />
       </div>
 
+      <!-- Named Insureds (NBS / RWL only) -->
+      <div v-if="isRootEvent && (members ?? []).length > 0" class="flex flex-col gap-2">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="m in members"
+            :key="m.id"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
+            :class="selectedMemberIds.includes(m.id)
+              ? 'bg-primary/10 border-primary text-primary font-semibold'
+              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
+            @click="toggleMember(m.id)"
+          >
+            <i class="pi pi-user text-xs" />
+            {{ m.first_name }} {{ m.last_name ?? '' }}
+            <span v-if="m.is_primary" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
+          </button>
+        </div>
+        <p class="text-xs text-surface-400 m-0">Named insureds assigned to this policy.</p>
+      </div>
+
       <!-- Notes -->
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Notes</label>
@@ -75,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -83,11 +105,12 @@ import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
 import Message from 'primevue/message'
 import { api } from '@/services/api'
-import type { PolicyEvent } from '@/services/clientsApi'
+import type { PolicyEvent, AccountMember } from '@/services/clientsApi'
 
 interface Props {
   modelValue: boolean
   event: PolicyEvent | null
+  members?: AccountMember[]
 }
 
 interface Emits {
@@ -108,11 +131,24 @@ interface EventForm {
 
 const props = withDefaults(defineProps<Props>(), {
   event: null,
+  members: () => [],
 })
 
 const emit = defineEmits<Emits>()
 
 const loading = ref(false)
+const selectedMemberIds = ref<number[]>([])
+
+// Only NBS and RWL events are root events — they define the policy's insured list
+const isRootEvent = computed(() =>
+  props.event?.transaction_type === 'NBS' || props.event?.transaction_type === 'RWL'
+)
+
+function toggleMember(id: number) {
+  const idx = selectedMemberIds.value.indexOf(id)
+  if (idx === -1) selectedMemberIds.value.push(id)
+  else selectedMemberIds.value.splice(idx, 1)
+}
 
 const form = ref<EventForm>({
   policy_number: '',
@@ -135,7 +171,7 @@ watch(visible, (v) => {
 })
 
 // Pre-fill form when dialog opens or event changes
-watch(() => [props.modelValue, props.event] as const, ([open, ev]) => {
+watch(() => [props.modelValue, props.event] as const, async ([open, ev]) => {
   if (open && ev) {
     form.value = {
       policy_number: ev.policy_number ?? '',
@@ -145,6 +181,18 @@ watch(() => [props.modelValue, props.event] as const, ([open, ev]) => {
       statement_month: ev.statement_month ? ev.statement_month.substring(0, 7) : '',
       transaction_date: ev.transaction_date ? ev.transaction_date.split('T')[0] : '',
       notes: ev.notes ?? '',
+    }
+    // Load existing insured assignments for root events
+    if (ev.transaction_type === 'NBS' || ev.transaction_type === 'RWL') {
+      try {
+        const resp = await api.get(`/policies/${ev.policy_id}/insureds`)
+        const rows: Array<{ member_id: number }> = resp.data?.data ?? []
+        selectedMemberIds.value = rows.map(r => r.member_id)
+      } catch {
+        selectedMemberIds.value = []
+      }
+    } else {
+      selectedMemberIds.value = []
     }
   }
 }, { immediate: true })
@@ -179,6 +227,10 @@ async function submit() {
   loading.value = true
   try {
     await api.put(`/policy-events/${props.event.id}`, payload)
+    // Update policy insureds for root events
+    if (isRootEvent.value) {
+      await api.put(`/policies/${props.event.policy_id}/insureds`, { member_ids: selectedMemberIds.value })
+    }
     emit('success')
     visible.value = false
   } catch (err: unknown) {
