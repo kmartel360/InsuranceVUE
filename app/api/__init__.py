@@ -30,6 +30,10 @@ api_bp.register_blueprint(google_calendar_api_bp)
 from .google_contacts import google_contacts_bp
 api_bp.register_blueprint(google_contacts_bp)
 
+# Google Places proxy (address autocomplete)
+from .places import places_bp
+api_bp.register_blueprint(places_bp)
+
 # Marketing module
 from .marketing import marketing_bp
 api_bp.register_blueprint(marketing_bp)

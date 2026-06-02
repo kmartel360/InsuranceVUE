@@ -60,6 +60,9 @@ class Config:
     BROKER_EMAIL = os.getenv('BROKER_EMAIL', 'broker@example.com')
     BROKER_PHONE = os.getenv('BROKER_PHONE', '(555) 123-4567')
 
+    # Google Maps — server-side Places API proxy key
+    GOOGLE_MAPS_KEY = os.getenv('GOOGLE_MAPS_KEY', '')
+
     # Google Calendar OAuth2
     GOOGLE_CLIENT_ID     = os.getenv('GOOGLE_CLIENT_ID', '')
     GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
