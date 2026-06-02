@@ -128,6 +128,7 @@
             <i class="pi pi-user text-xs" />
             {{ m.first_name }} {{ m.last_name ?? '' }}
             <span v-if="m.is_primary" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
+            <i v-if="m.google_contact_id" class="pi pi-google text-xs opacity-60" v-tooltip.top="'Linked to Google Contact'" />
           </button>
         </div>
         <p class="text-xs text-surface-400 m-0">Click to select named insureds for this policy.</p>

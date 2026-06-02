@@ -70,12 +70,6 @@
             </div>
             <!-- Name split (personal) -->
             <template v-if="client.customer_type !== 'commercial'">
-              <InfoField label="First Name" :value="client.first_name" />
-              <InfoField label="Last Name" :value="client.last_name" />
-              <template v-if="client.first_name_2 || client.last_name_2">
-                <InfoField label="Second First Name" :value="client.first_name_2" />
-                <InfoField label="Second Last Name" :value="client.last_name_2" />
-              </template>
             </template>
 
             <!-- Company (commercial) -->
@@ -145,61 +139,84 @@
               <i class="pi pi-spin pi-spinner text-surface-400" />
             </div>
 
-            <div v-else-if="accountMembers.length" class="flex flex-col divide-y divide-surface-100">
+            <div v-else-if="accountMembers.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
               <div
                 v-for="m in accountMembers"
                 :key="m.id"
-                class="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0"
+                class="rounded-lg border border-surface-200 p-3 flex flex-col gap-2"
               >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <p class="text-sm font-semibold text-surface-900 m-0">
-                      {{ m.first_name }}{{ m.last_name ? ' ' + m.last_name : '' }}
-                    </p>
-                    <Tag v-if="m.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
-                    <i
-                      v-if="m.google_contact_id"
-                      class="pi pi-google text-xs text-surface-400"
-                      v-tooltip.top="'Synced from Google Contacts'"
+                <!-- Card header -->
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        {{ m.first_name }}{{ m.last_name ? ' ' + m.last_name : '' }}
+                      </p>
+                      <Tag v-if="m.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
+                    </div>
+                    <p v-if="m.relationship" class="text-xs text-surface-500 m-0 mt-0.5 capitalize">{{ m.relationship }}</p>
+                    <p v-if="m.dob" class="text-xs text-surface-400 m-0 mt-0.5">DOB: {{ m.dob }}</p>
+                  </div>
+                  <div class="flex shrink-0 -mr-1 -mt-1">
+                    <Button
+                      icon="pi pi-pencil"
+                      text rounded size="small"
+                      v-tooltip.top="'Edit'"
+                      @click="openMemberForm(m)"
+                    />
+                    <Button
+                      icon="pi pi-trash"
+                      text rounded size="small" severity="danger"
+                      v-tooltip.top="'Delete'"
+                      @click="deleteMember(m)"
                     />
                   </div>
-                  <p v-if="m.relationship" class="text-xs text-surface-500 m-0 capitalize">{{ m.relationship }}</p>
-                  <p v-if="m.dob" class="text-xs text-surface-400 m-0">DOB: {{ m.dob }}</p>
-                  <template v-if="m.phones?.length">
-                    <a
-                      v-for="ph in m.phones.slice(0,1)"
-                      :key="ph.number"
-                      :href="'tel:' + ph.number"
-                      class="text-xs text-primary hover:underline block"
-                    >{{ ph.number }}</a>
-                  </template>
-                  <template v-if="m.emails?.length">
-                    <a
-                      v-for="em in m.emails.slice(0,1)"
-                      :key="em.email"
-                      :href="'mailto:' + em.email"
-                      class="text-xs text-primary hover:underline block truncate"
-                    >{{ em.email }}</a>
-                  </template>
                 </div>
-                <div class="flex shrink-0">
-                  <Button
-                    icon="pi pi-pencil"
-                    text
-                    rounded
-                    size="small"
-                    v-tooltip.top="'Edit'"
-                    @click="openMemberForm(m)"
-                  />
-                  <Button
-                    icon="pi pi-trash"
-                    text
-                    rounded
-                    size="small"
-                    severity="danger"
-                    v-tooltip.top="'Delete'"
-                    @click="deleteMember(m)"
-                  />
+
+                <!-- Phones -->
+                <div v-if="m.phones?.length" class="flex flex-col gap-0.5">
+                  <div v-for="ph in m.phones" :key="ph.number" class="flex items-center gap-1.5">
+                    <i class="pi pi-phone text-[10px] text-surface-400" />
+                    <a :href="'tel:' + ph.number" class="text-xs text-primary hover:underline">{{ ph.number }}</a>
+                    <span class="text-[10px] text-surface-300 uppercase">{{ ph.type }}</span>
+                  </div>
+                </div>
+
+                <!-- Emails -->
+                <div v-if="m.emails?.length" class="flex flex-col gap-0.5">
+                  <div v-for="em in m.emails" :key="em.email" class="flex items-center gap-1.5 min-w-0">
+                    <i class="pi pi-envelope text-[10px] text-surface-400 shrink-0" />
+                    <a :href="'mailto:' + em.email" class="text-xs text-primary hover:underline truncate">{{ em.email }}</a>
+                    <span class="text-[10px] text-surface-300 uppercase shrink-0">{{ em.type }}</span>
+                  </div>
+                </div>
+
+                <!-- Google Contact footer -->
+                <div class="mt-auto pt-2 border-t border-surface-100 flex items-center gap-1.5">
+                  <template v-if="m.google_contact_id">
+                    <i class="pi pi-google text-[11px] text-blue-500" />
+                    <span class="text-xs text-surface-500 flex-1 truncate">
+                      {{ linkedGoogleContacts.find(g => g.id === m.google_contact_id)?.display_name ?? 'Google Contact' }}
+                    </span>
+                    <Button
+                      icon="pi pi-sync"
+                      text rounded size="small"
+                      v-tooltip.top="'Sync with Google Contact'"
+                      @click="openGcSync(linkedGoogleContacts.find(g => g.id === m.google_contact_id)!)"
+                    />
+                  </template>
+                  <template v-else>
+                    <i class="pi pi-google text-[11px] text-surface-300" />
+                    <span class="text-xs text-surface-400 flex-1">Not linked</span>
+                    <Button
+                      label="Link"
+                      icon="pi pi-link"
+                      text size="small"
+                      class="!text-xs"
+                      v-tooltip.top="'Link to a Google Contact'"
+                      @click="openGcLinkForMember(m)"
+                    />
+                  </template>
                 </div>
               </div>
             </div>
@@ -2059,13 +2076,25 @@ const gcFindSelected = ref<GoogleContact | null>(null)
 const gcFindSearched = ref(false)
 const gcLinkLoading  = ref(false)
 
+const gcLinkForMemberId = ref<number | null>(null)
+
 async function openGcLink() {
+  gcLinkForMemberId.value = null
   gcFindQuery.value    = client.value?.name ?? ''
   gcFindResults.value  = []
   gcFindSelected.value = null
   gcFindSearched.value = false
   gcFindVisible.value  = true
-  // Auto-search with client name
+  if (gcFindQuery.value) searchGcContacts()
+}
+
+async function openGcLinkForMember(m: AccountMember) {
+  gcLinkForMemberId.value = m.id
+  gcFindQuery.value    = `${m.first_name}${m.last_name ? ' ' + m.last_name : ''}`
+  gcFindResults.value  = []
+  gcFindSelected.value = null
+  gcFindSearched.value = false
+  gcFindVisible.value  = true
   if (gcFindQuery.value) searchGcContacts()
 }
 
@@ -2087,10 +2116,15 @@ async function confirmGcLink() {
   if (!gcFindSelected.value) return
   gcLinkLoading.value = true
   try {
-    await googleContactsApi.approve(gcFindSelected.value.id, customerCode.value)
+    await googleContactsApi.approve(
+      gcFindSelected.value.id,
+      customerCode.value,
+      gcLinkForMemberId.value ?? undefined,
+    )
     toast.add({ severity: 'success', summary: 'Linked', detail: 'Google contact linked successfully', life: 3000 })
     gcFindVisible.value = false
-    await loadLinkedGoogleContact()
+    gcLinkForMemberId.value = null
+    await Promise.all([loadLinkedGoogleContact(), loadMembers()])
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to link contact', life: 3000 })
   } finally {
