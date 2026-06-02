@@ -30,7 +30,7 @@ jobs:
     steps:
       # ── Checkout ───────────────────────────────────────────────────────────
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.3.1
         with:
           fetch-depth: 0   # needed so `git tag -l` sees all existing tags
 
