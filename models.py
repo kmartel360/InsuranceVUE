@@ -726,9 +726,10 @@ class MemberRelationshipType(db.Model):
 
 class AccountMember(db.Model):
     """
-    A person associated with a client account.
+    A person (or entity) associated with a client account.
     - member_type='insured'  → personal lines person who can be named on a policy
     - member_type='contact'  → commercial account contact (owner, accountant, etc.)
+    - member_type='entity'   → the commercial entity itself; stores company_name + address + phones/emails
     """
     __tablename__ = 'account_members'
 
@@ -739,13 +740,15 @@ class AccountMember(db.Model):
         nullable=False,
         index=True,
     )
-    member_type   = db.Column(db.String(16),  nullable=False)    # 'insured' | 'contact'
+    member_type   = db.Column(db.String(16),  nullable=False)    # 'insured' | 'contact' | 'entity'
     relationship  = db.Column(db.String(64),  nullable=True)     # FK code from member_relationship_types
-    first_name    = db.Column(db.String(64),  nullable=False)
+    company_name  = db.Column(db.String(128), nullable=True)     # entity members only
+    first_name    = db.Column(db.String(64),  nullable=True)     # null for entity members
     last_name     = db.Column(db.String(64),  nullable=True)
     dob           = db.Column(db.Date,         nullable=True)    # date of birth (useful for auto underwriting)
     phones        = db.Column(db.JSON,         default=list)     # [{"type":"mobile","number":"..."}]
     emails        = db.Column(db.JSON,         default=list)     # [{"type":"personal","email":"..."}]
+    addresses     = db.Column(db.JSON,         default=list)     # [{"type":"mailing","is_primary":true,"address1":"","address2":null,"city":"","province":"","postal_code":""}]
     is_primary    = db.Column(db.Boolean,      default=False, nullable=False)
     notes         = db.Column(db.Text,         nullable=True)
     # Optional link to a synced Google contact
@@ -761,7 +764,8 @@ class AccountMember(db.Model):
     policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
 
     def __repr__(self):
-        return f"<AccountMember {self.first_name} {self.last_name} ({self.customer_code}/{self.member_type})>"
+        label = self.company_name or f"{self.first_name or ''} {self.last_name or ''}".strip()
+        return f"<AccountMember {label} ({self.customer_code}/{self.member_type})>"
 
 
 class Policy(db.Model):
