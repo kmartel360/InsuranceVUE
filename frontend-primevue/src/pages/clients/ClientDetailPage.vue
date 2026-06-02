@@ -56,18 +56,28 @@
           </span>
         </template>
         <template #content>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
-             <!-- Customer Code -->
-            <InfoField label="Customer Code" :value="client.customer_code" mono />
-            <!-- Name split (personal) -->
-            <template v-if="client.customer_type !== 'commercial'">
-            </template>
-
-            <!-- Company (commercial) — canonical name from entity member -->
-            <template v-else>
-              <InfoField label="Company" :value="entityMember?.company_name ?? client.company_name" class="sm:col-span-2" />
-            </template>
-
+          <!-- Identity strip -->
+          <div class="flex flex-wrap items-stretch gap-0 rounded-lg border border-surface-200 bg-surface-50 mb-5 divide-x divide-surface-200 overflow-hidden">
+            <div class="flex flex-col gap-0.5 px-4 py-2.5 min-w-0 flex-1">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Name</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ client.name }}</p>
+            </div>
+            <div class="flex flex-col gap-0.5 px-4 py-2.5">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Status</p>
+              <Tag :value="client.active ? 'Active' : 'Inactive'" :severity="client.active ? 'success' : 'danger'" class="!text-xs self-start" />
+            </div>
+            <div class="flex flex-col gap-0.5 px-4 py-2.5">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Type</p>
+              <Tag
+                :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
+                :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
+                class="!text-xs self-start"
+              />
+            </div>
+            <div class="flex flex-col gap-0.5 px-4 py-2.5">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Code</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 font-mono">{{ client.customer_code }}</p>
+            </div>
           </div>
 
           <!-- ── Members / Contacts section ────────────────────────── -->
