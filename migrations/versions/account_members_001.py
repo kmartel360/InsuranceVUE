@@ -189,7 +189,7 @@ def upgrade():
                phones, emails, is_primary, notes, google_contact_id, created_at, updated_at)
             VALUES
               (:code, :mtype, :rel, :fn, :ln,
-               :phones::jsonb, :emails::jsonb, :primary, :notes, :gc_id, now(), now())
+               CAST(:phones AS jsonb), CAST(:emails AS jsonb), :primary, :notes, :gc_id, now(), now())
         """), {
             'code':    cc[1],
             'mtype':   mtype,
