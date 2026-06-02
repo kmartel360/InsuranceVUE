@@ -45,6 +45,34 @@
       </div>
     </div>
 
+    <!-- ── Client identity card ──────────────────────────────────── -->
+    <Card class="!shadow-sm">
+      <template #content>
+        <div class="flex flex-wrap items-stretch divide-x divide-surface-200 -m-5 overflow-hidden rounded-lg">
+          <div class="flex flex-col gap-0.5 px-5 py-3 min-w-0 flex-1">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Name</p>
+            <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ client.name }}</p>
+          </div>
+          <div class="flex flex-col gap-0.5 px-5 py-3">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Status</p>
+            <Tag :value="client.active ? 'Active' : 'Inactive'" :severity="client.active ? 'success' : 'danger'" class="!text-xs self-start" />
+          </div>
+          <div class="flex flex-col gap-0.5 px-5 py-3">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Type</p>
+            <Tag
+              :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
+              :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
+              class="!text-xs self-start"
+            />
+          </div>
+          <div class="flex flex-col gap-0.5 px-5 py-3">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Code</p>
+            <p class="text-sm font-semibold text-surface-900 m-0 font-mono">{{ client.customer_code }}</p>
+          </div>
+        </div>
+      </template>
+    </Card>
+
     <!-- ── Info card ────────────────────────────────────────────── -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
@@ -56,30 +84,6 @@
           </span>
         </template>
         <template #content>
-          <!-- Identity strip -->
-          <div class="flex flex-wrap items-stretch gap-0 rounded-lg border border-surface-200 bg-surface-50 mb-5 divide-x divide-surface-200 overflow-hidden">
-            <div class="flex flex-col gap-0.5 px-4 py-2.5 min-w-0 flex-1">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Name</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ client.name }}</p>
-            </div>
-            <div class="flex flex-col gap-0.5 px-4 py-2.5">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Status</p>
-              <Tag :value="client.active ? 'Active' : 'Inactive'" :severity="client.active ? 'success' : 'danger'" class="!text-xs self-start" />
-            </div>
-            <div class="flex flex-col gap-0.5 px-4 py-2.5">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Type</p>
-              <Tag
-                :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
-                :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
-                class="!text-xs self-start"
-              />
-            </div>
-            <div class="flex flex-col gap-0.5 px-4 py-2.5">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Code</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 font-mono">{{ client.customer_code }}</p>
-            </div>
-          </div>
-
           <!-- ── Members / Contacts section ────────────────────────── -->
           <div class="mt-5 pt-4 border-t border-surface-100">
             <div class="flex items-center justify-between mb-3">
@@ -104,114 +108,109 @@
               <i class="pi pi-spin pi-spinner text-surface-400" />
             </div>
 
-            <div v-else-if="accountMembers.length" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
+            <div v-else-if="accountMembers.length" class="flex flex-col gap-2 mt-1">
               <div
                 v-for="m in accountMembers"
                 :key="m.id"
-                class="rounded-lg border border-surface-200 p-3 flex flex-col gap-2"
+                class="rounded-lg border border-surface-200 overflow-hidden"
               >
-                <!-- Card header -->
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <p class="text-sm font-semibold text-surface-900 m-0">
-                        <template v-if="m.member_type === 'entity'">
-                          <i class="pi pi-building text-surface-400 mr-1" />{{ m.company_name ?? '—' }}
-                        </template>
-                        <template v-else>{{ m.first_name ?? '' }}{{ m.last_name ? ' ' + m.last_name : '' }}</template>
-                      </p>
-                      <Tag v-if="m.is_primary && m.member_type !== 'entity'" value="Primary" severity="info" class="!text-xs !py-0" />
-                      <Tag v-if="m.member_type === 'entity'" value="Entity" severity="warn" class="!text-xs !py-0" />
-                    </div>
-                    <p v-if="m.relationship && m.member_type !== 'entity'" class="text-xs text-surface-500 m-0 mt-0.5 capitalize">{{ m.relationship }}</p>
-                    <p v-if="m.dob" class="text-xs text-surface-400 m-0 mt-0.5">DOB: {{ m.dob }}</p>
+                <!-- Identity strip -->
+                <div class="flex items-stretch divide-x divide-surface-200 bg-surface-50">
+                  <!-- Name -->
+                  <div class="flex flex-col gap-0.5 px-3 py-2 min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Name</p>
+                    <p class="text-sm font-semibold text-surface-900 m-0 truncate">
+                      <template v-if="m.member_type === 'entity'">{{ m.company_name ?? '—' }}</template>
+                      <template v-else>{{ m.first_name ?? '' }}{{ m.last_name ? ' ' + m.last_name : '' }}</template>
+                    </p>
                   </div>
-                  <div class="flex shrink-0 -mr-1 -mt-1">
-                    <Button
-                      icon="pi pi-pencil"
-                      text rounded size="small"
-                      v-tooltip.top="'Edit'"
-                      @click="openMemberForm(m)"
-                    />
-                    <Button
-                      icon="pi pi-trash"
-                      text rounded size="small" severity="danger"
-                      v-tooltip.top="'Delete'"
-                      @click="deleteMember(m)"
-                    />
+                  <!-- Role / Type -->
+                  <div class="flex flex-col gap-0.5 px-3 py-2 shrink-0">
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Role</p>
+                    <div class="flex items-center gap-1 flex-wrap">
+                      <Tag v-if="m.member_type === 'entity'" value="Entity" severity="warn" class="!text-xs" />
+                      <Tag v-else-if="m.is_primary" value="Primary" severity="info" class="!text-xs" />
+                      <Tag v-else value="Member" severity="secondary" class="!text-xs" />
+                      <span v-if="m.relationship && m.member_type !== 'entity'" class="text-xs text-surface-400 capitalize">{{ m.relationship }}</span>
+                    </div>
+                  </div>
+                  <!-- Phone (first) -->
+                  <div v-if="m.phones?.length" class="flex flex-col gap-0.5 px-3 py-2 min-w-0 shrink-0 hidden sm:flex">
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Phone</p>
+                    <a :href="'tel:' + m.phones[0]!.number" class="text-sm font-semibold text-surface-900 hover:text-primary transition-colors no-underline truncate">{{ m.phones[0]!.number }}</a>
+                  </div>
+                  <!-- Email (first) -->
+                  <div v-if="m.emails?.length" class="flex flex-col gap-0.5 px-3 py-2 min-w-0 shrink-0 hidden md:flex">
+                    <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Email</p>
+                    <a :href="'mailto:' + m.emails[0]!.email" class="text-sm text-primary hover:underline truncate">{{ m.emails[0]!.email }}</a>
+                  </div>
+                  <!-- Actions -->
+                  <div class="flex items-center px-1 shrink-0">
+                    <Button icon="pi pi-pencil" text rounded size="small" v-tooltip.top="'Edit'" @click="openMemberForm(m)" />
+                    <Button icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip.top="'Delete'" @click="deleteMember(m)" />
                   </div>
                 </div>
 
-                <!-- Phones -->
-                <div v-if="m.phones?.length" class="flex flex-col gap-1">
-                  <div v-for="ph in m.phones" :key="ph.number" class="flex items-center gap-2">
+                <!-- Overflow: extra phones/emails, addresses, DOB, GC footer -->
+                <div
+                  v-if="(m.phones?.length ?? 0) > 1 || (m.emails?.length ?? 0) > 1 || m.addresses?.length || m.dob || m.member_type !== 'entity'"
+                  class="px-3 py-2 flex flex-col gap-1.5 border-t border-surface-100"
+                >
+                  <!-- Extra phones -->
+                  <template v-if="(m.phones?.length ?? 0) > 1">
+                    <div v-for="ph in m.phones!.slice(1)" :key="ph.number" class="flex items-center gap-2">
+                      <i class="pi pi-phone text-xs text-surface-400 shrink-0" />
+                      <a :href="'tel:' + ph.number" class="text-sm font-semibold text-surface-900 hover:text-primary no-underline">{{ ph.number }}</a>
+                      <span class="text-[10px] text-surface-400 uppercase">{{ ph.type }}</span>
+                    </div>
+                  </template>
+                  <!-- Mobile phone visible on small screens (hidden in strip) -->
+                  <div v-if="m.phones?.length" class="flex items-center gap-2 sm:hidden">
                     <i class="pi pi-phone text-xs text-surface-400 shrink-0" />
-                    <a :href="'tel:' + ph.number" class="text-sm font-semibold text-surface-900 hover:text-primary transition-colors no-underline">{{ ph.number }}</a>
-                    <span class="text-[10px] text-surface-400 uppercase">{{ ph.type }}</span>
+                    <a :href="'tel:' + m.phones[0]!.number" class="text-sm font-semibold text-surface-900 hover:text-primary no-underline">{{ m.phones[0]!.number }}</a>
                   </div>
-                </div>
-
-                <!-- Emails -->
-                <div v-if="m.emails?.length" class="flex flex-col gap-1 min-w-0">
-                  <div v-for="em in m.emails" :key="em.email" class="flex items-center gap-2 min-w-0">
-                    <i class="pi pi-envelope text-xs text-surface-400 shrink-0" />
-                    <a :href="'mailto:' + em.email" class="text-sm text-primary hover:underline truncate">{{ em.email }}</a>
-                    <span class="text-[10px] text-surface-400 uppercase shrink-0">{{ em.type }}</span>
-                  </div>
-                </div>
-
-                <!-- Addresses -->
-                <div v-if="m.addresses?.length" class="flex flex-col gap-0.5">
-                  <div
-                    v-for="addr in m.addresses"
-                    :key="addr.type + addr.address1"
-                    class="flex items-start gap-1.5"
-                  >
-                    <i class="pi pi-map-marker text-[10px] text-surface-400 mt-0.5 shrink-0" />
-                    <div class="min-w-0">
-                      <span class="text-xs text-surface-700">{{ addr.address1 }}</span>
-                      <span v-if="addr.address2" class="text-xs text-surface-700">, {{ addr.address2 }}</span>
-                      <span class="text-xs text-surface-700">, {{ addr.city }} {{ addr.province }} {{ addr.postal_code }}</span>
+                  <!-- Extra emails -->
+                  <template v-if="(m.emails?.length ?? 0) > 1">
+                    <div v-for="em in m.emails!.slice(1)" :key="em.email" class="flex items-center gap-2 min-w-0">
+                      <i class="pi pi-envelope text-xs text-surface-400 shrink-0" />
+                      <a :href="'mailto:' + em.email" class="text-sm text-primary hover:underline truncate">{{ em.email }}</a>
+                      <span class="text-[10px] text-surface-400 uppercase shrink-0">{{ em.type }}</span>
                     </div>
-                    <span class="text-[10px] text-surface-300 uppercase shrink-0 mt-0.5">
-                      {{ addr.is_primary ? 'Primary' : 'Secondary' }}
-                    </span>
+                  </template>
+                  <!-- Email visible on medium screens (hidden in strip) -->
+                  <div v-if="m.emails?.length" class="flex items-center gap-2 min-w-0 md:hidden">
+                    <i class="pi pi-envelope text-xs text-surface-400 shrink-0" />
+                    <a :href="'mailto:' + m.emails[0]!.email" class="text-sm text-primary hover:underline truncate">{{ m.emails[0]!.email }}</a>
                   </div>
-                </div>
-
-                <!-- Google Contact footer — not shown for entity members -->
-                <div v-if="m.member_type !== 'entity'" class="mt-auto pt-2 border-t border-surface-100 flex items-center gap-1.5">
-                  <template v-if="memberGcMap.get(m.id)">
-                    <i class="pi pi-google text-[11px] text-blue-500" />
-                    <span class="text-xs text-surface-500 flex-1 truncate">
-                      {{ memberGcMap.get(m.id)?.display_name ?? 'Google Contact' }}
-                    </span>
-                    <Button
-                      icon="pi pi-sync"
-                      text rounded size="small"
-                      v-tooltip.top="'Sync with Google Contact'"
-                      @click="openGcSync(memberGcMap.get(m.id))"
-                    />
-                    <Button
-                      icon="pi pi-times"
-                      text rounded size="small"
-                      severity="danger"
-                      v-tooltip.top="'Unlink Google Contact'"
-                      @click="unlinkGc(memberGcMap.get(m.id)!)"
-                    />
+                  <!-- Addresses -->
+                  <template v-if="m.addresses?.length">
+                    <div v-for="addr in m.addresses" :key="addr.type + addr.address1" class="flex items-start gap-1.5">
+                      <i class="pi pi-map-marker text-xs text-surface-400 mt-0.5 shrink-0" />
+                      <span class="text-sm text-surface-700 min-w-0">
+                        {{ addr.address1 }}{{ addr.address2 ? ', ' + addr.address2 : '' }}, {{ addr.city }} {{ addr.province }} {{ addr.postal_code }}
+                      </span>
+                      <span class="text-[10px] text-surface-400 uppercase shrink-0 mt-0.5">{{ addr.is_primary ? 'Primary' : 'Secondary' }}</span>
+                    </div>
                   </template>
-                  <template v-else>
-                    <i class="pi pi-google text-[11px] text-surface-300" />
-                    <span class="text-xs text-surface-400 flex-1">Not linked</span>
-                    <Button
-                      label="Link"
-                      icon="pi pi-link"
-                      text size="small"
-                      class="!text-xs"
-                      v-tooltip.top="'Link to a Google Contact'"
-                      @click="openGcLinkForMember(m)"
-                    />
-                  </template>
+                  <!-- DOB -->
+                  <div v-if="m.dob" class="flex items-center gap-1.5">
+                    <i class="pi pi-calendar text-xs text-surface-400 shrink-0" />
+                    <span class="text-sm text-surface-700">DOB: {{ m.dob }}</span>
+                  </div>
+                  <!-- Google Contact row -->
+                  <div v-if="m.member_type !== 'entity'" class="flex items-center gap-1.5 pt-0.5 border-t border-surface-100 mt-0.5">
+                    <template v-if="memberGcMap.get(m.id)">
+                      <i class="pi pi-google text-[11px] text-blue-500" />
+                      <span class="text-xs text-surface-500 flex-1 truncate">{{ memberGcMap.get(m.id)?.display_name ?? 'Google Contact' }}</span>
+                      <Button icon="pi pi-sync" text rounded size="small" v-tooltip.top="'Sync with Google Contact'" @click="openGcSync(memberGcMap.get(m.id))" />
+                      <Button icon="pi pi-times" text rounded size="small" severity="danger" v-tooltip.top="'Unlink Google Contact'" @click="unlinkGc(memberGcMap.get(m.id)!)" />
+                    </template>
+                    <template v-else>
+                      <i class="pi pi-google text-[11px] text-surface-300" />
+                      <span class="text-xs text-surface-400 flex-1">Not linked</span>
+                      <Button label="Link" icon="pi pi-link" text size="small" class="!text-xs" v-tooltip.top="'Link to a Google Contact'" @click="openGcLinkForMember(m)" />
+                    </template>
+                  </div>
                 </div>
               </div>
             </div>
