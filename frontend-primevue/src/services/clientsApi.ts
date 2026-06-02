@@ -12,6 +12,16 @@ export interface EmailEntry {
   email: string
 }
 
+export interface AddressEntry {
+  type: 'mailing' | 'home' | 'billing' | 'other'
+  is_primary: boolean
+  address1: string
+  address2: string | null
+  city: string
+  province: string
+  postal_code: string
+}
+
 // ─── Policy Event ───────────────────────────────────────────────────────────
 
 export interface PolicyEvent {
@@ -179,13 +189,15 @@ export type ClientContactPayload = Omit<ClientContact, 'id' | 'customer_code' | 
 export interface AccountMember {
   id: number
   customer_code: string
-  member_type: 'insured' | 'contact'
+  member_type: 'insured' | 'contact' | 'entity'
   relationship: string | null
-  first_name: string
+  company_name: string | null   // entity members only
+  first_name: string | null     // null for entity members
   last_name: string | null
   dob: string | null
   phones: PhoneEntry[]
   emails: EmailEntry[]
+  addresses: AddressEntry[]
   is_primary: boolean
   notes: string | null
   google_contact_id: number | null

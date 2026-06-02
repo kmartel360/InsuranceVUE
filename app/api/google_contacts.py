@@ -406,7 +406,15 @@ def get_contacts_for_client(customer_code: str):
         d = _contact_to_dict(c)
         m = member_map.get(c.id)
         d['linked_member_id']   = m.id if m else None
-        d['linked_member_name'] = f"{m.first_name}{' ' + m.last_name if m.last_name else ''}" if m else None
+        if m:
+            if m.member_type == 'entity':
+                d['linked_member_name'] = m.company_name or ''
+            else:
+                first = (m.first_name or '').strip()
+                last  = (m.last_name  or '').strip()
+                d['linked_member_name'] = f"{first}{' ' + last if last else ''}".strip()
+        else:
+            d['linked_member_name'] = None
         result.append(d)
 
     return jsonify({'success': True, 'data': result})

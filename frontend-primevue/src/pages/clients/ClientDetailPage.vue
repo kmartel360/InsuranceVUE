@@ -72,10 +72,9 @@
             <template v-if="client.customer_type !== 'commercial'">
             </template>
 
-            <!-- Company (commercial) -->
+            <!-- Company (commercial) — canonical name from entity member -->
             <template v-else>
-              <InfoField label="Company" :value="client.company_name" class="sm:col-span-2" />
-              <InfoField label="Contact Person" :value="client.contact" class="sm:col-span-2" />
+              <InfoField label="Company" :value="entityMember?.company_name ?? client.company_name" class="sm:col-span-2" />
             </template>
 
            
@@ -121,8 +120,8 @@
               <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
                 {{ client.customer_type === 'commercial' ? 'Contacts' : 'Members' }}
-                <span v-if="accountMembers.length" class="text-xs text-surface-400 font-normal ml-1">
-                  ({{ accountMembers.length }})
+                <span v-if="nonEntityMembers.length" class="text-xs text-surface-400 font-normal ml-1">
+                  ({{ nonEntityMembers.length }})
                 </span>
               </span>
               <Button
@@ -150,11 +149,15 @@
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <p class="text-sm font-semibold text-surface-900 m-0">
-                        {{ m.first_name }}{{ m.last_name ? ' ' + m.last_name : '' }}
+                        <template v-if="m.member_type === 'entity'">
+                          <i class="pi pi-building text-surface-400 mr-1" />{{ m.company_name ?? '—' }}
+                        </template>
+                        <template v-else>{{ m.first_name ?? '' }}{{ m.last_name ? ' ' + m.last_name : '' }}</template>
                       </p>
-                      <Tag v-if="m.is_primary" value="Primary" severity="info" class="!text-xs !py-0" />
+                      <Tag v-if="m.is_primary && m.member_type !== 'entity'" value="Primary" severity="info" class="!text-xs !py-0" />
+                      <Tag v-if="m.member_type === 'entity'" value="Entity" severity="warn" class="!text-xs !py-0" />
                     </div>
-                    <p v-if="m.relationship" class="text-xs text-surface-500 m-0 mt-0.5 capitalize">{{ m.relationship }}</p>
+                    <p v-if="m.relationship && m.member_type !== 'entity'" class="text-xs text-surface-500 m-0 mt-0.5 capitalize">{{ m.relationship }}</p>
                     <p v-if="m.dob" class="text-xs text-surface-400 m-0 mt-0.5">DOB: {{ m.dob }}</p>
                   </div>
                   <div class="flex shrink-0 -mr-1 -mt-1">
@@ -191,18 +194,37 @@
                   </div>
                 </div>
 
-                <!-- Google Contact footer -->
-                <div class="mt-auto pt-2 border-t border-surface-100 flex items-center gap-1.5">
-                  <template v-if="m.google_contact_id">
+                <!-- Addresses -->
+                <div v-if="m.addresses?.length" class="flex flex-col gap-0.5">
+                  <div
+                    v-for="addr in m.addresses"
+                    :key="addr.type + addr.address1"
+                    class="flex items-start gap-1.5"
+                  >
+                    <i class="pi pi-map-marker text-[10px] text-surface-400 mt-0.5 shrink-0" />
+                    <div class="min-w-0">
+                      <span class="text-xs text-surface-700">{{ addr.address1 }}</span>
+                      <span v-if="addr.address2" class="text-xs text-surface-700">, {{ addr.address2 }}</span>
+                      <span class="text-xs text-surface-700">, {{ addr.city }} {{ addr.province }} {{ addr.postal_code }}</span>
+                    </div>
+                    <span class="text-[10px] text-surface-300 uppercase shrink-0 mt-0.5">
+                      {{ addr.is_primary ? 'Primary' : 'Secondary' }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Google Contact footer — not shown for entity members -->
+                <div v-if="m.member_type !== 'entity'" class="mt-auto pt-2 border-t border-surface-100 flex items-center gap-1.5">
+                  <template v-if="memberGcMap.get(m.id)">
                     <i class="pi pi-google text-[11px] text-blue-500" />
                     <span class="text-xs text-surface-500 flex-1 truncate">
-                      {{ linkedGoogleContacts.find(g => g.id === m.google_contact_id)?.display_name ?? 'Google Contact' }}
+                      {{ memberGcMap.get(m.id)?.display_name ?? 'Google Contact' }}
                     </span>
                     <Button
                       icon="pi pi-sync"
                       text rounded size="small"
                       v-tooltip.top="'Sync with Google Contact'"
-                      @click="openGcSync(linkedGoogleContacts.find(g => g.id === m.google_contact_id)!)"
+                      @click="openGcSync(memberGcMap.get(m.id))"
                     />
                   </template>
                   <template v-else>
@@ -251,10 +273,10 @@
             <div class="space-y-3">
               <InfoField label="Street" :value="addressStreet" />
               <div class="grid grid-cols-2 gap-3">
-                <InfoField label="City" :value="client.city" />
-                <InfoField label="Province" :value="client.province" />
+                <InfoField label="City" :value="clientAddress?.city ?? client.city" />
+                <InfoField label="Province" :value="clientAddress?.province ?? client.province" />
               </div>
-              <InfoField label="Postal Code" :value="client.postal_code" />
+              <InfoField label="Postal Code" :value="clientAddress?.postal_code ?? client.postal_code" />
             </div>
           </template>
         </Card>
@@ -284,12 +306,12 @@
           </template>
         </Card>
 
-        <Card v-if="client.notes" class="!shadow-sm">
+        <Card v-if="clientNotes" class="!shadow-sm">
           <template #title>
             <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notes</span>
           </template>
           <template #content>
-            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ client.notes }}</p>
+            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ clientNotes }}</p>
           </template>
         </Card>
 
@@ -1061,6 +1083,7 @@
     <ClientFormDialog
       v-model="showEditDialog"
       :initial-data="client"
+      :entity-member="entityMember"
       @saved="onClientSaved"
     />
 
@@ -1222,8 +1245,8 @@
     <!-- ── Member / Contact form dialog ──────────────────── -->
     <Dialog
       v-model:visible="memberFormVisible"
-      :header="memberFormMember ? 'Edit Member' : (client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member')"
-      :style="{ width: '480px' }"
+      :header="memberFormMember ? (memberFormMember.member_type === 'entity' ? 'Edit Entity' : 'Edit Member') : (memberForm.member_type === 'entity' ? 'Add Entity' : (client.customer_type === 'commercial' ? 'Add Contact' : 'Add Member'))"
+      :style="{ width: '560px' }"
       modal
     >
       <div class="flex flex-col gap-4 pt-1">
@@ -1232,14 +1255,24 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
           <Select
             v-model="memberForm.member_type"
-            :options="[{ label: 'Insured', value: 'insured' }, { label: 'Contact', value: 'contact' }]"
+            :options="[
+              { label: 'Entity (Company)', value: 'entity'  },
+              { label: 'Contact (Person)', value: 'contact' },
+              { label: 'Insured',          value: 'insured' },
+            ]"
             optionLabel="label"
             optionValue="value"
             class="w-full"
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <!-- Entity: company name -->
+        <div v-if="memberForm.member_type === 'entity'" class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Company Name <span class="text-red-400">*</span></label>
+          <InputText v-model="memberForm.company_name" class="w-full" />
+        </div>
+        <!-- Insured / Contact: person name -->
+        <div v-else class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-400">*</span></label>
             <InputText v-model="memberForm.first_name" class="w-full" />
@@ -1250,7 +1283,7 @@
           </div>
         </div>
 
-        <div class="flex flex-col gap-1">
+        <div v-if="memberForm.member_type !== 'entity'" class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
           <Select
             v-model="memberForm.relationship"
@@ -1287,6 +1320,76 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
           <Textarea v-model="memberForm.notes" rows="2" class="w-full" />
         </div>
+
+        <!-- Addresses -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Addresses</label>
+            <div class="flex items-center gap-1.5">
+              <!-- Copy from first member banner (new member only) -->
+              <Button
+                v-if="!memberFormMember && memberFormCopyFrom && memberFormCopyFrom.addresses?.length"
+                :label="'Copy from ' + (memberFormCopyFrom.company_name ?? memberFormCopyFrom.first_name ?? 'previous')"
+                icon="pi pi-copy"
+                text size="small"
+                class="!text-xs"
+                @click="copyAddressesFrom(memberFormCopyFrom)"
+              />
+              <Button
+                label="Add Address"
+                icon="pi pi-plus"
+                text size="small"
+                class="!text-xs"
+                @click="addAddress"
+              />
+            </div>
+          </div>
+
+          <div
+            v-for="(addr, idx) in memberFormAddresses"
+            :key="idx"
+            class="flex flex-col gap-2 rounded-lg border p-3"
+            :class="addr.is_primary ? 'border-primary/40 bg-primary/5' : 'border-surface-200'"
+          >
+            <!-- Address type + primary toggle + delete -->
+            <div class="flex items-center gap-2">
+              <Select
+                v-model="addr.type"
+                :options="addressTypeOptions"
+                optionLabel="label"
+                optionValue="value"
+                class="flex-1 !text-sm"
+              />
+              <Button
+                v-if="!addr.is_primary"
+                label="Set Primary"
+                text size="small"
+                class="!text-xs shrink-0"
+                @click="setPrimaryAddress(idx)"
+              />
+              <Tag v-else value="Primary" severity="info" class="!text-xs !py-0 shrink-0" />
+              <Button
+                icon="pi pi-trash"
+                text rounded size="small" severity="danger"
+                @click="removeAddress(idx)"
+              />
+            </div>
+            <!-- Street -->
+            <InputText v-model="addr.address1" placeholder="Street address" class="w-full" />
+            <InputText v-model="addr.address2" placeholder="Unit / Suite (optional)" class="w-full" />
+            <!-- City / Province / Postal -->
+            <div class="grid grid-cols-3 gap-2">
+              <InputText v-model="addr.city" placeholder="City" class="w-full" />
+              <InputText v-model="addr.province" placeholder="Province" class="w-full" />
+              <InputText v-model="addr.postal_code" placeholder="Postal" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Empty state hint -->
+          <p v-if="!memberFormAddresses.length" class="text-xs text-surface-400 m-0">
+            No addresses — click Add Address to add one.
+          </p>
+        </div>
       </div>
 
       <template #footer>
@@ -1295,7 +1398,7 @@
           label="Save"
           icon="pi pi-check"
           :loading="memberFormSaving"
-          :disabled="!memberForm.first_name.trim()"
+          :disabled="memberForm.member_type === 'entity' ? !memberForm.company_name?.trim() : !memberForm.first_name.trim()"
           @click="saveMember"
         />
       </template>
@@ -1394,7 +1497,7 @@ import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import Select from 'primevue/select'
-import { clientsApi, type Client, type Policy, type PolicyEvent, type AccountMember, type AccountMemberPayload, type MemberRelationshipType } from '@/services/clientsApi'
+import { clientsApi, type Client, type Policy, type PolicyEvent, type AccountMember, type AddressEntry, type AccountMemberPayload, type MemberRelationshipType } from '@/services/clientsApi'
 import Textarea from 'primevue/textarea'
 import { api } from '@/services/api'
 import { listCoverageSchemas, type CoverageSchemaRecord } from '@/services/coverageSchemaApi'
@@ -1880,9 +1983,12 @@ const customerCode = computed(() => route.params['id'] as string)
 // ── Account Members ────────────────────────────────────────────────────────
 const accountMembers      = ref<AccountMember[]>([])
 const membersLoading      = ref(false)
+const entityMember        = computed(() => accountMembers.value.find(m => m.member_type === 'entity') ?? null)
+const nonEntityMembers    = computed(() => accountMembers.value.filter(m => m.member_type !== 'entity'))
 const memberFormVisible   = ref(false)
 const memberFormSaving    = ref(false)
 const memberFormMember    = ref<AccountMember | null>(null)
+const memberFormCopyFrom  = ref<AccountMember | null>(null)  // pre-fill source for new member
 const relationshipTypes   = ref<MemberRelationshipType[]>([])
 
 const relationshipTypeOptions = computed(() =>
@@ -1890,18 +1996,53 @@ const relationshipTypeOptions = computed(() =>
 )
 
 const emptyMemberForm = () => ({
-  member_type: 'insured' as 'insured' | 'contact',
+  member_type:  'insured' as 'insured' | 'contact' | 'entity',
   relationship: null as string | null,
-  first_name: '',
-  last_name: '',
-  dob: null as Date | null,
-  is_primary: false,
-  notes: '',
+  company_name: '',
+  first_name:   '',
+  last_name:    '',
+  dob:          null as Date | null,
+  is_primary:   false,
+  notes:        '',
 })
-const memberForm      = ref(emptyMemberForm())
+const memberForm          = ref(emptyMemberForm())
 // Simple single-value phone/email helpers for the form
-const memberFormPhone = ref('')
-const memberFormEmail = ref('')
+const memberFormPhone     = ref('')
+const memberFormEmail     = ref('')
+const memberFormAddresses = ref<AddressEntry[]>([])
+
+const addressTypeOptions = [
+  { label: 'Mailing',  value: 'mailing'  },
+  { label: 'Home',     value: 'home'     },
+  { label: 'Billing',  value: 'billing'  },
+  { label: 'Other',    value: 'other'    },
+]
+
+function emptyAddress(): AddressEntry {
+  return { type: 'mailing', is_primary: false, address1: '', address2: null, city: '', province: '', postal_code: '' }
+}
+
+function addAddress() {
+  const addr = emptyAddress()
+  if (memberFormAddresses.value.length === 0) addr.is_primary = true
+  memberFormAddresses.value.push(addr)
+}
+
+function removeAddress(idx: number) {
+  memberFormAddresses.value.splice(idx, 1)
+  // Ensure at least one primary if any remain
+  if (memberFormAddresses.value.length > 0 && !memberFormAddresses.value.some(a => a.is_primary)) {
+    memberFormAddresses.value[0]!.is_primary = true
+  }
+}
+
+function setPrimaryAddress(idx: number) {
+  memberFormAddresses.value.forEach((a, i) => { a.is_primary = (i === idx) })
+}
+
+function copyAddressesFrom(source: AccountMember) {
+  memberFormAddresses.value = source.addresses?.map(a => ({ ...a })) ?? []
+}
 
 async function loadMembers() {
   membersLoading.value = true
@@ -1922,31 +2063,40 @@ async function loadRelationshipTypes() {
 
 function openMemberForm(m: AccountMember | null) {
   memberFormMember.value = m
+  memberFormCopyFrom.value = null
   if (m) {
     memberForm.value = {
       member_type:  m.member_type,
       relationship: m.relationship,
-      first_name:   m.first_name,
+      company_name: m.company_name ?? '',
+      first_name:   m.first_name ?? '',
       last_name:    m.last_name ?? '',
       dob:          m.dob ? new Date(m.dob) : null,
       is_primary:   m.is_primary,
       notes:        m.notes ?? '',
     }
-    memberFormPhone.value = m.phones?.[0]?.number ?? ''
-    memberFormEmail.value = m.emails?.[0]?.email  ?? ''
+    memberFormPhone.value     = m.phones?.[0]?.number ?? ''
+    memberFormEmail.value     = m.emails?.[0]?.email  ?? ''
+    memberFormAddresses.value = m.addresses?.map(a => ({ ...a })) ?? []
   } else {
-    memberForm.value = {
-      ...emptyMemberForm(),
-      member_type: client.value?.customer_type === 'commercial' ? 'contact' : 'insured',
-    }
-    memberFormPhone.value = ''
-    memberFormEmail.value = ''
+    const isCommercial = client.value?.customer_type === 'commercial'
+    const hasEntity    = accountMembers.value.some(x => x.member_type === 'entity')
+    const defaultType: 'insured' | 'contact' | 'entity' =
+      isCommercial ? (hasEntity ? 'contact' : 'entity') : 'insured'
+    memberForm.value = { ...emptyMemberForm(), member_type: defaultType }
+    memberFormPhone.value     = ''
+    memberFormEmail.value     = ''
+    memberFormAddresses.value = []
+    // Offer to copy addresses from first existing member with addresses
+    const withAddr = accountMembers.value.find(x => x.addresses?.length)
+    if (withAddr) memberFormCopyFrom.value = withAddr
   }
   memberFormVisible.value = true
 }
 
 async function saveMember() {
-  if (!memberForm.value.first_name.trim()) return
+  const isEntity = memberForm.value.member_type === 'entity'
+  if (isEntity ? !memberForm.value.company_name.trim() : !memberForm.value.first_name.trim()) return
   memberFormSaving.value = true
   try {
     const phones = memberFormPhone.value.trim()
@@ -1958,14 +2108,16 @@ async function saveMember() {
 
     const payload: AccountMemberPayload = {
       member_type:  memberForm.value.member_type,
-      relationship: memberForm.value.relationship || null,
-      first_name:   memberForm.value.first_name.trim(),
-      last_name:    memberForm.value.last_name?.trim() || null,
+      relationship: isEntity ? null : (memberForm.value.relationship || null),
+      company_name: isEntity ? (memberForm.value.company_name.trim() || null) : null,
+      first_name:   isEntity ? null : (memberForm.value.first_name.trim() || null),
+      last_name:    isEntity ? null : (memberForm.value.last_name?.trim() || null),
       dob:          memberForm.value.dob
         ? memberForm.value.dob.toISOString().slice(0, 10)
         : null,
       phones,
       emails,
+      addresses:    memberFormAddresses.value.filter(a => a.address1.trim()),
       is_primary:   memberForm.value.is_primary,
       notes:        memberForm.value.notes?.trim() || null,
     }
@@ -2001,8 +2153,10 @@ async function saveMember() {
 
 async function deleteMember(m: AccountMember) {
   confirm.require({
-    message: `Remove ${m.first_name}${m.last_name ? ' ' + m.last_name : ''} from this account?`,
-    header: 'Delete Member',
+    message: m.member_type === 'entity'
+      ? `Remove company entity "${m.company_name ?? 'this entity'}" from this account?`
+      : `Remove ${m.first_name ?? 'this member'}${m.last_name ? ' ' + m.last_name : ''} from this account?`,
+    header: m.member_type === 'entity' ? 'Delete Entity' : 'Delete Member',
     icon: 'pi pi-exclamation-triangle',
     acceptLabel: 'Delete',
     rejectLabel: 'Cancel',
@@ -2025,6 +2179,15 @@ type LinkedGoogleContact = GoogleContact & { linked_member_id: number | null; li
 const gcLoading = ref(false)
 const linkedGoogleContacts = ref<LinkedGoogleContact[]>([])
 
+/** Map from AccountMember.id → its linked GoogleContact, rebuilt reactively */
+const memberGcMap = computed(() => {
+  const m = new Map<number, LinkedGoogleContact>()
+  for (const gc of linkedGoogleContacts.value) {
+    if (gc.linked_member_id != null) m.set(gc.linked_member_id, gc)
+  }
+  return m
+})
+
 function gcInitials(contact: GoogleContact): string {
   const name = contact.display_name ?? ''
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'G'
@@ -2046,21 +2209,32 @@ async function loadLinkedGoogleContact() {
 const gcSyncVisible = ref(false)
 const gcSyncContact = ref<GoogleContact | null>(null)
 
-function openGcSync(contact: GoogleContact) {
+function openGcSync(contact: LinkedGoogleContact | GoogleContact | undefined | null) {
+  if (!contact) return
   gcSyncContact.value = contact
   gcSyncVisible.value = true
 }
 
 function onGcSynced(updated: GoogleContact) {
   const idx = linkedGoogleContacts.value.findIndex(c => c.id === updated.id)
-  if (idx !== -1) linkedGoogleContacts.value[idx] = { ...updated, linked_member_id: linkedGoogleContacts.value[idx].linked_member_id, linked_member_name: linkedGoogleContacts.value[idx].linked_member_name }
-  else linkedGoogleContacts.value.push({ ...updated, linked_member_id: null, linked_member_name: null })
+  if (idx !== -1) {
+    const prev = linkedGoogleContacts.value[idx]!
+    linkedGoogleContacts.value[idx] = { ...updated, linked_member_id: prev.linked_member_id, linked_member_name: prev.linked_member_name }
+    // linkedGoogleContacts update above is enough; memberGcMap recomputes reactively
+  } else {
+    linkedGoogleContacts.value.push({ ...updated, linked_member_id: null, linked_member_name: null })
+  }
 }
 
 async function unlinkGc(gc: LinkedGoogleContact) {
   try {
     await googleContactsApi.unlink(gc.id)
     linkedGoogleContacts.value = linkedGoogleContacts.value.filter(c => c.id !== gc.id)
+    // Clear google_contact_id on the matching member so the member card updates immediately
+    if (gc.linked_member_id != null) {
+      const member = accountMembers.value.find(m => m.id === gc.linked_member_id)
+      if (member) member.google_contact_id = null
+    }
     toast.add({ severity: 'success', summary: 'Unlinked', detail: `${gc.display_name} unlinked`, life: 3000 })
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to unlink contact', life: 3000 })
@@ -2090,7 +2264,9 @@ async function openGcLink() {
 
 async function openGcLinkForMember(m: AccountMember) {
   gcLinkForMemberId.value = m.id
-  gcFindQuery.value    = `${m.first_name}${m.last_name ? ' ' + m.last_name : ''}`
+  gcFindQuery.value    = m.member_type === 'entity'
+    ? (m.company_name ?? '')
+    : `${m.first_name ?? ''}${m.last_name ? ' ' + m.last_name : ''}`.trim()
   gcFindResults.value  = []
   gcFindSelected.value = null
   gcFindSearched.value = false
@@ -2134,12 +2310,18 @@ async function confirmGcLink() {
 
 // ── Derived helpers ─────────────────────────────────────────────────────────
 const phones = computed(() => {
+  if (client.value?.customer_type === 'commercial' && entityMember.value?.phones?.length) {
+    return entityMember.value.phones
+  }
   if (client.value?.phones?.length) return client.value.phones
   if (client.value?.phone) return [{ type: 'phone', number: client.value.phone }]
   return []
 })
 
 const emails = computed(() => {
+  if (client.value?.customer_type === 'commercial' && entityMember.value?.emails?.length) {
+    return entityMember.value.emails
+  }
   if (client.value?.emails?.length) return client.value.emails
   if (client.value?.email) return [{ type: 'email', email: client.value.email }]
   return []
@@ -2149,9 +2331,27 @@ const clientPrimaryEmail = computed<string | undefined>(() =>
   emails.value[0]?.email ?? undefined
 )
 
+const clientNotes = computed(() => {
+  if (client.value?.customer_type === 'commercial' && entityMember.value?.notes) {
+    return entityMember.value.notes
+  }
+  return client.value?.notes ?? null
+})
+
+const clientAddress = computed(() => {
+  if (client.value?.customer_type === 'commercial' && entityMember.value?.addresses?.length) {
+    return entityMember.value.addresses.find(a => a.is_primary) ?? entityMember.value.addresses[0]!
+  }
+  return null
+})
+
 const addressStreet = computed(() => {
   const c = client.value
   if (!c) return null
+  if (c.customer_type === 'commercial' && entityMember.value) {
+    const addr = entityMember.value.addresses?.find(a => a.is_primary) ?? entityMember.value.addresses?.[0]
+    if (addr?.address1) return [addr.address1, addr.address2].filter(Boolean).join(', ') || null
+  }
   return [c.address1 ?? c.address, c.address2].filter(Boolean).join(', ') || null
 })
 

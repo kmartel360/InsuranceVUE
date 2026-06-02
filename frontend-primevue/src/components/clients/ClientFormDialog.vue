@@ -34,42 +34,153 @@
         <p v-if="codeError" class="text-xs text-red-500 mt-1 m-0">{{ codeError }}</p>
       </div>
 
-      <!-- Personal fields -->
-      <template v-if="form.customer_type === 'personal'">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name</label>
-            <InputText v-model="form.first_name" class="w-full" size="small" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
-            <InputText v-model="form.last_name" class="w-full" size="small" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second First Name</label>
-            <InputText v-model="form.first_name_2" class="w-full" size="small" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second Last Name</label>
-            <InputText v-model="form.last_name_2" class="w-full" size="small" />
-          </div>
-        </div>
-      </template>
+      <!-- ── NEW CLIENT: member-based person entry ─────────────────────── -->
+      <template v-if="isNew">
 
-      <!-- Commercial fields -->
-      <template v-else>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="col-span-2">
+        <!-- Personal: primary person + optional second person -->
+        <template v-if="form.customer_type === 'personal'">
+
+          <!-- Primary person -->
+          <div class="rounded-lg border border-surface-200 p-3 space-y-3">
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Primary Insured</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name <span class="text-red-500">*</span></label>
+                <InputText v-model="member1.first_name" class="w-full" size="small" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
+                <InputText v-model="member1.last_name" class="w-full" size="small" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Date of Birth</label>
+              <DatePicker v-model="member1.dob" dateFormat="yy-mm-dd" class="w-full" size="small" showButtonBar />
+            </div>
+          </div>
+
+          <!-- Second person toggle -->
+          <div v-if="!showMember2" class="flex">
+            <Button
+              label="Add Second Person"
+              icon="pi pi-plus"
+              text size="small"
+              severity="secondary"
+              @click="showMember2 = true"
+            />
+          </div>
+
+          <div v-else class="rounded-lg border border-surface-200 p-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Second Person</p>
+              <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="showMember2 = false; resetMember2()" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name</label>
+                <InputText v-model="member2.first_name" class="w-full" size="small" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
+                <InputText v-model="member2.last_name" class="w-full" size="small" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Date of Birth</label>
+                <DatePicker v-model="member2.dob" dateFormat="yy-mm-dd" class="w-full" size="small" showButtonBar />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Relationship</label>
+                <Select
+                  v-model="member2.relationship"
+                  :options="secondPersonRelationships"
+                  optionLabel="label"
+                  optionValue="value"
+                  class="w-full"
+                  size="small"
+                />
+              </div>
+            </div>
+          </div>
+
+        </template>
+
+        <!-- Commercial: company + optional primary contact -->
+        <template v-else>
+          <div>
             <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
               Company Name <span class="text-red-500">*</span>
             </label>
             <InputText v-model="form.company_name" class="w-full" size="small" />
           </div>
-          <div class="col-span-2">
-            <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Contact Person</label>
-            <InputText v-model="form.contact" class="w-full" size="small" />
+
+          <div class="rounded-lg border border-surface-200 p-3 space-y-3">
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Primary Contact <span class="font-normal text-surface-400 normal-case">(optional)</span></p>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name</label>
+                <InputText v-model="member1.first_name" class="w-full" size="small" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
+                <InputText v-model="member1.last_name" class="w-full" size="small" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Role</label>
+              <Select
+                v-model="member1.relationship"
+                :options="commercialRoles"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select…"
+                class="w-full"
+                size="small"
+                showClear
+              />
+            </div>
           </div>
-        </div>
+        </template>
+
+      </template>
+
+      <!-- ── EDIT CLIENT: legacy name fields (no member management here) ── -->
+      <template v-else>
+        <template v-if="form.customer_type === 'personal'">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name</label>
+              <InputText v-model="form.first_name" class="w-full" size="small" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
+              <InputText v-model="form.last_name" class="w-full" size="small" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second First Name</label>
+              <InputText v-model="form.first_name_2" class="w-full" size="small" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second Last Name</label>
+              <InputText v-model="form.last_name_2" class="w-full" size="small" />
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+                Company Name <span class="text-red-500">*</span>
+              </label>
+              <InputText v-model="form.company_name" class="w-full" size="small" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Contact Person</label>
+              <InputText v-model="form.contact" class="w-full" size="small" />
+            </div>
+          </div>
+        </template>
       </template>
 
       <!-- Phones -->
@@ -148,16 +259,18 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import Select from 'primevue/select'
+import DatePicker from 'primevue/datepicker'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { clientsApi, type Client, type PhoneEntry, type EmailEntry } from '@/services/clientsApi'
+import { clientsApi, type Client, type PhoneEntry, type EmailEntry, type AccountMember } from '@/services/clientsApi'
 import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
 
 // ─── Props / emits ───────────────────────────────────────────────────────────
 
 const props = defineProps<{
-  modelValue: boolean         // dialog visibility (v-model)
-  initialData?: Client | null // null/undefined → create mode
+  modelValue: boolean
+  initialData?: Client | null
+  entityMember?: AccountMember | null   // provided in edit mode for commercial
 }>()
 
 const emit = defineEmits<{
@@ -170,7 +283,6 @@ const emit = defineEmits<{
 const toast = useToast()
 const saving = ref(false)
 const codeError = ref('')
-
 const isNew = ref(!props.initialData)
 
 interface FormData {
@@ -193,6 +305,45 @@ interface FormData {
   notes: string
 }
 
+interface MemberDraft {
+  first_name: string
+  last_name: string
+  dob: Date | null
+  relationship: string | null
+}
+
+function blankMember(): MemberDraft {
+  return { first_name: '', last_name: '', dob: null, relationship: null }
+}
+
+const member1   = ref<MemberDraft>(blankMember())
+const member2   = ref<MemberDraft>(blankMember())
+const showMember2 = ref(false)
+
+function resetMember2() { member2.value = blankMember() }
+
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const phoneTypes = ['mobile', 'home', 'work', 'fax', 'primary', 'other']
+const emailTypes = ['personal', 'work', 'primary', 'other']
+const provinces  = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']
+
+const secondPersonRelationships = [
+  { label: 'Spouse / Partner', value: 'spouse' },
+  { label: 'Dependent',        value: 'dependent' },
+  { label: 'Other',            value: 'other' },
+]
+
+const commercialRoles = [
+  { label: 'Owner / Principal',        value: 'owner' },
+  { label: 'Director',                 value: 'director' },
+  { label: 'Accountant / Comptroller', value: 'accountant' },
+  { label: 'Employee',                 value: 'employee' },
+  { label: 'Other',                    value: 'other' },
+]
+
+// ─── Form init ───────────────────────────────────────────────────────────────
+
 function blankForm(): FormData {
   return {
     customer_code: '',
@@ -203,19 +354,36 @@ function blankForm(): FormData {
     phones: [], emails: [],
     address1: '', address2: '',
     city: '', province: 'ON', postal_code: '',
-    active: true,
-    notes: '',
+    active: true, notes: '',
   }
 }
 
 function fromClient(c: Client): FormData {
+  const em = props.entityMember  // entity member for commercial clients
   let phones: PhoneEntry[] = []
-  if (c.phones?.length) phones = JSON.parse(JSON.stringify(c.phones)) as PhoneEntry[]
+  if (em?.phones?.length) phones = JSON.parse(JSON.stringify(em.phones)) as PhoneEntry[]
+  else if (c.phones?.length) phones = JSON.parse(JSON.stringify(c.phones)) as PhoneEntry[]
   else if (c.phone?.trim()) phones = [{ type: 'primary', number: c.phone.trim() }]
 
   let emails: EmailEntry[] = []
-  if (c.emails?.length) emails = JSON.parse(JSON.stringify(c.emails)) as EmailEntry[]
+  if (em?.emails?.length) emails = JSON.parse(JSON.stringify(em.emails)) as EmailEntry[]
+  else if (c.emails?.length) emails = JSON.parse(JSON.stringify(c.emails)) as EmailEntry[]
   else if (c.email?.trim()) emails = [{ type: 'primary', email: c.email.trim() }]
+
+  // Address: for commercial, prefer entity member primary address
+  let address1 = c.address1 ?? c.address ?? ''
+  let address2 = c.address2 ?? ''
+  let city = c.city ?? ''
+  let province = c.province ?? 'ON'
+  let postal_code = c.postal_code ?? ''
+  if (em?.addresses?.length) {
+    const addr = em.addresses.find(a => a.is_primary) ?? em.addresses[0]!
+    address1    = addr.address1
+    address2    = addr.address2 ?? ''
+    city        = addr.city
+    province    = addr.province || 'ON'
+    postal_code = addr.postal_code
+  }
 
   return {
     customer_code: c.customer_code,
@@ -224,28 +392,25 @@ function fromClient(c: Client): FormData {
     last_name: c.last_name ?? '',
     first_name_2: c.first_name_2 ?? '',
     last_name_2: c.last_name_2 ?? '',
-    company_name: c.company_name ?? '',
+    company_name: em?.company_name ?? c.company_name ?? '',
     contact: c.contact ?? '',
-    phones,
-    emails,
-    address1: c.address1 ?? c.address ?? '',
-    address2: c.address2 ?? '',
-    city: c.city ?? '',
-    province: c.province ?? 'ON',
-    postal_code: c.postal_code ?? '',
+    phones, emails,
+    address1, address2, city, province, postal_code,
     active: c.active ?? true,
-    notes: c.notes ?? '',
+    notes: em?.notes ?? c.notes ?? '',
   }
 }
 
 const form = ref<FormData>(props.initialData ? fromClient(props.initialData) : blankForm())
 
-// Sync form when dialog opens with new initialData
 watch(() => [props.modelValue, props.initialData] as const, ([open, data]) => {
   if (open) {
     isNew.value = !data
     codeError.value = ''
     form.value = data ? fromClient(data) : blankForm()
+    member1.value  = blankMember()
+    member2.value  = blankMember()
+    showMember2.value = false
   }
 })
 
@@ -254,22 +419,35 @@ watch(() => [props.modelValue, props.initialData] as const, ([open, data]) => {
 const visible = ref(props.modelValue)
 watch(() => props.modelValue, v => { visible.value = v })
 watch(visible, v => { emit('update:modelValue', v) })
-
 function onHide() { emit('update:modelValue', false) }
-
-// ─── Constants ───────────────────────────────────────────────────────────────
-
-const phoneTypes = ['mobile', 'home', 'work', 'fax', 'primary', 'other']
-const emailTypes = ['personal', 'work', 'primary', 'other']
-const provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function addPhone() { form.value.phones.push({ type: 'mobile', number: '' }) }
 function addEmail() { form.value.emails.push({ type: 'personal', email: '' }) }
 
-function buildDisplayName(f: FormData): string {
-  if (f.customer_type === 'commercial') return f.company_name
+function buildDisplayName(f: FormData, m1: MemberDraft, m2: MemberDraft | null): string {
+  if (f.customer_type === 'commercial') return f.company_name.trim()
+
+  // For new clients, derive name from member drafts
+  if (isNew.value) {
+    const ln1 = m1.last_name.trim()
+    const fn1 = m1.first_name.trim()
+    if (!fn1 && !ln1) return f.customer_code
+    let name = ln1 && fn1 ? `${ln1}, ${fn1}` : ln1 || fn1
+    if (m2 && (m2.first_name.trim() || m2.last_name.trim())) {
+      const ln2 = m2.last_name.trim()
+      const fn2 = m2.first_name.trim()
+      if (ln2 && ln2 === ln1) {
+        name += fn2 ? ` & ${fn2}` : ''
+      } else {
+        name += ln2 && fn2 ? ` & ${ln2}, ${fn2}` : ` & ${ln2 || fn2}`
+      }
+    }
+    return name
+  }
+
+  // Edit mode: use legacy fields
   const ln1 = f.last_name.trim()
   const fn1 = f.first_name.trim()
   const ln2 = f.last_name_2.trim()
@@ -285,8 +463,6 @@ function buildDisplayName(f: FormData): string {
   }
   return name
 }
-
-// ─── Address autocomplete ────────────────────────────────────────────────────
 
 function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
   form.value.address1    = d.street
@@ -310,37 +486,127 @@ async function submit() {
       toast.add({ severity: 'warn', summary: 'Required', detail: 'Company name is required.', life: 3500 })
       return
     }
+    if (f.customer_type === 'personal' && !member1.value.first_name.trim()) {
+      toast.add({ severity: 'warn', summary: 'Required', detail: 'Primary insured first name is required.', life: 3500 })
+      return
+    }
   }
 
   saving.value = true
   try {
+    const m2 = showMember2.value ? member2.value : null
+    const displayName = buildDisplayName(f, member1.value, m2)
+
     const payload = {
       customer_code: f.customer_code,
       customer_type: f.customer_type,
-      name: buildDisplayName(f) || f.customer_code,
-      first_name: f.first_name || null,
-      last_name: f.last_name || null,
-      first_name_2: f.first_name_2 || null,
-      last_name_2: f.last_name_2 || null,
+      name: displayName || f.customer_code,
+      // Legacy name fields — write from member drafts on create, from form fields on edit
+      first_name:   isNew.value ? (member1.value.first_name || null)          : (f.first_name || null),
+      last_name:    isNew.value ? (member1.value.last_name || null)            : (f.last_name || null),
+      first_name_2: isNew.value ? (m2?.first_name || null)                    : (f.first_name_2 || null),
+      last_name_2:  isNew.value ? (m2?.last_name || null)                     : (f.last_name_2 || null),
       company_name: f.company_name || null,
-      contact: f.contact || null,
-      phones: f.phones,
-      emails: f.emails,
+      contact:      f.contact || null,
+      phones:  f.phones,
+      emails:  f.emails,
       address: f.address1 || null,
       address1: f.address1 || null,
       address2: f.address2 || null,
-      city: f.city || null,
+      city:     f.city || null,
       province: f.province || null,
       postal_code: f.postal_code || null,
-      notes: f.notes || null,
-      active: f.active,
+      notes:   f.notes || null,
+      active:  f.active,
     } as Partial<Client> & { customer_code: string; phones: PhoneEntry[]; emails: EmailEntry[] }
 
     let saved: Client
     if (isNew.value) {
       saved = await clientsApi.create(payload)
+
+      // Create members after client
+      const membersToCreate: Array<{ draft: MemberDraft; isPrimary: boolean; relationship: string | null }> = []
+
+      if (f.customer_type === 'personal') {
+        if (member1.value.first_name.trim()) {
+          membersToCreate.push({ draft: member1.value, isPrimary: true, relationship: 'primary' })
+        }
+        if (m2 && m2.first_name.trim()) {
+          membersToCreate.push({ draft: m2, isPrimary: false, relationship: m2.relationship ?? 'spouse' })
+        }
+      } else {
+        // Commercial: always create entity member; create contact person if name entered
+        await clientsApi.createMember(saved.customer_code, {
+          member_type:  'entity',
+          company_name: f.company_name.trim() || null,
+          relationship: null,
+          first_name:   null,
+          last_name:    null,
+          dob:          null,
+          phones:       f.phones,
+          emails:       f.emails,
+          addresses:    f.address1.trim() ? [{
+            type: 'mailing', is_primary: true,
+            address1: f.address1.trim(), address2: f.address2.trim() || null,
+            city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
+          }] : [],
+          is_primary:   true,
+          notes:        f.notes.trim() || null,
+        })
+        if (member1.value.first_name.trim()) {
+          await clientsApi.createMember(saved.customer_code, {
+            member_type:  'contact',
+            company_name: null,
+            relationship: member1.value.relationship ?? 'owner',
+            first_name:   member1.value.first_name.trim() || null,
+            last_name:    member1.value.last_name.trim() || null,
+            dob:          null,
+            phones:       [],
+            emails:       [],
+            addresses:    [],
+            is_primary:   false,
+            notes:        null,
+          })
+        }
+      }
+
+      for (const { draft, isPrimary, relationship } of membersToCreate) {
+        await clientsApi.createMember(saved.customer_code, {
+          member_type:  'insured',
+          company_name: null,
+          relationship,
+          first_name:   draft.first_name.trim() || null,
+          last_name:    draft.last_name.trim() || null,
+          dob:          draft.dob ? draft.dob.toISOString().slice(0, 10) : null,
+          phones:       [],
+          emails:       [],
+          addresses:    [],
+          is_primary:   isPrimary,
+          notes:        null,
+        })
+      }
     } else {
       saved = await clientsApi.update(f.customer_code, payload)
+      // For commercial: also update entity member with canonical data
+      if (f.customer_type === 'commercial' && props.entityMember) {
+        await clientsApi.updateMember(f.customer_code, props.entityMember.id, {
+          member_type:  'entity',
+          company_name: f.company_name.trim() || null,
+          relationship: null,
+          first_name:   null,
+          last_name:    null,
+          dob:          null,
+          phones:       f.phones,
+          emails:       f.emails,
+          addresses:    f.address1.trim() ? [{
+            type: 'mailing', is_primary: true,
+            address1: f.address1.trim(), address2: f.address2.trim() || null,
+            city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
+          }] : [],
+          is_primary:   true,
+          notes:        f.notes.trim() || null,
+        })
+      }
     }
 
     visible.value = false

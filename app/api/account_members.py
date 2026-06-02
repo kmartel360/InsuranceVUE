@@ -30,7 +30,18 @@ _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _auto_name(client: models.Client) -> str:
-    """Generate display name from primary + secondary insured members."""
+    """Generate display name from primary members (entity for commercial, insured for personal)."""
+    if client.customer_type == 'commercial':
+        entity = (
+            models.AccountMember.query
+            .filter_by(customer_code=client.customer_code, member_type='entity')
+            .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
+            .first()
+        )
+        if entity and entity.company_name:
+            return entity.company_name
+        return client.company_name or client.name or ''
+
     members = (
         models.AccountMember.query
         .filter_by(customer_code=client.customer_code, member_type='insured')
@@ -38,25 +49,31 @@ def _auto_name(client: models.Client) -> str:
         .all()
     )
     if not members:
-        # Fall back to company_name for commercial or existing name
-        return client.company_name or client.name or ''
+        return client.name or ''
 
     parts = [
         f"{m.first_name}{' ' + m.last_name if m.last_name else ''}"
-        for m in members
+        for m in members if m.first_name
     ]
-    return ' & '.join(parts)
+    return ' & '.join(parts) if parts else (client.name or '')
 
 
 def _sync_client_name(client: models.Client) -> None:
-    """Recompute and persist Client.name from its insured members."""
-    if client.customer_type == 'commercial':
-        # Commercial: name is always company_name (not person-driven)
-        return
+    """Recompute and persist Client.name (and company_name for commercial) from members."""
     new_name = _auto_name(client)
     if new_name and new_name != client.name:
         client.name = new_name
         client._version = (client._version or 1) + 1
+    # For commercial, also keep client.company_name in sync with entity member
+    if client.customer_type == 'commercial':
+        entity = (
+            models.AccountMember.query
+            .filter_by(customer_code=client.customer_code, member_type='entity')
+            .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
+            .first()
+        )
+        if entity and entity.company_name and entity.company_name != client.company_name:
+            client.company_name = entity.company_name
 
 
 # ── Member CRUD ───────────────────────────────────────────────────────────────
