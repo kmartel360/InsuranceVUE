@@ -2144,15 +2144,17 @@ async function confirmGcLink() {
   if (!gcFindSelected.value) return
   gcLinkLoading.value = true
   try {
-    await googleContactsApi.approve(
+    const res = await googleContactsApi.approve(
       gcFindSelected.value.id,
       customerCode.value,
       gcLinkForMemberId.value ?? undefined,
     )
-    toast.add({ severity: 'success', summary: 'Linked', detail: 'Google contact linked successfully', life: 3000 })
     gcFindVisible.value = false
     gcLinkForMemberId.value = null
     await Promise.all([loadLinkedGoogleContact(), loadMembers()])
+    // Open the sync/collision dialog immediately so the user can review & merge data
+    const linked = linkedGoogleContacts.value.find(c => c.id === res.data.data.id) ?? res.data.data
+    openGcSync(linked)
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to link contact', life: 3000 })
   } finally {
