@@ -59,15 +59,6 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
              <!-- Customer Code -->
             <InfoField label="Customer Code" :value="client.customer_code" mono />
-            <!-- Status -->
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-1">Status</p>
-              <Tag
-                :value="client.active ? 'Active' : 'Inactive'"
-                :severity="client.active ? 'success' : 'danger'"
-                class="text-xs"
-              />
-            </div>
             <!-- Name split (personal) -->
             <template v-if="client.customer_type !== 'commercial'">
             </template>
@@ -76,41 +67,6 @@
             <template v-else>
               <InfoField label="Company" :value="entityMember?.company_name ?? client.company_name" class="sm:col-span-2" />
             </template>
-
-           
-            
-
-            <!-- Phones -->
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-2">
-                Phone
-              </p>
-              <template v-if="phones.length">
-                <div v-for="(p, i) in phones" :key="i" class="flex items-center gap-1.5 mb-1">
-                  <a :href="`tel:${p.number}`" class="text-sm text-surface-800 hover:text-primary transition-colors no-underline">
-                    {{ p.number }}
-                  </a>
-                  <span class="text-[10px] text-surface-400 uppercase">{{ p.type }}</span>
-                </div>
-              </template>
-              <p v-else class="text-sm text-surface-300 m-0">—</p>
-            </div>
-
-            <!-- Emails -->
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-2">
-                Email
-              </p>
-              <template v-if="emails.length">
-                <div v-for="(e, i) in emails" :key="i" class="flex items-center gap-1.5 mb-1">
-                  <a :href="`mailto:${e.email}`" class="text-sm text-primary hover:underline truncate">
-                    {{ e.email }}
-                  </a>
-                  <span class="text-[10px] text-surface-400 uppercase">{{ e.type }}</span>
-                </div>
-              </template>
-              <p v-else class="text-sm text-surface-300 m-0">—</p>
-            </div>
 
           </div>
 
@@ -177,20 +133,20 @@
                 </div>
 
                 <!-- Phones -->
-                <div v-if="m.phones?.length" class="flex flex-col gap-0.5">
-                  <div v-for="ph in m.phones" :key="ph.number" class="flex items-center gap-1.5">
-                    <i class="pi pi-phone text-[10px] text-surface-400" />
-                    <a :href="'tel:' + ph.number" class="text-xs text-primary hover:underline">{{ ph.number }}</a>
-                    <span class="text-[10px] text-surface-300 uppercase">{{ ph.type }}</span>
+                <div v-if="m.phones?.length" class="flex flex-col gap-1">
+                  <div v-for="ph in m.phones" :key="ph.number" class="flex items-center gap-2">
+                    <i class="pi pi-phone text-xs text-surface-400 shrink-0" />
+                    <a :href="'tel:' + ph.number" class="text-sm font-semibold text-surface-900 hover:text-primary transition-colors no-underline">{{ ph.number }}</a>
+                    <span class="text-[10px] text-surface-400 uppercase">{{ ph.type }}</span>
                   </div>
                 </div>
 
                 <!-- Emails -->
-                <div v-if="m.emails?.length" class="flex flex-col gap-0.5">
-                  <div v-for="em in m.emails" :key="em.email" class="flex items-center gap-1.5 min-w-0">
-                    <i class="pi pi-envelope text-[10px] text-surface-400 shrink-0" />
-                    <a :href="'mailto:' + em.email" class="text-xs text-primary hover:underline truncate">{{ em.email }}</a>
-                    <span class="text-[10px] text-surface-300 uppercase shrink-0">{{ em.type }}</span>
+                <div v-if="m.emails?.length" class="flex flex-col gap-1 min-w-0">
+                  <div v-for="em in m.emails" :key="em.email" class="flex items-center gap-2 min-w-0">
+                    <i class="pi pi-envelope text-xs text-surface-400 shrink-0" />
+                    <a :href="'mailto:' + em.email" class="text-sm text-primary hover:underline truncate">{{ em.email }}</a>
+                    <span class="text-[10px] text-surface-400 uppercase shrink-0">{{ em.type }}</span>
                   </div>
                 </div>
 
@@ -225,6 +181,13 @@
                       text rounded size="small"
                       v-tooltip.top="'Sync with Google Contact'"
                       @click="openGcSync(memberGcMap.get(m.id))"
+                    />
+                    <Button
+                      icon="pi pi-times"
+                      text rounded size="small"
+                      severity="danger"
+                      v-tooltip.top="'Unlink Google Contact'"
+                      @click="unlinkGc(memberGcMap.get(m.id)!)"
                     />
                   </template>
                   <template v-else>
@@ -315,99 +278,6 @@
           </template>
         </Card>
 
-        <!-- ── Google Contact card ─────────────────────────────── -->
-        <Card class="!shadow-sm">
-          <template #title>
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-                <i class="pi pi-google mr-1.5 text-blue-500" />Google Contacts
-                <span v-if="linkedGoogleContacts.length" class="text-xs text-surface-400 font-normal ml-1">
-                  ({{ linkedGoogleContacts.length }})
-                </span>
-              </span>
-              <Button
-                icon="pi pi-plus"
-                text
-                rounded
-                size="small"
-                v-tooltip.top="'Link another Google contact'"
-                @click="openGcLink"
-              />
-            </div>
-          </template>
-          <template #content>
-            <div v-if="gcLoading" class="flex justify-center py-4">
-              <i class="pi pi-spin pi-spinner text-surface-400" />
-            </div>
-
-            <!-- Linked contacts list -->
-            <div v-else-if="linkedGoogleContacts.length" class="flex flex-col gap-2.5">
-              <div
-                v-for="gc in linkedGoogleContacts"
-                :key="gc.id"
-                class="flex items-center gap-2.5 p-2 rounded-lg border border-surface-200"
-              >
-                <Avatar
-                  :image="gc.photo_url || undefined"
-                  :label="gc.photo_url ? undefined : gcInitials(gc)"
-                  shape="circle"
-                  size="normal"
-                  class="!bg-primary/10 !text-primary font-bold shrink-0"
-                />
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ gc.display_name }}</p>
-                  <div class="flex items-center gap-1.5">
-                    <Tag v-if="gc.linked_member_name" :value="gc.linked_member_name" severity="secondary" class="!text-xs !py-0" />
-                    <p v-if="gc.synced_at" class="text-xs text-surface-400 m-0">
-                      Synced {{ new Date(gc.synced_at).toLocaleDateString() }}
-                    </p>
-                    <p v-else class="text-xs text-surface-400 m-0">Not synced</p>
-                  </div>
-                </div>
-                <Button
-                  icon="pi pi-sync"
-                  text
-                  rounded
-                  size="small"
-                  v-tooltip.top="'Sync ' + gc.display_name"
-                  @click="openGcSync(gc)"
-                />
-                <Button
-                  icon="pi pi-times"
-                  text
-                  rounded
-                  size="small"
-                  severity="danger"
-                  v-tooltip.top="'Unlink from this client'"
-                  @click="unlinkGc(gc)"
-                />
-              </div>
-
-              <Button
-                label="Link Another"
-                icon="pi pi-plus"
-                size="small"
-                severity="secondary"
-                text
-                class="self-start"
-                @click="openGcLink"
-              />
-            </div>
-
-            <!-- No contacts linked -->
-            <div v-else class="text-center py-2">
-              <p class="text-sm text-surface-500 m-0 mb-3">No Google contacts linked</p>
-              <Button
-                label="Find &amp; Link"
-                icon="pi pi-search"
-                size="small"
-                severity="secondary"
-                outlined
-                @click="openGcLink"
-              />
-            </div>
-          </template>
-        </Card>
       </div>
 
     </div>
@@ -2176,7 +2046,6 @@ async function deleteMember(m: AccountMember) {
 // ── Google Contact section ──────────────────────────────────────────────────
 type LinkedGoogleContact = GoogleContact & { linked_member_id: number | null; linked_member_name: string | null }
 
-const gcLoading = ref(false)
 const linkedGoogleContacts = ref<LinkedGoogleContact[]>([])
 
 /** Map from AccountMember.id → its linked GoogleContact, rebuilt reactively */
@@ -2188,20 +2057,12 @@ const memberGcMap = computed(() => {
   return m
 })
 
-function gcInitials(contact: GoogleContact): string {
-  const name = contact.display_name ?? ''
-  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'G'
-}
-
 async function loadLinkedGoogleContact() {
-  gcLoading.value = true
   try {
     const res = await googleContactsApi.byClient(customerCode.value)
     linkedGoogleContacts.value = (res.data?.data ?? []) as unknown as LinkedGoogleContact[]
   } catch {
     linkedGoogleContacts.value = []
-  } finally {
-    gcLoading.value = false
   }
 }
 
@@ -2252,16 +2113,6 @@ const gcLinkLoading  = ref(false)
 
 const gcLinkForMemberId = ref<number | null>(null)
 
-async function openGcLink() {
-  gcLinkForMemberId.value = null
-  gcFindQuery.value    = client.value?.name ?? ''
-  gcFindResults.value  = []
-  gcFindSelected.value = null
-  gcFindSearched.value = false
-  gcFindVisible.value  = true
-  if (gcFindQuery.value) searchGcContacts()
-}
-
 async function openGcLinkForMember(m: AccountMember) {
   gcLinkForMemberId.value = m.id
   gcFindQuery.value    = m.member_type === 'entity'
@@ -2309,15 +2160,6 @@ async function confirmGcLink() {
 }
 
 // ── Derived helpers ─────────────────────────────────────────────────────────
-const phones = computed(() => {
-  if (client.value?.customer_type === 'commercial' && entityMember.value?.phones?.length) {
-    return entityMember.value.phones
-  }
-  if (client.value?.phones?.length) return client.value.phones
-  if (client.value?.phone) return [{ type: 'phone', number: client.value.phone }]
-  return []
-})
-
 const emails = computed(() => {
   if (client.value?.customer_type === 'commercial' && entityMember.value?.emails?.length) {
     return entityMember.value.emails
