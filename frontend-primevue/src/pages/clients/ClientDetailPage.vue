@@ -91,7 +91,7 @@
 
             <div v-else-if="accountMembers.length" class="flex flex-col gap-2 mt-1">
               <div
-                v-for="m in accountMembers"
+                v-for="m in sortedMembers"
                 :key="m.id"
                 class="rounded-lg border border-surface-200 overflow-hidden"
               >
