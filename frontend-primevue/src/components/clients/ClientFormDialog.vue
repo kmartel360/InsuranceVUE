@@ -587,10 +587,10 @@ async function submit() {
       }
     } else {
       saved = await clientsApi.update(f.customer_code, payload)
-      // For commercial: also update entity member with canonical data
-      if (f.customer_type === 'commercial' && props.entityMember) {
-        await clientsApi.updateMember(f.customer_code, props.entityMember.id, {
-          member_type:  'entity',
+      // For commercial: update entity member if it exists, otherwise create it (migration miss / legacy client)
+      if (f.customer_type === 'commercial') {
+        const entityPayload = {
+          member_type:  'entity' as const,
           company_name: f.company_name.trim() || null,
           relationship: null,
           first_name:   null,
@@ -599,13 +599,18 @@ async function submit() {
           phones:       f.phones,
           emails:       f.emails,
           addresses:    f.address1.trim() ? [{
-            type: 'mailing', is_primary: true,
+            type: 'mailing' as const, is_primary: true,
             address1: f.address1.trim(), address2: f.address2.trim() || null,
             city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
           }] : [],
           is_primary:   true,
           notes:        f.notes.trim() || null,
-        })
+        }
+        if (props.entityMember) {
+          await clientsApi.updateMember(f.customer_code, props.entityMember.id, entityPayload)
+        } else {
+          await clientsApi.createMember(f.customer_code, entityPayload)
+        }
       }
     }
 
