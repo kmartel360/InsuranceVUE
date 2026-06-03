@@ -65,18 +65,14 @@
 
       <!-- Contact info -->
       <Card class="!shadow-sm lg:col-span-2">
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-            Contact Information
-          </span>
-        </template>
+
         <template #content>
           <!-- ── Members / Contacts section ────────────────────────── -->
           <div class="mt-5 pt-4 border-t border-surface-100">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
-                {{ client.customer_type === 'commercial' ? 'Contacts' : 'Members' }}
+                {{ client.customer_type === 'commercial' ? 'Contacts' : 'Contacts' }}
                 <span v-if="nonEntityMembers.length" class="text-xs text-surface-400 font-normal ml-1">
                   ({{ nonEntityMembers.length }})
                 </span>
@@ -118,7 +114,7 @@
                       <Tag v-if="m.member_type === 'entity'" value="Entity" severity="warn" class="!text-xs" />
                       <Tag v-else-if="m.is_primary" value="Primary" severity="info" class="!text-xs" />
                       <Tag v-else value="Member" severity="secondary" class="!text-xs" />
-                      <span v-if="m.relationship && m.member_type !== 'entity'" class="text-xs text-surface-400 capitalize">{{ m.relationship }}</span>
+                     
                     </div>
                   </div>
                   <!-- Phone (first) -->
