@@ -62,13 +62,11 @@
 
     <!-- ── Info card ────────────────────────────────────────────── -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
       <!-- Contact info -->
       <Card class="!shadow-sm lg:col-span-2">
-
         <template #content>
           <!-- ── Members / Contacts section ────────────────────────── -->
-          <div class="mt-5 pt-4 border-t border-surface-100">
+          <div class="mt-5 pt-4  border-surface-100">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
@@ -1848,6 +1846,11 @@ const accountMembers      = ref<AccountMember[]>([])
 const membersLoading      = ref(false)
 const entityMember        = computed(() => accountMembers.value.find(m => m.member_type === 'entity') ?? null)
 const nonEntityMembers    = computed(() => accountMembers.value.filter(m => m.member_type !== 'entity'))
+// Entity member always rendered first in the contact card list
+const sortedMembers       = computed(() => [
+  ...accountMembers.value.filter(m => m.member_type === 'entity'),
+  ...accountMembers.value.filter(m => m.member_type !== 'entity'),
+])
 const memberFormVisible   = ref(false)
 const memberFormSaving    = ref(false)
 const memberFormMember    = ref<AccountMember | null>(null)

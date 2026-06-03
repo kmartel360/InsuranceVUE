@@ -130,13 +130,13 @@ class ClientSchema(ma.SQLAlchemySchema):
     total_commission_formatted = fields.Method('format_total_commission', dump_only=True)
     
     def calculate_total_premium(self, obj):
-        """Calculate total premium from active policies"""
+        """Calculate total premium from active issued policies (excludes quotes)"""
         if not hasattr(obj, 'policies') or not obj.policies:
             return 0.0
         total = sum(
             float(p.latest_premium or p.premium or 0)
             for p in obj.policies
-            if p.is_active
+            if p.is_active and p.issued_at is not None
         )
         return round(total, 2)
     
@@ -146,13 +146,13 @@ class ClientSchema(ma.SQLAlchemySchema):
         return f"${total:,.2f}"
     
     def calculate_total_commission(self, obj):
-        """Calculate total commission from active policies"""
+        """Calculate total commission from active issued policies (excludes quotes)"""
         if not hasattr(obj, 'policies') or not obj.policies:
             return 0.0
         total = sum(
             float(p.actual_commission or 0)
             for p in obj.policies
-            if p.is_active and p.actual_commission
+            if p.is_active and p.actual_commission and p.issued_at is not None
         )
         return round(total, 2)
     
