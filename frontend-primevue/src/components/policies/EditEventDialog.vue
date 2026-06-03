@@ -13,6 +13,31 @@
         Transaction type and commission rate cannot be changed — commission recalculates automatically.
       </Message>
 
+      <!-- Named Insureds (NBS / RWL only) -->
+      <div v-if="isRootEvent && sortedMembers.length > 0" class="flex flex-col gap-2">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="m in sortedMembers"
+            :key="m.id"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
+            :class="selectedMemberIds.includes(m.id)
+              ? 'bg-primary/10 border-primary text-primary font-semibold'
+              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
+            @click="toggleMember(m.id)"
+          >
+            <i class="pi pi-building text-xs" v-if="m.member_type === 'entity'" />
+            <i class="pi pi-user text-xs" v-else />
+            <span v-if="m.member_type === 'entity'">{{ m.company_name ?? '—' }}</span>
+            <span v-else>{{ m.first_name }} {{ m.last_name ?? '' }}</span>
+            <span v-if="m.is_primary && m.member_type !== 'entity'" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
+            <i v-if="m.google_contact_id" class="pi pi-google text-xs opacity-60" v-tooltip.top="'Linked to Google Contact'" />
+          </button>
+        </div>
+        <p class="text-xs text-surface-400 m-0">Named insureds assigned to this policy.</p>
+      </div>
+
       <!-- Policy Number -->
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy Number *</label>
@@ -58,29 +83,6 @@
       <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Transaction Date</label>
         <InputText v-model="form.transaction_date" type="date" class="w-full" :disabled="loading" />
-      </div>
-
-      <!-- Named Insureds (NBS / RWL only) -->
-      <div v-if="isRootEvent && (members ?? []).length > 0" class="flex flex-col gap-2">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="m in members"
-            :key="m.id"
-            type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
-            :class="selectedMemberIds.includes(m.id)
-              ? 'bg-primary/10 border-primary text-primary font-semibold'
-              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
-            @click="toggleMember(m.id)"
-          >
-            <i class="pi pi-user text-xs" />
-            {{ m.first_name }} {{ m.last_name ?? '' }}
-            <span v-if="m.is_primary" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
-            <i v-if="m.google_contact_id" class="pi pi-google text-xs opacity-60" v-tooltip.top="'Linked to Google Contact'" />
-          </button>
-        </div>
-        <p class="text-xs text-surface-400 m-0">Named insureds assigned to this policy.</p>
       </div>
 
       <!-- Notes -->
@@ -144,6 +146,12 @@ const selectedMemberIds = ref<number[]>([])
 const isRootEvent = computed(() =>
   props.event?.transaction_type === 'NBS' || props.event?.transaction_type === 'RWL'
 )
+
+// Entity first, then insured only — contacts are never named insureds
+const sortedMembers = computed(() => [
+  ...(props.members ?? []).filter(m => m.member_type === 'entity'),
+  ...(props.members ?? []).filter(m => m.member_type === 'insured'),
+])
 
 function toggleMember(id: number) {
   const idx = selectedMemberIds.value.indexOf(id)
