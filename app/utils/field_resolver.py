@@ -141,6 +141,24 @@ class FieldResolver:
             if not policy_id:
                 raise ValueError("policy_id required to resolve policy fields")
             query = model.query.get(policy_id)
+
+        # --- Virtual computed fields (not SQLAlchemy columns) ---
+        if table_name == 'policy' and field_path == 'named_insureds_display' and query:
+            insureds = getattr(query, 'policy_insureds', None) or []
+            names = []
+            for pi in insureds:
+                m = pi.member
+                if not m:
+                    continue
+                if m.member_type == 'entity':
+                    name = (m.company_name or '').strip()
+                else:
+                    first = (m.first_name or '').strip()
+                    last  = (m.last_name  or '').strip()
+                    name  = f"{first}{' ' + last if last else ''}".strip()
+                if name:
+                    names.append(name)
+            return ' & '.join(names)
             
         elif table_name == 'contact':
             # Certificate holder contact: use certificate_holder_id if provided,
@@ -317,12 +335,12 @@ class FieldResolver:
                 {**f, 'nullable': True, 'is_json': True}
                 for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS
             ]
-        
+
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
-        
+
         fields = []
-        
+
         # Get column fields
         for column in mapper.columns:
             field_info = {
@@ -344,7 +362,17 @@ class FieldResolver:
                 'is_json': False
             }
             fields.append(field_info)
-        
+
+        # Append virtual/computed fields that aren't SQLAlchemy columns
+        if table_name == 'policy':
+            fields.append({
+                'name': 'named_insureds_display',
+                'label': 'Named Insureds (display string)',
+                'type': 'String',
+                'nullable': True,
+                'is_json': False,
+            })
+
         return sorted(fields, key=lambda x: x['name'])
     
     @staticmethod
@@ -373,8 +401,14 @@ class FieldResolver:
         # Check columns
         column_names = [col.name for col in mapper.columns]
         relationship_names = [rel.key for rel in mapper.relationships]
-        
-        if first_part not in column_names and first_part not in relationship_names:
+
+        # Virtual/computed fields not in the ORM schema
+        virtual_fields = {
+            'policy': {'named_insureds_display'},
+        }
+        virtual_for_table = virtual_fields.get(table_name, set())
+
+        if first_part not in column_names and first_part not in relationship_names and first_part not in virtual_for_table:
             return False, f"Field '{first_part}' not found in table '{table_name}'"
         
         # If nested path, can't validate deeply without sample data
