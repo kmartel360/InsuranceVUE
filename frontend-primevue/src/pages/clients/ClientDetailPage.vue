@@ -20,16 +20,6 @@
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ client.name }}</h2>
-          <Tag
-            :value="client.active ? 'Active' : 'Inactive'"
-            :severity="client.active ? 'success' : 'danger'"
-            class="text-xs"
-          />
-          <Tag
-            :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
-            :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
-            class="text-xs"
-          />
         </div>
        
       </div>
@@ -49,10 +39,7 @@
     <Card class="!shadow-sm">
       <template #content>
         <div class="flex flex-wrap items-stretch divide-x divide-surface-200 -m-5 overflow-hidden rounded-lg">
-          <div class="flex flex-col gap-0.5 px-5 py-3 min-w-0 flex-1">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Name</p>
-            <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ client.name }}</p>
-          </div>
+
           <div class="flex flex-col gap-0.5 px-5 py-3">
             <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Status</p>
             <Tag :value="client.active ? 'Active' : 'Inactive'" :severity="client.active ? 'success' : 'danger'" class="!text-xs self-start" />
