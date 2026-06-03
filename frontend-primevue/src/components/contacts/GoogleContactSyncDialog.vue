@@ -413,11 +413,19 @@ async function fetchClientData() {
     if (memberId) {
       matchedMember.value = members.find(m => m.id === memberId) ?? null
     }
-    // Fallback: if no matched_member_id, try the primary member
-    if (!matchedMember.value && client.customer_type === 'commercial') {
-      matchedMember.value = members.find(m => m.is_primary && m.member_type !== 'entity')
-        ?? members.find(m => m.member_type !== 'entity')
-        ?? null
+    // Fallback by client type
+    if (!matchedMember.value) {
+      if (client.customer_type === 'commercial') {
+        // Entity member owns the canonical company contact info
+        matchedMember.value = members.find(m => m.member_type === 'entity')
+          ?? members.find(m => m.is_primary)
+          ?? null
+      } else {
+        // Personal: use primary insured member
+        matchedMember.value = members.find(m => m.is_primary && m.member_type === 'insured')
+          ?? members.find(m => m.member_type === 'insured')
+          ?? null
+      }
     }
     populateForms()
   } catch {
@@ -433,20 +441,30 @@ function populateForms() {
   const m = matchedMember.value
   if (!c || !g) return
 
-  // For commercial clients, use the specific linked member's name/emails/phones
-  // to avoid mixing data from different members on the same account
-  const usesMember = c.customer_type === 'commercial' && m != null
+  // Use member data when available — covers both personal and commercial clients
+  const usesMember = m != null
+
+  // Resolve address: prefer member's addresses array, then fall back to client root
+  let address1    = c.address1    ?? ''
+  let city        = c.city        ?? ''
+  let province    = c.province    ?? ''
+  let postal_code = c.postal_code ?? ''
+  if (usesMember && m!.addresses?.length) {
+    const addr = m!.addresses.find(a => a.is_primary) ?? m!.addresses[0]!
+    address1    = addr.address1
+    city        = addr.city
+    province    = addr.province || ''
+    postal_code = addr.postal_code
+  }
+
   appForm.value = {
-    first_name:   (usesMember ? m!.first_name   : c.first_name)   ?? '',
-    last_name:    (usesMember ? m!.last_name    : c.last_name)    ?? '',
+    first_name:   (usesMember ? m!.first_name  : c.first_name)  ?? '',
+    last_name:    (usesMember ? m!.last_name   : c.last_name)   ?? '',
     company_name: c.company_name ?? '',
     contact:      c.contact      ?? '',
     emails: ((usesMember ? m!.emails : c.emails) || []).map(e => ({ type: e.type || 'personal', email: e.email || '' })),
     phones: ((usesMember ? m!.phones : c.phones) || []).map(p => ({ type: p.type || 'mobile',   number: p.number || '' })),
-    address1:    c.address1    ?? '',
-    city:        c.city        ?? '',
-    province:    c.province    ?? '',
-    postal_code: c.postal_code ?? '',
+    address1, city, province, postal_code,
   }
 
   googleForm.value = {
