@@ -163,7 +163,7 @@
 
       </template>
 
-      <!-- ── EDIT CLIENT: legacy name fields (no member management here) ── -->
+      <!-- ── EDIT CLIENT: name fields ── -->
       <template v-else>
         <template v-if="form.customer_type === 'personal'">
           <div class="grid grid-cols-2 gap-3">
@@ -174,14 +174,6 @@
             <div>
               <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Last Name</label>
               <InputText v-model="form.last_name" class="w-full" size="small" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second First Name</label>
-              <InputText v-model="form.first_name_2" class="w-full" size="small" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Second Last Name</label>
-              <InputText v-model="form.last_name_2" class="w-full" size="small" />
             </div>
           </div>
         </template>
@@ -309,8 +301,6 @@ interface FormData {
   customer_type: 'personal' | 'commercial'
   first_name: string
   last_name: string
-  first_name_2: string
-  last_name_2: string
   company_name: string
   contact: string
   phones: PhoneEntry[]
@@ -369,7 +359,6 @@ function blankForm(): FormData {
     customer_code: '',
     customer_type: 'personal',
     first_name: '', last_name: '',
-    first_name_2: '', last_name_2: '',
     company_name: '', contact: '',
     phones: [], emails: [],
     address1: '', address2: '',
@@ -412,10 +401,9 @@ function fromClient(c: Client): FormData {
   return {
     customer_code: c.customer_code,
     customer_type: (c.customer_type as 'personal' | 'commercial') ?? 'personal',
-    first_name: c.first_name ?? '',
-    last_name: c.last_name ?? '',
-    first_name_2: c.first_name_2 ?? '',
-    last_name_2: c.last_name_2 ?? '',
+    // For personal clients, prefer primary member's name fields if available
+    first_name: pm?.first_name ?? c.first_name ?? '',
+    last_name: pm?.last_name ?? c.last_name ?? '',
     company_name: em?.company_name ?? c.company_name ?? '',
     contact: c.contact ?? '',
     phones, emails,
@@ -471,21 +459,11 @@ function buildDisplayName(f: FormData, m1: MemberDraft, m2: MemberDraft | null):
     return name
   }
 
-  // Edit mode: use legacy fields
+  // Edit mode: derive from primary person name fields
   const ln1 = f.last_name.trim()
   const fn1 = f.first_name.trim()
-  const ln2 = f.last_name_2.trim()
-  const fn2 = f.first_name_2.trim()
   if (!ln1 && !fn1) return ''
-  let name = ln1 && fn1 ? `${ln1}, ${fn1}` : ln1 || fn1
-  if (fn2 || ln2) {
-    if (ln2 && ln2 === ln1) {
-      name += fn2 ? ` & ${fn2}` : ''
-    } else {
-      name += ln2 && fn2 ? ` & ${ln2}, ${fn2}` : ` & ${ln2 || fn2}`
-    }
-  }
-  return name
+  return ln1 && fn1 ? `${ln1}, ${fn1}` : ln1 || fn1
 }
 
 function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
@@ -525,11 +503,11 @@ async function submit() {
       customer_code: f.customer_code,
       customer_type: f.customer_type,
       name: displayName || f.customer_code,
-      // Legacy name fields — write from member drafts on create, from form fields on edit
+      // Name fields — write from member drafts on create, from form fields on edit
       first_name:   isNew.value ? (member1.value.first_name || null)          : (f.first_name || null),
       last_name:    isNew.value ? (member1.value.last_name || null)            : (f.last_name || null),
-      first_name_2: isNew.value ? (m2?.first_name || null)                    : (f.first_name_2 || null),
-      last_name_2:  isNew.value ? (m2?.last_name || null)                     : (f.last_name_2 || null),
+      first_name_2: isNew.value ? (m2?.first_name || null)                    : undefined,
+      last_name_2:  isNew.value ? (m2?.last_name || null)                     : undefined,
       company_name: f.company_name || null,
       contact:      f.contact || null,
       phones:  f.phones,
@@ -570,7 +548,7 @@ async function submit() {
           phones:       f.phones,
           emails:       f.emails,
           addresses:    f.address1.trim() ? [{
-            type: 'mailing', is_primary: true,
+            type: 'mailing' as const, is_primary: true,
             address1: f.address1.trim(), address2: f.address2.trim() || null,
             city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
           }] : [],
@@ -602,18 +580,25 @@ async function submit() {
           first_name:   draft.first_name.trim() || null,
           last_name:    draft.last_name.trim() || null,
           dob:          draft.dob ? draft.dob.toISOString().slice(0, 10) : null,
-          phones:       [],
-          emails:       [],
-          addresses:    [],
+          // Primary insured owns the account-level phones/emails/address
+          phones:    isPrimary ? f.phones : [],
+          emails:    isPrimary ? f.emails : [],
+          addresses: isPrimary && f.address1.trim() ? [{
+            type: 'mailing' as const, is_primary: true,
+            address1: f.address1.trim(), address2: f.address2.trim() || null,
+            city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
+          }] : [],
           is_primary:   isPrimary,
-          notes:        null,
+          notes:        isPrimary ? (f.notes.trim() || null) : null,
         })
       }
     } else {
       saved = await clientsApi.update(f.customer_code, payload)
-      // For personal: keep primary insured member in sync with phones/emails/address
+      // For personal: keep primary insured member in sync with name/phones/emails/address
       if (f.customer_type === 'personal' && props.primaryMember) {
         await clientsApi.updateMember(f.customer_code, props.primaryMember.id, {
+          first_name: f.first_name.trim() || null,
+          last_name:  f.last_name.trim() || null,
           phones:    f.phones,
           emails:    f.emails,
           addresses: f.address1.trim() ? [{
