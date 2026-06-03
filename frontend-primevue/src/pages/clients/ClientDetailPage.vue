@@ -66,7 +66,7 @@
       <Card class="!shadow-sm lg:col-span-2">
         <template #content>
           <!-- ── Members / Contacts section ────────────────────────── -->
-          <div class="mt-5 pt-4  border-surface-100">
+          <div class="border-surface-100">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                 <i class="pi pi-users mr-1.5" />
