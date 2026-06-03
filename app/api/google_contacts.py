@@ -120,6 +120,23 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     contact_phones.discard('')
 
     clients = models.Client.query.filter_by(active=True).all()
+
+    # Pre-load all member emails/phones to avoid N+1 queries and include member-level contact data
+    all_member_emails: dict[str, set[str]] = {}
+    all_member_phones: dict[str, set[str]] = {}
+    if clients:
+        member_records = models.AccountMember.query.filter(
+            models.AccountMember.customer_code.in_([c.customer_code for c in clients])
+        ).all()
+        for m in member_records:
+            code = m.customer_code
+            for e in (m.emails or []):
+                if isinstance(e, dict) and e.get('email'):
+                    all_member_emails.setdefault(code, set()).add(e['email'].lower())
+            for p in (m.phones or []):
+                if isinstance(p, dict) and p.get('number'):
+                    all_member_phones.setdefault(code, set()).add(_normalize_phone(p['number']))
+
     candidates = []
 
     for client in clients:
@@ -133,6 +150,7 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
         for e in (client.emails or []):
             if isinstance(e, dict) and e.get('email'):
                 client_emails.add(e['email'].lower())
+        client_emails |= all_member_emails.get(client.customer_code, set())
 
         if contact_emails & client_emails:
             score = 1.0
@@ -146,6 +164,7 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
             for p in (client.phones or []):
                 if isinstance(p, dict) and p.get('number'):
                     client_phones.add(_normalize_phone(p['number']))
+            client_phones |= all_member_phones.get(client.customer_code, set())
             client_phones.discard('')
 
             if contact_phones & client_phones:
@@ -692,6 +711,14 @@ def sync_update(contact_id: int):
 
     # The specific member this contact is linked to (may be None for legacy links)
     member: models.AccountMember | None = contact.matched_member
+
+    # For personal clients without an explicitly linked member, fall back to primary insured
+    if not member and client.customer_type == 'personal':
+        member = (
+            models.AccountMember.query
+            .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
+            .first()
+        )
 
     body = request.get_json() or {}
     update_app    = body.get('update_app', True)

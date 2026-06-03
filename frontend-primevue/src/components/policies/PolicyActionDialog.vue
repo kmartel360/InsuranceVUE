@@ -261,10 +261,10 @@ const props = withDefaults(defineProps<{
 
 const selectedMemberIds = ref<number[]>([])
 
-// Entity member always first
+// Entity first, then insured only — contacts are never named insureds
 const sortedMembers = computed(() => [
   ...props.members.filter(m => m.member_type === 'entity'),
-  ...props.members.filter(m => m.member_type !== 'entity'),
+  ...props.members.filter(m => m.member_type === 'insured'),
 ])
 
 function toggleMember(id: number) {

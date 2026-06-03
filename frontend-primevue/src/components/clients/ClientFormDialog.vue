@@ -116,7 +116,7 @@
           </div>
 
           <div class="rounded-lg border border-surface-200 p-3 space-y-3">
-            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Primary Contact <span class="font-normal text-surface-400 normal-case">(optional)</span></p>
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Additional Person <span class="font-normal text-surface-400 normal-case">(optional)</span></p>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">First Name</label>
@@ -127,18 +127,36 @@
                 <InputText v-model="member1.last_name" class="w-full" size="small" />
               </div>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Role</label>
-              <Select
-                v-model="member1.relationship"
-                :options="commercialRoles"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Select…"
-                class="w-full"
-                size="small"
-                showClear
-              />
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Type</label>
+                <div class="flex gap-2">
+                  <div
+                    v-for="t in (['insured', 'contact'] as const)"
+                    :key="t"
+                    class="flex-1 border rounded-lg px-3 py-1.5 cursor-pointer text-center transition-colors"
+                    :class="member1.member_type === t
+                      ? 'border-primary bg-primary/5 text-primary'
+                      : 'border-surface-200 text-surface-500 hover:border-surface-300'"
+                    @click="member1.member_type = t"
+                  >
+                    <span class="capitalize text-xs font-medium">{{ t }}</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Role</label>
+                <Select
+                  v-model="member1.relationship"
+                  :options="commercialRoles"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Select…"
+                  class="w-full"
+                  size="small"
+                  showClear
+                />
+              </div>
             </div>
           </div>
         </template>
@@ -271,6 +289,7 @@ const props = defineProps<{
   modelValue: boolean
   initialData?: Client | null
   entityMember?: AccountMember | null   // provided in edit mode for commercial
+  primaryMember?: AccountMember | null  // primary insured provided in edit mode for personal
 }>()
 
 const emit = defineEmits<{
@@ -310,10 +329,11 @@ interface MemberDraft {
   last_name: string
   dob: Date | null
   relationship: string | null
+  member_type: 'insured' | 'contact'
 }
 
 function blankMember(): MemberDraft {
-  return { first_name: '', last_name: '', dob: null, relationship: null }
+  return { first_name: '', last_name: '', dob: null, relationship: null, member_type: 'insured' }
 }
 
 const member1   = ref<MemberDraft>(blankMember())
@@ -359,25 +379,29 @@ function blankForm(): FormData {
 }
 
 function fromClient(c: Client): FormData {
-  const em = props.entityMember  // entity member for commercial clients
+  const em = props.entityMember   // entity member for commercial clients
+  const pm = props.primaryMember  // primary insured for personal clients
+  // Source member for contact info: entity for commercial, primary insured for personal
+  const sm = c.customer_type === 'commercial' ? em : pm
+
   let phones: PhoneEntry[] = []
-  if (em?.phones?.length) phones = JSON.parse(JSON.stringify(em.phones)) as PhoneEntry[]
+  if (sm?.phones?.length) phones = JSON.parse(JSON.stringify(sm.phones)) as PhoneEntry[]
   else if (c.phones?.length) phones = JSON.parse(JSON.stringify(c.phones)) as PhoneEntry[]
   else if (c.phone?.trim()) phones = [{ type: 'primary', number: c.phone.trim() }]
 
   let emails: EmailEntry[] = []
-  if (em?.emails?.length) emails = JSON.parse(JSON.stringify(em.emails)) as EmailEntry[]
+  if (sm?.emails?.length) emails = JSON.parse(JSON.stringify(sm.emails)) as EmailEntry[]
   else if (c.emails?.length) emails = JSON.parse(JSON.stringify(c.emails)) as EmailEntry[]
   else if (c.email?.trim()) emails = [{ type: 'primary', email: c.email.trim() }]
 
-  // Address: for commercial, prefer entity member primary address
+  // Address: prefer source member's primary address
   let address1 = c.address1 ?? c.address ?? ''
   let address2 = c.address2 ?? ''
   let city = c.city ?? ''
   let province = c.province ?? 'ON'
   let postal_code = c.postal_code ?? ''
-  if (em?.addresses?.length) {
-    const addr = em.addresses.find(a => a.is_primary) ?? em.addresses[0]!
+  if (sm?.addresses?.length) {
+    const addr = sm.addresses.find(a => a.is_primary) ?? sm.addresses[0]!
     address1    = addr.address1
     address2    = addr.address2 ?? ''
     city        = addr.city
@@ -397,7 +421,7 @@ function fromClient(c: Client): FormData {
     phones, emails,
     address1, address2, city, province, postal_code,
     active: c.active ?? true,
-    notes: em?.notes ?? c.notes ?? '',
+    notes: sm?.notes ?? c.notes ?? '',
   }
 }
 
@@ -555,7 +579,7 @@ async function submit() {
         })
         if (member1.value.first_name.trim()) {
           await clientsApi.createMember(saved.customer_code, {
-            member_type:  'contact',
+            member_type:  member1.value.member_type,
             company_name: null,
             relationship: member1.value.relationship ?? 'owner',
             first_name:   member1.value.first_name.trim() || null,
@@ -587,6 +611,18 @@ async function submit() {
       }
     } else {
       saved = await clientsApi.update(f.customer_code, payload)
+      // For personal: keep primary insured member in sync with phones/emails/address
+      if (f.customer_type === 'personal' && props.primaryMember) {
+        await clientsApi.updateMember(f.customer_code, props.primaryMember.id, {
+          phones:    f.phones,
+          emails:    f.emails,
+          addresses: f.address1.trim() ? [{
+            type: 'mailing' as const, is_primary: true,
+            address1: f.address1.trim(), address2: f.address2.trim() || null,
+            city: f.city.trim(), province: f.province, postal_code: f.postal_code.trim(),
+          }] : [],
+        })
+      }
       // For commercial: update entity member if it exists, otherwise create it (migration miss / legacy client)
       if (f.customer_type === 'commercial') {
         const entityPayload = {

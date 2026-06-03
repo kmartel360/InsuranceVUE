@@ -76,6 +76,38 @@ def _sync_client_name(client: models.Client) -> None:
             client.company_name = entity.company_name
 
 
+def _sync_client_address(client: models.Client) -> None:
+    """Mirror the primary member's primary address back to Client flat address fields."""
+    if client.customer_type == 'commercial':
+        source = (
+            models.AccountMember.query
+            .filter_by(customer_code=client.customer_code, member_type='entity')
+            .first()
+        )
+    else:
+        source = (
+            models.AccountMember.query
+            .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
+            .first()
+        )
+    if not source:
+        return
+    addrs = source.addresses or []
+    addr = next((a for a in addrs if a.get('is_primary')), addrs[0] if addrs else None)
+    if not addr:
+        return
+    if addr.get('address1'):
+        client.address1    = addr['address1']
+        client.address     = addr['address1']
+    client.address2    = addr.get('address2') or None
+    if addr.get('city'):
+        client.city        = addr['city']
+    if addr.get('province'):
+        client.province    = addr['province']
+    if addr.get('postal_code'):
+        client.postal_code = addr['postal_code']
+
+
 # ── Member CRUD ───────────────────────────────────────────────────────────────
 
 @member_bp.route('/clients/<string:customer_code>/members', methods=['GET'])
@@ -112,6 +144,7 @@ def create_member(customer_code: str):
     db.session.flush()  # get id before name sync
 
     _sync_client_name(client)
+    _sync_client_address(client)
     db.session.commit()
     return jsonify({'success': True, 'data': _member_schema.dump(member)}), 201
 
@@ -139,6 +172,7 @@ def update_member(customer_code: str, member_id: int):
         ).update({'is_primary': False})
 
     _sync_client_name(client)
+    _sync_client_address(client)
     db.session.commit()
     return jsonify({'success': True, 'data': _member_schema.dump(updated)})
 
@@ -154,6 +188,7 @@ def delete_member(customer_code: str, member_id: int):
     db.session.flush()
 
     _sync_client_name(client)
+    _sync_client_address(client)
     db.session.commit()
     return '', 204
 

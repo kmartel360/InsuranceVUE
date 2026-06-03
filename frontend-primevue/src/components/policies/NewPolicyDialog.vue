@@ -15,11 +15,11 @@
       </div>
 
       <!-- Named Insureds (first-class, top of form) -->
-      <div v-if="(members ?? []).length > 0" class="flex flex-col gap-1.5">
+      <div v-if="eligibleMembers.length > 0" class="flex flex-col gap-1.5">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</label>
         <div class="flex flex-col gap-1.5">
           <div
-            v-for="m in members"
+            v-for="m in eligibleMembers"
             :key="m.id"
             class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
             :class="selectedMemberIds.includes(m.id)
@@ -210,6 +210,11 @@ const billingTypeOptions = [
 ]
 
 const selectedMemberIds  = ref<number[]>([])
+// Entity first, then insured only — contacts are never named insureds
+const eligibleMembers = computed(() => [
+  ...(props.members ?? []).filter(m => m.member_type === 'entity'),
+  ...(props.members ?? []).filter(m => m.member_type === 'insured'),
+])
 const loading            = ref(false)
 const loadingLookup      = ref(false)
 const loadingLobs        = ref(false)
@@ -262,10 +267,8 @@ watch(() => props.modelValue, (open) => {
     lobIdsForCompany.value = null
     agreementOptions.value = []
     validationError.value  = ''
-    // Default: select all members with member_type 'insured'
-    selectedMemberIds.value = props.members
-      .filter(m => m.member_type === 'insured')
-      .map(m => m.id)
+    // Default: select all eligible members (entity + insured — no contacts)
+    selectedMemberIds.value = eligibleMembers.value.map(m => m.id)
   }
 })
 

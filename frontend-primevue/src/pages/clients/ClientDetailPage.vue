@@ -944,6 +944,7 @@
       v-model="showEditDialog"
       :initial-data="client"
       :entity-member="entityMember"
+      :primary-member="primaryMember"
       @saved="onClientSaved"
     />
 
@@ -1845,6 +1846,10 @@ const customerCode = computed(() => route.params['id'] as string)
 const accountMembers      = ref<AccountMember[]>([])
 const membersLoading      = ref(false)
 const entityMember        = computed(() => accountMembers.value.find(m => m.member_type === 'entity') ?? null)
+const primaryMember       = computed(() =>
+  accountMembers.value.find(m => m.member_type === 'insured' && m.is_primary) ??
+  accountMembers.value.find(m => m.member_type === 'insured') ?? null
+)
 const nonEntityMembers    = computed(() => accountMembers.value.filter(m => m.member_type !== 'entity'))
 // Entity member always rendered first in the contact card list
 const sortedMembers       = computed(() => [
