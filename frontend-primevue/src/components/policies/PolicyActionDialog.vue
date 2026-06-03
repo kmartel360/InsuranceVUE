@@ -8,12 +8,12 @@
     @hide="onHide"
   >
     <div v-if="policy">
-      <!-- Named Insureds (renewal only) -->
-      <div v-if="action === 'renewal' && members.length > 0" class="flex flex-col gap-1.5 mb-4">
+      <!-- Named Insureds -->
+      <div v-if="members.length > 0" class="flex flex-col gap-1.5 mb-4">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Named Insureds</label>
         <div class="flex flex-col gap-1.5">
           <div
-            v-for="m in members"
+            v-for="m in sortedMembers"
             :key="m.id"
             class="flex items-center gap-3 px-3 py-2 rounded-lg border transition-colors"
             :class="selectedMemberIds.includes(m.id)
@@ -260,6 +260,12 @@ const props = withDefaults(defineProps<{
 })
 
 const selectedMemberIds = ref<number[]>([])
+
+// Entity member always first
+const sortedMembers = computed(() => [
+  ...props.members.filter(m => m.member_type === 'entity'),
+  ...props.members.filter(m => m.member_type !== 'entity'),
+])
 
 function toggleMember(id: number) {
   const idx = selectedMemberIds.value.indexOf(id)

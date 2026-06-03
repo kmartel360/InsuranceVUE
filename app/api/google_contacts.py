@@ -724,8 +724,9 @@ def sync_update(contact_id: int):
             if field in app_data:
                 setattr(client, field, app_data[field] or None)
 
-        # Account-level emails/phones only if no member or commercial
-        if not member or client.customer_type == 'commercial':
+        # Account-level emails/phones only when there's no linked member
+        # (for commercial clients with a linked member, emails/phones live on the member, not the client)
+        if not member:
             if 'emails' in app_data:
                 client.emails = [
                     {'type': e.get('type', 'personal'), 'email': e.get('email', '')}

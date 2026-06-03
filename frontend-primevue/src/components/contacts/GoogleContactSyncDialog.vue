@@ -315,7 +315,7 @@ import {
   type GoogleContact,
   type SyncUpdatePayload,
 } from '@/services/googleContactsApi'
-import { clientsApi, type Client } from '@/services/clientsApi'
+import { clientsApi, type Client, type AccountMember } from '@/services/clientsApi'
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
 const props = defineProps<{
@@ -339,9 +339,10 @@ const internalVisible = computed({
 })
 
 // ── Data ──────────────────────────────────────────────────────────────────────
-const loading    = ref(false)
-const saving     = ref(false)
-const clientData = ref<Client | null>(null)
+const loading      = ref(false)
+const saving       = ref(false)
+const clientData   = ref<Client | null>(null)
+const matchedMember = ref<AccountMember | null>(null)
 
 const isCommercial   = computed(() => clientData.value?.customer_type === 'commercial')
 const shortResourceName = computed(() => {
@@ -398,10 +399,26 @@ watch(
 async function fetchClientData() {
   const code = props.customerCode ?? props.contact?.matched_client_id
   if (!code) return
-  loading.value    = true
-  clientData.value = null
+  loading.value       = true
+  clientData.value    = null
+  matchedMember.value = null
   try {
-    clientData.value = await clientsApi.get(code)
+    const [client, members] = await Promise.all([
+      clientsApi.get(code),
+      clientsApi.listMembers(code),
+    ])
+    clientData.value = client
+    // For commercial clients, find the specific member linked to this Google contact
+    const memberId = props.contact?.matched_member_id
+    if (memberId) {
+      matchedMember.value = members.find(m => m.id === memberId) ?? null
+    }
+    // Fallback: if no matched_member_id, try the primary member
+    if (!matchedMember.value && client.customer_type === 'commercial') {
+      matchedMember.value = members.find(m => m.is_primary && m.member_type !== 'entity')
+        ?? members.find(m => m.member_type !== 'entity')
+        ?? null
+    }
     populateForms()
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load client data', life: 3000 })
@@ -413,15 +430,19 @@ async function fetchClientData() {
 function populateForms() {
   const c = clientData.value
   const g = props.contact
+  const m = matchedMember.value
   if (!c || !g) return
 
+  // For commercial clients, use the specific linked member's name/emails/phones
+  // to avoid mixing data from different members on the same account
+  const usesMember = c.customer_type === 'commercial' && m != null
   appForm.value = {
-    first_name:   c.first_name   ?? '',
-    last_name:    c.last_name    ?? '',
+    first_name:   (usesMember ? m!.first_name   : c.first_name)   ?? '',
+    last_name:    (usesMember ? m!.last_name    : c.last_name)    ?? '',
     company_name: c.company_name ?? '',
     contact:      c.contact      ?? '',
-    emails: (c.emails  || []).map(e => ({ type: e.type  || 'personal', email:  e.email  || '' })),
-    phones: (c.phones  || []).map(p => ({ type: p.type  || 'mobile',   number: p.number || '' })),
+    emails: ((usesMember ? m!.emails : c.emails) || []).map(e => ({ type: e.type || 'personal', email: e.email || '' })),
+    phones: ((usesMember ? m!.phones : c.phones) || []).map(p => ({ type: p.type || 'mobile',   number: p.number || '' })),
     address1:    c.address1    ?? '',
     city:        c.city        ?? '',
     province:    c.province    ?? '',
