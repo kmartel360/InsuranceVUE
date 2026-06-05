@@ -23,6 +23,9 @@
         "password": "adminadmin"
       }
     ],
-    "java.configuration.updateBuildConfiguration": "interactive"
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "chat.tools.terminal.autoApprove": {
+      "ForEach-Object": true
+    }
   }
 }

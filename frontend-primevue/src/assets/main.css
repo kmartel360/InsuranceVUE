@@ -66,3 +66,36 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--p-surface-500);
 }
+
+/* ─── Dark mode: remap PrimeVue primitive surface tokens ─────────────────── */
+/*
+ * PrimeVue's --p-surface-0 is #ffffff in BOTH light and dark mode (used as text
+ * color in dark mode). --p-surface-900 is always dark (~zinc-900). This means
+ * Tailwind utilities like bg-surface-0 and text-surface-900 don't switch
+ * automatically. These rules remap the utilities to appropriate dark values.
+ * They live outside any @layer so they have higher specificity than layered
+ * Tailwind utilities and override them when .app-dark is on <html>.
+ */
+
+/* Backgrounds */
+.app-dark .bg-surface-0,
+.app-dark .bg-surface-0\/90 { background-color: var(--p-surface-950) !important; }
+.app-dark .bg-surface-50 { background-color: var(--p-surface-900) !important; }
+.app-dark .bg-surface-100 { background-color: var(--p-surface-800) !important; }
+.app-dark .bg-surface-200 { background-color: var(--p-surface-700) !important; }
+.app-dark .bg-surface-ground { background-color: var(--p-surface-950) !important; }
+
+/* Text */
+.app-dark .text-surface-900 { color: var(--p-surface-0) !important; }
+.app-dark .text-surface-700 { color: var(--p-surface-200) !important; }
+.app-dark .text-surface-600 { color: var(--p-surface-300) !important; }
+
+/* Borders & dividers */
+.app-dark .border-surface-0 { border-color: var(--p-surface-800) !important; }
+.app-dark .border-surface-100 { border-color: var(--p-surface-700) !important; }
+.app-dark .border-surface-200 { border-color: var(--p-surface-700) !important; }
+.app-dark .divide-surface-100 > * + * { border-color: var(--p-surface-800) !important; }
+.app-dark .divide-surface-200 > * + * { border-color: var(--p-surface-700) !important; }
+
+/* Body-level background */
+.app-dark body { background-color: var(--p-surface-950) !important; }
