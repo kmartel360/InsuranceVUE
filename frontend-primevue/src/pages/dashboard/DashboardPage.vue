@@ -77,7 +77,7 @@
         </button>
         <div
           v-if="editMode"
-          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-surface-0/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
           @click.stop
         >
           <button
@@ -131,7 +131,7 @@
         <!-- Width + pin controls -->
         <div
           v-if="editMode"
-          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-surface-0/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
           @click.stop
         >
           <button

@@ -46,7 +46,7 @@
     <!-- Suggestions dropdown -->
     <div
       v-if="showSuggestions && suggestions.length > 0"
-      class="absolute z-50 mt-1 w-full bg-white border border-surface-200 rounded-lg shadow-lg overflow-hidden"
+      class="absolute z-50 mt-1 w-full bg-surface-0 border border-surface-200 rounded-lg shadow-lg overflow-hidden"
     >
       <ul class="max-h-48 overflow-y-auto py-1">
         <li
@@ -67,7 +67,7 @@
     <!-- No results hint -->
     <div
       v-else-if="showSuggestions && query.length >= 2 && !loading"
-      class="absolute z-50 mt-1 w-full bg-white border border-surface-200 rounded-lg shadow-lg px-3 py-2.5"
+      class="absolute z-50 mt-1 w-full bg-surface-0 border border-surface-200 rounded-lg shadow-lg px-3 py-2.5"
     >
       <p class="m-0 text-sm text-surface-500">No contacts found for "{{ query }}".</p>
       <button

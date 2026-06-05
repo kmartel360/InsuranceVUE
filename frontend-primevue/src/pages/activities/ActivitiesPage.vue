@@ -11,14 +11,14 @@
         <div class="flex rounded-lg border border-surface-200 overflow-hidden text-sm">
           <button
             :class="['px-3 py-1.5 flex items-center gap-1.5 transition-colors',
-              viewMode === 'calendar' ? 'bg-primary text-white' : 'bg-white text-surface-700 hover:bg-surface-50']"
+              viewMode === 'calendar' ? 'bg-primary text-white' : 'bg-surface-0 text-surface-700 hover:bg-surface-50']"
             @click="viewMode = 'calendar'"
           >
             <i class="pi pi-calendar text-xs" /> Calendar
           </button>
           <button
             :class="['px-3 py-1.5 flex items-center gap-1.5 transition-colors border-l border-surface-200',
-              viewMode === 'list' ? 'bg-primary text-white' : 'bg-white text-surface-700 hover:bg-surface-50']"
+              viewMode === 'list' ? 'bg-primary text-white' : 'bg-surface-0 text-surface-700 hover:bg-surface-50']"
             @click="viewMode = 'list'"
           >
             <i class="pi pi-list text-xs" /> List

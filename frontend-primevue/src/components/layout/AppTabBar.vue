@@ -12,7 +12,7 @@
         :class="[
           'tab-item group flex items-center gap-1.5 px-3 shrink-0 cursor-pointer select-none border-r border-surface-200 transition-colors',
           tab.key === tabStore.activeKey
-            ? 'bg-white text-surface-900 font-medium border-b-2 border-b-primary'
+            ? 'bg-surface-0 text-surface-900 font-medium border-b-2 border-b-primary'
             : 'bg-surface-50 text-surface-500 hover:bg-surface-100 hover:text-surface-700',
         ]"
         style="max-width: 200px; min-width: 100px; height: 36px"
@@ -93,7 +93,7 @@ watch(
     await nextTick()
     const el = scrollEl.value
     if (!el) return
-    const active = el.querySelector('.tab-item.bg-white') as HTMLElement | null
+    const active = el.querySelector('.tab-item.bg-surface-0') as HTMLElement | null
     active?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }
 )

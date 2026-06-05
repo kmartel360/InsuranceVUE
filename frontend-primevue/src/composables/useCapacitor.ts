@@ -119,6 +119,7 @@ export async function hapticError() {
 export async function setStatusBarLight() {
   if (!isNative) return
   const { StatusBar, Style } = await import('@capacitor/status-bar')
+  await StatusBar.setOverlaysWebView({ overlay: false })
   await StatusBar.setStyle({ style: Style.Light })
   await StatusBar.setBackgroundColor({ color: '#ffffff' })
 }
@@ -126,6 +127,7 @@ export async function setStatusBarLight() {
 export async function setStatusBarDark() {
   if (!isNative) return
   const { StatusBar, Style } = await import('@capacitor/status-bar')
+  await StatusBar.setOverlaysWebView({ overlay: false })
   await StatusBar.setStyle({ style: Style.Dark })
   await StatusBar.setBackgroundColor({ color: '#1e293b' })
 }

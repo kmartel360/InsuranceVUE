@@ -190,7 +190,7 @@
                   <div class="p-3 bg-surface-50">
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3 m-0">Monthly — {{ data.category }}</p>
                     <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
-                      <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-white" :class="monthActual(data, m) !== null ? 'border-emerald-300' : 'border-surface-200'" @click="openMonthDialog(data, m)">
+                      <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-surface-0" :class="monthActual(data, m) !== null ? 'border-emerald-300' : 'border-surface-200'" @click="openMonthDialog(data, m)">
                         <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1].slice(0,3) }}</p>
                         <p class="text-xs font-semibold text-surface-900 m-0">{{ fmtCompact(monthAmount(data, m)) }}</p>
                         <p v-if="monthActual(data, m) !== null" class="text-xs text-emerald-600 m-0">{{ fmtCompact(monthActual(data, m)!) }}</p>
@@ -238,7 +238,7 @@
                     <div class="p-3 bg-surface-50">
                       <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3 m-0">Monthly — {{ data.category }}</p>
                       <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
-                        <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-white" :class="monthActual(data, m) !== null && monthActual(data, m)! > monthAmount(data, m) ? 'border-red-300' : monthActual(data, m) !== null ? 'border-primary/40' : 'border-surface-200'" @click="openMonthDialog(data, m)">
+                        <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-surface-0" :class="monthActual(data, m) !== null && monthActual(data, m)! > monthAmount(data, m) ? 'border-red-300' : monthActual(data, m) !== null ? 'border-primary/40' : 'border-surface-200'" @click="openMonthDialog(data, m)">
                           <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1].slice(0,3) }}</p>
                           <p class="text-xs font-semibold text-surface-900 m-0">{{ fmtCompact(monthAmount(data, m)) }}</p>
                           <p v-if="monthActual(data, m) !== null" class="text-xs m-0" :class="monthActual(data, m)! > monthAmount(data, m) ? 'text-red-600' : 'text-primary'">{{ fmtCompact(monthActual(data, m)!) }}</p>
