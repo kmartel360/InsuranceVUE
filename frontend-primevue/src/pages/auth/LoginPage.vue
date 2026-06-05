@@ -55,7 +55,7 @@
               class="w-full"
             />
 
-            <!-- Biometric login button — only shown on native when credentials saved -->
+            <!-- Biometric: sign in when credentials are saved -->
             <Button
               v-if="biometricsAvailable && hasSavedCredentials"
               type="button"
@@ -67,6 +67,15 @@
               :loading="biometricLoading"
               @click="handleBiometricLogin"
             />
+
+            <!-- Biometric: first-time nudge — available but no creds saved yet -->
+            <div
+              v-else-if="biometricsAvailable && !hasSavedCredentials"
+              class="flex items-center gap-2 text-xs text-surface-400 justify-center"
+            >
+              <i class="pi pi-fingerprint" />
+              <span>Sign in with your password once to enable biometric login</span>
+            </div>
 
             <div class="text-center">
               <RouterLink to="/forgot-password" class="text-sm text-primary hover:underline">
@@ -83,8 +92,10 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useToast } from 'primevue/usetoast'
 import { useAuthStore } from '@/stores/auth'
 import {
+  isNative,
   isBiometricsAvailable,
   authenticateWithBiometrics,
   saveBiometricCredentials,
@@ -96,6 +107,7 @@ import {
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const toast = useToast()
 
 const loading = ref(false)
 const loginError = ref('')
@@ -107,11 +119,12 @@ const hasSavedCredentials = ref(false)
 const biometricLoading = ref(false)
 
 onMounted(async () => {
-  biometricsAvailable.value = await isBiometricsAvailable()
-  hasSavedCredentials.value = !!loadBiometricCredentials()
-  // Auto-prompt biometrics if we have saved credentials
-  if (biometricsAvailable.value && hasSavedCredentials.value) {
-    await handleBiometricLogin()
+  // Check biometry availability silently — never auto-prompt, never block the form
+  try {
+    biometricsAvailable.value = await isBiometricsAvailable()
+    hasSavedCredentials.value = !!loadBiometricCredentials()
+  } catch {
+    // Plugin unavailable or error — biometrics simply stay disabled
   }
 })
 
@@ -128,8 +141,21 @@ async function handleLogin() {
   loading.value = true
   try {
     await auth.login(form.email, form.password)
-    // Save credentials for biometric login next time (native only)
-    saveBiometricCredentials(form.email, form.password)
+
+    // On native: save credentials for biometric login and notify user the first time
+    if (isNative) {
+      const isFirstTime = !loadBiometricCredentials()
+      saveBiometricCredentials(form.email, form.password)
+      if (biometricsAvailable.value && isFirstTime) {
+        toast.add({
+          severity: 'success',
+          summary: 'Biometric login enabled',
+          detail: 'Next time you can sign in with fingerprint or face unlock.',
+          life: 4000,
+        })
+      }
+    }
+
     await hapticSuccess()
     const redirect = (route.query.redirect as string) ?? '/clients'
     await router.push(redirect)
@@ -146,16 +172,24 @@ async function handleBiometricLogin() {
   loginError.value = ''
   try {
     const ok = await authenticateWithBiometrics('Sign in to InsureManager')
-    if (!ok) return
+    if (!ok) {
+      // User cancelled — not an error, just dismiss silently
+      return
+    }
     const creds = loadBiometricCredentials()
-    if (!creds) { loginError.value = 'No saved credentials. Please sign in with your password first.'; return }
+    if (!creds) {
+      loginError.value = 'Please sign in with your password first to enable biometric login.'
+      return
+    }
     await auth.login(creds.email, creds.password)
     await hapticSuccess()
     const redirect = (route.query.redirect as string) ?? '/clients'
     await router.push(redirect)
   } catch (err: any) {
     await hapticError()
-    loginError.value = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Biometric login failed'
+    // Only show error for actual auth failures, not user cancellations
+    const message = err?.response?.data?.error ?? err?.response?.data?.message
+    if (message) loginError.value = message
   } finally {
     biometricLoading.value = false
   }
