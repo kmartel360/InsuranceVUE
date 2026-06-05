@@ -171,7 +171,7 @@
                 <Column :header="`${planPeriodLabel} Actual`">
                   <template #body="{ data }">
                     <div class="flex items-center gap-1.5">
-                      <span v-if="isCommissionRow(data)" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'Auto-synced from commission earnings'">{{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : fmt(planBudget(data)) }}</span>
+                      <span v-if="isCommissionRow(data)" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'Auto-synced from commission earnings'">{{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : planCommissionIncome() > 0 ? fmt(planCommissionIncome()) : fmt(planBudget(data)) }}</span>
                       <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="planActualExpense(data) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">{{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : '+ actual' }}</button>
                       <Tag v-if="isCommissionRow(data)" value="auto" severity="success" class="text-xs scale-90" />
                     </div>
@@ -663,7 +663,7 @@ const CURRENT_YEAR = new Date().getFullYear()
 const yearOptions = Array.from({ length: 6 }, (_, i) => CURRENT_YEAR - 2 + i)
 const monthOptions = MONTH_NAMES.map((l, i) => ({ label: l, value: i + 1 }))
 const expenseGroupOptions = ['Housing','Transport','Food','Personal','Business','Savings','Debt','Insurance','Other']
-const incomeGroupOptions   = ['Employment','Business','Investment','Other']
+const incomeGroupOptions   = ['Commission','Employment','Business','Investment','Other']
 const debtTypeOptions = [{ label: 'Credit Card', value: 'credit_card' }, { label: 'Line of Credit', value: 'loc' }, { label: 'Other', value: 'other' }]
 const strategies = [{ label: 'Snowball', value: 'snowball' }, { label: 'Avalanche', value: 'avalanche' }, { label: 'Highest Rate', value: 'rate' }]
 
