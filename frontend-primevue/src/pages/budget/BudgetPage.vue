@@ -1,5 +1,5 @@
 <template>
-  <div class="p-6 space-y-5">
+  <div class="p-4 sm:p-6 space-y-5">
 
     <!-- Header -->
     <div class="flex items-center justify-between flex-wrap gap-3">
@@ -116,16 +116,18 @@
         <!-- BUDGET PLAN TAB -->
         <TabPanel value="budget">
           <div class="space-y-4 pt-2">
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-              <div class="flex items-center gap-3">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
                 <Select v-model="selectedYear" :options="yearOptions" style="width:110px" size="small" @change="loadBudgets" />
                 <div class="flex gap-0 border border-surface-200 rounded-lg overflow-hidden">
                   <button v-for="v in (['all', 'income', 'expense'] as const)" :key="v" class="px-3 py-1 text-xs font-semibold transition-colors" :class="typeFilter === v ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="typeFilter = v">{{ v === 'all' ? 'All' : v === 'income' ? 'Income' : 'Expenses' }}</button>
                 </div>
-                <Select v-model="planMonth" :options="monthOptions" option-label="label" option-value="value" style="width:110px" size="small" />
-                <div class="flex gap-0 border border-surface-200 rounded-lg overflow-hidden">
-                  <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'month' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'month'">Month</button>
-                  <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'ytd' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'ytd'">YTD</button>
+                <div class="flex items-center gap-2">
+                  <Select v-model="planMonth" :options="monthOptions" option-label="label" option-value="value" style="width:110px" size="small" />
+                  <div class="flex gap-0 border border-surface-200 rounded-lg overflow-hidden">
+                    <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'month' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'month'">Month</button>
+                    <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'ytd' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'ytd'">YTD</button>
+                  </div>
                 </div>
               </div>
               <div class="flex gap-2">
@@ -138,18 +140,21 @@
             <div v-if="loadingBudgets" class="flex justify-center py-16"><i class="pi pi-spin pi-spinner text-3xl text-surface-400" /></div>
 
             <!-- Leftover income summary -->
-            <div v-if="!loadingBudgets && (planIncomeTotal > 0 || planExpenseTotal > 0)" class="flex items-center gap-0 rounded-xl border border-surface-200 bg-surface-50 overflow-hidden">
+            <div v-if="!loadingBudgets && (planIncomeTotal > 0 || planExpenseTotal > 0)" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-0 rounded-xl border border-surface-200 bg-surface-50 overflow-hidden">
               <div class="flex-1 text-center px-4 py-3">
                 <p class="text-xs uppercase tracking-wide text-surface-400 m-0">{{ planPeriodLabel }} Commission Income</p>
                 <p class="text-lg font-bold text-emerald-600 m-0">{{ fmt(planIncomeTotal) }}</p>
               </div>
-              <div class="text-surface-300 text-lg font-light px-2">−</div>
+              <div class="hidden sm:block text-surface-300 text-lg font-light px-2">−</div>
+              <div class="flex sm:hidden items-center justify-center gap-2 text-xs text-surface-400 border-t border-surface-200 py-1 px-4">
+                <span class="text-surface-300">−</span>
+              </div>
               <div class="flex-1 text-center px-4 py-3">
                 <p class="text-xs uppercase tracking-wide text-surface-400 m-0">{{ planPeriodLabel }} Expenses (budget)</p>
                 <p class="text-lg font-bold text-primary m-0">{{ fmt(planExpenseTotal) }}</p>
               </div>
-              <div class="text-surface-300 text-lg font-light px-2">=</div>
-              <div class="flex-1 text-center px-4 py-3 border-l-2" :class="planLeftover >= 0 ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'">
+              <div class="hidden sm:block text-surface-300 text-lg font-light px-2">=</div>
+              <div class="flex-1 text-center px-4 py-3 border-t sm:border-t-0 sm:border-l-2" :class="planLeftover >= 0 ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'">
                 <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Left Over</p>
                 <p class="text-lg font-bold m-0" :class="planLeftover >= 0 ? 'text-emerald-600' : 'text-red-600'">{{ fmt(planLeftover) }}</p>
               </div>
@@ -164,9 +169,9 @@
               <DataTable :value="incomeRows" size="small" row-hover striped-rows v-model:expandedRows="expandedRows" data-key="id" class="mb-4">
                 <Column expander style="width:3rem" />
                 <Column header="Category" sortable sort-field="category">
-                  <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
+                  <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="hidden sm:inline text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
                 </Column>
-                <Column header="Group"><template #body="{ data }"><span class="text-sm text-surface-500">{{ data.budget_group || '—' }}</span></template></Column>
+                <Column header="Group" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell"><template #body="{ data }"><span class="text-sm text-surface-500">{{ data.budget_group || '—' }}</span></template></Column>
                 <Column :header="`${planPeriodLabel} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(planBudget(data)) }}</span></template></Column>
                 <Column :header="`${planPeriodLabel} Actual`">
                   <template #body="{ data }">
@@ -177,16 +182,16 @@
                     </div>
                   </template>
                 </Column>
-                <Column header="Annual Budget" sortable sort-field="annual_total"><template #body="{ data }"><span class="text-sm font-semibold text-emerald-700">{{ fmt(annualTotal(data)) }}</span></template></Column>
+                <Column header="Annual Budget" sortable sort-field="annual_total" header-class="hidden md:table-cell" body-class="hidden md:table-cell"><template #body="{ data }"><span class="text-sm font-semibold text-emerald-700">{{ fmt(annualTotal(data)) }}</span></template></Column>
                 <Column header="" style="width:5rem">
                   <template #body="{ data }"><div class="flex gap-1"><Button icon="pi pi-pencil" size="small" text rounded severity="secondary" @click="openEditDialog(data)" /><Button icon="pi pi-trash" size="small" text rounded severity="danger" @click="openDeleteDialog(data)" /></div></template>
                 </Column>
                 <template #expansion="{ data }">
                   <div class="p-3 bg-surface-50">
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3 m-0">Monthly — {{ data.category }}</p>
-                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
+                    <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
                       <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-white" :class="monthActual(data, m) !== null ? 'border-emerald-300' : 'border-surface-200'" @click="openMonthDialog(data, m)">
-                        <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1] }}</p>
+                        <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1].slice(0,3) }}</p>
                         <p class="text-xs font-semibold text-surface-900 m-0">{{ fmtCompact(monthAmount(data, m)) }}</p>
                         <p v-if="monthActual(data, m) !== null" class="text-xs text-emerald-600 m-0">{{ fmtCompact(monthActual(data, m)!) }}</p>
                       </button>
@@ -207,7 +212,7 @@
                 <DataTable :value="expenseRowsByGroup(group)" size="small" row-hover striped-rows v-model:expandedRows="expandedRows" data-key="id" class="mb-4">
                   <Column expander style="width:3rem" />
                   <Column header="Category" sortable sort-field="category">
-                    <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
+                    <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="hidden sm:inline text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
                   </Column>
                   <Column :header="`${planPeriodLabel} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(planBudget(data)) }}</span></template></Column>
                   <Column :header="`${planPeriodLabel} Actual`">
@@ -222,8 +227,8 @@
                       </div>
                     </template>
                   </Column>
-                  <Column header="Annual Budget" sortable sort-field="annual_total"><template #body="{ data }"><span class="text-sm font-semibold text-primary">{{ fmt(annualTotal(data)) }}</span></template></Column>
-                  <Column header="Tax Ded.">
+                  <Column header="Annual" sortable sort-field="annual_total" header-class="hidden md:table-cell" body-class="hidden md:table-cell"><template #body="{ data }"><span class="text-sm font-semibold text-primary">{{ fmt(annualTotal(data)) }}</span></template></Column>
+                  <Column header="Tax" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell">
                     <template #body="{ data }"><Tag v-if="data.is_deductible" value="Yes" severity="success" /><span v-else class="text-surface-300 text-sm">—</span></template>
                   </Column>
                   <Column header="" style="width:5rem">
@@ -232,9 +237,9 @@
                   <template #expansion="{ data }">
                     <div class="p-3 bg-surface-50">
                       <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3 m-0">Monthly — {{ data.category }}</p>
-                      <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
+                      <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-6 lg:grid-cols-12 gap-1.5">
                         <button v-for="m in 12" :key="m" class="rounded-lg border text-center p-2 hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer bg-white" :class="monthActual(data, m) !== null && monthActual(data, m)! > monthAmount(data, m) ? 'border-red-300' : monthActual(data, m) !== null ? 'border-primary/40' : 'border-surface-200'" @click="openMonthDialog(data, m)">
-                          <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1] }}</p>
+                          <p class="text-xs text-surface-500 m-0">{{ MONTH_NAMES[m - 1].slice(0,3) }}</p>
                           <p class="text-xs font-semibold text-surface-900 m-0">{{ fmtCompact(monthAmount(data, m)) }}</p>
                           <p v-if="monthActual(data, m) !== null" class="text-xs m-0" :class="monthActual(data, m)! > monthAmount(data, m) ? 'text-red-600' : 'text-primary'">{{ fmtCompact(monthActual(data, m)!) }}</p>
                         </button>
@@ -285,31 +290,31 @@
               </Card>
             </div>
 
-            <DataTable v-if="debts.length > 0" :value="debtsInOrder" size="small" row-hover striped-rows data-key="id">
-              <Column header="#" style="width:3.5rem"><template #body="{ index }"><span class="text-sm font-semibold text-surface-500">#{{ index + 1 }}</span></template></Column>
+            <DataTable v-if="debts.length > 0" :value="debtsInOrder" size="small" row-hover striped-rows data-key="id" scroll-height="flex">
+              <Column header="#" style="width:2.5rem"><template #body="{ index }"><span class="text-sm font-semibold text-surface-500">{{ index + 1 }}</span></template></Column>
               <Column header="Debt">
                 <template #body="{ data }">
                   <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
-                  <Tag :value="debtTypeLabel(data.debt_type)" severity="secondary" class="ml-2 text-xs" />
+                  <Tag :value="debtTypeLabel(data.debt_type)" severity="secondary" class="ml-2 text-xs hidden sm:inline-flex" />
                 </template>
               </Column>
               <Column header="Balance">
                 <template #body="{ data }">
                   <span class="text-sm font-semibold text-red-600">{{ fmt(data.balance) }}</span>
-                  <span v-if="data.credit_limit" class="text-xs text-surface-400 ml-1">/ {{ fmt(data.credit_limit) }}</span>
+                  <span v-if="data.credit_limit" class="hidden sm:inline text-xs text-surface-400 ml-1">/ {{ fmt(data.credit_limit) }}</span>
                 </template>
               </Column>
-              <Column header="Rate"><template #body="{ data }"><span class="text-sm text-surface-700">{{ (data.interest_rate * 100).toFixed(2) }}%</span></template></Column>
-              <Column header="Min. Pmt"><template #body="{ data }"><span class="text-sm text-surface-700">{{ fmt(data.minimum_payment) }}</span></template></Column>
+              <Column header="Rate" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell"><template #body="{ data }"><span class="text-sm text-surface-700">{{ (data.interest_rate * 100).toFixed(2) }}%</span></template></Column>
+              <Column header="Min. Pmt" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell"><template #body="{ data }"><span class="text-sm text-surface-700">{{ fmt(data.minimum_payment) }}</span></template></Column>
               <Column header="Payoff">
                 <template #body="{ data }">
                   <span v-if="payoffMonths(data.id) !== null" class="text-sm font-semibold text-surface-900">{{ payoffMonths(data.id) }} mo</span>
                   <span v-else class="text-surface-300 text-sm">—</span>
                 </template>
               </Column>
-              <Column header="Total Interest">
+              <Column header="Interest" header-class="hidden md:table-cell" body-class="hidden md:table-cell">
                 <template #body="{ data }">
-                    <span v-if="payoffInterest(data.id) !== null" class="text-sm font-semibold text-red-600">{{ fmt(payoffInterest(data.id)!) }}</span>
+                  <span v-if="payoffInterest(data.id) !== null" class="text-sm font-semibold text-red-600">{{ fmt(payoffInterest(data.id)!) }}</span>
                   <span v-else class="text-surface-300 text-sm">—</span>
                 </template>
               </Column>
@@ -356,13 +361,13 @@
               </template>
               <template #content>
                 <DataTable :value="payoffSchedule.slice(0, 24)" size="small" class="text-xs">
-                  <Column field="month" header="Mo." style="width:3.5rem"><template #body="{ data }"><span class="font-semibold text-surface-700">{{ data.month }}</span></template></Column>
-                  <Column field="label" header="Date"><template #body="{ data }"><span class="text-surface-600">{{ data.label }}</span></template></Column>
+                  <Column field="month" header="Mo." style="width:2.5rem"><template #body="{ data }"><span class="font-semibold text-surface-700">{{ data.month }}</span></template></Column>
+                  <Column field="label" header="Date" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell"><template #body="{ data }"><span class="text-surface-600">{{ data.label }}</span></template></Column>
                   <Column header="Payment"><template #body="{ data }"><span class="font-semibold text-surface-900">{{ fmt(data.payment) }}</span></template></Column>
-                  <Column header="Principal"><template #body="{ data }"><span class="text-primary font-semibold">{{ fmt(data.principal) }}</span></template></Column>
+                  <Column header="Principal" header-class="hidden sm:table-cell" body-class="hidden sm:table-cell"><template #body="{ data }"><span class="text-primary font-semibold">{{ fmt(data.principal) }}</span></template></Column>
                   <Column header="Interest"><template #body="{ data }"><span class="text-red-600">{{ fmt(data.interest) }}</span></template></Column>
                   <Column header="Remaining"><template #body="{ data }"><span class="text-surface-700">{{ fmt(data.remaining) }}</span></template></Column>
-                  <Column header="Focus Debt"><template #body="{ data }"><span class="text-surface-500">{{ data.focusDebt }}</span></template></Column>
+                  <Column header="Focus Debt" header-class="hidden md:table-cell" body-class="hidden md:table-cell"><template #body="{ data }"><span class="text-surface-500">{{ data.focusDebt }}</span></template></Column>
                 </DataTable>
               </template>
             </Card>
