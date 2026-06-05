@@ -171,9 +171,9 @@
                 <Column :header="`${planPeriodLabel} Actual`">
                   <template #body="{ data }">
                     <div class="flex items-center gap-1.5">
-                      <span v-if="planCommissionIncome() > 0" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'Commission earnings'">{{ fmt(planCommissionIncome()) }}</span>
-                      <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">{{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}</button>
-                      <Tag v-if="planCommissionIncome() > 0" value="auto" severity="success" class="text-xs scale-90" />
+                      <span v-if="isCommissionRow(data)" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'Auto-synced from commission earnings'">{{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : fmt(planBudget(data)) }}</span>
+                      <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="planActualExpense(data) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">{{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : '+ actual' }}</button>
+                      <Tag v-if="isCommissionRow(data)" value="auto" severity="success" class="text-xs scale-90" />
                     </div>
                   </template>
                 </Column>
@@ -812,20 +812,54 @@ function planCommissionIncome(): number {
     ? ytdCommissionEarnings(planMonth.value, selectedYear.value)
     : (commissionEarningsForMonth(planMonth.value, selectedYear.value) ?? 0)
 }
+function isCommissionRow(b: Budget): boolean {
+  return b.budget_type === 'income' && (
+    b.category.toLowerCase().includes('commission') ||
+    (b.budget_group?.toLowerCase() ?? '') === 'commission'
+  )
+}
 const planPeriodLabel = computed(() =>
   viewMode.value === 'ytd' ? `Jan–${MONTH_NAMES[planMonth.value - 1]}` : MONTH_NAMES[planMonth.value - 1]
 )
 const planExpenseTotal = computed(() =>
   expenseRows.value.reduce((s, b) => s + planBudget(b), 0)
 )
-const planIncomeTotal  = computed(() => planCommissionIncome())
+const planIncomeTotal  = computed(() => {
+  if (incomeRows.value.length === 0) return planCommissionIncome()
+  return incomeRows.value.reduce((s, b) => {
+    const actual = planActualExpense(b)
+    return s + (actual !== null ? actual : planBudget(b))
+  }, 0)
+})
 const planLeftover     = computed(() => planIncomeTotal.value - planExpenseTotal.value)
 
 async function loadEarnings() {
   try {
     const res = await analyticsApi.getEarnings(selectedYear.value)
     earningsMonthly.value = res.monthly ?? []
+    await syncCommissionActuals()
   } catch { /* non-blocking */ }
+}
+async function syncCommissionActuals() {
+  if (!earningsMonthly.value.length) return
+  const commRows = incomeRows.value.filter(isCommissionRow)
+  if (!commRows.length) return
+  for (const row of commRows) {
+    for (const earning of earningsMonthly.value) {
+      const parts = earning.month.split('-')
+      const y = Number(parts[0])
+      const m = Number(parts[1])
+      if (y !== selectedYear.value) continue
+      try {
+        const updated = await budgetApi.updateActual(row.id, m, earning.total)
+        const updatedBudget: Budget = (updated.data as any).data ?? updated.data
+        const idx = budgets.value.findIndex(b => b.id === row.id)
+        if (idx !== -1 && updatedBudget?.monthly_amounts) {
+          budgets.value[idx].monthly_amounts = updatedBudget.monthly_amounts
+        }
+      } catch { /* non-blocking */ }
+    }
+  }
 }
 
 function fmt(v: number) { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(v) }
