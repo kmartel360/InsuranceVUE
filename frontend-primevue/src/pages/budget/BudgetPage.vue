@@ -36,7 +36,10 @@
                 <template #content>
                   <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Income Budgeted</p>
                   <p class="text-2xl font-bold text-emerald-600 m-0">{{ fmt(overviewIncomeBudget) }}</p>
-                  <p class="text-xs text-surface-400 m-0 mt-1">Actual: <span class="font-semibold text-emerald-700">{{ fmt(overviewIncomeActual) }}</span></p>
+                  <p class="text-xs text-surface-400 m-0 mt-1">
+                    Actual: <span class="font-semibold text-emerald-700">{{ fmt(overviewIncomeActual) }}</span>
+                    <span v-if="commissionEarningsForMonth(overviewMonth, overviewYear) !== null" class="ml-1 text-surface-400">(commission)</span>
+                  </p>
                 </template>
               </Card>
               <Card>
@@ -81,13 +84,21 @@
                   </div>
                 </template>
               </Card>
-              <Card v-if="overviewIncomeRows.length > 0">
+              <Card v-if="overviewIncomeRows.length > 0 || earningsMonthly.length > 0">
                 <template #title>
                   <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Income</span>
                   <span class="text-xs text-surface-400 font-normal ml-2">{{ fmt(overviewIncomeActual) }} / {{ fmt(overviewIncomeBudget) }}</span>
                 </template>
                 <template #content>
                   <div class="space-y-2">
+                    <!-- Commission earnings row -->
+                    <div v-if="commissionEarningsForMonth(overviewMonth, overviewYear) !== null" class="flex items-center gap-3">
+                      <span class="text-xs text-surface-600 w-32 truncate shrink-0">Commission Earnings</span>
+                      <div class="flex-1 h-2 bg-surface-100 rounded-full overflow-hidden">
+                        <div class="h-2 rounded-full bg-emerald-500 transition-all" :style="{ width: Math.min((commissionEarningsForMonth(overviewMonth, overviewYear)! / Math.max(overviewIncomeBudget, 1)) * 100, 100) + '%' }" />
+                      </div>
+                      <span class="text-xs text-emerald-700 font-semibold w-14 text-right shrink-0">{{ fmtCompact(commissionEarningsForMonth(overviewMonth, overviewYear)!) }}</span>
+                    </div>
                     <div v-for="row in overviewIncomeRows" :key="row.id" class="flex items-center gap-3">
                       <span class="text-xs text-surface-600 w-32 truncate shrink-0">{{ row.category }}</span>
                       <div class="flex-1 h-2 bg-surface-100 rounded-full overflow-hidden">
@@ -137,9 +148,15 @@
                 <Column :header="`${MONTH_NAMES[planMonth - 1]} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(monthAmount(data, planMonth)) }}</span></template></Column>
                 <Column :header="`${MONTH_NAMES[planMonth - 1]} Actual`">
                   <template #body="{ data }">
-                    <button class="text-sm font-semibold text-left w-full px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">
-                      {{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                      <span v-if="commissionEarningsForMonth(planMonth, selectedYear) !== null" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'From commission earnings'">
+                        {{ fmt(commissionEarningsForMonth(planMonth, selectedYear)!) }}
+                      </span>
+                      <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">
+                        {{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}
+                      </button>
+                      <Tag v-if="commissionEarningsForMonth(planMonth, selectedYear) !== null" value="auto" severity="success" class="text-xs scale-90" />
+                    </div>
                   </template>
                 </Column>
                 <Column header="Annual Budget" sortable sort-field="annual_total"><template #body="{ data }"><span class="text-sm font-semibold text-emerald-700">{{ fmt(annualTotal(data)) }}</span></template></Column>
@@ -621,6 +638,7 @@ import TabPanel from 'primevue/tabpanel'
 import ToggleSwitch from 'primevue/toggleswitch'
 import Checkbox from 'primevue/checkbox'
 import { budgetApi, debtApi, type Budget, type TaxDocument, type TaxSummary, type TaxCategoryOption, type DocCategory, type Debt } from '@/services/budgetApi'
+import { analyticsApi, type EarningsMonthly } from '@/services/analyticsApi'
 
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 const CURRENT_YEAR = new Date().getFullYear()
@@ -641,6 +659,7 @@ const typeFilter    = ref<'all'|'income'|'expense'>('all')
 
 const budgets         = ref<Budget[]>([])
 const loadingBudgets  = ref(false)
+const earningsMonthly = ref<EarningsMonthly[]>([])
 const expandedRows    = ref<Record<string, boolean>>({})
 const taxCategoryOptions = ref<TaxCategoryOption[]>([])
 const taxDocuments    = ref<TaxDocument[]>([])
@@ -704,8 +723,13 @@ function groupAnnualTotal(group: string)   { return expenseRowsByGroup(group).re
 const overviewBudgets     = computed(() => budgets.value.filter(b => b.year === overviewYear.value))
 const overviewExpenseRows = computed(() => overviewBudgets.value.filter(b => b.budget_type !== 'income'))
 const overviewIncomeRows  = computed(() => overviewBudgets.value.filter(b => b.budget_type === 'income'))
-const overviewIncomeBudget  = computed(() => overviewIncomeRows.value.reduce((s,b)  => s + monthAmount(b, overviewMonth.value), 0))
-const overviewIncomeActual  = computed(() => overviewIncomeRows.value.reduce((s,b)  => s + (monthActual(b, overviewMonth.value) ?? monthAmount(b, overviewMonth.value)), 0))
+const overviewIncomeBudget  = computed(() => overviewIncomeRows.value.reduce((s,b) => s + monthAmount(b, overviewMonth.value), 0))
+const overviewIncomeActual  = computed(() => {
+  // Prefer commission earnings as income actual; fall back to manual actual or budget amount
+  const commEarnings = commissionEarningsForMonth(overviewMonth.value, overviewYear.value)
+  if (commEarnings !== null) return commEarnings
+  return overviewIncomeRows.value.reduce((s,b) => s + (monthActual(b, overviewMonth.value) ?? monthAmount(b, overviewMonth.value)), 0)
+})
 const overviewExpenseBudget = computed(() => overviewExpenseRows.value.reduce((s,b) => s + monthAmount(b, overviewMonth.value), 0))
 const overviewExpenseActual = computed(() => overviewExpenseRows.value.reduce((s,b) => s + (monthActual(b, overviewMonth.value) ?? monthAmount(b, overviewMonth.value)), 0))
 const overviewNetBudget     = computed(() => overviewIncomeBudget.value - overviewExpenseBudget.value)
@@ -740,6 +764,19 @@ function payoffMonths(id: number)   { return payoffResults.value.find(r => r.deb
 function payoffInterest(id: number) { return payoffResults.value.find(r => r.debtId === id)?.interest ?? null }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Commission earnings helpers ─────────────────────────────────────────────
+function commissionEarningsForMonth(month: number, year: number): number | null {
+  const key = `${year}-${String(month).padStart(2, '0')}`
+  const row = earningsMonthly.value.find(r => r.month === key)
+  return row ? row.total : null
+}
+async function loadEarnings() {
+  try {
+    const res = await analyticsApi.getEarnings(selectedYear.value)
+    earningsMonthly.value = res.monthly ?? []
+  } catch { /* non-blocking */ }
+}
+
 function fmt(v: number) { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(v) }
 function fmtCompact(v: number) { return v === 0 ? '$0' : v >= 1000 ? `$${(v/1000).toFixed(1)}k` : `$${v.toFixed(0)}` }
 function formatDate(d?: string) { if (!d) return '—'; const dt = d.includes('T') ? new Date(d) : new Date(d+'T00:00:00'); return dt.toLocaleDateString('en-CA',{year:'numeric',month:'short',day:'numeric'}) }
@@ -762,6 +799,7 @@ async function loadBudgets() {
     const res = await budgetApi.getAll({ include_monthly: true })
     const raw = (res.data as any).data ?? res.data ?? []
     budgets.value = raw.map((b: any) => ({ ...b, budget_type: b.budget_type ?? 'expense', monthly_amounts: b.monthly_amounts ?? b.monthly ?? [] }))
+    await loadEarnings()
   } catch { toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load budgets', life: 3000 }) }
   finally { loadingBudgets.value = false }
 }
@@ -983,5 +1021,6 @@ function recalcPayoff() {
 
 onMounted(async () => {
   await Promise.all([loadBudgets(), loadTaxCategories(), loadTaxDocuments(), loadDocCategories(), loadDebts()])
+  // loadEarnings is called inside loadBudgets; also reload earnings for prev year data if needed
 })
 </script>
