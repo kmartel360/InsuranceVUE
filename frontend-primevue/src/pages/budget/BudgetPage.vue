@@ -643,6 +643,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useToast } from 'primevue/usetoast'
+import { shareContent, hapticSuccess, hapticError, hapticWarning, isNative } from '@/composables/useCapacitor'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
 import DataTable from 'primevue/datatable'
@@ -922,17 +923,18 @@ async function saveBudget() {
       await budgetApi.create(cre)
     }
     toast.add({ severity: 'success', summary: 'Saved', detail: 'Budget item saved', life: 3000 })
+    hapticSuccess()
     showBudgetDialog.value = false
     await loadBudgets()
-  } catch (err: any) { toast.add({ severity: 'error', summary: 'Error', detail: err?.response?.data?.error ?? 'Failed to save', life: 4000 }) }
+  } catch (err: any) { hapticError(); toast.add({ severity: 'error', summary: 'Error', detail: err?.response?.data?.error ?? 'Failed to save', life: 4000 }) }
   finally { savingBudget.value = false }
 }
 function openDeleteDialog(b: Budget) { budgetToDelete.value = b; showDeleteDialog.value = true }
 async function confirmDeleteBudget() {
   if (!budgetToDelete.value) return
   deletingBudget.value = true
-  try { await budgetApi.delete(budgetToDelete.value.id); toast.add({ severity: 'success', summary: 'Deleted', detail: 'Budget item removed', life: 3000 }); showDeleteDialog.value = false; await loadBudgets() }
-  catch { toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete', life: 3000 }) }
+  try { await budgetApi.delete(budgetToDelete.value.id); hapticWarning(); toast.add({ severity: 'success', summary: 'Deleted', detail: 'Budget item removed', life: 3000 }); showDeleteDialog.value = false; await loadBudgets() }
+  catch { hapticError(); toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete', life: 3000 }) }
   finally { deletingBudget.value = false }
 }
 
@@ -1015,7 +1017,11 @@ function exportTaxCSV() {
   if (!taxDocuments.value.length) return
   const rows = [['Filename','Tax Category','Expense Date','Amount','Notes'], ...taxDocuments.value.map(d => [d.filename, d.tax_category_label ?? '', d.expense_date ?? '', String(d.expense_amount ?? ''), d.notes ?? ''])]
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n')
-  const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv); a.download = `tax-receipts-${taxYear.value}.csv`; a.click()
+  if (isNative) {
+    shareContent({ title: `Tax Receipts ${taxYear.value}`, text: csv, dialogTitle: 'Export Tax CSV' })
+  } else {
+    const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv); a.download = `tax-receipts-${taxYear.value}.csv`; a.click()
+  }
 }
 
 // ── Debt CRUD ─────────────────────────────────────────────────────────────────

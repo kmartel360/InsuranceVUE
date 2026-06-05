@@ -55,6 +55,19 @@
               class="w-full"
             />
 
+            <!-- Biometric login button — only shown on native when credentials saved -->
+            <Button
+              v-if="biometricsAvailable && hasSavedCredentials"
+              type="button"
+              label="Sign in with Biometrics"
+              icon="pi pi-fingerprint"
+              severity="secondary"
+              outlined
+              class="w-full"
+              :loading="biometricLoading"
+              @click="handleBiometricLogin"
+            />
+
             <div class="text-center">
               <RouterLink to="/forgot-password" class="text-sm text-primary hover:underline">
                 Forgot your password?
@@ -68,9 +81,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import {
+  isBiometricsAvailable,
+  authenticateWithBiometrics,
+  saveBiometricCredentials,
+  loadBiometricCredentials,
+  hapticSuccess,
+  hapticError,
+} from '@/composables/useCapacitor'
 
 const router = useRouter()
 const route = useRoute()
@@ -80,6 +101,19 @@ const loading = ref(false)
 const loginError = ref('')
 const form = reactive({ email: '', password: '' })
 const errors = reactive({ email: '', password: '' })
+
+const biometricsAvailable = ref(false)
+const hasSavedCredentials = ref(false)
+const biometricLoading = ref(false)
+
+onMounted(async () => {
+  biometricsAvailable.value = await isBiometricsAvailable()
+  hasSavedCredentials.value = !!loadBiometricCredentials()
+  // Auto-prompt biometrics if we have saved credentials
+  if (biometricsAvailable.value && hasSavedCredentials.value) {
+    await handleBiometricLogin()
+  }
+})
 
 function validate() {
   errors.email = form.email ? '' : 'Email is required'
@@ -94,12 +128,36 @@ async function handleLogin() {
   loading.value = true
   try {
     await auth.login(form.email, form.password)
+    // Save credentials for biometric login next time (native only)
+    saveBiometricCredentials(form.email, form.password)
+    await hapticSuccess()
     const redirect = (route.query.redirect as string) ?? '/clients'
     await router.push(redirect)
   } catch (err: any) {
+    await hapticError()
     loginError.value = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Invalid credentials'
   } finally {
     loading.value = false
+  }
+}
+
+async function handleBiometricLogin() {
+  biometricLoading.value = true
+  loginError.value = ''
+  try {
+    const ok = await authenticateWithBiometrics('Sign in to InsureManager')
+    if (!ok) return
+    const creds = loadBiometricCredentials()
+    if (!creds) { loginError.value = 'No saved credentials. Please sign in with your password first.'; return }
+    await auth.login(creds.email, creds.password)
+    await hapticSuccess()
+    const redirect = (route.query.redirect as string) ?? '/clients'
+    await router.push(redirect)
+  } catch (err: any) {
+    await hapticError()
+    loginError.value = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Biometric login failed'
+  } finally {
+    biometricLoading.value = false
   }
 }
 </script>

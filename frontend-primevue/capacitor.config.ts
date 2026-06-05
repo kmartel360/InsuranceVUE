@@ -24,9 +24,13 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1000,
+      launchShowDuration: 0,        // we call hide() manually from main.ts
+      launchAutoHide: false,
       backgroundColor: '#ffffff',
       showSpinner: false,
+      androidSpinnerStyle: 'small',
+      iosSpinnerStyle: 'small',
+      spinnerColor: '#6366f1',
     },
   },
 };
