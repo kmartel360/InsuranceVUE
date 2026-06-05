@@ -21,8 +21,16 @@
       </div>
     </div>
 
-    <!-- Right: user info -->
+    <!-- Right: theme toggle + user info -->
     <div class="flex items-center gap-2 shrink-0">
+      <Button
+        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
+        text
+        rounded
+        severity="secondary"
+        v-tooltip.bottom="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+        @click="toggle"
+      />
       <span class="text-sm text-surface-500 hidden sm:block">{{ auth.user?.username }}</span>
       <Avatar
         :label="avatarLabel"
@@ -37,12 +45,14 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useTheme } from '@/composables/useTheme'
 import GlobalSearch from '@/components/ui/GlobalSearch.vue'
 
 const emit = defineEmits<{ 'toggle-sidebar': [] }>()
 
 const route = useRoute()
 const auth = useAuthStore()
+const { isDark, toggle } = useTheme()
 
 const pageTitle = computed(() => (route.meta.title as string) ?? 'Dashboard')
 const avatarLabel = computed(() => {

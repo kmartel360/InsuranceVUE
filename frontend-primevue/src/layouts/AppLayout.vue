@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-screen overflow-hidden bg-surface-ground">
+  <div class="flex h-screen overflow-hidden bg-surface-ground transition-colors duration-200">
     <!-- Mobile backdrop -->
     <Transition name="backdrop-fade">
       <div

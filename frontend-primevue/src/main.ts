@@ -7,6 +7,7 @@ import Tooltip from 'primevue/tooltip'
 import VueApexCharts from 'vue3-apexcharts'
 import { AppTheme } from '@/plugins/theme'
 import { hideSplashScreen, setStatusBarLight } from '@/composables/useCapacitor'
+import { useTheme } from '@/composables/useTheme'
 
 import App from './App.vue'
 import router from './router'
@@ -37,6 +38,9 @@ app.use(VueApexCharts)
 app.directive('tooltip', Tooltip)
 
 app.mount('#app')
+
+// Restore saved theme preference (applies .app-dark to <html> if needed)
+useTheme()
 
 // Hide splash screen and set status bar once app is mounted
 setStatusBarLight()
