@@ -45,19 +45,19 @@ def _set_auth_cookies(response, access_token: str, refresh_token: str | None = N
     csrf = secrets.token_hex(32)
     response.set_cookie(
         'access_token', access_token,
-        httponly=True, secure=secure, samesite='Strict',
+        httponly=True, secure=secure, samesite='None',
         max_age=JWT_EXPIRATION_HOURS * 3600,
     )
     # csrf_token is intentionally NOT httpOnly so JS can read and echo it back.
     response.set_cookie(
         'csrf_token', csrf,
-        httponly=False, secure=secure, samesite='Strict',
+        httponly=False, secure=secure, samesite='None',
         max_age=JWT_EXPIRATION_HOURS * 3600,
     )
     if refresh_token is not None:
         response.set_cookie(
             'refresh_token', refresh_token,
-            httponly=True, secure=secure, samesite='Strict',
+            httponly=True, secure=secure, samesite='None',
             max_age=REFRESH_TOKEN_EXPIRATION_DAYS * 86400,
             path='/api/auth/refresh',
         )
@@ -68,10 +68,10 @@ def _clear_auth_cookies(response) -> None:
     """Expire all auth cookies on *response*."""
     secure = _cookie_secure()
     for name in ('access_token', 'csrf_token'):
-        response.set_cookie(name, '', expires=0, secure=secure, samesite='Strict')
+        response.set_cookie(name, '', expires=0, secure=secure, samesite='None')
     response.set_cookie(
         'refresh_token', '', expires=0, secure=secure,
-        samesite='Strict', path='/api/auth/refresh',
+        samesite='None', path='/api/auth/refresh',
     )
 
 
