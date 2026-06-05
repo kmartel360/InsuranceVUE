@@ -295,6 +295,37 @@ def update_budget_month(id, month):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
+@api_bp.route('/budgets/<int:id>/monthly/<int:month>/actual', methods=['PUT'])
+@other_responses({400: 'Invalid month or request data', 404: 'Budget item not found', 500: 'Internal server error'})
+def update_budget_month_actual(id, month):
+    """Update the actual_amount for a specific month (what was actually spent/earned)."""
+    auth_error = require_auth()
+    if auth_error:
+        return auth_error
+
+    user_id = get_current_user_id()
+    if month < 1 or month > 12:
+        return jsonify({'error': 'month must be between 1 and 12'}), 400
+
+    budget = models.Budget.query.filter_by(id=id, user_id=user_id).first_or_404()
+    data = request.get_json() or {}
+    actual = data.get('actual_amount')  # None = clear actual
+
+    budget_month = models.BudgetMonth.query.filter_by(budget_id=id, month=month).first()
+    if budget_month:
+        budget_month.actual_amount = actual
+    else:
+        budget_month = models.BudgetMonth(budget_id=id, month=month, amount=0, actual_amount=actual)
+        db.session.add(budget_month)
+
+    try:
+        db.session.commit()
+        return jsonify(BudgetSchema().dump(budget))
+    except Exception:
+        db.session.rollback()
+        return jsonify({'error': 'An unexpected error occurred'}), 500
+
+
 @api_bp.route('/budgets/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Budget item not found', 500: 'Internal server error'})
 def delete_budget(id):
@@ -369,10 +400,12 @@ def copy_budget_year():
             # Create new budget using schema
             budget_data = {
                 'category': source.category,
+                'budget_type': source.budget_type or 'expense',
+                'budget_group': source.budget_group,
                 'tax_category_id': source.tax_category_id,
                 'year': to_year,
                 'is_deductible': source.is_deductible,
-                'description': source.description
+                'description': source.description,
             }
             new_budget = budget_schema.load(budget_data, session=db.session)
             new_budget.user_id = user_id

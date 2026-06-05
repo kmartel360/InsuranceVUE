@@ -15,7 +15,9 @@ Routes (registered under api_bp):
 
 from flask import Blueprint, jsonify, request
 from marshmallow import ValidationError
+from pathlib import Path
 from app.extensions import db
+from app.utils.document_service import DocumentService
 import models
 from .schemas import AccountMemberSchema, MemberRelationshipTypeSchema
 
@@ -58,8 +60,12 @@ def _auto_name(client: models.Client) -> str:
     return ' & '.join(parts) if parts else (client.name or '')
 
 
-def _sync_client_name(client: models.Client) -> None:
-    """Recompute and persist Client.name (and company_name for commercial) from members."""
+def _sync_client_name(client: models.Client) -> str | None:
+    """Recompute and persist Client.name (and company_name for commercial) from members.
+    
+    Returns the old name if it changed, otherwise None.
+    """
+    old_name = client.name
     new_name = _auto_name(client)
     if new_name and new_name != client.name:
         client.name = new_name
@@ -74,6 +80,31 @@ def _sync_client_name(client: models.Client) -> None:
         )
         if entity and entity.company_name and entity.company_name != client.company_name:
             client.company_name = entity.company_name
+    return old_name if client.name != old_name else None
+
+
+def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_name: str | None) -> None:
+    """Rename the client document directory on disk after a name change (best-effort)."""
+    import logging
+    if not old_name or not new_name or old_name == new_name:
+        return
+    try:
+        base = DocumentService.BASE_UPLOAD_DIR
+        if not base.exists():
+            return
+        old_sanitized = DocumentService.sanitize_client_name(old_name)
+        new_sanitized = DocumentService.sanitize_client_name(new_name)
+        old_dir = base / f"{customer_code}_{old_sanitized}"
+        new_dir = base / f"{customer_code}_{new_sanitized}"
+        if old_dir.exists() and not new_dir.exists():
+            old_dir.rename(new_dir)
+            logging.getLogger(__name__).info(
+                '_rename_client_dir_if_changed: %s → %s', old_dir, new_dir
+            )
+    except Exception:
+        logging.getLogger(__name__).exception(
+            '_rename_client_dir_if_changed: failed for %s (non-fatal)', customer_code
+        )
 
 
 def _sync_client_address(client: models.Client) -> None:
@@ -143,9 +174,10 @@ def create_member(customer_code: str):
     db.session.add(member)
     db.session.flush()  # get id before name sync
 
-    _sync_client_name(client)
+    old_name = _sync_client_name(client)
     _sync_client_address(client)
     db.session.commit()
+    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
     return jsonify({'success': True, 'data': _member_schema.dump(member)}), 201
 
 
@@ -171,9 +203,10 @@ def update_member(customer_code: str, member_id: int):
             models.AccountMember.is_primary    == True,  # noqa: E712
         ).update({'is_primary': False})
 
-    _sync_client_name(client)
+    old_name = _sync_client_name(client)
     _sync_client_address(client)
     db.session.commit()
+    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
     return jsonify({'success': True, 'data': _member_schema.dump(updated)})
 
 
@@ -187,9 +220,10 @@ def delete_member(customer_code: str, member_id: int):
     db.session.delete(member)
     db.session.flush()
 
-    _sync_client_name(client)
+    old_name = _sync_client_name(client)
     _sync_client_address(client)
     db.session.commit()
+    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
     return '', 204
 
 

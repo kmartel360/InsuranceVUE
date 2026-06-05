@@ -151,8 +151,7 @@ def update_policy_event(id):
         # Track if policy_number changed before loading
         policy_number_changed = 'policy_number' in data
         old_policy_number = event.policy_number
-
-        # Load and validate data into the event instance using Marshmallow
+        old_event_policy_id = event.policy_id
         try:
             policy_event_schema.load(data, instance=event, partial=True, session=db.session)
         except ValidationError as err:
@@ -196,7 +195,29 @@ def update_policy_event(id):
             handler.rebuild_policy_state(policy)
         
         db.session.commit()
-        
+
+        # Rename on-disk policy folder when policy number changed (best-effort).
+        if policy_number_changed and old_policy_number and event.policy_number and old_policy_number != event.policy_number:
+            try:
+                from app.utils.document_service import DocumentService
+                client = models.Client.query.get(event.policy.client_customer_code if event.policy else None)
+                if client is None and policy:
+                    client = models.Client.query.get(policy.client_customer_code)
+                if client:
+                    _, files_moved = DocumentService.rename_policy_folder(
+                        client_customer_code=client.customer_code,
+                        client_name=client.name,
+                        old_policy_number=old_policy_number,
+                        new_policy_number=event.policy_number,
+                    )
+                    if files_moved:
+                        db.session.commit()
+            except Exception:
+                logger.exception(
+                    'Failed to rename policy folder from %s to %s (non-fatal)',
+                    old_policy_number, event.policy_number,
+                )
+
         # Return updated event using schema
         return jsonify({
             'message': 'Event updated successfully',

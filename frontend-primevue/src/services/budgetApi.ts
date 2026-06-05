@@ -5,6 +5,7 @@ export interface BudgetMonth {
   budget_id: number
   month: number
   amount: number
+  actual_amount: number | null
   notes?: string
 }
 
@@ -12,6 +13,8 @@ export interface Budget {
   id: number
   user_id: number
   category: string
+  budget_type: 'income' | 'expense'
+  budget_group: string | null
   tax_category_id?: number | null
   tax_category_value?: string | null
   tax_category_label?: string | null
@@ -39,6 +42,8 @@ export interface TaxCategory {
 
 export interface CreateBudgetRequest {
   category: string
+  budget_type: 'income' | 'expense'
+  budget_group?: string | null
   description?: string
   initial_amount: number
   is_deductible: boolean
@@ -48,6 +53,8 @@ export interface CreateBudgetRequest {
 
 export interface UpdateBudgetRequest {
   category?: string
+  budget_type?: 'income' | 'expense'
+  budget_group?: string | null
   description?: string
   is_deductible?: boolean
   tax_category_id?: number | null
@@ -86,6 +93,12 @@ export const budgetApi = {
       `/budgets/${budgetId}/monthly/${month}${rollover ? '?rollover=true' : ''}`,
       data,
     )
+  },
+
+  updateActual(budgetId: number, month: number, actualAmount: number | null) {
+    return api.put<Budget>(`/budgets/${budgetId}/monthly/${month}/actual`, {
+      actual_amount: actualAmount,
+    })
   },
 
   copyYear(fromYear: number, toYear: number) {
@@ -202,6 +215,41 @@ export interface BudgetProjectionItem {
 export interface BudgetProjectionResponse {
   is_projection?: boolean
   budgets?: BudgetProjectionItem[]
+}
+
+// ─── Debt ─────────────────────────────────────────────────────────────────────
+
+export interface Debt {
+  id: number
+  user_id: number
+  name: string
+  debt_type: 'credit_card' | 'loc' | 'other'
+  balance: number
+  interest_rate: number   // annual decimal, e.g. 0.1999 for 19.99%
+  minimum_payment: number
+  credit_limit: number | null
+  notes: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type CreateDebtRequest = Omit<Debt, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+export type UpdateDebtRequest = Partial<CreateDebtRequest>
+
+export const debtApi = {
+  list(activeOnly = true) {
+    return api.get<Debt[]>('/debts', { params: { active: activeOnly ? 'true' : 'false' } })
+  },
+  create(data: CreateDebtRequest) {
+    return api.post<Debt>('/debts', data)
+  },
+  update(id: number, data: UpdateDebtRequest) {
+    return api.put<Debt>(`/debts/${id}`, data)
+  },
+  delete(id: number) {
+    return api.delete(`/debts/${id}`)
+  },
 }
 
 export const taxProfileApi = {

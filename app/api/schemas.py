@@ -521,6 +521,7 @@ class BudgetMonthSchema(ma.SQLAlchemySchema):
     budget_id = ma.auto_field(dump_only=True)
     month = ma.auto_field(required=True, validate=validate.Range(min=1, max=12))
     amount = ma.auto_field(required=True)
+    actual_amount = ma.auto_field(load_default=None)
     notes = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
@@ -534,6 +535,8 @@ class BudgetSchema(ma.SQLAlchemySchema):
     id = ma.auto_field(dump_only=True)
     user_id = ma.auto_field(dump_only=True)
     category = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
+    budget_type = ma.auto_field(load_default='expense', validate=validate.OneOf(['income', 'expense']))
+    budget_group = ma.auto_field(validate=validate.Length(max=64))
     tax_category_id = ma.auto_field()
     year = ma.auto_field(required=True, validate=validate.Range(min=2000, max=2100))
     is_deductible = ma.auto_field()
@@ -553,6 +556,25 @@ class BudgetSchema(ma.SQLAlchemySchema):
     
     def get_tax_category_label(self, obj):
         return obj.tax_category.label if obj.tax_category else None
+
+
+class DebtSchema(ma.SQLAlchemySchema):
+    class Meta:
+        model = models.Debt
+        load_instance = True
+
+    id = ma.auto_field(dump_only=True)
+    user_id = ma.auto_field(dump_only=True)
+    name = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
+    debt_type = ma.auto_field(load_default='credit_card', validate=validate.OneOf(['credit_card', 'loc', 'other']))
+    balance = ma.auto_field(required=True)
+    interest_rate = ma.auto_field(required=True)  # annual decimal e.g. 0.1999
+    minimum_payment = ma.auto_field(required=True)
+    credit_limit = ma.auto_field(load_default=None)
+    notes = ma.auto_field()
+    is_active = ma.auto_field(load_default=True)
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
 
 
 class VehicleExpenseSchema(ma.SQLAlchemySchema):

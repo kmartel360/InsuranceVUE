@@ -35,6 +35,8 @@ class Budget(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     category = db.Column(db.String(128), nullable=False)
+    budget_type = db.Column(db.String(16), nullable=False, default='expense')  # 'income' | 'expense'
+    budget_group = db.Column(db.String(64), nullable=True)  # e.g. 'Housing', 'Transport'
     tax_category_id = db.Column(db.Integer, db.ForeignKey("tax_category.id"), nullable=True, index=True)
     year = db.Column(db.Integer, nullable=False, index=True)
     is_deductible = db.Column(db.Boolean, default=False)
@@ -75,6 +77,7 @@ class BudgetMonth(db.Model):
     budget_id = db.Column(db.Integer, db.ForeignKey("budget.id", ondelete="CASCADE"), nullable=False, index=True)
     month = db.Column(db.Integer, nullable=False, index=True)  # 1-12
     amount = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    actual_amount = db.Column(db.Numeric(12, 2), nullable=True)  # what was actually spent/earned
     notes = db.Column(db.String(512))
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
@@ -95,10 +98,31 @@ class BudgetMonth(db.Model):
             "budget_id": self.budget_id,
             "month": self.month,
             "amount": float(self.amount),
+            "actual_amount": float(self.actual_amount) if self.actual_amount is not None else None,
             "notes": self.notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class Debt(db.Model):
+    """Revolving debt tracking (credit cards, lines of credit) for payoff planning."""
+    __tablename__ = "debt"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(128), nullable=False)
+    debt_type = db.Column(db.String(32), nullable=False, default='credit_card')  # credit_card | loc | other
+    balance = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    interest_rate = db.Column(db.Numeric(6, 4), nullable=False, default=0)  # annual rate e.g. 0.1999
+    minimum_payment = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    credit_limit = db.Column(db.Numeric(12, 2), nullable=True)
+    notes = db.Column(db.String(512), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    def __repr__(self):
+        return f"<Debt {self.name} ${self.balance}>"
 
 
 class VehicleExpense(db.Model):
