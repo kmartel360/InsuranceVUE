@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
-import { api } from '@/services/api'
+import { api, storeNativeTokens, clearNativeTokens, getNativeRefreshToken } from '@/services/api'
+import { Capacitor } from '@capacitor/core'
+
+const IS_NATIVE = Capacitor.isNativePlatform()
 
 interface User {
   id: number
@@ -57,9 +60,8 @@ export const useAuthStore = defineStore('auth', {
     async login(email: string, password: string) {
       const { data } = await api.post('/auth/login', { email, password })
       this.user = data.user
-      // Tokens are stored in httpOnly cookies set by the server.
-      // The CSRF token is stored in localStorage so the api.ts interceptor can
-      // read it across origins (document.cookie cannot see api subdomain cookies).
+      // On native: store the tokens from the response body (cookies not reliably sent cross-origin)
+      if (IS_NATIVE) storeNativeTokens(data.access_token, data.refresh_token)
       localStorage.setItem('operator', data.user.email)
       if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token)
     },
@@ -76,16 +78,18 @@ export const useAuthStore = defineStore('auth', {
 
     /** Exchange the stored refresh cookie for a new access + refresh cookie pair. */
     async refreshAccessToken(): Promise<void> {
-      // POST to /auth/refresh — browser sends the httpOnly refresh_token cookie
-      // automatically (path=/api/auth/refresh, withCredentials=true).
-      const { data } = await api.post('/auth/refresh')
-      // Rotate the stored CSRF token to match the newly-issued access token.
+      // On native: send the stored refresh token in the request body.
+      // On web: the browser sends the httpOnly refresh_token cookie automatically.
+      const body = IS_NATIVE ? { refresh_token: getNativeRefreshToken() } : {}
+      const { data } = await api.post('/auth/refresh', body)
+      if (IS_NATIVE && data.access_token) storeNativeTokens(data.access_token, data.refresh_token)
       if (data.csrf_token) localStorage.setItem('csrf_token', data.csrf_token)
     },
 
     clearAuth() {
       this.user = null
       this._initPromise = null
+      clearNativeTokens()
       localStorage.removeItem('operator')
       localStorage.removeItem('csrf_token')
     },

@@ -1,6 +1,32 @@
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { Capacitor } from '@capacitor/core'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+const IS_NATIVE = Capacitor.isNativePlatform()
+
+// On native (Android/iOS), cookies are not reliably sent cross-origin.
+// Store the access token in localStorage and attach it as Authorization Bearer.
+const NATIVE_TOKEN_KEY = '_im_access_token'
+const NATIVE_REFRESH_KEY = '_im_refresh_token'
+
+export function storeNativeTokens(accessToken: string, refreshToken?: string) {
+  if (!IS_NATIVE) return
+  localStorage.setItem(NATIVE_TOKEN_KEY, accessToken)
+  if (refreshToken) localStorage.setItem(NATIVE_REFRESH_KEY, refreshToken)
+}
+
+export function clearNativeTokens() {
+  localStorage.removeItem(NATIVE_TOKEN_KEY)
+  localStorage.removeItem(NATIVE_REFRESH_KEY)
+}
+
+export function getNativeAccessToken(): string {
+  return localStorage.getItem(NATIVE_TOKEN_KEY) ?? ''
+}
+
+export function getNativeRefreshToken(): string {
+  return localStorage.getItem(NATIVE_REFRESH_KEY) ?? ''
+}
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
@@ -29,10 +55,16 @@ function _getCsrfToken(): string {
 }
 
 // Attach X-CSRF-Token + X-Operator on every mutating request.
-// The Authorization header is no longer needed — the httpOnly access_token
-// cookie is sent automatically by the browser.
+// On native: attach Authorization Bearer token (cookies not reliably sent cross-origin).
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const method = (config.method ?? 'get').toLowerCase()
+
+  // Native: always attach the stored access token as Bearer
+  if (IS_NATIVE) {
+    const token = getNativeAccessToken()
+    if (token) config.headers['Authorization'] = `Bearer ${token}`
+  }
+
   if (!['get', 'head', 'options'].includes(method)) {
     const csrf = _getCsrfToken()
     if (csrf) config.headers['X-CSRF-Token'] = csrf
