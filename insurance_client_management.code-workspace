@@ -22,6 +22,7 @@
         "username": "insurance_user",
         "password": "adminadmin"
       }
-    ]
+    ],
+    "java.configuration.updateBuildConfiguration": "interactive"
   }
 }

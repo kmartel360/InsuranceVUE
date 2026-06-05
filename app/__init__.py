@@ -20,7 +20,7 @@ def create_app(config_object=Config):
     # CORS — configured here (inside create_app) so the app-factory init_app
     # pattern reliably picks up the resources dict...
     import os as _os
-    _cors_prod = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com"
+    _cors_prod = "https://insure.kmartel.com,https://insurance.kmartel.com,https://api.kmartel.com,https://localhost,capacitor://localhost"
     _cors_dev  = "http://localhost:5173,http://localhost:3000,http://localhost:3001,http://localhost:8080"
     _cors_raw  = _os.getenv(
         "CORS_ORIGINS",
