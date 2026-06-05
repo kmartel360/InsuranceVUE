@@ -567,10 +567,10 @@ class DebtSchema(ma.SQLAlchemySchema):
     user_id = ma.auto_field(dump_only=True)
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=128))
     debt_type = ma.auto_field(load_default='credit_card', validate=validate.OneOf(['credit_card', 'loc', 'other']))
-    balance = ma.auto_field(required=True)
-    interest_rate = ma.auto_field(required=True)  # annual decimal e.g. 0.1999
-    minimum_payment = ma.auto_field(required=True)
-    credit_limit = ma.auto_field(load_default=None)
+    balance = ma.fields.Float(required=True)
+    interest_rate = ma.fields.Float(required=True)  # annual decimal e.g. 0.1999
+    minimum_payment = ma.fields.Float(required=True)
+    credit_limit = ma.fields.Float(load_default=None, allow_none=True)
     notes = ma.auto_field()
     is_active = ma.auto_field(load_default=True)
     created_at = ma.auto_field(dump_only=True)

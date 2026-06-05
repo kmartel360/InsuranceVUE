@@ -123,6 +123,10 @@
                   <button v-for="v in (['all', 'income', 'expense'] as const)" :key="v" class="px-3 py-1 text-xs font-semibold transition-colors" :class="typeFilter === v ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="typeFilter = v">{{ v === 'all' ? 'All' : v === 'income' ? 'Income' : 'Expenses' }}</button>
                 </div>
                 <Select v-model="planMonth" :options="monthOptions" option-label="label" option-value="value" style="width:110px" size="small" />
+                <div class="flex gap-0 border border-surface-200 rounded-lg overflow-hidden">
+                  <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'month' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'month'">Month</button>
+                  <button class="px-2.5 py-1 text-xs font-semibold transition-colors" :class="viewMode === 'ytd' ? 'bg-primary text-white' : 'text-surface-500 hover:bg-surface-100'" @click="viewMode = 'ytd'">YTD</button>
+                </div>
               </div>
               <div class="flex gap-2">
                 <Button label="Copy Year" icon="pi pi-copy" severity="secondary" outlined size="small" @click="openCopyYearDialog" />
@@ -132,6 +136,24 @@
             </div>
 
             <div v-if="loadingBudgets" class="flex justify-center py-16"><i class="pi pi-spin pi-spinner text-3xl text-surface-400" /></div>
+
+            <!-- Leftover income summary -->
+            <div v-if="!loadingBudgets && (planIncomeTotal > 0 || planExpenseTotal > 0)" class="flex items-center gap-0 rounded-xl border border-surface-200 bg-surface-50 overflow-hidden">
+              <div class="flex-1 text-center px-4 py-3">
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">{{ planPeriodLabel }} Commission Income</p>
+                <p class="text-lg font-bold text-emerald-600 m-0">{{ fmt(planIncomeTotal) }}</p>
+              </div>
+              <div class="text-surface-300 text-lg font-light px-2">−</div>
+              <div class="flex-1 text-center px-4 py-3">
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">{{ planPeriodLabel }} Expenses (budget)</p>
+                <p class="text-lg font-bold text-primary m-0">{{ fmt(planExpenseTotal) }}</p>
+              </div>
+              <div class="text-surface-300 text-lg font-light px-2">=</div>
+              <div class="flex-1 text-center px-4 py-3 border-l-2" :class="planLeftover >= 0 ? 'border-emerald-300 bg-emerald-50' : 'border-red-300 bg-red-50'">
+                <p class="text-xs uppercase tracking-wide text-surface-400 m-0">Left Over</p>
+                <p class="text-lg font-bold m-0" :class="planLeftover >= 0 ? 'text-emerald-600' : 'text-red-600'">{{ fmt(planLeftover) }}</p>
+              </div>
+            </div>
 
             <!-- Income section -->
             <template v-if="!loadingBudgets && (typeFilter === 'all' || typeFilter === 'income')">
@@ -145,17 +167,13 @@
                   <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
                 </Column>
                 <Column header="Group"><template #body="{ data }"><span class="text-sm text-surface-500">{{ data.budget_group || '—' }}</span></template></Column>
-                <Column :header="`${MONTH_NAMES[planMonth - 1]} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(monthAmount(data, planMonth)) }}</span></template></Column>
-                <Column :header="`${MONTH_NAMES[planMonth - 1]} Actual`">
+                <Column :header="`${planPeriodLabel} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(planBudget(data)) }}</span></template></Column>
+                <Column :header="`${planPeriodLabel} Actual`">
                   <template #body="{ data }">
                     <div class="flex items-center gap-1.5">
-                      <span v-if="commissionEarningsForMonth(planMonth, selectedYear) !== null" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'From commission earnings'">
-                        {{ fmt(commissionEarningsForMonth(planMonth, selectedYear)!) }}
-                      </span>
-                      <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">
-                        {{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}
-                      </button>
-                      <Tag v-if="commissionEarningsForMonth(planMonth, selectedYear) !== null" value="auto" severity="success" class="text-xs scale-90" />
+                      <span v-if="planCommissionIncome() > 0" class="text-sm font-semibold text-emerald-700" v-tooltip.top="'Commission earnings'">{{ fmt(planCommissionIncome()) }}</span>
+                      <button v-else class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? 'text-emerald-700' : 'text-surface-300'" @click="openActualDialog(data, planMonth)">{{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}</button>
+                      <Tag v-if="planCommissionIncome() > 0" value="auto" severity="success" class="text-xs scale-90" />
                     </div>
                   </template>
                 </Column>
@@ -191,15 +209,15 @@
                   <Column header="Category" sortable sort-field="category">
                     <template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ data.category }}</span><span v-if="data.description" class="text-xs text-surface-400 ml-1.5">{{ data.description }}</span></template>
                   </Column>
-                  <Column :header="`${MONTH_NAMES[planMonth - 1]} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(monthAmount(data, planMonth)) }}</span></template></Column>
-                  <Column :header="`${MONTH_NAMES[planMonth - 1]} Actual`">
+                  <Column :header="`${planPeriodLabel} Budget`"><template #body="{ data }"><span class="text-sm font-semibold text-surface-900">{{ fmt(planBudget(data)) }}</span></template></Column>
+                  <Column :header="`${planPeriodLabel} Actual`">
                     <template #body="{ data }">
                       <div class="flex items-center gap-1.5">
-                        <button class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="monthActual(data, planMonth) !== null ? (monthActual(data, planMonth)! > monthAmount(data, planMonth) ? 'text-red-600' : 'text-primary') : 'text-surface-300'" @click="openActualDialog(data, planMonth)">
-                          {{ monthActual(data, planMonth) !== null ? fmt(monthActual(data, planMonth)!) : '+ actual' }}
+                        <button class="text-sm font-semibold text-left px-1 py-0.5 rounded hover:bg-surface-100 transition-colors" :class="planActualExpense(data) !== null ? (planActualExpense(data)! > planBudget(data) ? 'text-red-600' : 'text-primary') : 'text-surface-300'" @click="openActualDialog(data, planMonth)">
+                          {{ planActualExpense(data) !== null ? fmt(planActualExpense(data)!) : '+ actual' }}
                         </button>
-                        <span v-if="monthActual(data, planMonth) !== null" class="text-xs" :class="monthActual(data, planMonth)! > monthAmount(data, planMonth) ? 'text-red-500' : 'text-emerald-600'">
-                          {{ monthActual(data, planMonth)! > monthAmount(data, planMonth) ? `+${fmtCompact(monthActual(data, planMonth)! - monthAmount(data, planMonth))}` : `-${fmtCompact(monthAmount(data, planMonth) - monthActual(data, planMonth)!)}` }}
+                        <span v-if="planActualExpense(data) !== null" class="text-xs" :class="planActualExpense(data)! > planBudget(data) ? 'text-red-500' : 'text-emerald-600'">
+                          {{ planActualExpense(data)! > planBudget(data) ? `+${fmtCompact(planActualExpense(data)! - planBudget(data))}` : `-${fmtCompact(planBudget(data) - planActualExpense(data)!)}` }}
                         </span>
                       </div>
                     </template>
@@ -656,6 +674,7 @@ const overviewYear  = ref(CURRENT_YEAR)
 const overviewMonth = ref(new Date().getMonth() + 1)
 const planMonth     = ref(new Date().getMonth() + 1)
 const typeFilter    = ref<'all'|'income'|'expense'>('all')
+const viewMode      = ref<'month'|'ytd'>('month')
 
 const budgets         = ref<Budget[]>([])
 const loadingBudgets  = ref(false)
@@ -770,6 +789,38 @@ function commissionEarningsForMonth(month: number, year: number): number | null 
   const row = earningsMonthly.value.find(r => r.month === key)
   return row ? row.total : null
 }
+function ytdBudget(b: Budget, upTo: number): number {
+  return Array.from({ length: upTo }, (_, i) => i + 1).reduce((s, m) => s + monthAmount(b, m), 0)
+}
+function ytdActual(b: Budget, upTo: number): number | null {
+  const months = Array.from({ length: upTo }, (_, i) => i + 1)
+  const any = months.some(m => monthActual(b, m) !== null)
+  if (!any) return null
+  return months.reduce((s, m) => s + (monthActual(b, m) ?? monthAmount(b, m)), 0)
+}
+function ytdCommissionEarnings(upTo: number, year: number): number {
+  return Array.from({ length: upTo }, (_, i) => i + 1).reduce((s, m) => s + (commissionEarningsForMonth(m, year) ?? 0), 0)
+}
+function planBudget(b: Budget): number {
+  return viewMode.value === 'ytd' ? ytdBudget(b, planMonth.value) : monthAmount(b, planMonth.value)
+}
+function planActualExpense(b: Budget): number | null {
+  return viewMode.value === 'ytd' ? ytdActual(b, planMonth.value) : monthActual(b, planMonth.value)
+}
+function planCommissionIncome(): number {
+  return viewMode.value === 'ytd'
+    ? ytdCommissionEarnings(planMonth.value, selectedYear.value)
+    : (commissionEarningsForMonth(planMonth.value, selectedYear.value) ?? 0)
+}
+const planPeriodLabel = computed(() =>
+  viewMode.value === 'ytd' ? `Jan–${MONTH_NAMES[planMonth.value - 1]}` : MONTH_NAMES[planMonth.value - 1]
+)
+const planExpenseTotal = computed(() =>
+  expenseRows.value.reduce((s, b) => s + planBudget(b), 0)
+)
+const planIncomeTotal  = computed(() => planCommissionIncome())
+const planLeftover     = computed(() => planIncomeTotal.value - planExpenseTotal.value)
+
 async function loadEarnings() {
   try {
     const res = await analyticsApi.getEarnings(selectedYear.value)
@@ -929,7 +980,20 @@ function exportTaxCSV() {
 }
 
 // ── Debt CRUD ─────────────────────────────────────────────────────────────────
-async function loadDebts() { try { const r = await debtApi.list(); debts.value = r.data ?? []; recalcPayoff() } catch {} }
+async function loadDebts() {
+  try {
+    const r = await debtApi.list()
+    // Marshmallow Numeric fields can serialize as strings — cast to number for JS math
+    debts.value = (r.data ?? []).map(d => ({
+      ...d,
+      balance: Number(d.balance),
+      interest_rate: Number(d.interest_rate),
+      minimum_payment: Number(d.minimum_payment),
+      credit_limit: d.credit_limit !== null && d.credit_limit !== undefined ? Number(d.credit_limit) : null,
+    }))
+    recalcPayoff()
+  } catch {}
+}
 function openDebtDialog(d: Debt | null) {
   editingDebt.value = d ? { id: d.id, name: d.name, debt_type: d.debt_type, balance: d.balance, interest_rate_pct: +(d.interest_rate * 100).toFixed(4), minimum_payment: d.minimum_payment, credit_limit: d.credit_limit, notes: d.notes ?? '', is_active: d.is_active } : { id: null, name: '', debt_type: 'credit_card', balance: null, interest_rate_pct: null, minimum_payment: null, credit_limit: null, notes: '', is_active: true }
   showDebtDialog.value = true
