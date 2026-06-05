@@ -1,0 +1,112 @@
+/**
+ * usePullToRefresh — touch-based pull-to-refresh for the Capacitor WebView.
+ *
+ * Usage:
+ *   AppLayout calls `usePullToRefresh(mainElRef)` once in setup.
+ *   Individual pages call `onPullToRefresh(() => myLoadFn())` to register
+ *   a per-page refresh handler; it auto-clears on unmount.
+ *
+ *   If no page handler is registered, pulls trigger a full route re-mount.
+ */
+import { ref, onMounted, onUnmounted, type Ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+// ── Shared reactive state ─────────────────────────────────────────────────────
+export const isPulling   = ref(false)
+export const pullPx      = ref(0)       // actual translate px (capped at THRESHOLD+16)
+export const isRefreshing = ref(false)
+
+const THRESHOLD = 64                    // px needed to trigger refresh
+const MAX_PULL  = THRESHOLD + 20        // max visual pull before it stops stretching
+
+// ── Per-page refresh handler ──────────────────────────────────────────────────
+const _pageHandler = ref<(() => void | Promise<void>) | null>(null)
+
+/**
+ * Register a refresh callback for the current page.
+ * Automatically cleared when the component unmounts.
+ */
+export function onPullToRefresh(handler: () => void | Promise<void>) {
+  _pageHandler.value = handler
+  onUnmounted(() => {
+    if (_pageHandler.value === handler) _pageHandler.value = null
+  })
+}
+
+// ── AppLayout calls this once ─────────────────────────────────────────────────
+export function usePullToRefresh(mainElRef: Ref<HTMLElement | null>) {
+  const router = useRouter()
+
+  onMounted(() => {
+    const el = mainElRef.value
+    if (!el) return
+    const scrollEl: HTMLElement = el
+
+    let startY  = 0
+    let startScrollTop = 0
+    let active  = false
+
+    function onTouchStart(e: TouchEvent) {
+      if (isRefreshing.value) return
+      startScrollTop = scrollEl.scrollTop
+      // Only arm if at (or very near) the top
+      if (startScrollTop > 4) return
+      startY = e.touches[0]!.clientY
+      active = true
+    }
+
+    function onTouchMove(e: TouchEvent) {
+      if (!active || isRefreshing.value) return
+      const dy = e.touches[0]!.clientY - startY
+      if (dy <= 0 || scrollEl.scrollTop > 2) {
+        // Scrolling up or content scrolled — cancel pull
+        active = false
+        isPulling.value = false
+        pullPx.value = 0
+        return
+      }
+      // Dampen: half speed, capped at MAX_PULL
+      const visual = Math.min(dy * 0.5, MAX_PULL)
+      if (visual > 6) {
+        e.preventDefault()   // block native scroll bounce
+        isPulling.value = true
+        pullPx.value = visual
+      }
+    }
+
+    async function onTouchEnd() {
+      if (!active) return
+      active = false
+
+      if (pullPx.value >= THRESHOLD) {
+        isPulling.value  = false
+        pullPx.value     = 0
+        isRefreshing.value = true
+        try {
+          if (_pageHandler.value) {
+            await _pageHandler.value()
+          } else {
+            await router.go(0)
+          }
+        } finally {
+          setTimeout(() => { isRefreshing.value = false }, 500)
+        }
+      } else {
+        isPulling.value = false
+        pullPx.value    = 0
+      }
+    }
+
+    scrollEl.addEventListener('touchstart', onTouchStart, { passive: true })
+    scrollEl.addEventListener('touchmove',  onTouchMove,  { passive: false })
+    scrollEl.addEventListener('touchend',   onTouchEnd,   { passive: true })
+
+    onUnmounted(() => {
+      scrollEl.removeEventListener('touchstart', onTouchStart)
+      scrollEl.removeEventListener('touchmove',  onTouchMove)
+      scrollEl.removeEventListener('touchend',   onTouchEnd)
+    })
+  })
+
+  return { isPulling, pullPx, isRefreshing }
+}
