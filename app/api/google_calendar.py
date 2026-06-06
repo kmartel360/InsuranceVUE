@@ -154,23 +154,23 @@ def oauth_callback():
     error = request.args.get('error')
     if error:
         logger.warning('Google OAuth denied: %s', error)
-        return redirect('https://insure.kmartel.com/activities?google_error=access_denied')
+        return redirect('https://insure.kmartel.com/account-settings?google_error=access_denied')
 
     code  = request.args.get('code', '')
     state = request.args.get('state', '')
 
     if not code or not state:
-        return redirect('https://insure.kmartel.com/activities?google_error=invalid_response')
+        return redirect('https://insure.kmartel.com/account-settings?google_error=invalid_response')
 
     # Verify state token and recover user identity
     user_id = _verify_state_token(state)
     if not user_id:
         logger.warning('Google OAuth: invalid or expired state token')
-        return redirect('https://insure.kmartel.com/activities?google_error=state_invalid')
+        return redirect('https://insure.kmartel.com/account-settings?google_error=state_invalid')
 
     user = models.User.query.get(user_id)
     if not user or not user.active:
-        return redirect('https://insure.kmartel.com/activities?google_error=user_not_found')
+        return redirect('https://insure.kmartel.com/account-settings?google_error=user_not_found')
 
     # Exchange authorization code for tokens
     try:
@@ -210,9 +210,9 @@ def oauth_callback():
         exc_type = type(exc).__name__
         logger.exception('Google OAuth token exchange failed for user %s (%s): %s', user_id, exc_type, exc)
         db.session.rollback()
-        return redirect(f'https://insure.kmartel.com/activities?google_error=token_exchange_failed&hint={exc_type}')
+        return redirect(f'https://insure.kmartel.com/account-settings?google_error=token_exchange_failed&hint={exc_type}')
 
-    return redirect('https://insure.kmartel.com/activities?google_connected=1')
+    return redirect('https://insure.kmartel.com/account-settings?google_connected=1')
 
 
 # ---------------------------------------------------------------------------

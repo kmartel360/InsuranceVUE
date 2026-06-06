@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { api } from '@/services/api'
 
@@ -187,7 +188,80 @@ const saveNotifications = () => {
   toast.add({ severity: 'success', summary: 'Saved', detail: 'Notification preferences saved.', life: 3000 })
 }
 
-onMounted(loadUserData)
+// ─── Integrations tab ─────────────────────────────────────────────────────────
+
+interface GoogleStatus { connected: boolean; email: string | null }
+
+const googleStatus = ref<GoogleStatus>({ connected: false, email: null })
+const googleLoading = ref(false)
+const googleConnecting = ref(false)
+const googleDisconnecting = ref(false)
+
+const loadGoogleStatus = async () => {
+  googleLoading.value = true
+  try {
+    const { data } = await api.get('/google-calendar/status')
+    googleStatus.value = data.data
+  } catch {
+    // non-fatal
+  } finally {
+    googleLoading.value = false
+  }
+}
+
+const connectGoogle = async () => {
+  googleConnecting.value = true
+  try {
+    const { data } = await api.get('/google-calendar/auth-url')
+    window.location.href = data.auth_url
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string }
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error ?? e.message ?? 'Could not get authorization URL', life: 5000 })
+    googleConnecting.value = false
+  }
+}
+
+const disconnectGoogle = async () => {
+  googleDisconnecting.value = true
+  try {
+    await api.delete('/google-calendar/disconnect')
+    googleStatus.value = { connected: false, email: null }
+    toast.add({ severity: 'success', summary: 'Disconnected', detail: 'Google account has been disconnected.', life: 3000 })
+  } catch (err) {
+    const e = err as { response?: { data?: { error?: string } }; message?: string }
+    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error ?? e.message ?? 'Failed to disconnect', life: 5000 })
+  } finally {
+    googleDisconnecting.value = false
+  }
+}
+
+// Handle redirect back from Google OAuth
+const route = useRoute()
+const handleOAuthRedirect = () => {
+  const connected = route.query.google_connected
+  const error = route.query.google_error as string | undefined
+  if (connected) {
+    activeTab.value = 'integrations'
+    toast.add({ severity: 'success', summary: 'Connected', detail: 'Your Google account has been connected successfully.', life: 4000 })
+    loadGoogleStatus()
+  } else if (error) {
+    activeTab.value = 'integrations'
+    const messages: Record<string, string> = {
+      access_denied: 'Google authorization was denied.',
+      invalid_response: 'Invalid response from Google. Please try again.',
+      state_invalid: 'Authorization session expired. Please try again.',
+      user_not_found: 'User account not found.',
+      token_exchange_failed: 'Failed to complete authorization. Please try again.',
+    }
+    toast.add({ severity: 'error', summary: 'Connection failed', detail: messages[error] ?? `Google error: ${error}`, life: 6000 })
+  }
+}
+
+onMounted(() => {
+  loadUserData()
+  loadGoogleStatus()
+  handleOAuthRedirect()
+})
 </script>
 
 <template>
@@ -211,6 +285,10 @@ onMounted(loadUserData)
         <Tab value="notifications">
           <i class="pi pi-bell mr-2" />
           Notifications
+        </Tab>
+        <Tab value="integrations">
+          <i class="pi pi-share-alt mr-2" />
+          Integrations
         </Tab>
       </TabList>
 
@@ -542,6 +620,89 @@ onMounted(loadUserData)
               </template>
               <template #footer>
                 <Button label="Save Preferences" icon="pi pi-save" @click="saveNotifications" />
+              </template>
+            </Card>
+          </div>
+        </TabPanel>
+
+        <!-- ── Integrations Tab ────────────────────────────────────────── -->
+        <TabPanel value="integrations">
+          <div class="pt-4">
+            <Card>
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Connected Accounts</span>
+              </template>
+              <template #content>
+
+                <!-- Google -->
+                <div class="flex items-center justify-between py-4">
+                  <div class="flex items-center gap-4">
+                    <!-- Google "G" logo -->
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200">
+                      <svg viewBox="0 0 24 24" class="w-5 h-5" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <p class="text-sm font-semibold text-surface-900 m-0">Google</p>
+                      <p class="text-xs text-surface-500 m-0 mt-0.5">
+                        Calendar sync &amp; Contacts import
+                      </p>
+                      <div v-if="googleLoading" class="mt-1">
+                        <Skeleton width="140px" height="14px" />
+                      </div>
+                      <div v-else-if="googleStatus.connected" class="flex items-center gap-1.5 mt-1">
+                        <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
+                        <span class="text-xs text-emerald-600">Connected{{ googleStatus.email ? ` as ${googleStatus.email}` : '' }}</span>
+                      </div>
+                      <div v-else class="flex items-center gap-1.5 mt-1">
+                        <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
+                        <span class="text-xs text-surface-400">Not connected</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Button
+                      v-if="!googleStatus.connected && !googleLoading"
+                      label="Connect"
+                      icon="pi pi-link"
+                      :loading="googleConnecting"
+                      @click="connectGoogle"
+                    />
+                    <div v-else-if="googleStatus.connected" class="flex items-center gap-2">
+                      <Button
+                        label="Reconnect"
+                        icon="pi pi-refresh"
+                        severity="secondary"
+                        outlined
+                        size="small"
+                        :loading="googleConnecting"
+                        @click="connectGoogle"
+                      />
+                      <Button
+                        label="Disconnect"
+                        icon="pi pi-times"
+                        severity="danger"
+                        outlined
+                        size="small"
+                        :loading="googleDisconnecting"
+                        @click="disconnectGoogle"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <Divider class="my-1" />
+
+                <p class="text-xs text-surface-400 mt-3">
+                  Connecting your Google account grants access to Google Calendar (read &amp; write) and Contacts (read-only) for this application only.
+                  You can disconnect at any time.
+                </p>
+
               </template>
             </Card>
           </div>
