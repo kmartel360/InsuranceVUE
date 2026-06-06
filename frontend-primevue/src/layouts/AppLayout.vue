@@ -84,29 +84,6 @@ function handleToggleSidebar() {
   }
 }
 
-// Icon hints for common routes
-const routeIcons: Record<string, string> = {
-  'new-tab':           'pi-plus',
-  dashboard:           'pi-home',
-  clients:         'pi-users',
-  'client-detail': 'pi-user',
-  prospects:       'pi-user-plus',
-  contacts:        'pi-address-book',
-  activities:      'pi-list-check',
-  policies:        'pi-file',
-  renewals:             'pi-calendar',
-  marketing:            'pi-megaphone',
-  'marketing-segments':  'pi-users',
-  'marketing-campaigns': 'pi-send',
-  'marketing-automations': 'pi-bolt',
-  commissions:     'pi-percentage',
-  earnings:        'pi-chart-line',
-  admin:           'pi-cog',
-  'auto-coverage': 'pi-car',
-  'commercial-coverage': 'pi-building',
-  'dynamic-coverage': 'pi-th-large',
-}
-
 // Register every navigation — reuse current tab unless a new tab was requested
 watch(
   () => route.fullPath,
@@ -126,7 +103,7 @@ watch(
       key: route.fullPath,
       path: route.fullPath,
       title: String(route.meta.title ?? 'Page'),
-      icon: routeIcons[name] ?? 'pi-file',
+      icon: String(route.meta.icon ?? 'pi-file'),
       closable: true,
     }
 

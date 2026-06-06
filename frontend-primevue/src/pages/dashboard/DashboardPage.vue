@@ -189,41 +189,13 @@
     />
 
     <!-- ── Card Picker Dialog ─────────────────────────────────────────────── -->
-    <Dialog
+    <CardPickerDialog
       v-model:visible="showCardPicker"
-      header="Add Dashboard Cards"
-      modal
-      :style="{ width: '28rem' }"
-    >
-      <div class="space-y-2">
-        <div
-          v-for="card in allCardDefs"
-          :key="card.id"
-          class="flex items-center justify-between gap-3 py-2 border-b border-surface-100 last:border-0"
-        >
-          <div>
-            <p class="text-sm font-semibold text-surface-900 m-0">{{ card.title }}</p>
-            <p class="text-xs text-surface-500 m-0">{{ card.description }}</p>
-          </div>
-          <button
-            v-if="allActiveCardIds.includes(card.id)"
-            class="w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shrink-0"
-            title="Remove"
-            @click="removeCard(card.id)"
-          >
-            <i class="pi pi-minus text-red-500 text-xs" />
-          </button>
-          <button
-            v-else
-            class="w-7 h-7 rounded bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center shrink-0"
-            title="Add"
-            @click="addCard(card.id)"
-          >
-            <i class="pi pi-plus text-emerald-600 text-xs" />
-          </button>
-        </div>
-      </div>
-    </Dialog>
+      :all-card-defs="allCardDefs"
+      :active-ids="allActiveCardIds"
+      @add="addCard"
+      @remove="removeCard"
+    />
   </div>
 </template>
 
@@ -231,7 +203,6 @@
 import type { ApexOptions } from 'apexcharts'
 import { ref, computed, onMounted, onActivated, provide, reactive } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
-import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import ClientFormDialog from '@/components/clients/ClientFormDialog.vue'
 import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
@@ -239,6 +210,7 @@ import ActivityDialog from '@/components/ActivityDialog.vue'
 import CloseActivityDialog from '@/components/CloseActivityDialog.vue'
 import type { CloseActivityTarget } from '@/components/CloseActivityDialog.vue'
 import DashboardCardContent from './DashboardCardContent.vue'
+import CardPickerDialog from '@/components/dashboard/CardPickerDialog.vue'
 import {
   dashboardApi,
   type CardStats,
