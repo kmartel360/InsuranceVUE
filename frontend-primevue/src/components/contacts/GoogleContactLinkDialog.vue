@@ -690,7 +690,7 @@ function populateForms() {
 // ── Diff highlighting ─────────────────────────────────────────────────────────
 function norm(s: string | null | undefined) { return (s ?? '').trim().toLowerCase() }
 function diffClass(a: string | null | undefined, b: string | null | undefined) {
-  return norm(a) !== norm(b) ? '!border-yellow-400 !bg-yellow-50' : ''
+  return norm(a) !== norm(b) ? 'field-mismatch' : ''
 }
 
 // ── Array copy helpers ────────────────────────────────────────────────────────

@@ -99,3 +99,7 @@ body {
 
 /* Body-level background */
 .app-dark body { background-color: var(--p-surface-950) !important; }
+
+/* Field mismatch highlight (Google sync dialogs) */
+.field-mismatch { border-color: #f59e0b !important; background-color: #fefce8 !important; }
+.app-dark .field-mismatch { border-color: #d97706 !important; background-color: #422006 !important; color: #fde68a !important; }
