@@ -6,7 +6,7 @@ import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
 import VueApexCharts from 'vue3-apexcharts'
 import { AppTheme } from '@/plugins/theme'
-import { hideSplashScreen, setStatusBarLight } from '@/composables/useCapacitor'
+import { hideSplashScreen } from '@/composables/useCapacitor'
 import { useTheme } from '@/composables/useTheme'
 
 import App from './App.vue'
@@ -42,6 +42,5 @@ app.mount('#app')
 // Restore saved theme preference (applies .app-dark to <html> if needed)
 useTheme()
 
-// Hide splash screen and set status bar once app is mounted
-setStatusBarLight()
+// Hide splash screen once app is mounted
 hideSplashScreen()
