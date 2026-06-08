@@ -33,7 +33,7 @@ const config: CapacitorConfig = {
       spinnerColor: '#6366f1',
     },
     StatusBar: {
-      style: 'LIGHT',
+      style: 'DEFAULT',
       backgroundColor: '#ffffff',
       overlaysWebView: false,
     },
