@@ -900,7 +900,8 @@ def change_customer_code(old_customer_code):
         fields_to_remove = [
             'version', 'primary_phone', 'primary_email', 'created_at', 'updated_at',
             'policies', 'todos', 'total_premium', 'total_premium_formatted',
-            'total_commission', 'total_commission_formatted'
+            'total_commission', 'total_commission_formatted',
+            'account_members', 'client_contacts',
         ]
         for field in fields_to_remove:
             client_data.pop(field, None)
