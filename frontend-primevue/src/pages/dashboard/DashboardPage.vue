@@ -211,6 +211,7 @@ import CloseActivityDialog from '@/components/CloseActivityDialog.vue'
 import type { CloseActivityTarget } from '@/components/CloseActivityDialog.vue'
 import DashboardCardContent from './DashboardCardContent.vue'
 import CardPickerDialog from '@/components/dashboard/CardPickerDialog.vue'
+import { getRecentClients, type RecentClientRecord } from '@/utils/recentClients'
 import {
   dashboardApi,
   type CardStats,
@@ -238,7 +239,8 @@ const allCardDefs: CardDef[] = [
   { id: 'kpi-stats',          title: 'KPI Stats',               description: 'Total clients, policies, activities, overdue counts', colSpan: 'col-span-12' },
   { id: 'monthly-perf',       title: 'Monthly Performance',     description: "This month's premium and commission breakdown",       colSpan: 'col-span-12 md:col-span-6' },
   { id: 'upcoming-renewals',  title: 'Upcoming Renewals',       description: 'Policies expiring in the next 60 days',              colSpan: 'col-span-12 md:col-span-6' },
-  { id: 'recent-clients',     title: 'Recent Clients',          description: 'Most recently added clients',                        colSpan: 'col-span-12 md:col-span-6' },
+  { id: 'recent-clients',     title: 'Recently Viewed',         description: 'Last 10 clients you visited',                        colSpan: 'col-span-12 md:col-span-6' },
+  { id: 'new-clients',        title: 'New Clients',             description: 'Most recently created clients',                      colSpan: 'col-span-12 md:col-span-6' },
   { id: 'open-activities',    title: 'Open Activities',         description: 'Current open activity items',                        colSpan: 'col-span-12 md:col-span-6' },
   { id: 'overdue-activities', title: 'Overdue Activities',      description: 'Activities past their follow-up date',               colSpan: 'col-span-12 md:col-span-4' },
   { id: 'lob-breakdown',      title: 'Line of Business',        description: 'Active policy count per LOB',                        colSpan: 'col-span-12 md:col-span-4' },
@@ -486,7 +488,8 @@ function appStatusSeverity(status: string): 'success' | 'warn' | 'danger' | 'inf
 // ─── Data ─────────────────────────────────────────────────────────────────────
 const cardStats = ref<CardStats | null>(null)
 const monthStats = ref<MonthStats | null>(null)
-const recentClients = ref<DashClient[]>([])
+const recentClients = ref<RecentClientRecord[]>(getRecentClients())
+const newClients = ref<DashClient[]>([])
 const upcomingRenewals = ref<DashPolicy[]>([])
 const openActivities = ref<DashActivity[]>([])
 const overdueActivities = ref<DashActivity[]>([])
@@ -499,7 +502,7 @@ const renewalPipeline = ref<RenewalPipelineSummary | null>(null)
 const commissionTrend = ref<CommissionTrendPoint[]>([])
 
 const loadingUpcomingRenewals = ref(false)
-const loadingRecentClients = ref(false)
+const loadingNewClients = ref(false)
 const loadingOpenActivities = ref(false)
 const loadingOverdueActivities = ref(false)
 const loadingPolicySummary = ref(false)
@@ -666,11 +669,11 @@ const sparklineSeries = computed(() => [
 
 // ─── Provide dashboard context to DashboardCardContent ───────────────────────
 provide('dashCtx', reactive({
-  cardStats, monthStats, recentClients, upcomingRenewals, openActivities,
+  cardStats, monthStats, recentClients, newClients, upcomingRenewals, openActivities,
   overdueActivities, lobBreakdown, topCompanies, ytdEarnings, bookOfBusiness,
   commercialApps, renewalPipeline, commissionTrend,
   kpiCards, perfCards, monthLabel, sparklineOptions, sparklineSeries,
-  loadingUpcomingRenewals, loadingRecentClients, loadingOpenActivities,
+  loadingUpcomingRenewals, loadingNewClients, loadingOpenActivities,
   loadingOverdueActivities, loadingPolicySummary, loadingYtd,
   loadingCommercialApps, loadingRenewalPipeline,
   loadingCommissionTrend,
@@ -699,12 +702,15 @@ async function loadDashboard() {
     console.error('Dashboard stats failed:', e)
   }
 
-  // Lazy-load remaining cards in parallel (fire-and-forget)
-  loadingRecentClients.value = true
+  // Recently visited clients come from localStorage — refresh on each load
+  recentClients.value = getRecentClients()
+
+  // New clients from API
+  loadingNewClients.value = true
   dashboardApi.getRecentClients(10)
-    .then(d => { recentClients.value = d })
-    .catch(e => console.error('Recent clients failed:', e))
-    .finally(() => { loadingRecentClients.value = false })
+    .then(d => { newClients.value = d })
+    .catch(e => console.error('New clients failed:', e))
+    .finally(() => { loadingNewClients.value = false })
 
   loadingUpcomingRenewals.value = true
   dashboardApi.getUpcomingRenewals(60, 10)

@@ -6,7 +6,7 @@ export interface RecentClientRecord {
 }
 
 const STORAGE_KEY = 'icm_recent_clients'
-const MAX_ENTRIES = 5
+const MAX_ENTRIES = 10
 
 export function saveRecentClient(rec: RecentClientRecord): void {
   try {

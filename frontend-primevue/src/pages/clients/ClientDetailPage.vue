@@ -205,6 +205,41 @@
       </template>
     </Dialog>
 
+    <!-- Merge Client dialog -->
+    <MergeClientDialog
+      v-if="client"
+      v-model:visible="showMergeDialog"
+      :target-code="customerCode"
+      :target-name="client.name"
+      @merged="onMerged"
+    />
+
+    <!-- Deactivate Client confirmation -->
+    <Dialog
+      v-model:visible="showDeactivateDialog"
+      header="Deactivate Client"
+      :style="{ width: '420px' }"
+      :modal="true"
+    >
+      <div class="space-y-4 pt-1">
+        <p class="text-sm text-surface-700 m-0">
+          Are you sure you want to deactivate <strong>{{ client?.name }}</strong>? They will no longer appear in active client lists.
+        </p>
+        <div v-if="activePolicyCount > 0" class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3">
+          <p class="text-sm font-semibold text-amber-800 m-0">
+            <i class="pi pi-exclamation-triangle mr-1.5" />{{ activePolicyCount }} active {{ activePolicyCount === 1 ? 'policy' : 'policies' }}
+          </p>
+          <p class="text-xs text-amber-700 m-0 mt-0.5">
+            This client has active policies. Deactivating will not cancel them.
+          </p>
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" size="small" @click="showDeactivateDialog = false" />
+        <Button label="Deactivate" icon="pi pi-user-minus" severity="danger" size="small" :loading="deactivateLoading" @click="toggleClientActive" />
+      </template>
+    </Dialog>
+
   </div>
 </template>
 
@@ -225,6 +260,7 @@ import ClientActivitiesTab from '@/components/clients/ClientActivitiesTab.vue'
 import ClientDocumentsTab from '@/components/clients/ClientDocumentsTab.vue'
 import ClientFinancialsTab from '@/components/clients/ClientFinancialsTab.vue'
 import ClientCommercialAppsTab from '@/components/clients/ClientCommercialAppsTab.vue'
+import MergeClientDialog from '@/components/clients/MergeClientDialog.vue'
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
 import Tab from 'primevue/tab'
@@ -340,6 +376,13 @@ const changeCodeLoading = ref(false)
 const newCode = ref('')
 const changeCodeError = ref('')
 
+const showMergeDialog = ref(false)
+
+const showDeactivateDialog = ref(false)
+const deactivateLoading = ref(false)
+
+const activePolicyCount = computed(() => issuedPolicies.value.filter(p => p.policy_status === 'active').length)
+
 // Actions menu
 const actionItems = computed(() => [
   {
@@ -373,11 +416,11 @@ const actionItems = computed(() => [
     label: 'Advanced',
     items: [
       { label: 'Change Customer Code', icon: 'pi pi-hashtag', command: () => openChangeCodeDialog() },
-      { label: 'Merge Client', icon: 'pi pi-sitemap', command: () => toast.add({ severity: 'info', summary: 'Coming Soon', detail: 'Merge Client is not yet implemented.', life: 3000 }) },
+      { label: 'Merge Client', icon: 'pi pi-sitemap', command: () => { showMergeDialog.value = true } },
       {
         label: client.value?.active ? 'Deactivate Client' : 'Activate Client',
         icon: client.value?.active ? 'pi pi-user-minus' : 'pi pi-user-plus',
-        command: () => toggleClientActive(),
+        command: () => client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
       },
     ],
   },
@@ -411,9 +454,11 @@ function openChangeCodeDialog() {
 async function toggleClientActive() {
   if (!client.value) return
   const willBeActive = !client.value.active
+  deactivateLoading.value = true
   try {
     await clientsApi.update(client.value.customer_code, { active: willBeActive, version: client.value.version })
     client.value.active = willBeActive
+    showDeactivateDialog.value = false
     toast.add({
       severity: willBeActive ? 'success' : 'warn',
       summary: willBeActive ? 'Client Activated' : 'Client Deactivated',
@@ -423,26 +468,43 @@ async function toggleClientActive() {
   } catch (err) {
     const e = err as { response?: { data?: { message?: string } }; message?: string }
     toast.add({ severity: 'error', summary: 'Update failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+  } finally {
+    deactivateLoading.value = false
   }
+}
+
+function onMerged() {
+  toast.add({ severity: 'success', summary: 'Clients Merged', detail: 'The source client has been merged and deleted.', life: 4000 })
+  // Navigate back to clients list since the current client is now the merged target
+  router.push({ name: 'clients' })
 }
 
 async function submitChangeCode() {
   changeCodeError.value = ''
-  if (!/^\d{6}$/.test(newCode.value)) {
+  const trimmed = newCode.value.trim()
+  if (!/^\d{6}$/.test(trimmed)) {
     changeCodeError.value = 'Must be exactly 6 digits.'
+    return
+  }
+  if (trimmed === client.value?.customer_code) {
+    changeCodeError.value = 'New code must be different from the current code.'
     return
   }
   if (!client.value) return
   changeCodeLoading.value = true
   try {
-    const { data } = await api.post(`/clients/${client.value.customer_code}/change-code`, { new_customer_code: newCode.value })
+    const { data } = await api.post(`/clients/${client.value.customer_code}/change-code`, { new_customer_code: trimmed })
     showChangeCodeDialog.value = false
     toast.add({ severity: 'success', summary: 'Code Changed', detail: `Customer code changed from ${data.old_code} to ${data.new_code}.`, life: 4000 })
-    await router.replace({ name: 'client-detail', params: { id: newCode.value } })
+    await router.replace({ name: 'client-detail', params: { id: trimmed } })
     await load()
   } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string } } })?.response?.data
-    changeCodeError.value = resp?.error ?? 'Failed to change customer code.'
+    const resp = (err as { response?: { data?: { error?: string }; status?: number } })?.response
+    if (resp?.status === 409) {
+      changeCodeError.value = `Code ${trimmed} is already in use by another client.`
+    } else {
+      changeCodeError.value = resp?.data?.error ?? 'Failed to change customer code.'
+    }
   } finally {
     changeCodeLoading.value = false
   }

@@ -103,22 +103,54 @@
     </Card>
   </template>
 
-  <!-- ── Recent Clients ────────────────────────────────────────────────────── -->
+  <!-- ── Recently Viewed Clients ──────────────────────────────────────────── -->
   <template v-else-if="cardId === 'recent-clients'">
     <Card class="!shadow-sm">
       <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Recent Clients</span>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Recently Viewed</span>
       </template>
       <template #content>
-        <div v-if="ctx.loadingRecentClients" class="flex justify-center py-6">
-          <i class="pi pi-spin pi-spinner text-surface-400" />
-        </div>
-        <div v-else-if="ctx.recentClients.length === 0" class="text-sm text-surface-400 py-4 text-center">
-          No clients yet
+        <div v-if="ctx.recentClients.length === 0" class="text-sm text-surface-400 py-4 text-center">
+          No recently viewed clients
         </div>
         <div v-else class="space-y-2">
           <div
             v-for="c in ctx.recentClients"
+            :key="c.customer_code"
+            class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
+          >
+            <RouterLink
+              :to="`/clients/${c.customer_code}`"
+              class="text-sm font-semibold text-primary hover:underline truncate"
+            >
+              {{ c.name }}
+            </RouterLink>
+            <span class="text-xs text-surface-500 shrink-0">{{ c.city || '—' }}</span>
+          </div>
+        </div>
+        <RouterLink to="/clients" class="text-xs text-primary hover:underline mt-3 block">
+          View all clients →
+        </RouterLink>
+      </template>
+    </Card>
+  </template>
+
+  <!-- ── New Clients ───────────────────────────────────────────────────────── -->
+  <template v-else-if="cardId === 'new-clients'">
+    <Card class="!shadow-sm">
+      <template #title>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">New Clients</span>
+      </template>
+      <template #content>
+        <div v-if="ctx.loadingNewClients" class="flex justify-center py-6">
+          <i class="pi pi-spin pi-spinner text-surface-400" />
+        </div>
+        <div v-else-if="ctx.newClients.length === 0" class="text-sm text-surface-400 py-4 text-center">
+          No clients yet
+        </div>
+        <div v-else class="space-y-2">
+          <div
+            v-for="c in ctx.newClients"
             :key="c.customer_code"
             class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
           >
