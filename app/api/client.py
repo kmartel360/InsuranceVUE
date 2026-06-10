@@ -11,7 +11,7 @@ from app.utils.optimistic_locking import check_version, increment_version, Versi
 from app.utils.audit import create_audit_log, log_merge
 from app.auth import token_auth
 from . import api_bp
-from .schemas import ClientSchema, TodoItemSchema
+from .schemas import ClientSchema
 import models
 import json
 from datetime import date
@@ -21,8 +21,6 @@ from app.utils.document_service import DocumentService
 
 client_schema = ClientSchema()
 clients_schema = ClientSchema(many=True)
-todo_schema = TodoItemSchema()
-todos_schema = TodoItemSchema(many=True)
 
 
 @api_bp.route('/clients', methods=['GET'])
@@ -36,12 +34,12 @@ def get_clients():
     - limit: Items per page (max 500, default 50)
     - sort: Sort field (name, customer_code, created_at, updated_at)
     - order: Sort order (asc, desc)
-    - include: Comma-separated includes (policies, todos, events)
+    - include: Comma-separated includes (policies, events)
     - filter[field_operator]=value: Advanced filtering
     
     Examples:
     - /clients?page=1&limit=20&sort=name&order=asc
-    - /clients?include=policies,todos
+    - /clients?include=policies
     - /clients?filter[active_eq]=true&filter[province_eq]=ON
     - /clients?filter[customer_type_eq]=personal&filter[city_contains]=Toronto
     """
@@ -51,7 +49,6 @@ def get_clients():
     # Parse include parameter
     include = (request.args.get('include') or '').lower()
     include_policies = 'policies' in include or 'policy' in include
-    include_todos = 'todos' in include or 'todo' in include
     include_events = 'events' in include or 'event' in include
     
     # Get sort parameters
@@ -178,9 +175,6 @@ def get_clients():
         fields_to_include.append('policies')
         fields_to_include.extend(['total_premium', 'total_premium_formatted', 
                                   'total_commission', 'total_commission_formatted'])
-    
-    if include_todos:
-        fields_to_include.append('todos')
     
     if use_pagination:
         # Paginated response
@@ -366,19 +360,18 @@ def get_client(customer_code):
     Get a client by customer code with optional includes.
     
     Query Parameters:
-    - include: Comma-separated includes (policies, todos, events)
+    - include: Comma-separated includes (policies, events)
     
     Examples:
     - /clients/123456
     - /clients/123456?include=policies
-    - /clients/123456?include=policies,todos,events
+    - /clients/123456?include=policies,events
     """
     from sqlalchemy.orm import joinedload
     
     # Parse include parameter
     include_param = (request.args.get('include') or '').lower()
     include_policies = 'policies' in include_param or 'policy' in include_param
-    include_todos = 'todos' in include_param or 'todo' in include_param
     include_events = 'events' in include_param or 'event' in include_param
     
     # Build query with eager loading for requested includes
@@ -395,8 +388,6 @@ def get_client(customer_code):
                 joinedload(models.Client.policies)
                 .joinedload(models.Policy.events)
             )
-    if include_todos:
-        query = query.options(joinedload(models.Client.todos))
     
     client = query.filter_by(customer_code=customer_code).first_or_404()
     
@@ -418,9 +409,6 @@ def get_client(customer_code):
         if include_events:
             # Events will be included in policies automatically
             pass
-    
-    if include_todos:
-        fields_to_include.append('todos')
     
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
     schema_instance = ClientSchema(only=fields_to_include)
@@ -551,34 +539,6 @@ def delete_client(customer_code):
     return '', 204
 
 
-# ── Client Todos ────────────────────────────────────────────────────────────
-
-@api_bp.route('/clients/<customer_code>/todos', methods=['GET'])
-@response(todos_schema)
-def get_client_todos(customer_code):
-    """
-    Get all todos for a specific client.
-    
-    Nested resource endpoint for convenience.
-    Also supports filtering via /todos?filter[client_customer_code_eq]=<code>
-    """
-    # Verify client exists
-    models.Client.query.get_or_404(customer_code)
-    
-    # Get todos for this client
-    todos = (
-        models.TodoItem.query
-        .filter_by(client_customer_code=customer_code)
-        .order_by(
-            models.TodoItem.follow_up_date.asc().nullslast(),
-            models.TodoItem.created_at.desc().nullslast()
-        )
-        .all()
-    )
-    
-    return todos
-
-
 @api_bp.route('/clients/<customer_code>/policies', methods=['POST'])
 @other_responses({404: 'Client not found', 400: 'Invalid policy data'})
 def create_client_policy(customer_code):
@@ -626,7 +586,7 @@ def merge_clients(customer_code, other_code):
     Merge one client into another.
     
     POST to /clients/<target_code>/merge/<source_code>
-    - Moves all policies, events, and todos from source to target
+    - Moves all policies, events, and activities from source to target
     - Deletes the source client
     - Logs the merge in audit trail
     
@@ -662,8 +622,8 @@ def merge_clients(customer_code, other_code):
     events = models.PolicyEvent.query.filter_by(client_customer_code=other.customer_code).all()
     event_ids = [e.id for e in events]
     
-    todos = models.TodoItem.query.filter_by(client_customer_code=other.customer_code).all()
-    todo_ids = [t.id for t in todos]
+    activities = models.ClientActivity.query.filter_by(client_customer_code=other.customer_code).all()
+    activity_ids = [a.id for a in activities]
     
     preview = {
         'target_customer_code': target.customer_code,
@@ -674,8 +634,8 @@ def merge_clients(customer_code, other_code):
         'policy_ids_sample': policy_ids[:20],
         'events_count': len(event_ids),
         'event_ids_sample': event_ids[:50],
-        'todos_count': len(todo_ids),
-        'todo_ids_sample': todo_ids[:20],
+        'activities_count': len(activity_ids),
+        'activity_ids_sample': activity_ids[:20],
     }
     
     # If dry_run, return preview without modifying DB
@@ -701,11 +661,11 @@ def merge_clients(customer_code, other_code):
                 values(client_customer_code=target.customer_code)
             )
         
-        # Update todos
-        if todo_ids:
+        # Update activities
+        if activity_ids:
             db.session.execute(
-                db.update(models.TodoItem).
-                where(models.TodoItem.id.in_(todo_ids)).
+                db.update(models.ClientActivity).
+                where(models.ClientActivity.id.in_(activity_ids)).
                 values(client_customer_code=target.customer_code)
             )
         
@@ -723,7 +683,7 @@ def merge_clients(customer_code, other_code):
             affected_records={
                 'policies': policy_ids,
                 'events': event_ids,
-                'todos': todo_ids
+                'activities': activity_ids
             },
             note=f"Merged client {other.customer_code} ({other.name}) into {target.customer_code} ({target.name})"
         )
@@ -749,7 +709,7 @@ def change_customer_code(old_customer_code):
     
     This is a special operation that:
     1. Validates the new customer code doesn't already exist
-    2. Updates all foreign key references in related tables (Policy, Document, TodoItem, ClientDocument, PolicyEvent, ClientActivity, CommercialApplication)
+    2. Updates all foreign key references in related tables (Policy, Document, ClientDocument, PolicyEvent, ClientActivity, CommercialApplication)
     3. Updates the client's primary key
     4. Creates an audit log entry
     
@@ -771,7 +731,6 @@ def change_customer_code(old_customer_code):
         "affected_records": {
             "policies": 5,
             "documents": 10,
-            "todos": 3,
             "client_documents": 8,
             "policy_events": 2,
             "activities": 15,
@@ -805,7 +764,6 @@ def change_customer_code(old_customer_code):
         affected_records = {
             'policies': 0,
             'documents': 0,
-            'todos': 0,
             'client_documents': 0,
             'policy_events': 0,
             'activities': 0,
@@ -820,7 +778,7 @@ def change_customer_code(old_customer_code):
         # Remove dump_only and computed fields that can't be loaded
         fields_to_remove = [
             'version', 'primary_phone', 'primary_email', 'created_at', 'updated_at',
-            'policies', 'todos', 'total_premium', 'total_premium_formatted',
+            'policies', 'total_premium', 'total_premium_formatted',
             'total_commission', 'total_commission_formatted',
             'account_members', 'client_contacts',
         ]
@@ -858,12 +816,6 @@ def change_customer_code(old_customer_code):
         for document in documents:
             document.client_customer_code = new_customer_code
             affected_records['documents'] += 1
-        
-        # Update TodoItem foreign keys
-        todos = models.TodoItem.query.filter_by(client_customer_code=old_customer_code).all()
-        for todo in todos:
-            todo.client_customer_code = new_customer_code
-            affected_records['todos'] += 1
         
         # Update ClientDocument foreign keys
         client_documents = models.ClientDocument.query.filter_by(client_customer_code=old_customer_code).all()

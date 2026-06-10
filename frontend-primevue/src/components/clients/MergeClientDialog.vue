@@ -75,7 +75,7 @@
         </div>
         <div class="flex items-center justify-between px-4 py-2.5">
           <span class="text-sm text-surface-700">Activities to move</span>
-          <span class="text-sm font-semibold text-surface-900">{{ preview!.todos_count }}</span>
+          <span class="text-sm font-semibold text-surface-900">{{ preview!.activities_count }}</span>
         </div>
       </div>
 
@@ -134,7 +134,7 @@ interface MergePreview {
   other_name: string
   policies_count: number
   events_count: number
-  todos_count: number
+  activities_count: number
 }
 
 const step = ref<'search' | 'preview'>('search')

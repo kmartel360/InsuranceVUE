@@ -371,49 +371,6 @@ class PersonalInfo(db.Model):
     def __repr__(self):
         return f"<PersonalInfo {self.full_name or self.business_name or self.id}>"
 
-class TodoItem(db.Model):
-    __tablename__ = "todo_items"
-    id = db.Column(db.Integer, primary_key=True)
-    note = db.Column(db.Text, nullable=False)  # Title/summary
-    # description field kept for backward compatibility but not used in UI
-    description = db.Column(db.Text, nullable=True)
-    follow_up_date = db.Column(db.Date)
-    completed = db.Column(db.Boolean, default=False, index=True)
-    completed_at = db.Column(db.Date)
-    reminder_sent = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.Date, default=date.today)
-    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-
-    # Enhanced fields for better organization
-    priority = db.Column(db.String(16), default='medium', nullable=False, index=True)  # low, medium, high, urgent
-    category = db.Column(db.String(32), default='general', nullable=False, index=True)  # general, new_business, renewals, claims, policy_change, follow_up
-
-    # Foreign key to client by customer_code (external system - PERMANENT)
-    client_customer_code = db.Column(
-        db.String(6), db.ForeignKey("client.customer_code"), nullable=True, index=True
-    )
-    # Optional: who marked the todo as completed (username or user id)
-    completed_by = db.Column(db.String(128), nullable=True)
-
-    def __repr__(self):
-        return f"<TodoItem {self.id}: [{self.priority}] {self.note[:30]}>"
-
-    @property
-    def status(self):
-        """Computed status: active, overdue, completed"""
-        if self.completed:
-            return 'completed'
-        if self.follow_up_date and self.follow_up_date < date.today():
-            return 'overdue'
-        return 'active'
-
-    @property
-    def days_until_due(self):
-        """Days until/since follow_up_date (negative = overdue)"""
-        if not self.follow_up_date:
-            return None
-        return (self.follow_up_date - date.today()).days
-
 
 class ClientActivity(db.Model):
     """

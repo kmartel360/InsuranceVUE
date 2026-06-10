@@ -101,8 +101,6 @@ class ClientSchema(ma.SQLAlchemySchema):
 
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
     policies = fields.Nested('PolicySchema', many=True, dump_only=True)
-    todos = fields.Nested('TodoItemSchema', many=True, dump_only=True)
-    client_contacts = fields.Nested('ClientContactSchema', many=True, dump_only=True)
     account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
@@ -315,30 +313,6 @@ class AdditionalInterestSchema(ma.SQLAlchemySchema):
     province = ma.auto_field(validate=validate.Length(max=2))
     postal_code = ma.auto_field(validate=validate.Length(max=32))
     created_at = ma.auto_field(dump_only=True)
-
-
-class TodoItemSchema(ma.SQLAlchemySchema):
-    class Meta:
-        model = models.TodoItem
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    note = ma.auto_field(required=True, validate=validate.Length(min=1, max=500))
-    description = ma.auto_field(validate=validate.Length(max=2000))
-    follow_up_date = ma.auto_field()
-    completed = ma.auto_field()
-    completed_at = ma.auto_field()
-    priority = ma.auto_field(validate=validate.OneOf(['low', 'medium', 'high']))
-    category = ma.auto_field(validate=validate.Length(max=50))
-    client_customer_code = ma.auto_field()
-    completed_by = ma.auto_field()
-    status = fields.Method('get_status', dump_only=True)  # Computed property
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    
-    def get_status(self, obj):
-        """Get computed status from model property"""
-        return obj.status
 
 
 class ClientActivitySchema(ma.SQLAlchemySchema):

@@ -59,20 +59,3 @@ def optimize_policy_query(query, include_events=False, include_client=False):
     query = query.options(joinedload(models.Policy.insurance_company_rel))
     
     return query
-
-
-def optimize_todo_query(query, include_client=False):
-    """
-    Optimize TodoItem query with eager loading.
-    
-    Args:
-        query: SQLAlchemy query object for TodoItem model
-        include_client: Whether to eager load client
-        
-    Returns:
-        Optimized query with eager loading applied
-    """
-    if include_client:
-        query = query.options(joinedload(models.TodoItem.client))
-        
-    return query
