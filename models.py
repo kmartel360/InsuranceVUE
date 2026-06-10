@@ -3092,6 +3092,9 @@ class GoogleContact(db.Model):
     google_province  = db.Column(db.String(64),  nullable=True)
     google_postal_code = db.Column(db.String(32), nullable=True)
 
+    # Date of birth from Google People API birthdays field
+    google_dob = db.Column(db.Date, nullable=True)
+
     synced_at      = db.Column(db.DateTime, nullable=True)
 
     # --- Client matching ---

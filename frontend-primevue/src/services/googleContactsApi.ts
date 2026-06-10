@@ -24,6 +24,7 @@ export interface GoogleContact {
   google_city: string | null
   google_province: string | null
   google_postal_code: string | null
+  google_dob: string | null
   synced_at: string | null
   match_status: 'pending' | 'approved' | 'rejected'
   match_score: number | null
@@ -56,6 +57,7 @@ export interface SyncUpdateAppData {
   last_name: string | null
   company_name: string | null
   contact: string | null
+  dob: string | null
   emails: { type: string; email: string }[]
   phones: { type: string; number: string }[]
   address1: string | null

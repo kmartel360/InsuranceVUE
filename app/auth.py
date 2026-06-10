@@ -39,7 +39,7 @@ def _cookie_secure() -> bool:
     return os.getenv('FLASK_ENV', 'production') != 'development'
 
 
-def _set_auth_cookies(response, access_token: str, refresh_token: str | None = None) -> str:
+def _set_auth_cookies(response, access_token: str, refresh_token: str | None = None, remember_me: bool = True) -> str:
     """Attach httpOnly auth cookies to *response* and return the CSRF token string."""
     secure = _cookie_secure()
     csrf = secrets.token_hex(32)
@@ -55,12 +55,15 @@ def _set_auth_cookies(response, access_token: str, refresh_token: str | None = N
         max_age=JWT_EXPIRATION_HOURS * 3600,
     )
     if refresh_token is not None:
-        response.set_cookie(
-            'refresh_token', refresh_token,
+        # remember_me=True  → persistent cookie (survives browser restart)
+        # remember_me=False → session cookie (cleared when browser closes)
+        refresh_kwargs = dict(
             httponly=True, secure=secure, samesite='None',
-            max_age=REFRESH_TOKEN_EXPIRATION_DAYS * 86400,
             path='/api/auth/refresh',
         )
+        if remember_me:
+            refresh_kwargs['max_age'] = REFRESH_TOKEN_EXPIRATION_DAYS * 86400
+        response.set_cookie('refresh_token', refresh_token, **refresh_kwargs)
     return csrf
 
 
@@ -301,6 +304,7 @@ def login():
     
     email = data.get('email', '').strip()
     password = data.get('password', '')
+    remember_me = bool(data.get('remember_me', True))
     
     if not email or not password:
         return jsonify({'error': 'Email and password are required'}), 400
@@ -341,7 +345,7 @@ def login():
     # then set cookies and patch the CSRF token into the body so cross-origin
     # JS frontends can store it in localStorage and echo it as X-CSRF-Token.
     resp = make_response('', 200)
-    csrf = _set_auth_cookies(resp, access_token, refresh_token)
+    csrf = _set_auth_cookies(resp, access_token, refresh_token, remember_me=remember_me)
     resp.set_data(jsonify({
         'user': user_data,
         'message': 'Login successful',

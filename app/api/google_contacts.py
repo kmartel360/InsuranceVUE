@@ -246,6 +246,7 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
         'google_city':          c.google_city,
         'google_province':      c.google_province,
         'google_postal_code':   c.google_postal_code,
+        'google_dob':           c.google_dob.isoformat() if c.google_dob else None,
         'synced_at':            c.synced_at.isoformat() if c.synced_at else None,
         'match_status':         c.match_status,
         'match_score':          c.match_score,
@@ -331,6 +332,19 @@ def sync_contacts():
                 google_province    = addr0.get('region') or None
                 google_postal_code = addr0.get('postalCode') or None
 
+                # Extract birthday (Google returns year/month/day dict; year may be absent)
+                google_dob = None
+                birthdays = person.get('birthdays', [])
+                if birthdays:
+                    bday = birthdays[0].get('date', {})
+                    y, m_val, d = bday.get('year'), bday.get('month'), bday.get('day')
+                    if y and m_val and d:
+                        try:
+                            from datetime import date as _date
+                            google_dob = _date(int(y), int(m_val), int(d))
+                        except (ValueError, TypeError):
+                            pass
+
                 emails = [
                     {'value': e.get('value', ''), 'type': e.get('type', '')}
                     for e in person.get('emailAddresses', [])
@@ -358,6 +372,7 @@ def sync_contacts():
                     existing.google_city        = google_city
                     existing.google_province    = google_province
                     existing.google_postal_code = google_postal_code
+                    existing.google_dob         = google_dob
                     existing.synced_at         = now
                     existing.updated_at        = now
                     updated += 1
@@ -376,6 +391,7 @@ def sync_contacts():
                         google_city=google_city,
                         google_province=google_province,
                         google_postal_code=google_postal_code,
+                        google_dob=google_dob,
                         synced_at=now,
                         match_status='pending',
                         created_at=now,
@@ -762,6 +778,16 @@ def sync_update(contact_id: int):
             for field in ('first_name', 'last_name'):
                 if field in app_data:
                     setattr(member, field, app_data[field] or None)
+            if 'dob' in app_data:
+                raw_dob = app_data['dob']
+                if raw_dob:
+                    try:
+                        from datetime import date as _date
+                        member.dob = _date.fromisoformat(str(raw_dob))
+                    except (ValueError, TypeError):
+                        pass
+                else:
+                    member.dob = None
             if 'emails' in app_data:
                 member.emails = [
                     {'type': e.get('type', 'personal'), 'email': e.get('email', '')}

@@ -57,8 +57,8 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    async login(email: string, password: string) {
-      const { data } = await api.post('/auth/login', { email, password })
+    async login(email: string, password: string, rememberMe = true) {
+      const { data } = await api.post('/auth/login', { email, password, remember_me: rememberMe })
       this.user = data.user
       // On native: store the tokens from the response body (cookies not reliably sent cross-origin)
       if (IS_NATIVE) storeNativeTokens(data.access_token, data.refresh_token)

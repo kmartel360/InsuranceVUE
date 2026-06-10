@@ -54,8 +54,8 @@ const emptyMemberForm = () => ({
 })
 
 const memberForm = ref(emptyMemberForm())
-const memberFormPhone = ref('')
-const memberFormEmail = ref('')
+const memberFormPhones = ref<{ type: string; number: string }[]>([])
+const memberFormEmails = ref<{ type: string; email: string }[]>([])
 const memberFormAddresses = ref<AddressEntry[]>([])
 
 const addressTypeOptions = [
@@ -121,8 +121,8 @@ function openMemberForm(m: AccountMember | null) {
       is_primary: m.is_primary,
       notes: m.notes ?? '',
     }
-    memberFormPhone.value = m.phones?.[0]?.number ?? ''
-    memberFormEmail.value = m.emails?.[0]?.email ?? ''
+    memberFormPhones.value = m.phones?.map(p => ({ ...p })) ?? []
+    memberFormEmails.value = m.emails?.map(e => ({ ...e })) ?? []
     memberFormAddresses.value = m.addresses?.map(a => ({ ...a })) ?? []
   } else {
     const isCommercial = (props.customerType ?? '') === 'commercial'
@@ -130,8 +130,8 @@ function openMemberForm(m: AccountMember | null) {
     const defaultType: 'insured' | 'contact' | 'entity' =
       isCommercial ? (hasEntity ? 'contact' : 'entity') : 'insured'
     memberForm.value = { ...emptyMemberForm(), member_type: defaultType }
-    memberFormPhone.value = ''
-    memberFormEmail.value = ''
+    memberFormPhones.value = []
+    memberFormEmails.value = []
     memberFormAddresses.value = []
     const withAddr = accountMembers.value.find(x => x.addresses?.length)
     if (withAddr) memberFormCopyFrom.value = withAddr
@@ -144,12 +144,8 @@ async function saveMember() {
   if (isEntity ? !memberForm.value.company_name.trim() : !memberForm.value.first_name.trim()) return
   memberFormSaving.value = true
   try {
-    const phones = memberFormPhone.value.trim()
-      ? [{ type: 'mobile', number: memberFormPhone.value.trim() }]
-      : (memberFormMember.value?.phones ?? [])
-    const emails = memberFormEmail.value.trim()
-      ? [{ type: 'personal', email: memberFormEmail.value.trim() }]
-      : (memberFormMember.value?.emails ?? [])
+    const phones = memberFormPhones.value.filter(p => p.number.trim())
+    const emails = memberFormEmails.value.filter(e => e.email.trim())
 
     const payload: AccountMemberPayload = {
       member_type: memberForm.value.member_type,
@@ -537,19 +533,37 @@ defineExpose({ accountMembers })
         />
       </div>
 
-      <div v-if="memberForm.member_type === 'insured'" class="flex flex-col gap-1">
+      <div v-if="memberForm.member_type !== 'entity'" class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
         <DatePicker v-model="memberForm.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
       </div>
 
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone</label>
-        <InputText v-model="memberFormPhone" placeholder="e.g. 416-555-1234" class="w-full" />
+      <!-- Phones -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phones</label>
+          <Button label="Add" icon="pi pi-plus" text size="small" class="!text-xs" @click="memberFormPhones.push({ type: 'mobile', number: '' })" />
+        </div>
+        <div v-for="(p, i) in memberFormPhones" :key="i" class="flex gap-2 items-center">
+          <InputText v-model="p.type" class="w-24 shrink-0" size="small" placeholder="mobile" />
+          <InputText v-model="p.number" class="flex-1" size="small" placeholder="e.g. 416-555-1234" />
+          <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="memberFormPhones.splice(i, 1)" />
+        </div>
+        <p v-if="!memberFormPhones.length" class="text-xs text-surface-400 m-0">No phones — click Add to add one.</p>
       </div>
 
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email</label>
-        <InputText v-model="memberFormEmail" placeholder="e.g. name@example.com" class="w-full" />
+      <!-- Emails -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Emails</label>
+          <Button label="Add" icon="pi pi-plus" text size="small" class="!text-xs" @click="memberFormEmails.push({ type: 'personal', email: '' })" />
+        </div>
+        <div v-for="(e, i) in memberFormEmails" :key="i" class="flex gap-2 items-center">
+          <InputText v-model="e.type" class="w-24 shrink-0" size="small" placeholder="personal" />
+          <InputText v-model="e.email" class="flex-1" size="small" placeholder="e.g. name@example.com" />
+          <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="memberFormEmails.splice(i, 1)" />
+        </div>
+        <p v-if="!memberFormEmails.length" class="text-xs text-surface-400 m-0">No emails — click Add to add one.</p>
       </div>
 
       <div class="flex items-center gap-2">

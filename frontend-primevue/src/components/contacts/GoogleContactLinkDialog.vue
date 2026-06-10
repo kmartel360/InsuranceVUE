@@ -279,7 +279,7 @@
             <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
               <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">App Emails</div>
               <div v-for="(e, i) in appForm.emails" :key="i" class="flex gap-2 items-center">
-                <Select v-model="e.type" :options="emailTypes" class="w-28 shrink-0" size="small" />
+                <InputText v-model="e.type" class="w-28 shrink-0" size="small" placeholder="personal" />
                 <InputText v-model="e.email" class="flex-1" size="small" placeholder="email address" />
                 <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="appForm.emails.splice(i, 1)" />
               </div>
@@ -312,7 +312,7 @@
             <div class="border border-surface-200 rounded-lg p-3 flex flex-col gap-2">
               <div class="text-xs font-semibold text-surface-400 uppercase tracking-wider">App Phones</div>
               <div v-for="(p, i) in appForm.phones" :key="i" class="flex gap-2 items-center">
-                <Select v-model="p.type" :options="phoneTypes" class="w-28 shrink-0" size="small" />
+                <InputText v-model="p.type" class="w-28 shrink-0" size="small" placeholder="mobile" />
                 <InputText v-model="p.number" class="flex-1" size="small" placeholder="phone number" />
                 <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="appForm.phones.splice(i, 1)" />
               </div>
@@ -330,6 +330,29 @@
           </div>
         </div>
 
+      </div>
+
+      <Divider class="my-0" />
+
+      <!-- ── Date of Birth ────────────────────────────────────────────────── -->
+      <div class="flex flex-col gap-2.5">
+        <div class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</div>
+        <div class="grid grid-cols-[1fr_48px_1fr] gap-3 items-end">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">App DOB</label>
+            <InputText v-model="appForm.dob" class="w-full" size="small" placeholder="YYYY-MM-DD"
+              :class="diffClass(appForm.dob, googleForm.dob)" />
+          </div>
+          <div class="flex flex-col gap-1 items-center pb-0.5">
+            <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'Copy from Google'" @click="appForm.dob = googleForm.dob" />
+            <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'Copy to Google'" @click="googleForm.dob = appForm.dob" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Google DOB</label>
+            <InputText v-model="googleForm.dob" class="w-full" size="small" placeholder="YYYY-MM-DD"
+              :class="diffClass(appForm.dob, googleForm.dob)" />
+          </div>
+        </div>
       </div>
 
       <Divider class="my-0" />
@@ -470,7 +493,6 @@ import ProgressSpinner from 'primevue/progressspinner'
 import Divider from 'primevue/divider'
 import Avatar from 'primevue/avatar'
 import AutoComplete from 'primevue/autocomplete'
-import Select from 'primevue/select'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import {
@@ -536,30 +558,29 @@ async function loadMembersForClient(customerCode: string) {
 interface AppForm {
   first_name: string; last_name: string
   company_name: string; contact: string
+  dob: string
   emails: { type: string; email: string }[]
   phones: { type: string; number: string }[]
   address1: string; city: string; province: string; postal_code: string
 }
 interface GoogleForm {
   given_name: string; family_name: string; organization: string
+  dob: string
   emails: { value: string; type: string }[]
   phones: { value: string; type: string }[]
   address1: string; city: string; province: string; postal_code: string
 }
 
 const appForm = ref<AppForm>({
-  first_name: '', last_name: '', company_name: '', contact: '',
+  first_name: '', last_name: '', company_name: '', contact: '', dob: '',
   emails: [], phones: [],
   address1: '', city: '', province: '', postal_code: '',
 })
 const googleForm = ref<GoogleForm>({
-  given_name: '', family_name: '', organization: '',
+  given_name: '', family_name: '', organization: '', dob: '',
   emails: [], phones: [],
   address1: '', city: '', province: '', postal_code: '',
 })
-
-const emailTypes = ['personal', 'work', 'home', 'other']
-const phoneTypes = ['mobile', 'home', 'work', 'other']
 
 const isCommercial = computed(() => chosenCandidate.value?.customer_type === 'commercial')
 
@@ -667,6 +688,7 @@ function populateForms() {
     last_name:    m?.last_name    ?? c.last_name    ?? '',
     company_name: c.company_name ?? '',
     contact:      c.contact      ?? '',
+    dob:          m?.dob ? String(m.dob) : '',
     emails: (c.emails  || []).map(e => ({ type: e.type  || 'personal', email:  e.email  || '' })),
     phones: (c.phones  || []).map(p => ({ type: p.type  || 'mobile',   number: p.number || '' })),
     address1:    c.address1    ?? '',
@@ -678,6 +700,7 @@ function populateForms() {
     given_name:   g.given_name   ?? '',
     family_name:  g.family_name  ?? '',
     organization: g.organization ?? '',
+    dob:          (g as any).google_dob ?? '',
     emails: (g.emails        || []).map(e => ({ value: e.value || '', type: e.type || '' })),
     phones: (g.phone_numbers || []).map(p => ({ value: p.value || '', type: p.type || '' })),
     address1:    g.google_address1    ?? '',
@@ -766,6 +789,7 @@ async function linkAndSync(target: 'app' | 'google' | 'both') {
         last_name:    appForm.value.last_name     || null,
         company_name: appForm.value.company_name  || null,
         contact:      appForm.value.contact       || null,
+        dob:          appForm.value.dob           || null,
         emails:       appForm.value.emails.filter(e => e.email),
         phones:       appForm.value.phones.filter(p => p.number),
         address1:     appForm.value.address1    || null,

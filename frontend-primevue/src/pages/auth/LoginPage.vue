@@ -43,6 +43,11 @@
               <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
             </div>
 
+            <div class="flex items-center gap-2">
+              <Checkbox v-model="rememberMe" inputId="rememberMe" :binary="true" />
+              <label for="rememberMe" class="text-sm text-surface-700 cursor-pointer select-none">Remember me</label>
+            </div>
+
             <Message v-if="loginError" severity="error" :closable="false">
               {{ loginError }}
             </Message>
@@ -94,6 +99,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useAuthStore } from '@/stores/auth'
+import Checkbox from 'primevue/checkbox'
 import {
   isNative,
   isBiometricsAvailable,
@@ -113,6 +119,7 @@ const loading = ref(false)
 const loginError = ref('')
 const form = reactive({ email: '', password: '' })
 const errors = reactive({ email: '', password: '' })
+const rememberMe = ref(true)
 
 const biometricsAvailable = ref(false)
 const hasSavedCredentials = ref(false)
@@ -140,7 +147,7 @@ async function handleLogin() {
 
   loading.value = true
   try {
-    await auth.login(form.email, form.password)
+    await auth.login(form.email, form.password, rememberMe.value)
 
     // On native: save credentials for biometric login and notify user the first time
     if (isNative) {
