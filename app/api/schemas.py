@@ -1160,6 +1160,9 @@ class ActivityParamsSchema(Schema):
 
 class PolicyActionSchema(Schema):
     """Schema for policy action requests"""
+    class Meta:
+        unknown = EXCLUDE
+
     action = fields.String(required=True, validate=validate.OneOf([
         'renewal', 'policy_change', 'cancel', 'reinstate', 'non_renew', 'lapse'
     ]))
