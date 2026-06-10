@@ -82,7 +82,7 @@ class LineOfBusinessAdminView(SecureAdminMixin, ModelView):
     form_excluded_columns = ()
 
 
-class ContactAdminView(SecureAdminMixin, ModelView):
+class AdditionalInterestAdminView(SecureAdminMixin, ModelView):
     column_list = ('id', 'name', 'city', 'province', 'created_at')
     column_searchable_list = ('name',)
     form_excluded_columns = ()
@@ -207,7 +207,7 @@ def init_admin(app, admin_ext, db):
     # Reference
     secure_admin.add_view(InsuranceCompanyAdminView(app_models.InsuranceCompany, db.session, category='Reference'))
     secure_admin.add_view(LineOfBusinessAdminView(app_models.LineOfBusiness, db.session, category='Reference'))
-    secure_admin.add_view(ContactAdminView(app_models.Contact, db.session, category='Reference'))
+    secure_admin.add_view(AdditionalInterestAdminView(app_models.AdditionalInterest, db.session, category='Reference'))
 
     # Billing & Ledger
     secure_admin.add_view(BillingLedgerAdminView(app_models.BillingLedger, db.session, category='Billing'))

@@ -34,28 +34,28 @@ export const contactsApi = {
    * or filter client-side after fetching with a large per_page.
    */
   async list(params: { page?: number; per_page?: number } = {}): Promise<ContactsPage> {
-    const res = await api.get('/contacts', {
+    const res = await api.get('/additional-interests', {
       params: { page: params.page ?? 1, per_page: params.per_page ?? 50 },
     })
     return res.data as ContactsPage
   },
 
   async get(id: number): Promise<Contact> {
-    const res = await api.get(`/contacts/${id}`)
+    const res = await api.get(`/additional-interests/${id}`)
     return res.data as Contact
   },
 
   async create(payload: ContactPayload): Promise<Contact> {
-    const res = await api.post('/contacts', payload)
+    const res = await api.post('/additional-interests', payload)
     return res.data as Contact
   },
 
   async update(id: number, payload: Partial<ContactPayload>): Promise<Contact> {
-    const res = await api.put(`/contacts/${id}`, payload)
+    const res = await api.put(`/additional-interests/${id}`, payload)
     return res.data as Contact
   },
 
   async delete(id: number): Promise<void> {
-    await api.delete(`/contacts/${id}`)
+    await api.delete(`/additional-interests/${id}`)
   },
 }

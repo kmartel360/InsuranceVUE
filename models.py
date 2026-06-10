@@ -681,15 +681,6 @@ class Client(db.Model):
     def __repr__(self):
         return f"<Client {self.name} ({self.customer_code})>"
 
-    # Contacts relationship (deprecated — use account_members)
-    client_contacts = db.relationship(
-        'ClientContact',
-        backref='client',
-        cascade='all, delete-orphan',
-        order_by='ClientContact.is_primary.desc(), ClientContact.created_at',
-        lazy='dynamic',
-    )
-
     # Members relationship (personal insureds + commercial contacts)
     account_members = db.relationship(
         'AccountMember',
@@ -700,36 +691,7 @@ class Client(db.Model):
     )
 
 
-class ClientContact(db.Model):
-    """DEPRECATED — kept only as a migration source. Use AccountMember instead."""
-    __tablename__ = 'client_contacts'
 
-    id            = db.Column(db.Integer, primary_key=True)
-    customer_code = db.Column(
-        db.String(6),
-        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
-        nullable=False,
-        index=True,
-    )
-    first_name  = db.Column(db.String(64),  nullable=False)
-    last_name   = db.Column(db.String(64),  nullable=True)
-    role        = db.Column(db.String(128), nullable=True)
-    phone       = db.Column(db.String(64),  nullable=True)
-    email       = db.Column(db.String(256), nullable=True)
-    is_primary  = db.Column(db.Boolean,     default=False, nullable=False)
-    notes       = db.Column(db.Text,        nullable=True)
-    google_contact_id = db.Column(
-        db.Integer,
-        db.ForeignKey('google_contact.id', ondelete='SET NULL'),
-        nullable=True,
-    )
-    created_at  = db.Column(db.DateTime,    default=datetime.utcnow, nullable=False)
-    updated_at  = db.Column(db.DateTime,    default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
-
-    def __repr__(self):
-        return f"<ClientContact {self.first_name} {self.last_name} ({self.customer_code})>"
 
 
 class MemberRelationshipType(db.Model):
@@ -1103,8 +1065,9 @@ class PolicyEvent(db.Model):
     def __repr__(self):
         return f"<PolicyEvent {self.policy_number} {self.transaction_type} {self.start_date}>"
 
-class Contact(db.Model):
-    __tablename__ = "contacts"
+class AdditionalInterest(db.Model):
+    """Third-party certificate/binder interests: mortgagees, lienholders, certificate holders."""
+    __tablename__ = "additional_interests"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name = db.Column(db.String(256), nullable=False)
     address1 = db.Column(db.String(512))
@@ -1115,7 +1078,7 @@ class Contact(db.Model):
     created_at = db.Column(db.Date, default=date.today)
 
     def __repr__(self):
-        return f"<Contact {self.name} ({self.id})>"
+        return f"<AdditionalInterest {self.name} ({self.id})>"
 
 
 class InsuranceCompany(db.Model):
@@ -1808,9 +1771,9 @@ CONTACTS_SEED = [
 
 def seed_contacts():
     """Insert missing contacts from CONTACTS_SEED into contacts table."""
-    existing = {row.name for row in Contact.query.with_entities(Contact.name).all()}
+    existing = {row.name for row in AdditionalInterest.query.with_entities(AdditionalInterest.name).all()}
     to_add = [
-        Contact(
+        AdditionalInterest(
             name=item["name"],
             address1=item["address1"],
             address2=item.get("address2"),

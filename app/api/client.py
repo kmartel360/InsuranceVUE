@@ -11,7 +11,7 @@ from app.utils.optimistic_locking import check_version, increment_version, Versi
 from app.utils.audit import create_audit_log, log_merge
 from app.auth import token_auth
 from . import api_bp
-from .schemas import ClientSchema, TodoItemSchema, ClientContactSchema
+from .schemas import ClientSchema, TodoItemSchema
 import models
 import json
 from datetime import date
@@ -23,8 +23,6 @@ client_schema = ClientSchema()
 clients_schema = ClientSchema(many=True)
 todo_schema = TodoItemSchema()
 todos_schema = TodoItemSchema(many=True)
-client_contact_schema = ClientContactSchema()
-client_contacts_schema = ClientContactSchema(many=True)
 
 
 @api_bp.route('/clients', methods=['GET'])
@@ -550,83 +548,6 @@ def delete_client(customer_code):
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
     
-    return '', 204
-
-
-# ── Client Contacts ────────────────────────────────────────────────────────
-
-@api_bp.route('/clients/<customer_code>/contacts', methods=['GET'])
-@limiter.limit('300 per hour')
-def get_client_contacts(customer_code):
-    """List all contacts for a client."""
-    models.Client.query.get_or_404(customer_code)
-    contacts = (
-        models.ClientContact.query
-        .filter_by(customer_code=customer_code)
-        .order_by(models.ClientContact.is_primary.desc(), models.ClientContact.created_at)
-        .all()
-    )
-    return jsonify({'success': True, 'data': client_contacts_schema.dump(contacts)})
-
-
-@api_bp.route('/clients/<customer_code>/contacts', methods=['POST'])
-@limiter.limit('100 per hour')
-def create_client_contact(customer_code):
-    """Add a contact to a client."""
-    models.Client.query.get_or_404(customer_code)
-    try:
-        data = client_contact_schema.load(request.get_json() or {})
-    except Exception as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': str(err)}), 422
-
-    data.customer_code = customer_code
-
-    # If this contact is marked primary, demote all others first
-    if data.is_primary:
-        models.ClientContact.query.filter_by(
-            customer_code=customer_code, is_primary=True
-        ).update({'is_primary': False})
-
-    db.session.add(data)
-    db.session.commit()
-    return jsonify({'success': True, 'data': client_contact_schema.dump(data)}), 201
-
-
-@api_bp.route('/clients/<customer_code>/contacts/<int:contact_id>', methods=['PUT'])
-@limiter.limit('100 per hour')
-def update_client_contact(customer_code, contact_id):
-    """Update a client contact."""
-    contact = models.ClientContact.query.filter_by(
-        id=contact_id, customer_code=customer_code
-    ).first_or_404()
-    try:
-        updated = client_contact_schema.load(
-            request.get_json() or {}, instance=contact, partial=True
-        )
-    except Exception as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': str(err)}), 422
-
-    # If promoting to primary, demote others
-    if updated.is_primary:
-        models.ClientContact.query.filter(
-            models.ClientContact.customer_code == customer_code,
-            models.ClientContact.id != contact_id,
-            models.ClientContact.is_primary == True,  # noqa: E712
-        ).update({'is_primary': False})
-
-    db.session.commit()
-    return jsonify({'success': True, 'data': client_contact_schema.dump(updated)})
-
-
-@api_bp.route('/clients/<customer_code>/contacts/<int:contact_id>', methods=['DELETE'])
-@limiter.limit('100 per hour')
-def delete_client_contact(customer_code, contact_id):
-    """Delete a client contact."""
-    contact = models.ClientContact.query.filter_by(
-        id=contact_id, customer_code=customer_code
-    ).first_or_404()
-    db.session.delete(contact)
-    db.session.commit()
     return '', 204
 
 

@@ -3,24 +3,6 @@ from app.extensions import ma
 import models
 
 
-class ClientContactSchema(ma.SQLAlchemySchema):
-    class Meta:
-        model = models.ClientContact
-        load_instance = True
-
-    id            = ma.auto_field(dump_only=True)
-    customer_code = ma.auto_field(dump_only=True)
-    first_name    = ma.auto_field(required=True, validate=validate.Length(min=1, max=64))
-    last_name     = ma.auto_field(validate=validate.Length(max=64))
-    role          = ma.auto_field(validate=validate.Length(max=128))
-    phone         = ma.auto_field(validate=validate.Length(max=64))
-    email         = ma.auto_field(validate=validate.Email(), load_default=None)
-    is_primary    = ma.auto_field(load_default=False)
-    notes         = ma.auto_field()
-    google_contact_id = ma.auto_field(dump_only=True)
-    created_at    = ma.auto_field(dump_only=True)
-    updated_at    = ma.auto_field(dump_only=True)
-
 
 class MemberRelationshipTypeSchema(ma.SQLAlchemySchema):
     class Meta:
@@ -320,9 +302,9 @@ class LineOfBusinessSchema(ma.SQLAlchemySchema):
 PolicyTypeSchema = LineOfBusinessSchema
 
 
-class ContactSchema(ma.SQLAlchemySchema):
+class AdditionalInterestSchema(ma.SQLAlchemySchema):
     class Meta:
-        model = models.Contact
+        model = models.AdditionalInterest
         load_instance = True
 
     id = ma.auto_field(dump_only=True)

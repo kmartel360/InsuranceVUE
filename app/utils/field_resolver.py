@@ -11,7 +11,7 @@ from sqlalchemy.orm import class_mapper
 
 from app.extensions import db
 from models import (
-    Client, Policy, Contact, InsuranceCompany, 
+    Client, Policy, AdditionalInterest, InsuranceCompany, 
     CommercialCoverage, LineOfBusiness, User
 )
 
@@ -23,8 +23,8 @@ class FieldResolver:
     TABLE_MODEL_MAP = {
         'client': Client,
         'policy': Policy,
-        'contact': Contact,                    # certificate holder contact
-        'named_insured_contact': Contact,      # named insured contact (separate resolver path)
+        'contact': AdditionalInterest,           # certificate holder / additional interest
+        'named_insured_contact': AdditionalInterest,   # named insured (separate resolver path)
         'insurance_company': InsuranceCompany,
         'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
