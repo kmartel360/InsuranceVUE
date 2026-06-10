@@ -1,11 +1,14 @@
 """
-Template Management API
+Document Template API
 
-Endpoints for managing document templates:
-- Upload templates
+Endpoints for the client document template system:
+- Upload .docx templates
 - Configure field mappings
-- Generate documents
+- Generate documents from templates
 - List and manage templates
+
+Note: this is the *client document* template system (DocumentTemplate model).
+For the commercial application wizard template system see template_management.py.
 """
 
 import os
@@ -21,12 +24,12 @@ from app.utils.template_service import TemplateService
 from app.utils.field_resolver import FieldResolver
 
 
-template_bp = Blueprint('template', __name__, url_prefix='/api')
+document_template_bp = Blueprint('document_template', __name__, url_prefix='/api')
 
 
 # Add error handler for file too large
-@template_bp.errorhandler(413)
-@template_bp.errorhandler(RequestEntityTooLarge)
+@document_template_bp.errorhandler(413)
+@document_template_bp.errorhandler(RequestEntityTooLarge)
 def handle_file_too_large(e):
     """Handle file upload size exceeded error"""
     max_size = current_app.config.get('MAX_CONTENT_LENGTH', 50 * 1024 * 1024)
@@ -40,7 +43,7 @@ def handle_file_too_large(e):
 # Template Management Endpoints
 # ============================================================================
 
-@template_bp.route('/document-templates', methods=['GET', 'OPTIONS'])
+@document_template_bp.route('/document-templates', methods=['GET', 'OPTIONS'])
 def list_templates():
     """
     List all document templates with optional filtering.
@@ -150,7 +153,7 @@ def list_templates():
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_bp.route('/document-templates/upload', methods=['POST', 'OPTIONS'])
+@document_template_bp.route('/document-templates/upload', methods=['POST', 'OPTIONS'])
 def upload_template():
     """
     Upload a new document template.
@@ -274,7 +277,7 @@ def upload_template():
         }), 500
 
 
-@template_bp.route('/document-templates/<int:template_id>', methods=['GET', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>', methods=['GET', 'OPTIONS'])
 def get_template(template_id):
     """Get template details including field mappings."""
     if request.method == 'OPTIONS':
@@ -320,7 +323,7 @@ def get_template(template_id):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_bp.route('/document-templates/<int:template_id>', methods=['PUT', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>', methods=['PUT', 'OPTIONS'])
 def update_template(template_id):
     """
     Update template metadata.
@@ -400,7 +403,7 @@ def update_template(template_id):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_bp.route('/document-templates/<int:template_id>', methods=['DELETE', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>', methods=['DELETE', 'OPTIONS'])
 def delete_template(template_id):
     """Delete template permanently."""
     if request.method == 'OPTIONS':
@@ -435,7 +438,7 @@ def delete_template(template_id):
 # Field Mapping Endpoints
 # ============================================================================
 
-@template_bp.route('/document-templates/<int:template_id>/field-mappings', methods=['POST', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>/field-mappings', methods=['POST', 'OPTIONS'])
 def update_field_mappings(template_id):
     """
     Update field mappings for a template.
@@ -513,7 +516,7 @@ def update_field_mappings(template_id):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_bp.route('/template-fields/available-tables', methods=['GET', 'OPTIONS'])
+@document_template_bp.route('/template-fields/available-tables', methods=['GET', 'OPTIONS'])
 def get_available_tables():
     """Get list of available database tables for field mapping."""
     if request.method == 'OPTIONS':
@@ -526,7 +529,7 @@ def get_available_tables():
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_bp.route('/template-fields/table/<string:table_name>/fields', methods=['GET', 'OPTIONS'])
+@document_template_bp.route('/template-fields/table/<string:table_name>/fields', methods=['GET', 'OPTIONS'])
 def get_table_fields(table_name):
     """Get list of fields for a specific table."""
     if request.method == 'OPTIONS':
@@ -545,7 +548,7 @@ def get_table_fields(table_name):
 # Document Generation Endpoint
 # ============================================================================
 
-@template_bp.route('/document-templates/<int:template_id>/generate', methods=['POST', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>/generate', methods=['POST', 'OPTIONS'])
 def generate_document(template_id):
     """
     Generate a document from template.
@@ -615,7 +618,7 @@ def generate_document(template_id):
 # Generation History
 # ============================================================================
 
-@template_bp.route('/document-templates/<int:template_id>/generations', methods=['GET', 'OPTIONS'])
+@document_template_bp.route('/document-templates/<int:template_id>/generations', methods=['GET', 'OPTIONS'])
 def get_generation_history(template_id):
     """Get generation history for a template."""
     if request.method == 'OPTIONS':

@@ -1,26 +1,14 @@
-from flask import jsonify, request, g
+from flask import jsonify, request
 from marshmallow import ValidationError
 from apifairy import authenticate, body, response, other_responses
 from app.extensions import db
 from . import api_bp
 from .schemas import VehicleExpenseSchema
+from .utils import get_current_user_id, require_auth
 import models
 
 vehicle_expense_schema = VehicleExpenseSchema()
 vehicle_expenses_schema = VehicleExpenseSchema(many=True)
-
-
-def get_current_user_id():
-    """Get current user ID from g object (set by JWT auth middleware)"""
-    return getattr(g, 'current_user_id', None)
-
-
-def require_auth():
-    """Check if user is authenticated"""
-    user_id = get_current_user_id()
-    if not user_id:
-        return jsonify({'error': 'Authentication required'}), 401
-    return None
 
 
 @api_bp.route('/vehicle-expenses', methods=['GET'])

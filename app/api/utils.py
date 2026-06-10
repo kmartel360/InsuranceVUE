@@ -1,10 +1,10 @@
 """
 API Error Handlers and Utilities
 
-Common error handling, response formatting, and utilities for commission system APIs
+Common error handling, response formatting, and utilities for all API blueprints.
 """
 from functools import wraps
-from flask import jsonify, request
+from flask import jsonify, request, g
 from werkzeug.exceptions import HTTPException
 from decimal import Decimal, InvalidOperation
 from datetime import date, datetime
@@ -65,6 +65,39 @@ def register_error_handlers(bp):
 
 # ============================================================================
 # REQUEST VALIDATION UTILITIES
+# ============================================================================
+
+
+# ============================================================================
+# AUTH HELPERS
+# ============================================================================
+
+def get_current_user_id() -> int | None:
+    """Return the current user's ID from the Flask ``g`` object (set by JWT middleware)."""
+    return getattr(g, 'current_user_id', None)
+
+
+def require_auth():
+    """Return a 401 JSON response if the request is not authenticated, else ``None``."""
+    if not get_current_user_id():
+        return jsonify({'error': 'Authentication required'}), 401
+    return None
+
+
+def require_admin():
+    """Return a 401/403 JSON response if the user is not an admin, else ``None``."""
+    from app.auth import get_current_user as _get_user  # local import avoids circular dep
+    user = _get_user()
+    if not user:
+        return jsonify({'error': 'Authentication required'}), 401
+    is_admin = user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)
+    if not is_admin:
+        return jsonify({'error': 'Admin access required'}), 403
+    return None
+
+
+# ============================================================================
+# REQUEST VALIDATION UTILITIES (legacy class — prefer Marshmallow schemas)
 # ============================================================================
 
 class RequestValidator:

@@ -1,4 +1,4 @@
-from flask import jsonify, request, g
+from flask import jsonify, request
 import logging
 logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
@@ -8,25 +8,13 @@ from app.utils.pagination import paginate, get_sort_params, apply_sorting
 from app.utils.filters import apply_filters
 from . import api_bp
 from .schemas import BudgetSchema, BudgetMonthSchema
+from .utils import get_current_user_id, require_auth
 import models
 
 budget_schema = BudgetSchema()
 budgets_schema = BudgetSchema(many=True)
 budget_month_schema = BudgetMonthSchema()
 budget_months_schema = BudgetMonthSchema(many=True)
-
-
-def get_current_user_id():
-    """Get current user ID from g object (set by JWT auth middleware)"""
-    return getattr(g, 'current_user_id', None)
-
-
-def require_auth():
-    """Check if user is authenticated"""
-    user_id = get_current_user_id()
-    if not user_id:
-        return jsonify({'error': 'Authentication required'}), 401
-    return None
 
 
 @api_bp.route('/budgets', methods=['GET'])

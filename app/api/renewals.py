@@ -11,7 +11,7 @@ from models import Policy, Client
 from app.extensions import db
 from app.api.schemas import PolicySchema
 
-renewals_bp = Blueprint('renewals', __name__, url_prefix='/api/renewals')
+renewals_bp = Blueprint('renewals', __name__, url_prefix='/renewals')
 
 VALID_RENEWAL_STATUSES = {'pending', 'contacted', 'quoted', 'renewed', 'lost', 'non_renewed'}
 

@@ -1,9 +1,13 @@
 from flask import Blueprint
+from .utils import register_error_handlers
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
 
+# Ensure all core api_bp routes return JSON errors (not Flask's default HTML pages)
+register_error_handlers(api_bp)
+
 # Import all API modules to register routes
-from . import client, policy, policy_event, insurance_company, line_of_business, contact, user, budget, debt, commercial_coverage, auto_coverage, renewals, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, referral, data_integrity, document, system_settings, user_management, commercial_application, activities, prospects, search, coverage_schemas
+from . import client, policy, policy_event, insurance_company, line_of_business, contact, user, budget, debt, commercial_coverage, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, commercial_application, activities, prospects, search, coverage_schemas
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp
@@ -41,3 +45,19 @@ api_bp.register_blueprint(member_bp)
 # Marketing module
 from .marketing import marketing_bp
 api_bp.register_blueprint(marketing_bp)
+
+# Renewals pipeline
+from .renewals import renewals_bp
+api_bp.register_blueprint(renewals_bp)
+
+# Referral tracking
+from .referral import referral_bp
+api_bp.register_blueprint(referral_bp)
+
+# Email templates
+from .email_template import bp as email_template_bp
+api_bp.register_blueprint(email_template_bp)
+
+# User management (admin CRUD)
+from .user_management import bp as user_management_bp
+api_bp.register_blueprint(user_management_bp)

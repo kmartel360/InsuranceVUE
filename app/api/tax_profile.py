@@ -1,24 +1,14 @@
 """Tax Profile API endpoints."""
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify
 from marshmallow import ValidationError
 from app.extensions import db
 from models import TaxProfile
 from app.api import api_bp
+from app.api.utils import get_current_user_id, require_auth
 from sqlalchemy import and_
 from .schemas import TaxProfileSchema
 
 _tax_profile_schema = TaxProfileSchema()
-
-def get_current_user_id():
-    """Get current user ID from g object (set by JWT auth middleware)"""
-    return getattr(g, 'current_user_id', None)
-
-def require_auth():
-    """Check if user is authenticated"""
-    user_id = get_current_user_id()
-    if not user_id:
-        return jsonify({'error': 'Authentication required'}), 401
-    return None
 
 @api_bp.route("/tax-profiles", methods=["GET"])
 def get_tax_profiles():

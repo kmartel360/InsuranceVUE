@@ -10,13 +10,13 @@ from datetime import date
 from marshmallow import ValidationError
 from .schemas import ReferralSchema
 
-referral_bp = Blueprint("referral_bp", __name__)
+referral_bp = Blueprint("referral_bp", __name__, url_prefix="/referrals")
 
 _referral_schema = ReferralSchema()
 _referrals_schema = ReferralSchema(many=True)
 
 
-@referral_bp.route("/api/referrals", methods=["GET"])
+@referral_bp.route("", methods=["GET"])
 def get_referrals():
     """Get all referrals with pagination."""
     try:
@@ -53,7 +53,7 @@ def get_referrals():
         return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
-@referral_bp.route("/api/referrals/<int:referral_id>", methods=["GET"])
+@referral_bp.route("/<int:referral_id>", methods=["GET"])
 def get_referral(referral_id):
     """Get a single referral by ID."""
     try:
@@ -63,7 +63,7 @@ def get_referral(referral_id):
         return jsonify({"error": str(e)}), 404
 
 
-@referral_bp.route("/api/referrals", methods=["POST"])
+@referral_bp.route("", methods=["POST"])
 def create_referral():
     """Create a new referral."""
     try:
@@ -89,7 +89,7 @@ def create_referral():
         return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
-@referral_bp.route("/api/referrals/<int:referral_id>", methods=["PUT"])
+@referral_bp.route("/<int:referral_id>", methods=["PUT"])
 def update_referral(referral_id):
     """Update an existing referral."""
     try:
@@ -116,7 +116,7 @@ def update_referral(referral_id):
         return jsonify({"error": 'An unexpected error occurred'}), 500
 
 
-@referral_bp.route("/api/referrals/<int:referral_id>", methods=["DELETE"])
+@referral_bp.route("/<int:referral_id>", methods=["DELETE"])
 def delete_referral(referral_id):
     """Delete a referral."""
     try:

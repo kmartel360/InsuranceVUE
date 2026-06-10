@@ -16,7 +16,7 @@ from email.mime.multipart import MIMEMultipart
 
 logger = logging.getLogger(__name__)
 
-bp = Blueprint("email_template", __name__, url_prefix="/api/email-templates")
+bp = Blueprint("email_template", __name__, url_prefix="/email-templates")
 
 _template_schema = EmailTemplateSchema()
 _templates_schema = EmailTemplateSchema(many=True)

@@ -1,4 +1,4 @@
-from flask import jsonify, request, g
+from flask import jsonify, request
 import logging
 logger = logging.getLogger(__name__)
 from apifairy import authenticate, body, response, other_responses
@@ -7,23 +7,11 @@ from app.extensions import db
 from app.utils.pagination import paginate
 from . import api_bp
 from .schemas import ContactSchema
+from .utils import get_current_user_id, require_auth
 import models
 
 contact_schema = ContactSchema()
 contacts_schema = ContactSchema(many=True)
-
-
-def get_current_user_id():
-    """Get current user ID from g object (set by JWT auth middleware)"""
-    return getattr(g, 'current_user_id', None)
-
-
-def require_auth():
-    """Check if user is authenticated"""
-    user_id = get_current_user_id()
-    if not user_id:
-        return jsonify({'error': 'Authentication required'}), 401
-    return None
 
 
 @api_bp.route('/contacts', methods=['GET'])

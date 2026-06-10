@@ -30,6 +30,11 @@ from app.extensions import db
 from app.services.policy_event_service import PolicyEventHandler
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from app.services import ledger_service
+# PolicySchema is imported here rather than inside _renew() to keep imports
+# at module level. The circular dependency (services → api.schemas → models)
+# is safe because `from __future__ import annotations` defers all annotation
+# evaluation and models is already fully imported by the time the app starts.
+from app.api.schemas import PolicySchema
 
 logger = logging.getLogger(__name__)
 
@@ -306,7 +311,7 @@ class PolicyLifecycleService:
         handler: PolicyEventHandler,
     ) -> Tuple[models.Policy, models.PolicyEvent]:
         """Create a new policy term for renewal and attach the RWL event."""
-        from app.api.schemas import PolicySchema
+        # PolicySchema imported at module level (top of file) — no inline import needed
 
         start_date = data['start_date']
         start_date_obj = (
