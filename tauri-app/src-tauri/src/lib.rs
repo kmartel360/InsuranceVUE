@@ -4,6 +4,7 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_store::StoreExt;
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_window_state::{StateFlags, WindowExt as WindowStateExt};
 
 const STORE_FILE: &str = "config.json";
@@ -68,6 +69,82 @@ fn create_window(
 
     eprintln!("[tauri] window created");
     Ok(())
+}
+
+// ── Update helper ────────────────────────────────────────────────────────────
+
+/// Check for an update and, if one is available, prompt the user then
+/// download and install it.  `silent` suppresses the "no update" dialog —
+/// used for the background startup check.
+async fn check_for_update(app: AppHandle, silent: bool) {
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            eprintln!("[updater] could not build updater: {e}");
+            if !silent {
+                rfd::MessageDialog::new()
+                    .set_title("Update Error")
+                    .set_description(&format!("Could not check for updates: {e}"))
+                    .set_level(rfd::MessageLevel::Error)
+                    .show();
+            }
+            return;
+        }
+    };
+
+    match updater.check().await {
+        Ok(Some(update)) => {
+            let version = update.version.clone();
+            let notes   = update.body.clone().unwrap_or_default();
+            let msg = format!(
+                "Version {version} is available.\n\n{notes}\n\nWould you like to download and install it now? The app will restart automatically.",
+            );
+            let confirmed = rfd::MessageDialog::new()
+                .set_title("Update Available")
+                .set_description(&msg)
+                .set_level(rfd::MessageLevel::Info)
+                .set_buttons(rfd::MessageButtons::YesNo)
+                .show() == rfd::MessageDialogResult::Yes;
+
+            if confirmed {
+                eprintln!("[updater] downloading {version}…");
+                match update.download_and_install(|_, _| {}, || {}).await {
+                    Ok(_) => {
+                        eprintln!("[updater] install complete — restarting");
+                        app.restart();
+                    }
+                    Err(e) => {
+                        eprintln!("[updater] install failed: {e}");
+                        rfd::MessageDialog::new()
+                            .set_title("Update Failed")
+                            .set_description(&format!("Failed to install update: {e}"))
+                            .set_level(rfd::MessageLevel::Error)
+                            .show();
+                    }
+                }
+            }
+        }
+        Ok(None) => {
+            eprintln!("[updater] already up to date");
+            if !silent {
+                rfd::MessageDialog::new()
+                    .set_title("No Updates")
+                    .set_description("You're running the latest version.")
+                    .set_level(rfd::MessageLevel::Info)
+                    .show();
+            }
+        }
+        Err(e) => {
+            eprintln!("[updater] check failed: {e}");
+            if !silent {
+                rfd::MessageDialog::new()
+                    .set_title("Update Check Failed")
+                    .set_description(&format!("Could not check for updates: {e}"))
+                    .set_level(rfd::MessageLevel::Error)
+                    .show();
+            }
+        }
+    }
 }
 
 // ── Tauri commands ───────────────────────────────────────────────────────────
@@ -188,9 +265,10 @@ pub fn run() {
             eprintln!("[tauri] setup started");
 
             // ── Tray icon ────────────────────────────────────────────────────
-            let change = MenuItem::with_id(app, "change_server", "Change Server…", true, None::<&str>)?;
-            let quit   = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu   = Menu::with_items(app, &[&change, &quit])?;
+            let change  = MenuItem::with_id(app, "change_server", "Change Server…", true, None::<&str>)?;
+            let check_u = MenuItem::with_id(app, "check_updates", "Check for Updates…", true, None::<&str>)?;
+            let quit    = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu    = Menu::with_items(app, &[&change, &check_u, &quit])?;
 
             TrayIconBuilder::new()
                 .menu(&menu)
@@ -214,6 +292,12 @@ pub fn run() {
                             ) {
                                 eprintln!("[tauri] reopen setup error: {e}");
                             }
+                        }
+                        "check_updates" => {
+                            let app2 = app.clone();
+                            tauri::async_runtime::spawn(async move {
+                                check_for_update(app2, false).await;
+                            });
                         }
                         "quit" => {
                             eprintln!("[tauri] quit");
@@ -252,6 +336,14 @@ pub fn run() {
             }
 
             eprintln!("[tauri] setup complete");
+
+            // ── Background update check (silent, 10s after startup) ──────────
+            let app_for_update = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                check_for_update(app_for_update, true).await;
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose])
