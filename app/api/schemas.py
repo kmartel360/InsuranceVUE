@@ -1175,6 +1175,9 @@ class PolicyActionSchema(Schema):
     expiry_date = fields.Date(allow_none=True)
     notes = fields.String(allow_none=True)
     activity = fields.Nested(ActivityParamsSchema, allow_none=True)
+    # List of AccountMember IDs to set as named insureds on the (new) policy term.
+    # Used on renewal to carry forward the insured selection; ignored for other actions.
+    named_insured_ids = fields.List(fields.Integer(), load_default=None, allow_none=True)
 
 
 # ============================================================================

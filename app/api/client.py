@@ -967,7 +967,14 @@ def change_customer_code(old_customer_code):
         for commercial_app in commercial_apps:
             commercial_app.client_customer_code = new_customer_code
             affected_records['commercial_applications'] += 1
-        
+
+        # Update AccountMember foreign keys
+        # AccountMember.customer_code has ondelete='CASCADE' — if not re-pointed,
+        # all members (and their policy_insureds) are wiped when the old client row is deleted.
+        account_members = models.AccountMember.query.filter_by(customer_code=old_customer_code).all()
+        for member in account_members:
+            member.customer_code = new_customer_code
+
         # Step 3: Flush all FK updates to DB, then delete the old client via raw SQL.
         # We must NOT use db.session.delete(client) here because SQLAlchemy's ORM
         # relationship management will try to SET NULL on all child FKs that are

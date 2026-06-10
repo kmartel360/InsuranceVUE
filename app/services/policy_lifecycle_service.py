@@ -391,6 +391,27 @@ class PolicyLifecycleService:
         policy.policy_status = 'renewed'
         db.session.add(policy)
 
+        # Copy named insureds to the new term.
+        # Prefer the explicit selection from the action payload; fall back to copying
+        # from the old term so that insureds are never silently lost on renewal.
+        named_insured_ids = data.get('named_insured_ids')
+        if named_insured_ids is not None:
+            # Use the IDs the user selected in the dialog
+            for mid in named_insured_ids:
+                db.session.add(models.PolicyInsured(
+                    policy_id=new_policy.id,
+                    member_id=mid,
+                    role='named_insured',
+                ))
+        else:
+            # Fall back: copy from old term
+            for pi in (policy.policy_insureds or []):
+                db.session.add(models.PolicyInsured(
+                    policy_id=new_policy.id,
+                    member_id=pi.member_id,
+                    role=pi.role,
+                ))
+
         # Create RWL event on the new term
         rwl_event_data = {
             **event_data,
