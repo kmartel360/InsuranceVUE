@@ -151,7 +151,7 @@ import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { useToast } from 'primevue/usetoast'
-import { contactsApi, type Contact } from '@/services/contactsApi'
+import { additionalInterestsApi, type AdditionalInterest } from '@/services/contactsApi'
 import { api } from '@/services/api'
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -164,13 +164,13 @@ const props = withDefaults(defineProps<Props>(), {
   placeholder: 'Search contacts...',
 })
 
-const modelValue = defineModel<Contact | null>({ default: null })
+const modelValue = defineModel<AdditionalInterest | null>({ default: null })
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const toast = useToast()
 const query = ref('')
-const suggestions = ref<Contact[]>([])
+const suggestions = ref<AdditionalInterest[]>([])
 const showSuggestions = ref(false)
 const loading = ref(false)
 const highlighted = ref(-1)
@@ -218,7 +218,7 @@ function onInput() {
   loading.value = true
   searchTimer = setTimeout(async () => {
     try {
-      const res = await api.get('/contacts', {
+      const res = await api.get('/additional-interests', {
         params: { search: query.value.trim(), per_page: 20 },
       })
       const raw = (res.data as any).data ?? res.data
@@ -260,7 +260,7 @@ function selectHighlighted() {
   }
 }
 
-function selectContact(contact: Contact) {
+function selectContact(contact: AdditionalInterest) {
   modelValue.value = contact
   query.value = contact.name
   showSuggestions.value = false
@@ -289,7 +289,7 @@ async function saveNewContact() {
   newFormError.value = ''
   savingNew.value = true
   try {
-    const created = await contactsApi.create({
+    const created = await additionalInterestsApi.create({
       name: newContact.value.name.trim(),
       address1: newContact.value.address1.trim() || null,
       address2: newContact.value.address2.trim() || null,
@@ -299,7 +299,7 @@ async function saveNewContact() {
     })
     selectContact(created)
     showNewForm.value = false
-    toast.add({ severity: 'success', summary: 'Contact Created', detail: `${created.name} has been added.`, life: 3000 })
+    toast.add({ severity: 'success', summary: 'Created', detail: `${created.name} has been added.`, life: 3000 })
   } catch {
     newFormError.value = 'Failed to create contact. Please try again.'
   } finally {

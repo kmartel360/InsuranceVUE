@@ -88,7 +88,7 @@ const router = createRouter({
           path: 'contacts',
           name: 'contacts',
           component: () => import('@/pages/contacts/ContactsPage.vue'),
-          meta: { title: 'Contacts', icon: 'pi-address-book' },
+          meta: { title: 'Additional Interests', icon: 'pi-address-book' },
         },
         {
           path: 'google-contacts',

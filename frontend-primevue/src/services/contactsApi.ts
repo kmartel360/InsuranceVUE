@@ -2,7 +2,7 @@ import { api } from '@/services/api'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export interface Contact {
+export interface AdditionalInterest {
   id: number
   name: string
   address1: string | null
@@ -13,8 +13,8 @@ export interface Contact {
   created_at: string | null
 }
 
-export interface ContactsPage {
-  data: Contact[]
+export interface AdditionalInterestsPage {
+  data: AdditionalInterest[]
   pagination: {
     page: number
     per_page: number
@@ -23,36 +23,36 @@ export interface ContactsPage {
   }
 }
 
-export type ContactPayload = Omit<Contact, 'id' | 'created_at'>
+export type AdditionalInterestPayload = Omit<AdditionalInterest, 'id' | 'created_at'>
 
 // ─── API ─────────────────────────────────────────────────────────────────────
 
-export const contactsApi = {
+export const additionalInterestsApi = {
   /**
    * Fetch a paginated list of contacts.
    * Optionally pass `search` to filter server-side (if supported),
    * or filter client-side after fetching with a large per_page.
    */
-  async list(params: { page?: number; per_page?: number } = {}): Promise<ContactsPage> {
+  async list(params: { page?: number; per_page?: number } = {}): Promise<AdditionalInterestsPage> {
     const res = await api.get('/additional-interests', {
       params: { page: params.page ?? 1, per_page: params.per_page ?? 50 },
     })
-    return res.data as ContactsPage
+    return res.data as AdditionalInterestsPage
   },
 
-  async get(id: number): Promise<Contact> {
+  async get(id: number): Promise<AdditionalInterest> {
     const res = await api.get(`/additional-interests/${id}`)
-    return res.data as Contact
+    return res.data as AdditionalInterest
   },
 
-  async create(payload: ContactPayload): Promise<Contact> {
+  async create(payload: AdditionalInterestPayload): Promise<AdditionalInterest> {
     const res = await api.post('/additional-interests', payload)
-    return res.data as Contact
+    return res.data as AdditionalInterest
   },
 
-  async update(id: number, payload: Partial<ContactPayload>): Promise<Contact> {
+  async update(id: number, payload: Partial<AdditionalInterestPayload>): Promise<AdditionalInterest> {
     const res = await api.put(`/additional-interests/${id}`, payload)
-    return res.data as Contact
+    return res.data as AdditionalInterest
   },
 
   async delete(id: number): Promise<void> {

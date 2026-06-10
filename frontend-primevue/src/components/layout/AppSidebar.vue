@@ -130,7 +130,7 @@ const navItems = [
   { label: 'Dashboard',   to: '/dashboard',   icon: 'pi-home'        },
   { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
   { label: 'Prospects',   to: '/prospects',   icon: 'pi-user'      },
-  { label: 'Contacts',    to: '/contacts',    icon: 'pi-address-book' },
+  { label: 'Additional Interests',    to: '/contacts',    icon: 'pi-address-book' },
   { label: 'Activities',  to: '/activities',  icon: 'pi-list-check'  },
   { label: 'Google Contacts', to: '/google-contacts', icon: 'pi-google' },
   { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },

@@ -94,24 +94,24 @@ import { useToast } from 'primevue/usetoast'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Dialog from 'primevue/dialog'
-import { contactsApi, type Contact, type ContactPayload } from '@/services/contactsApi'
+import { additionalInterestsApi, type AdditionalInterest, type AdditionalInterestPayload } from '@/services/contactsApi'
 import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
 
 const props = defineProps<{
   visible: boolean
-  editingContact?: Contact | null
-}>()
+editingContact?: AdditionalInterest | null
+}>()  
 
 const emit = defineEmits<{
   (e: 'update:visible', val: boolean): void
-  (e: 'saved', contact: Contact): void
+  (e: 'saved', contact: AdditionalInterest): void
 }>()
 
 const toast = useToast()
 const saving = ref(false)
 const submitted = ref(false)
 
-const emptyForm = (): ContactPayload => ({
+const emptyForm = (): AdditionalInterestPayload => ({
   name: '',
   address1: null,
   address2: null,
@@ -120,7 +120,7 @@ const emptyForm = (): ContactPayload => ({
   postal_code: null,
 })
 
-const form = ref<ContactPayload>(emptyForm())
+const form = ref<AdditionalInterestPayload>(emptyForm())
 
 watch(
   () => props.visible,
@@ -163,7 +163,7 @@ async function submitForm() {
   submitted.value = true
   if (!isFormValid()) return
 
-  const payload: ContactPayload = {
+  const payload: AdditionalInterestPayload = {
     name: form.value.name.trim(),
     address1: form.value.address1?.trim() || null,
     address2: form.value.address2?.trim() || null,
@@ -174,12 +174,12 @@ async function submitForm() {
 
   saving.value = true
   try {
-    let contact: Contact
+    let contact: AdditionalInterest
     if (props.editingContact) {
-      contact = await contactsApi.update(props.editingContact.id, payload)
+      contact = await additionalInterestsApi.update(props.editingContact.id, payload)
       toast.add({ severity: 'success', summary: 'Saved', detail: 'Contact updated.', life: 3000 })
     } else {
-      contact = await contactsApi.create(payload)
+      contact = await additionalInterestsApi.create(payload)
       toast.add({ severity: 'success', summary: 'Created', detail: 'Contact added.', life: 3000 })
     }
     emit('saved', contact)

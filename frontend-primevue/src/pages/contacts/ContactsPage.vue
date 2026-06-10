@@ -2,9 +2,9 @@
   <div>
     <!-- Page header -->
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold text-surface-900 m-0">Contacts</h2>
+      <h2 class="text-xl font-semibold text-surface-900 m-0">Additional Interests</h2>
       <Button
-        label="New Contact"
+        label="New Additional Interest"
         icon="pi pi-plus"
         size="small"
         @click="openNew"
@@ -133,7 +133,7 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
-import { contactsApi, type Contact } from '@/services/contactsApi'
+import { additionalInterestsApi, type AdditionalInterest } from '@/services/contactsApi'
 import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
 
 // ─── State ───────────────────────────────────────────────────────────────────
@@ -141,7 +141,7 @@ import ContactFormDialog from '@/components/contacts/ContactFormDialog.vue'
 const toast = useToast()
 const confirm = useConfirm()
 
-const contacts = ref<Contact[]>([])
+const contacts = ref<AdditionalInterest[]>([])
 const loading = ref(false)
 const totalOverflow = ref(false)
 
@@ -166,7 +166,7 @@ const filteredContacts = computed(() => {
 async function loadContacts() {
   loading.value = true
   try {
-    const result = await contactsApi.list({ page: 1, per_page: 100 })
+    const result = await additionalInterestsApi.list({ page: 1, per_page: 100 })
     contacts.value = result.data
     totalOverflow.value = result.pagination.total > 100
   } catch {
@@ -182,19 +182,19 @@ onActivated(loadContacts)
 // ─── Dialog / form ───────────────────────────────────────────────────────────
 
 const dialogVisible = ref(false)
-const editingContact = ref<Contact | null>(null)
+const editingContact = ref<AdditionalInterest | null>(null)
 
 function openNew() {
   editingContact.value = null
   dialogVisible.value = true
 }
 
-function openEdit(contact: Contact) {
+function openEdit(contact: AdditionalInterest) {
   editingContact.value = contact
   dialogVisible.value = true
 }
 
-function onContactSaved(contact: Contact) {
+function onContactSaved(contact: AdditionalInterest) {
   const idx = contacts.value.findIndex((c) => c.id === contact.id)
   if (idx !== -1) {
     contacts.value[idx] = contact
@@ -205,10 +205,10 @@ function onContactSaved(contact: Contact) {
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
 
-function confirmDelete(contact: Contact) {
+function confirmDelete(contact: AdditionalInterest) {
   confirm.require({
     message: `Delete "${contact.name}"? This cannot be undone.`,
-    header: 'Delete Contact',
+    header: 'Delete Additional Interest',
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { severity: 'danger' },
     acceptLabel: 'Delete',
@@ -217,9 +217,9 @@ function confirmDelete(contact: Contact) {
   })
 }
 
-async function deleteContact(contact: Contact) {
+async function deleteContact(contact: AdditionalInterest) {
   try {
-    await contactsApi.delete(contact.id)
+    await additionalInterestsApi.delete(contact.id)
     contacts.value = contacts.value.filter((c) => c.id !== contact.id)
     toast.add({ severity: 'success', summary: 'Deleted', detail: `"${contact.name}" removed.`, life: 3000 })
   } catch {
@@ -229,7 +229,7 @@ async function deleteContact(contact: Contact) {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function formatAddress(c: Contact): string {
+function formatAddress(c: AdditionalInterest): string {
   const parts = [c.address1, c.address2].filter(Boolean)
   return parts.join(', ') || '—'
 }

@@ -270,7 +270,7 @@ import Textarea from 'primevue/textarea'
 import { useToast } from 'primevue/usetoast'
 import { templateApi, type DocumentTemplate, type CustomFieldDef } from '@/services/templateApi'
 import type { Policy } from '@/services/clientsApi'
-import type { Contact } from '@/services/contactsApi'
+import type { AdditionalInterest } from '@/services/contactsApi'
 import ContactSelector from '@/components/contacts/ContactSelector.vue'
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -306,8 +306,8 @@ const loadingDetail = ref(false)
 const customFields = ref<CustomFieldDef[]>([])
 const customValues = ref<Record<string, string | boolean>>({})
 const selectedPolicyId = ref<number | null>(null)
-const certHolder = ref<Contact | null>(null)
-const namedInsured = ref<Contact | null>(null)
+const certHolder = ref<AdditionalInterest | null>(null)
+const namedInsured = ref<AdditionalInterest | null>(null)
 const activityNote = ref('')
 const generating = ref(false)
 const errorMessage = ref('')
