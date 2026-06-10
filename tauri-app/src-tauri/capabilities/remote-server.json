@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-server",
+  "description": "Allows the externally-loaded Flask server UI to invoke custom Tauri commands. The user configures the server URL at setup time so we must permit any HTTP/HTTPS origin.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://*", "https://*"]
+  },
+  "permissions": [
+    "core:event:default",
+    "allow-open-email-compose",
+    "allow-save-server-url"
+  ]
+}
