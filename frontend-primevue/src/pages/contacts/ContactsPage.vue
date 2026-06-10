@@ -44,44 +44,44 @@
           <template #loading>Loading contacts…</template>
 
           <Column field="name" header="Name" sortable style="min-width: 180px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm font-semibold text-surface-900">{{ row.name }}</span>
             </template>
           </Column>
 
           <Column header="Address" style="min-width: 200px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm text-surface-700">{{ formatAddress(row) }}</span>
             </template>
           </Column>
 
           <Column field="city" header="City" sortable style="min-width: 120px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm text-surface-700">{{ row.city ?? '—' }}</span>
             </template>
           </Column>
 
           <Column field="province" header="Prov." sortable style="width: 80px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm text-surface-500">{{ row.province ?? '—' }}</span>
             </template>
           </Column>
 
           <Column field="postal_code" header="Postal" style="width: 100px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm text-surface-700">{{ row.postal_code ?? '—' }}</span>
             </template>
           </Column>
 
           <Column header="Created" style="width: 110px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <span class="text-sm text-surface-700">{{ row.created_at ? formatDate(row.created_at) : '—' }}</span>
             </template>
           </Column>
 
           <!-- Actions -->
           <Column header="" style="width: 90px">
-            <template #body="{ data: row }: { data: Contact }">
+            <template #body="{ data: row }: { data: AdditionalInterest }">
               <div class="flex gap-1">
                 <Button
                   icon="pi pi-pencil"
