@@ -151,7 +151,7 @@
               <ClientActivitiesTab :key="customerCode" :customer-code="customerCode" :client-name="client.name" />
             </TabPanel>
             <TabPanel value="documents">
-              <ClientDocumentsTab ref="documentsTabRef" :key="customerCode" :customer-code="customerCode" :policies="client.policies ?? []" />
+              <ClientDocumentsTab ref="documentsTabRef" :key="customerCode" :customer-code="customerCode" :policies="client.policies ?? []" @send-email="onDocumentSendEmail" />
             </TabPanel>
             <TabPanel value="financials">
               <ClientFinancialsTab :key="customerCode" :customer-code="customerCode" />
@@ -180,6 +180,8 @@
       :customer-code="customerCode"
       :client-name="client.name"
       :client-email="clientPrimaryEmail"
+      :document="emailDoc"
+      @hide="emailDoc = null"
     />
 
     <!-- Change Customer Code dialog -->
@@ -371,6 +373,7 @@ const addressStreet = computed(() => {
 // Dialogs
 const showEditDialog = ref(false)
 const showEmailDialog = ref(false)
+const emailDoc = ref<{ id: number; filename: string } | null>(null)
 const showChangeCodeDialog = ref(false)
 const changeCodeLoading = ref(false)
 const newCode = ref('')
@@ -437,11 +440,12 @@ function onQuotesReload(switchTo?: string) {
 }
 
 function sendEmail() {
-  const emailAddr = client.value?.emails?.[0]?.email ?? client.value?.email
-  if (!emailAddr) {
-    toast.add({ severity: 'warn', summary: 'No Email', detail: 'This client has no email address on file.', life: 3500 })
-    return
-  }
+  emailDoc.value = null
+  showEmailDialog.value = true
+}
+
+function onDocumentSendEmail(doc: { id: number; filename: string }) {
+  emailDoc.value = doc
   showEmailDialog.value = true
 }
 

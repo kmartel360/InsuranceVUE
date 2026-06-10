@@ -87,6 +87,10 @@ function openUpload() { showUploadDialog.value = true }
 
 onMounted(load)
 defineExpose({ openGenerate, openUpload })
+
+const emit = defineEmits<{
+  (e: 'send-email', doc: { id: number; filename: string }): void
+}>()
 </script>
 
 <template>
@@ -142,17 +146,18 @@ defineExpose({ openGenerate, openUpload })
           <span class="text-xs text-surface-500">{{ d.notes ?? '—' }}</span>
         </template>
       </Column>
-      <Column header="" style="width: 90px" body-class="text-right">
+      <Column header="" style="width: 110px" body-class="text-right">
         <template #body="{ data: d }">
           <div class="flex items-center justify-end gap-0.5">
             <Button icon="pi pi-eye" text rounded size="small" severity="secondary" v-tooltip.left="'View'" @click="viewDocument(d)" />
             <Button icon="pi pi-download" text rounded size="small" severity="secondary" v-tooltip.left="'Download'" @click="downloadDocument(d)" />
+            <Button icon="pi pi-envelope" text rounded size="small" severity="secondary" v-tooltip.left="'Send Email'" @click="emit('send-email', { id: d.id, filename: d.filename })" />
           </div>
         </template>
       </Column>
     </DataTable>
 
-    <GenerateDocumentDialog v-model="showGenerateDialog" :client-code="customerCode" :policies="policies" @generated="load" />
+    <GenerateDocumentDialog v-model="showGenerateDialog" :client-code="customerCode" :policies="policies" @generated="load" @send-email="emit('send-email', $event)" />
     <UploadDocumentDialog v-model="showUploadDialog" :client-code="customerCode" :policies="policies" @uploaded="load" />
     <ImportDocumentsDialog v-model="showImportDialog" :client-code="customerCode" :policies="policies" @imported="load" />
     <MergeDocumentsDialog v-model="showMergeDialog" :client-code="customerCode" :policies="policies" @merged="load" />

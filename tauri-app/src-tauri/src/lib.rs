@@ -83,6 +83,88 @@ fn save_server_url(app: AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Open the default mail client (Outlook) with a pre-populated compose window and attachment.
+///
+/// `file_data` is the Base64-encoded content of the attachment.  The file is written to the
+/// system temp directory, then a PowerShell script uses the Outlook COM object to open a
+/// compose window with the file already attached.  All user-supplied values are passed as
+/// environment variables to the PowerShell process — never interpolated into the script
+/// string — so there is no command-injection risk.
+///
+/// Returns the absolute path of the temp file on success (useful if the caller needs to tell
+/// the user where the file lives).  Returns an error string that includes the temp path when
+/// Outlook is unavailable, so the caller can show a useful fallback message.
+#[tauri::command]
+fn open_email_compose(
+    to: String,
+    subject: String,
+    body: String,
+    file_name: String,
+    file_data: String, // Base64-encoded bytes
+) -> Result<String, String> {
+    use std::io::Write;
+    use base64::Engine;
+
+    // 1. Decode the attachment bytes.
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&file_data)
+        .map_err(|e| format!("Failed to decode attachment: {e}"))?;
+
+    // 2. Write to a temp file.  Sanitise the filename to prevent path traversal.
+    let safe_name: String = file_name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let temp_path = std::env::temp_dir().join(&safe_name);
+    let temp_path_str = temp_path.to_string_lossy().to_string();
+
+    {
+        let mut f = std::fs::File::create(&temp_path)
+            .map_err(|e| format!("Could not create temp file: {e}"))?;
+        f.write_all(&bytes)
+            .map_err(|e| format!("Could not write temp file: {e}"))?;
+    }
+
+    // 3. Open Outlook compose via PowerShell.
+    //    All variable values come from environment variables — not from the script string —
+    //    to eliminate any possibility of PowerShell command injection.
+    let ps_script = r#"
+$ErrorActionPreference = 'Stop'
+try {
+    $outlook = New-Object -ComObject Outlook.Application
+    $mail    = $outlook.CreateItem(0)
+    $mail.To      = $env:ICM_TO
+    $mail.Subject = $env:ICM_SUBJECT
+    $mail.Body    = $env:ICM_BODY
+    if ($env:ICM_ATTACHMENT -and (Test-Path $env:ICM_ATTACHMENT)) {
+        [void]$mail.Attachments.Add($env:ICM_ATTACHMENT)
+    }
+    $mail.Display()
+} catch {
+    Write-Error $_.Exception.Message
+    exit 1
+}
+"#;
+
+    let output = std::process::Command::new("powershell")
+        .args(["-NonInteractive", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_script])
+        .env("ICM_TO",         &to)
+        .env("ICM_SUBJECT",    &subject)
+        .env("ICM_BODY",       &body)
+        .env("ICM_ATTACHMENT", &temp_path_str)
+        .output()
+        .map_err(|e| format!("Could not start PowerShell: {e}. File saved to: {temp_path_str}"))?;
+
+    if output.status.success() {
+        Ok(temp_path_str)
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(format!(
+            "Outlook is not available ({stderr}). The file has been saved to: {temp_path_str}"
+        ))
+    }
+}
+
 // ── Entry point ──────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -161,7 +243,7 @@ pub fn run() {
             eprintln!("[tauri] setup complete");
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![save_server_url])
+        .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

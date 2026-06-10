@@ -1788,6 +1788,7 @@ dependencies = [
 name = "insurance-client-management"
 version = "1.0.0"
 dependencies = [
+ "base64 0.22.1",
  "serde",
  "serde_json",
  "tauri",

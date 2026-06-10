@@ -212,7 +212,25 @@
 
     <!-- ── Footer ───────────────────────────────────────────────────── -->
     <template #footer>
-      <div class="flex items-center justify-between w-full">
+      <!-- Post-generation: Done or Send Email -->
+      <div v-if="generatedDoc" class="flex items-center justify-between w-full">
+        <div class="flex items-center gap-2 text-sm text-surface-700">
+          <i class="pi pi-check-circle text-emerald-600" />
+          <span class="font-semibold">{{ generatedDoc.filename }}</span> is ready.
+        </div>
+        <div class="flex gap-2">
+          <Button label="Done" severity="secondary" size="small" text @click="visible = false" />
+          <Button
+            label="Send Email"
+            icon="pi pi-envelope"
+            size="small"
+            @click="emit('send-email', generatedDoc!); visible = false"
+          />
+        </div>
+      </div>
+
+      <!-- Normal flow footer -->
+      <div v-else class="flex items-center justify-between w-full">
         <!-- Back arrow (step 2 only) -->
         <Button
           v-if="step === 2"
@@ -286,6 +304,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   (e: 'generated'): void
+  (e: 'send-email', doc: { id: number; filename: string }): void
 }>()
 
 const visible = defineModel<boolean>({ default: false })
@@ -311,6 +330,9 @@ const namedInsured = ref<AdditionalInterest | null>(null)
 const activityNote = ref('')
 const generating = ref(false)
 const errorMessage = ref('')
+
+// Post-generation state
+const generatedDoc = ref<{ id: number; filename: string } | null>(null)
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
@@ -408,14 +430,9 @@ async function generate() {
     }
     const doc = await templateApi.generate(selectedTemplate.value.id, generatePayload)
 
-    toast.add({
-      severity: 'success',
-      summary: 'Document Generated',
-      detail: `${doc.filename} is ready.`,
-      life: 5000,
-    })
-    visible.value = false
+    generatedDoc.value = { id: doc.id, filename: doc.filename }
     emit('generated')
+    // Don't auto-close — show Send Email option in footer
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
     errorMessage.value = msg ?? 'Document generation failed. Please try again.'
@@ -447,5 +464,6 @@ function reset() {
   activityNote.value = ''
   errorMessage.value = ''
   generating.value = false
+  generatedDoc.value = null
 }
 </script>
