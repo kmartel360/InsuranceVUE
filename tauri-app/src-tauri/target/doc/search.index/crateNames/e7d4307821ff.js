@@ -1,0 +1,1 @@
+rd_("Aitauri_plugin_window_state")

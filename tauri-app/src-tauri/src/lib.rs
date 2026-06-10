@@ -4,6 +4,7 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_store::StoreExt;
+use tauri_plugin_window_state::{StateFlags, WindowExt as WindowStateExt};
 
 const STORE_FILE: &str = "config.json";
 const SERVER_URL_KEY: &str = "server_url";
@@ -48,7 +49,7 @@ fn create_window(
     resizable: bool,
 ) -> Result<(), String> {
     eprintln!("[tauri] creating window: {url:?}");
-    WebviewWindowBuilder::new(app, WIN_LABEL, url)
+    let win = WebviewWindowBuilder::new(app, WIN_LABEL, url)
         .title("Insurance Client Management")
         .inner_size(width, height)
         .min_inner_size(480.0, 320.0)
@@ -56,6 +57,15 @@ fn create_window(
         .center()
         .build()
         .map_err(|e| format!("window build failed: {e}"))?;
+
+    // Restore saved size, position, and maximised state only for the main
+    // resizable window. The small fixed setup window always opens centred.
+    if resizable {
+        let _ = win.restore_state(
+            StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED,
+        );
+    }
+
     eprintln!("[tauri] window created");
     Ok(())
 }
@@ -173,6 +183,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .setup(|app| {
             eprintln!("[tauri] setup started");
 

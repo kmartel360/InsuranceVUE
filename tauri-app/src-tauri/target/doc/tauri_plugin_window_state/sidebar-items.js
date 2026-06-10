@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_FILENAME"],"enum":["Error"],"struct":["Builder","StateFlags"],"trait":["AppHandleExt","WindowExt"],"type":["Result"]};
