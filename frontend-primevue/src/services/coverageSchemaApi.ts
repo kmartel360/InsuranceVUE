@@ -5,6 +5,15 @@ import { api } from './api'
 export type FieldType = 'text' | 'number' | 'currency' | 'date' | 'checkbox' | 'select' | 'textarea' | 'radio' | 'heading' | 'divider'
 export type FieldWidth = 'full' | 'half' | 'third' | 'quarter'
 
+/**
+ * How sections are presented to the end user when filling the form.
+ *   sections — stacked vertically (default, original behaviour)
+ *   tabs     — each section becomes a PrimeVue Tab
+ *   pages    — multi-page wizard with Prev / Next navigation; sections with the
+ *              same `page` number are displayed together on that page
+ */
+export type LayoutMode = 'sections' | 'tabs' | 'pages'
+
 export interface ShowIfCondition {
   field: string      // key of another field in the same section
   value: unknown     // equality check
@@ -25,6 +34,8 @@ export interface CoverageSectionDef {
   key: string
   label: string
   collapsible?: boolean
+  /** Page number (1-based) — only used when schema layout_mode === 'pages' */
+  page?: number
   fields: CoverageFieldDef[]
 }
 
@@ -34,6 +45,8 @@ export interface CoverageSchemaRecord {
   slug: string
   description: string | null
   icon: string | null
+  /** How sections are presented in the form renderer */
+  layout_mode?: LayoutMode
   sections: CoverageSectionDef[]
   is_active: boolean
   sort_order: number

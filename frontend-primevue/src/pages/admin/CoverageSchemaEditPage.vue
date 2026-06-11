@@ -78,6 +78,16 @@
                   </template>
                 </Select>
               </div>
+              <div>
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Layout Mode</label>
+                <Select
+                  v-model="form.layout_mode"
+                  :options="layoutModeOptions"
+                  option-label="label"
+                  option-value="value"
+                  class="w-full"
+                />
+              </div>
               <div class="flex gap-4 items-end">
                 <div class="flex-1">
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Sort Order</label>
@@ -116,7 +126,7 @@
                 <!-- Section header -->
                 <div class="flex items-center gap-3 mb-3">
                   <i class="pi pi-bars section-drag-handle text-surface-300 cursor-grab text-base shrink-0 mt-0.5" />
-                  <div class="grid grid-cols-2 gap-3 flex-1">
+                  <div :class="['grid gap-3 flex-1', form.layout_mode === 'pages' ? 'grid-cols-3' : 'grid-cols-2']">
                     <div>
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Section Label</label>
                       <InputText v-model="section.label" class="w-full" placeholder="e.g. Liability Limits"
@@ -125,6 +135,18 @@
                     <div>
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Section Key</label>
                       <InputText v-model="section.key" class="w-full" placeholder="liability_limits" />
+                    </div>
+                    <div v-if="form.layout_mode === 'pages'">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                        Page
+                        <span class="text-xs text-surface-400 font-normal normal-case tracking-normal ml-1">(1-based)</span>
+                      </label>
+                      <InputNumber
+                        :model-value="section.page ?? 1"
+                        :min="1"
+                        class="w-full"
+                        @update:model-value="section.page = $event ?? 1"
+                      />
                     </div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0 mt-4">
@@ -342,14 +364,65 @@
             <div v-if="form.sections.length === 0" class="text-sm text-surface-400 py-4 text-center">
               Add sections and fields to see a preview.
             </div>
-            <div v-else class="flex flex-col gap-3 max-h-[calc(100vh-160px)] overflow-y-auto pr-1">
-              <DynamicCoverageSection
-                v-for="section in form.sections"
-                :key="section.key || section.label"
-                :section="section"
-                :section-data="previewData[section.key] ?? {}"
-                @update:section-data="previewData[section.key] = $event"
-              />
+            <div v-else class="max-h-[calc(100vh-160px)] overflow-y-auto pr-1">
+              <!-- Tabs preview -->
+              <template v-if="form.layout_mode === 'tabs'">
+                <Tabs :value="0">
+                  <TabList>
+                    <Tab v-for="(section, idx) in form.sections" :key="section.key || idx" :value="idx">
+                      {{ section.label || `Section ${idx + 1}` }}
+                    </Tab>
+                  </TabList>
+                  <TabPanels>
+                    <TabPanel v-for="(section, idx) in form.sections" :key="section.key || idx" :value="idx" class="pt-4">
+                      <DynamicCoverageSection
+                        :section="section"
+                        :section-data="previewData[section.key] ?? {}"
+                        @update:section-data="previewData[section.key] = $event"
+                      />
+                    </TabPanel>
+                  </TabPanels>
+                </Tabs>
+              </template>
+
+              <!-- Pages preview: show page 1 with a note -->
+              <template v-else-if="form.layout_mode === 'pages'">
+                <div class="flex gap-1 mb-4 flex-wrap">
+                  <span
+                    v-for="(pg, idx) in previewPages"
+                    :key="idx"
+                    :class="[
+                      'px-2.5 py-1 rounded-full text-xs font-semibold',
+                      idx === 0 ? 'bg-primary text-white' : 'bg-surface-100 text-surface-400',
+                    ]"
+                  >{{ idx + 1 }}. {{ pg.label }}</span>
+                </div>
+                <div class="flex flex-col gap-3">
+                  <DynamicCoverageSection
+                    v-for="section in previewPages[0]?.sections ?? []"
+                    :key="section.key || section.label"
+                    :section="section"
+                    :section-data="previewData[section.key] ?? {}"
+                    @update:section-data="previewData[section.key] = $event"
+                  />
+                </div>
+                <p v-if="previewPages.length > 1" class="text-xs text-surface-400 mt-3 text-center">
+                  Showing page 1 of {{ previewPages.length }} — full navigation in policy view
+                </p>
+              </template>
+
+              <!-- Sections preview (default) -->
+              <template v-else>
+                <div class="flex flex-col gap-3">
+                  <DynamicCoverageSection
+                    v-for="section in form.sections"
+                    :key="section.key || section.label"
+                    :section="section"
+                    :section-data="previewData[section.key] ?? {}"
+                    @update:section-data="previewData[section.key] = $event"
+                  />
+                </div>
+              </template>
             </div>
           </template>
         </Card>
@@ -376,6 +449,7 @@ import type {
   CoverageFieldDef,
   FieldType,
   FieldWidth,
+  LayoutMode,
 } from '@/services/coverageSchemaApi'
 
 const route = useRoute()
@@ -406,6 +480,19 @@ function resetPreviewData() {
   }
 }
 
+// Preview page groups (mirrors the renderer logic)
+const previewPages = computed(() => {
+  const map = new Map<number, CoverageSectionDef[]>()
+  for (const section of form.sections) {
+    const p = section.page ?? 1
+    if (!map.has(p)) map.set(p, [])
+    map.get(p)!.push(section)
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([pageNum, sections]) => ({ label: `Page ${pageNum}`, sections }))
+})
+
 // ─── Form state ───────────────────────────────────────────────────────────────
 
 const form = reactive<{
@@ -413,6 +500,7 @@ const form = reactive<{
   slug: string
   description: string
   icon: string | null
+  layout_mode: LayoutMode
   is_active: boolean
   sort_order: number
   sections: CoverageSectionDef[]
@@ -421,6 +509,7 @@ const form = reactive<{
   slug: '',
   description: '',
   icon: null,
+  layout_mode: 'sections',
   is_active: true,
   sort_order: 0,
   sections: [],
@@ -539,8 +628,7 @@ const addFieldButtons = [
   { type: 'divider',   label: 'Divider',  icon: 'pi pi-minus' },
 ]
 
-const fieldTypeOptions: Array<{ label: string; value: FieldType }> = [
-  { label: 'Text',             value: 'text' },
+const fieldTypeOptions: Array<{ label: string; value: FieldType }> = [  { label: 'Text',             value: 'text' },
   { label: 'Number',           value: 'number' },
   { label: 'Currency ($)',     value: 'currency' },
   { label: 'Date',             value: 'date' },
@@ -550,6 +638,12 @@ const fieldTypeOptions: Array<{ label: string; value: FieldType }> = [
   { label: 'Textarea',         value: 'textarea' },
   { label: '— Heading (layout)', value: 'heading' },
   { label: '— Divider (layout)', value: 'divider' },
+]
+
+const layoutModeOptions: Array<{ label: string; value: LayoutMode }> = [
+  { label: 'Sections — stacked vertically (default)', value: 'sections' },
+  { label: 'Tabs — each section is a tab panel',      value: 'tabs' },
+  { label: 'Pages — multi-step wizard with Prev/Next', value: 'pages' },
 ]
 
 const fieldWidthOptions: Array<{ label: string; value: FieldWidth }> = [
@@ -604,6 +698,7 @@ async function load() {
     form.icon = schema.icon
     form.is_active = schema.is_active
     form.sort_order = schema.sort_order
+    form.layout_mode = schema.layout_mode ?? 'sections'
     form.sections = JSON.parse(JSON.stringify(schema.sections ?? []))
   } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load schema', life: 4000 })
@@ -685,6 +780,7 @@ async function save() {
       icon: form.icon,
       is_active: form.is_active,
       sort_order: form.sort_order,
+      layout_mode: form.layout_mode,
       sections: form.sections,
     }
     if (isNew.value) {
