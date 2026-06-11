@@ -42,23 +42,26 @@ def _cookie_secure() -> bool:
 def _set_auth_cookies(response, access_token: str, refresh_token: str | None = None, remember_me: bool = True) -> str:
     """Attach httpOnly auth cookies to *response* and return the CSRF token string."""
     secure = _cookie_secure()
+    # SameSite=None requires Secure=True (browsers silently drop otherwise).
+    # In local dev (HTTP) use Lax so cookies are actually stored.
+    samesite = 'None' if secure else 'Lax'
     csrf = secrets.token_hex(32)
     response.set_cookie(
         'access_token', access_token,
-        httponly=True, secure=secure, samesite='None',
+        httponly=True, secure=secure, samesite=samesite,
         max_age=JWT_EXPIRATION_HOURS * 3600,
     )
     # csrf_token is intentionally NOT httpOnly so JS can read and echo it back.
     response.set_cookie(
         'csrf_token', csrf,
-        httponly=False, secure=secure, samesite='None',
+        httponly=False, secure=secure, samesite=samesite,
         max_age=JWT_EXPIRATION_HOURS * 3600,
     )
     if refresh_token is not None:
         # remember_me=True  → persistent cookie (survives browser restart)
         # remember_me=False → session cookie (cleared when browser closes)
         refresh_kwargs = dict(
-            httponly=True, secure=secure, samesite='None',
+            httponly=True, secure=secure, samesite=samesite,
             path='/api/auth/refresh',
         )
         if remember_me:

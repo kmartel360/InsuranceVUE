@@ -395,14 +395,21 @@
             <!-- ── Endorsements ─────────────────────────────────────────── -->
             <TabPanel value="endorsements">
               <div class="flex flex-col gap-2 pt-3">
-                <div class="flex items-start gap-3 p-3 border rounded-lg"
-                  :class="form.ownership === 'leased' && !form.opcf_5a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'">
-                  <Checkbox v-model="form.opcf_5a" :binary="true" input-id="opcf_5a" class="mt-0.5" />
-                  <div>
-                    <label for="opcf_5a" class="text-sm font-semibold text-surface-900 cursor-pointer">5A – Permission to Rent or Lease</label>
-                    <p v-if="form.ownership === 'leased' && !form.opcf_5a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
+                <template v-if="form.ownership === 'leased'">
+                  <div class="flex items-start gap-3 p-3 border border-emerald-200 bg-emerald-50 rounded-lg">
+                    <i class="pi pi-lock text-emerald-600 mt-0.5"></i>
+                    <div>
+                      <span class="text-sm font-semibold text-surface-900">5A – Permission to Rent or Lease</span>
+                      <p class="text-xs text-emerald-600 m-0 mt-0.5">Automatically included for leased vehicles</p>
+                    </div>
                   </div>
-                </div>
+                </template>
+                <template v-else>
+                  <div class="flex items-start gap-3 p-3 border border-surface-200 rounded-lg">
+                    <Checkbox v-model="form.opcf_5a" :binary="true" input-id="opcf_5a" class="mt-0.5" />
+                    <label for="opcf_5a" class="text-sm font-semibold text-surface-900 cursor-pointer">5A – Permission to Rent or Lease</label>
+                  </div>
+                </template>
                 <div class="p-3 border border-surface-200 rounded-lg">
                   <div class="flex items-center gap-3">
                     <Checkbox v-model="form.opcf_20" :binary="true" input-id="opcf_20" />
@@ -413,14 +420,21 @@
                     <Select v-model="form.opcf_20_limit" :options="OPCF20_OPTIONS" option-label="label" option-value="value" class="w-full" />
                   </div>
                 </div>
-                <div class="flex items-start gap-3 p-3 border rounded-lg"
-                  :class="form.ownership === 'leased' && !form.opcf_23a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'">
-                  <Checkbox v-model="form.opcf_23a" :binary="true" input-id="opcf_23a" class="mt-0.5" />
-                  <div>
-                    <label for="opcf_23a" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 23A</label>
-                    <p v-if="form.ownership === 'leased' && !form.opcf_23a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
+                <template v-if="form.ownership === 'financed'">
+                  <div class="flex items-start gap-3 p-3 border border-emerald-200 bg-emerald-50 rounded-lg">
+                    <i class="pi pi-lock text-emerald-600 mt-0.5"></i>
+                    <div>
+                      <span class="text-sm font-semibold text-surface-900">OPCF 23A</span>
+                      <p class="text-xs text-emerald-600 m-0 mt-0.5">Automatically included for financed vehicles</p>
+                    </div>
                   </div>
-                </div>
+                </template>
+                <template v-else>
+                  <div class="flex items-start gap-3 p-3 border border-surface-200 rounded-lg">
+                    <Checkbox v-model="form.opcf_23a" :binary="true" input-id="opcf_23a" class="mt-0.5" />
+                    <label for="opcf_23a" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 23A</label>
+                  </div>
+                </template>
                 <div class="p-3 border border-surface-200 rounded-lg">
                   <div class="flex items-center gap-3">
                     <Checkbox v-model="form.opcf_43" :binary="true" input-id="opcf_43" />
@@ -459,7 +473,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { api } from '@/services/api'
 import type { OntarioVehicle } from '@/services/coverageApi'
@@ -496,6 +510,12 @@ function emptyVehicle(): OntarioVehicle {
 
 const form = reactive<OntarioVehicle>(emptyVehicle())
 
+// Auto-apply required endorsements based on ownership
+watch(() => form.ownership, (val) => {
+  if (val === 'leased') form.opcf_5a = true
+  if (val === 'financed') form.opcf_23a = true
+})
+
 function rowClass(data: OntarioVehicle) {
   const idx = vehicles.value.indexOf(data)
   return idx === editingIndex.value ? 'bg-primary/5' : ''
@@ -512,9 +532,13 @@ function openAdd() {
 function openEdit(index: number) {
   const v = vehicles.value[index]
   Object.assign(form, JSON.parse(JSON.stringify(v)))
+  // Enforce auto-endorsements based on ownership
+  if (form.ownership === 'leased') form.opcf_5a = true
+  if (form.ownership === 'financed') form.opcf_23a = true
   lienholderSearch.value = v.lienholder_name ?? null
   editingIndex.value = index
   detailTab.value = 'details'
+  expandedRows.value = {}
   showPane.value = true
 }
 

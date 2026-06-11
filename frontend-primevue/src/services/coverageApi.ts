@@ -54,6 +54,7 @@ export interface OntarioDriverConviction {
   id: string
   date: string
   conviction_type: string
+  severity: 'MINOR' | 'MAJOR' | 'CRIMINAL' | null
 }
 
 export interface OntarioDriver {

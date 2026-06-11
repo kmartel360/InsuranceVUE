@@ -43,10 +43,16 @@
           <span class="text-sm text-surface-700">{{ data.g_date || '—' }}</span>
         </template>
       </Column>
-      <Column header="Claims" style="width:80px">
+      <Column header="Claims / Convictions" style="width:140px">
         <template #body="{ data }">
-          <span v-if="data.claims?.length" class="text-sm text-surface-700">{{ data.claims.length }}</span>
-          <span v-else class="text-surface-300 text-sm">0</span>
+          <div class="flex gap-2">
+            <span class="text-xs px-1.5 py-0.5 rounded" :class="data.claims?.length ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-surface-300'">
+              {{ data.claims?.length ?? 0 }} claim{{ (data.claims?.length ?? 0) !== 1 ? 's' : '' }}
+            </span>
+            <span class="text-xs px-1.5 py-0.5 rounded" :class="data.convictions?.length ? 'bg-red-50 text-red-700 font-semibold' : 'text-surface-300'">
+              {{ data.convictions?.length ?? 0 }} conv.
+            </span>
+          </div>
         </template>
       </Column>
       <Column style="width:80px">
@@ -58,71 +64,90 @@
         </template>
       </Column>
       <template #expansion="{ data }">
-        <div class="px-6 py-4 bg-surface-50 flex flex-col gap-4">
-          <div class="grid grid-cols-4 gap-4">
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Date of Birth</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.date_of_birth || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Gender</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.gender || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Marital Status</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.marital_status || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Retired</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.retired ? 'Yes' : 'No' }}</p>
-            </div>
-          </div>
-          <div class="grid grid-cols-4 gap-4">
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G1 Date</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.g1_date || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G2 Date</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.g2_date || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G Date</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.g_date || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Driver Training</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.drivers_training ? (data.drivers_training_date || 'Yes') : 'No' }}</p>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Continuously Insured Since</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.continuously_insured_since || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Current Company Since</p>
-              <p class="text-sm text-surface-700 m-0">{{ data.current_company_since || '—' }}</p>
-            </div>
-          </div>
-          <div v-if="data.claims?.length || data.convictions?.length" class="flex gap-6">
-            <div v-if="data.claims?.length">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Claims ({{ data.claims.length }})</p>
-              <div class="flex flex-col gap-1">
-                <div v-for="c in data.claims" :key="c.id" class="text-xs text-surface-700">
-                  {{ c.date }} — {{ c.at_fault ? 'At-Fault' : 'Not At-Fault' }}
-                  <span v-if="c.description" class="text-surface-500"> · {{ c.description }}</span>
+        <div class="px-6 py-4 bg-surface-50">
+          <div class="grid grid-cols-2 gap-6">
+
+            <!-- LEFT: Driver Info -->
+            <div class="flex flex-col gap-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Date of Birth</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.date_of_birth || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Gender</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.gender || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Marital Status</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.marital_status || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Retired</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.retired ? 'Yes' : 'No' }}</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G1 Date</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.g1_date || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G2 Date</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.g2_date || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G Date</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.g_date || '—' }}</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Driver Training</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.drivers_training ? (data.drivers_training_date || 'Yes') : 'No' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Continuously Insured</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.continuously_insured_since || '—' }}</p>
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Current Co. Since</p>
+                  <p class="text-sm text-surface-700 m-0">{{ data.current_company_since || '—' }}</p>
                 </div>
               </div>
             </div>
-            <div v-if="data.convictions?.length">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Convictions ({{ data.convictions.length }})</p>
-              <div class="flex flex-col gap-1">
-                <div v-for="c in data.convictions" :key="c.id" class="text-xs text-surface-700">
-                  {{ c.date }} — {{ c.conviction_type }}
+
+            <!-- RIGHT: Claims & Convictions -->
+            <div class="flex flex-col gap-4">
+              <!-- Claims -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Claims ({{ data.claims?.length ?? 0 }})</p>
+                <div v-if="!data.claims?.length" class="text-xs text-surface-300 italic">None</div>
+                <div v-else class="flex flex-col gap-1">
+                  <div v-for="c in data.claims" :key="c.id"
+                    class="flex gap-2 items-start text-xs border border-surface-200 rounded px-2 py-1.5 bg-white">
+                    <span class="font-semibold text-surface-900 whitespace-nowrap">{{ c.date || '—' }}</span>
+                    <Tag :severity="c.at_fault ? 'danger' : 'secondary'" :value="c.at_fault ? 'At-Fault' : 'Not At-Fault'" class="text-xs" />
+                    <span v-if="c.description" class="text-surface-500">{{ c.description }}</span>
+                  </div>
+                </div>
+              </div>
+              <!-- Convictions -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Convictions ({{ data.convictions?.length ?? 0 }})</p>
+                <div v-if="!data.convictions?.length" class="text-xs text-surface-300 italic">None</div>
+                <div v-else class="flex flex-col gap-1">
+                  <div v-for="c in data.convictions" :key="c.id"
+                    class="flex gap-2 items-start text-xs border border-surface-200 rounded px-2 py-1.5 bg-white">
+                    <span class="font-semibold text-surface-900 whitespace-nowrap">{{ c.date || '—' }}</span>
+                    <Tag :severity="c.severity === 'CRIMINAL' ? 'danger' : c.severity === 'MAJOR' ? 'warn' : 'secondary'"
+                      :value="c.severity || 'MINOR'" class="text-xs" />
+                    <span class="text-surface-700">{{ c.conviction_type }}</span>
+                  </div>
                 </div>
               </div>
             </div>
+
           </div>
         </div>
       </template>
@@ -188,7 +213,10 @@
                 <div class="grid grid-cols-2 gap-3">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Number</label>
-                    <InputText v-model="form.license_number" placeholder="e.g. A1234-56789-01234" class="w-full" />
+                    <InputMask v-model="form.license_number" mask="a9999-99999-99999" placeholder="M0000-00000-00000"
+                      :class="['w-full', licenseError ? 'p-invalid' : '']" @blur="validateLicense" />
+                    <span v-if="licenseError" class="text-xs text-red-500">{{ licenseError }}</span>
+                    <span v-else class="text-xs text-surface-400">Format: A####-#####-#####</span>
                   </div>
                   <div class="flex items-center gap-2 pt-5">
                     <Checkbox v-model="form.retired" :binary="true" input-id="retired" />
@@ -284,11 +312,16 @@
                   <div v-else class="flex flex-col gap-2">
                     <div v-for="(conv, ci) in form.convictions" :key="conv.id"
                       class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg">
-                      <div class="col-span-4 flex flex-col gap-1">
+                      <div class="col-span-2 flex flex-col gap-1">
                         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date</label>
                         <InputText v-model="conv.date" placeholder="YYYY-MM-DD" class="w-full" />
                       </div>
-                      <div class="col-span-7 flex flex-col gap-1">
+                      <div class="col-span-3 flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Severity</label>
+                        <Select v-model="conv.severity" :options="SEVERITY_OPTIONS" option-label="label" option-value="value"
+                          placeholder="Select…" class="w-full" />
+                      </div>
+                      <div class="col-span-4 flex flex-col gap-1">
                         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type of Conviction</label>
                         <InputText v-model="conv.conviction_type" placeholder="e.g. Speeding, Stop sign" class="w-full" />
                       </div>
@@ -336,6 +369,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
+import InputMask from 'primevue/inputmask'
 import { useToast } from 'primevue/usetoast'
 import type { OntarioDriver, OntarioDriverClaim, OntarioDriverConviction } from '@/services/coverageApi'
 import type { AccountMember } from '@/services/clientsApi'
@@ -374,6 +408,18 @@ function emptyDriver(): OntarioDriver {
 }
 
 const form = reactive<OntarioDriver>(emptyDriver())
+const licenseError = ref<string | null>(null)
+
+function validateLicense() {
+  const val = form.license_number
+  if (!val) { licenseError.value = null; return }
+  const clean = val.replace(/_/g, '')
+  if (clean.length > 0 && !/^[A-Za-z]\d{4}-\d{5}-\d{5}$/.test(clean)) {
+    licenseError.value = 'Must be in format A####-#####-#####'
+  } else {
+    licenseError.value = null
+  }
+}
 
 function fullName(d: Partial<OntarioDriver>): string {
   return [d.first_name, d.last_name].filter(Boolean).join(' ')
@@ -393,8 +439,10 @@ function openAdd() {
 
 function openEdit(index: number) {
   Object.assign(form, JSON.parse(JSON.stringify(drivers.value[index])))
+  licenseError.value = null
   editingIndex.value = index
   detailTab.value = 'profile'
+  expandedRows.value = {}
   showPane.value = true
 }
 
@@ -443,9 +491,15 @@ function removeClaim(index: number) { form.claims.splice(index, 1) }
 
 function addConviction() {
   if (!form.convictions) form.convictions = []
-  form.convictions.push({ id: `cv-${Date.now()}`, date: '', conviction_type: '' } as OntarioDriverConviction)
+  form.convictions.push({ id: `cv-${Date.now()}`, date: '', conviction_type: '', severity: null } as OntarioDriverConviction)
 }
 function removeConviction(index: number) { form.convictions.splice(index, 1) }
+
+const SEVERITY_OPTIONS = [
+  { label: 'Minor', value: 'MINOR' },
+  { label: 'Major', value: 'MAJOR' },
+  { label: 'Criminal', value: 'CRIMINAL' },
+]
 
 const GENDER_OPTIONS = [
   { label: 'Male', value: 'Male' }, { label: 'Female', value: 'Female' },
