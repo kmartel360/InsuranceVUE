@@ -2,6 +2,81 @@ import { api } from './api'
 
 // ─── Auto Coverage Types ──────────────────────────────────────────────────────
 
+/** Ontario-specific vehicle record — stored as JSON array in AutoCoverage.vehicles */
+export interface OntarioVehicle {
+  id: string
+  // Auto Details
+  year: number | null
+  make: string
+  model: string
+  vin: string
+  // Purchase Details
+  purchase_date: string | null
+  purchase_condition: 'new' | 'used' | 'demo' | null
+  km_at_purchase: number | null
+  // Ownership
+  ownership: 'owned' | 'leased' | 'financed' | null
+  lienholder_id: number | null
+  lienholder_name: string | null
+  // Coverages (null = not set, 'none' = declined)
+  liability_limit: number | null                          // 1M|2M|3M|4M|5M
+  dcpd_deductible: number | 'none' | null                 // 0|500|1000|none
+  collision_all_perils_type: 'none' | 'collision' | 'all_perils' | null
+  collision_all_perils_deductible: number | null          // 500-5000
+  comp_specified_type: 'none' | 'comprehensive' | 'specified_perils' | null
+  comp_specified_deductible: number | null                // 500-5000
+  // Endorsements
+  opcf_5a: boolean
+  opcf_20: boolean
+  opcf_20_limit: number | null                            // 1000+ in 500 steps
+  opcf_23a: boolean
+  opcf_43: boolean
+  opcf_43_months: number | null                           // 24|36|48|60
+  opcf_44: boolean
+  accident_waiver: boolean
+  minor_conviction_protection: boolean
+}
+
+/** Ontario-specific driver record — stored as JSON array in AutoCoverage.drivers */
+export interface OntarioDriverClaim {
+  id: string
+  date: string
+  at_fault: boolean
+  description: string
+}
+
+export interface OntarioDriverConviction {
+  id: string
+  date: string
+  conviction_type: string
+}
+
+export interface OntarioDriver {
+  id: string
+  // Profile
+  first_name: string
+  last_name: string
+  relationship: string | null
+  marital_status: string | null
+  gender: string | null
+  license_number: string | null
+  date_of_birth: string | null
+  retired: boolean
+  // Licensing
+  g1_date: string | null
+  g2_date: string | null
+  g_date: string | null
+  drivers_training: boolean
+  drivers_training_date: string | null
+  // Insurance History
+  continuously_insured_since: string | null
+  current_company_since: string | null
+  // Claims & Convictions
+  claims: OntarioDriverClaim[]
+  convictions: OntarioDriverConviction[]
+}
+
+// Legacy types (kept for backward compatibility reference)
 export interface ClaimsHistory {
   date?: string
   description?: string
@@ -92,8 +167,8 @@ export interface Vehicle {
 
 export interface AutoCoverage {
   policy_id?: number
-  drivers: Driver[]
-  vehicles: Vehicle[]
+  drivers: OntarioDriver[]
+  vehicles: OntarioVehicle[]
 }
 
 // ─── Commercial Coverage Types ────────────────────────────────────────────────

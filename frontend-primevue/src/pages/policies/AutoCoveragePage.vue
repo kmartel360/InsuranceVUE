@@ -28,21 +28,23 @@
     <div v-else>
       <Tabs v-model:value="activeTab">
         <TabList>
-          <Tab value="drivers">
-            Drivers
-            <Badge v-if="coverage.drivers.length" :value="coverage.drivers.length" class="ml-2" />
-          </Tab>
           <Tab value="vehicles">
+            <i class="pi pi-car mr-2" />
             Vehicles
             <Badge v-if="coverage.vehicles.length" :value="coverage.vehicles.length" class="ml-2" />
           </Tab>
+          <Tab value="drivers">
+            <i class="pi pi-id-card mr-2" />
+            Drivers
+            <Badge v-if="coverage.drivers.length" :value="coverage.drivers.length" class="ml-2" />
+          </Tab>
         </TabList>
         <TabPanels>
-          <TabPanel value="drivers">
-            <DriversSection v-model="coverage.drivers" class="pt-2" />
-          </TabPanel>
           <TabPanel value="vehicles">
-            <VehiclesSection v-model="coverage.vehicles" :drivers="coverage.drivers" class="pt-2" />
+            <VehiclesSection v-model="coverage.vehicles" class="pt-2" />
+          </TabPanel>
+          <TabPanel value="drivers">
+            <DriversSection v-model="coverage.drivers" :account-members="accountMembers" class="pt-2" />
           </TabPanel>
         </TabPanels>
       </Tabs>
@@ -65,6 +67,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { autoCoverageApi, type AutoCoverage } from '@/services/coverageApi'
 import { api } from '@/services/api'
+import { clientsApi, type AccountMember } from '@/services/clientsApi'
 import DriversSection from '@/components/coverage/DriversSection.vue'
 import VehiclesSection from '@/components/coverage/VehiclesSection.vue'
 
@@ -79,7 +82,8 @@ const loading = ref(true)
 const saving = ref(false)
 const loadError = ref<string | null>(null)
 const policy = ref<any>(null)
-const activeTab = ref('drivers')
+const accountMembers = ref<AccountMember[]>([])
+const activeTab = ref('vehicles')
 
 const coverage = reactive<AutoCoverage>({
   drivers: [],
@@ -122,6 +126,13 @@ async function loadPolicy() {
   try {
     const res = await api.get(`/policies/${policyId.value}`)
     policy.value = res.data
+    // Load client members for driver import (non-critical)
+    if (res.data?.customer_code) {
+      try {
+        const membersRes = await clientsApi.listMembers(res.data.customer_code)
+        accountMembers.value = (membersRes as any)?.data ?? membersRes as any
+      } catch { /* non-critical */ }
+    }
   } catch {
     // Non-critical — header info only
   }
