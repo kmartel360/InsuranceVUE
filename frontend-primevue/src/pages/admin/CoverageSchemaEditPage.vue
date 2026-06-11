@@ -186,12 +186,125 @@
                       v-if="expandedFieldKey === `${si}-${fi}`"
                       class="border border-primary/20 rounded-lg bg-white px-4 py-4 mb-1"
                     >
-                      <InlineFieldEditor
-                        :section-idx="si"
-                        :field-idx="fi"
-                        :sections="form.sections"
-                        @close="expandedFieldKey = null"
-                      />
+                      <!-- Layout types: heading / divider only need Label + Type -->
+                      <div
+                        v-if="editingField.type === 'heading' || editingField.type === 'divider'"
+                        class="grid grid-cols-2 gap-3 mb-3"
+                      >
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Label</label>
+                          <InputText v-model="editingField.label" class="w-full" placeholder="Heading text" />
+                        </div>
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Type</label>
+                          <Select v-model="editingField.type" :options="fieldTypeOptions" option-label="label" option-value="value" class="w-full" />
+                        </div>
+                      </div>
+
+                      <!-- Regular fields: Label, Key, Type, Width -->
+                      <div v-else class="grid grid-cols-2 gap-3 mb-3">
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                            Label <span class="text-red-500">*</span>
+                          </label>
+                          <InputText v-model="editingField.label" class="w-full" @input="editingAutoKey" />
+                        </div>
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                            Key <span class="text-red-500">*</span>
+                          </label>
+                          <InputText v-model="editingField.key" class="w-full" placeholder="field_key" />
+                        </div>
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Type</label>
+                          <Select v-model="editingField.type" :options="fieldTypeOptions" option-label="label" option-value="value" class="w-full" />
+                        </div>
+                        <div>
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Width</label>
+                          <Select
+                            :model-value="editingField.width ?? 'full'"
+                            :options="fieldWidthOptions"
+                            option-label="label"
+                            option-value="value"
+                            class="w-full"
+                            @update:model-value="editingField.width = $event"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Placeholder (non-layout) -->
+                      <div
+                        v-if="editingField.type !== 'heading' && editingField.type !== 'divider'"
+                        class="mb-3"
+                      >
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Placeholder</label>
+                        <InputText
+                          :model-value="editingField.placeholder ?? ''"
+                          class="w-full"
+                          @update:model-value="editingField.placeholder = $event ?? ''"
+                        />
+                      </div>
+
+                      <!-- Options (select / radio) -->
+                      <div
+                        v-if="editingField.type === 'select' || editingField.type === 'radio'"
+                        class="mb-3"
+                      >
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                          Options
+                          <span class="text-xs text-surface-400 font-normal normal-case tracking-normal ml-1">(one per line)</span>
+                        </label>
+                        <Textarea v-model="editingOptionsText" rows="4" class="w-full" placeholder="Option A&#10;Option B&#10;Option C" />
+                      </div>
+
+                      <!-- Conditional show_if -->
+                      <div
+                        v-if="editingField.type !== 'heading' && editingField.type !== 'divider'"
+                        class="mb-3"
+                      >
+                        <div class="flex items-center gap-2 mb-2">
+                          <Checkbox v-model="editingShowIfEnabled" :binary="true" :input-id="`cond-${si}-${fi}`" />
+                          <label :for="`cond-${si}-${fi}`" class="text-xs font-semibold text-surface-500 uppercase tracking-wider cursor-pointer">
+                            Conditional (Show If)
+                          </label>
+                        </div>
+                        <div v-if="editingShowIfEnabled" class="grid grid-cols-2 gap-3 pl-6">
+                          <div>
+                            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">When field key</label>
+                            <AutoComplete
+                              v-model="editingShowIfFieldKey"
+                              :suggestions="editingShowIfSuggestions"
+                              placeholder="other_field_key"
+                              class="w-full"
+                              @complete="filterShowIfSuggestions"
+                            />
+                          </div>
+                          <div>
+                            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Equals value</label>
+                            <InputText v-model="editingShowIfValue" placeholder="true / false / text / number" class="w-full" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Required (non-layout, non-checkbox) -->
+                      <div
+                        v-if="editingField.type !== 'heading' && editingField.type !== 'divider' && editingField.type !== 'checkbox'"
+                        class="flex items-center gap-2 mb-3"
+                      >
+                        <Checkbox
+                          :model-value="editingField.required ?? false"
+                          :binary="true"
+                          :input-id="`req-${si}-${fi}`"
+                          @update:model-value="editingField.required = $event"
+                        />
+                        <label :for="`req-${si}-${fi}`" class="text-sm text-surface-700 cursor-pointer">Required</label>
+                      </div>
+
+                      <!-- Footer -->
+                      <div class="flex justify-end gap-2 pt-2 border-t border-surface-100">
+                        <Button label="Cancel" severity="secondary" size="small" @click="expandedFieldKey = null" />
+                        <Button label="Apply" icon="pi pi-check" size="small" @click="applyFieldEdit" />
+                      </div>
                     </div>
                   </template>
                 </VueDraggable>
@@ -247,7 +360,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, defineComponent, resolveComponent, h } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { VueDraggable } from 'vue-draggable-plus'
@@ -313,13 +426,102 @@ const form = reactive<{
   sections: [],
 })
 
-// ─── Inline field expansion ───────────────────────────────────────────────────
+// ─── Inline field expansion + editing state ─────────────────────────────────
 
 const expandedFieldKey = ref<string | null>(null)
+const editingSectionIdx = ref(-1)
+const editingFieldIdx = ref(-1)
+
+const editingField = reactive<CoverageFieldDef>({ key: '', label: '', type: 'text' })
+const editingShowIfEnabled = ref(false)
+const editingShowIfFieldKey = ref('')
+const editingShowIfValue = ref('')
+const editingOptionsText = ref('')
+const editingShowIfSuggestions = ref<string[]>([])
+
+const editingSiblingKeys = computed<string[]>(() => {
+  const si = editingSectionIdx.value
+  const fi = editingFieldIdx.value
+  if (si < 0) return []
+  return (form.sections[si]?.fields ?? [])
+    .filter((_, i) => i !== fi)
+    .map(f => f.key)
+    .filter((k): k is string => !!k)
+})
+
+function filterShowIfSuggestions(event: { query: string }) {
+  editingShowIfSuggestions.value = editingSiblingKeys.value.filter(k =>
+    k.toLowerCase().includes(event.query.toLowerCase())
+  )
+}
+
+function openFieldEditor(si: number, fi: number) {
+  const field = form.sections[si]?.fields[fi]
+  if (!field) return
+  editingSectionIdx.value = si
+  editingFieldIdx.value = fi
+  editingField.key = field.key ?? ''
+  editingField.label = field.label ?? ''
+  editingField.type = field.type ?? 'text'
+  editingField.width = field.width ?? 'full'
+  editingField.required = field.required ?? false
+  editingField.placeholder = field.placeholder ?? ''
+  editingShowIfEnabled.value = !!field.show_if
+  editingShowIfFieldKey.value = field.show_if?.field ?? ''
+  editingShowIfValue.value = field.show_if?.value !== undefined ? String(field.show_if.value) : ''
+  editingOptionsText.value = (field.options ?? []).join('\n')
+}
 
 function toggleFieldExpand(si: number, fi: number) {
   const key = `${si}-${fi}`
-  expandedFieldKey.value = expandedFieldKey.value === key ? null : key
+  if (expandedFieldKey.value === key) {
+    expandedFieldKey.value = null
+  } else {
+    openFieldEditor(si, fi)
+    expandedFieldKey.value = key
+  }
+}
+
+function editingAutoKey() {
+  if (!editingField.key) editingField.key = toKey(editingField.label ?? '')
+}
+
+function applyFieldEdit() {
+  const si = editingSectionIdx.value
+  const fi = editingFieldIdx.value
+  const field = form.sections[si]?.fields[fi]
+  if (!field) return
+  const isLayout = editingField.type === 'heading' || editingField.type === 'divider'
+  if (!isLayout && (!editingField.key?.trim() || !editingField.label?.trim())) {
+    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Label and Key are required', life: 3000 })
+    return
+  }
+  field.key = editingField.key
+  field.label = editingField.label
+  field.type = editingField.type
+  if (editingField.width) field.width = editingField.width
+  else delete field.width
+  if (editingField.required !== undefined) field.required = editingField.required
+  else delete field.required
+  const trimmedPlaceholder = editingField.placeholder?.trim()
+  if (trimmedPlaceholder) field.placeholder = trimmedPlaceholder
+  else delete field.placeholder
+  const hasOptions = editingField.type === 'select' || editingField.type === 'radio'
+  if (hasOptions) {
+    field.options = editingOptionsText.value.split('\n').map((s: string) => s.trim()).filter(Boolean)
+  } else {
+    delete field.options
+  }
+  if (editingShowIfEnabled.value && editingShowIfFieldKey.value.trim()) {
+    let val: unknown = editingShowIfValue.value
+    if (val === 'true') val = true
+    else if (val === 'false') val = false
+    else if (!isNaN(Number(val as string)) && (val as string) !== '') val = Number(val as string)
+    field.show_if = { field: editingShowIfFieldKey.value.trim(), value: val }
+  } else {
+    delete field.show_if
+  }
+  expandedFieldKey.value = null
 }
 
 // ─── Add-field toolbar buttons ────────────────────────────────────────────────
@@ -335,6 +537,26 @@ const addFieldButtons = [
   { type: 'textarea',  label: 'Textarea', icon: 'pi pi-align-left' },
   { type: 'heading',   label: 'Heading',  icon: 'pi pi-minus' },
   { type: 'divider',   label: 'Divider',  icon: 'pi pi-minus' },
+]
+
+const fieldTypeOptions: Array<{ label: string; value: FieldType }> = [
+  { label: 'Text',             value: 'text' },
+  { label: 'Number',           value: 'number' },
+  { label: 'Currency ($)',     value: 'currency' },
+  { label: 'Date',             value: 'date' },
+  { label: 'Checkbox',         value: 'checkbox' },
+  { label: 'Select (dropdown)', value: 'select' },
+  { label: 'Radio Buttons',    value: 'radio' },
+  { label: 'Textarea',         value: 'textarea' },
+  { label: '— Heading (layout)', value: 'heading' },
+  { label: '— Divider (layout)', value: 'divider' },
+]
+
+const fieldWidthOptions: Array<{ label: string; value: FieldWidth }> = [
+  { label: 'Full (12/12)',    value: 'full' },
+  { label: 'Half (6/12)',     value: 'half' },
+  { label: 'Third (4/12)',    value: 'third' },
+  { label: 'Quarter (3/12)', value: 'quarter' },
 ]
 
 // ─── Static option lists ──────────────────────────────────────────────────────
@@ -431,6 +653,7 @@ function addField(si: number, type: FieldType) {
   form.sections[si].fields.push(newField)
   if (!isLayout) {
     const fi = form.sections[si].fields.length - 1
+    openFieldEditor(si, fi)
     expandedFieldKey.value = `${si}-${fi}`
   }
 }
@@ -480,153 +703,4 @@ async function save() {
   }
 }
 
-// ─── Inline FieldEditor component ─────────────────────────────────────────────
-// Defined here so it has access to the file-level toKey() helper
-
-const InlineFieldEditor = defineComponent({
-  name: 'InlineFieldEditor',
-  props: {
-    sectionIdx: { type: Number, required: true },
-    fieldIdx:   { type: Number, required: true },
-    sections:   { type: Array as () => CoverageSectionDef[], required: true },
-  },
-  emits: ['close'],
-  setup(props, { emit }) {
-    const field = computed(() => props.sections[props.sectionIdx]?.fields[props.fieldIdx])
-
-    const local = reactive<CoverageFieldDef>(JSON.parse(JSON.stringify(field.value ?? { key: '', label: '', type: 'text', width: 'half' })))
-    const showIfEnabled = ref(!!field.value?.show_if)
-    const showIfFieldKey = ref(field.value?.show_if?.field ?? '')
-    const showIfValue = ref(field.value?.show_if?.value !== undefined ? String(field.value.show_if.value) : '')
-    const optionsText = ref((field.value?.options ?? []).join('\n'))
-
-    const isLayout = computed(() => local.type === 'heading' || local.type === 'divider')
-    const hasOptions = computed(() => local.type === 'select' || local.type === 'radio')
-
-    const siblingKeys = computed<string[]>(() =>
-      (props.sections[props.sectionIdx]?.fields ?? [])
-        .filter((_, i) => i !== props.fieldIdx)
-        .map(f => f.key)
-        .filter(Boolean)
-    )
-
-    function autoKey() {
-      if (!local.key) local.key = toKey(local.label ?? '')
-    }
-
-    function apply() {
-      if (!isLayout.value && (!local.key?.trim() || !local.label?.trim())) {
-        return
-      }
-      if (hasOptions.value) {
-        local.options = optionsText.value.split('\n').map((s: string) => s.trim()).filter(Boolean)
-      } else {
-        delete local.options
-      }
-      if (showIfEnabled.value && showIfFieldKey.value.trim()) {
-        let val: unknown = showIfValue.value
-        if (val === 'true') val = true
-        else if (val === 'false') val = false
-        else if (!isNaN(Number(val as string)) && (val as string) !== '') val = Number(val as string)
-        local.show_if = { field: showIfFieldKey.value.trim(), value: val }
-      } else {
-        delete local.show_if
-      }
-      Object.assign(field.value!, local)
-      emit('close')
-    }
-
-    const typeOpts: Array<{ label: string; value: FieldType }> = [
-      { label: 'Text', value: 'text' },
-      { label: 'Number', value: 'number' },
-      { label: 'Currency ($)', value: 'currency' },
-      { label: 'Date', value: 'date' },
-      { label: 'Checkbox', value: 'checkbox' },
-      { label: 'Select (dropdown)', value: 'select' },
-      { label: 'Radio Buttons', value: 'radio' },
-      { label: 'Textarea', value: 'textarea' },
-      { label: '— Heading (layout)', value: 'heading' },
-      { label: '— Divider (layout)', value: 'divider' },
-    ]
-    const widthOpts: Array<{ label: string; value: FieldWidth }> = [
-      { label: 'Full (12/12)', value: 'full' },
-      { label: 'Half (6/12)', value: 'half' },
-      { label: 'Third (4/12)', value: 'third' },
-      { label: 'Quarter (3/12)', value: 'quarter' },
-    ]
-
-    return () => {
-      const RC = resolveComponent
-      const LField = (label: string, req = false) => h('label', {
-        class: 'text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block',
-      }, [label, req ? h('span', { class: 'text-red-500 ml-0.5' }, '*') : null])
-
-      const rows: ReturnType<typeof h>[] = []
-
-      // Label + Key / Label + Type for layout
-      if (isLayout.value) {
-        rows.push(h('div', { class: 'grid grid-cols-2 gap-3 mb-3' }, [
-          h('div', {}, [LField('Label'), h(RC('InputText'), { class: 'w-full', modelValue: local.label, 'onUpdate:modelValue': (v: string) => { local.label = v } })]),
-          h('div', {}, [LField('Type'), h(RC('Select'), { class: 'w-full', modelValue: local.type, 'onUpdate:modelValue': (v: FieldType) => { local.type = v }, options: typeOpts, optionLabel: 'label', optionValue: 'value' })]),
-        ]))
-      } else {
-        rows.push(h('div', { class: 'grid grid-cols-2 gap-3 mb-3' }, [
-          h('div', {}, [LField('Label', true), h(RC('InputText'), { class: 'w-full', modelValue: local.label, 'onUpdate:modelValue': (v: string) => { local.label = v; autoKey() } })]),
-          h('div', {}, [LField('Key', true), h(RC('InputText'), { class: 'w-full', placeholder: 'field_key', modelValue: local.key, 'onUpdate:modelValue': (v: string) => { local.key = v } })]),
-          h('div', {}, [LField('Type'), h(RC('Select'), { class: 'w-full', modelValue: local.type, 'onUpdate:modelValue': (v: FieldType) => { local.type = v }, options: typeOpts, optionLabel: 'label', optionValue: 'value' })]),
-          h('div', {}, [LField('Width'), h(RC('Select'), { class: 'w-full', modelValue: local.width ?? 'full', 'onUpdate:modelValue': (v: FieldWidth) => { local.width = v }, options: widthOpts, optionLabel: 'label', optionValue: 'value' })]),
-        ]))
-        // Placeholder
-        rows.push(h('div', { class: 'mb-3' }, [
-          LField('Placeholder'),
-          h(RC('InputText'), { class: 'w-full', modelValue: local.placeholder ?? '', 'onUpdate:modelValue': (v: string) => { local.placeholder = v } }),
-        ]))
-      }
-
-      // Options for select/radio
-      if (hasOptions.value) {
-        rows.push(h('div', { class: 'mb-3' }, [
-          LField('Options (one per line)'),
-          h(RC('Textarea'), { class: 'w-full', rows: 4, modelValue: optionsText.value, 'onUpdate:modelValue': (v: string) => { optionsText.value = v } }),
-        ]))
-      }
-
-      // Conditional show_if (non-layout)
-      if (!isLayout.value) {
-        rows.push(h('div', { class: 'mb-3' }, [
-          h('div', { class: 'flex items-center gap-2 mb-2' }, [
-            h(RC('Checkbox'), { binary: true, inputId: `si-${props.sectionIdx}-${props.fieldIdx}`, modelValue: showIfEnabled.value, 'onUpdate:modelValue': (v: boolean) => { showIfEnabled.value = v } }),
-            h('label', { for: `si-${props.sectionIdx}-${props.fieldIdx}`, class: 'text-xs font-semibold text-surface-500 uppercase tracking-wider cursor-pointer' }, 'Conditional (Show If)'),
-          ]),
-          showIfEnabled.value ? h('div', { class: 'grid grid-cols-2 gap-3 pl-6' }, [
-            h('div', {}, [
-              LField('When field key'),
-              h(RC('AutoComplete'), { class: 'w-full', placeholder: 'other_field_key', modelValue: showIfFieldKey.value, 'onUpdate:modelValue': (v: string) => { showIfFieldKey.value = v }, suggestions: siblingKeys.value.filter((k: string) => k.startsWith(showIfFieldKey.value)) }),
-            ]),
-            h('div', {}, [
-              LField('Equals value'),
-              h(RC('InputText'), { class: 'w-full', placeholder: 'true / false / text / number', modelValue: showIfValue.value, 'onUpdate:modelValue': (v: string) => { showIfValue.value = v } }),
-            ]),
-          ]) : null,
-        ]))
-
-        // Required (skip for checkbox type)
-        if (local.type !== 'checkbox') {
-          rows.push(h('div', { class: 'flex items-center gap-2 mb-3' }, [
-            h(RC('Checkbox'), { binary: true, inputId: `req-${props.sectionIdx}-${props.fieldIdx}`, modelValue: local.required ?? false, 'onUpdate:modelValue': (v: boolean) => { local.required = v } }),
-            h('label', { for: `req-${props.sectionIdx}-${props.fieldIdx}`, class: 'text-sm text-surface-700 cursor-pointer' }, 'Required'),
-          ]))
-        }
-      }
-
-      // Footer
-      rows.push(h('div', { class: 'flex justify-end gap-2 pt-2 border-t border-surface-100 mt-1' }, [
-        h(RC('Button'), { label: 'Cancel', severity: 'secondary', size: 'small', onClick: () => emit('close') }),
-        h(RC('Button'), { label: 'Apply', icon: 'pi pi-check', size: 'small', onClick: apply }),
-      ]))
-
-      return h('div', {}, rows)
-    }
-  },
-})
 </script>
