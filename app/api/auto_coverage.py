@@ -156,19 +156,31 @@ def extract_auto_coverage_from_pdf():
             f"{len(extracted_data.get('vehicles', []))} vehicle(s), "
             f"{len(extracted_data.get('drivers', []))} driver(s)"
         )
+        # Log raw page text to help debug extraction issues
+        for i, page_text in enumerate(extracted_data.get('metadata', {}).get('pages_text', []), 1):
+            current_app.logger.debug(f"[PDF Extract] Page {i} text:\n{page_text[:2000]}")
         
         # Clean up temp file
         os.remove(temp_path)
         
+        # Strip raw page text from metadata (too large for response) but keep for logs
+        pages_text = extracted_data.get('metadata', {}).pop('pages_text', [])
+
         current_app.logger.info(f"[PDF Extract] Successfully extracted data from {file.filename}")
         current_app.logger.debug(f"[PDF Extract] Found {len(extracted_data.get('drivers', []))} drivers, "
                                 f"{len(extracted_data.get('vehicles', []))} vehicles")
-        
+
         return jsonify({
             'success': True,
             'data': extracted_data,
             'message': f'Extracted {len(extracted_data.get("drivers", []))} driver(s) and '
-                       f'{len(extracted_data.get("vehicles", []))} vehicle(s)'
+                       f'{len(extracted_data.get("vehicles", []))} vehicle(s)',
+            'debug': {
+                'pages': [
+                    {'page': i + 1, 'chars': len(t), 'text': t[:3000]}
+                    for i, t in enumerate(pages_text)
+                ]
+            },
         })
         
     except Exception as e:
