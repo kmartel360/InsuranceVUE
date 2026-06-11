@@ -27,7 +27,7 @@ from typing import Optional, Tuple
 
 import models
 from app.extensions import db
-from app.services.policy_event_service import PolicyEventHandler
+from app.services.policy_event_handler import PolicyEventHandler
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from app.services import ledger_service
 # PolicySchema is imported here rather than inside _renew() to keep imports
@@ -261,15 +261,6 @@ class PolicyLifecycleService:
 
         _current_user_id = current_user.id if current_user else None
 
-        # Resolve branch_id (User.branch_id → UCA fallback)
-        _resolved_branch_id = current_user.branch_id if current_user else None
-        if not _resolved_branch_id and current_user:
-            _uca = models.UserCommissionAgreement.query.filter_by(
-                user_id=current_user.id, is_active=True
-            ).order_by(models.UserCommissionAgreement.id.desc()).first()
-            if _uca:
-                _resolved_branch_id = _uca.branch_id
-
         event_data = {
             'transaction_type': transaction_type,
             'start_date': start_date,
@@ -290,7 +281,7 @@ class PolicyLifecycleService:
         if action == 'renewal':
             return cls._renew(
                 policy, data, event_data,
-                _current_user_id, _resolved_branch_id, handler,
+                _current_user_id, current_user, handler,
             )
 
         # All non-renewal actions: attach event to the existing policy
@@ -307,22 +298,33 @@ class PolicyLifecycleService:
         data: dict,
         event_data: dict,
         current_user_id: Optional[int],
-        resolved_branch_id: Optional[int],
+        current_user,
         handler: PolicyEventHandler,
     ) -> Tuple[models.Policy, models.PolicyEvent]:
         """Create a new policy term for renewal and attach the RWL event."""
         # PolicySchema imported at module level (top of file) — no inline import needed
 
+        # Resolve branch_id for the new term: User.branch_id → UCA fallback.
+        # This lookup only runs for renewals so it does not add unnecessary queries
+        # on cancellations, endorsements, etc.
+        resolved_branch_id = current_user.branch_id if current_user else None
+        if not resolved_branch_id and current_user:
+            _uca = models.UserCommissionAgreement.query.filter_by(
+                user_id=current_user.id, is_active=True
+            ).order_by(models.UserCommissionAgreement.id.desc()).first()
+            if _uca:
+                resolved_branch_id = _uca.branch_id
+
         start_date = data['start_date']
         start_date_obj = (
-            datetime.strptime(start_date, '%Y-%m-%d').date()
+            date.fromisoformat(start_date)
             if isinstance(start_date, str) else start_date
         )
 
         expiry_date = data.get('expiry_date')
         if expiry_date:
             expiry_date_obj = (
-                datetime.strptime(expiry_date, '%Y-%m-%d').date()
+                date.fromisoformat(expiry_date)
                 if isinstance(expiry_date, str) else expiry_date
             )
         else:
@@ -394,7 +396,6 @@ class PolicyLifecycleService:
         # Mark old term as renewed
         policy.is_active = False
         policy.policy_status = 'renewed'
-        db.session.add(policy)
 
         # Copy named insureds to the new term.
         # Prefer the explicit selection from the action payload; fall back to copying

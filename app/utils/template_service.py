@@ -5,22 +5,22 @@ Handles Word template processing using docxtpl library.
 Provides methods for extracting variables, saving templates, and generating documents.
 """
 
+import logging
 import os
-import sys
 import uuid
 import json
-import subprocess
-import platform
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
-from docx import Document as DocxDocument
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document, DocumentCategory
 from app.utils.document_service import DocumentService
+from app.utils.pdf_conversion import convert_docx_to_pdf
+
+logger = logging.getLogger(__name__)
 
 
 class TemplateService:
@@ -49,99 +49,6 @@ class TemplateService:
             return int(mb) * 1024 * 1024
         except Exception:
             return cls.MAX_FILE_SIZE
-    
-    @staticmethod
-    def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
-        """
-        Convert DOCX to PDF using platform-appropriate method.
-        
-        Args:
-            docx_path: Path to source .docx file
-            pdf_path: Path to output .pdf file
-            
-        Returns:
-            True if conversion succeeded, False otherwise
-        """
-        try:
-            # Detect platform
-            is_windows = platform.system() == 'Windows'
-            
-            if is_windows:
-                # Windows: Use docx2pdf (requires Microsoft Word)
-                try:
-                    from docx2pdf import convert
-                    convert(docx_path, pdf_path)
-                    # Set file permissions and ownership for Docker/Unraid compatibility
-                    try:
-                        os.chmod(pdf_path, 0o666)
-                        puid = os.environ.get('PUID')
-                        pgid = os.environ.get('PGID')
-                        if puid and pgid:
-                            os.chown(pdf_path, int(puid), int(pgid))
-                    except Exception:
-                        pass
-                    return True
-                except Exception as e:
-                    print(f"docx2pdf conversion failed: {e}")
-                    return False
-            else:
-                # Linux/Docker: Use LibreOffice
-                try:
-                    # Try soffice command (LibreOffice)
-                    # --headless: run without GUI
-                    # --convert-to pdf: output format
-                    # --outdir: output directory
-                    # -env:UserInstallation: specify user profile location to avoid permission issues
-                    output_dir = os.path.dirname(pdf_path)
-                    user_profile = os.environ.get('HOME', '/tmp') + '/.config/libreoffice/4/user'
-                    result = subprocess.run(
-                        [
-                            'soffice',
-                            '--headless',
-                            '--norestore',
-                            '--nofirststartwizard',
-                            f'-env:UserInstallation=file://{user_profile}',
-                            '--convert-to', 'pdf',
-                            '--outdir', output_dir,
-                            docx_path
-                        ],
-                        capture_output=True,
-                        text=True,
-                        timeout=60
-                    )
-                    
-                    if result.returncode == 0:
-                        # LibreOffice outputs with same basename, need to rename
-                        base_name = os.path.basename(docx_path).replace('.docx', '.pdf')
-                        temp_pdf = os.path.join(output_dir, base_name)
-                        if os.path.exists(temp_pdf) and temp_pdf != pdf_path:
-                            os.rename(temp_pdf, pdf_path)
-                        # Set file permissions and ownership for Docker/Unraid compatibility
-                        if os.path.exists(pdf_path):
-                            try:
-                                os.chmod(pdf_path, 0o666)
-                                puid = os.environ.get('PUID')
-                                pgid = os.environ.get('PGID')
-                                if puid and pgid:
-                                    os.chown(pdf_path, int(puid), int(pgid))
-                            except Exception:
-                                pass
-                        return os.path.exists(pdf_path)
-                    else:
-                        print(f"LibreOffice conversion failed: {result.stderr}")
-                        return False
-                except FileNotFoundError:
-                    print("LibreOffice not found. Install with: apt-get install libreoffice-writer")
-                    return False
-                except subprocess.TimeoutExpired:
-                    print("PDF conversion timed out")
-                    return False
-                except Exception as e:
-                    print(f"LibreOffice conversion error: {e}")
-                    return False
-        except Exception as e:
-            print(f"PDF conversion error: {e}")
-            return False
     
     @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
@@ -279,10 +186,10 @@ class TemplateService:
             )
             
             db.session.add(template)
-            db.session.commit()
-            
+            db.session.flush()
+
             return template
-            
+
         except Exception as e:
             # Clean up file if database operation fails
             if os.path.exists(file_path):
@@ -357,8 +264,8 @@ class TemplateService:
                 else:
                     context[var_name] = value
             except Exception as e:
-                # Log error but continue (template may have optional fields)
-                print(f"Warning: Failed to resolve {var_name}: {e}")
+                # Log but continue — templates may have optional fields
+                logger.warning("Failed to resolve field '%s': %s", var_name, e)
                 context[var_name] = ""
         
         # Process custom field values with proper type handling
@@ -392,7 +299,7 @@ class TemplateService:
                     context[field_name] = ''
         except Exception as e:
             # If custom fields parsing fails, fall back to direct values
-            print(f"Warning: Failed to process custom fields: {e}")
+            logger.warning("Failed to process custom fields: %s", e)
             context.update(custom_values)
         
         # Add automatic system fields
@@ -533,19 +440,20 @@ class TemplateService:
             doc.save(temp_docx_path)
             DocumentService.set_file_permissions(Path(temp_docx_path))
 
-            # Convert to PDF using platform-appropriate method
-            conversion_success = TemplateService.convert_docx_to_pdf(temp_docx_path, output_path)
+            # Convert to PDF using shared pdf_conversion module
+            from pathlib import Path as _Path
+            conversion_success = convert_docx_to_pdf(temp_docx_path, output_path)
 
             if conversion_success:
                 # Delete temporary .docx file after successful conversion
                 if os.path.exists(temp_docx_path):
                     try:
                         os.remove(temp_docx_path)
-                    except:
-                        pass  # Ignore cleanup errors
+                    except OSError:
+                        pass
             else:
-                # If PDF conversion fails, fall back to keeping the .docx
-                print(f"Warning: PDF conversion failed. Using .docx format instead.")
+                # PDF conversion failed — keep the .docx as fallback
+                logger.warning("PDF conversion failed for template '%s'; falling back to .docx", template.name)
                 output_path = temp_docx_path
                 stored_filename = stored_filename.replace('.pdf', '.docx')
                 output_filename = output_filename.replace('.pdf', '.docx')
