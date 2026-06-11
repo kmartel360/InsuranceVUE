@@ -147,11 +147,19 @@ def extract_auto_coverage_from_pdf():
             temp_path = temp_file.name
             file.save(temp_path)
         
-        # Extract data from PDF
-        from app.services.pdf_extractor import InsurancePDFExtractor
-        
-        extractor = InsurancePDFExtractor(temp_path)
-        extracted_data = extractor.extract_all()
+        # Extract data from PDF — try Applied Systems format first, fall back to generic
+        try:
+            from app.services.applied_systems_auto_extractor import AppliedSystemsExtractor
+            extractor = AppliedSystemsExtractor(temp_path)
+            extracted_data = extractor.extract_all()
+            # If we got nothing useful, fall back to generic extractor
+            if not extracted_data.get('vehicles') and not extracted_data.get('drivers'):
+                raise ValueError("No data found with Applied Systems parser — trying generic")
+        except Exception as applied_err:
+            current_app.logger.warning(f"[PDF Extract] Applied Systems parser failed: {applied_err}. Falling back to generic.")
+            from app.services.pdf_extractor import InsurancePDFExtractor
+            generic_extractor = InsurancePDFExtractor(temp_path)
+            extracted_data = generic_extractor.extract_all()
         
         # Clean up temp file
         os.remove(temp_path)
