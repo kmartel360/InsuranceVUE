@@ -18,6 +18,11 @@ export interface OntarioVehicle {
   ownership: 'owned' | 'leased' | 'financed' | null
   lienholder_id: number | null
   lienholder_name: string | null
+  lienholder_address1: string | null
+  lienholder_address2: string | null
+  lienholder_city: string | null
+  lienholder_province: string | null
+  lienholder_postal_code: string | null
   // Coverages (null = not set, 'none' = declined)
   liability_limit: number | null                          // 1M|2M|3M|4M|5M
   dcpd_deductible: number | 'none' | null                 // 0|500|1000|none

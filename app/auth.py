@@ -444,23 +444,48 @@ def refresh():
         return jsonify({'error': 'Refresh token not recognised'}), 401
 
     if db_token.revoked:
-        # Reuse of a revoked token may indicate theft — invalidate all active
-        # refresh tokens for this user as a precaution.
-        models.RefreshToken.query.filter_by(
-            user_id=payload.get('user_id'), revoked=False
-        ).update({'revoked': True})
-        db.session.commit()
-        logger.warning(
-            'Revoked refresh token reuse for user_id=%s — all tokens invalidated',
-            payload.get('user_id'),
-        )
+        # Reuse of a revoked token may indicate theft — in production, invalidate
+        # all active refresh tokens for this user as a precaution. In development,
+        # just reject this specific token (avoids blowing up sessions on server restart).
+        import os
+        if os.getenv('FLASK_ENV', 'production') != 'development':
+            models.RefreshToken.query.filter_by(
+                user_id=payload.get('user_id'), revoked=False
+            ).update({'revoked': True})
+            db.session.commit()
+            logger.warning(
+                'Revoked refresh token reuse for user_id=%s — all tokens invalidated',
+                payload.get('user_id'),
+            )
+        else:
+            logger.warning(
+                'Revoked refresh token reuse for user_id=%s (dev mode — single token rejected)',
+                payload.get('user_id'),
+            )
         return jsonify({'error': 'Refresh token already used, please log in again'}), 401
 
     user = models.User.query.get(payload['user_id'])
     if not user or not user.active:
         return jsonify({'error': 'User not found or inactive'}), 401
 
-    # Rotate: revoke the old token, issue a fresh pair
+    import os as _os
+    import json as _json
+    if _os.getenv('FLASK_ENV', 'production') == 'development':
+        # Dev mode: skip rotation — reuse the same refresh token so stale cookies
+        # don't accumulate across server restarts / hot-reloads.
+        new_access_token = generate_token(user)
+        resp = make_response('', 200)
+        csrf = _set_auth_cookies(resp, new_access_token, refresh_token_str)
+        resp.set_data(_json.dumps({
+            'message': 'Token refreshed',
+            'csrf_token': csrf,
+            'access_token': new_access_token,
+            'refresh_token': refresh_token_str,
+        }))
+        resp.headers['Content-Type'] = 'application/json'
+        return resp
+
+    # Production: rotate — revoke the old token, issue a fresh pair
     db_token.revoked = True
     new_access_token = generate_token(user)
     new_refresh_token = generate_refresh_token(user)  # commits new RefreshToken row
@@ -469,7 +494,6 @@ def refresh():
     csrf = _set_auth_cookies(resp, new_access_token, new_refresh_token)
     # Include csrf_token and tokens in body so the cross-origin frontend and mobile
     # clients can store them without relying on Set-Cookie headers.
-    import json as _json
     resp.set_data(_json.dumps({
         'message': 'Token refreshed',
         'csrf_token': csrf,

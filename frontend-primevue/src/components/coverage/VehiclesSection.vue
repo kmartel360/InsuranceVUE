@@ -80,9 +80,169 @@
         </template>
       </Column>
       <template #expansion="{ data }">
-        <div class="px-6 py-4 bg-surface-50 flex flex-col gap-4">
-          <!-- Row 1: Vehicle details -->
-          <div class="grid grid-cols-4 gap-4">
+        <div class="px-6 py-4 bg-surface-50">
+          <div class="grid gap-6" :class="data.lienholder_name ? 'grid-cols-2' : 'grid-cols-1'">
+
+            <!-- Left: Coverages + Endorsements -->
+            <div class="flex flex-col gap-5">
+
+              <!-- Coverages: line by line -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Coverages</p>
+                <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                  <!-- Liability -->
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">Third-Party Liability</span>
+                    <span v-if="data.liability_limit" class="text-sm font-semibold text-surface-900">
+                      {{ formatMillion(data.liability_limit) }} limit
+                    </span>
+                    <span v-else class="text-xs text-surface-300 italic">Not set</span>
+                  </div>
+                  <!-- DCPD -->
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">DCPD</span>
+                    <span v-if="data.dcpd_deductible === 'none'" class="text-xs text-red-500 font-semibold italic">Declined</span>
+                    <span v-else-if="data.dcpd_deductible != null" class="text-sm font-semibold text-surface-900">
+                      ${{ data.dcpd_deductible.toLocaleString() }} deductible
+                    </span>
+                    <span v-else class="text-xs text-surface-300 italic">Not set</span>
+                  </div>
+                  <!-- Collision / All Perils -->
+                  <div v-if="data.collision_all_perils_type && data.collision_all_perils_type !== 'none'"
+                    class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">
+                      {{ data.collision_all_perils_type === 'all_perils' ? 'All Perils' : 'Collision' }}
+                    </span>
+                    <span class="text-sm font-semibold text-surface-900">
+                      {{ formatDed(data.collision_all_perils_deductible) }} deductible
+                    </span>
+                  </div>
+                  <div v-else class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">Collision</span>
+                    <span class="text-xs text-red-500 font-semibold italic">Declined</span>
+                  </div>
+                  <!-- Comp / Specified -->
+                  <template v-if="data.collision_all_perils_type === 'all_perils'">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                      <span class="text-sm text-surface-700">Comprehensive</span>
+                      <span class="text-xs text-emerald-600 font-semibold">Included with All Perils</span>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div v-if="data.comp_specified_type && data.comp_specified_type !== 'none'"
+                      class="flex items-center justify-between px-4 py-2.5 bg-white">
+                      <span class="text-sm text-surface-700">
+                        {{ data.comp_specified_type === 'comprehensive' ? 'Comprehensive' : 'Specified Perils' }}
+                      </span>
+                      <span class="text-sm font-semibold text-surface-900">
+                        {{ formatDed(data.comp_specified_deductible) }} deductible
+                      </span>
+                    </div>
+                    <div v-else class="flex items-center justify-between px-4 py-2.5 bg-white">
+                      <span class="text-sm text-surface-700">Comprehensive / Specified</span>
+                      <span class="text-xs text-red-500 font-semibold italic">Declined</span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- Endorsements: line by line -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Endorsements</p>
+                <div class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden">
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">OPCF 5A – Permission to Rent or Lease</span>
+                    <span :class="data.opcf_5a ? 'text-emerald-600 font-semibold' : 'text-surface-300 italic'" class="text-xs">
+                      {{ data.opcf_5a ? 'Included' : 'Not included' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">OPCF 20 – Loss of Use</span>
+                    <span v-if="data.opcf_20" class="text-xs text-emerald-600 font-semibold">
+                      Included{{ data.opcf_20_limit ? ' · $' + data.opcf_20_limit.toLocaleString() : '' }}
+                    </span>
+                    <span v-else class="text-xs text-surface-300 italic">Not included</span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">OPCF 23A</span>
+                    <span :class="data.opcf_23a ? 'text-emerald-600 font-semibold' : 'text-surface-300 italic'" class="text-xs">
+                      {{ data.opcf_23a ? 'Included' : 'Not included' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">OPCF 43 – Limited Waiver of Depreciation</span>
+                    <span v-if="data.opcf_43" class="text-xs text-emerald-600 font-semibold">
+                      Included{{ data.opcf_43_months ? ' · ' + data.opcf_43_months + ' months' : '' }}
+                    </span>
+                    <span v-else class="text-xs text-surface-300 italic">Not included</span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">OPCF 44 – Family Protection</span>
+                    <span :class="data.opcf_44 ? 'text-emerald-600 font-semibold' : 'text-surface-300 italic'" class="text-xs">
+                      {{ data.opcf_44 ? 'Included' : 'Not included' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">Accident Waiver</span>
+                    <span :class="data.accident_waiver ? 'text-emerald-600 font-semibold' : 'text-surface-300 italic'" class="text-xs">
+                      {{ data.accident_waiver ? 'Included' : 'Not included' }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5 bg-white">
+                    <span class="text-sm text-surface-700">Minor Conviction Protection</span>
+                    <span :class="data.minor_conviction_protection ? 'text-emerald-600 font-semibold' : 'text-surface-300 italic'" class="text-xs">
+                      {{ data.minor_conviction_protection ? 'Included' : 'Not included' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Additional Interest card -->
+            <div v-if="data.lienholder_name" class="flex flex-col gap-2">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                {{ data.ownership === 'leased' ? 'Lessor (Additional Interest)' : 'Lienholder (Additional Interest)' }}
+              </p>
+              <div class="rounded-lg border border-surface-200 bg-white p-4 flex flex-col gap-1">
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ data.lienholder_name }}</p>
+                <template v-if="data.lienholder_address1 || data.lienholder_city">
+                  <p v-if="data.lienholder_address1" class="text-sm text-surface-700 m-0">{{ data.lienholder_address1 }}</p>
+                  <p v-if="data.lienholder_address2" class="text-sm text-surface-700 m-0">{{ data.lienholder_address2 }}</p>
+                  <p v-if="data.lienholder_city || data.lienholder_province || data.lienholder_postal_code"
+                    class="text-sm text-surface-700 m-0">
+                    {{ [data.lienholder_city, data.lienholder_province, data.lienholder_postal_code].filter(Boolean).join(', ') }}
+                  </p>
+                </template>
+                <p v-else class="text-xs text-surface-400 italic m-0 mt-1">No address on file</p>
+              </div>
+              <!-- Purchase details in this column when lienholder present -->
+              <div class="mt-4">
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Purchase Details</p>
+                <div class="rounded-lg border border-surface-200 bg-white overflow-hidden divide-y divide-surface-100">
+                  <div class="flex items-center justify-between px-4 py-2.5">
+                    <span class="text-sm text-surface-700">VIN</span>
+                    <span class="text-sm font-semibold text-surface-900">{{ data.vin || '—' }}</span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5">
+                    <span class="text-sm text-surface-700">Purchase Date</span>
+                    <span class="text-sm text-surface-700">{{ data.purchase_date || '—' }}</span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5">
+                    <span class="text-sm text-surface-700">Purchased As</span>
+                    <span class="text-sm text-surface-700">{{ data.purchase_condition ? capitalize(data.purchase_condition) : '—' }}</span>
+                  </div>
+                  <div class="flex items-center justify-between px-4 py-2.5">
+                    <span class="text-sm text-surface-700">KM at Purchase</span>
+                    <span class="text-sm text-surface-700">{{ data.km_at_purchase != null ? data.km_at_purchase.toLocaleString() + ' km' : '—' }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Purchase details row (no lienholder) -->
+          <div v-if="!data.lienholder_name" class="mt-4 grid grid-cols-4 gap-4">
             <div>
               <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">VIN</p>
               <p class="text-sm text-surface-700 m-0">{{ data.vin || '—' }}</p>
@@ -99,46 +259,6 @@
               <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">KM at Purchase</p>
               <p class="text-sm text-surface-700 m-0">{{ data.km_at_purchase != null ? data.km_at_purchase.toLocaleString() + ' km' : '—' }}</p>
             </div>
-          </div>
-          <!-- Row 2: Coverages -->
-          <div>
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1.5">Coverages</p>
-            <div class="flex flex-wrap gap-2">
-              <span v-if="data.liability_limit" class="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded-md font-semibold">
-                TPL {{ formatMillion(data.liability_limit) }}
-              </span>
-              <span class="text-xs px-2 py-1 rounded-md font-semibold"
-                :class="data.dcpd_deductible === 'none' ? 'bg-red-50 text-red-500' : 'bg-slate-100 text-slate-700'">
-                DCPD {{ data.dcpd_deductible === 'none' ? 'Declined' : data.dcpd_deductible != null ? '$' + data.dcpd_deductible.toLocaleString() : '—' }}
-              </span>
-              <span v-if="data.collision_all_perils_type && data.collision_all_perils_type !== 'none'"
-                class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-md font-semibold">
-                {{ data.collision_all_perils_type === 'all_perils' ? 'All Perils' : 'Collision' }}
-                {{ formatDed(data.collision_all_perils_deductible) }}
-              </span>
-              <span v-if="data.collision_all_perils_type === 'all_perils'"
-                class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md font-semibold">Comp (incl.)</span>
-              <span v-else-if="data.comp_specified_type && data.comp_specified_type !== 'none'"
-                class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md font-semibold">
-                {{ data.comp_specified_type === 'comprehensive' ? 'Comp' : 'Specified' }}
-                {{ formatDed(data.comp_specified_deductible) }}
-              </span>
-            </div>
-          </div>
-          <!-- Row 3: Active endorsements -->
-          <div v-if="activeEndorsements(data).length">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1.5">Endorsements</p>
-            <div class="flex flex-wrap gap-2">
-              <span v-for="e in activeEndorsements(data)" :key="e"
-                class="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded-md font-semibold">{{ e }}</span>
-            </div>
-          </div>
-          <!-- Row 4: Lienholder -->
-          <div v-if="data.lienholder_name">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
-              {{ data.ownership === 'leased' ? 'Lessor' : 'Lienholder' }}
-            </p>
-            <p class="text-sm text-surface-700 m-0">{{ data.lienholder_name }}</p>
           </div>
         </div>
       </template>
@@ -396,6 +516,8 @@ function emptyVehicle(): OntarioVehicle {
     year: null, make: '', model: '', vin: '',
     purchase_date: null, purchase_condition: null, km_at_purchase: null,
     ownership: null, lienholder_id: null, lienholder_name: null,
+    lienholder_address1: null, lienholder_address2: null,
+    lienholder_city: null, lienholder_province: null, lienholder_postal_code: null,
     liability_limit: null,
     dcpd_deductible: null,
     collision_all_perils_type: null, collision_all_perils_deductible: null,
@@ -475,6 +597,11 @@ async function searchLienholders(event: { query: string }) {
 function onLienholderSelect(event: { value: AdditionalInterest }) {
   form.lienholder_id = event.value.id
   form.lienholder_name = event.value.name
+  form.lienholder_address1 = event.value.address1
+  form.lienholder_address2 = event.value.address2
+  form.lienholder_city = event.value.city
+  form.lienholder_province = event.value.province
+  form.lienholder_postal_code = event.value.postal_code
 }
 
 // Option constants
@@ -514,15 +641,5 @@ function vehicleTitle(v: Partial<OntarioVehicle>): string {
 function capitalize(s: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s }
 function formatMillion(n: number): string { return `$${(n / 1_000_000).toFixed(0)}M` }
 function formatDed(n: number | null | undefined): string { return n != null ? `$${n.toLocaleString()}` : '' }
-function activeEndorsements(v: OntarioVehicle): string[] {
-  const list: string[] = []
-  if (v.opcf_5a) list.push('OPCF 5A')
-  if (v.opcf_20) list.push(`OPCF 20${v.opcf_20_limit ? ' $' + v.opcf_20_limit.toLocaleString() : ''}`)
-  if (v.opcf_23a) list.push('OPCF 23A')
-  if (v.opcf_43) list.push(`OPCF 43${v.opcf_43_months ? ' ' + v.opcf_43_months + 'mo' : ''}`)
-  if (v.opcf_44) list.push('OPCF 44')
-  if (v.accident_waiver) list.push('Accident Waiver')
-  if (v.minor_conviction_protection) list.push('Minor Conviction')
-  return list
-}
+
 </script>
