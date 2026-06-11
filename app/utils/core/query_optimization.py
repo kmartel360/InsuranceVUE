@@ -1,0 +1,61 @@
+"""Query optimization utilities for efficient database access."""
+from sqlalchemy.orm import joinedload, selectinload, subqueryload
+import models
+
+
+def optimize_client_query(query, include_policies=False, include_events=False):
+    """
+    Optimize Client query with eager loading.
+    
+    Args:
+        query: SQLAlchemy query object for Client model
+        include_policies: Whether to eager load policies
+        include_events: Whether to eager load policy events
+        
+    Returns:
+        Optimized query with eager loading applied
+    """
+    if include_policies:
+        # Use selectinload for one-to-many relationships (more efficient than joinedload)
+        query = query.options(
+            selectinload(models.Client.policies)
+            .selectinload(models.Policy.line_of_business_rel)
+        )
+        query = query.options(
+            selectinload(models.Client.policies)
+            .selectinload(models.Policy.insurance_company_rel)
+        )
+        
+        if include_events:
+            # Load events for each policy
+            query = query.options(
+                selectinload(models.Client.policies)
+                .selectinload(models.Policy.events)
+            )
+    
+    return query
+
+
+def optimize_policy_query(query, include_events=False, include_client=False):
+    """
+    Optimize Policy query with eager loading.
+    
+    Args:
+        query: SQLAlchemy query object for Policy model
+        include_events: Whether to eager load policy events
+        include_client: Whether to eager load client
+        
+    Returns:
+        Optimized query with eager loading applied
+    """
+    if include_client:
+        query = query.options(joinedload(models.Policy.client_rel))
+        
+    if include_events:
+        query = query.options(selectinload(models.Policy.events))
+        
+    # Always load related lookups
+    query = query.options(joinedload(models.Policy.line_of_business_rel))
+    query = query.options(joinedload(models.Policy.insurance_company_rel))
+    
+    return query
