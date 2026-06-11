@@ -216,10 +216,13 @@
       <div v-if="previewMode" class="sticky top-4">
         <Card>
           <template #title>
-            <div class="flex items-center gap-2">
-              <i class="pi pi-eye text-sm text-primary" />
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Form Preview</span>
-              <span class="text-xs text-surface-400 font-normal ml-1 normal-case tracking-normal">read-only representation</span>
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i class="pi pi-eye text-sm text-primary" />
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Form Preview</span>
+                <span class="text-xs text-surface-400 font-normal ml-1 normal-case tracking-normal">live — interactions are not saved</span>
+              </div>
+              <Button label="Reset" icon="pi pi-refresh" text size="small" severity="secondary" @click="resetPreviewData" />
             </div>
           </template>
           <template #content>
@@ -227,46 +230,13 @@
               Add sections and fields to see a preview.
             </div>
             <div v-else class="flex flex-col gap-3 max-h-[calc(100vh-160px)] overflow-y-auto pr-1">
-              <div v-for="(section, si) in form.sections" :key="`prev-sec-${si}`">
-                <div class="flex items-center justify-between px-4 py-2.5 bg-surface-50 border border-surface-200 rounded-t-lg">
-                  <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">{{ section.label || '(section)' }}</span>
-                </div>
-                <div class="grid grid-cols-12 gap-3 p-4 border border-t-0 border-surface-200 rounded-b-lg">
-                  <template v-for="(field, fi) in section.fields" :key="`pf-${si}-${fi}`">
-                    <div v-if="field.type === 'divider'" class="col-span-12"><Divider class="my-0" /></div>
-                    <div v-else-if="field.type === 'heading'" class="col-span-12">
-                      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0 mt-1">{{ field.label }}</p>
-                    </div>
-                    <div v-else-if="field.type === 'checkbox'" :class="previewColClass(field)">
-                      <div class="flex items-center gap-2 pt-5">
-                        <Checkbox :binary="true" />
-                        <span class="text-sm text-surface-700">{{ field.label }}</span>
-                      </div>
-                    </div>
-                    <div v-else-if="field.type === 'radio'" :class="previewColClass(field)">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2 block">{{ field.label }}</label>
-                      <div class="flex flex-wrap gap-3">
-                        <div v-for="opt in (field.options ?? ['Option A', 'Option B'])" :key="opt" class="flex items-center gap-2">
-                          <RadioButton disabled />
-                          <span class="text-sm text-surface-700">{{ opt }}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div v-else :class="previewColClass(field)">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-                        {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
-                      </label>
-                      <InputText v-if="field.type === 'text'" :placeholder="field.placeholder ?? ''" class="w-full" disabled />
-                      <InputText v-else-if="field.type === 'number'" placeholder="0" class="w-full" disabled />
-                      <InputText v-else-if="field.type === 'currency'" placeholder="$0.00" class="w-full" disabled />
-                      <InputText v-else-if="field.type === 'date'" placeholder="YYYY-MM-DD" class="w-full" disabled />
-                      <Select v-else-if="field.type === 'select'" :options="field.options ?? []" :placeholder="field.placeholder ?? 'Select…'" class="w-full" disabled />
-                      <Textarea v-else-if="field.type === 'textarea'" rows="2" class="w-full" disabled />
-                    </div>
-                  </template>
-                  <div v-if="section.fields.length === 0" class="col-span-12 text-xs text-surface-400 py-1">No fields yet.</div>
-                </div>
-              </div>
+              <DynamicCoverageSection
+                v-for="section in form.sections"
+                :key="section.key || section.label"
+                :section="section"
+                :section-data="previewData[section.key] ?? {}"
+                @update:section-data="previewData[section.key] = $event"
+              />
             </div>
           </template>
         </Card>
@@ -277,10 +247,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, defineComponent, resolveComponent, h } from 'vue'
+import { ref, reactive, computed, watch, onMounted, defineComponent, resolveComponent, h } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { VueDraggable } from 'vue-draggable-plus'
+import DynamicCoverageSection from '@/components/coverage/DynamicCoverageSection.vue'
 import {
   getCoverageSchema,
   createCoverageSchema,
@@ -301,6 +272,26 @@ const toast = useToast()
 const isNew = computed(() => route.params.id === 'new')
 const saving = ref(false)
 const previewMode = ref(false)
+
+// ─── Preview data (live interactive state, never persisted) ───────────────────
+
+const previewData = reactive<Record<string, Record<string, unknown>>>({})
+
+watch(
+  () => form.sections.map(s => s.key),
+  (keys) => {
+    for (const key of keys) {
+      if (key && !previewData[key]) previewData[key] = {}
+    }
+  },
+  { deep: true },
+)
+
+function resetPreviewData() {
+  for (const key of Object.keys(previewData)) {
+    delete previewData[key]
+  }
+}
 
 // ─── Form state ───────────────────────────────────────────────────────────────
 
@@ -453,17 +444,6 @@ function duplicateField(si: number, fi: number) {
   const copy = JSON.parse(JSON.stringify(form.sections[si].fields[fi])) as CoverageFieldDef
   copy.key = copy.key ? `${copy.key}_copy` : `copy_${Date.now()}`
   form.sections[si].fields.splice(fi + 1, 0, copy)
-}
-
-// ─── Preview column class ─────────────────────────────────────────────────────
-
-function previewColClass(field: CoverageFieldDef): string {
-  switch (field.width) {
-    case 'half':    return 'col-span-6'
-    case 'third':   return 'col-span-4'
-    case 'quarter': return 'col-span-3'
-    default:        return 'col-span-12'
-  }
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
