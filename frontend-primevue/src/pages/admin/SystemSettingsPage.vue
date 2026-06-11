@@ -342,7 +342,7 @@ const unsavedOnCurrentTab = computed(() =>
                           :model-value="bufferValue(setting)"
                           :disabled="!setting.is_editable"
                           class="w-72"
-                          @update:model-value="(v: string) => onInput(setting, v)"
+                          @update:model-value="(v: string | undefined) => onInput(setting, v ?? '')"
                         />
                       </template>
 
