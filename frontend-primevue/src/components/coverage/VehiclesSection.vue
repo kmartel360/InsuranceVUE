@@ -16,11 +16,13 @@
     <!-- Vehicles table -->
     <DataTable
       v-if="vehicles.length > 0"
+      v-model:expandedRows="expandedRows"
       :value="vehicles"
       size="small"
       :row-class="rowClass"
       class="rounded-lg border border-surface-200 overflow-hidden"
     >
+      <Column expander style="width:3rem" />
       <Column header="Vehicle" style="min-width:180px">
         <template #body="{ data }">
           <div class="text-sm font-semibold text-surface-900">{{ vehicleTitle(data) || 'Unnamed Vehicle' }}</div>
@@ -77,6 +79,69 @@
           </div>
         </template>
       </Column>
+      <template #expansion="{ data }">
+        <div class="px-6 py-4 bg-surface-50 flex flex-col gap-4">
+          <!-- Row 1: Vehicle details -->
+          <div class="grid grid-cols-4 gap-4">
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">VIN</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.vin || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Purchase Date</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.purchase_date || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Purchased As</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.purchase_condition ? capitalize(data.purchase_condition) : '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">KM at Purchase</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.km_at_purchase != null ? data.km_at_purchase.toLocaleString() + ' km' : '—' }}</p>
+            </div>
+          </div>
+          <!-- Row 2: Coverages -->
+          <div>
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1.5">Coverages</p>
+            <div class="flex flex-wrap gap-2">
+              <span v-if="data.liability_limit" class="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded-md font-semibold">
+                TPL {{ formatMillion(data.liability_limit) }}
+              </span>
+              <span class="text-xs px-2 py-1 rounded-md font-semibold"
+                :class="data.dcpd_deductible === 'none' ? 'bg-red-50 text-red-500' : 'bg-slate-100 text-slate-700'">
+                DCPD {{ data.dcpd_deductible === 'none' ? 'Declined' : data.dcpd_deductible != null ? '$' + data.dcpd_deductible.toLocaleString() : '—' }}
+              </span>
+              <span v-if="data.collision_all_perils_type && data.collision_all_perils_type !== 'none'"
+                class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-md font-semibold">
+                {{ data.collision_all_perils_type === 'all_perils' ? 'All Perils' : 'Collision' }}
+                {{ formatDed(data.collision_all_perils_deductible) }}
+              </span>
+              <span v-if="data.collision_all_perils_type === 'all_perils'"
+                class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md font-semibold">Comp (incl.)</span>
+              <span v-else-if="data.comp_specified_type && data.comp_specified_type !== 'none'"
+                class="text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md font-semibold">
+                {{ data.comp_specified_type === 'comprehensive' ? 'Comp' : 'Specified' }}
+                {{ formatDed(data.comp_specified_deductible) }}
+              </span>
+            </div>
+          </div>
+          <!-- Row 3: Active endorsements -->
+          <div v-if="activeEndorsements(data).length">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1.5">Endorsements</p>
+            <div class="flex flex-wrap gap-2">
+              <span v-for="e in activeEndorsements(data)" :key="e"
+                class="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded-md font-semibold">{{ e }}</span>
+            </div>
+          </div>
+          <!-- Row 4: Lienholder -->
+          <div v-if="data.lienholder_name">
+            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+              {{ data.ownership === 'leased' ? 'Lessor' : 'Lienholder' }}
+            </p>
+            <p class="text-sm text-surface-700 m-0">{{ data.lienholder_name }}</p>
+          </div>
+        </div>
+      </template>
     </DataTable>
 
     <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
@@ -323,6 +388,7 @@ const toast = useToast()
 const showPane = ref(false)
 const detailTab = ref<'details' | 'coverages' | 'endorsements'>('details')
 const editingIndex = ref<number | null>(null)
+const expandedRows = ref<Record<string, boolean>>({})
 
 function emptyVehicle(): OntarioVehicle {
   return {
@@ -448,4 +514,15 @@ function vehicleTitle(v: Partial<OntarioVehicle>): string {
 function capitalize(s: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s }
 function formatMillion(n: number): string { return `$${(n / 1_000_000).toFixed(0)}M` }
 function formatDed(n: number | null | undefined): string { return n != null ? `$${n.toLocaleString()}` : '' }
+function activeEndorsements(v: OntarioVehicle): string[] {
+  const list: string[] = []
+  if (v.opcf_5a) list.push('OPCF 5A')
+  if (v.opcf_20) list.push(`OPCF 20${v.opcf_20_limit ? ' $' + v.opcf_20_limit.toLocaleString() : ''}`)
+  if (v.opcf_23a) list.push('OPCF 23A')
+  if (v.opcf_43) list.push(`OPCF 43${v.opcf_43_months ? ' ' + v.opcf_43_months + 'mo' : ''}`)
+  if (v.opcf_44) list.push('OPCF 44')
+  if (v.accident_waiver) list.push('Accident Waiver')
+  if (v.minor_conviction_protection) list.push('Minor Conviction')
+  return list
+}
 </script>

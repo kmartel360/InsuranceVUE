@@ -17,8 +17,11 @@
     </div>
 
     <!-- Drivers table -->
-    <DataTable v-if="drivers.length > 0" :value="drivers" size="small"
+    <DataTable v-if="drivers.length > 0"
+      v-model:expandedRows="expandedRows"
+      :value="drivers" size="small"
       :row-class="rowClass" class="rounded-lg border border-surface-200 overflow-hidden">
+      <Column expander style="width:3rem" />
       <Column header="Driver" style="min-width:180px">
         <template #body="{ data }">
           <div class="text-sm font-semibold text-surface-900">{{ fullName(data) || 'Unnamed Driver' }}</div>
@@ -54,6 +57,75 @@
           </div>
         </template>
       </Column>
+      <template #expansion="{ data }">
+        <div class="px-6 py-4 bg-surface-50 flex flex-col gap-4">
+          <div class="grid grid-cols-4 gap-4">
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Date of Birth</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.date_of_birth || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Gender</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.gender || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Marital Status</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.marital_status || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Retired</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.retired ? 'Yes' : 'No' }}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-4">
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G1 Date</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.g1_date || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G2 Date</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.g2_date || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">G Date</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.g_date || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Driver Training</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.drivers_training ? (data.drivers_training_date || 'Yes') : 'No' }}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Continuously Insured Since</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.continuously_insured_since || '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">Current Company Since</p>
+              <p class="text-sm text-surface-700 m-0">{{ data.current_company_since || '—' }}</p>
+            </div>
+          </div>
+          <div v-if="data.claims?.length || data.convictions?.length" class="flex gap-6">
+            <div v-if="data.claims?.length">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Claims ({{ data.claims.length }})</p>
+              <div class="flex flex-col gap-1">
+                <div v-for="c in data.claims" :key="c.id" class="text-xs text-surface-700">
+                  {{ c.date }} — {{ c.at_fault ? 'At-Fault' : 'Not At-Fault' }}
+                  <span v-if="c.description" class="text-surface-500"> · {{ c.description }}</span>
+                </div>
+              </div>
+            </div>
+            <div v-if="data.convictions?.length">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">Convictions ({{ data.convictions.length }})</p>
+              <div class="flex flex-col gap-1">
+                <div v-for="c in data.convictions" :key="c.id" class="text-xs text-surface-700">
+                  {{ c.date }} — {{ c.conviction_type }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
     </DataTable>
 
     <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
@@ -282,6 +354,7 @@ const showPane = ref(false)
 const detailTab = ref<'profile' | 'licensing' | 'history' | 'claims'>('profile')
 const editingIndex = ref<number | null>(null)
 const showImportDialog = ref(false)
+const expandedRows = ref<Record<string, boolean>>({})
 
 const importableMembers = computed(() =>
   accountMembers.value.filter(m => m.member_type !== 'entity' && (m.first_name || m.last_name))

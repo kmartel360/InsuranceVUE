@@ -995,11 +995,13 @@ class AutoCoverageSchema(ma.SQLAlchemySchema):
 
     id = ma.auto_field(dump_only=True)
     policy_id = ma.auto_field(required=True)
-    
-    # Nested schemas for structured validation
-    # Note: Coverages and endorsements are now at vehicle level
-    drivers = fields.List(fields.Nested(DriverSchema))
-    vehicles = fields.List(fields.Nested(VehicleSchema))
+
+    # Accept raw JSON lists — the underlying columns are JSON, shape is managed by the frontend
+    drivers = fields.List(fields.Raw(), load_default=[], allow_none=True)
+    vehicles = fields.List(fields.Raw(), load_default=[], allow_none=True)
+
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
     
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
