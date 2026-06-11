@@ -4,98 +4,131 @@
     <div class="flex items-start justify-between mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Coverage Schemas</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Define coverage types and their form fields for dynamic coverage pages
-        </p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Define dynamic coverage forms for policies</p>
       </div>
       <Button label="New Schema" icon="pi pi-plus" @click="router.push('/admin/coverage-schemas/new')" />
     </div>
 
+    <!-- Loading -->
+    <div v-if="loading" class="flex justify-center py-16">
+      <ProgressSpinner style="width: 40px; height: 40px" />
+    </div>
+
     <!-- Table -->
-    <DataTable :value="schemas" :loading="loading" size="small" row-hover striped-rows>
-      <!-- Name -->
-      <Column header="Name" field="name" sortable>
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <div class="flex items-center gap-2">
-            <i v-if="data.icon" :class="['pi', data.icon, 'text-surface-400 text-sm']" />
-            <RouterLink
-              :to="`/admin/coverage-schemas/${data.id}`"
-              class="text-sm font-semibold text-primary hover:underline"
-            >
-              {{ data.name }}
-            </RouterLink>
-          </div>
-        </template>
-      </Column>
+    <Card v-else>
+      <template #content>
+        <DataTable
+          :value="schemas"
+          :rows="25"
+          paginator
+          :rows-per-page-options="[25, 50, 100]"
+          size="small"
+          :global-filter-fields="['name', 'slug', 'description']"
+          v-model:filters="filters"
+        >
+          <template #header>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                {{ schemas.length }} schema{{ schemas.length !== 1 ? 's' : '' }}
+              </span>
+              <IconField>
+                <InputIcon class="pi pi-search" />
+                <InputText
+                  v-model="filters['global'].value"
+                  placeholder="Search schemas…"
+                  class="text-sm"
+                />
+              </IconField>
+            </div>
+          </template>
 
-      <!-- Slug -->
-      <Column header="Slug" field="slug" sortable>
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <code class="text-xs bg-surface-100 px-2 py-0.5 rounded text-surface-700">{{ data.slug }}</code>
-        </template>
-      </Column>
+          <template #empty>
+            <div class="py-10 text-center text-sm text-surface-400">
+              No coverage schemas defined yet.
+              <Button label="Create your first schema" text class="ml-2" @click="router.push('/admin/coverage-schemas/new')" />
+            </div>
+          </template>
 
-      <!-- Sections / Fields -->
-      <Column header="Sections / Fields">
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <span class="text-sm text-surface-700">
-            {{ data.sections?.length ?? 0 }} sections,
-            {{ data.sections?.reduce((acc, s) => acc + (s.fields?.length ?? 0), 0) ?? 0 }} fields
-          </span>
-        </template>
-      </Column>
+          <!-- Sort / drag handle (sort order) -->
+          <Column header="" style="width: 3rem">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <span class="text-xs text-surface-300 font-semibold">{{ data.sort_order }}</span>
+            </template>
+          </Column>
 
-      <!-- Sort order -->
-      <Column header="Order" field="sort_order" sortable style="width: 6rem">
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <span class="text-sm text-surface-700">{{ data.sort_order }}</span>
-        </template>
-      </Column>
+          <!-- Icon + Name -->
+          <Column header="Schema" field="name" sortable>
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <div class="flex items-center gap-2">
+                <i v-if="data.icon" :class="['pi', data.icon, 'text-primary text-sm']" />
+                <div>
+                  <div class="text-sm font-semibold text-surface-900">{{ data.name }}</div>
+                  <div class="text-xs text-surface-400">{{ data.slug }}</div>
+                </div>
+              </div>
+            </template>
+          </Column>
 
-      <!-- Status -->
-      <Column header="Status" style="width: 7rem">
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <Tag
-            :severity="data.is_active ? 'success' : 'secondary'"
-            :value="data.is_active ? 'Active' : 'Inactive'"
-          />
-        </template>
-      </Column>
+          <!-- Description -->
+          <Column header="Description" field="description">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <span class="text-sm text-surface-500">{{ data.description || '—' }}</span>
+            </template>
+          </Column>
 
-      <!-- Actions -->
-      <Column header="Actions" style="width: 8rem">
-        <template #body="{ data }: { data: CoverageSchemaRecord }">
-          <div class="flex gap-1">
-            <Button
-              icon="pi pi-pencil"
-              text
-              rounded
-              size="small"
-              severity="secondary"
-              v-tooltip.top="'Edit'"
-              @click="router.push(`/admin/coverage-schemas/${data.id}`)"
-            />
-            <Button
-              icon="pi pi-trash"
-              text
-              rounded
-              size="small"
-              severity="danger"
-              v-tooltip.top="'Delete'"
-              @click="confirmDelete(data)"
-            />
-          </div>
-        </template>
-      </Column>
+          <!-- Sections count -->
+          <Column header="Sections" style="width: 8rem">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <span class="text-sm text-surface-700">{{ data.sections?.length ?? 0 }}</span>
+            </template>
+          </Column>
 
-      <template #empty>
-        <div class="text-center py-10 text-sm text-surface-400">
-          {{ loading ? 'Loading…' : 'No coverage schemas yet — create one to get started' }}
-        </div>
+          <!-- Fields count -->
+          <Column header="Fields" style="width: 7rem">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <span class="text-sm text-surface-700">{{ totalFields(data) }}</span>
+            </template>
+          </Column>
+
+          <!-- Status -->
+          <Column header="Status" style="width: 8rem">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <Tag
+                :value="data.is_active ? 'Active' : 'Inactive'"
+                :severity="data.is_active ? 'success' : 'secondary'"
+              />
+            </template>
+          </Column>
+
+          <!-- Actions -->
+          <Column header="" style="width: 8rem">
+            <template #body="{ data }: { data: CoverageSchemaRecord }">
+              <div class="flex gap-1 justify-end">
+                <Button
+                  icon="pi pi-pencil" text rounded size="small" severity="secondary"
+                  v-tooltip.top="'Edit'"
+                  @click="router.push(`/admin/coverage-schemas/${data.id}`)"
+                />
+                <Button
+                  :icon="data.is_active ? 'pi pi-eye-slash' : 'pi pi-eye'"
+                  text rounded size="small"
+                  :severity="data.is_active ? 'warn' : 'secondary'"
+                  v-tooltip.top="data.is_active ? 'Deactivate' : 'Activate'"
+                  @click="toggleActive(data)"
+                />
+                <Button
+                  icon="pi pi-trash" text rounded size="small" severity="danger"
+                  v-tooltip.top="'Delete'"
+                  @click="confirmDelete(data)"
+                />
+              </div>
+            </template>
+          </Column>
+        </DataTable>
       </template>
-    </DataTable>
+    </Card>
 
-    <!-- Delete confirm dialog -->
+    <!-- Delete confirm -->
     <ConfirmDialog />
   </div>
 </template>
@@ -105,49 +138,81 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
-import { listCoverageSchemas, deleteCoverageSchema } from '@/services/coverageSchemaApi'
+import { FilterMatchMode } from '@primevue/core/api'
+import {
+  listCoverageSchemas,
+  updateCoverageSchema,
+  deleteCoverageSchema,
+} from '@/services/coverageSchemaApi'
 import type { CoverageSchemaRecord } from '@/services/coverageSchemaApi'
 
 const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 
+const loading = ref(true)
 const schemas = ref<CoverageSchemaRecord[]>([])
-const loading = ref(false)
+
+const filters = ref({
+  global: { value: '', matchMode: FilterMatchMode.CONTAINS },
+})
+
+// ─── Load ─────────────────────────────────────────────────────────────────────
 
 async function load() {
   loading.value = true
   try {
-    schemas.value = await listCoverageSchemas()
+    schemas.value = await listCoverageSchemas(false)
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load coverage schemas', life: 4000 })
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load schemas', life: 4000 })
   } finally {
     loading.value = false
   }
 }
 
-function confirmDelete(schema: CoverageSchemaRecord) {
-  confirm.require({
-    message: `Delete "${schema.name}"? This cannot be undone if no policy coverages reference it.`,
-    header: 'Delete Coverage Schema',
-    icon: 'pi pi-trash',
-    rejectProps: { label: 'Cancel', severity: 'secondary' },
-    acceptProps: { label: 'Delete', severity: 'danger' },
-    accept: () => doDelete(schema),
-  })
+onMounted(load)
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function totalFields(schema: CoverageSchemaRecord): number {
+  return (schema.sections ?? []).reduce((sum, s) => sum + (s.fields?.length ?? 0), 0)
 }
 
-async function doDelete(schema: CoverageSchemaRecord) {
+// ─── Toggle active ────────────────────────────────────────────────────────────
+
+async function toggleActive(schema: CoverageSchemaRecord) {
   try {
-    await deleteCoverageSchema(schema.id)
-    toast.add({ severity: 'success', summary: 'Deleted', detail: `"${schema.name}" removed`, life: 3000 })
-    await load()
-  } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-      ?? 'Failed to delete schema'
-    toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+    await updateCoverageSchema(schema.id, { is_active: !schema.is_active })
+    schema.is_active = !schema.is_active
+    toast.add({
+      severity: schema.is_active ? 'success' : 'info',
+      summary: schema.is_active ? 'Activated' : 'Deactivated',
+      detail: schema.name,
+      life: 2500,
+    })
+  } catch {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update schema', life: 4000 })
   }
 }
 
-onMounted(load)
+// ─── Delete ───────────────────────────────────────────────────────────────────
+
+function confirmDelete(schema: CoverageSchemaRecord) {
+  confirm.require({
+    message: `Delete "${schema.name}"? This cannot be undone.`,
+    header: 'Delete Schema',
+    icon: 'pi pi-trash',
+    rejectProps: { label: 'Cancel', severity: 'secondary' },
+    acceptProps: { label: 'Delete', severity: 'danger' },
+    accept: async () => {
+      try {
+        await deleteCoverageSchema(schema.id)
+        schemas.value = schemas.value.filter(s => s.id !== schema.id)
+        toast.add({ severity: 'success', summary: 'Deleted', detail: `"${schema.name}" deleted`, life: 3000 })
+      } catch {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete schema', life: 4000 })
+      }
+    },
+  })
+}
 </script>

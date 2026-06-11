@@ -2,7 +2,7 @@ import { api } from './api'
 
 // ─── Field & Section Definitions ─────────────────────────────────────────────
 
-export type FieldType = 'text' | 'number' | 'currency' | 'date' | 'checkbox' | 'select' | 'textarea'
+export type FieldType = 'text' | 'number' | 'currency' | 'date' | 'checkbox' | 'select' | 'textarea' | 'radio' | 'heading' | 'divider'
 export type FieldWidth = 'full' | 'half' | 'third' | 'quarter'
 
 export interface ShowIfCondition {
