@@ -3,6 +3,7 @@ Commercial Application API endpoints
 """
 from flask import jsonify, request
 from app.extensions import db
+from app.utils.settings_service import SettingsService
 from . import api_bp
 from datetime import datetime
 import models
@@ -23,7 +24,8 @@ def get_commercial_applications():
     client_code = request.args.get('client_code')
     status = request.args.get('status')
     application_type = request.args.get('application_type')
-    limit = request.args.get('limit', 50, type=int)
+    limit = request.args.get('limit', SettingsService.get('pagination.default_page_size', default=50), type=int)
+    limit = min(limit, SettingsService.get('pagination.max_page_size', default=100))
     offset = request.args.get('offset', 0, type=int)
     
     query = models.CommercialApplication.query

@@ -14,16 +14,19 @@ Commission System Integration:
 - Every event MUST be tied to a CommissionCompanyAgreement. If no agreement is configured
   for the event's company/LOB combination, CommissionCalculationError is raised.
 - Pass `user_id` in event_data to credit the writing agent; falls back to
-  policy.writing_user_id / policy.servicing_user_id automatically."""
+  policy.writing_user_id / policy.servicing_user_id automatically.
+"""
+from __future__ import annotations
 
+import logging
+import re
 from decimal import Decimal
 from datetime import date, datetime
-from typing import Dict, Optional, List
-import json
-import re
+from typing import Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 from models import db, Policy, PolicyEvent, CommissionCalculation, BillingLedger, StatementItem
-from sqlalchemy import func
 
 
 class PolicyEventHandler:
@@ -120,22 +123,21 @@ class PolicyEventHandler:
             except ValueError:
                 raise ValueError("start_date must be in YYYY-MM-DD format")
         
-        # 2. Handle statement_month - convert to date object with day 18
+        # 2. Handle statement_month — validate and normalise to YYYY-MM string.
         statement_month = event_data.get('statement_month')
-        statement_month_date = None
+        statement_month_str = None
         if statement_month:
             if isinstance(statement_month, date):
-                statement_month_date = statement_month
+                statement_month_str = statement_month.isoformat()[:7]
             elif isinstance(statement_month, str):
-                # Parse various formats to date with day 18
                 if re.match(r'^\d{4}-\d{2}-\d{2}$', statement_month):
-                    # Already YYYY-MM-DD
-                    statement_month_date = datetime.strptime(statement_month, '%Y-%m-%d').date()
+                    statement_month_str = statement_month[:7]
                 elif re.match(r'^\d{4}-\d{2}$', statement_month):
-                    # YYYY-MM format, add day 18
-                    statement_month_date = datetime.strptime(statement_month + '-18', '%Y-%m-%d').date()
+                    statement_month_str = statement_month
                 else:
                     raise ValueError("statement_month must be in YYYY-MM or YYYY-MM-DD format")
+            else:
+                raise ValueError("statement_month must be a string in YYYY-MM format")
         
         # 3. Handle REW special case: Delete existing RWL events on the same date
         if transaction_type == 'REW':
@@ -161,7 +163,7 @@ class PolicyEventHandler:
             elif not isinstance(premium_val, Decimal):
                 try:
                     premium_val = Decimal(str(premium_val))
-                except:
+                except Exception:
                     premium_val = None
 
         # XLC (cancellation) return premiums must be zero or negative.
@@ -179,7 +181,7 @@ class PolicyEventHandler:
             elif not isinstance(commission_rate, Decimal):
                 try:
                     commission_rate = Decimal(str(commission_rate))
-                except:
+                except Exception:
                     commission_rate = None
         
         # 6. Preserve explicitly-provided actual_commission; the new commission calculator
@@ -191,7 +193,7 @@ class PolicyEventHandler:
             elif not isinstance(actual_commission, Decimal):
                 try:
                     actual_commission = Decimal(str(actual_commission))
-                except:
+                except Exception:
                     actual_commission = None
         # 7. Handle transaction_date
         transaction_date = event_data.get('transaction_date')
@@ -210,11 +212,6 @@ class PolicyEventHandler:
                 expiry_date = None
         
         # 8. Create PolicyEvent
-        # Convert statement_month_date to YYYY-MM string format for VARCHAR(7) column
-        statement_month_str = None
-        if statement_month_date:
-            statement_month_str = statement_month_date.strftime('%Y-%m')
-        
         event = PolicyEvent(
             policy_id=policy.id,
             client_customer_code=policy.client_customer_code,
@@ -266,9 +263,9 @@ class PolicyEventHandler:
         try:
             activity_params = event_data.get('activity_params')
             create_activity_for_policy_event(policy, event, transaction_type, activity_params)
-        except Exception as e:
+        except Exception:
             # Log error but don't fail the event creation
-            print(f"Warning: Failed to create activity for policy event: {e}")
+            logger.warning("Failed to create activity for policy event %s", event.id, exc_info=True)
         
         # 11. Update policy.latest_premium based on transaction type
         if transaction_type in self.REPLACE_TYPES:
@@ -304,14 +301,13 @@ class PolicyEventHandler:
                 policy.term_type = 'RWL'
                 policy.is_renewal = True
         
-        # 13. Aggregate policy.actual_commission from all events
-        total_actual_commission = db.session.query(
-            func.sum(PolicyEvent.actual_commission)
-        ).filter(
-            PolicyEvent.policy_id == policy.id
-        ).scalar() or Decimal('0')
-        
-        policy.actual_commission = total_actual_commission
+        # 13. Aggregate policy.actual_commission from all events.
+        # Use the session identity map (the newly-flushed event is already there)
+        # rather than an extra round-trip to the database.
+        policy.actual_commission = sum(
+            (e.actual_commission or Decimal('0'))
+            for e in policy.events
+        )
         
         # 13b. Auto-fill client broker ownership on NBS/RWL if not already set
         if transaction_type in ('NBS', 'RWL', 'REW') and (policy.branch_id or policy.writing_user_id):
@@ -539,11 +535,12 @@ class PolicyEventHandler:
             event_count = PolicyEvent.query.filter_by(policy_id=policy.id).count()
             
             if event_count == 1 and policy:
-                # Find the previous policy term (same policy_number, earlier start_date, inactive)
+                # Find the previous policy term (same policy_number, earlier start_date,
+                # marked 'renewed' by the renewal that created this term)
                 previous_policy = Policy.query.filter(
                     Policy.policy_number == policy.policy_number,
                     Policy.id != policy.id,
-                    Policy.is_active == False,
+                    Policy.policy_status == 'renewed',
                     Policy.start_date < policy.start_date
                 ).order_by(Policy.start_date.desc()).first()
                 
@@ -964,7 +961,8 @@ class PolicyEventService:
 
         tx_type = data['transaction_type'].upper()
         start_date = cls._parse_date(data['start_date'], 'start_date')
-        expiry_date = cls._parse_date(data['expiry_date'], 'expiry_date')
+        expiry_date_raw = data.get('expiry_date')
+        expiry_date = cls._parse_date(expiry_date_raw, 'expiry_date') if expiry_date_raw else None
         tx_date_raw = data.get('transaction_date')
         transaction_date = cls._parse_date(tx_date_raw, 'transaction_date') if tx_date_raw else start_date
 

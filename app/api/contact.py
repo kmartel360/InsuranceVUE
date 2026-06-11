@@ -5,6 +5,7 @@ from apifairy import authenticate, body, response, other_responses
 from marshmallow import ValidationError
 from app.extensions import db
 from app.utils.pagination import paginate
+from app.utils.settings_service import SettingsService
 from . import api_bp
 from .schemas import ContactSchema
 from .utils import get_current_user_id, require_auth
@@ -24,8 +25,10 @@ def get_contacts():
     
     # Get pagination parameters
     page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 50, type=int)
-    per_page = min(per_page, 100)  # Max 100 items per page
+    _default = SettingsService.get('pagination.default_page_size', default=50)
+    _max = SettingsService.get('pagination.max_page_size', default=100)
+    per_page = request.args.get('per_page', _default, type=int)
+    per_page = min(per_page, _max)  # enforce ceiling
 
     # Optional search filter
     search = request.args.get('search', '').strip()

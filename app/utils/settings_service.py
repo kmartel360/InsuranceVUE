@@ -11,7 +11,11 @@ from flask import current_app
 class SettingsService:
     """Service for retrieving and managing system settings."""
     
-    # Cache settings in memory for performance
+    # In-memory cache keyed by setting key (or 'category:key').
+    # NOTE: This is process-local — in a multi-worker deployment each worker
+    # maintains its own copy. clear_cache() only clears the current process.
+    # Values are considered stale only when explicitly cleared (e.g. after a
+    # PUT /system-settings request) or on process restart.
     _cache = {}
     
     @classmethod
@@ -83,12 +87,12 @@ class SettingsService:
             setting.set_typed_value(value)
             db.session.add(setting)
         
-        db.session.commit()
-        
+        db.session.flush()
+
         # Clear cache for this key
         cache_key = f"{category}:{key}" if category else key
         cls._cache.pop(cache_key, None)
-        
+
         return setting
     
     @classmethod
@@ -205,7 +209,7 @@ class SettingsService:
             
             count += 1
         
-        db.session.commit()
+        db.session.flush()
         cls.clear_cache()
-        
+
         return count

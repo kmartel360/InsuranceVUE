@@ -1,39 +1,21 @@
 """System Settings API endpoints."""
-from flask import jsonify, request, g
+import json
 import logging
+
+from flask import jsonify, request, g
+
 logger = logging.getLogger(__name__)
+
 from app.extensions import db
 from app.utils.settings_service import SettingsService
 from app.utils.audit import create_audit_log
 from . import api_bp
 from .schemas import SystemSettingsSchema
-from models import SystemSettings, User
+from .utils import require_admin, get_current_user_id
+from models import SystemSettings
 
 _setting_schema = SystemSettingsSchema()
 _settings_schema = SystemSettingsSchema(many=True)
-
-
-def get_current_user():
-    """Get current user from Flask g object"""
-    user_id = getattr(g, 'current_user_id', None)
-    if not user_id:
-        return None
-    return User.query.get(user_id)
-
-
-def require_admin():
-    """Check if current user is admin. Returns (is_admin, error_response)"""
-    user = get_current_user()
-    if not user:
-        return False, (jsonify({"error": "Authentication required"}), 401)
-    
-    # Check if user is admin (either is_admin flag or has 'admin' role)
-    is_admin = user.is_admin or any(role.name.lower() == 'admin' for role in user.roles)
-    
-    if not is_admin:
-        return False, (jsonify({"error": "Admin access required"}), 403)
-    
-    return True, None
 
 
 # =============================================================================
@@ -56,11 +38,10 @@ def get_system_settings():
         List of system settings grouped by category with pagination
     """
     try:
-        # Check admin permission
-        is_admin, error_response = require_admin()
-        if not is_admin:
-            return error_response
-        
+        err = require_admin()
+        if err:
+            return err
+
         category = request.args.get('category')
         include_non_editable = request.args.get('include_non_editable', 'true').lower() == 'true'
         search = request.args.get('search', '').strip()
@@ -137,13 +118,12 @@ def get_system_setting(setting_id):
         Single system setting with full details
     """
     try:
-        # Check admin permission
-        is_admin, error_response = require_admin()
-        if not is_admin:
-            return error_response
-        
+        err = require_admin()
+        if err:
+            return err
+
         setting = SystemSettings.query.get_or_404(setting_id)
-        
+
         return jsonify({
             'data': _setting_schema.dump(setting)
         }), 200
@@ -167,13 +147,12 @@ def update_system_setting(setting_id):
         Updated system setting
     """
     try:
-        # Check admin permission
-        is_admin, error_response = require_admin()
-        if not is_admin:
-            return error_response
-        
+        err = require_admin()
+        if err:
+            return err
+
         setting = SystemSettings.query.get_or_404(setting_id)
-        
+
         # Check if setting is editable
         if not setting.is_editable:
             return jsonify({
@@ -217,16 +196,14 @@ def update_system_setting(setting_id):
         
         # Update setting using the setter method (handles type conversion)
         setting.set_typed_value(new_value)
-        setting.updated_at = db.func.current_timestamp()
-        
+
         db.session.commit()
         
         # Clear cache so new value is used immediately
         SettingsService.clear_cache()
         
         # Create audit log
-        user = get_current_user()
-        if user:
+        if get_current_user_id():
             try:
                 create_audit_log(
                     db=db,
@@ -240,8 +217,7 @@ def update_system_setting(setting_id):
                     }
                 )
             except Exception as audit_error:
-                # Don't fail the request if audit logging fails
-                pass
+                logger.warning('Audit log failed for system_settings update: %s', audit_error)
         
         return jsonify({
             'message': 'Setting updated successfully',
@@ -264,16 +240,13 @@ def clear_settings_cache():
         Success message
     """
     try:
-        # Check admin permission
-        is_admin, error_response = require_admin()
-        if not is_admin:
-            return error_response
-        
+        err = require_admin()
+        if err:
+            return err
+
         SettingsService.clear_cache()
-        
-        # Create audit log
-        user = get_current_user()
-        if user:
+
+        if get_current_user_id():
             try:
                 create_audit_log(
                     db=db,
@@ -283,7 +256,7 @@ def clear_settings_cache():
                     changes={'action': 'settings_cache_cleared'}
                 )
             except Exception as audit_error:
-                pass
+                logger.warning('Audit log failed for cache clear: %s', audit_error)
         
         return jsonify({
             'message': 'Settings cache cleared successfully'
@@ -294,39 +267,4 @@ def clear_settings_cache():
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@api_bp.route('/system-settings/categories', methods=['GET'])
-def get_settings_categories():
-    """
-    Get list of all setting categories with counts.
-    
-    Returns:
-        List of categories with setting counts
-    """
-    try:
-        # Check admin permission
-        is_admin, error_response = require_admin()
-        if not is_admin:
-            return error_response
-        
-        # Get distinct categories with counts
-        result = db.session.query(
-            SystemSettings.category,
-            db.func.count(SystemSettings.id).label('count')
-        ).group_by(SystemSettings.category).all()
-        
-        categories = [
-            {
-                'category': cat,
-                'count': count
-            }
-            for cat, count in result
-        ]
-        
-        return jsonify({
-            'data': categories,
-            'total': len(categories)
-        }), 200
-    
-    except Exception as e:
-        logger.exception('An error occurred')
-        return jsonify({'error': 'An unexpected error occurred'}), 500
+

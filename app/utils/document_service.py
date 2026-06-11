@@ -61,7 +61,28 @@ class DocumentService:
     
     # Get project root (parent of app directory)
     PROJECT_ROOT = Path(__file__).parent.parent.parent
+    # Kept as a fallback default; runtime path is resolved via _get_upload_dir()
     BASE_UPLOAD_DIR = PROJECT_ROOT / 'docs' / 'clientdocuments'
+
+    @classmethod
+    def _get_upload_dir(cls) -> Path:
+        """Return the base upload directory, reading from SystemSettings when available."""
+        try:
+            from app.utils.settings_service import SettingsService
+            rel = SettingsService.get('documents.client_storage_path', default='docs/clientdocuments')
+            return cls.PROJECT_ROOT / rel
+        except Exception:
+            return cls.BASE_UPLOAD_DIR
+
+    @classmethod
+    def _get_max_file_size(cls) -> int:
+        """Return the max upload size in bytes, reading from SystemSettings when available."""
+        try:
+            from app.utils.settings_service import SettingsService
+            mb = SettingsService.get('documents.max_upload_size_mb', default=10)
+            return int(mb) * 1024 * 1024
+        except Exception:
+            return cls.MAX_FILE_SIZE
     
     @staticmethod
     def sanitize_client_name(client_name: str) -> str:
@@ -128,9 +149,9 @@ class DocumentService:
         if policy_number:
             # Sanitize policy number
             policy_folder = policy_number.replace('/', '_').replace('\\', '_').replace(' ', '_')
-            return cls.BASE_UPLOAD_DIR / dir_name / policy_folder
+            return cls._get_upload_dir() / dir_name / policy_folder
         else:
-            return cls.BASE_UPLOAD_DIR / dir_name / 'general'
+            return cls._get_upload_dir() / dir_name / 'general'
     
     @classmethod
     def ensure_directory(cls, directory_path: Path) -> Path:
@@ -212,9 +233,9 @@ class DocumentService:
         file_size = file.tell()
         file.seek(0)  # Reset to beginning
 
-        if file_size > cls.MAX_FILE_SIZE:
-            max_mb = cls.MAX_FILE_SIZE / (1024 * 1024)
-            raise ValueError(f"File too large. Maximum size: {max_mb}MB")
+        if file_size > cls._get_max_file_size():
+            max_mb = cls._get_max_file_size() / (1024 * 1024)
+            raise ValueError(f"File too large. Maximum size: {max_mb:.0f}MB")
 
         # MIME type sniffing — verify actual file content matches declared extension.
         # Requires libmagic (available in Docker; gracefully skipped on Windows dev).
@@ -450,17 +471,17 @@ class DocumentService:
         import logging
         _logger = logging.getLogger(__name__)
 
-        if not cls.BASE_UPLOAD_DIR.exists():
+        if not cls._get_upload_dir().exists():
             return 0
 
         dirs_renamed = 0
-        for entry in list(cls.BASE_UPLOAD_DIR.iterdir()):
+        for entry in list(cls._get_upload_dir().iterdir()):
             if not entry.is_dir():
                 continue
             name = entry.name
             if name == old_customer_code or name.startswith(old_customer_code + '_'):
                 new_dir_name = new_customer_code + name[len(old_customer_code):]
-                new_dir_path = cls.BASE_UPLOAD_DIR / new_dir_name
+                new_dir_path = cls._get_upload_dir() / new_dir_name
                 if not new_dir_path.exists():
                     entry.rename(new_dir_path)
                     dirs_renamed += 1
@@ -640,7 +661,7 @@ class DocumentService:
             
             # Set permissions on parent client directory
             try:
-                client_dir = cls.BASE_UPLOAD_DIR / dir_name
+                client_dir = cls._get_upload_dir() / dir_name
                 if client_dir.exists():
                     os.chmod(client_dir, 0o777)
                 

@@ -26,9 +26,29 @@ from app.utils.document_service import DocumentService
 class TemplateService:
     """Service for managing document templates and generation."""
     
-    TEMPLATE_STORAGE_PATH = "instance/document_templates"
+    TEMPLATE_STORAGE_PATH = "instance/document_templates"  # fallback default
     ALLOWED_EXTENSIONS = {'docx'}
-    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB fallback default
+
+    @classmethod
+    def _get_storage_path(cls) -> str:
+        """Return the template storage path from SystemSettings (with fallback)."""
+        try:
+            from app.utils.settings_service import SettingsService
+            return SettingsService.get('documents.template_storage_path',
+                                       default=cls.TEMPLATE_STORAGE_PATH)
+        except Exception:
+            return cls.TEMPLATE_STORAGE_PATH
+
+    @classmethod
+    def _get_max_file_size(cls) -> int:
+        """Return the max upload size in bytes from SystemSettings (with fallback)."""
+        try:
+            from app.utils.settings_service import SettingsService
+            mb = SettingsService.get('documents.max_upload_size_mb', default=10)
+            return int(mb) * 1024 * 1024
+        except Exception:
+            return cls.MAX_FILE_SIZE
     
     @staticmethod
     def convert_docx_to_pdf(docx_path: str, pdf_path: str) -> bool:
@@ -183,8 +203,8 @@ class TemplateService:
         size = file.tell()
         file.seek(0)  # Reset to beginning
         
-        if size > TemplateService.MAX_FILE_SIZE:
-            return False, f"File too large. Maximum size: {TemplateService.MAX_FILE_SIZE / (1024*1024):.1f}MB"
+        if size > TemplateService._get_max_file_size():
+            return False, f"File too large. Maximum size: {TemplateService._get_max_file_size() / (1024*1024):.0f}MB"
         
         if size == 0:
             return False, "File is empty"
@@ -218,18 +238,16 @@ class TemplateService:
         
         # Ensure storage directory exists
         from pathlib import Path
-        storage_path = Path(TemplateService.TEMPLATE_STORAGE_PATH)
+        storage_path = Path(TemplateService._get_storage_path())
         DocumentService.ensure_directory(storage_path)
-        
+
         # Use original filename with short UUID suffix to prevent collisions
         file_ext = file.filename.rsplit('.', 1)[-1].lower()
         original_filename = secure_filename(file.filename)
         name_without_ext = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
         unique_suffix = str(uuid.uuid4())[:8]
         stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
-        file_path = os.path.join(TemplateService.TEMPLATE_STORAGE_PATH, stored_filename)
-        
-        # Save file to disk
+        file_path = os.path.join(TemplateService._get_storage_path(), stored_filename)
         file.save(file_path)
         DocumentService.set_file_permissions(Path(file_path))
         

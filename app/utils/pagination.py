@@ -3,6 +3,24 @@ from flask import request
 from math import ceil
 
 
+def _get_default_page_size() -> int:
+    """Read pagination.default_page_size from SystemSettings (fallback: 50)."""
+    try:
+        from app.utils.settings_service import SettingsService
+        return int(SettingsService.get('pagination.default_page_size', default=50))
+    except Exception:
+        return 50
+
+
+def _get_max_page_size() -> int:
+    """Read pagination.max_page_size from SystemSettings (fallback: 100)."""
+    try:
+        from app.utils.settings_service import SettingsService
+        return int(SettingsService.get('pagination.max_page_size', default=100))
+    except Exception:
+        return 100
+
+
 class PaginationResult:
     """Result object for paginated queries."""
     
@@ -25,20 +43,24 @@ class PaginationResult:
         }
 
 
-def paginate(query, page=None, limit=None, max_limit=500, default_limit=50):
+def paginate(query, page=None, limit=None, max_limit=None, default_limit=None):
     """
     Paginate a SQLAlchemy query.
-    
+
     Args:
         query: SQLAlchemy query object
         page: Page number (1-indexed)
         limit: Items per page
-        max_limit: Maximum allowed limit
-        default_limit: Default limit if not specified
-        
+        max_limit: Maximum allowed limit (defaults to pagination.max_page_size setting)
+        default_limit: Default limit if not specified (defaults to pagination.default_page_size setting)
+
     Returns:
         PaginationResult with items and metadata
     """
+    if default_limit is None:
+        default_limit = _get_default_page_size()
+    if max_limit is None:
+        max_limit = _get_max_page_size()
     # Get page and limit from request args if not provided
     if page is None:
         try:

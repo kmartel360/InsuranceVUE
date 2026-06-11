@@ -214,7 +214,14 @@ def generate_token(user, expiration_hours=None, token_type='access'):
         expiration_hours: Override the default expiry.
         token_type: JWT ``type`` claim — 'access' (default) or 'password_reset'.
     """
-    hours = expiration_hours if expiration_hours is not None else JWT_EXPIRATION_HOURS
+    if expiration_hours is not None:
+        hours = expiration_hours
+    else:
+        try:
+            from app.utils.settings_service import SettingsService
+            hours = int(SettingsService.get('auth.access_token_expiry_hours', default=JWT_EXPIRATION_HOURS))
+        except Exception:
+            hours = JWT_EXPIRATION_HOURS
     payload = {
         'jti': str(uuid.uuid4()),
         'type': token_type,
@@ -494,8 +501,13 @@ def forgot_password():
         # Don't reveal if email exists or not for security
         return jsonify({'message': 'If that email exists, a reset link has been sent'}), 200
     
-    # Generate reset token (valid for 1 hour)
-    reset_token = generate_token(user, expiration_hours=1, token_type='password_reset')
+    # Generate reset token — lifetime from settings, fallback to 1 hour
+    try:
+        from app.utils.settings_service import SettingsService
+        _reset_hours = int(SettingsService.get('auth.password_reset_expiry_hours', default=1))
+    except Exception:
+        _reset_hours = 1
+    reset_token = generate_token(user, expiration_hours=_reset_hours, token_type='password_reset')
 
     try:
         _send_reset_email(user.email, reset_token)
