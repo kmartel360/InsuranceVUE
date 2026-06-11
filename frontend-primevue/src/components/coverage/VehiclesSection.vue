@@ -5,75 +5,64 @@
       <Button label="Add Vehicle" icon="pi pi-plus" size="small" @click="openAdd" />
     </div>
 
+    <!-- Empty state -->
     <div
-      v-if="vehicles.length === 0"
+      v-if="vehicles.length === 0 && !showPane"
       class="border border-dashed border-surface-200 rounded-lg p-8 text-center text-sm text-surface-400"
     >
       No vehicles added yet. Click "Add Vehicle" to get started.
     </div>
 
+    <!-- Vehicles table -->
     <DataTable
-      v-else
+      v-if="vehicles.length > 0"
       :value="vehicles"
       size="small"
+      :row-class="rowClass"
       class="rounded-lg border border-surface-200 overflow-hidden"
     >
       <Column header="Vehicle" style="min-width:180px">
         <template #body="{ data }">
-          <div class="text-sm font-semibold text-surface-900">
-            {{ vehicleTitle(data) || 'Unnamed Vehicle' }}
-          </div>
-          <div class="text-xs text-surface-500">{{ data.vin || 'No VIN' }}</div>
+          <div class="text-sm font-semibold text-surface-900">{{ vehicleTitle(data) || 'Unnamed Vehicle' }}</div>
+          <div class="text-xs text-surface-500">{{ data.vin || '—' }}</div>
         </template>
       </Column>
       <Column header="Ownership" style="width:110px">
         <template #body="{ data }">
-          <Tag
-            v-if="data.ownership"
-            :value="capitalize(data.ownership)"
+          <Tag v-if="data.ownership" :value="capitalize(data.ownership)"
             :severity="data.ownership === 'leased' ? 'warn' : data.ownership === 'financed' ? 'info' : 'secondary'"
-            style="font-size:0.7rem"
-          />
+            style="font-size:0.7rem" />
           <span v-else class="text-surface-300 text-sm">—</span>
         </template>
       </Column>
-      <Column header="Liability" style="width:115px">
+      <Column header="Liability" style="width:110px">
         <template #body="{ data }">
-          <span v-if="data.liability_limit" class="text-sm font-semibold text-surface-900">
-            {{ formatMillion(data.liability_limit) }}
-          </span>
+          <span v-if="data.liability_limit" class="text-sm font-semibold text-surface-900">{{ formatMillion(data.liability_limit) }}</span>
           <span v-else class="text-surface-300 text-sm">—</span>
         </template>
       </Column>
       <Column header="DCPD" style="width:90px">
         <template #body="{ data }">
           <span v-if="data.dcpd_deductible === 'none'" class="text-xs text-surface-400 italic">Declined</span>
-          <span v-else-if="data.dcpd_deductible != null" class="text-sm text-surface-700">
-            ${{ data.dcpd_deductible.toLocaleString() }}
-          </span>
+          <span v-else-if="data.dcpd_deductible != null" class="text-sm text-surface-700">${{ data.dcpd_deductible.toLocaleString() }}</span>
           <span v-else class="text-surface-300 text-sm">—</span>
         </template>
       </Column>
       <Column header="Loss &amp; Damage" style="min-width:160px">
         <template #body="{ data }">
           <div class="flex flex-wrap gap-1">
-            <span
-              v-if="data.collision_all_perils_type && data.collision_all_perils_type !== 'none'"
-              class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded"
-            >
+            <span v-if="data.collision_all_perils_type && data.collision_all_perils_type !== 'none'"
+              class="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">
               {{ data.collision_all_perils_type === 'all_perils' ? 'All Perils' : 'Collision' }}
-              {{ data.collision_all_perils_deductible ? ' $' + data.collision_all_perils_deductible.toLocaleString() : '' }}
+              {{ formatDed(data.collision_all_perils_deductible) }}
             </span>
-            <span
-              v-if="data.collision_all_perils_type === 'all_perils'"
-              class="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded"
-            >Comp (incl.)</span>
-            <span
-              v-else-if="data.comp_specified_type && data.comp_specified_type !== 'none'"
-              class="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded"
-            >
+            <template v-if="data.collision_all_perils_type === 'all_perils'">
+              <span class="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">Comp (incl.)</span>
+            </template>
+            <span v-else-if="data.comp_specified_type && data.comp_specified_type !== 'none'"
+              class="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">
               {{ data.comp_specified_type === 'comprehensive' ? 'Comp' : 'Specified' }}
-              {{ data.comp_specified_deductible ? ' $' + data.comp_specified_deductible.toLocaleString() : '' }}
+              {{ formatDed(data.comp_specified_deductible) }}
             </span>
           </div>
         </template>
@@ -81,268 +70,240 @@
       <Column style="width:80px">
         <template #body="{ index }">
           <div class="flex gap-1 justify-end">
-            <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" v-tooltip.top="'Edit'" @click="openEdit(index)" />
-            <Button icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip.top="'Remove'" @click="removeVehicle(index)" />
+            <Button icon="pi pi-pencil" text rounded size="small" severity="secondary"
+              v-tooltip.top="'Edit'" @click="openEdit(index)" />
+            <Button icon="pi pi-trash" text rounded size="small" severity="danger"
+              v-tooltip.top="'Remove'" @click="removeVehicle(index)" />
           </div>
         </template>
       </Column>
     </DataTable>
 
-    <!-- Add / Edit Dialog -->
-    <Dialog
-      v-model:visible="showDialog"
-      modal
-      :header="editingIndex === null ? 'Add Vehicle' : (vehicleTitle(form) || 'Edit Vehicle')"
-      :style="{ width: '800px' }"
-    >
-      <Tabs v-model:value="dialogTab">
-        <TabList>
-          <Tab value="details">Vehicle Details</Tab>
-          <Tab value="coverages">Coverages</Tab>
-          <Tab value="endorsements">Endorsements</Tab>
-        </TabList>
-        <TabPanels>
+    <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
+    <div v-if="showPane" class="mt-4 border border-primary/30 rounded-lg overflow-hidden shadow-sm">
 
-          <!-- Tab 1: Vehicle Details -->
-          <TabPanel value="details">
-            <div class="flex flex-col gap-4 pt-3">
-              <div>
-                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Auto Details</p>
-                <div class="grid grid-cols-4 gap-3">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Year</label>
-                    <InputNumber v-model="form.year" :min="1900" :max="2100" :use-grouping="false" class="w-full" placeholder="2024" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Make</label>
-                    <InputText v-model="form.make" placeholder="Toyota" class="w-full" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Model</label>
-                    <InputText v-model="form.model" placeholder="Camry" class="w-full" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">VIN</label>
-                    <InputText v-model="form.vin" placeholder="17-char VIN" class="w-full" style="text-transform:uppercase" maxlength="17" />
-                  </div>
-                </div>
-              </div>
-              <Divider class="my-0" />
-              <div>
-                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Purchase Details</p>
-                <div class="grid grid-cols-3 gap-3">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Date</label>
-                    <InputText v-model="form.purchase_date" placeholder="YYYY-MM-DD" class="w-full" />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchased As</label>
-                    <Select
-                      v-model="form.purchase_condition"
-                      :options="[{label:'New',value:'new'},{label:'Used',value:'used'},{label:'Demo',value:'demo'}]"
-                      option-label="label" option-value="value"
-                      placeholder="Select…" show-clear class="w-full"
-                    />
-                  </div>
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">KM at Purchase</label>
-                    <InputNumber v-model="form.km_at_purchase" :min="0" suffix=" km" class="w-full" />
-                  </div>
-                </div>
-              </div>
-              <Divider class="my-0" />
-              <div>
-                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Ownership</p>
-                <div class="grid grid-cols-2 gap-3">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Status</label>
-                    <Select
-                      v-model="form.ownership"
-                      :options="[{label:'Owned',value:'owned'},{label:'Leased',value:'leased'},{label:'Financed',value:'financed'}]"
-                      option-label="label" option-value="value"
-                      placeholder="Select…" show-clear class="w-full"
-                    />
-                  </div>
-                  <div v-if="form.ownership === 'leased' || form.ownership === 'financed'" class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                      {{ form.ownership === 'leased' ? 'Lessor' : 'Lienholder' }}
-                      <span class="text-surface-400 font-normal normal-case tracking-normal ml-1">(Additional Interest)</span>
-                    </label>
-                    <AutoComplete
-                      v-model="lienholderSearch"
-                      :suggestions="lienholderSuggestions"
-                      option-label="name"
-                      :placeholder="`Search ${form.ownership === 'leased' ? 'lessor' : 'lienholder'}…`"
-                      class="w-full"
-                      @complete="searchLienholders"
-                      @option-select="onLienholderSelect"
-                    />
-                    <span v-if="form.lienholder_name" class="text-xs text-emerald-600 mt-0.5">
-                      <i class="pi pi-check-circle mr-1" />{{ form.lienholder_name }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </TabPanel>
+      <!-- Pane header -->
+      <div class="flex items-center justify-between px-4 py-3 bg-primary/5 border-b border-primary/20">
+        <div class="flex items-center gap-2">
+          <i class="pi pi-car text-primary text-sm" />
+          <span class="text-sm font-semibold text-surface-900">
+            {{ editingIndex === null ? 'New Vehicle' : (vehicleTitle(form) || 'Edit Vehicle') }}
+          </span>
+        </div>
+        <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="closePane" />
+      </div>
 
-          <!-- Tab 2: Coverages -->
-          <TabPanel value="coverages">
-            <div class="flex flex-col gap-4 pt-3">
-              <fieldset class="border border-surface-200 rounded-lg p-4">
-                <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Third-Party Liability</legend>
-                <div class="grid grid-cols-3 gap-4 mt-1">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Limit</label>
-                    <Select
-                      v-model="form.liability_limit"
-                      :options="LIABILITY_OPTIONS"
-                      option-label="label" option-value="value"
-                      placeholder="Select limit…" show-clear class="w-full"
-                    />
-                  </div>
-                </div>
-              </fieldset>
-              <fieldset class="border border-surface-200 rounded-lg p-4">
-                <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Direct Compensation – Property Damage (DCPD)</legend>
-                <div class="grid grid-cols-3 gap-4 mt-1">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
-                    <Select
-                      v-model="form.dcpd_deductible"
-                      :options="DCPD_OPTIONS"
-                      option-label="label" option-value="value"
-                      placeholder="Select…" class="w-full"
-                    />
-                  </div>
-                </div>
-              </fieldset>
-              <fieldset class="border border-surface-200 rounded-lg p-4">
-                <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Loss or Damage</legend>
-                <div class="flex flex-col gap-4 mt-2">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-600 mb-2">Collision or All Perils</p>
-                    <div class="grid grid-cols-2 gap-3">
-                      <div class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Coverage Type</label>
-                        <Select
-                          v-model="form.collision_all_perils_type"
-                          :options="COLLISION_TYPE_OPTIONS"
-                          option-label="label" option-value="value"
-                          class="w-full"
-                        />
-                      </div>
-                      <div v-if="form.collision_all_perils_type && form.collision_all_perils_type !== 'none'" class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
-                        <Select
-                          v-model="form.collision_all_perils_deductible"
-                          :options="DEDUCTIBLE_500_5000"
-                          option-label="label" option-value="value"
-                          class="w-full"
-                        />
-                      </div>
+      <!-- Pane content via tabs -->
+      <div class="p-4">
+        <Tabs v-model:value="detailTab">
+          <TabList>
+            <Tab value="details">Vehicle Details</Tab>
+            <Tab value="coverages">Coverages</Tab>
+            <Tab value="endorsements">Endorsements</Tab>
+          </TabList>
+          <TabPanels>
+
+            <!-- ── Vehicle Details ──────────────────────────────────────── -->
+            <TabPanel value="details">
+              <div class="flex flex-col gap-4 pt-3">
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Auto Details</p>
+                  <div class="grid grid-cols-4 gap-3">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Year</label>
+                      <InputNumber v-model="form.year" :min="1900" :max="2100" :use-grouping="false" class="w-full" placeholder="2024" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Make</label>
+                      <InputText v-model="form.make" placeholder="Toyota" class="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Model</label>
+                      <InputText v-model="form.model" placeholder="Camry" class="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">VIN</label>
+                      <InputText v-model="form.vin" placeholder="17-char VIN" class="w-full" maxlength="17" style="text-transform:uppercase" />
                     </div>
                   </div>
-                  <div>
-                    <p class="text-xs font-semibold text-surface-600 mb-2">
-                      Comprehensive or Specified Perils
-                      <span v-if="form.collision_all_perils_type === 'all_perils'" class="text-emerald-600 font-normal normal-case tracking-normal ml-2">
-                        <i class="pi pi-check-circle mr-1" />Included with All Perils
+                </div>
+                <Divider class="my-0" />
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Purchase Details</p>
+                  <div class="grid grid-cols-3 gap-3">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Date</label>
+                      <InputText v-model="form.purchase_date" placeholder="YYYY-MM-DD" class="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchased As</label>
+                      <Select v-model="form.purchase_condition"
+                        :options="[{label:'New',value:'new'},{label:'Used',value:'used'},{label:'Demo',value:'demo'}]"
+                        option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">KM at Purchase</label>
+                      <InputNumber v-model="form.km_at_purchase" :min="0" suffix=" km" class="w-full" />
+                    </div>
+                  </div>
+                </div>
+                <Divider class="my-0" />
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Ownership</p>
+                  <div class="grid grid-cols-2 gap-3">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Leased / Financed?</label>
+                      <Select v-model="form.ownership"
+                        :options="[{label:'Owned',value:'owned'},{label:'Leased',value:'leased'},{label:'Financed',value:'financed'}]"
+                        option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                    </div>
+                    <div v-if="form.ownership === 'leased' || form.ownership === 'financed'" class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                        {{ form.ownership === 'leased' ? 'Lessor' : 'Lienholder' }}
+                        <span class="text-surface-400 font-normal normal-case tracking-normal ml-1">(Additional Interest)</span>
+                      </label>
+                      <AutoComplete v-model="lienholderSearch" :suggestions="lienholderSuggestions" option-label="name"
+                        :placeholder="`Search ${form.ownership === 'leased' ? 'lessor' : 'lienholder'}…`"
+                        class="w-full" @complete="searchLienholders" @option-select="onLienholderSelect" />
+                      <span v-if="form.lienholder_name" class="text-xs text-surface-500 mt-0.5">
+                        <i class="pi pi-check-circle text-emerald-500 mr-1" />{{ form.lienholder_name }}
                       </span>
-                    </p>
-                    <div
-                      class="grid grid-cols-2 gap-3"
-                      :class="{ 'opacity-40 pointer-events-none': form.collision_all_perils_type === 'all_perils' }"
-                    >
-                      <div class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Coverage Type</label>
-                        <Select
-                          v-model="form.comp_specified_type"
-                          :options="COMP_TYPE_OPTIONS"
-                          option-label="label" option-value="value"
-                          class="w-full"
-                        />
-                      </div>
-                      <div v-if="form.comp_specified_type && form.comp_specified_type !== 'none'" class="flex flex-col gap-1">
-                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
-                        <Select
-                          v-model="form.comp_specified_deductible"
-                          :options="DEDUCTIBLE_500_5000"
-                          option-label="label" option-value="value"
-                          class="w-full"
-                        />
-                      </div>
                     </div>
                   </div>
                 </div>
-              </fieldset>
-            </div>
-          </TabPanel>
+              </div>
+            </TabPanel>
 
-          <!-- Tab 3: Endorsements -->
-          <TabPanel value="endorsements">
-            <div class="flex flex-col gap-2 pt-3">
-              <div
-                class="flex items-start gap-3 p-3 border rounded-lg"
-                :class="form.ownership === 'leased' && !form.opcf_5a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'"
-              >
-                <Checkbox v-model="form.opcf_5a" :binary="true" input-id="opcf_5a" class="mt-0.5" />
-                <div>
-                  <label for="opcf_5a" class="text-sm font-semibold text-surface-900 cursor-pointer">5A – Permission to Rent or Lease</label>
-                  <p v-if="form.ownership === 'leased' && !form.opcf_5a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
+            <!-- ── Coverages ────────────────────────────────────────────── -->
+            <TabPanel value="coverages">
+              <div class="flex flex-col gap-4 pt-3">
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Third-Party Liability</legend>
+                  <div class="grid grid-cols-3 gap-4 mt-1">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Limit</label>
+                      <Select v-model="form.liability_limit" :options="LIABILITY_OPTIONS" option-label="label" option-value="value"
+                        placeholder="Select limit…" show-clear class="w-full" />
+                    </div>
+                  </div>
+                </fieldset>
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Direct Compensation – Property Damage (DCPD)</legend>
+                  <div class="grid grid-cols-3 gap-4 mt-1">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
+                      <Select v-model="form.dcpd_deductible" :options="DCPD_OPTIONS" option-label="label" option-value="value"
+                        placeholder="Select…" class="w-full" />
+                    </div>
+                  </div>
+                </fieldset>
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1">Loss or Damage</legend>
+                  <div class="flex flex-col gap-4 mt-2">
+                    <div>
+                      <p class="text-xs font-semibold text-surface-600 mb-2">Collision or All Perils</p>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Coverage Type</label>
+                          <Select v-model="form.collision_all_perils_type" :options="COLLISION_TYPE_OPTIONS"
+                            option-label="label" option-value="value" class="w-full" />
+                        </div>
+                        <div v-if="form.collision_all_perils_type && form.collision_all_perils_type !== 'none'" class="flex flex-col gap-1">
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
+                          <Select v-model="form.collision_all_perils_deductible" :options="DEDUCTIBLE_500_5000"
+                            option-label="label" option-value="value" class="w-full" />
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <p class="text-xs font-semibold text-surface-600 mb-2">
+                        Comprehensive or Specified Perils
+                        <span v-if="form.collision_all_perils_type === 'all_perils'" class="text-emerald-600 font-normal normal-case tracking-normal ml-2">
+                          <i class="pi pi-check-circle mr-1" />Included with All Perils
+                        </span>
+                      </p>
+                      <div class="grid grid-cols-2 gap-3"
+                        :class="{ 'opacity-40 pointer-events-none': form.collision_all_perils_type === 'all_perils' }">
+                        <div class="flex flex-col gap-1">
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Coverage Type</label>
+                          <Select v-model="form.comp_specified_type" :options="COMP_TYPE_OPTIONS"
+                            option-label="label" option-value="value" class="w-full" />
+                        </div>
+                        <div v-if="form.comp_specified_type && form.comp_specified_type !== 'none'" class="flex flex-col gap-1">
+                          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Deductible</label>
+                          <Select v-model="form.comp_specified_deductible" :options="DEDUCTIBLE_500_5000"
+                            option-label="label" option-value="value" class="w-full" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+              </div>
+            </TabPanel>
+
+            <!-- ── Endorsements ─────────────────────────────────────────── -->
+            <TabPanel value="endorsements">
+              <div class="flex flex-col gap-2 pt-3">
+                <div class="flex items-start gap-3 p-3 border rounded-lg"
+                  :class="form.ownership === 'leased' && !form.opcf_5a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'">
+                  <Checkbox v-model="form.opcf_5a" :binary="true" input-id="opcf_5a" class="mt-0.5" />
+                  <div>
+                    <label for="opcf_5a" class="text-sm font-semibold text-surface-900 cursor-pointer">5A – Permission to Rent or Lease</label>
+                    <p v-if="form.ownership === 'leased' && !form.opcf_5a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
+                  </div>
+                </div>
+                <div class="p-3 border border-surface-200 rounded-lg">
+                  <div class="flex items-center gap-3">
+                    <Checkbox v-model="form.opcf_20" :binary="true" input-id="opcf_20" />
+                    <label for="opcf_20" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 20 – Loss of Use</label>
+                  </div>
+                  <div v-if="form.opcf_20" class="pl-7 mt-2 max-w-[200px]">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Limit</label>
+                    <Select v-model="form.opcf_20_limit" :options="OPCF20_OPTIONS" option-label="label" option-value="value" class="w-full" />
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 p-3 border rounded-lg"
+                  :class="form.ownership === 'leased' && !form.opcf_23a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'">
+                  <Checkbox v-model="form.opcf_23a" :binary="true" input-id="opcf_23a" class="mt-0.5" />
+                  <div>
+                    <label for="opcf_23a" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 23A</label>
+                    <p v-if="form.ownership === 'leased' && !form.opcf_23a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
+                  </div>
+                </div>
+                <div class="p-3 border border-surface-200 rounded-lg">
+                  <div class="flex items-center gap-3">
+                    <Checkbox v-model="form.opcf_43" :binary="true" input-id="opcf_43" />
+                    <label for="opcf_43" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 43 – Limited Waiver of Depreciation</label>
+                  </div>
+                  <div v-if="form.opcf_43" class="pl-7 mt-2 max-w-[200px]">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Duration</label>
+                    <Select v-model="form.opcf_43_months" :options="OPCF43_OPTIONS" option-label="label" option-value="value" class="w-full" />
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                  <Checkbox v-model="form.opcf_44" :binary="true" input-id="opcf_44" />
+                  <label for="opcf_44" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 44 – Family Protection</label>
+                </div>
+                <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                  <Checkbox v-model="form.accident_waiver" :binary="true" input-id="accident_waiver" />
+                  <label for="accident_waiver" class="text-sm font-semibold text-surface-900 cursor-pointer">Accident Waiver</label>
+                </div>
+                <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                  <Checkbox v-model="form.minor_conviction_protection" :binary="true" input-id="minor_conviction" />
+                  <label for="minor_conviction" class="text-sm font-semibold text-surface-900 cursor-pointer">Minor Conviction Protection</label>
                 </div>
               </div>
-              <div class="p-3 border border-surface-200 rounded-lg">
-                <div class="flex items-center gap-3">
-                  <Checkbox v-model="form.opcf_20" :binary="true" input-id="opcf_20" />
-                  <label for="opcf_20" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 20 – Loss of Use</label>
-                </div>
-                <div v-if="form.opcf_20" class="pl-7 mt-2 max-w-[220px]">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Limit</label>
-                  <Select v-model="form.opcf_20_limit" :options="OPCF20_OPTIONS" option-label="label" option-value="value" class="w-full" />
-                </div>
-              </div>
-              <div
-                class="flex items-start gap-3 p-3 border rounded-lg"
-                :class="form.ownership === 'leased' && !form.opcf_23a ? 'border-amber-200 bg-amber-50' : 'border-surface-200'"
-              >
-                <Checkbox v-model="form.opcf_23a" :binary="true" input-id="opcf_23a" class="mt-0.5" />
-                <div>
-                  <label for="opcf_23a" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 23A</label>
-                  <p v-if="form.ownership === 'leased' && !form.opcf_23a" class="text-xs text-amber-600 m-0 mt-0.5">Required for leased vehicles</p>
-                </div>
-              </div>
-              <div class="p-3 border border-surface-200 rounded-lg">
-                <div class="flex items-center gap-3">
-                  <Checkbox v-model="form.opcf_43" :binary="true" input-id="opcf_43" />
-                  <label for="opcf_43" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 43 – Limited Waiver of Depreciation</label>
-                </div>
-                <div v-if="form.opcf_43" class="pl-7 mt-2 max-w-[220px]">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Duration</label>
-                  <Select v-model="form.opcf_43_months" :options="OPCF43_OPTIONS" option-label="label" option-value="value" class="w-full" />
-                </div>
-              </div>
-              <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
-                <Checkbox v-model="form.opcf_44" :binary="true" input-id="opcf_44" />
-                <label for="opcf_44" class="text-sm font-semibold text-surface-900 cursor-pointer">OPCF 44 – Family Protection</label>
-              </div>
-              <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
-                <Checkbox v-model="form.accident_waiver" :binary="true" input-id="accident_waiver" />
-                <label for="accident_waiver" class="text-sm font-semibold text-surface-900 cursor-pointer">Accident Waiver</label>
-              </div>
-              <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
-                <Checkbox v-model="form.minor_conviction_protection" :binary="true" input-id="minor_conviction" />
-                <label for="minor_conviction" class="text-sm font-semibold text-surface-900 cursor-pointer">Minor Conviction Protection</label>
-              </div>
-            </div>
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
-      <template #footer>
-        <Button label="Cancel" text severity="secondary" @click="showDialog = false" />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      </div>
+
+      <!-- Pane footer -->
+      <div class="flex justify-end gap-2 px-4 py-3 border-t border-surface-200 bg-surface-50">
+        <Button label="Cancel" severity="secondary" @click="closePane" />
         <Button label="Save Vehicle" icon="pi pi-check" @click="saveVehicle" />
-      </template>
-    </Dialog>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -355,11 +316,12 @@ import type { AdditionalInterest } from '@/services/contactsApi'
 
 const props = defineProps<{ modelValue: OntarioVehicle[] }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: OntarioVehicle[]): void }>()
+
 const vehicles = computed(() => props.modelValue ?? [])
 const toast = useToast()
 
-const showDialog = ref(false)
-const dialogTab = ref<'details' | 'coverages' | 'endorsements'>('details')
+const showPane = ref(false)
+const detailTab = ref<'details' | 'coverages' | 'endorsements'>('details')
 const editingIndex = ref<number | null>(null)
 
 function emptyVehicle(): OntarioVehicle {
@@ -368,7 +330,8 @@ function emptyVehicle(): OntarioVehicle {
     year: null, make: '', model: '', vin: '',
     purchase_date: null, purchase_condition: null, km_at_purchase: null,
     ownership: null, lienholder_id: null, lienholder_name: null,
-    liability_limit: null, dcpd_deductible: null,
+    liability_limit: null,
+    dcpd_deductible: null,
     collision_all_perils_type: null, collision_all_perils_deductible: null,
     comp_specified_type: null, comp_specified_deductible: null,
     opcf_5a: false, opcf_20: false, opcf_20_limit: null,
@@ -378,28 +341,37 @@ function emptyVehicle(): OntarioVehicle {
 }
 
 const form = reactive<OntarioVehicle>(emptyVehicle())
-const lienholderSearch = ref<AdditionalInterest | string | null>(null)
-const lienholderSuggestions = ref<AdditionalInterest[]>([])
+
+function rowClass(data: OntarioVehicle) {
+  const idx = vehicles.value.indexOf(data)
+  return idx === editingIndex.value ? 'bg-primary/5' : ''
+}
 
 function openAdd() {
   Object.assign(form, emptyVehicle())
   lienholderSearch.value = null
   editingIndex.value = null
-  dialogTab.value = 'details'
-  showDialog.value = true
+  detailTab.value = 'details'
+  showPane.value = true
 }
 
 function openEdit(index: number) {
-  Object.assign(form, JSON.parse(JSON.stringify(vehicles.value[index])))
-  lienholderSearch.value = vehicles.value[index].lienholder_name ?? null
+  const v = vehicles.value[index]
+  Object.assign(form, JSON.parse(JSON.stringify(v)))
+  lienholderSearch.value = v.lienholder_name ?? null
   editingIndex.value = index
-  dialogTab.value = 'details'
-  showDialog.value = true
+  detailTab.value = 'details'
+  showPane.value = true
+}
+
+function closePane() {
+  showPane.value = false
+  editingIndex.value = null
 }
 
 function saveVehicle() {
-  if (!form.make?.trim() && !form.year) {
-    toast.add({ severity: 'warn', summary: 'Incomplete', detail: 'Enter at least Year and Make.', life: 3000 })
+  if (!form.make.trim() && !form.year) {
+    toast.add({ severity: 'warn', summary: 'Incomplete', detail: 'Please enter at least Year and Make.', life: 3000 })
     return
   }
   const snapshot = JSON.parse(JSON.stringify(form)) as OntarioVehicle
@@ -411,18 +383,23 @@ function saveVehicle() {
   if (editingIndex.value !== null) list[editingIndex.value] = snapshot
   else list.push(snapshot)
   emit('update:modelValue', list)
-  showDialog.value = false
+  closePane()
 }
 
 function removeVehicle(index: number) {
+  if (editingIndex.value === index) closePane()
   const list = [...vehicles.value]
   list.splice(index, 1)
   emit('update:modelValue', list)
 }
 
+// Lienholder autocomplete
+const lienholderSearch = ref<AdditionalInterest | string | null>(null)
+const lienholderSuggestions = ref<AdditionalInterest[]>([])
+
 async function searchLienholders(event: { query: string }) {
   try {
-    const res = await api.get('/additional-interests', { params: { per_page: 100, page: 1 } })
+    const res = await api.get('/additional-interests', { params: { per_page: 50, page: 1 } })
     const all: AdditionalInterest[] = res.data?.data ?? []
     const q = event.query.toLowerCase()
     lienholderSuggestions.value = all.filter(a => a.name.toLowerCase().includes(q))
@@ -434,15 +411,15 @@ function onLienholderSelect(event: { value: AdditionalInterest }) {
   form.lienholder_name = event.value.name
 }
 
-// Option lists
+// Option constants
 const LIABILITY_OPTIONS = [
   { label: '$1,000,000', value: 1_000_000 }, { label: '$2,000,000', value: 2_000_000 },
   { label: '$3,000,000', value: 3_000_000 }, { label: '$4,000,000', value: 4_000_000 },
   { label: '$5,000,000', value: 5_000_000 },
 ]
 const DCPD_OPTIONS = [
-  { label: 'None (Declined)', value: 'none' }, { label: '$0', value: 0 },
-  { label: '$500', value: 500 }, { label: '$1,000', value: 1_000 },
+  { label: 'None (Declined)', value: 'none' },
+  { label: '$0', value: 0 }, { label: '$500', value: 500 }, { label: '$1,000', value: 1_000 },
 ]
 const COLLISION_TYPE_OPTIONS = [
   { label: 'None (Declined)', value: 'none' },
@@ -455,12 +432,10 @@ const COMP_TYPE_OPTIONS = [
   { label: 'Specified Perils', value: 'specified_perils' },
 ]
 const DEDUCTIBLE_500_5000 = Array.from({ length: 10 }, (_, i) => {
-  const v = 500 + i * 500
-  return { label: `$${v.toLocaleString()}`, value: v }
+  const v = 500 + i * 500; return { label: `$${v.toLocaleString()}`, value: v }
 })
 const OPCF20_OPTIONS = Array.from({ length: 9 }, (_, i) => {
-  const v = 1_000 + i * 500
-  return { label: `$${v.toLocaleString()}`, value: v }
+  const v = 1_000 + i * 500; return { label: `$${v.toLocaleString()}`, value: v }
 })
 const OPCF43_OPTIONS = [
   { label: '24 months', value: 24 }, { label: '36 months', value: 36 },
@@ -470,10 +445,7 @@ const OPCF43_OPTIONS = [
 function vehicleTitle(v: Partial<OntarioVehicle>): string {
   return [v.year, v.make, v.model].filter(Boolean).join(' ')
 }
-function capitalize(s: string): string {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s
-}
-function formatMillion(n: number): string {
-  return `$${(n / 1_000_000).toFixed(0)}M`
-}
+function capitalize(s: string): string { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s }
+function formatMillion(n: number): string { return `$${(n / 1_000_000).toFixed(0)}M` }
+function formatDed(n: number | null | undefined): string { return n != null ? `$${n.toLocaleString()}` : '' }
 </script>

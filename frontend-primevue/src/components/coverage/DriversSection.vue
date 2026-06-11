@@ -3,26 +3,22 @@
     <div class="flex items-center justify-between mb-3">
       <p class="text-sm text-surface-500 m-0">Drivers on this auto policy.</p>
       <div class="flex gap-2">
-        <Button
-          v-if="accountMembers.length > 0"
-          label="Import from Client"
-          icon="pi pi-user-plus"
-          size="small"
-          severity="secondary"
-          @click="showImportDialog = true"
-        />
+        <Button v-if="accountMembers.length > 0"
+          label="Import from Client" icon="pi pi-user-plus" size="small" severity="secondary"
+          @click="showImportDialog = true" />
         <Button label="Add Driver" icon="pi pi-plus" size="small" @click="openAdd" />
       </div>
     </div>
 
-    <div
-      v-if="drivers.length === 0"
-      class="border border-dashed border-surface-200 rounded-lg p-8 text-center text-sm text-surface-400"
-    >
+    <!-- Empty state -->
+    <div v-if="drivers.length === 0 && !showPane"
+      class="border border-dashed border-surface-200 rounded-lg p-8 text-center text-sm text-surface-400">
       No drivers added yet. Click "Add Driver" to get started.
     </div>
 
-    <DataTable v-else :value="drivers" size="small" class="rounded-lg border border-surface-200 overflow-hidden">
+    <!-- Drivers table -->
+    <DataTable v-if="drivers.length > 0" :value="drivers" size="small"
+      :row-class="rowClass" class="rounded-lg border border-surface-200 overflow-hidden">
       <Column header="Driver" style="min-width:180px">
         <template #body="{ data }">
           <div class="text-sm font-semibold text-surface-900">{{ fullName(data) || 'Unnamed Driver' }}</div>
@@ -60,199 +56,196 @@
       </Column>
     </DataTable>
 
-    <!-- Add / Edit Dialog -->
-    <Dialog
-      v-model:visible="showDialog"
-      modal
-      :header="editingIndex === null ? 'Add Driver' : (fullName(form) || 'Edit Driver')"
-      :style="{ width: '740px' }"
-    >
-      <Tabs v-model:value="dialogTab">
-        <TabList>
-          <Tab value="profile">Profile</Tab>
-          <Tab value="licensing">Licensing</Tab>
-          <Tab value="history">Insurance History</Tab>
-          <Tab value="claims">Claims &amp; Convictions</Tab>
-        </TabList>
-        <TabPanels>
+    <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
+    <div v-if="showPane" class="mt-4 border border-primary/30 rounded-lg overflow-hidden shadow-sm">
 
-          <!-- Tab 1: Profile -->
-          <TabPanel value="profile">
-            <div class="flex flex-col gap-4 pt-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-500">*</span></label>
-                  <InputText v-model="form.first_name" placeholder="First name" class="w-full" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name <span class="text-red-500">*</span></label>
-                  <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
-                  <InputText v-model="form.date_of_birth" placeholder="YYYY-MM-DD" class="w-full" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Gender</label>
-                  <Select v-model="form.gender" :options="GENDER_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Marital Status</label>
-                  <Select v-model="form.marital_status" :options="MARITAL_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relation to Policyholder</label>
-                  <Select v-model="form.relationship" :options="RELATIONSHIP_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Number</label>
-                  <InputText v-model="form.license_number" placeholder="e.g. A1234-56789-01234" class="w-full" />
-                </div>
-                <div class="flex items-center gap-2 pt-5">
-                  <Checkbox v-model="form.retired" :binary="true" input-id="retired" />
-                  <label for="retired" class="text-sm text-surface-700 cursor-pointer">Retired</label>
-                </div>
-              </div>
-            </div>
-          </TabPanel>
+      <!-- Pane header -->
+      <div class="flex items-center justify-between px-4 py-3 bg-primary/5 border-b border-primary/20">
+        <div class="flex items-center gap-2">
+          <i class="pi pi-id-card text-primary text-sm" />
+          <span class="text-sm font-semibold text-surface-900">
+            {{ editingIndex === null ? 'New Driver' : (fullName(form) || 'Edit Driver') }}
+          </span>
+        </div>
+        <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="closePane" />
+      </div>
 
-          <!-- Tab 2: Licensing -->
-          <TabPanel value="licensing">
-            <div class="flex flex-col gap-4 pt-3">
-              <div class="grid grid-cols-3 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G1 License Date</label>
-                  <InputText v-model="form.g1_date" placeholder="YYYY-MM-DD" class="w-full" />
+      <div class="p-4">
+        <Tabs v-model:value="detailTab">
+          <TabList>
+            <Tab value="profile">Profile</Tab>
+            <Tab value="licensing">Licensing</Tab>
+            <Tab value="history">Insurance History</Tab>
+            <Tab value="claims">Claims &amp; Convictions</Tab>
+          </TabList>
+          <TabPanels>
+
+            <!-- Profile -->
+            <TabPanel value="profile">
+              <div class="flex flex-col gap-4 pt-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-500">*</span></label>
+                    <InputText v-model="form.first_name" placeholder="First name" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+                    <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
+                  </div>
                 </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G2 License Date</label>
-                  <InputText v-model="form.g2_date" placeholder="YYYY-MM-DD" class="w-full" />
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
+                    <InputText v-model="form.date_of_birth" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Gender</label>
+                    <Select v-model="form.gender" :options="GENDER_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                  </div>
                 </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G License Date</label>
-                  <InputText v-model="form.g_date" placeholder="YYYY-MM-DD" class="w-full" />
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Marital Status</label>
+                    <Select v-model="form.marital_status" :options="MARITAL_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relation to Policyholder</label>
+                    <Select v-model="form.relationship" :options="RELATIONSHIP_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Number</label>
+                    <InputText v-model="form.license_number" placeholder="e.g. A1234-56789-01234" class="w-full" />
+                  </div>
+                  <div class="flex items-center gap-2 pt-5">
+                    <Checkbox v-model="form.retired" :binary="true" input-id="retired" />
+                    <label for="retired" class="text-sm text-surface-700 cursor-pointer">Retired</label>
+                  </div>
                 </div>
               </div>
-              <div class="border border-surface-200 rounded-lg p-4">
-                <div class="flex items-center gap-3 mb-3">
-                  <Checkbox v-model="form.drivers_training" :binary="true" input-id="drivers_training" />
-                  <label for="drivers_training" class="text-sm font-semibold text-surface-900 cursor-pointer">Driver Training Completed</label>
+            </TabPanel>
+
+            <!-- Licensing -->
+            <TabPanel value="licensing">
+              <div class="flex flex-col gap-4 pt-3">
+                <div class="grid grid-cols-3 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G1 License Date</label>
+                    <InputText v-model="form.g1_date" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G2 License Date</label>
+                    <InputText v-model="form.g2_date" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G License Date</label>
+                    <InputText v-model="form.g_date" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
                 </div>
-                <div v-if="form.drivers_training" class="max-w-[220px]">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Completion Date</label>
-                  <InputText v-model="form.drivers_training_date" placeholder="YYYY-MM-DD" class="w-full" />
+                <div class="border border-surface-200 rounded-lg p-4">
+                  <div class="flex items-center gap-3 mb-3">
+                    <Checkbox v-model="form.drivers_training" :binary="true" input-id="drivers_training" />
+                    <label for="drivers_training" class="text-sm font-semibold text-surface-900 cursor-pointer">Driver Training Completed</label>
+                  </div>
+                  <div v-if="form.drivers_training" class="max-w-[220px]">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Completion Date</label>
+                    <InputText v-model="form.drivers_training_date" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
                 </div>
               </div>
-            </div>
-          </TabPanel>
+            </TabPanel>
 
-          <!-- Tab 3: Insurance History -->
-          <TabPanel value="history">
-            <div class="flex flex-col gap-4 pt-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Continuously Insured Since</label>
-                  <InputText v-model="form.continuously_insured_since" placeholder="YYYY-MM-DD" class="w-full" />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Current Company Insured Since</label>
-                  <InputText v-model="form.current_company_since" placeholder="YYYY-MM-DD" class="w-full" />
+            <!-- Insurance History -->
+            <TabPanel value="history">
+              <div class="flex flex-col gap-4 pt-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Continuously Insured Since</label>
+                    <InputText v-model="form.continuously_insured_since" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Current Company Insured Since</label>
+                    <InputText v-model="form.current_company_since" placeholder="YYYY-MM-DD" class="w-full" />
+                  </div>
                 </div>
               </div>
-            </div>
-          </TabPanel>
+            </TabPanel>
 
-          <!-- Tab 4: Claims & Convictions -->
-          <TabPanel value="claims">
-            <div class="flex flex-col gap-5 pt-3">
-
-              <!-- Claims -->
-              <div>
-                <div class="flex items-center justify-between mb-2">
-                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Claims</p>
-                  <Button label="Add Claim" icon="pi pi-plus" size="small" severity="secondary" @click="addClaim" />
-                </div>
-                <div v-if="!form.claims?.length" class="text-sm text-surface-400 italic py-2">No claims recorded.</div>
-                <div v-else class="flex flex-col gap-2">
-                  <div
-                    v-for="(claim, ci) in form.claims"
-                    :key="claim.id"
-                    class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg"
-                  >
-                    <div class="col-span-3 flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date</label>
-                      <InputText v-model="claim.date" placeholder="YYYY-MM-DD" class="w-full" />
+            <!-- Claims & Convictions -->
+            <TabPanel value="claims">
+              <div class="flex flex-col gap-5 pt-3">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Claims</p>
+                    <Button label="Add Claim" icon="pi pi-plus" size="small" severity="secondary" @click="addClaim" />
+                  </div>
+                  <div v-if="!form.claims?.length" class="text-sm text-surface-400 italic py-2">No claims recorded.</div>
+                  <div v-else class="flex flex-col gap-2">
+                    <div v-for="(claim, ci) in form.claims" :key="claim.id"
+                      class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg">
+                      <div class="col-span-3 flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date</label>
+                        <InputText v-model="claim.date" placeholder="YYYY-MM-DD" class="w-full" />
+                      </div>
+                      <div class="col-span-2 flex items-center gap-2 pt-5">
+                        <Checkbox v-model="claim.at_fault" :binary="true" :input-id="`at_fault_${ci}`" />
+                        <label :for="`at_fault_${ci}`" class="text-xs text-surface-700 cursor-pointer whitespace-nowrap">At-Fault</label>
+                      </div>
+                      <div class="col-span-6 flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Description</label>
+                        <InputText v-model="claim.description" placeholder="Brief description" class="w-full" />
+                      </div>
+                      <div class="col-span-1 flex justify-end pt-5">
+                        <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="removeClaim(ci)" />
+                      </div>
                     </div>
-                    <div class="col-span-2 flex items-center gap-2 pt-5">
-                      <Checkbox v-model="claim.at_fault" :binary="true" :input-id="`at_fault_${ci}`" />
-                      <label :for="`at_fault_${ci}`" class="text-xs text-surface-700 cursor-pointer whitespace-nowrap">At-Fault</label>
-                    </div>
-                    <div class="col-span-6 flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Description</label>
-                      <InputText v-model="claim.description" placeholder="Brief description" class="w-full" />
-                    </div>
-                    <div class="col-span-1 flex justify-end pt-5">
-                      <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="removeClaim(ci)" />
+                  </div>
+                </div>
+                <Divider class="my-0" />
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Convictions</p>
+                    <Button label="Add Conviction" icon="pi pi-plus" size="small" severity="secondary" @click="addConviction" />
+                  </div>
+                  <div v-if="!form.convictions?.length" class="text-sm text-surface-400 italic py-2">No convictions recorded.</div>
+                  <div v-else class="flex flex-col gap-2">
+                    <div v-for="(conv, ci) in form.convictions" :key="conv.id"
+                      class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg">
+                      <div class="col-span-4 flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date</label>
+                        <InputText v-model="conv.date" placeholder="YYYY-MM-DD" class="w-full" />
+                      </div>
+                      <div class="col-span-7 flex flex-col gap-1">
+                        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type of Conviction</label>
+                        <InputText v-model="conv.conviction_type" placeholder="e.g. Speeding, Stop sign" class="w-full" />
+                      </div>
+                      <div class="col-span-1 flex justify-end pt-5">
+                        <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="removeConviction(ci)" />
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
+      </div>
 
-              <Divider class="my-0" />
-
-              <!-- Convictions -->
-              <div>
-                <div class="flex items-center justify-between mb-2">
-                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Convictions</p>
-                  <Button label="Add Conviction" icon="pi pi-plus" size="small" severity="secondary" @click="addConviction" />
-                </div>
-                <div v-if="!form.convictions?.length" class="text-sm text-surface-400 italic py-2">No convictions recorded.</div>
-                <div v-else class="flex flex-col gap-2">
-                  <div
-                    v-for="(conv, ci) in form.convictions"
-                    :key="conv.id"
-                    class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg"
-                  >
-                    <div class="col-span-4 flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date</label>
-                      <InputText v-model="conv.date" placeholder="YYYY-MM-DD" class="w-full" />
-                    </div>
-                    <div class="col-span-7 flex flex-col gap-1">
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type of Conviction</label>
-                      <InputText v-model="conv.conviction_type" placeholder="e.g. Speeding, Stop sign" class="w-full" />
-                    </div>
-                    <div class="col-span-1 flex justify-end pt-5">
-                      <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="removeConviction(ci)" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
-      <template #footer>
-        <Button label="Cancel" text severity="secondary" @click="showDialog = false" />
+      <!-- Pane footer -->
+      <div class="flex justify-end gap-2 px-4 py-3 border-t border-surface-200 bg-surface-50">
+        <Button label="Cancel" severity="secondary" @click="closePane" />
         <Button label="Save Driver" icon="pi pi-check" :disabled="!form.first_name?.trim()" @click="saveDriver" />
-      </template>
-    </Dialog>
+      </div>
+    </div>
 
     <!-- Import from Client Dialog -->
     <Dialog v-model:visible="showImportDialog" modal header="Import Driver from Client" :style="{ width: '480px' }">
       <div class="flex flex-col gap-2 pt-2">
         <p class="text-sm text-surface-500 m-0 mb-2">Select a client member to pre-fill driver details.</p>
-        <div
-          v-for="member in importableMembers"
-          :key="member.id"
+        <div v-for="member in importableMembers" :key="member.id"
           class="flex items-center justify-between p-3 border border-surface-200 rounded-lg hover:border-primary/40 hover:bg-primary/5 cursor-pointer transition-colors"
-          @click="importMember(member)"
-        >
+          @click="importMember(member)">
           <div>
             <div class="text-sm font-semibold text-surface-900">
               {{ [member.first_name, member.last_name].filter(Boolean).join(' ') || '(No name)' }}
@@ -285,8 +278,8 @@ const drivers = computed(() => props.modelValue ?? [])
 const accountMembers = computed(() => props.accountMembers ?? [])
 const toast = useToast()
 
-const showDialog = ref(false)
-const dialogTab = ref<'profile' | 'licensing' | 'history' | 'claims'>('profile')
+const showPane = ref(false)
+const detailTab = ref<'profile' | 'licensing' | 'history' | 'claims'>('profile')
 const editingIndex = ref<number | null>(null)
 const showImportDialog = ref(false)
 
@@ -313,18 +306,28 @@ function fullName(d: Partial<OntarioDriver>): string {
   return [d.first_name, d.last_name].filter(Boolean).join(' ')
 }
 
+function rowClass(data: OntarioDriver) {
+  const idx = drivers.value.indexOf(data)
+  return idx === editingIndex.value ? 'bg-primary/5' : ''
+}
+
 function openAdd() {
   Object.assign(form, emptyDriver())
   editingIndex.value = null
-  dialogTab.value = 'profile'
-  showDialog.value = true
+  detailTab.value = 'profile'
+  showPane.value = true
 }
 
 function openEdit(index: number) {
   Object.assign(form, JSON.parse(JSON.stringify(drivers.value[index])))
   editingIndex.value = index
-  dialogTab.value = 'profile'
-  showDialog.value = true
+  detailTab.value = 'profile'
+  showPane.value = true
+}
+
+function closePane() {
+  showPane.value = false
+  editingIndex.value = null
 }
 
 function saveDriver() {
@@ -337,10 +340,11 @@ function saveDriver() {
   if (editingIndex.value !== null) list[editingIndex.value] = snapshot
   else list.push(snapshot)
   emit('update:modelValue', list)
-  showDialog.value = false
+  closePane()
 }
 
 function removeDriver(index: number) {
+  if (editingIndex.value === index) closePane()
   const list = [...drivers.value]
   list.splice(index, 1)
   emit('update:modelValue', list)
@@ -354,33 +358,22 @@ function importMember(member: AccountMember) {
   form.relationship = member.relationship ?? null
   editingIndex.value = null
   showImportDialog.value = false
-  dialogTab.value = 'profile'
-  showDialog.value = true
+  detailTab.value = 'profile'
+  showPane.value = true
 }
 
-// Claims
 function addClaim() {
   if (!form.claims) form.claims = []
-  const claim: OntarioDriverClaim = {
-    id: `c-${Date.now()}`,
-    date: '', at_fault: false, description: '',
-  }
-  form.claims.push(claim)
+  form.claims.push({ id: `c-${Date.now()}`, date: '', at_fault: false, description: '' } as OntarioDriverClaim)
 }
 function removeClaim(index: number) { form.claims.splice(index, 1) }
 
-// Convictions
 function addConviction() {
   if (!form.convictions) form.convictions = []
-  const conv: OntarioDriverConviction = {
-    id: `cv-${Date.now()}`,
-    date: '', conviction_type: '',
-  }
-  form.convictions.push(conv)
+  form.convictions.push({ id: `cv-${Date.now()}`, date: '', conviction_type: '' } as OntarioDriverConviction)
 }
 function removeConviction(index: number) { form.convictions.splice(index, 1) }
 
-// Options
 const GENDER_OPTIONS = [
   { label: 'Male', value: 'Male' }, { label: 'Female', value: 'Female' },
   { label: 'Non-binary', value: 'Non-binary' }, { label: 'Prefer not to say', value: 'Prefer not to say' },
