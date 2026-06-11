@@ -72,6 +72,7 @@ declare module 'vue' {
     PhoneEmailEditor: typeof import('./components/ui/PhoneEmailEditor.vue')['default']
     PolicyActionDialog: typeof import('./components/policies/PolicyActionDialog.vue')['default']
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
+    RadioButton: typeof import('primevue/radiobutton')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SendEmailDialog: typeof import('./components/client/SendEmailDialog.vue')['default']
