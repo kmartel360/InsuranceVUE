@@ -460,6 +460,28 @@ const isNew = computed(() => route.params.id === 'new')
 const saving = ref(false)
 const previewMode = ref(false)
 
+// ─── Form state ───────────────────────────────────────────────────────────────
+
+const form = reactive<{
+  name: string
+  slug: string
+  description: string
+  icon: string | null
+  layout_mode: LayoutMode
+  is_active: boolean
+  sort_order: number
+  sections: CoverageSectionDef[]
+}>({
+  name: '',
+  slug: '',
+  description: '',
+  icon: null,
+  layout_mode: 'sections',
+  is_active: true,
+  sort_order: 0,
+  sections: [],
+})
+
 // ─── Preview data (live interactive state, never persisted) ───────────────────
 
 const previewData = reactive<Record<string, Record<string, unknown>>>({})
@@ -491,28 +513,6 @@ const previewPages = computed(() => {
   return [...map.entries()]
     .sort(([a], [b]) => a - b)
     .map(([pageNum, sections]) => ({ label: `Page ${pageNum}`, sections }))
-})
-
-// ─── Form state ───────────────────────────────────────────────────────────────
-
-const form = reactive<{
-  name: string
-  slug: string
-  description: string
-  icon: string | null
-  layout_mode: LayoutMode
-  is_active: boolean
-  sort_order: number
-  sections: CoverageSectionDef[]
-}>({
-  name: '',
-  slug: '',
-  description: '',
-  icon: null,
-  layout_mode: 'sections',
-  is_active: true,
-  sort_order: 0,
-  sections: [],
 })
 
 // ─── Inline field expansion + editing state ─────────────────────────────────

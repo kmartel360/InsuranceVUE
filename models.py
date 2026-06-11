@@ -1168,6 +1168,7 @@ class CoverageSchema(db.Model):
     description = db.Column(db.Text, nullable=True)
     icon = db.Column(db.String(50), nullable=True)            # "pi pi-building"
     sections = db.Column(db.JSON, nullable=False, default=list)   # section/field definitions
+    layout_mode = db.Column(db.String(20), nullable=False, default='sections')  # sections|tabs|pages
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     sort_order = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

@@ -802,6 +802,7 @@ class CoverageSchemaSchema(ma.SQLAlchemySchema):
     description = ma.auto_field()
     icon = ma.auto_field()
     sections = fields.Raw()
+    layout_mode = ma.auto_field()
     is_active = ma.auto_field()
     sort_order = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
