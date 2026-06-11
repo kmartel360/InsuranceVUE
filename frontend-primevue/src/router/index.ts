@@ -295,6 +295,12 @@ const router = createRouter({
           meta: { title: 'Edit User', requiresAdmin: true },
         },
         {
+          path: 'admin/system-settings',
+          name: 'admin-system-settings',
+          component: () => import('@/pages/admin/SystemSettingsPage.vue'),
+          meta: { title: 'System Settings', requiresAdmin: true },
+        },
+        {
           path: 'admin/data-cleanup',
           name: 'admin-data-cleanup',
           component: () => import('@/pages/admin/DataCleanupPage.vue'),
