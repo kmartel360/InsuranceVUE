@@ -5,12 +5,14 @@ import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
 import VueApexCharts from 'vue3-apexcharts'
-// Tabs family — PrimeVueResolver only handles 'tabs'/'tab', not tablist/tabpanels
+// PrimeVue v4 components not handled by PrimeVueResolver (which still maps v3 names)
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
 import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
+import Select from 'primevue/select'
+import DatePicker from 'primevue/datepicker'
 import { AppTheme } from '@/plugins/theme'
 import { hideSplashScreen } from '@/composables/useCapacitor'
 import { useTheme } from '@/composables/useTheme'
@@ -43,12 +45,14 @@ app.use(ConfirmationService)
 app.use(VueApexCharts)
 app.directive('tooltip', Tooltip)
 
-// Register Tabs family globally (resolver doesn't handle tablist/tabpanels)
+// Register PrimeVue v4 components globally (resolver doesn't handle v4 renames)
 app.component('Tabs', Tabs)
 app.component('TabList', TabList)
 app.component('Tab', Tab)
 app.component('TabPanels', TabPanels)
 app.component('TabPanel', TabPanel)
+app.component('Select', Select)
+app.component('DatePicker', DatePicker)
 
 app.mount('#app')
 
