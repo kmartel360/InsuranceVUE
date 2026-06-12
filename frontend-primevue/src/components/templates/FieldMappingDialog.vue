@@ -221,14 +221,8 @@
                     <!-- Default value -->
                     <div class="col-span-12 sm:col-span-3">
                       <label class="block text-[10px] font-semibold text-surface-400 uppercase tracking-wider mb-1">Default Value</label>
-                      <InputText
-                        v-if="field.field_type !== 'checkbox'"
-                        v-model="field.default_value as string"
-                        placeholder="Optional default"
-                        class="w-full"
-                        size="small"
-                      />
-                      <div v-else class="flex items-center gap-2 h-8">
+                      <!-- Checkbox default -->
+                      <div v-if="field.field_type === 'checkbox'" class="flex items-center gap-2 h-8">
                         <Checkbox
                           v-model="field.default_value"
                           :binary="true"
@@ -236,6 +230,25 @@
                         />
                         <label :for="`cf-default-${idx}`" class="text-sm text-surface-700">Default checked</label>
                       </div>
+                      <!-- Radio default: pick from its own options -->
+                      <Select
+                        v-else-if="field.field_type === 'radio'"
+                        v-model="field.default_value"
+                        :options="field.options?.filter(o => o.trim()) ?? []"
+                        placeholder="No default"
+                        show-clear
+                        class="w-full"
+                        size="small"
+                        :disabled="!field.options?.some(o => o.trim())"
+                      />
+                      <!-- Text / date default -->
+                      <InputText
+                        v-else
+                        v-model="field.default_value as string"
+                        placeholder="Optional default"
+                        class="w-full"
+                        size="small"
+                      />
                     </div>
                     <!-- Remove -->
                     <div class="col-span-12 sm:col-span-1 flex justify-end sm:justify-center pb-0.5">
@@ -247,6 +260,46 @@
                         size="small"
                         @click="removeCustomField(idx)"
                       />
+                    </div>
+                  </div>
+
+                  <!-- Radio options editor (shown only for radio type) -->
+                  <div v-if="field.field_type === 'radio'" class="mt-2.5 pt-2.5 border-t border-surface-200">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider">Radio Options</span>
+                      <Button
+                        label="Add Option"
+                        icon="pi pi-plus"
+                        size="small"
+                        severity="secondary"
+                        text
+                        @click="addRadioOption(idx)"
+                      />
+                    </div>
+                    <div v-if="!field.options?.length" class="text-xs text-surface-400 italic">
+                      No options yet — click "Add Option"
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <div
+                        v-for="(_opt, oi) in field.options"
+                        :key="oi"
+                        class="flex items-center gap-1"
+                      >
+                        <InputText
+                          v-model="field.options![oi]"
+                          :placeholder="`Option ${oi + 1}`"
+                          size="small"
+                          class="w-28"
+                        />
+                        <Button
+                          icon="pi pi-times"
+                          severity="danger"
+                          text
+                          rounded
+                          size="small"
+                          @click="removeRadioOption(idx, oi)"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -326,9 +379,10 @@ const databaseFields = ref<DatabaseFieldMapping[]>([])
 const customFields = ref<CustomFieldDef[]>([])
 
 const fieldTypeOptions = [
-  { label: 'Text', value: 'text' },
+  { label: 'Text',     value: 'text' },
   { label: 'Checkbox', value: 'checkbox' },
-  { label: 'Date', value: 'date' },
+  { label: 'Date',     value: 'date' },
+  { label: 'Radio',    value: 'radio' },
 ]
 
 watch(() => props.templateId, (id) => {
@@ -350,7 +404,7 @@ async function loadData() {
     // Parse existing field mappings
     const fm = tpl.field_mappings
     databaseFields.value = fm?.database_fields?.map((f) => ({ ...f })) ?? []
-    customFields.value = fm?.custom_fields?.map((f) => ({ label: '', ...f })) ?? []
+    customFields.value = fm?.custom_fields?.map((f) => ({ label: '', options: [], ...f })) ?? []
 
     // Pre-load table fields for already-mapped tables
     const uniqueTables = [...new Set(databaseFields.value.map((f) => f.source_table).filter(Boolean))]
@@ -397,8 +451,18 @@ function removeDatabaseField(idx: number) {
 }
 
 function addCustomField(varName: string) {
-  customFields.value.push({ name: varName, label: '', field_type: 'text', default_value: null })
+  customFields.value.push({ name: varName, label: '', field_type: 'text', default_value: null, options: [] })
   activeTab.value = 'custom'
+}
+
+function addRadioOption(idx: number) {
+  const f = customFields.value[idx]
+  if (!f.options) f.options = []
+  f.options.push('')
+}
+
+function removeRadioOption(fieldIdx: number, optIdx: number) {
+  customFields.value[fieldIdx].options?.splice(optIdx, 1)
 }
 
 function removeCustomField(idx: number) {

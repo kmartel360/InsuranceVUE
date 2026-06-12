@@ -234,6 +234,22 @@
             />
             <label :for="`cf-${field.name}`" class="text-sm text-surface-700 cursor-pointer">Yes</label>
           </div>
+          <!-- Radio -->
+          <div v-else-if="field.field_type === 'radio'" class="flex flex-wrap gap-3 pt-1">
+            <div
+              v-for="opt in (field.options ?? [])"
+              :key="opt"
+              class="flex items-center gap-1.5"
+            >
+              <RadioButton
+                :inputId="`cf-${field.name}-${opt}`"
+                v-model="customValues[field.name]"
+                :value="opt"
+              />
+              <label :for="`cf-${field.name}-${opt}`" class="text-sm text-surface-700 cursor-pointer">{{ opt }}</label>
+            </div>
+            <span v-if="!field.options?.length" class="text-xs text-surface-400 italic">No options defined for this field.</span>
+          </div>
           <!-- Date -->
           <InputText
             v-else-if="field.field_type === 'date'"
@@ -349,6 +365,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Checkbox from 'primevue/checkbox'
+import RadioButton from 'primevue/radiobutton'
 import Textarea from 'primevue/textarea'
 import { useToast } from 'primevue/usetoast'
 import { templateApi, type DocumentTemplate, type CustomFieldDef } from '@/services/templateApi'
@@ -521,7 +538,11 @@ async function goToStep2() {
       if (f.default_value !== null && f.default_value !== undefined) {
         customValues.value[f.name] = f.default_value as string | boolean
       } else {
-        customValues.value[f.name] = f.field_type === 'checkbox' ? false : ''
+        if (f.field_type === 'checkbox') {
+          customValues.value[f.name] = false
+        } else {
+          customValues.value[f.name] = ''  // text, date, radio all start as empty string
+        }
       }
     }
     // Detect how many auto_vehicle_selected_N slots are used

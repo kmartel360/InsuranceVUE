@@ -6,8 +6,10 @@ export interface CustomFieldDef {
   name: string
   /** Human-readable label shown to users. Falls back to auto-formatted name if omitted. */
   label?: string
-  field_type: 'text' | 'checkbox' | 'date'
+  field_type: 'text' | 'checkbox' | 'date' | 'radio'
   default_value: string | boolean | null
+  /** Option strings for radio fields (e.g. ['Yes', 'No', 'N/A']) */
+  options?: string[]
 }
 
 export interface DatabaseFieldMapping {
