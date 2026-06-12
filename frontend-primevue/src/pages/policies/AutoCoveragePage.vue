@@ -121,7 +121,9 @@
               <div v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'linked' && getAutoLinkedMember(d.id)"
                 class="px-3 pb-3 pt-2 border-t border-surface-100 bg-surface-50/50">
                 <DiffPanel :diffs="getFieldDiffs(d, getAutoLinkedMember(d.id)!)"
-                  :driver-id="d.id" v-model:update="memberUpdateFields[d.id]" />
+                  :driver-id="d.id"
+                  :choices="memberUpdateFields[d.id] ?? {}"
+                  @update:choices="memberUpdateFields[d.id] = $event" />
               </div>
 
               <!-- New-member controls -->
@@ -148,7 +150,9 @@
                       <!-- Diff panel: appears once a member is chosen from the dropdown -->
                       <div v-if="memberAction[d.id] === 'link' && getOverrideMember(d.id)" class="mt-1">
                         <DiffPanel :diffs="getFieldDiffs(d, getOverrideMember(d.id)!)"
-                          :driver-id="d.id" v-model:update="memberUpdateFields[d.id]" />
+                          :driver-id="d.id"
+                          :choices="memberUpdateFields[d.id] ?? {}"
+                          @update:choices="memberUpdateFields[d.id] = $event" />
                       </div>
                     </div>
                   </div>
@@ -224,6 +228,7 @@ interface MemberSummaryItem {
 import DriversSection from '@/components/coverage/DriversSection.vue'
 import VehiclesSection from '@/components/coverage/VehiclesSection.vue'
 import DiffPanel from '@/components/coverage/DriverMemberDiffPanel.vue'
+import type { FieldChoices } from '@/components/coverage/DriverMemberDiffPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -250,7 +255,7 @@ const memberSummary = ref<MemberSummaryItem[]>([])
 // memberAction: 'link' | 'create' | 'skip' per driver_id
 const memberAction = ref<Record<string, 'link' | 'create' | 'skip'>>({})
 const memberLinkOverride = ref<Record<string, number | null>>({})
-const memberUpdateFields = ref<Record<string, boolean>>({})
+const memberUpdateFields = ref<Record<string, FieldChoices>>({})
 const linkableMembers = computed(() =>
   accountMembers.value
     .filter(m => (m as any).member_type !== 'entity' && (m.first_name || m.last_name))
@@ -271,14 +276,12 @@ function getOverrideMember(driverId: string): AccountMember | null {
   return accountMembers.value.find(m => m.id === memberId) ?? null
 }
 
-interface DiffRow { label: string; pdf: string | null; member: string | null; differs: boolean }
-
-function getFieldDiffs(driver: OntarioDriver, member: AccountMember): DiffRow[] {
+function getFieldDiffs(driver: OntarioDriver, member: AccountMember) {
   const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
   return [
-    { label: 'First name',    pdf: driver.first_name,    member: member.first_name, differs: norm(driver.first_name)    !== norm(member.first_name)  },
-    { label: 'Last name',     pdf: driver.last_name,     member: member.last_name,  differs: norm(driver.last_name)     !== norm(member.last_name)   },
-    { label: 'Date of birth', pdf: driver.date_of_birth, member: member.dob,        differs: norm(driver.date_of_birth) !== norm(member.dob)         },
+    { field: 'first_name',  label: 'First name',    pdf: driver.first_name,    member: member.first_name, differs: norm(driver.first_name)    !== norm(member.first_name)  },
+    { field: 'last_name',   label: 'Last name',     pdf: driver.last_name,     member: member.last_name,  differs: norm(driver.last_name)     !== norm(member.last_name)   },
+    { field: 'dob',         label: 'Date of birth', pdf: driver.date_of_birth, member: member.dob,        differs: norm(driver.date_of_birth) !== norm(member.dob)         },
   ]
 }
 
@@ -383,10 +386,10 @@ async function onPdfSelected(event: Event) {
     // Initialise per-driver action defaults: unmatched drivers default to 'link' (user picks existing or creates new)
     const actions: Record<string, 'link' | 'create' | 'skip'> = {}
     const linkOverride: Record<string, number | null> = {}
-    const updateFields: Record<string, boolean> = {}
+    const updateFields: Record<string, FieldChoices> = {}
     for (const m of memberSummary.value) {
       if (m.status === 'new') { actions[m.driver_id] = 'link'; linkOverride[m.driver_id] = null }
-      updateFields[m.driver_id] = false  // default: do not overwrite member data
+      updateFields[m.driver_id] = {}  // all fields undecided by default
     }
     memberAction.value = actions
     memberLinkOverride.value = linkOverride
@@ -462,21 +465,36 @@ async function applyImport() {
     })),
   ]
 
-  // Build update list: drivers where user checked "Update member record with PDF data"
+  // Build update list: only fields where user explicitly chose 'pdf' value
+  function buildFieldUpdates(driverId: string, driverData: OntarioDriver | undefined) {
+    const choices = memberUpdateFields.value[driverId] ?? {}
+    return {
+      first_name: choices.first_name === 'pdf' ? (driverData?.first_name ?? null) : undefined,
+      last_name:  choices.last_name  === 'pdf' ? (driverData?.last_name  ?? null) : undefined,
+      dob:        choices.dob        === 'pdf' ? (driverData?.date_of_birth ?? null) : undefined,
+    }
+  }
+
   const updateMembersPayload = [
     // Auto-linked
     ...linkedMembers
-      .filter(m => memberUpdateFields.value[m.driver_id])
+      .filter(m => {
+        const choices = memberUpdateFields.value[m.driver_id] ?? {}
+        return Object.values(choices).some(c => c === 'pdf')
+      })
       .map(m => {
         const d = importPreview.drivers.find(dr => dr.id === m.driver_id)
-        return { member_id: m.member_id!, first_name: d?.first_name ?? null, last_name: d?.last_name ?? null, dob: d?.date_of_birth ?? null }
+        return { member_id: m.member_id!, ...buildFieldUpdates(m.driver_id, d) }
       }),
     // Manual-link override
     ...linkOverrideMembers
-      .filter(m => memberUpdateFields.value[m.driver_id])
+      .filter(m => {
+        const choices = memberUpdateFields.value[m.driver_id] ?? {}
+        return Object.values(choices).some(c => c === 'pdf')
+      })
       .map(m => {
         const d = importPreview.drivers.find(dr => dr.id === m.driver_id)
-        return { member_id: memberLinkOverride.value[m.driver_id]!, first_name: d?.first_name ?? null, last_name: d?.last_name ?? null, dob: d?.date_of_birth ?? null }
+        return { member_id: memberLinkOverride.value[m.driver_id]!, ...buildFieldUpdates(m.driver_id, d) }
       }),
   ]
 
