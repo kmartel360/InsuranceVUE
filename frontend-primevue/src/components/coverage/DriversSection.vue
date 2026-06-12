@@ -167,6 +167,29 @@
         <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="closePane" />
       </div>
 
+      <!-- Member link banner -->
+      <div class="px-4 py-2.5 border-b border-surface-200">
+        <!-- Linked to existing member -->
+        <div v-if="form.member_id"
+          class="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700">
+          <i class="pi pi-link" />
+          <span class="font-semibold">Linked to client member:</span>
+          <span>{{ linkedMemberName || `Member #${form.member_id}` }}</span>
+          <Button icon="pi pi-times" text rounded size="small" class="ml-auto !p-0.5 !text-emerald-700" severity="secondary"
+            v-tooltip.top="'Unlink — will create a new member on save'" @click="unlinkMember" />
+        </div>
+        <!-- Not linked — will create new -->
+        <div v-else
+          class="flex items-center justify-between gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-user-plus" />
+            <span>This person will be <strong>added to the client file</strong> as an account member when saved.</span>
+          </div>
+          <Button v-if="importableMembers.length" label="Link to existing" icon="pi pi-users" size="small" text severity="secondary"
+            class="shrink-0 text-blue-700" @click="showMemberPickerInPane = true" />
+        </div>
+      </div>
+
       <div class="p-4">
         <Tabs v-model:value="detailTab">
           <TabList>
@@ -212,6 +235,16 @@
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                   <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Role on Policy</label>
+                    <Select v-model="form.role" :options="ROLE_OPTIONS" option-label="label" option-value="value" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Occupation</label>
+                    <InputText v-model="form.occupation" placeholder="e.g. Teacher" class="w-full" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Number</label>
                     <InputMask v-model="form.license_number" mask="a9999-99999-99999" placeholder="M0000-00000-00000"
                       :class="['w-full', licenseError ? 'p-invalid' : '']" @blur="validateLicense" />
@@ -229,6 +262,16 @@
             <!-- Licensing -->
             <TabPanel value="licensing">
               <div class="flex flex-col gap-4 pt-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Class</label>
+                    <Select v-model="form.license_class" :options="LICENSE_CLASS_OPTIONS" option-label="label" option-value="value" placeholder="Select…" show-clear class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">License Province</label>
+                    <InputText v-model="form.license_province" placeholder="ON" class="w-full" />
+                  </div>
+                </div>
                 <div class="grid grid-cols-3 gap-3">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">G1 License Date</label>
@@ -261,9 +304,15 @@
               <div class="flex flex-col gap-4 pt-3">
                 <div class="grid grid-cols-2 gap-3">
                   <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Current Carrier</label>
+                    <InputText v-model="form.current_carrier" placeholder="e.g. Intact" class="w-full" />
+                  </div>
+                  <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Continuously Insured Since</label>
                     <InputText v-model="form.continuously_insured_since" placeholder="YYYY-MM-DD" class="w-full" />
                   </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Current Company Insured Since</label>
                     <InputText v-model="form.current_company_since" placeholder="YYYY-MM-DD" class="w-full" />
@@ -345,9 +394,12 @@
     </div>
 
     <!-- Import from Client Dialog -->
-    <Dialog v-model:visible="showImportDialog" modal header="Import Driver from Client" :style="{ width: '480px' }">
+    <Dialog v-model:visible="showImportDialog" modal header="Add Driver from Client Members" :style="{ width: '480px' }">
       <div class="flex flex-col gap-2 pt-2">
-        <p class="text-sm text-surface-500 m-0 mb-2">Select a client member to pre-fill driver details.</p>
+        <p class="text-sm text-surface-500 m-0 mb-2">Select a client member to add as a driver. Their existing profile will be pre-filled.</p>
+        <div v-if="!importableMembers.length" class="text-sm text-surface-400 italic text-center py-4">
+          No eligible members found on this client account.
+        </div>
         <div v-for="member in importableMembers" :key="member.id"
           class="flex items-center justify-between p-3 border border-surface-200 rounded-lg hover:border-primary/40 hover:bg-primary/5 cursor-pointer transition-colors"
           @click="importMember(member)">
@@ -355,13 +407,43 @@
             <div class="text-sm font-semibold text-surface-900">
               {{ [member.first_name, member.last_name].filter(Boolean).join(' ') || '(No name)' }}
             </div>
-            <div v-if="member.dob" class="text-xs text-surface-500">DOB: {{ member.dob }}</div>
+            <div class="text-xs text-surface-500">
+              <span v-if="member.dob">DOB: {{ member.dob }}</span>
+              <span v-if="member.relationship" :class="member.dob ? 'ml-2' : ''">{{ member.relationship }}</span>
+            </div>
           </div>
           <i class="pi pi-arrow-right text-surface-400" />
         </div>
       </div>
       <template #footer>
         <Button label="Cancel" text severity="secondary" @click="showImportDialog = false" />
+      </template>
+    </Dialog>
+
+    <!-- Link-to-existing member picker (shown inside the Add/Edit pane) -->
+    <Dialog v-model:visible="showMemberPickerInPane" modal header="Link to Existing Client Member" :style="{ width: '420px' }">
+      <div class="flex flex-col gap-2 pt-2">
+        <p class="text-sm text-surface-500 m-0 mb-1">Select the existing client member this driver corresponds to.</p>
+        <div v-if="!importableMembers.length" class="text-sm text-surface-400 italic text-center py-4">
+          No eligible members found on this client account.
+        </div>
+        <div v-for="member in importableMembers" :key="member.id"
+          class="flex items-center justify-between p-3 border border-surface-200 rounded-lg hover:border-primary/40 hover:bg-primary/5 cursor-pointer transition-colors"
+          @click="linkMemberFromPicker(member)">
+          <div>
+            <div class="text-sm font-semibold text-surface-900">
+              {{ [member.first_name, member.last_name].filter(Boolean).join(' ') || '(No name)' }}
+            </div>
+            <div class="text-xs text-surface-500">
+              <span v-if="member.dob">DOB: {{ member.dob }}</span>
+              <span v-if="member.relationship" :class="member.dob ? 'ml-2' : ''">{{ member.relationship }}</span>
+            </div>
+          </div>
+          <i class="pi pi-link text-surface-400" />
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" text severity="secondary" @click="showMemberPickerInPane = false" />
       </template>
     </Dialog>
   </div>
@@ -388,21 +470,43 @@ const showPane = ref(false)
 const detailTab = ref<'profile' | 'licensing' | 'history' | 'claims'>('profile')
 const editingIndex = ref<number | null>(null)
 const showImportDialog = ref(false)
+const showMemberPickerInPane = ref(false)
 const expandedRows = ref<Record<string, boolean>>({})
 
 const importableMembers = computed(() =>
   accountMembers.value.filter(m => m.member_type !== 'entity' && (m.first_name || m.last_name))
 )
 
+const linkedMemberName = computed(() => {
+  if (!form.member_id) return null
+  const m = accountMembers.value.find(m => m.id === form.member_id)
+  if (m) return [m.first_name, m.last_name].filter(Boolean).join(' ') || `Member #${form.member_id}`
+  // member_id set but not in our list (e.g. freshly created) — use form name
+  return [form.first_name, form.last_name].filter(Boolean).join(' ') || `Member #${form.member_id}`
+})
+
 function emptyDriver(): OntarioDriver {
   return {
     id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    policy_driver_id: null,
+    member_id: null,
+    role: 'principal',
+    principal_vehicle_id: null,
     first_name: '', last_name: '',
-    relationship: null, marital_status: null, gender: null,
-    license_number: null, date_of_birth: null, retired: false,
+    date_of_birth: null,
+    relationship: null,
+    license_number: null,
+    license_province: 'ON',
+    license_class: null,
     g1_date: null, g2_date: null, g_date: null,
     drivers_training: false, drivers_training_date: null,
-    continuously_insured_since: null, current_company_since: null,
+    gender: null,
+    marital_status: null,
+    occupation: null,
+    retired: false,
+    continuously_insured_since: null,
+    current_carrier: null,
+    current_company_since: null,
     claims: [], convictions: [],
   }
 }
@@ -473,14 +577,31 @@ function removeDriver(index: number) {
 
 function importMember(member: AccountMember) {
   Object.assign(form, emptyDriver())
+  form.member_id = member.id
   form.first_name = member.first_name ?? ''
   form.last_name = member.last_name ?? ''
   form.date_of_birth = member.dob ?? null
   form.relationship = member.relationship ?? null
+  form.gender = (member as any).gender ?? null
   editingIndex.value = null
   showImportDialog.value = false
   detailTab.value = 'profile'
   showPane.value = true
+}
+
+function linkMemberFromPicker(member: AccountMember) {
+  form.member_id = member.id
+  // Pre-fill identity fields only if they're currently blank
+  if (!form.first_name) form.first_name = member.first_name ?? ''
+  if (!form.last_name) form.last_name = member.last_name ?? ''
+  if (!form.date_of_birth) form.date_of_birth = member.dob ?? null
+  if (!form.relationship) form.relationship = member.relationship ?? null
+  showMemberPickerInPane.value = false
+}
+
+function unlinkMember() {
+  form.member_id = null
+  form.policy_driver_id = null
 }
 
 function addClaim() {
@@ -514,5 +635,16 @@ const RELATIONSHIP_OPTIONS = [
   { label: 'Self', value: 'Self' }, { label: 'Spouse', value: 'Spouse' },
   { label: 'Child', value: 'Child' }, { label: 'Parent', value: 'Parent' },
   { label: 'Sibling', value: 'Sibling' }, { label: 'Other', value: 'Other' },
+]
+const ROLE_OPTIONS = [
+  { label: 'Principal', value: 'principal' },
+  { label: 'Occasional', value: 'occasional' },
+  { label: 'Excluded', value: 'excluded' },
+]
+const LICENSE_CLASS_OPTIONS = [
+  { label: 'G1', value: 'G1' }, { label: 'G2', value: 'G2' }, { label: 'G', value: 'G' },
+  { label: 'M1', value: 'M1' }, { label: 'M2', value: 'M2' }, { label: 'M', value: 'M' },
+  { label: 'A', value: 'A' }, { label: 'B', value: 'B' }, { label: 'C', value: 'C' },
+  { label: 'D', value: 'D' }, { label: 'E', value: 'E' }, { label: 'F', value: 'F' },
 ]
 </script>

@@ -101,13 +101,45 @@
         <!-- Driver previews -->
         <div v-if="importPreview.drivers.length">
           <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">Drivers</p>
-          <div class="flex flex-col gap-1">
+          <div class="flex flex-col gap-2">
             <div v-for="d in importPreview.drivers" :key="d.id"
-              class="flex items-center gap-3 px-3 py-2 border border-surface-200 rounded-lg bg-white text-sm">
-              <i class="pi pi-id-card text-surface-400" />
-              <span class="font-semibold text-surface-900">{{ [d.first_name, d.last_name].filter(Boolean).join(' ') || 'Unknown Driver' }}</span>
-              <span v-if="d.date_of_birth" class="text-xs text-surface-400 ml-auto">DOB: {{ d.date_of_birth }}</span>
-              <span v-if="d.claims?.length" class="text-xs text-orange-600 font-semibold">{{ d.claims.length }} claim(s)</span>
+              class="border border-surface-200 rounded-lg bg-white overflow-hidden">
+              <!-- Driver header row -->
+              <div class="flex items-center gap-3 px-3 py-2 text-sm">
+                <i class="pi pi-id-card text-surface-400" />
+                <span class="font-semibold text-surface-900">{{ [d.first_name, d.last_name].filter(Boolean).join(' ') || 'Unknown Driver' }}</span>
+                <span v-if="d.date_of_birth" class="text-xs text-surface-400">DOB: {{ d.date_of_birth }}</span>
+                <span v-if="d.claims?.length" class="text-xs text-orange-600 font-semibold">{{ d.claims.length }} claim(s)</span>
+                <!-- linked badge -->
+                <span v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'linked'"
+                  class="ml-auto text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">
+                  <i class="pi pi-link mr-1" />linked to existing member
+                </span>
+              </div>
+              <!-- New-member controls -->
+              <div v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'new'"
+                class="px-3 pb-2.5 pt-0 border-t border-surface-100 bg-surface-50">
+                <div class="flex flex-col gap-2 pt-2">
+                  <!-- Toggle: create new OR link to existing -->
+                  <div class="flex items-center gap-2">
+                    <ToggleSwitch v-model="memberOptIn[d.id]" input-id="toggle-create" />
+                    <label :for="'toggle-create-'+d.id" class="text-xs text-surface-700 cursor-pointer">
+                      <span v-if="memberOptIn[d.id]">Add <strong>{{ [d.first_name, d.last_name].filter(Boolean).join(' ') }}</strong> to client file as new account member</span>
+                      <span v-else class="text-surface-400">Skip — do not add to client file</span>
+                    </label>
+                  </div>
+                  <!-- Link to existing (shown when toggle is on) -->
+                  <div v-if="memberOptIn[d.id]" class="flex items-center gap-2">
+                    <span class="text-xs text-surface-400">Or link to:</span>
+                    <Select v-model="memberLinkOverride[d.id]"
+                      :options="linkableMembers"
+                      option-label="fullName" option-value="id"
+                      placeholder="existing member…" show-clear
+                      class="text-xs h-7" size="small" />
+                    <span v-if="memberLinkOverride[d.id]" class="text-xs text-emerald-600 font-medium">will link</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -133,7 +165,7 @@
       </div>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="showImportDialog = false" />
-        <Button label="Import" icon="pi pi-check" @click="applyImport" />
+        <Button label="Import" icon="pi pi-check" :loading="confirmingMembers" @click="applyImport" />
       </template>
     </Dialog>
   </div>
@@ -146,6 +178,18 @@ import { useToast } from 'primevue/usetoast'
 import { autoCoverageApi, type AutoCoverage, type OntarioVehicle, type OntarioDriver } from '@/services/coverageApi'
 import { api } from '@/services/api'
 import { clientsApi, type AccountMember } from '@/services/clientsApi'
+
+interface MemberSummaryItem {
+  driver_id: string
+  full_name: string
+  status: 'linked' | 'new'
+  member_id: number | null
+  first_name?: string
+  last_name?: string
+  dob?: string | null
+  gender?: string | null
+  relationship?: string | null
+}
 import DriversSection from '@/components/coverage/DriversSection.vue'
 import VehiclesSection from '@/components/coverage/VehiclesSection.vue'
 
@@ -166,9 +210,19 @@ const activeTab = ref('vehicles')
 // PDF import state
 const pdfFileInput = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
+const confirmingMembers = ref(false)
 const showImportDialog = ref(false)
 const importMode = ref<'replace' | 'merge'>('replace')
 const importPreview = reactive<{ vehicles: OntarioVehicle[], drivers: OntarioDriver[] }>({ vehicles: [], drivers: [] })
+const memberSummary = ref<MemberSummaryItem[]>([])
+const memberOptIn = ref<Record<string, boolean>>({})
+const memberLinkOverride = ref<Record<string, number | null>>({})
+
+const linkableMembers = computed(() =>
+  accountMembers.value
+    .filter(m => (m as any).member_type !== 'entity' && (m.first_name || m.last_name))
+    .map(m => ({ ...m, fullName: [m.first_name, m.last_name].filter(Boolean).join(' ') || `Member #${m.id}` }))
+)
 
 const coverage = reactive<AutoCoverage>({
   drivers: [],
@@ -258,12 +312,24 @@ async function onPdfSelected(event: Event) {
   try {
     const formData = new FormData()
     formData.append('file', file)
+    if (policy.value?.customer_code) {
+      formData.append('customer_code', policy.value.customer_code)
+    }
     const res = await api.post('/auto-coverage/extract-pdf', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     const data = res.data?.data ?? {}
     importPreview.vehicles = data.vehicles ?? []
     importPreview.drivers = data.drivers ?? []
+    memberSummary.value = res.data?.member_summary ?? []
+    // Initialise per-driver opt-in defaults (new → true, linked → ignored)
+    const optIn: Record<string, boolean> = {}
+    const linkOverride: Record<string, number | null> = {}
+    for (const m of memberSummary.value) {
+      if (m.status === 'new') { optIn[m.driver_id] = true; linkOverride[m.driver_id] = null }
+    }
+    memberOptIn.value = optIn
+    memberLinkOverride.value = linkOverride
 
     if (!importPreview.vehicles.length && !importPreview.drivers.length) {
       toast.add({ severity: 'warn', summary: 'Nothing found', detail: 'Could not extract any vehicles or drivers from this PDF.', life: 5000 })
@@ -279,18 +345,109 @@ async function onPdfSelected(event: Event) {
   }
 }
 
-function applyImport() {
+async function applyImport() {
+  const customerCode = policy.value?.customer_code
+  const allNewMembers = memberSummary.value.filter(m => m.status === 'new')
+  const linkedMembers = memberSummary.value.filter(m => m.status === 'linked')
+
+  // Separate: new members that the user opted to create vs those they want to link to existing
+  const createMembers = allNewMembers.filter(
+    m => memberOptIn.value[m.driver_id] !== false && !memberLinkOverride.value[m.driver_id]
+  )
+  const linkOverrideMembers = allNewMembers.filter(
+    m => memberOptIn.value[m.driver_id] !== false && !!memberLinkOverride.value[m.driver_id]
+  )
+  // drivers skipped entirely (opt-out) will be excluded from the import
+  const skippedDriverIds = new Set(
+    allNewMembers.filter(m => memberOptIn.value[m.driver_id] === false).map(m => m.driver_id)
+  )
+
+  // Build full payloads for members being created
+  const newMembersPayload = createMembers.map(m => {
+    const d = importPreview.drivers.find(dr => dr.id === m.driver_id)
+    return {
+      driver_id: m.driver_id,
+      first_name: m.first_name,
+      last_name: m.last_name,
+      dob: m.dob,
+      gender: m.gender,
+      relationship: m.relationship,
+      license_number: d?.license_number ?? null,
+      license_province: d?.license_province ?? 'ON',
+      license_class: d?.license_class ?? null,
+      g1_date: d?.g1_date ?? null,
+      g2_date: d?.g2_date ?? null,
+      g_date: d?.g_date ?? null,
+      drivers_training: d?.drivers_training ?? false,
+      drivers_training_date: d?.drivers_training_date ?? null,
+      occupation: d?.occupation ?? null,
+      retired: d?.retired ?? false,
+      continuously_insured_since: d?.continuously_insured_since ?? null,
+      current_carrier: d?.current_carrier ?? null,
+      current_company_since: d?.current_company_since ?? null,
+      claims: d?.claims ?? [],
+      convictions: d?.convictions ?? [],
+    }
+  })
+
+  // Build the combined linked list (already linked + link-override choices)
+  const allLinkedMembers = [
+    ...linkedMembers,
+    ...linkOverrideMembers.map(m => ({
+      driver_id: m.driver_id,
+      member_id: memberLinkOverride.value[m.driver_id]!,
+    })),
+  ]
+
+  let memberMap: Record<string, number> = {}
+  if (customerCode && (newMembersPayload.length || allLinkedMembers.length)) {
+    confirmingMembers.value = true
+    try {
+      const confirmRes = await api.post('/auto-coverage/confirm-members', {
+        customer_code: customerCode,
+        new_members: newMembersPayload,
+        linked_members: allLinkedMembers,
+      })
+      memberMap = confirmRes.data?.member_map ?? {}
+      const created = confirmRes.data?.created ?? []
+      if (created.length) {
+        try {
+          const membersRes = await clientsApi.listMembers(customerCode)
+          accountMembers.value = (membersRes as any)?.data ?? membersRes as any
+        } catch { /* non-critical */ }
+      }
+    } catch (err: any) {
+      toast.add({ severity: 'error', summary: 'Member creation failed', detail: err?.response?.data?.error ?? 'Could not create member records.', life: 5000 })
+      confirmingMembers.value = false
+      return
+    } finally {
+      confirmingMembers.value = false
+    }
+  }
+
+  // Apply member_id and filter out skipped drivers
+  const driversWithMembers = importPreview.drivers
+    .filter(d => !skippedDriverIds.has(d.id))
+    .map(d => ({ ...d, member_id: memberMap[d.id] ?? d.member_id ?? null }))
+
   if (importMode.value === 'replace') {
     coverage.vehicles = [...importPreview.vehicles]
-    coverage.drivers = [...importPreview.drivers]
+    coverage.drivers = driversWithMembers
   } else {
     coverage.vehicles = [...coverage.vehicles, ...importPreview.vehicles]
-    coverage.drivers = [...coverage.drivers, ...importPreview.drivers]
+    coverage.drivers = [...coverage.drivers, ...driversWithMembers]
   }
+
   showImportDialog.value = false
   const vCount = importPreview.vehicles.length
-  const dCount = importPreview.drivers.length
-  toast.add({ severity: 'success', summary: 'Imported', detail: `Added ${vCount} vehicle(s) and ${dCount} driver(s). Review and save.`, life: 4000 })
+  const dCount = driversWithMembers.length
+  const newCount = createMembers.length
+  const linkCount = linkOverrideMembers.length
+  let detail = `Added ${vCount} vehicle(s) and ${dCount} driver(s).`
+  if (newCount) detail += ` ${newCount} new member(s) added to client file.`
+  if (linkCount) detail += ` ${linkCount} linked to existing members.`
+  if (skippedDriverIds.size) detail += ` ${skippedDriverIds.size} driver(s) skipped.`
+  toast.add({ severity: 'success', summary: 'Imported', detail, life: 6000 })
 }
 
 onMounted(() => {
