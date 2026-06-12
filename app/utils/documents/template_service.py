@@ -32,11 +32,21 @@ class TemplateService:
 
     @classmethod
     def _get_storage_path(cls) -> str:
-        """Return the template storage path from SystemSettings (with fallback)."""
+        """Return the template storage path from SystemSettings (with fallback).
+
+        Handles both absolute and relative stored values.
+        """
         try:
             from app.utils.settings_service import SettingsService
-            return SettingsService.get('documents.template_storage_path',
+            val = SettingsService.get('documents.template_storage_path',
                                        default=cls.TEMPLATE_STORAGE_PATH)
+            from pathlib import Path as _Path
+            p = _Path(val)
+            if p.is_absolute():
+                return str(p)
+            # Resolve relative to project root
+            project_root = _Path(__file__).parent.parent.parent
+            return str(project_root / p)
         except Exception:
             return cls.TEMPLATE_STORAGE_PATH
 
@@ -502,8 +512,22 @@ class TemplateService:
                 DocumentService.ensure_directory(output_dir_path)
                 output_dir = str(output_dir_path)
             else:
+                # No client: use generated_output_path setting
                 template_folder = template_name_clean[:50]
-                output_dir = f"docs/templates/{template_folder}"
+                try:
+                    from app.utils.settings_service import SettingsService
+                    output_base = SettingsService.get('documents.generated_output_path',
+                                                      default='docs/templates')
+                    from pathlib import Path as _PPath
+                    _ob = _PPath(output_base)
+                    if not _ob.is_absolute():
+                        _project_root = _PPath(__file__).parent.parent.parent
+                        _ob = _project_root / _ob
+                    output_dir = str(_ob / template_folder)
+                except Exception:
+                    from pathlib import Path as _PPath
+                    _project_root = _PPath(__file__).parent.parent.parent
+                    output_dir = str(_project_root / 'docs' / 'templates' / template_folder)
                 from pathlib import Path
                 DocumentService.ensure_directory(Path(output_dir))
 

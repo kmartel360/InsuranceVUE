@@ -36,12 +36,19 @@ class FileStorageService:
 
     @classmethod
     def _get_upload_dir(cls) -> Path:
-        """Return the base client-document upload directory from SystemSettings."""
+        """Return the base client-document upload directory from SystemSettings.
+
+        The stored value may be an absolute path (e.g. ``/app/docs/clientdocuments``
+        when set via the admin UI on the server) or a relative path (e.g.
+        ``docs/clientdocuments``).  Absolute paths are used as-is; relative paths
+        are resolved against PROJECT_ROOT.
+        """
         try:
             from app.utils.settings_service import SettingsService
-            rel = SettingsService.get('documents.client_storage_path',
+            val = SettingsService.get('documents.client_storage_path',
                                       default='docs/clientdocuments')
-            return cls.PROJECT_ROOT / rel
+            p = Path(val)
+            return p if p.is_absolute() else cls.PROJECT_ROOT / p
         except Exception:
             return cls.BASE_UPLOAD_DIR
 
