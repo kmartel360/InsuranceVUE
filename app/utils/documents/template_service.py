@@ -65,25 +65,64 @@ class TemplateService:
         """
         Extract AcroForm field names from a PDF using pdftk.
 
-        Returns a list of field names (the identifiers the PDF creator assigned).
+        Returns a sorted list of unique field names.
         Returns an empty list if pdftk is unavailable or the PDF has no form fields.
         """
+        return sorted(TemplateService._get_pdf_field_info(pdf_path).keys())
+
+    @staticmethod
+    def _get_pdf_field_info(pdf_path: str) -> Dict[str, Dict]:
+        """
+        Parse full AcroForm field metadata from a PDF via pdftk dump_data_fields_utf8.
+
+        Returns a dict keyed by field name::
+
+            {
+              'FieldName': {
+                'type':          'Text' | 'Button' | 'Choice' | 'Signature',
+                'state_options': ['Off', 'Yes'],   # only for Button fields
+                'value':         'Off',             # current value in the PDF
+              },
+              ...
+            }
+        """
         import subprocess
+        info: Dict[str, Dict] = {}
         try:
             result = subprocess.run(
                 ['pdftk', pdf_path, 'dump_data_fields_utf8'],
                 capture_output=True, text=True, timeout=30
             )
-            fields = []
+            current: Dict = {}
             for line in result.stdout.splitlines():
-                if line.startswith('FieldName:'):
-                    name = line.split(':', 1)[1].strip()
-                    if name:
-                        fields.append(name)
-            return sorted(set(fields))
+                if line.startswith('---'):
+                    if current.get('name'):
+                        info[current['name']] = {
+                            'type':          current.get('type', 'Text'),
+                            'state_options': current.get('state_options', []),
+                            'value':         current.get('value', ''),
+                        }
+                    current = {}
+                elif line.startswith('FieldType:'):
+                    current['type'] = line.split(':', 1)[1].strip()
+                elif line.startswith('FieldName:'):
+                    current['name'] = line.split(':', 1)[1].strip()
+                elif line.startswith('FieldValue:'):
+                    current['value'] = line.split(':', 1)[1].strip()
+                elif line.startswith('FieldStateOption:'):
+                    current.setdefault('state_options', []).append(
+                        line.split(':', 1)[1].strip()
+                    )
+            # flush last block
+            if current.get('name'):
+                info[current['name']] = {
+                    'type':          current.get('type', 'Text'),
+                    'state_options': current.get('state_options', []),
+                    'value':         current.get('value', ''),
+                }
         except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as exc:
             logger.warning("pdftk unavailable or failed — no fields extracted: %s", exc)
-            return []
+        return info
 
     @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
@@ -246,7 +285,8 @@ class TemplateService:
                      custom_values: Dict[str, Any],
                      certificate_holder_id: Optional[int] = None,
                      named_insured_id: Optional[int] = None,
-                     selected_vehicle_indices: Optional[List[int]] = None) -> Dict[str, Any]:
+                     selected_vehicle_indices: Optional[List[int]] = None,
+                     is_pdf_form: bool = False) -> Dict[str, Any]:
         """
         Build rendering context from field mappings and custom values.
         
@@ -304,9 +344,9 @@ class TemplateService:
                     selected_vehicle_indices=selected_vehicle_indices
                 )
                 
-                # Handle checkbox fields (naming convention: starts with 'chk_')
-                # Convert boolean to checkbox symbols: ☒ (checked) or ☐ (unchecked)
-                if var_name.startswith('chk_') and isinstance(value, bool):
+                # For docx: convert chk_* booleans to Unicode checkbox symbols.
+                # For PDF AcroForms: keep raw value — fill_pdf_form handles type-aware normalisation.
+                if not is_pdf_form and var_name.startswith('chk_') and isinstance(value, bool):
                     context[var_name] = '\u2612' if value else '\u2610'
                 else:
                     context[var_name] = value
@@ -327,8 +367,9 @@ class TemplateService:
                 if field_name in custom_values:
                     value = custom_values[field_name]
                     
-                    # Handle checkbox fields - convert to checkbox symbols: ☒ (checked) or ☐ (unchecked)
-                    if field_type == 'checkbox':
+                    # For docx: convert checkbox fields to Unicode symbols.
+                    # For PDF AcroForms: keep raw value — fill_pdf_form handles it.
+                    if field_type == 'checkbox' and not is_pdf_form:
                         if value is True or str(value).lower() == 'true':
                             context[field_name] = '\u2612'
                         else:
@@ -338,7 +379,7 @@ class TemplateService:
                 elif field_def.get('default_value') is not None:
                     # Use default value if provided
                     default_value = field_def.get('default_value')
-                    if field_type == 'checkbox':
+                    if field_type == 'checkbox' and not is_pdf_form:
                         context[field_name] = '\u2612' if default_value else '\u2610'
                     else:
                         context[field_name] = default_value
@@ -358,14 +399,24 @@ class TemplateService:
         
         return context
 
+    # Values that should be treated as "checked" when filling a Button (checkbox/radio) field.
+    _PDF_TRUTHY = frozenset({'yes', 'true', '1', 'on', '\u2612'})
+
     @staticmethod
     def fill_pdf_form(template_path: str, context: Dict[str, Any], output_path: str) -> None:
         """
         Fill a PDF AcroForm using pdftk + fdfgen and write the flattened PDF.
 
+        Field-type handling:
+          - Button (checkbox / radio): truthy values → the field's checked export value
+            (usually 'Yes' or 'On'); falsy → 'Off'.
+          - Choice (listbox / combo): value must exactly match one of the export options;
+            unrecognised values are passed through so pdftk can reject/ignore them.
+          - Text / Signature: value is stringified as-is.
+
         Args:
             template_path: Absolute path to the source PDF form.
-            context: Dict mapping AcroForm field names to string values.
+            context: Dict mapping AcroForm field names to their intended values.
             output_path: Destination path for the flattened, filled PDF.
 
         Raises:
@@ -377,14 +428,34 @@ class TemplateService:
         except ImportError as exc:
             raise RuntimeError("fdfgen is not installed. Add 'fdfgen' to requirements.txt.") from exc
 
-        # Build FDF data: list of (field_name, value) tuples.
-        # Convert booleans/numbers to strings; checkbox fields use 'Yes'/'Off'.
+        # Gather field metadata (type + allowed state options) from the template PDF.
+        field_info = TemplateService._get_pdf_field_info(template_path)
+
+        # Build FDF data: list of (field_name, value) tuples with type-aware normalisation.
         fields = []
         for name, value in context.items():
-            if isinstance(value, bool):
-                fields.append((name, 'Yes' if value else 'Off'))
+            info = field_info.get(name, {})
+            field_type = info.get('type', 'Text')   # Text | Button | Choice | Signature
+            state_options = info.get('state_options', [])
+
+            if field_type == 'Button':
+                # Determine the export value for «checked».
+                # By convention it is 'Yes', but some PDFs use 'On' or a custom string.
+                # Pick the first state option that is NOT 'Off'; fall back to 'Yes'.
+                checked_val = next(
+                    (s for s in state_options if s.lower() != 'off'),
+                    'Yes'
+                )
+                # Normalise truthy/falsy regardless of how the resolver stringified it.
+                raw = str(value).strip().lower() if value is not None else ''
+                is_truthy = (value is True) or (raw in TemplateService._PDF_TRUTHY)
+                fields.append((name, checked_val if is_truthy else 'Off'))
+
             elif value is None:
                 fields.append((name, ''))
+            elif isinstance(value, bool):
+                # Fallback for raw booleans on non-Button fields (shouldn't normally occur)
+                fields.append((name, str(value)))
             else:
                 fields.append((name, str(value)))
 
@@ -459,7 +530,10 @@ class TemplateService:
         
         generation_log = None
         try:
-            # Build context (same field resolver for both docx and pdf_form)
+            is_pdf_form = getattr(template, 'template_type', 'docx') == 'pdf_form'
+
+            # Build context (same field resolver for both docx and pdf_form;
+            # is_pdf_form prevents Unicode checkbox conversion for AcroForms)
             context = TemplateService.build_context(
                 template, 
                 client_code, 
@@ -467,10 +541,9 @@ class TemplateService:
                 custom_values,
                 certificate_holder_id,
                 named_insured_id,
-                selected_vehicle_indices=selected_vehicle_indices
+                selected_vehicle_indices=selected_vehicle_indices,
+                is_pdf_form=is_pdf_form
             )
-
-            is_pdf_form = getattr(template, 'template_type', 'docx') == 'pdf_form'
 
             # Build filename components (shared by both paths)
             template_name_clean = template.name.replace(' ', '_').replace('/', '_')
