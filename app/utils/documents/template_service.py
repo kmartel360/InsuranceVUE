@@ -202,7 +202,8 @@ class TemplateService:
                      policy_id: Optional[int],
                      custom_values: Dict[str, Any],
                      certificate_holder_id: Optional[int] = None,
-                     named_insured_id: Optional[int] = None) -> Dict[str, Any]:
+                     named_insured_id: Optional[int] = None,
+                     selected_vehicle_indices: Optional[List[int]] = None) -> Dict[str, Any]:
         """
         Build rendering context from field mappings and custom values.
         
@@ -213,6 +214,8 @@ class TemplateService:
             custom_values: Dictionary of custom field values from user
             certificate_holder_id: Contact ID for certificate holder (optional)
             named_insured_id: Contact ID for named insured (optional)
+            selected_vehicle_indices: Ordered list of 0-based vehicle indices for
+                auto_vehicle_selected_N source tables (optional)
             
         Returns:
             Dictionary with all variables for template rendering
@@ -254,7 +257,8 @@ class TemplateService:
                     client_code, 
                     policy_id,
                     certificate_holder_id=effective_cert_id,
-                    named_insured_id=named_insured_id
+                    named_insured_id=named_insured_id,
+                    selected_vehicle_indices=selected_vehicle_indices
                 )
                 
                 # Handle checkbox fields (naming convention: starts with 'chk_')
@@ -319,7 +323,8 @@ class TemplateService:
                          certificate_holder_id: Optional[int] = None,
                          named_insured_id: Optional[int] = None,
                          generated_by: Optional[str] = None,
-                         activity_params: Optional[Dict[str, Any]] = None) -> Document:
+                         activity_params: Optional[Dict[str, Any]] = None,
+                         selected_vehicle_indices: Optional[List[int]] = None) -> Document:
         """
         Generate a document from template.
         
@@ -360,7 +365,8 @@ class TemplateService:
                 policy_id, 
                 custom_values,
                 certificate_holder_id,
-                named_insured_id
+                named_insured_id,
+                selected_vehicle_indices=selected_vehicle_indices
             )
             
             # Load template

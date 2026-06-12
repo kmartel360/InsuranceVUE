@@ -90,6 +90,8 @@ export interface GeneratePayload {
     status?: string
     priority?: string
   }
+  /** Ordered 0-based vehicle indices for auto_vehicle_selected_N mappings */
+  selected_vehicle_indices?: number[]
 }
 
 export interface GeneratedDocument {

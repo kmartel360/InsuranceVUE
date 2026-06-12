@@ -148,6 +148,71 @@
         />
       </div>
 
+      <!-- Vehicle Picker (auto binder / selected-vehicle templates) -->
+      <div v-if="needsVehiclePicker">
+        <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+          Select Vehicle{{ vehicleSlotCount > 1 ? 's' : '' }}
+          <span class="text-red-500">*</span>
+          <span v-if="vehicleSlotCount > 1" class="text-surface-400 font-normal normal-case tracking-normal ml-1">
+            (up to {{ vehicleSlotCount }}; order determines slot #)
+          </span>
+        </label>
+
+        <div v-if="!selectedPolicyId" class="text-sm text-surface-400 italic">
+          Select a policy above to see vehicles.
+        </div>
+
+        <div v-else-if="loadingVehicles" class="flex items-center gap-2 text-sm text-surface-500">
+          <i class="pi pi-spin pi-spinner" /> Loading vehicles...
+        </div>
+
+        <div v-else-if="policyVehicles.length === 0" class="text-sm text-surface-400 italic">
+          No vehicles found for this policy. Check the auto coverage page.
+        </div>
+
+        <div v-else class="space-y-1.5">
+          <button
+            v-for="(v, idx) in policyVehicles"
+            :key="v.id ?? idx"
+            type="button"
+            class="w-full flex items-center gap-3 px-3 py-2 rounded-lg border transition-all text-left"
+            :class="selectedVehicleOrder.includes(idx)
+              ? 'border-primary bg-primary/[0.06] ring-1 ring-primary/30'
+              : selectedVehicleOrder.length >= vehicleSlotCount
+                ? 'border-surface-200 bg-surface-50 opacity-50 cursor-not-allowed'
+                : 'border-surface-200 bg-white hover:border-primary/50 hover:bg-surface-50'"
+            :disabled="selectedVehicleOrder.length >= vehicleSlotCount && !selectedVehicleOrder.includes(idx)"
+            @click="toggleVehicle(idx)"
+          >
+            <!-- Slot badge -->
+            <span
+              v-if="selectedVehicleOrder.includes(idx)"
+              class="shrink-0 w-6 h-6 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center"
+            >
+              {{ selectedVehicleOrder.indexOf(idx) + 1 }}
+            </span>
+            <span
+              v-else
+              class="shrink-0 w-6 h-6 rounded-full border-2 border-surface-300 flex items-center justify-center"
+            />
+            <!-- Vehicle info -->
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-surface-900 m-0">
+                {{ [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Unknown vehicle' }}
+              </p>
+              <p class="text-xs text-surface-500 m-0">
+                {{ v.vin || 'No VIN' }}
+                <span v-if="v.ownership" class="ml-2 capitalize">· {{ v.ownership }}</span>
+              </p>
+            </div>
+            <i v-if="selectedVehicleOrder.includes(idx)" class="pi pi-check text-primary ml-auto" />
+          </button>
+          <p v-if="selectedVehicleOrder.length > 0" class="text-xs text-surface-400 m-0 pt-1">
+            Selected: {{ selectedVehicleOrder.map(i => vehicleLabel(policyVehicles[i])).join('  ·  ') }}
+          </p>
+        </div>
+      </div>
+
       <!-- Custom fields (resolved after fetching template detail) -->
       <div v-if="loadingDetail" class="flex items-center gap-2 text-sm text-surface-500">
         <i class="pi pi-spin pi-spinner" /> Loading template fields...
@@ -289,6 +354,7 @@ import { useToast } from 'primevue/usetoast'
 import { templateApi, type DocumentTemplate, type CustomFieldDef } from '@/services/templateApi'
 import type { Policy } from '@/services/clientsApi'
 import type { AdditionalInterest } from '@/services/contactsApi'
+import { autoCoverageApi, type OntarioVehicle } from '@/services/coverageApi'
 import ContactSelector from '@/components/contacts/ContactSelector.vue'
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -331,6 +397,14 @@ const activityNote = ref('')
 const generating = ref(false)
 const errorMessage = ref('')
 
+// Vehicle picker state
+const needsVehiclePicker = ref(false)
+const vehicleSlotCount = ref(0)  // max N in auto_vehicle_selected_N
+const policyVehicles = ref<OntarioVehicle[]>([])
+const loadingVehicles = ref(false)
+// Ordered selection: selectedVehicleOrder[i] = index into policyVehicles
+const selectedVehicleOrder = ref<number[]>([])
+
 // Post-generation state
 const generatedDoc = ref<{ id: number; filename: string } | null>(null)
 
@@ -358,6 +432,8 @@ const policyOptions = computed(() =>
 const canGenerate = computed(() => {
   if (!selectedTemplate.value) return false
   if (selectedTemplate.value.requires_policy && !selectedPolicyId.value) return false
+  // If this template needs vehicle selection, at least one must be chosen
+  if (needsVehiclePicker.value && selectedVehicleOrder.value.length === 0) return false
   return true
 })
 
@@ -384,7 +460,42 @@ function selectTemplate(t: DocumentTemplate) {
   selectedTemplate.value = t
 }
 
-async function goToStep2() {
+// When policy changes, reload vehicles if this template needs a picker
+watch(selectedPolicyId, (pid) => {
+  selectedVehicleOrder.value = []
+  if (needsVehiclePicker.value && pid) {
+    loadPolicyVehicles(pid)
+  } else {
+    policyVehicles.value = []
+  }
+})
+
+async function loadPolicyVehicles(policyId: number) {
+  loadingVehicles.value = true
+  try {
+    const ac = await autoCoverageApi.getByPolicy(policyId)
+    policyVehicles.value = (ac as any)?.vehicles ?? []
+  } catch {
+    policyVehicles.value = []
+  } finally {
+    loadingVehicles.value = false
+  }
+}
+
+function vehicleLabel(v: OntarioVehicle): string {
+  return [v.year, v.make, v.model].filter(Boolean).join(' ') + (v.vin ? ` — ${v.vin}` : '')
+}
+
+function toggleVehicle(idx: number) {
+  const pos = selectedVehicleOrder.value.indexOf(idx)
+  if (pos === -1) {
+    if (selectedVehicleOrder.value.length < vehicleSlotCount.value) {
+      selectedVehicleOrder.value.push(idx)
+    }
+  } else {
+    selectedVehicleOrder.value.splice(pos, 1)
+  }
+}
   if (!selectedTemplate.value) return
   step.value = 2
   errorMessage.value = ''
@@ -393,8 +504,12 @@ async function goToStep2() {
   namedInsured.value = null
   customValues.value = {}
   activityNote.value = ''
+  needsVehiclePicker.value = false
+  vehicleSlotCount.value = 0
+  policyVehicles.value = []
+  selectedVehicleOrder.value = []
 
-  // Fetch full template to get custom_fields
+  // Fetch full template to get custom_fields and detect vehicle-selected mappings
   loadingDetail.value = true
   try {
     const detail = await templateApi.get(selectedTemplate.value.id)
@@ -406,6 +521,16 @@ async function goToStep2() {
       } else {
         customValues.value[f.name] = f.field_type === 'checkbox' ? false : ''
       }
+    }
+    // Detect how many auto_vehicle_selected_N slots are used
+    const dbFields = detail.field_mappings?.database_fields ?? []
+    const selectedSlots = dbFields
+      .map(f => f.source_table)
+      .filter(t => t?.startsWith('auto_vehicle_selected_'))
+      .map(t => parseInt(t.split('_').at(-1) ?? '0', 10))
+    if (selectedSlots.length > 0) {
+      needsVehiclePicker.value = true
+      vehicleSlotCount.value = Math.max(...selectedSlots)
     }
   } catch {
     // Non-fatal: proceed without custom fields
@@ -427,6 +552,7 @@ async function generate() {
       certificate_holder: certHolder.value ? { id: certHolder.value.id } : null,
       named_insured: namedInsured.value ? { id: namedInsured.value.id } : null,
       ...(activityNote.value.trim() ? { activity_params: { description: activityNote.value.trim(), status: 'closed', priority: 'low' } } : {}),
+      ...(selectedVehicleOrder.value.length > 0 ? { selected_vehicle_indices: selectedVehicleOrder.value } : {}),
     }
     const doc = await templateApi.generate(selectedTemplate.value.id, generatePayload)
 
@@ -465,5 +591,9 @@ function reset() {
   errorMessage.value = ''
   generating.value = false
   generatedDoc.value = null
+  needsVehiclePicker.value = false
+  vehicleSlotCount.value = 0
+  policyVehicles.value = []
+  selectedVehicleOrder.value = []
 }
 </script>

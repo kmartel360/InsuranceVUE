@@ -37,6 +37,8 @@ class FieldResolver:
         'auto_coverage': AutoCoverage,
         # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
         **{f'auto_vehicle_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
+        # User-selected vehicle slots — index resolved at generation time
+        **{f'auto_vehicle_selected_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
     }
 
     # Expanded field list for the commercial_coverage JSON columns.
@@ -201,7 +203,8 @@ class FieldResolver:
                 client_code: Optional[str] = None,
                 policy_id: Optional[int] = None,
                 certificate_holder_id: Optional[int] = None,
-                named_insured_id: Optional[int] = None) -> Any:
+                named_insured_id: Optional[int] = None,
+                selected_vehicle_indices: Optional[List[int]] = None) -> Any:
         """
         Resolve a database field value.
         
@@ -316,6 +319,24 @@ class FieldResolver:
             if not ac:
                 return ""
             return FieldResolver._get_nested_value(ac, field_path)
+
+        elif table_name.startswith('auto_vehicle_selected_'):
+            # Slot is the user's selection order (1-based), resolved via selected_vehicle_indices
+            if not policy_id:
+                raise ValueError("policy_id required to resolve auto_vehicle_selected fields")
+            slot = int(table_name.split('_')[-1]) - 1   # 0-based selection slot
+            indices = selected_vehicle_indices or []
+            if slot >= len(indices):
+                return ""
+            vehicle_idx = indices[slot]              # actual 0-based index into vehicles array
+            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
+            vehicles = (ac.vehicles or []) if ac else []
+            if vehicle_idx >= len(vehicles):
+                return ""
+            v = vehicles[vehicle_idx]
+            if field_path == 'year_make_model':
+                return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
+            return FieldResolver._resolve_from_dict(v, field_path)
 
         elif table_name.startswith('auto_vehicle_'):
             if not policy_id:
@@ -468,8 +489,17 @@ class FieldResolver:
             *[
                 {
                     'name': f'auto_vehicle_{n}',
-                    'label': f'Auto Vehicle #{n}',
-                    'description': f'Vehicle {n} — year, make, model, VIN, coverages, endorsements',
+                    'label': f'Auto Vehicle #{n} (position)',
+                    'description': f'Vehicle at position {n} in the auto coverage list',
+                    'requires': ['policy_id']
+                }
+                for n in range(1, _MAX_VEHICLES + 1)
+            ],
+            *[
+                {
+                    'name': f'auto_vehicle_selected_{n}',
+                    'label': f'Selected Vehicle #{n}',
+                    'description': f'The {["1st","2nd","3rd","4th","5th","6th","7th","8th"][n-1]} vehicle chosen at generation time',
                     'requires': ['policy_id']
                 }
                 for n in range(1, _MAX_VEHICLES + 1)
@@ -507,7 +537,7 @@ class FieldResolver:
                 for f in FieldResolver.HOME_COVERAGE_FIELDS
             ]
 
-        if table_name.startswith('auto_vehicle_'):
+        if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             return [
                 {**f, 'nullable': True, 'is_json': True}
                 for f in FieldResolver.AUTO_VEHICLE_FIELDS
@@ -569,7 +599,7 @@ class FieldResolver:
             return False, f"Unknown table: {table_name}"
 
         # home_coverage and auto_vehicle_N are JSON-backed — all curated fields are valid
-        if table_name == 'home_coverage' or table_name.startswith('auto_vehicle_'):
+        if table_name == 'home_coverage' or table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             known = {f['name'] for f in (
                 FieldResolver.HOME_COVERAGE_FIELDS
                 if table_name == 'home_coverage'

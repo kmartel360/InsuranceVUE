@@ -576,6 +576,7 @@ def generate_document(template_id):
         certificate_holder = data.get('certificate_holder')
         named_insured = data.get('named_insured')
         activity_params = data.get('activity_params')
+        selected_vehicle_indices = data.get('selected_vehicle_indices') or []
         
         # Extract contact IDs if provided
         certificate_holder_id = certificate_holder.get('id') if isinstance(certificate_holder, dict) else None
@@ -592,7 +593,8 @@ def generate_document(template_id):
             certificate_holder_id=certificate_holder_id,
             named_insured_id=named_insured_id,
             generated_by=generated_by,
-            activity_params=activity_params
+            activity_params=activity_params,
+            selected_vehicle_indices=selected_vehicle_indices if selected_vehicle_indices else None
         )
         
         return jsonify({
