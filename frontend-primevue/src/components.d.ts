@@ -41,6 +41,7 @@ declare module 'vue' {
     DataTable: typeof import('primevue/datatable')['default']
     Dialog: typeof import('primevue/dialog')['default']
     Divider: typeof import('primevue/divider')['default']
+    DriverMemberDiffPanel: typeof import('./components/coverage/DriverMemberDiffPanel.vue')['default']
     DriversSection: typeof import('./components/coverage/DriversSection.vue')['default']
     DynamicCoverageField: typeof import('./components/coverage/DynamicCoverageField.vue')['default']
     DynamicCoverageForm: typeof import('./components/coverage/DynamicCoverageForm.vue')['default']

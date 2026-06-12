@@ -116,6 +116,14 @@
                   <i class="pi pi-link mr-1" />linked to existing member
                 </span>
               </div>
+
+              <!-- Auto-linked: diff panel (always shown when backend matched the driver) -->
+              <div v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'linked' && getAutoLinkedMember(d.id)"
+                class="px-3 pb-3 pt-2 border-t border-surface-100 bg-surface-50/50">
+                <DiffPanel :diffs="getFieldDiffs(d, getAutoLinkedMember(d.id)!)"
+                  :driver-id="d.id" v-model:update="memberUpdateFields[d.id]" />
+              </div>
+
               <!-- New-member controls -->
               <div v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'new'"
                 class="px-3 pb-3 pt-0 border-t border-surface-100 bg-surface-50">
@@ -137,6 +145,11 @@
                         show-clear filter
                         class="w-full" size="small"
                       />
+                      <!-- Diff panel: appears once a member is chosen from the dropdown -->
+                      <div v-if="memberAction[d.id] === 'link' && getOverrideMember(d.id)" class="mt-1">
+                        <DiffPanel :diffs="getFieldDiffs(d, getOverrideMember(d.id)!)"
+                          :driver-id="d.id" v-model:update="memberUpdateFields[d.id]" />
+                      </div>
                     </div>
                   </div>
 
@@ -210,6 +223,7 @@ interface MemberSummaryItem {
 }
 import DriversSection from '@/components/coverage/DriversSection.vue'
 import VehiclesSection from '@/components/coverage/VehiclesSection.vue'
+import DiffPanel from '@/components/coverage/DriverMemberDiffPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -236,12 +250,37 @@ const memberSummary = ref<MemberSummaryItem[]>([])
 // memberAction: 'link' | 'create' | 'skip' per driver_id
 const memberAction = ref<Record<string, 'link' | 'create' | 'skip'>>({})
 const memberLinkOverride = ref<Record<string, number | null>>({})
-
+const memberUpdateFields = ref<Record<string, boolean>>({})
 const linkableMembers = computed(() =>
   accountMembers.value
     .filter(m => (m as any).member_type !== 'entity' && (m.first_name || m.last_name))
     .map(m => ({ ...m, fullName: [m.first_name, m.last_name].filter(Boolean).join(' ') || `Member #${m.id}` }))
 )
+
+/** Return the AccountMember that the backend auto-matched this driver to. */
+function getAutoLinkedMember(driverId: string): AccountMember | null {
+  const s = memberSummary.value.find(m => m.driver_id === driverId && m.status === 'linked')
+  if (!s?.member_id) return null
+  return accountMembers.value.find(m => m.id === s.member_id) ?? null
+}
+
+/** Return the AccountMember manually chosen via the link-override dropdown. */
+function getOverrideMember(driverId: string): AccountMember | null {
+  const memberId = memberLinkOverride.value[driverId]
+  if (!memberId) return null
+  return accountMembers.value.find(m => m.id === memberId) ?? null
+}
+
+interface DiffRow { label: string; pdf: string | null; member: string | null; differs: boolean }
+
+function getFieldDiffs(driver: OntarioDriver, member: AccountMember): DiffRow[] {
+  const norm = (s: string | null | undefined) => (s || '').trim().toLowerCase()
+  return [
+    { label: 'First name',    pdf: driver.first_name,    member: member.first_name, differs: norm(driver.first_name)    !== norm(member.first_name)  },
+    { label: 'Last name',     pdf: driver.last_name,     member: member.last_name,  differs: norm(driver.last_name)     !== norm(member.last_name)   },
+    { label: 'Date of birth', pdf: driver.date_of_birth, member: member.dob,        differs: norm(driver.date_of_birth) !== norm(member.dob)         },
+  ]
+}
 
 const coverage = reactive<AutoCoverage>({
   drivers: [],
@@ -344,11 +383,14 @@ async function onPdfSelected(event: Event) {
     // Initialise per-driver action defaults: unmatched drivers default to 'link' (user picks existing or creates new)
     const actions: Record<string, 'link' | 'create' | 'skip'> = {}
     const linkOverride: Record<string, number | null> = {}
+    const updateFields: Record<string, boolean> = {}
     for (const m of memberSummary.value) {
       if (m.status === 'new') { actions[m.driver_id] = 'link'; linkOverride[m.driver_id] = null }
+      updateFields[m.driver_id] = false  // default: do not overwrite member data
     }
     memberAction.value = actions
     memberLinkOverride.value = linkOverride
+    memberUpdateFields.value = updateFields
 
     if (!importPreview.vehicles.length && !importPreview.drivers.length) {
       toast.add({ severity: 'warn', summary: 'Nothing found', detail: 'Could not extract any vehicles or drivers from this PDF.', life: 5000 })
@@ -420,14 +462,33 @@ async function applyImport() {
     })),
   ]
 
+  // Build update list: drivers where user checked "Update member record with PDF data"
+  const updateMembersPayload = [
+    // Auto-linked
+    ...linkedMembers
+      .filter(m => memberUpdateFields.value[m.driver_id])
+      .map(m => {
+        const d = importPreview.drivers.find(dr => dr.id === m.driver_id)
+        return { member_id: m.member_id!, first_name: d?.first_name ?? null, last_name: d?.last_name ?? null, dob: d?.date_of_birth ?? null }
+      }),
+    // Manual-link override
+    ...linkOverrideMembers
+      .filter(m => memberUpdateFields.value[m.driver_id])
+      .map(m => {
+        const d = importPreview.drivers.find(dr => dr.id === m.driver_id)
+        return { member_id: memberLinkOverride.value[m.driver_id]!, first_name: d?.first_name ?? null, last_name: d?.last_name ?? null, dob: d?.date_of_birth ?? null }
+      }),
+  ]
+
   let memberMap: Record<string, number> = {}
-  if (customerCode && (newMembersPayload.length || allLinkedMembers.length)) {
+  if (customerCode && (newMembersPayload.length || allLinkedMembers.length || updateMembersPayload.length)) {
     confirmingMembers.value = true
     try {
       const confirmRes = await api.post('/auto-coverage/confirm-members', {
         customer_code: customerCode,
         new_members: newMembersPayload,
         linked_members: allLinkedMembers,
+        update_members: updateMembersPayload,
       })
       memberMap = confirmRes.data?.member_map ?? {}
       const created = confirmRes.data?.created ?? []

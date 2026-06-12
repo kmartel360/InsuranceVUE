@@ -297,6 +297,8 @@ def confirm_import_members():
                          continuously_insured_since, current_carrier,
                          claims, convictions }, ...]
       linked_members  — already-matched: [{ driver_id, member_id }, ...]
+      update_members  — members to update with PDF data: [{ member_id,
+                         first_name, last_name, dob }, ...]
     """
     from datetime import datetime as dt
 
@@ -312,6 +314,7 @@ def confirm_import_members():
     customer_code  = body.get('customer_code', '').strip()
     new_members    = body.get('new_members', [])
     linked_members = body.get('linked_members', [])
+    update_members = body.get('update_members', [])
 
     if not customer_code:
         return jsonify({'error': 'customer_code is required'}), 400
@@ -378,10 +381,35 @@ def confirm_import_members():
             f"{member.first_name} {member.last_name} for {customer_code}"
         )
 
-    if created:
+    # ── Update existing members with PDF data (user opted in per-driver) ──────
+    updated = []
+    for item in update_members:
+        member_id = item.get('member_id')
+        if not member_id:
+            continue
+        member = models.AccountMember.query.get(member_id)
+        # Security: only allow updating members that belong to this client
+        if not member or member.customer_code != customer_code:
+            current_app.logger.warning(
+                f"[Import Members] Update rejected: member_id={member_id} "
+                f"does not belong to {customer_code}"
+            )
+            continue
+        if item.get('first_name') is not None:
+            member.first_name = (item['first_name'] or '').strip() or None
+        if item.get('last_name') is not None:
+            member.last_name = (item['last_name'] or '').strip() or None
+        if item.get('dob') is not None:
+            member.dob = _parse_date(item['dob'])
+        updated.append(member_id)
+        current_app.logger.info(
+            f"[Import Members] Updated member id={member_id} from PDF data for {customer_code}"
+        )
+
+    if created or updated:
         db.session.commit()
 
-    return jsonify({'success': True, 'member_map': member_map, 'created': created})
+    return jsonify({'success': True, 'member_map': member_map, 'created': created, 'updated': updated})
 
 
 def _relationship_to_code(relationship: str | None) -> str | None:
