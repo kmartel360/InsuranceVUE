@@ -118,26 +118,44 @@
               </div>
               <!-- New-member controls -->
               <div v-if="memberSummary.find(m => m.driver_id === d.id)?.status === 'new'"
-                class="px-3 pb-2.5 pt-0 border-t border-surface-100 bg-surface-50">
-                <div class="flex flex-col gap-2 pt-2">
-                  <!-- Toggle: create new OR link to existing -->
+                class="px-3 pb-3 pt-0 border-t border-surface-100 bg-surface-50">
+                <div class="flex flex-col gap-2.5 pt-2.5">
+
+                  <!-- Radio: link to existing -->
+                  <div class="flex items-start gap-2">
+                    <RadioButton :inputId="'opt-link-'+d.id" v-model="memberAction[d.id]" value="link" />
+                    <div class="flex flex-col gap-1.5 w-full">
+                      <label :for="'opt-link-'+d.id" class="text-xs font-semibold text-surface-700 cursor-pointer leading-none">
+                        Link to existing account member
+                      </label>
+                      <Select
+                        v-if="memberAction[d.id] === 'link'"
+                        v-model="memberLinkOverride[d.id]"
+                        :options="linkableMembers"
+                        option-label="fullName" option-value="id"
+                        placeholder="Search account members…"
+                        show-clear filter
+                        class="w-full" size="small"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Radio: create new -->
                   <div class="flex items-center gap-2">
-                    <ToggleSwitch v-model="memberOptIn[d.id]" input-id="toggle-create" />
-                    <label :for="'toggle-create-'+d.id" class="text-xs text-surface-700 cursor-pointer">
-                      <span v-if="memberOptIn[d.id]">Add <strong>{{ [d.first_name, d.last_name].filter(Boolean).join(' ') }}</strong> to client file as new account member</span>
-                      <span v-else class="text-surface-400">Skip — do not add to client file</span>
+                    <RadioButton :inputId="'opt-new-'+d.id" v-model="memberAction[d.id]" value="create" />
+                    <label :for="'opt-new-'+d.id" class="text-xs font-semibold text-surface-700 cursor-pointer">
+                      Add as new account member
                     </label>
                   </div>
-                  <!-- Link to existing (shown when toggle is on) -->
-                  <div v-if="memberOptIn[d.id]" class="flex items-center gap-2">
-                    <span class="text-xs text-surface-400">Or link to:</span>
-                    <Select v-model="memberLinkOverride[d.id]"
-                      :options="linkableMembers"
-                      option-label="fullName" option-value="id"
-                      placeholder="existing member…" show-clear
-                      class="text-xs h-7" size="small" />
-                    <span v-if="memberLinkOverride[d.id]" class="text-xs text-emerald-600 font-medium">will link</span>
+
+                  <!-- Radio: skip -->
+                  <div class="flex items-center gap-2">
+                    <RadioButton :inputId="'opt-skip-'+d.id" v-model="memberAction[d.id]" value="skip" />
+                    <label :for="'opt-skip-'+d.id" class="text-xs text-surface-500 cursor-pointer">
+                      Skip — do not add to client file
+                    </label>
                   </div>
+
                 </div>
               </div>
             </div>
@@ -215,7 +233,8 @@ const showImportDialog = ref(false)
 const importMode = ref<'replace' | 'merge'>('replace')
 const importPreview = reactive<{ vehicles: OntarioVehicle[], drivers: OntarioDriver[] }>({ vehicles: [], drivers: [] })
 const memberSummary = ref<MemberSummaryItem[]>([])
-const memberOptIn = ref<Record<string, boolean>>({})
+// memberAction: 'link' | 'create' | 'skip' per driver_id
+const memberAction = ref<Record<string, 'link' | 'create' | 'skip'>>({})
 const memberLinkOverride = ref<Record<string, number | null>>({})
 
 const linkableMembers = computed(() =>
@@ -322,13 +341,13 @@ async function onPdfSelected(event: Event) {
     importPreview.vehicles = data.vehicles ?? []
     importPreview.drivers = data.drivers ?? []
     memberSummary.value = res.data?.member_summary ?? []
-    // Initialise per-driver opt-in defaults (new → true, linked → ignored)
-    const optIn: Record<string, boolean> = {}
+    // Initialise per-driver action defaults: unmatched drivers default to 'link' (user picks existing or creates new)
+    const actions: Record<string, 'link' | 'create' | 'skip'> = {}
     const linkOverride: Record<string, number | null> = {}
     for (const m of memberSummary.value) {
-      if (m.status === 'new') { optIn[m.driver_id] = true; linkOverride[m.driver_id] = null }
+      if (m.status === 'new') { actions[m.driver_id] = 'link'; linkOverride[m.driver_id] = null }
     }
-    memberOptIn.value = optIn
+    memberAction.value = actions
     memberLinkOverride.value = linkOverride
 
     if (!importPreview.vehicles.length && !importPreview.drivers.length) {
@@ -350,16 +369,18 @@ async function applyImport() {
   const allNewMembers = memberSummary.value.filter(m => m.status === 'new')
   const linkedMembers = memberSummary.value.filter(m => m.status === 'linked')
 
-  // Separate: new members that the user opted to create vs those they want to link to existing
-  const createMembers = allNewMembers.filter(
-    m => memberOptIn.value[m.driver_id] !== false && !memberLinkOverride.value[m.driver_id]
-  )
+  // Categorise unmatched drivers by what the user chose
+  const createMembers = allNewMembers.filter(m => memberAction.value[m.driver_id] === 'create')
   const linkOverrideMembers = allNewMembers.filter(
-    m => memberOptIn.value[m.driver_id] !== false && !!memberLinkOverride.value[m.driver_id]
+    m => memberAction.value[m.driver_id] === 'link' && !!memberLinkOverride.value[m.driver_id]
   )
-  // drivers skipped entirely (opt-out) will be excluded from the import
   const skippedDriverIds = new Set(
-    allNewMembers.filter(m => memberOptIn.value[m.driver_id] === false).map(m => m.driver_id)
+    allNewMembers
+      .filter(m =>
+        memberAction.value[m.driver_id] === 'skip' ||
+        (memberAction.value[m.driver_id] === 'link' && !memberLinkOverride.value[m.driver_id])
+      )
+      .map(m => m.driver_id)
   )
 
   // Build full payloads for members being created
@@ -442,10 +463,12 @@ async function applyImport() {
   const vCount = importPreview.vehicles.length
   const dCount = driversWithMembers.length
   const newCount = createMembers.length
-  const linkCount = linkOverrideMembers.length
+  const autoLinkedCount = linkedMembers.length
+  const manualLinkedCount = linkOverrideMembers.length
+  const totalLinked = autoLinkedCount + manualLinkedCount
   let detail = `Added ${vCount} vehicle(s) and ${dCount} driver(s).`
   if (newCount) detail += ` ${newCount} new member(s) added to client file.`
-  if (linkCount) detail += ` ${linkCount} linked to existing members.`
+  if (totalLinked) detail += ` ${totalLinked} driver(s) linked to existing members.`
   if (skippedDriverIds.size) detail += ` ${skippedDriverIds.size} driver(s) skipped.`
   toast.add({ severity: 'success', summary: 'Imported', detail, life: 6000 })
 }
