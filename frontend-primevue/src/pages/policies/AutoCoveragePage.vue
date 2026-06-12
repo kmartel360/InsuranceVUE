@@ -324,9 +324,9 @@ async function loadPolicy() {
     const res = await api.get(`/policies/${policyId.value}`)
     policy.value = res.data
     // Load client members for driver import (non-critical)
-    if (res.data?.customer_code) {
+    if (res.data?.client_customer_code) {
       try {
-        const membersRes = await clientsApi.listMembers(res.data.customer_code)
+        const membersRes = await clientsApi.listMembers(res.data.client_customer_code)
         accountMembers.value = (membersRes as any)?.data ?? membersRes as any
       } catch { /* non-critical */ }
     }
@@ -370,8 +370,8 @@ async function onPdfSelected(event: Event) {
   try {
     const formData = new FormData()
     formData.append('file', file)
-    if (policy.value?.customer_code) {
-      formData.append('customer_code', policy.value.customer_code)
+    if (policy.value?.client_customer_code) {
+      formData.append('customer_code', policy.value.client_customer_code)
     }
     const res = await api.post('/auto-coverage/extract-pdf', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -407,7 +407,7 @@ async function onPdfSelected(event: Event) {
 }
 
 async function applyImport() {
-  const customerCode = policy.value?.customer_code
+  const customerCode = policy.value?.client_customer_code
   const allNewMembers = memberSummary.value.filter(m => m.status === 'new')
   const linkedMembers = memberSummary.value.filter(m => m.status === 'linked')
 
