@@ -12,8 +12,12 @@ from sqlalchemy.orm import class_mapper
 from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany, 
-    CommercialCoverage, LineOfBusiness, User
+    CommercialCoverage, LineOfBusiness, User,
+    AutoCoverage, HomeCoverage,
 )
+
+# Maximum number of vehicle slots exposed to templates
+_MAX_VEHICLES = 8
 
 
 class FieldResolver:
@@ -23,12 +27,16 @@ class FieldResolver:
     TABLE_MODEL_MAP = {
         'client': Client,
         'policy': Policy,
-        'contact': AdditionalInterest,           # certificate holder / additional interest
-        'named_insured_contact': AdditionalInterest,   # named insured (separate resolver path)
+        'contact': AdditionalInterest,
+        'named_insured_contact': AdditionalInterest,
         'insurance_company': InsuranceCompany,
         'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
         'user': User,
+        'home_coverage': HomeCoverage,
+        'auto_coverage': AutoCoverage,
+        # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
+        **{f'auto_vehicle_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
     }
 
     # Expanded field list for the commercial_coverage JSON columns.
@@ -98,7 +106,95 @@ class FieldResolver:
         {'name': 'property_data.business_personal_property','label': 'Property — Business Personal Property',    'type': 'String'},
         {'name': 'property_data.bpp_deductible',            'label': 'Property — BPP Deductible',                'type': 'String'},
     ]
-    
+
+    # ── Home Coverage fields (coverage_data JSON keys) ─────────────────────
+    HOME_COVERAGE_FIELDS = [
+        {'name': 'policy_type',                    'label': 'Policy Type (Homeowners/Tenants/Condo)',  'type': 'String'},
+        {'name': 'location',                       'label': 'Risk Address / Location',                'type': 'String'},
+        {'name': 'insured_name',                   'label': 'Named Insured',                          'type': 'String'},
+        {'name': 'insured_dob',                    'label': 'Insured — Date of Birth',                'type': 'String'},
+        {'name': 'insured_gender',                 'label': 'Insured — Gender',                       'type': 'String'},
+        {'name': 'insured_occupation',             'label': 'Insured — Occupation',                   'type': 'String'},
+        {'name': 'insured_retired',                'label': 'Insured — Retired (Yes/No)',              'type': 'Boolean'},
+        {'name': 'co_insured_name',                'label': 'Co-Insured Name',                        'type': 'String'},
+        {'name': 'co_insured_dob',                 'label': 'Co-Insured — Date of Birth',             'type': 'String'},
+        {'name': 'co_insured_gender',              'label': 'Co-Insured — Gender',                    'type': 'String'},
+        {'name': 'current_property_insurer',       'label': 'Current Property Insurer',               'type': 'String'},
+        {'name': 'property_insured_since',         'label': 'Property Insured Since',                 'type': 'String'},
+        # Coverage
+        {'name': 'coverage_type',                  'label': 'Coverage Type',                          'type': 'String'},
+        {'name': 'dwelling_amount',                'label': 'Dwelling Amount',                        'type': 'Numeric'},
+        {'name': 'contents_amount',                'label': 'Contents Amount',                        'type': 'Numeric'},
+        {'name': 'deductible',                     'label': 'Deductible',                             'type': 'Numeric'},
+        {'name': 'liability_amount',               'label': 'Liability',                              'type': 'Numeric'},
+        {'name': 'single_limit',                   'label': 'Single Limit (Yes/No)',                  'type': 'Boolean'},
+        {'name': 'rccc_included',                  'label': 'RCCC Included (Yes/No)',                 'type': 'Boolean'},
+        {'name': 'claim_free_protection',          'label': 'Claim Free Protection (Yes/No)',         'type': 'Boolean'},
+        # Dwelling
+        {'name': 'year_built',                     'label': 'Year Built',                             'type': 'Numeric'},
+        {'name': 'structure_type',                 'label': 'Structure Type',                         'type': 'String'},
+        {'name': 'construction',                   'label': 'Construction',                           'type': 'String'},
+        {'name': 'total_living_area_sqft',         'label': 'Total Living Area (sq ft)',              'type': 'Numeric'},
+        {'name': 'num_storeys',                    'label': 'Number of Storeys',                      'type': 'Numeric'},
+        {'name': 'num_full_baths',                 'label': 'Full Baths',                             'type': 'Numeric'},
+        {'name': 'num_half_baths',                 'label': 'Half Baths',                             'type': 'Numeric'},
+        # Security
+        {'name': 'burglar_alarm',                  'label': 'Burglar Alarm',                          'type': 'String'},
+        {'name': 'fire_alarm',                     'label': 'Fire Alarm',                             'type': 'String'},
+        {'name': 'dead_bolt_locks',                'label': 'Dead Bolt Locks (Yes/No)',               'type': 'Boolean'},
+        {'name': 'sump_pump',                      'label': 'Sump Pump (Yes/No)',                     'type': 'Boolean'},
+        {'name': 'backflow_valve',                 'label': 'Backflow Valve',                         'type': 'String'},
+        # Water coverages
+        {'name': 'sewer_backup_amount',            'label': 'Sewer Backup — Amount',                 'type': 'Numeric'},
+        {'name': 'sewer_backup_deductible',        'label': 'Sewer Backup — Deductible',             'type': 'Numeric'},
+        {'name': 'overland_water_amount',          'label': 'Overland Water — Amount',               'type': 'Numeric'},
+        {'name': 'overland_water_deductible',      'label': 'Overland Water — Deductible',           'type': 'Numeric'},
+        {'name': 'ground_water_amount',            'label': 'Ground Water — Amount',                 'type': 'Numeric'},
+        {'name': 'ground_water_deductible',        'label': 'Ground Water — Deductible',             'type': 'Numeric'},
+        {'name': 'above_ground_water_amount',      'label': 'Above-Ground Water — Amount',           'type': 'Numeric'},
+        {'name': 'above_ground_water_deductible',  'label': 'Above-Ground Water — Deductible',       'type': 'Numeric'},
+        # Carrier quote
+        {'name': 'quoted_carrier',                 'label': 'Quoted Carrier',                        'type': 'String'},
+        {'name': 'quoted_annual_premium',          'label': 'Quoted Annual Premium',                 'type': 'Numeric'},
+        {'name': 'quoted_tax_amount',              'label': 'Quoted Tax',                            'type': 'Numeric'},
+        {'name': 'quoted_total_premium',           'label': 'Quoted Total Premium',                  'type': 'Numeric'},
+    ]
+
+    # ── Auto Vehicle fields (one slot = one OntarioVehicle from the JSON array) ─
+    AUTO_VEHICLE_FIELDS = [
+        {'name': 'year',                              'label': 'Vehicle — Year',                          'type': 'Numeric'},
+        {'name': 'make',                              'label': 'Vehicle — Make',                          'type': 'String'},
+        {'name': 'model',                             'label': 'Vehicle — Model',                         'type': 'String'},
+        {'name': 'vin',                               'label': 'Vehicle — VIN',                           'type': 'String'},
+        {'name': 'year_make_model',                   'label': 'Vehicle — Year Make Model',               'type': 'String'},
+        {'name': 'ownership',                         'label': 'Vehicle — Ownership',                     'type': 'String'},
+        {'name': 'purchase_date',                     'label': 'Vehicle — Purchase Date',                 'type': 'String'},
+        {'name': 'purchase_condition',                'label': 'Vehicle — Purchase Condition',            'type': 'String'},
+        {'name': 'km_at_purchase',                    'label': 'Vehicle — KM at Purchase',                'type': 'Numeric'},
+        {'name': 'lienholder_name',                   'label': 'Vehicle — Lienholder Name',               'type': 'String'},
+        {'name': 'lienholder_address1',               'label': 'Vehicle — Lienholder Address',            'type': 'String'},
+        {'name': 'lienholder_city',                   'label': 'Vehicle — Lienholder City',               'type': 'String'},
+        {'name': 'lienholder_province',               'label': 'Vehicle — Lienholder Province',           'type': 'String'},
+        {'name': 'lienholder_postal_code',            'label': 'Vehicle — Lienholder Postal Code',        'type': 'String'},
+        # Coverages
+        {'name': 'liability_limit',                   'label': 'Vehicle — Liability Limit',               'type': 'Numeric'},
+        {'name': 'dcpd_deductible',                   'label': 'Vehicle — DCPD Deductible',               'type': 'String'},
+        {'name': 'collision_all_perils_type',         'label': 'Vehicle — Collision/All Perils Type',     'type': 'String'},
+        {'name': 'collision_all_perils_deductible',   'label': 'Vehicle — Collision Deductible',          'type': 'Numeric'},
+        {'name': 'comp_specified_type',               'label': 'Vehicle — Comp/Specified Type',           'type': 'String'},
+        {'name': 'comp_specified_deductible',         'label': 'Vehicle — Comp Deductible',               'type': 'Numeric'},
+        # Endorsements
+        {'name': 'opcf_5a',                           'label': 'Vehicle — OPCF 5a',                       'type': 'Boolean'},
+        {'name': 'opcf_20',                           'label': 'Vehicle — OPCF 20',                       'type': 'Boolean'},
+        {'name': 'opcf_20_limit',                     'label': 'Vehicle — OPCF 20 Limit',                 'type': 'Numeric'},
+        {'name': 'opcf_23a',                          'label': 'Vehicle — OPCF 23a',                      'type': 'Boolean'},
+        {'name': 'opcf_43',                           'label': 'Vehicle — OPCF 43',                       'type': 'Boolean'},
+        {'name': 'opcf_43_months',                    'label': 'Vehicle — OPCF 43 Months',                'type': 'Numeric'},
+        {'name': 'opcf_44',                           'label': 'Vehicle — OPCF 44',                       'type': 'Boolean'},
+        {'name': 'accident_waiver',                   'label': 'Vehicle — Accident Waiver',               'type': 'Boolean'},
+        {'name': 'minor_conviction_protection',       'label': 'Vehicle — Minor Conviction Protection',   'type': 'Boolean'},
+    ]
+
     @staticmethod
     def resolve(table_name: str, 
                 field_path: str, 
@@ -203,7 +299,38 @@ class FieldResolver:
             policy = Policy.query.get(policy_id)
             if policy and policy.line_of_business_id:
                 query = model.query.get(policy.line_of_business_id)
-        
+
+        elif table_name == 'home_coverage':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve home_coverage fields")
+            hc = HomeCoverage.query.filter_by(policy_id=policy_id).first()
+            if not hc or not hc.coverage_data:
+                return ""
+            # Resolve directly from the coverage_data JSON dict
+            return FieldResolver._resolve_from_dict(hc.coverage_data, field_path)
+
+        elif table_name == 'auto_coverage':
+            if not policy_id:
+                raise ValueError("policy_id required to resolve auto_coverage fields")
+            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
+            if not ac:
+                return ""
+            return FieldResolver._get_nested_value(ac, field_path)
+
+        elif table_name.startswith('auto_vehicle_'):
+            if not policy_id:
+                raise ValueError("policy_id required to resolve auto_vehicle fields")
+            slot = int(table_name.split('_')[-1]) - 1   # 0-based index
+            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
+            vehicles = (ac.vehicles or []) if ac else []
+            if slot >= len(vehicles):
+                return ""
+            v = vehicles[slot]
+            # Computed convenience field
+            if field_path == 'year_make_model':
+                return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
+            return FieldResolver._resolve_from_dict(v, field_path)
+
         # If no object found, return empty string
         if not query:
             return ""
@@ -211,6 +338,23 @@ class FieldResolver:
         # Resolve field (supports nested JSON paths)
         return FieldResolver._get_nested_value(query, field_path)
     
+    @staticmethod
+    def _resolve_from_dict(data: dict, field_path: str) -> Any:
+        """Resolve a dot-path from a plain dict (e.g. coverage_data JSON)."""
+        parts = field_path.split('.')
+        value = data
+        for part in parts:
+            if not isinstance(value, dict):
+                return ""
+            value = value.get(part)
+            if value is None:
+                return ""
+        if isinstance(value, bool):
+            return 'Yes' if value else 'No'
+        if value is None:
+            return ""
+        return value
+
     @staticmethod
     def _get_nested_value(obj: Any, field_path: str) -> Any:
         """
@@ -309,6 +453,27 @@ class FieldResolver:
                 'description': 'Type of insurance policy',
                 'requires': ['policy_id']
             },
+            {
+                'name': 'home_coverage',
+                'label': 'Home Coverage',
+                'description': 'Home / Tenants / Condo coverage details',
+                'requires': ['policy_id']
+            },
+            {
+                'name': 'auto_coverage',
+                'label': 'Auto Coverage',
+                'description': 'Auto policy-level fields (not vehicle-specific)',
+                'requires': ['policy_id']
+            },
+            *[
+                {
+                    'name': f'auto_vehicle_{n}',
+                    'label': f'Auto Vehicle #{n}',
+                    'description': f'Vehicle {n} — year, make, model, VIN, coverages, endorsements',
+                    'requires': ['policy_id']
+                }
+                for n in range(1, _MAX_VEHICLES + 1)
+            ],
         ]
     
     @staticmethod
@@ -334,6 +499,18 @@ class FieldResolver:
             return [
                 {**f, 'nullable': True, 'is_json': True}
                 for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS
+            ]
+
+        if table_name == 'home_coverage':
+            return [
+                {**f, 'nullable': True, 'is_json': True}
+                for f in FieldResolver.HOME_COVERAGE_FIELDS
+            ]
+
+        if table_name.startswith('auto_vehicle_'):
+            return [
+                {**f, 'nullable': True, 'is_json': True}
+                for f in FieldResolver.AUTO_VEHICLE_FIELDS
             ]
 
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
@@ -390,10 +567,29 @@ class FieldResolver:
         # Check table exists
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             return False, f"Unknown table: {table_name}"
+
+        # home_coverage and auto_vehicle_N are JSON-backed — all curated fields are valid
+        if table_name == 'home_coverage' or table_name.startswith('auto_vehicle_'):
+            known = {f['name'] for f in (
+                FieldResolver.HOME_COVERAGE_FIELDS
+                if table_name == 'home_coverage'
+                else FieldResolver.AUTO_VEHICLE_FIELDS
+            )}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for '{table_name}'"
+            return True, None
+
+        # commercial_coverage is also JSON-backed
+        if table_name == 'commercial_coverage':
+            known = {f['name'] for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for commercial_coverage"
+            return True, None
         
+        # For ORM-backed tables validate against actual columns/relationships
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
-        
+
         # Check if simple field exists
         parts = field_path.split('.')
         first_part = parts[0]
