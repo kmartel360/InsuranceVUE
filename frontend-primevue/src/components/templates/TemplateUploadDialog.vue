@@ -22,20 +22,23 @@
         <input
           ref="fileInputRef"
           type="file"
-          accept=".docx"
+          accept=".docx,.pdf"
           class="hidden"
           @change="handleFileSelect"
         />
 
         <div v-if="!selectedFile">
-          <i class="pi pi-file-word text-4xl text-surface-400 mb-3 block" />
-          <p class="text-sm font-semibold text-surface-700 m-0 mb-1">Drop your .docx file here</p>
+          <i class="pi pi-file text-4xl text-surface-400 mb-3 block" />
+          <p class="text-sm font-semibold text-surface-700 m-0 mb-1">Drop your .docx or .pdf file here</p>
           <p class="text-xs text-surface-500 m-0">or click to browse — max 10MB</p>
         </div>
 
         <div v-else class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <i class="pi pi-file-word text-2xl text-violet-600 shrink-0" />
+            <i
+              :class="selectedFile?.name.endsWith('.pdf') ? 'pi pi-file-pdf text-red-500' : 'pi pi-file-word text-violet-600'"
+              class="text-2xl shrink-0"
+            />
             <div class="text-left min-w-0">
               <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ selectedFile.name }}</p>
               <p class="text-xs text-surface-500 m-0">{{ formatFileSize(selectedFile.size) }}</p>
@@ -194,7 +197,7 @@ function triggerFileInput() {
 
 function validateFile(file: File): string | null {
   const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  if (ext !== 'docx') return 'Only .docx files are allowed'
+  if (ext !== 'docx' && ext !== 'pdf') return 'Only .docx or .pdf files are allowed'
   if (file.size > 10 * 1024 * 1024) return `File too large (${(file.size / 1024 / 1024).toFixed(1)}MB — max 10MB)`
   return null
 }
@@ -206,7 +209,7 @@ function handleFileSelect(e: Event) {
   if (err) { error.value = err; return }
   selectedFile.value = file
   error.value = ''
-  if (!templateName.value) templateName.value = file.name.replace(/\.docx$/i, '')
+  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, '')
 }
 
 function handleDrop(e: DragEvent) {
@@ -217,7 +220,7 @@ function handleDrop(e: DragEvent) {
   if (err) { error.value = err; return }
   selectedFile.value = file
   error.value = ''
-  if (!templateName.value) templateName.value = file.name.replace(/\.docx$/i, '')
+  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, '')
 }
 
 function removeFile() {
