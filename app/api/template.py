@@ -220,6 +220,7 @@ def upload_template():
         
         # Save template
         template = TemplateService.save_template(file, metadata)
+        db.session.commit()
         
         current_app.logger.info(f"Template saved successfully: ID={template.id}")
         

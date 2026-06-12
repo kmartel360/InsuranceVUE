@@ -1,4 +1,4 @@
-"""Home Coverage API - PDF extraction for homeowners / tenants / condo policies."""
+"""Home Coverage API - PDF extraction + save/load for homeowners / tenants / condo policies."""
 
 import os
 import tempfile
@@ -6,6 +6,50 @@ import tempfile
 from flask import current_app, jsonify, request
 
 from . import api_bp
+from app.extensions import db
+import models
+
+
+# ── GET saved coverage ────────────────────────────────────────────────────────
+
+@api_bp.route('/policies/<int:policy_id>/home-coverage', methods=['GET'])
+def get_home_coverage(policy_id):
+    """Return the saved home coverage data for a policy."""
+    models.Policy.query.get_or_404(policy_id)
+    hc = models.HomeCoverage.query.filter_by(policy_id=policy_id).first()
+    return jsonify({
+        'policy_id': policy_id,
+        'coverage_data': hc.coverage_data if hc else None,
+    })
+
+
+# ── POST (save) ───────────────────────────────────────────────────────────────
+
+@api_bp.route('/policies/<int:policy_id>/home-coverage', methods=['POST', 'PUT'])
+def save_home_coverage(policy_id):
+    """Save (create or update) home coverage data for a policy."""
+    models.Policy.query.get_or_404(policy_id)
+    body = request.get_json() or {}
+    coverage_data = body.get('coverage_data', {})
+
+    hc = models.HomeCoverage.query.filter_by(policy_id=policy_id).first()
+    if not hc:
+        hc = models.HomeCoverage(policy_id=policy_id)
+        db.session.add(hc)
+
+    hc.coverage_data = coverage_data
+
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception(f"[Home Coverage] Save failed policy={policy_id}: {exc}")
+        return jsonify({'success': False, 'error': 'Save failed', 'message': str(exc)}), 500
+
+    return jsonify({'success': True, 'policy_id': policy_id, 'coverage_data': hc.coverage_data})
+
+
+# ── PDF extraction ─────────────────────────────────────────────────────────────
 
 
 @api_bp.route('/home-coverage/extract-pdf', methods=['POST'])

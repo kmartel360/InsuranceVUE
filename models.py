@@ -1313,6 +1313,28 @@ class PolicyDriver(db.Model):
 
 
 # Auto coverage information tied to a specific Policy
+class HomeCoverage(db.Model):
+    """Stores home / tenants / condo coverage data for a policy (JSON blob)."""
+    __tablename__ = "home_coverage"
+
+    id = db.Column(db.Integer, primary_key=True)
+    policy_id = db.Column(
+        db.Integer,
+        db.ForeignKey("policy.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    # All coverage fields stored as a single JSON document (HomePolicy shape)
+    coverage_data = db.Column(db.JSON, nullable=True)
+
+    created_at = db.Column(db.Date, default=date.today)
+    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    policy = db.relationship("Policy", backref=db.backref("home_coverage", uselist=False, cascade="all, delete-orphan"))
+
+
 class AutoCoverage(db.Model):
     __tablename__ = "auto_coverage"
 

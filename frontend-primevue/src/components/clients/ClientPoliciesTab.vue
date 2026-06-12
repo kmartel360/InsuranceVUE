@@ -97,6 +97,12 @@ function onCoverage(p: Policy, event: MouseEvent) {
     openCoverageTab({ name: 'auto-coverage', params: { policyId: p.id } })
     return
   }
+  const isHome = lob.includes('home') || lob.includes('tenant') || lob.includes('condo') ||
+                 lob.includes('dwelling') || lob.includes('property')
+  if (isHome) {
+    openCoverageTab({ name: 'home-coverage', params: { policyId: p.id } })
+    return
+  }
   const items: typeof coverageMenuItems.value = [
     {
       label: 'Commercial Coverage',

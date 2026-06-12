@@ -331,6 +331,12 @@ const router = createRouter({
           meta: { title: 'Auto Coverage', icon: 'pi-car' },
         },
         {
+          path: 'policies/:policyId/home-coverage',
+          name: 'home-coverage',
+          component: () => import('@/pages/policies/HomeCoveragePage.vue'),
+          meta: { title: 'Home Coverage', icon: 'pi-home' },
+        },
+        {
           path: 'policies/:policyId/commercial-coverage',
           name: 'commercial-coverage',
           component: () => import('@/pages/policies/CommercialCoveragePage.vue'),

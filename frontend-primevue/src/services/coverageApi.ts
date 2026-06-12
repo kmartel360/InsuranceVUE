@@ -382,6 +382,15 @@ export const commercialCoverageApi = {
 }
 
 export const homeCoverageApi = {
+  getByPolicy(policyId: number | string) {
+    return api.get<{ policy_id: number; coverage_data: HomePolicy | null }>(`/policies/${policyId}/home-coverage`)
+  },
+  save(policyId: number | string, coverageData: Partial<HomePolicy>) {
+    return api.post<{ success: boolean; policy_id: number; coverage_data: HomePolicy }>(
+      `/policies/${policyId}/home-coverage`,
+      { coverage_data: coverageData },
+    )
+  },
   /** Upload an Applied Systems home coverage PDF and extract structured data. */
   extractFromPdf(file: File) {
     const form = new FormData()
