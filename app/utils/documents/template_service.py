@@ -27,7 +27,7 @@ class TemplateService:
     """Service for managing document templates and generation."""
     
     TEMPLATE_STORAGE_PATH = "instance/document_templates"  # fallback default
-    ALLOWED_EXTENSIONS = {'docx'}
+    ALLOWED_EXTENSIONS = {'docx', 'pdf'}
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB fallback default
 
     @classmethod
@@ -50,6 +50,31 @@ class TemplateService:
         except Exception:
             return cls.MAX_FILE_SIZE
     
+    @staticmethod
+    def extract_pdf_fields(pdf_path: str) -> List[str]:
+        """
+        Extract AcroForm field names from a PDF using pdftk.
+
+        Returns a list of field names (the identifiers the PDF creator assigned).
+        Returns an empty list if pdftk is unavailable or the PDF has no form fields.
+        """
+        import subprocess
+        try:
+            result = subprocess.run(
+                ['pdftk', pdf_path, 'dump_data_fields_utf8'],
+                capture_output=True, text=True, timeout=30
+            )
+            fields = []
+            for line in result.stdout.splitlines():
+                if line.startswith('FieldName:'):
+                    name = line.split(':', 1)[1].strip()
+                    if name:
+                        fields.append(name)
+            return sorted(set(fields))
+        except (FileNotFoundError, subprocess.TimeoutExpired, Exception) as exc:
+            logger.warning("pdftk unavailable or failed — no fields extracted: %s", exc)
+            return []
+
     @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
         """
@@ -157,14 +182,21 @@ class TemplateService:
         file_path = os.path.join(TemplateService._get_storage_path(), stored_filename)
         file.save(file_path)
         DocumentService.set_file_permissions(Path(file_path))
-        
+
         try:
-            # Extract variables from template
-            variables = TemplateService.extract_variables(file_path)
-            
+            is_pdf = file_ext == 'pdf'
+            if is_pdf:
+                # PDF AcroForm: extract field names instead of Jinja2 variables
+                variables = TemplateService.extract_pdf_fields(file_path)
+                template_type = 'pdf_form'
+            else:
+                # Word template: extract Jinja2 {{variables}}
+                variables = TemplateService.extract_variables(file_path)
+                template_type = 'docx'
+
             # Get file size
             file_size = os.path.getsize(file_path)
-            
+
             # Create database record
             template = DocumentTemplate(
                 name=metadata['name'],
@@ -182,9 +214,10 @@ class TemplateService:
                 show_coverages=metadata.get('show_coverages', False),
                 show_certificate_holder=metadata.get('show_certificate_holder', False),
                 show_named_insured=metadata.get('show_named_insured', False),
+                template_type=template_type,
                 version=1
             )
-            
+
             db.session.add(template)
             db.session.flush()
 
@@ -314,7 +347,65 @@ class TemplateService:
         context['today'] = datetime.now().strftime('%Y-%m-%d')  # Alias for current_date
         
         return context
-    
+
+    @staticmethod
+    def fill_pdf_form(template_path: str, context: Dict[str, Any], output_path: str) -> None:
+        """
+        Fill a PDF AcroForm using pdftk + fdfgen and write the flattened PDF.
+
+        Args:
+            template_path: Absolute path to the source PDF form.
+            context: Dict mapping AcroForm field names to string values.
+            output_path: Destination path for the flattened, filled PDF.
+
+        Raises:
+            RuntimeError: If pdftk is unavailable or returns a non-zero exit code.
+        """
+        import subprocess
+        try:
+            from fdfgen import forge_fdf
+        except ImportError as exc:
+            raise RuntimeError("fdfgen is not installed. Add 'fdfgen' to requirements.txt.") from exc
+
+        # Build FDF data: list of (field_name, value) tuples.
+        # Convert booleans/numbers to strings; checkbox fields use 'Yes'/'Off'.
+        fields = []
+        for name, value in context.items():
+            if isinstance(value, bool):
+                fields.append((name, 'Yes' if value else 'Off'))
+            elif value is None:
+                fields.append((name, ''))
+            else:
+                fields.append((name, str(value)))
+
+        fdf_data = forge_fdf('', fields, [], [], [])
+
+        # Write FDF to a temp file adjacent to the output
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix='.fdf', delete=False) as fdf_file:
+            fdf_path = fdf_file.name
+            fdf_file.write(fdf_data)
+
+        try:
+            result = subprocess.run(
+                ['pdftk', template_path, 'fill_form', fdf_path,
+                 'output', output_path, 'flatten'],
+                capture_output=True, text=True, timeout=60
+            )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    f"pdftk failed (exit {result.returncode}): {result.stderr.strip()}"
+                )
+        except FileNotFoundError as exc:
+            raise RuntimeError(
+                "pdftk is not installed or not on PATH. "
+                "Install pdftk-java on the server (Dockerfile already includes it)."
+            ) from exc
+        finally:
+            import os as _os
+            if _os.path.exists(fdf_path):
+                _os.remove(fdf_path)
+
     @staticmethod
     def generate_document(template_id: int,
                          client_code: Optional[str],
@@ -358,7 +449,7 @@ class TemplateService:
         
         generation_log = None
         try:
-            # Build context
+            # Build context (same field resolver for both docx and pdf_form)
             context = TemplateService.build_context(
                 template, 
                 client_code, 
@@ -368,104 +459,92 @@ class TemplateService:
                 named_insured_id,
                 selected_vehicle_indices=selected_vehicle_indices
             )
-            
-            # Load template
-            doc = DocxTemplate(template.template_path)
-            
-            # Render with context
-            doc.render(context)
-            
-            # Build meaningful filename components
+
+            is_pdf_form = getattr(template, 'template_type', 'docx') == 'pdf_form'
+
+            # Build filename components (shared by both paths)
             template_name_clean = template.name.replace(' ', '_').replace('/', '_')
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            
-            # Get client name if available
+
             client_name = None
             if client_code:
                 from models import Client
                 from app.utils.document_service import DocumentService
                 client = Client.query.filter_by(customer_code=client_code).first()
                 if client:
-                    # Use client.name field directly
                     client_name = client.name or client.customer_code
-                    # Use DocumentService sanitization for consistency
                     client_name = DocumentService.sanitize_client_name(client_name)
-            
-            # Get policy number if available
+
             policy_number = None
             if policy_id:
                 from models import Policy
                 policy = Policy.query.get(policy_id)
                 if policy and policy.policy_number:
                     policy_number = policy.policy_number.replace(' ', '_').replace('/', '_')
-            
-            # Build filename: TemplateName_ClientName_PolicyNumber_Timestamp.pdf
+
             filename_parts = [template_name_clean]
             if client_name:
                 filename_parts.append(client_name)
             if policy_number:
                 filename_parts.append(policy_number)
             filename_parts.append(timestamp)
-            
+
             output_filename = '_'.join(filename_parts) + '.pdf'
-            
-            # Determine storage path based on what data is available
+
+            # Determine output directory
             if client_code:
-                # Use centralized path building for client documents
                 from pathlib import Path
-                if policy_number:
-                    output_dir_path = DocumentService.build_client_directory_path(
-                        client_customer_code=client_code,
-                        client_name=client_name,
-                        policy_number=policy_number
-                    )
-                else:
-                    output_dir_path = DocumentService.build_client_directory_path(
-                        client_customer_code=client_code,
-                        client_name=client_name,
-                        policy_number=None
-                    )
+                output_dir_path = DocumentService.build_client_directory_path(
+                    client_customer_code=client_code,
+                    client_name=client_name,
+                    policy_number=policy_number
+                )
                 DocumentService.ensure_directory(output_dir_path)
                 output_dir = str(output_dir_path)
             else:
-                # No client: docs/templates/TEMPLATENAME/
-                template_folder = template_name_clean[:50]  # Limit length
+                template_folder = template_name_clean[:50]
                 output_dir = f"docs/templates/{template_folder}"
                 from pathlib import Path
                 DocumentService.ensure_directory(Path(output_dir))
-            
-            # Add short UUID suffix to prevent collisions while keeping name recognizable
-            name_without_ext = output_filename.rsplit('.', 1)[0] if '.' in output_filename else output_filename
-            file_ext = output_filename.rsplit('.', 1)[-1] if '.' in output_filename else 'pdf'
+
+            name_without_ext = output_filename.rsplit('.', 1)[0]
             unique_suffix = str(uuid.uuid4())[:8]
-            stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
+            stored_filename = f"{name_without_ext}_{unique_suffix}.pdf"
             output_path = os.path.join(output_dir, stored_filename)
-            
-            # Save as temporary .docx first
-            temp_docx_path = output_path.replace('.pdf', '.docx')
-            doc.save(temp_docx_path)
-            DocumentService.set_file_permissions(Path(temp_docx_path))
 
-            # Convert to PDF using shared pdf_conversion module
-            from pathlib import Path as _Path
-            conversion_success = convert_docx_to_pdf(temp_docx_path, output_path)
-
-            if conversion_success:
-                # Delete temporary .docx file after successful conversion
-                if os.path.exists(temp_docx_path):
-                    try:
-                        os.remove(temp_docx_path)
-                    except OSError:
-                        pass
-            else:
-                # PDF conversion failed — keep the .docx as fallback
-                logger.warning("PDF conversion failed for template '%s'; falling back to .docx", template.name)
-                output_path = temp_docx_path
-                stored_filename = stored_filename.replace('.pdf', '.docx')
-                output_filename = output_filename.replace('.pdf', '.docx')
-                file_ext = 'docx'
-                # Ensure the fallback .docx has correct permissions
+            if is_pdf_form:
+                # ── PDF AcroForm path: fdfgen + pdftk flatten ───────────────────────
+                # For PDF forms, context keys ARE the AcroForm field names.
+                # The variable_name in each field_mapping IS the PDF field name.
+                TemplateService.fill_pdf_form(template.template_path, context, output_path)
                 DocumentService.set_file_permissions(Path(output_path))
+                file_ext = 'pdf'
+            else:
+                # ── Word/Jinja2 path: docxtpl → LibreOffice PDF ────────────────────
+                doc = DocxTemplate(template.template_path)
+                doc.render(context)
+
+                temp_docx_path = output_path.replace('.pdf', '.docx')
+                doc.save(temp_docx_path)
+                DocumentService.set_file_permissions(Path(temp_docx_path))
+
+                from pathlib import Path as _Path
+                conversion_success = convert_docx_to_pdf(temp_docx_path, output_path)
+
+                if conversion_success:
+                    if os.path.exists(temp_docx_path):
+                        try:
+                            os.remove(temp_docx_path)
+                        except OSError:
+                            pass
+                    file_ext = 'pdf'
+                else:
+                    logger.warning("PDF conversion failed for template '%s'; falling back to .docx", template.name)
+                    output_path = temp_docx_path
+                    stored_filename = stored_filename.replace('.pdf', '.docx')
+                    output_filename = output_filename.replace('.pdf', '.docx')
+                    file_ext = 'docx'
+                    DocumentService.set_file_permissions(Path(output_path))
             
             # Find document category based on template's category name
             doc_category = None

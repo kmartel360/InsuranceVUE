@@ -132,6 +132,7 @@ def list_templates():
                 'show_coverages': template.show_coverages,
                 'show_certificate_holder': template.show_certificate_holder,
                 'show_named_insured': template.show_named_insured,
+                'template_type': getattr(template, 'template_type', 'docx'),
                 'version': template.version,
                 'field_count': field_count,
                 'extracted_variables': extracted_vars,
@@ -244,6 +245,7 @@ def upload_template():
                 'extracted_variables': extracted_vars,
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
+                'template_type': getattr(template, 'template_type', 'docx'),
                 'version': template.version,
                 'uploaded_at': template.uploaded_at.isoformat(),
                 'uploaded_by': template.uploaded_by
@@ -315,6 +317,7 @@ def get_template(template_id):
             'show_coverages': template.show_coverages,
             'show_certificate_holder': template.show_certificate_holder,
             'show_named_insured': template.show_named_insured,
+            'template_type': getattr(template, 'template_type', 'docx'),
             'version': template.version,
             'created_at': template.created_at.isoformat() if template.created_at else None,
             'updated_at': template.updated_at.isoformat() if template.updated_at else None,

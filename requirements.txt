@@ -34,6 +34,7 @@ docxtpl==0.20.2
 python-docx==1.2.0
 reportlab==4.5.1
 docx2pdf==0.1.8
+fdfgen==0.16.1
 lxml==6.1.1
 pillow==12.2.0
 PyPDF2==3.0.1

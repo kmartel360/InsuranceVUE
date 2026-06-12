@@ -1925,6 +1925,9 @@ class DocumentTemplate(db.Model):
     uploaded_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     uploaded_by = db.Column(db.String(128))
     
+    # Template type: 'docx' (Word/Jinja2) or 'pdf_form' (AcroForm PDF filled via pdftk)
+    template_type = db.Column(db.String(20), nullable=False, default='docx', server_default='docx')
+
     # Configuration (JSON stored as text)
     field_mappings = db.Column(db.Text, nullable=False)  # JSON
     custom_fields = db.Column(db.Text)  # JSON

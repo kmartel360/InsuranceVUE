@@ -15,6 +15,7 @@ RUN apt-get update && apt-get install -y \
     libmagic1 \
     fontconfig \
     tesseract-ocr \
+    pdftk-java \
     && mkdir -p /usr/share/fonts/custom \
     && rm -rf /var/lib/apt/lists/*
 

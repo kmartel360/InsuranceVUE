@@ -68,6 +68,8 @@ export interface DocumentTemplate {
   show_certificate_holder: boolean
   show_named_insured: boolean
   version: number
+  /** 'docx' = Word/Jinja2 template; 'pdf_form' = AcroForm PDF filled via pdftk */
+  template_type: 'docx' | 'pdf_form'
   field_count?: number
   generation_count?: number
   last_generated_at?: string | null
