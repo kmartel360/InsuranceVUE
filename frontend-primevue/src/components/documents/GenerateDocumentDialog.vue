@@ -496,6 +496,8 @@ function toggleVehicle(idx: number) {
     selectedVehicleOrder.value.splice(pos, 1)
   }
 }
+
+async function goToStep2() {
   if (!selectedTemplate.value) return
   step.value = 2
   errorMessage.value = ''

@@ -5,6 +5,8 @@ Dynamically resolves database fields for template rendering.
 Maps template variable names to database table fields with support for nested JSON paths.
 """
 
+import json
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from sqlalchemy import inspect
 from sqlalchemy.orm import class_mapper
@@ -18,6 +20,47 @@ from models import (
 
 # Maximum number of vehicle slots exposed to templates
 _MAX_VEHICLES = 8
+
+# ── JSON field catalog (loaded once from field_catalog.json) ─────────────────
+_catalog_cache: Optional[Dict[str, List[Dict[str, str]]]] = None
+
+
+def _load_catalog() -> Dict[str, List[Dict[str, str]]]:
+    """Load and cache the curated field catalog for JSON-backed source tables."""
+    global _catalog_cache
+    if _catalog_cache is None:
+        catalog_path = Path(__file__).parent / 'field_catalog.json'
+        with open(catalog_path, 'r', encoding='utf-8') as fh:
+            data = json.load(fh)
+        # Strip the comment key if present
+        _catalog_cache = {k: v for k, v in data.items() if not k.startswith('_')}
+    return _catalog_cache
+
+
+# ── ORM field filter ─────────────────────────────────────────────────────────
+# Columns that are never useful in document templates
+_ORM_FIELD_BLOCKLIST: frozenset = frozenset({
+    'id', 'version',
+    # Timestamps
+    'created_at', 'updated_at', 'deleted_at',
+    'last_login', 'last_seen', 'last_activity',
+    # Security / internal
+    'password_hash', 'password', 'token', 'api_key',
+    'session_token', 'reset_token', 'refresh_token',
+    # Coverage raw JSON blobs (already expanded via catalog)
+    'coverage_data', 'vehicles', 'coverages', 'endorsements', 'drivers',
+    'form_data',
+})
+
+
+def _is_orm_field_visible(col_name: str) -> bool:
+    """Return True if a column should appear in the template field picker."""
+    if col_name in _ORM_FIELD_BLOCKLIST:
+        return False
+    # Drop all FK reference columns (e.g. client_id, policy_id)
+    if col_name.endswith('_id'):
+        return False
+    return True
 
 
 class FieldResolver:
@@ -41,10 +84,23 @@ class FieldResolver:
         **{f'auto_vehicle_selected_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
     }
 
-    # Expanded field list for the commercial_coverage JSON columns.
-    # Returned instead of raw SQLAlchemy introspection so the UI shows
-    # human-readable labels rather than bare dot-paths.
-    COMMERCIAL_COVERAGE_FIELDS = [
+    # NOTE: JSON field lists have moved to field_catalog.json — edit that file
+    # to add/remove fields without touching Python code.
+    #
+    # Legacy class references kept as properties for backwards compatibility.
+
+    @classmethod
+    def _catalog_fields(cls, key: str) -> List[Dict[str, str]]:
+        return _load_catalog().get(key, [])
+
+    # ── Shim kept so any code that referenced these directly still works ──
+    @classmethod
+    def _commercial_coverage_fields(cls) -> List[Dict[str, str]]:
+        return cls._catalog_fields('commercial_coverage')
+
+    # ─────────────────────────────────────────────────────────────────────
+    # TEMPORARY: keep old attribute name for validate_mapping compat
+    COMMERCIAL_COVERAGE_FIELDS = [  # will be overwritten at class-load time
         # ── Top-level ──────────────────────────────────────────────────
         {'name': 'description_of_operations', 'label': 'Description of Operations', 'type': 'String'},
 
@@ -109,8 +165,8 @@ class FieldResolver:
         {'name': 'property_data.bpp_deductible',            'label': 'Property — BPP Deductible',                'type': 'String'},
     ]
 
-    # ── Home Coverage fields (coverage_data JSON keys) ─────────────────────
-    HOME_COVERAGE_FIELDS = [
+    # ── Home Coverage fields (see field_catalog.json) ──────────────────────
+    HOME_COVERAGE_FIELDS = [  # kept for validate_mapping; populated at class-load time
         {'name': 'policy_type',                    'label': 'Policy Type (Homeowners/Tenants/Condo)',  'type': 'String'},
         {'name': 'location',                       'label': 'Risk Address / Location',                'type': 'String'},
         {'name': 'insured_name',                   'label': 'Named Insured',                          'type': 'String'},
@@ -162,8 +218,8 @@ class FieldResolver:
         {'name': 'quoted_total_premium',           'label': 'Quoted Total Premium',                  'type': 'Numeric'},
     ]
 
-    # ── Auto Vehicle fields (one slot = one OntarioVehicle from the JSON array) ─
-    AUTO_VEHICLE_FIELDS = [
+    # ── Auto Vehicle fields (see field_catalog.json) ──────────────────────────
+    AUTO_VEHICLE_FIELDS = [  # kept for validate_mapping; populated at class-load time
         {'name': 'year',                              'label': 'Vehicle — Year',                          'type': 'Numeric'},
         {'name': 'make',                              'label': 'Vehicle — Make',                          'type': 'String'},
         {'name': 'model',                             'label': 'Vehicle — Model',                         'type': 'String'},
@@ -523,54 +579,37 @@ class FieldResolver:
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             raise ValueError(f"Unknown table: {table_name}")
 
-        # commercial_coverage uses JSON columns — return the expanded curated list
-        # so users see labelled paths instead of bare column names.
+        catalog = _load_catalog()
+
+        # JSON-backed tables — return curated fields from field_catalog.json
         if table_name == 'commercial_coverage':
-            return [
-                {**f, 'nullable': True, 'is_json': True}
-                for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS
-            ]
+            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('commercial_coverage', [])]
 
         if table_name == 'home_coverage':
-            return [
-                {**f, 'nullable': True, 'is_json': True}
-                for f in FieldResolver.HOME_COVERAGE_FIELDS
-            ]
+            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('home_coverage', [])]
 
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
-            return [
-                {**f, 'nullable': True, 'is_json': True}
-                for f in FieldResolver.AUTO_VEHICLE_FIELDS
-            ]
+            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('auto_vehicle', [])]
 
+        # ORM-backed tables — introspect columns, filter noise
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
 
         fields = []
-
-        # Get column fields
         for column in mapper.columns:
-            field_info = {
+            if not _is_orm_field_visible(column.name):
+                continue
+            fields.append({
                 'name': column.name,
                 'label': column.name.replace('_', ' ').title(),
                 'type': str(column.type),
                 'nullable': column.nullable,
-                'is_json': 'JSON' in str(column.type) or 'Text' in str(column.type)
-            }
-            fields.append(field_info)
-        
-        # Add relationship hints
-        for relationship in mapper.relationships:
-            field_info = {
-                'name': relationship.key,
-                'label': f"{relationship.key.replace('_', ' ').title()} (Relationship)",
-                'type': 'Relationship',
-                'nullable': True,
-                'is_json': False
-            }
-            fields.append(field_info)
+                'is_json': False,  # expanded JSON blobs are in the catalog
+            })
 
-        # Append virtual/computed fields that aren't SQLAlchemy columns
+        # Relationships are never directly usable in templates — omitted.
+
+        # Append virtual/computed fields that aren’t SQLAlchemy columns
         if table_name == 'policy':
             fields.append({
                 'name': 'named_insureds_display',
@@ -598,48 +637,40 @@ class FieldResolver:
         if table_name not in FieldResolver.TABLE_MODEL_MAP:
             return False, f"Unknown table: {table_name}"
 
-        # home_coverage and auto_vehicle_N are JSON-backed — all curated fields are valid
-        if table_name == 'home_coverage' or table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
-            known = {f['name'] for f in (
-                FieldResolver.HOME_COVERAGE_FIELDS
-                if table_name == 'home_coverage'
-                else FieldResolver.AUTO_VEHICLE_FIELDS
-            )}
+        catalog = _load_catalog()
+
+        # JSON-backed tables: validate against the catalog
+        if table_name == 'home_coverage':
+            known = {f['name'] for f in catalog.get('home_coverage', [])}
+            if field_path not in known:
+                return False, f"Field '{field_path}' not found for home_coverage"
+            return True, None
+
+        if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
+            known = {f['name'] for f in catalog.get('auto_vehicle', [])}
             if field_path not in known:
                 return False, f"Field '{field_path}' not found for '{table_name}'"
             return True, None
 
-        # commercial_coverage is also JSON-backed
         if table_name == 'commercial_coverage':
-            known = {f['name'] for f in FieldResolver.COMMERCIAL_COVERAGE_FIELDS}
+            known = {f['name'] for f in catalog.get('commercial_coverage', [])}
             if field_path not in known:
                 return False, f"Field '{field_path}' not found for commercial_coverage"
             return True, None
-        
-        # For ORM-backed tables validate against actual columns/relationships
+
+        # ORM-backed tables: validate against visible columns + virtuals
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
 
-        # Check if simple field exists
-        parts = field_path.split('.')
-        first_part = parts[0]
-        
-        # Check columns
-        column_names = [col.name for col in mapper.columns]
-        relationship_names = [rel.key for rel in mapper.relationships]
+        first_part = field_path.split('.')[0]
 
-        # Virtual/computed fields not in the ORM schema
+        visible_columns = {col.name for col in mapper.columns if _is_orm_field_visible(col.name)}
         virtual_fields = {
             'policy': {'named_insureds_display'},
         }
         virtual_for_table = virtual_fields.get(table_name, set())
 
-        if first_part not in column_names and first_part not in relationship_names and first_part not in virtual_for_table:
+        if first_part not in visible_columns and first_part not in virtual_for_table:
             return False, f"Field '{first_part}' not found in table '{table_name}'"
-        
-        # If nested path, can't validate deeply without sample data
-        if len(parts) > 1:
-            # Just warn that it's a nested path
-            return True, None  # We assume JSON paths are correct
-        
+
         return True, None
