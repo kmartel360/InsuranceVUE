@@ -3,17 +3,19 @@
 Parses the standard Applied Systems auto-coverage quote document (the
 "Coverage" printout that brokers generate from TAM/Epic).
 
-Applied Systems PDF format
---------------------------
-These PDFs are image-based -- every page is a single raster image with no
-text layer.  Text is extracted via pytesseract OCR on the embedded images.
+Required print format
+---------------------
+Print the Applied Systems Coverage report using "Microsoft Print to PDF"
+(or any PDF printer that preserves the text layer, e.g. pdfFactory Pro).
+Do NOT use screen-capture / "Save as Image" methods -- those produce raster-
+only PDFs with no text layer and cannot be parsed.
 
-After OCR, values typically appear on the line BEFORE the corresponding label
-row.  For most fields lines[i-1] is the value.  The "Birth Date" section is
-an exception: due to Applied Systems page layout the DOB / marital status
-values appear several lines ABOVE the label (separated by the driver header
-and a membership section label).  The parser searches backwards through all
-non-empty lines to find the first line containing a date.
+Applied Systems layout
+-----------------------
+Values appear on the line ABOVE the corresponding label row:
+
+    10/01/1988  Single  Female  Applicant
+    Birth Date  Marital Status  Gender  Relationship to Applicant
 
 Supported pages
 ---------------
@@ -21,70 +23,15 @@ Supported pages
 - Driver page   starts with:  "Driver N of N | ..."
 All other pages (summary, rate breakdown, MVR, etc.) are skipped.
 
-Requires: pdfplumber  +  pytesseract  +  Pillow  +  tesseract binary
+Requires: pdfplumber  (pip install pdfplumber)
 """
 
-import io
-import logging
-import os
 import re
-import shutil
 import uuid
 from datetime import datetime
 from typing import Dict, List, Optional
 
-logger = logging.getLogger(__name__)
-
-try:
-    import pdfplumber
-    _PDFPLUMBER = True
-except ImportError:
-    _PDFPLUMBER = False
-
-try:
-    from PyPDF2 import PdfReader
-    _PYPDF2 = True
-except ImportError:
-    _PYPDF2 = False
-
-
-# --- OCR helpers --------------------------------------------------------------
-
-def _find_tesseract() -> Optional[str]:
-    """Locate the tesseract binary on common install paths."""
-    cmd = shutil.which("tesseract")
-    if cmd:
-        return cmd
-    for p in [
-        r"C:\Program Files\Tesseract-OCR\tesseract.exe",
-        "/usr/bin/tesseract",
-        "/usr/local/bin/tesseract",
-    ]:
-        if os.path.exists(p):
-            return p
-    return None
-
-
-def _ocr_page(page) -> str:
-    """OCR a single pdfplumber page using its first embedded image stream."""
-    try:
-        import pytesseract
-        from PIL import Image
-
-        tesseract = _find_tesseract()
-        if not tesseract:
-            logger.warning("tesseract binary not found -- OCR skipped")
-            return ""
-        pytesseract.pytesseract.tesseract_cmd = tesseract
-
-        if not page.images:
-            return ""
-        img_data = page.images[0]["stream"].get_data()
-        pil_img = Image.open(io.BytesIO(img_data))
-        return pytesseract.image_to_string(pil_img)
-    except Exception as e:
-        logger.warning(f"OCR failed for page: {e}")
-        return ""
+import pdfplumber
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -123,28 +70,12 @@ def _non_empty(text: str) -> List[str]:
 
 
 def _extract_pages(pdf_path: str) -> List[str]:
-    """
-    Extract per-page text from a PDF.
-    Applied Systems PDFs are image-based, so we OCR the embedded page images.
-    Falls back to pdfplumber text extraction for pages that have real text.
-    """
-    pages: List[str] = []
-
-    if not _PDFPLUMBER:
-        if _PYPDF2:
-            reader = PdfReader(pdf_path)
-            return [p.extract_text() or "" for p in reader.pages]
-        raise RuntimeError("Install pdfplumber: pip install pdfplumber")
-
+    """Extract per-page text using pdfplumber (text-layer PDFs only)."""
     with pdfplumber.open(pdf_path) as pdf:
-        for page in pdf.pages:
-            text = page.extract_text(x_tolerance=3, y_tolerance=3) or ""
-            if len(text.strip()) > 20:
-                pages.append(text)
-                continue
-            pages.append(_ocr_page(page))
-
-    return pages
+        return [
+            page.extract_text(x_tolerance=3, y_tolerance=3) or ""
+            for page in pdf.pages
+        ]
 
 
 # --- Vehicle page parser ------------------------------------------------------
@@ -183,21 +114,18 @@ def _parse_vehicle_page(text: str) -> Dict:
             vehicle["model"] = " ".join(parts[1:]) if len(parts) > 1 else ""
             break
 
-    # VIN (17-char alphanumeric; broad [A-Z0-9] to handle OCR noise)
-    vin_m = re.search(r"\b([A-Z0-9]{17})\b", text, re.IGNORECASE)
+    # VIN (17-char alphanumeric, no I/O/Q)
+    vin_m = re.search(r"\b([A-HJ-NPR-Z0-9]{17})\b", text, re.IGNORECASE)
     if vin_m:
-        candidate = vin_m.group(1).upper()
-        if len(set(candidate)) > 3:
-            vehicle["vin"] = candidate
+        vehicle["vin"] = vin_m.group(1).upper()
 
     # Leased
     # Label row: "Garaging Location  Single Vehicle  MVD  Leased  Cylinders"
-    # Value row (lines[i-1]): "MISSISSAUGA L5BOM3  No  No  4"
+    # Value row (lines[i-1]): "MISSISSAUGA L5B0M3  No  No  4"
+    # Yes/No token sequence maps to: Single Vehicle, MVD, Leased
     for i, line in enumerate(lines):
         if re.search(r"\bLeased\b", line, re.IGNORECASE) and "Garaging" in line and i > 0:
-            val_line = lines[i - 1]
-            yes_no = [t for t in val_line.split() if t.lower() in ("yes", "no")]
-            # Label sequence: Single Vehicle, MVD, Leased -> yes_no indices 0, 1, 2
+            yes_no = [t for t in lines[i - 1].split() if t.lower() in ("yes", "no")]
             if len(yes_no) >= 3 and yes_no[2].lower() == "yes":
                 vehicle["ownership"] = "leased"
             elif len(yes_no) == 2 and yes_no[1].lower() == "yes":
@@ -274,6 +202,7 @@ def _parse_vehicle_page(text: str) -> Dict:
     if re.search(r"Minor Conviction Protection|Conviction Free", cov_text, re.IGNORECASE):
         vehicle["minor_conviction_protection"] = True
 
+    # Enforce mandatory endorsements
     if vehicle["ownership"] == "leased":
         vehicle["opcf_5a"] = True
     if vehicle["ownership"] == "financed":
@@ -292,6 +221,8 @@ def _parse_driver_page(text: str) -> Dict:
         "license_number": None, "date_of_birth": None, "retired": False,
         "g1_date": None, "g2_date": None, "g_date": None,
         "drivers_training": False, "drivers_training_date": None,
+        "occupation": None,
+        "current_carrier": None,
         "continuously_insured_since": None, "current_company_since": None,
         "claims": [], "convictions": [],
     }
@@ -311,62 +242,36 @@ def _parse_driver_page(text: str) -> Dict:
             break
 
     # DOB / Marital Status / Gender / Relationship
-    # Applied Systems quirk: in OCR output the DOB values appear BEFORE the driver
-    # header and several lines BEFORE the "Birth Date" label row.
-    # Strategy: find "Birth Date" label, search BACKWARDS for first line with a date.
+    # Value row is directly above the label row:
+    #   10/01/1988  Single  Female  Applicant
+    #   Birth Date  Marital Status  Gender  Relationship to Applicant
     for i, line in enumerate(lines):
-        if re.search(r"Birth\s+Date", line, re.IGNORECASE):
-            for j in range(i - 1, -1, -1):
-                if re.search(r"\d{1,2}/\d{1,2}/\d{4}", lines[j]):
-                    val_line = lines[j]
-                    dates = _dates_in_line(val_line)
-                    if dates:
-                        driver["date_of_birth"] = _parse_date(dates[0])
-                    non_date = [t for t in val_line.split()
-                                if not re.match(r"^\d{1,2}/\d{1,2}/\d{4}$", t)]
-                    for tok in non_date:
-                        if tok.title() in ("Single", "Married", "Common-law",
-                                           "Divorced", "Widowed", "Separated"):
-                            driver["marital_status"] = tok.title()
-                        if tok.title() in ("Male", "Female"):
-                            driver["gender"] = tok.title()
-                    rm = re.search(
-                        r"\b(Applicant|Spouse|Child|Parent|Sibling|Other)\b",
-                        val_line, re.IGNORECASE
-                    )
-                    if rm:
-                        driver["relationship"] = (
-                            "Self" if rm.group(1).lower() == "applicant"
-                            else rm.group(1).title()
-                        )
-                    if not driver["relationship"]:
-                        for k in range(j + 1, i):
-                            rm2 = re.fullmatch(
-                                r"\s*(Applicant|Spouse|Child|Parent|Sibling|Other)\s*",
-                                lines[k], re.IGNORECASE
-                            )
-                            if rm2:
-                                driver["relationship"] = (
-                                    "Self" if rm2.group(1).lower() == "applicant"
-                                    else rm2.group(1).title()
-                                )
-                                break
-                    break
+        if re.search(r"Birth\s+Date", line, re.IGNORECASE) and i > 0:
+            val_line = lines[i - 1]
+            dates = _dates_in_line(val_line)
+            if dates:
+                driver["date_of_birth"] = _parse_date(dates[0])
+            for tok in val_line.split():
+                if tok.title() in ("Single", "Married", "Common-law",
+                                   "Divorced", "Widowed", "Separated"):
+                    driver["marital_status"] = tok.title()
+                if tok.title() in ("Male", "Female"):
+                    driver["gender"] = tok.title()
+            rm = re.search(
+                r"\b(Applicant|Insured|Spouse|Child|Parent|Sibling|Other)\b",
+                val_line, re.IGNORECASE
+            )
+            if rm:
+                driver["relationship"] = (
+                    "Self" if rm.group(1).lower() in ("applicant", "insured")
+                    else rm.group(1).title()
+                )
             break
 
-    if not driver["gender"]:
-        gm = re.search(r"\b(Male|Female)\b", text, re.IGNORECASE)
-        if gm:
-            driver["gender"] = gm.group(1).title()
-    if not driver["marital_status"]:
-        msm = re.search(r"\b(Single|Married|Common-law|Divorced|Widowed|Separated)\b",
-                        text, re.IGNORECASE)
-        if msm:
-            driver["marital_status"] = msm.group(1).title()
-
     # Licence Class + G/G2/G1 dates
-    # Value line is directly above the label line containing "Date G"
-    # Value: "No  G  08/20/2008  10/05/2005  10/05/2004"
+    # Value row directly above "Date G" label row:
+    #   No  No  G  08/20/2008  10/05/2005  10/05/2004
+    #   Driver Training  ...  Licence Class  Date G  Date G2  Date G1
     for i, line in enumerate(lines):
         if re.search(r"Date\s+G\b", line, re.IGNORECASE) and i > 0:
             val_line = lines[i - 1]
@@ -377,33 +282,25 @@ def _parse_driver_page(text: str) -> Dict:
                 driver["g2_date"] = _parse_date(dates[1])
             if len(dates) >= 3:
                 driver["g1_date"] = _parse_date(dates[2])
-            val_tokens = val_line.split()
-            if val_tokens and val_tokens[0].lower() == "yes":
+            if val_line.split() and val_line.split()[0].lower() == "yes":
                 driver["drivers_training"] = True
             break
 
     # Licence Number
-    # Value line directly above "Licence Number" label
-    # OCR often produces a leading "$" instead of the first letter (e.g. "S")
+    # Value row directly above "Licence Number" label: "S97725625886001  ON"
+    # Ontario format: 1 letter + 14 digits, stored as XXXXX-XXXXX-XXXXX
     for i, line in enumerate(lines):
         if re.search(r"Licen[sc]e\s+Number", line, re.IGNORECASE) and i > 0:
-            raw = lines[i - 1].strip()
-            cleaned = re.sub(r"^[^A-Z0-9]+", "", raw.upper())
-            lic_m = re.search(r"([A-Z][0-9]{14})", cleaned)
+            lic_m = re.search(r"([A-Z][0-9]{14})", lines[i - 1], re.IGNORECASE)
             if lic_m:
-                lic = lic_m.group(1)
+                lic = lic_m.group(1).upper()
                 driver["license_number"] = f"{lic[0:5]}-{lic[5:10]}-{lic[10:15]}"
-            elif len(cleaned) >= 5:
-                driver["license_number"] = cleaned[:15]
             break
 
-    if not driver["license_number"]:
-        lic_m2 = re.search(r"([A-Z][0-9]{14})", text.upper())
-        if lic_m2:
-            lic = lic_m2.group(1)
-            driver["license_number"] = f"{lic[0:5]}-{lic[5:10]}-{lic[10:15]}"
-
     # Continuously insured since
+    # Value row directly above "Date Insured" label:
+    #   03/02/2010  Dominion of Canada  06/17/2022
+    #   Date Insured  Current Carrier  Date with Brokerage  ...
     for i, line in enumerate(lines):
         if re.search(r"Date\s+Insured", line, re.IGNORECASE) and i > 0:
             dates = _dates_in_line(lines[i - 1])
@@ -411,7 +308,7 @@ def _parse_driver_page(text: str) -> Dict:
                 driver["continuously_insured_since"] = _parse_date(dates[0])
             break
 
-    # Current company since
+    # Current company since (second date on the same value row)
     for i, line in enumerate(lines):
         if re.search(r"Date\s+with\s+(Company|Brokerage)", line, re.IGNORECASE) and i > 0:
             dates = _dates_in_line(lines[i - 1])
@@ -422,74 +319,161 @@ def _parse_driver_page(text: str) -> Dict:
             break
 
     # Retired
+    # Label row: "Applicant lives with Parents  Student Away at School (km)  Retired"
+    # Value row: "No  Yes"  -- "Retired" is always the rightmost field,
+    # so its value is the last Yes/No token on the value row.
+    # Match the specific label row (must also contain "Applicant" and "Parents")
+    # to avoid false match on the occupation row which may also contain "Retired".
     for i, line in enumerate(lines):
-        if re.search(r"\bRetired\b", line, re.IGNORECASE) and i > 0:
-            label_toks = line.split()
-            val_toks = lines[i - 1].split()
-            for j, tok in enumerate(label_toks):
-                if tok.lower() == "retired" and j < len(val_toks):
-                    driver["retired"] = val_toks[j].lower() == "yes"
+        if (re.search(r"\bRetired\b", line, re.IGNORECASE)
+                and re.search(r"Applicant.*Parents", line, re.IGNORECASE)
+                and i > 0):
+            for tok in reversed(lines[i - 1].split()):
+                if tok.lower() in ("yes", "no"):
+                    driver["retired"] = tok.lower() == "yes"
                     break
             break
 
+    # Occupation
+    # Value row directly above "Licence Number  Licence Province  Occupation" label:
+    #   S97725625886001  ON  <occupation>
+    # The occupation is whatever comes after the province token (if present)
+    for i, line in enumerate(lines):
+        if re.search(r"Licen[sc]e\s+Number.*Occupation", line, re.IGNORECASE) and i > 0:
+            parts = lines[i - 1].split()
+            # Remove licence (15-char) and province (2-char) tokens
+            remaining = [p for p in parts if not re.match(r"[A-Z][0-9]{14}", p, re.IGNORECASE)
+                         and not re.match(r"^[A-Z]{2}$", p)]
+            if remaining:
+                driver["occupation"] = " ".join(remaining).title()
+            break
+
+    # Current carrier
+    # Value row above "Date Insured  Current Carrier  ...":
+    #   03/02/2010  Dominion of Canada  06/17/2022
+    # Non-date, non-year tokens between the two dates = carrier name
+    for i, line in enumerate(lines):
+        if re.search(r"Current\s+Carrier", line, re.IGNORECASE) and i > 0:
+            val_line = lines[i - 1]
+            dates = _dates_in_line(val_line)
+            if len(dates) >= 1:
+                # Remove all date tokens and grab the middle text
+                carrier = val_line
+                for d in dates:
+                    carrier = carrier.replace(d, "")
+                carrier = carrier.strip()
+                if carrier:
+                    driver["current_carrier"] = carrier
+            break
+
     driver["claims"] = _parse_claims_section(text)
+    driver["convictions"] = _parse_convictions_section(text)
     return driver
 
 
 def _parse_claims_section(text: str) -> List[Dict]:
     """
-    Parse the Claims section of an Applied Systems driver page (OCR output).
+    Parse the Claims section of an Applied Systems driver page.
 
-    OCR layout (Applied Systems does not include dates on the description line):
-        Non-resp Direct Compensation
-        2016 FORD FIESTA ST 5DR
-        Description  Vehicle Involved
-        Fire  2016 FORD FIESTA ST 5DR
-        Description  Vehicle Involved
-
-    Each "Description  Vehicle Involved" label row marks the end of a claim.
+    Text-layer format (one data line then one label line):
+        Non-resp Direct Compensation  10/26/2018  No  2016 FORD FIESTA ST 5DR
+        Description  Date  Charge  Vehicle Involved
     """
     claims = []
 
-    claims_idx = -1
-    for pattern in [r"\nClaims\n", r"\nClaims\s", r"\bClaims\b"]:
-        m = re.search(pattern, text, re.IGNORECASE)
-        if m:
-            claims_idx = m.start()
-            break
-    if claims_idx == -1:
+    m = re.search(r"\bClaims\b", text, re.IGNORECASE)
+    if not m:
         return claims
 
-    claims_text = text[claims_idx:]
-    claims_lines = _non_empty(claims_text)
+    claims_lines = _non_empty(text[m.start():])
 
     for i, line in enumerate(claims_lines):
-        if re.search(r"Description\s+Vehicle\s+Involved", line, re.IGNORECASE):
-            desc_parts = []
-            for j in range(i - 1, max(i - 4, -1), -1):
-                prev = claims_lines[j]
-                if re.search(r"Description\s+Vehicle\s+Involved", prev, re.IGNORECASE):
-                    break
-                if re.search(r"^\s*Claims\s*$", prev, re.IGNORECASE):
-                    break
-                desc_parts.insert(0, prev)
-            description = " | ".join(desc_parts) if desc_parts else "Claim"
-            claims.append({
-                "id": _uid(),
-                "date": None,
-                "at_fault": None,
-                "description": description,
-            })
+        # Label row pattern: "Description  Date  Charge  Vehicle Involved"
+        if re.search(r"Description\s+Date\s+Charge\s+Vehicle\s+Involved", line, re.IGNORECASE):
+            if i == 0:
+                continue
+            data_line = claims_lines[i - 1]
+            # Skip if the previous line is also a label
+            if re.search(r"^Claims$|Description\s+Date", data_line, re.IGNORECASE):
+                continue
+            # Parse: <description>  <MM/DD/YYYY>  <Yes|No>  <vehicle>
+            dm = re.search(
+                r"^(.+?)\s+(\d{1,2}/\d{2}/\d{4})\s+(Yes|No)\s+(.+?)\s*$",
+                data_line, re.IGNORECASE
+            )
+            if dm:
+                claims.append({
+                    "id": _uid(),
+                    "date": _parse_date(dm.group(2)),
+                    "at_fault": dm.group(3).lower() == "yes",
+                    "description": f"{dm.group(1).strip()} ({dm.group(4).strip()})",
+                })
+            else:
+                # Fallback: store the raw line as description
+                claims.append({
+                    "id": _uid(),
+                    "date": None,
+                    "at_fault": None,
+                    "description": data_line,
+                })
 
     return claims
 
 
-# --- Main extractor -----------------------------------------------------------
+def _parse_convictions_section(text: str) -> List[Dict]:
+    """
+    Parse the Convictions section of an Applied Systems driver page.
+
+    Text-layer format (one data line then one label line):
+        Speeding  06/02/2026  20  Minor
+        Description  Date  km/h  Severity
+
+        Stop sign  06/11/2026  Minor
+        Description  Date  km/h  Severity
+    """
+    convictions = []
+
+    m = re.search(r"\bConvictions\b", text, re.IGNORECASE)
+    if not m:
+        return convictions
+
+    conv_lines = _non_empty(text[m.start():])
+
+    for i, line in enumerate(conv_lines):
+        if re.search(r"Description\s+Date.*Severity", line, re.IGNORECASE):
+            if i == 0:
+                continue
+            data_line = conv_lines[i - 1]
+            if re.search(r"^Convictions$|Description\s+Date", data_line, re.IGNORECASE):
+                continue
+            # Parse: <description> <MM/DD/YYYY> [<km/h number>] <Minor|Major|Criminal>
+            dm = re.search(
+                r"^(.+?)\s+(\d{1,2}/\d{2}/\d{4})(?:\s+\d+)?\s+(Minor|Major|Criminal)\s*$",
+                data_line, re.IGNORECASE
+            )
+            if dm:
+                severity_raw = dm.group(3).upper()
+                convictions.append({
+                    "id": _uid(),
+                    "date": _parse_date(dm.group(2)),
+                    "conviction_type": dm.group(1).strip(),
+                    "severity": severity_raw,
+                })
+            else:
+                convictions.append({
+                    "id": _uid(),
+                    "date": None,
+                    "conviction_type": data_line,
+                    "severity": None,
+                })
+
+    return convictions
 
 class AppliedSystemsExtractor:
     """
     Extracts OntarioVehicle and OntarioDriver records from an Applied Systems
-    auto-coverage printout PDF.
+    auto-coverage printout PDF (text-layer format, printed via Microsoft Print
+    to PDF or equivalent).
     """
 
     def __init__(self, pdf_path: str):
@@ -503,10 +487,23 @@ class AppliedSystemsExtractor:
         for page_text in pages:
             if not page_text:
                 continue
+
             if re.search(r"Vehicle\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
                 vehicles.append(_parse_vehicle_page(page_text))
+
             elif re.search(r"Driver\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
-                drivers.append(_parse_driver_page(page_text))
+                # A single PDF page may contain multiple driver sections.
+                # Split on each "Driver N of N |" header so each section is
+                # parsed independently.
+                sections = re.split(
+                    r"(?=Driver\s+\d+\s+of\s+\d+\s*\|)",
+                    page_text,
+                    flags=re.IGNORECASE
+                )
+                for section in sections:
+                    section = section.strip()
+                    if re.search(r"Driver\s+\d+\s+of\s+\d+", section, re.IGNORECASE):
+                        drivers.append(_parse_driver_page(section))
 
         return {
             "vehicles": vehicles,
