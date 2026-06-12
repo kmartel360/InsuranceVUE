@@ -439,17 +439,28 @@ class TemplateService:
             state_options = info.get('state_options', [])
 
             if field_type == 'Button':
-                # Determine the export value for «checked».
-                # By convention it is 'Yes', but some PDFs use 'On' or a custom string.
-                # Pick the first state option that is NOT 'Off'; fall back to 'Yes'.
-                checked_val = next(
-                    (s for s in state_options if s.lower() != 'off'),
-                    'Yes'
+                val_str = str(value).strip() if value is not None else ''
+
+                # Case 1: value directly names a state option (radio group, or a PDF
+                # checkbox whose export value isn't 'Yes'/'On').
+                # Match case-insensitively; never treat 'Off' as a valid selection.
+                matching_option = next(
+                    (s for s in state_options
+                     if s.lower() == val_str.lower() and s.lower() != 'off'),
+                    None
                 )
-                # Normalise truthy/falsy regardless of how the resolver stringified it.
-                raw = str(value).strip().lower() if value is not None else ''
-                is_truthy = (value is True) or (raw in TemplateService._PDF_TRUTHY)
-                fields.append((name, checked_val if is_truthy else 'Off'))
+                if matching_option:
+                    fields.append((name, matching_option))
+
+                else:
+                    # Case 2: simple boolean checkbox — truthy → checked export value,
+                    # falsy → 'Off'.
+                    checked_val = next(
+                        (s for s in state_options if s.lower() != 'off'),
+                        'Yes'
+                    )
+                    is_truthy = (value is True) or (val_str.lower() in TemplateService._PDF_TRUTHY)
+                    fields.append((name, checked_val if is_truthy else 'Off'))
 
             elif value is None:
                 fields.append((name, ''))
