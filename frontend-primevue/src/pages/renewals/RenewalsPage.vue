@@ -1,6 +1,5 @@
 <template>
   <div class="p-6 space-y-5">
-
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <div>
       <h2 class="text-xl font-semibold text-surface-900 m-0">Renewals</h2>
@@ -28,7 +27,6 @@
     </div>
 
     <template v-else>
-
       <!-- ── KPI row ───────────────────────────────────────────────────────── -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card class="!shadow-sm">
@@ -68,9 +66,11 @@
           v-for="ins in uniqueInsurers"
           :key="'ins-' + ins"
           class="text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer"
-          :class="activeInsurers.includes(ins)
-            ? 'bg-primary text-white border-primary'
-            : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'"
+          :class="
+            activeInsurers.includes(ins)
+              ? 'bg-primary text-white border-primary'
+              : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'
+          "
           @click="toggleInsurer(ins)"
         >
           {{ ins }}
@@ -80,9 +80,11 @@
           v-for="lob in uniqueLobs"
           :key="'lob-' + lob"
           class="text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer"
-          :class="activeLobs.includes(lob)
-            ? 'bg-primary text-white border-primary'
-            : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'"
+          :class="
+            activeLobs.includes(lob)
+              ? 'bg-primary text-white border-primary'
+              : 'bg-surface-0 text-surface-700 border-surface-300 hover:border-primary'
+          "
           @click="toggleLob(lob)"
         >
           {{ lob }}
@@ -136,16 +138,21 @@
         </Column>
 
         <!-- LOB -->
-        <Column header="Line of Business" sortable sort-field="line_of_business" style="min-width: 130px">
+        <Column
+          header="Line of Business"
+          sortable
+          sort-field="line_of_business"
+          style="min-width: 130px"
+        >
           <template #body="{ data }: { data: RenewalTerm }">
-            <span class="text-sm text-surface-700">{{ data.line_of_business || '—' }}</span>
+            <span class="text-sm text-surface-700">{{ data.line_of_business || "—" }}</span>
           </template>
         </Column>
 
         <!-- Insurer -->
         <Column header="Insurer" sortable sort-field="insurance_company" style="min-width: 140px">
           <template #body="{ data }: { data: RenewalTerm }">
-            <span class="text-sm text-surface-700">{{ data.insurance_company || '—' }}</span>
+            <span class="text-sm text-surface-700">{{ data.insurance_company || "—" }}</span>
           </template>
         </Column>
 
@@ -207,7 +214,6 @@
           <div class="text-center py-8 text-sm text-surface-400">No renewals found</div>
         </template>
       </DataTable>
-
     </template>
 
     <!-- ── Policy Action Dialog ─────────────────────────────────────────────── -->
@@ -219,185 +225,202 @@
       @success="onActionSuccess"
       @error="onActionError"
     />
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onActivated } from 'vue'
-import { useRoute } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import SelectButton from 'primevue/selectbutton'
-import Select from 'primevue/select'
-import Card from 'primevue/card'
-import PolicyActionDialog from '@/components/policies/PolicyActionDialog.vue'
-import { api } from '@/services/api'
-import type { Policy } from '@/services/clientsApi'
+import { ref, computed, onMounted, onActivated } from "vue";
+import { useRoute } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import SelectButton from "primevue/selectbutton";
+import Select from "primevue/select";
+import Card from "primevue/card";
+import PolicyActionDialog from "@/components/policies/PolicyActionDialog.vue";
+import { api } from "@/services/api";
+import type { Policy } from "@/services/clientsApi";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type RenewalStatus = 'pending' | 'contacted' | 'quoted' | 'renewed' | 'lost' | 'non_renewed'
+type RenewalStatus = "pending" | "contacted" | "quoted" | "renewed" | "lost" | "non_renewed";
 
 interface RenewalTerm {
-  id: number
-  policy_number: string
-  customer_code: string
-  client_name?: string
-  expiry_date: string
-  start_date?: string
-  line_of_business?: string
-  line_of_business_id?: number
-  insurance_company?: string
-  insurance_company_id?: number
-  premium?: number
-  commission_rate?: number
-  commission_agreement_id?: number | null
-  renewal_status: RenewalStatus
+  id: number;
+  policy_number: string;
+  customer_code: string;
+  client_name?: string;
+  expiry_date: string;
+  start_date?: string;
+  line_of_business?: string;
+  line_of_business_id?: number;
+  insurance_company?: string;
+  insurance_company_id?: number;
+  premium?: number;
+  commission_rate?: number;
+  commission_agreement_id?: number | null;
+  renewal_status: RenewalStatus;
 }
 
-type PolicyAction = 'renewal' | 'non_renew'
+type PolicyAction = "renewal" | "non_renew";
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
-const toast  = useToast()
-const route  = useRoute()
+const toast = useToast();
+const route = useRoute();
 
 // ─── Filter config ────────────────────────────────────────────────────────────
 
 const filterOptions = [
-  { label: 'This Month', value: 'month' },
-  { label: '30 Days',    value: '30' },
-  { label: '60 Days',    value: '60' },
-  { label: '90 Days',    value: '90' },
-]
+  { label: "This Month", value: "month" },
+  { label: "30 Days", value: "30" },
+  { label: "60 Days", value: "60" },
+  { label: "90 Days", value: "90" },
+];
 
 const statusOptions: { label: string; value: RenewalStatus }[] = [
-  { label: 'Pending',     value: 'pending' },
-  { label: 'Contacted',   value: 'contacted' },
-  { label: 'Quoted',      value: 'quoted' },
-  { label: 'Renewed',     value: 'renewed' },
-  { label: 'Lost',        value: 'lost' },
-  { label: 'Non-Renewed', value: 'non_renewed' },
-]
+  { label: "Pending", value: "pending" },
+  { label: "Contacted", value: "contacted" },
+  { label: "Quoted", value: "quoted" },
+  { label: "Renewed", value: "renewed" },
+  { label: "Lost", value: "lost" },
+  { label: "Non-Renewed", value: "non_renewed" },
+];
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
 function getCurrentMonth(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-const activeFilter  = ref<string>('month')
-const selectedMonth = ref(getCurrentMonth())
-const terms         = ref<RenewalTerm[]>([])
-const loading       = ref(false)
-const activeInsurers = ref<string[]>([])
-const activeLobs     = ref<string[]>([])
+const activeFilter = ref<string>("month");
+const selectedMonth = ref(getCurrentMonth());
+const terms = ref<RenewalTerm[]>([]);
+const loading = ref(false);
+const activeInsurers = ref<string[]>([]);
+const activeLobs = ref<string[]>([]);
 
-const showActionDialog    = ref(false)
-const selectedPolicy      = ref<Policy | null>(null)
-const selectedCustomerCode = ref<string>('')
-const selectedAction      = ref<PolicyAction>('renewal')
+const showActionDialog = ref(false);
+const selectedPolicy = ref<Policy | null>(null);
+const selectedCustomerCode = ref<string>("");
+const selectedAction = ref<PolicyAction>("renewal");
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
-const totalPremium = computed(() =>
-  terms.value.reduce((sum, t) => sum + (t.premium ?? 0), 0)
-)
+const totalPremium = computed(() => terms.value.reduce((sum, t) => sum + (t.premium ?? 0), 0));
 
-const actionedCount = computed(() =>
-  terms.value.filter(t => t.renewal_status !== 'pending').length
-)
+const actionedCount = computed(
+  () => terms.value.filter((t) => t.renewal_status !== "pending").length,
+);
 
-const renewedCount = computed(() =>
-  terms.value.filter(t => t.renewal_status === 'renewed').length
-)
+const renewedCount = computed(
+  () => terms.value.filter((t) => t.renewal_status === "renewed").length,
+);
 
 const uniqueInsurers = computed(() =>
-  [...new Set(terms.value.map(t => t.insurance_company).filter(Boolean) as string[])].sort()
-)
+  [...new Set(terms.value.map((t) => t.insurance_company).filter(Boolean) as string[])].sort(),
+);
 
 const uniqueLobs = computed(() =>
-  [...new Set(terms.value.map(t => t.line_of_business).filter(Boolean) as string[])].sort()
-)
+  [...new Set(terms.value.map((t) => t.line_of_business).filter(Boolean) as string[])].sort(),
+);
 
 const filteredTerms = computed(() => {
-  let result = terms.value
+  let result = terms.value;
   if (activeInsurers.value.length) {
-    result = result.filter(t => t.insurance_company && activeInsurers.value.includes(t.insurance_company))
+    result = result.filter(
+      (t) => t.insurance_company && activeInsurers.value.includes(t.insurance_company),
+    );
   }
   if (activeLobs.value.length) {
-    result = result.filter(t => t.line_of_business && activeLobs.value.includes(t.line_of_business))
+    result = result.filter(
+      (t) => t.line_of_business && activeLobs.value.includes(t.line_of_business),
+    );
   }
-  return result
-})
+  return result;
+});
 
 // ─── Filter helpers ───────────────────────────────────────────────────────────
 
 function onFilterChange() {
-  if (activeFilter.value !== 'month') loadRenewals()
+  if (activeFilter.value !== "month") loadRenewals();
 }
 
 function toggleInsurer(ins: string) {
   activeInsurers.value = activeInsurers.value.includes(ins)
-    ? activeInsurers.value.filter(i => i !== ins)
-    : [...activeInsurers.value, ins]
+    ? activeInsurers.value.filter((i) => i !== ins)
+    : [...activeInsurers.value, ins];
 }
 
 function toggleLob(lob: string) {
   activeLobs.value = activeLobs.value.includes(lob)
-    ? activeLobs.value.filter(l => l !== lob)
-    : [...activeLobs.value, lob]
+    ? activeLobs.value.filter((l) => l !== lob)
+    : [...activeLobs.value, lob];
 }
 
 function clearFilters() {
-  activeInsurers.value = []
-  activeLobs.value = []
+  activeInsurers.value = [];
+  activeLobs.value = [];
 }
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function loadRenewals() {
-  loading.value = true
-  clearFilters()
+  loading.value = true;
+  clearFilters();
   try {
-    const params: Record<string, string> = activeFilter.value === 'month'
-      ? { month: selectedMonth.value }
-      : { window: activeFilter.value }
-    const res = await api.get('/renewals', { params })
-    terms.value = (res.data.data?.terms ?? res.data.terms) || []
+    const params: Record<string, string> =
+      activeFilter.value === "month"
+        ? { month: selectedMonth.value }
+        : { window: activeFilter.value };
+    const res = await api.get("/renewals", { params });
+    terms.value = (res.data.data?.terms ?? res.data.terms) || [];
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load renewals', life: 4000 })
-    terms.value = []
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load renewals",
+      life: 4000,
+    });
+    terms.value = [];
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 onMounted(() => {
-  const w = route.query.window as string | undefined
-  if (w && ['30', '60', '90'].includes(w)) {
-    activeFilter.value = w
+  const w = route.query.window as string | undefined;
+  if (w && ["30", "60", "90"].includes(w)) {
+    activeFilter.value = w;
   }
-  loadRenewals()
-})
-onActivated(loadRenewals)
+  loadRenewals();
+});
+onActivated(loadRenewals);
 
 // ─── Status update ────────────────────────────────────────────────────────────
 
 async function updateStatus(term: RenewalTerm, newStatus: string) {
-  const prev = term.renewal_status
-  term.renewal_status = newStatus as RenewalStatus
+  const prev = term.renewal_status;
+  term.renewal_status = newStatus as RenewalStatus;
   try {
-    await api.patch(`/renewals/${term.id}/status`, { renewal_status: newStatus })
-    toast.add({ severity: 'success', summary: 'Updated', detail: 'Pipeline status saved', life: 2500 })
+    await api.patch(`/renewals/${term.id}/status`, { renewal_status: newStatus });
+    toast.add({
+      severity: "success",
+      summary: "Updated",
+      detail: "Pipeline status saved",
+      life: 2500,
+    });
   } catch {
-    term.renewal_status = prev
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update status', life: 4000 })
+    term.renewal_status = prev;
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to update status",
+      life: 4000,
+    });
   }
 }
 
@@ -419,9 +442,9 @@ function buildPolicy(term: RenewalTerm): Policy {
     premium: term.premium != null ? String(term.premium) : null,
     latest_premium: term.premium != null ? String(term.premium) : null,
     is_active: true,
-    policy_status: 'active',
+    policy_status: "active",
     cancellation_date: null,
-    billing_type: '',
+    billing_type: "",
     commission_rate: term.commission_rate != null ? String(term.commission_rate) : null,
     actual_commission: null,
     commission_agreement_id: term.commission_agreement_id ?? null,
@@ -429,49 +452,53 @@ function buildPolicy(term: RenewalTerm): Policy {
     updated_at: null,
     version: 1,
     is_renewal: false,
-  }
+  };
 }
 
 function openRenewalDialog(term: RenewalTerm) {
-  selectedPolicy.value = buildPolicy(term)
-  selectedCustomerCode.value = term.customer_code
-  selectedAction.value = 'renewal'
-  showActionDialog.value = true
+  selectedPolicy.value = buildPolicy(term);
+  selectedCustomerCode.value = term.customer_code;
+  selectedAction.value = "renewal";
+  showActionDialog.value = true;
 }
 
 function openNonRenewDialog(term: RenewalTerm) {
-  selectedPolicy.value = buildPolicy(term)
-  selectedCustomerCode.value = term.customer_code
-  selectedAction.value = 'non_renew'
-  showActionDialog.value = true
+  selectedPolicy.value = buildPolicy(term);
+  selectedCustomerCode.value = term.customer_code;
+  selectedAction.value = "non_renew";
+  showActionDialog.value = true;
 }
 
 async function onActionSuccess() {
-  showActionDialog.value = false
-  const label = selectedAction.value === 'renewal' ? 'Renewal created' : 'Policy marked as non-renewal'
-  toast.add({ severity: 'success', summary: 'Done', detail: label, life: 3000 })
-  await loadRenewals()
+  showActionDialog.value = false;
+  const label =
+    selectedAction.value === "renewal" ? "Renewal created" : "Policy marked as non-renewal";
+  toast.add({ severity: "success", summary: "Done", detail: label, life: 3000 });
+  await loadRenewals();
 }
 
 function onActionError(msg: string) {
-  toast.add({ severity: 'error', summary: 'Action Failed', detail: msg, life: 5000 })
+  toast.add({ severity: "error", summary: "Action Failed", detail: msg, life: 5000 });
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
 
 function formatDate(dateStr?: string): string {
-  if (!dateStr) return '—'
-  const d = dateStr.includes('T') ? new Date(dateStr) : new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-CA')
+  if (!dateStr) return "—";
+  const d = dateStr.includes("T") ? new Date(dateStr) : new Date(dateStr + "T00:00:00");
+  return d.toLocaleDateString("en-CA");
 }
 
 function formatCurrency(amount?: number): string {
-  return Number(amount ?? 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return Number(amount ?? 0).toLocaleString("en-CA", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 function fmtShort(amount: number): string {
-  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`
-  if (amount >= 1_000) return `$${(amount / 1_000).toFixed(0)}K`
-  return `$${amount.toFixed(0)}`
+  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`;
+  if (amount >= 1_000) return `$${(amount / 1_000).toFixed(0)}K`;
+  return `$${amount.toFixed(0)}`;
 }
 </script>

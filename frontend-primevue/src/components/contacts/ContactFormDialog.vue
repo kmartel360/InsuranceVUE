@@ -25,13 +25,17 @@
 
       <!-- Address 1 -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 1</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Address Line 1</label
+        >
         <AddressAutocomplete v-model="form.address1" @address-selected="fillAddress" />
       </div>
 
       <!-- Address 2 -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Address Line 2</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Address Line 2</label
+        >
         <InputText
           v-model="form.address2"
           placeholder="Suite, unit, etc."
@@ -43,13 +47,17 @@
       <!-- City / Province row -->
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">City</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >City</label
+          >
           <InputText v-model="form.city" placeholder="City" class="w-full" maxlength="128" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Province
-            <span class="text-surface-400 text-xs font-normal normal-case tracking-normal">(2 chars)</span>
+            <span class="text-surface-400 text-xs font-normal normal-case tracking-normal"
+              >(2 chars)</span
+            >
           </label>
           <InputText
             v-model="form.province"
@@ -66,13 +74,10 @@
 
       <!-- Postal code -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Postal Code</label>
-        <InputText
-          v-model="form.postal_code"
-          placeholder="A1B 2C3"
-          class="w-full"
-          maxlength="32"
-        />
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Postal Code</label
+        >
+        <InputText v-model="form.postal_code" placeholder="A1B 2C3" class="w-full" maxlength="32" />
       </div>
     </form>
 
@@ -89,38 +94,42 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import Dialog from 'primevue/dialog'
-import { additionalInterestsApi, type AdditionalInterest, type AdditionalInterestPayload } from '@/services/contactsApi'
-import AddressAutocomplete from '@/components/ui/AddressAutocomplete.vue'
+import { ref, watch } from "vue";
+import { useToast } from "primevue/usetoast";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import Dialog from "primevue/dialog";
+import {
+  additionalInterestsApi,
+  type AdditionalInterest,
+  type AdditionalInterestPayload,
+} from "@/services/contactsApi";
+import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 
 const props = defineProps<{
-  visible: boolean
-editingContact?: AdditionalInterest | null
-}>()  
+  visible: boolean;
+  editingContact?: AdditionalInterest | null;
+}>();
 
 const emit = defineEmits<{
-  (e: 'update:visible', val: boolean): void
-  (e: 'saved', contact: AdditionalInterest): void
-}>()
+  (e: "update:visible", val: boolean): void;
+  (e: "saved", contact: AdditionalInterest): void;
+}>();
 
-const toast = useToast()
-const saving = ref(false)
-const submitted = ref(false)
+const toast = useToast();
+const saving = ref(false);
+const submitted = ref(false);
 
 const emptyForm = (): AdditionalInterestPayload => ({
-  name: '',
+  name: "",
   address1: null,
   address2: null,
   city: null,
   province: null,
   postal_code: null,
-})
+});
 
-const form = ref<AdditionalInterestPayload>(emptyForm())
+const form = ref<AdditionalInterestPayload>(emptyForm());
 
 watch(
   () => props.visible,
@@ -134,34 +143,34 @@ watch(
           city: props.editingContact.city,
           province: props.editingContact.province,
           postal_code: props.editingContact.postal_code,
-        }
+        };
       } else {
-        form.value = emptyForm()
+        form.value = emptyForm();
       }
-      submitted.value = false
+      submitted.value = false;
     }
   },
-)
+);
 
 function resetForm() {
-  form.value = emptyForm()
-  submitted.value = false
+  form.value = emptyForm();
+  submitted.value = false;
 }
 
 function isFormValid() {
-  return form.value.name.trim().length > 0 && (form.value.province?.length ?? 0) <= 2
+  return form.value.name.trim().length > 0 && (form.value.province?.length ?? 0) <= 2;
 }
 
 function fillAddress(d: { street: string; city: string; province: string; postalCode: string }) {
-  form.value.address1 = d.street
-  form.value.city = d.city
-  form.value.province = d.province
-  form.value.postal_code = d.postalCode
+  form.value.address1 = d.street;
+  form.value.city = d.city;
+  form.value.province = d.province;
+  form.value.postal_code = d.postalCode;
 }
 
 async function submitForm() {
-  submitted.value = true
-  if (!isFormValid()) return
+  submitted.value = true;
+  if (!isFormValid()) return;
 
   const payload: AdditionalInterestPayload = {
     name: form.value.name.trim(),
@@ -170,24 +179,29 @@ async function submitForm() {
     city: form.value.city?.trim() || null,
     province: form.value.province?.trim().toUpperCase() || null,
     postal_code: form.value.postal_code?.trim() || null,
-  }
+  };
 
-  saving.value = true
+  saving.value = true;
   try {
-    let contact: AdditionalInterest
+    let contact: AdditionalInterest;
     if (props.editingContact) {
-      contact = await additionalInterestsApi.update(props.editingContact.id, payload)
-      toast.add({ severity: 'success', summary: 'Saved', detail: 'Contact updated.', life: 3000 })
+      contact = await additionalInterestsApi.update(props.editingContact.id, payload);
+      toast.add({ severity: "success", summary: "Saved", detail: "Contact updated.", life: 3000 });
     } else {
-      contact = await additionalInterestsApi.create(payload)
-      toast.add({ severity: 'success', summary: 'Created', detail: 'Contact added.', life: 3000 })
+      contact = await additionalInterestsApi.create(payload);
+      toast.add({ severity: "success", summary: "Created", detail: "Contact added.", life: 3000 });
     }
-    emit('saved', contact)
-    emit('update:visible', false)
+    emit("saved", contact);
+    emit("update:visible", false);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save contact.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to save contact.",
+      life: 4000,
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 </script>

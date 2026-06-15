@@ -9,7 +9,10 @@
   </div>
 
   <!-- Error state -->
-  <div v-else-if="error" class="flex flex-col items-center justify-center h-64 gap-3 text-surface-500">
+  <div
+    v-else-if="error"
+    class="flex flex-col items-center justify-center h-64 gap-3 text-surface-500"
+  >
     <slot name="error" :error="error">
       <i class="pi pi-exclamation-circle text-4xl text-red-400" />
       <p class="m-0 text-sm">{{ error }}</p>
@@ -23,8 +26,8 @@
 
 <script setup lang="ts">
 defineProps<{
-  loading: boolean
-  error?: string | null
-  onRetry?: () => void
-}>()
+  loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}>();
 </script>

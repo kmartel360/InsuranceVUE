@@ -10,11 +10,19 @@
       <!-- Basic fields -->
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Table Name *</label>
-          <InputText v-model="form.name" class="w-full" placeholder="e.g. Aviva Standard Short Rate" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Table Name *</label
+          >
+          <InputText
+            v-model="form.name"
+            class="w-full"
+            placeholder="e.g. Aviva Standard Short Rate"
+          />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Table Type *</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Table Type *</label
+          >
           <Select
             v-model="form.table_type"
             :options="tableTypeOptions"
@@ -25,7 +33,9 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Line of Business</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Line of Business</label
+          >
           <Select
             v-model="form.line_of_business_id"
             :options="lobOptions"
@@ -37,7 +47,9 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Notes</label
+          >
           <InputText v-model="form.notes" class="w-full" placeholder="Optional notes" />
         </div>
       </div>
@@ -58,22 +70,47 @@
                 (e.g. Aviva 6-column format) or a simple 2-column format.
               </p>
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Paste text</label>
-                <Textarea v-model="pasteText" :rows="10" class="w-full font-mono text-xs" placeholder="Days&#9;Retained%&#10;1-3&#9;8%&#10;4-7&#9;9%&#10;..." />
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Paste text</label
+                >
+                <Textarea
+                  v-model="pasteText"
+                  :rows="10"
+                  class="w-full font-mono text-xs"
+                  placeholder="Days&#9;Retained%&#10;1-3&#9;8%&#10;4-7&#9;9%&#10;..."
+                />
               </div>
               <div class="flex gap-2">
                 <Button label="Parse" icon="pi pi-bolt" size="small" @click="parsePaste" />
-                <Button v-if="parsedTiers.length" label="Use these tiers" icon="pi pi-check" severity="success" size="small" @click="applyParsed" />
+                <Button
+                  v-if="parsedTiers.length"
+                  label="Use these tiers"
+                  icon="pi pi-check"
+                  severity="success"
+                  size="small"
+                  @click="applyParsed"
+                />
               </div>
 
               <!-- Parse preview -->
-              <div v-if="parsedTiers.length" class="border border-surface-200 rounded overflow-auto max-h-64">
+              <div
+                v-if="parsedTiers.length"
+                class="border border-surface-200 rounded overflow-auto max-h-64"
+              >
                 <DataTable :value="parsedTiers" size="small" class="text-xs">
                   <Column field="day_from" header="Day From" />
                   <Column field="day_to" header="Day To" />
-                  <Column v-if="form.table_type === 'lookup'" field="retained_pct" header="Retained %" />
+                  <Column
+                    v-if="form.table_type === 'lookup'"
+                    field="retained_pct"
+                    header="Retained %"
+                  />
                   <Column v-if="form.table_type === 'formula'" field="formula" header="Formula" />
-                  <Column v-if="form.table_type === 'formula'" field="penalty_pct" header="Penalty %" />
+                  <Column
+                    v-if="form.table_type === 'formula'"
+                    field="penalty_pct"
+                    header="Penalty %"
+                  />
                 </DataTable>
               </div>
               <p v-if="parseError" class="text-sm text-red-600 m-0">{{ parseError }}</p>
@@ -84,7 +121,9 @@
           <TabPanel value="rows">
             <div class="flex flex-col gap-3 pt-3">
               <div class="flex justify-between items-center">
-                <span class="text-sm text-surface-500">{{ form.tiers.length }} tier{{ form.tiers.length !== 1 ? 's' : '' }}</span>
+                <span class="text-sm text-surface-500"
+                  >{{ form.tiers.length }} tier{{ form.tiers.length !== 1 ? "s" : "" }}</span
+                >
                 <Button label="Add Row" icon="pi pi-plus" size="small" text @click="addRow" />
               </div>
 
@@ -95,21 +134,32 @@
                 class="text-xs"
                 @cell-edit-complete="onCellEditComplete"
               >
-                <Column field="day_from" header="Day From" style="width:100px">
+                <Column field="day_from" header="Day From" style="width: 100px">
                   <template #editor="{ data, field }">
                     <InputNumber v-model="data[field]" :min="0" class="w-full" size="small" />
                   </template>
                 </Column>
-                <Column field="day_to" header="Day To" style="width:100px">
+                <Column field="day_to" header="Day To" style="width: 100px">
                   <template #editor="{ data, field }">
                     <InputNumber v-model="data[field]" :min="0" class="w-full" size="small" />
                   </template>
                 </Column>
 
                 <!-- Lookup columns -->
-                <Column v-if="form.table_type === 'lookup'" field="retained_pct" header="Retained %">
+                <Column
+                  v-if="form.table_type === 'lookup'"
+                  field="retained_pct"
+                  header="Retained %"
+                >
                   <template #editor="{ data, field }">
-                    <InputNumber v-model="data[field]" :min="0" :max="100" :maxFractionDigits="2" class="w-full" size="small" />
+                    <InputNumber
+                      v-model="data[field]"
+                      :min="0"
+                      :max="100"
+                      :maxFractionDigits="2"
+                      class="w-full"
+                      size="small"
+                    />
                   </template>
                 </Column>
 
@@ -126,18 +176,31 @@
                     />
                   </template>
                   <template #body="{ data }">
-                    {{ data.formula === 'pro_rata' ? 'Pro Rata' : 'Pro Rata + Penalty' }}
+                    {{ data.formula === "pro_rata" ? "Pro Rata" : "Pro Rata + Penalty" }}
                   </template>
                 </Column>
                 <Column v-if="form.table_type === 'formula'" field="penalty_pct" header="Penalty %">
                   <template #editor="{ data, field }">
-                    <InputNumber v-model="data[field]" :min="0" :max="100" :maxFractionDigits="2" class="w-full" size="small" />
+                    <InputNumber
+                      v-model="data[field]"
+                      :min="0"
+                      :max="100"
+                      :maxFractionDigits="2"
+                      class="w-full"
+                      size="small"
+                    />
                   </template>
                 </Column>
 
-                <Column header="" style="width:40px">
+                <Column header="" style="width: 40px">
                   <template #body="{ index }">
-                    <Button icon="pi pi-trash" text severity="danger" size="small" @click="removeRow(index)" />
+                    <Button
+                      icon="pi pi-trash"
+                      text
+                      severity="danger"
+                      size="small"
+                      @click="removeRow(index)"
+                    />
                   </template>
                 </Column>
               </DataTable>
@@ -157,71 +220,71 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
-import Select from 'primevue/select'
-import Textarea from 'primevue/textarea'
-import Button from 'primevue/button'
-import Tabs from 'primevue/tabs'
-import TabList from 'primevue/tablist'
-import Tab from 'primevue/tab'
-import TabPanels from 'primevue/tabpanels'
-import TabPanel from 'primevue/tabpanel'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import InputNumber from 'primevue/inputnumber'
+import { ref, computed, watch } from "vue";
+import { useToast } from "primevue/usetoast";
+import Dialog from "primevue/dialog";
+import InputText from "primevue/inputtext";
+import Select from "primevue/select";
+import Textarea from "primevue/textarea";
+import Button from "primevue/button";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import InputNumber from "primevue/inputnumber";
 import {
   createShortRateTable,
   updateShortRateTable,
   type ShortRateTable,
   type ShortRateTablePayload,
   type ShortRateTier,
-} from '@/services/shortRateApi'
+} from "@/services/shortRateApi";
 
 // ── Props / emits ──────────────────────────────────────────────────────────
 interface Props {
-  insuranceCompanyId: number
-  lobOptions?: { label: string; value: number }[]
-  editTable?: ShortRateTable | null
+  insuranceCompanyId: number;
+  lobOptions?: { label: string; value: number }[];
+  editTable?: ShortRateTable | null;
 }
 
-const props = withDefaults(defineProps<Props>(), { lobOptions: () => [], editTable: null })
-const emit = defineEmits<{ saved: [table: ShortRateTable]; cancel: [] }>()
+const props = withDefaults(defineProps<Props>(), { lobOptions: () => [], editTable: null });
+const emit = defineEmits<{ saved: [table: ShortRateTable]; cancel: [] }>();
 
 // ── State ──────────────────────────────────────────────────────────────────
-const toast = useToast()
-const visible = defineModel<boolean>({ default: false })
-const saving = ref(false)
-const activeTab = ref<'paste' | 'rows'>('paste')
-const pasteText = ref('')
-const parsedTiers = ref<ShortRateTier[]>([])
-const parseError = ref('')
+const toast = useToast();
+const visible = defineModel<boolean>({ default: false });
+const saving = ref(false);
+const activeTab = ref<"paste" | "rows">("paste");
+const pasteText = ref("");
+const parsedTiers = ref<ShortRateTier[]>([]);
+const parseError = ref("");
 
-const editId = computed(() => props.editTable?.id ?? null)
+const editId = computed(() => props.editTable?.id ?? null);
 
 const tableTypeOptions = [
-  { label: 'Lookup (day range → retained %)', value: 'lookup' },
-  { label: 'Formula (pro-rata / pro-rata + penalty)', value: 'formula' },
-]
+  { label: "Lookup (day range → retained %)", value: "lookup" },
+  { label: "Formula (pro-rata / pro-rata + penalty)", value: "formula" },
+];
 
 const formulaOptions = [
-  { label: 'Pro Rata', value: 'pro_rata' },
-  { label: 'Pro Rata + Penalty', value: 'pro_rata_plus_penalty' },
-]
+  { label: "Pro Rata", value: "pro_rata" },
+  { label: "Pro Rata + Penalty", value: "pro_rata_plus_penalty" },
+];
 
 const blankForm = (): ShortRateTablePayload => ({
   insurance_company_id: props.insuranceCompanyId,
   line_of_business_id: null,
-  name: '',
-  table_type: 'lookup',
+  name: "",
+  table_type: "lookup",
   tiers: [],
   is_active: true,
-  notes: '',
-})
+  notes: "",
+});
 
-const form = ref<ShortRateTablePayload>(blankForm())
+const form = ref<ShortRateTablePayload>(blankForm());
 
 // Populate form when editing
 watch(visible, (v) => {
@@ -234,44 +297,44 @@ watch(visible, (v) => {
         table_type: props.editTable.table_type,
         tiers: JSON.parse(JSON.stringify(props.editTable.tiers)),
         is_active: props.editTable.is_active,
-        notes: props.editTable.notes ?? '',
-      }
+        notes: props.editTable.notes ?? "",
+      };
     } else {
-      form.value = blankForm()
+      form.value = blankForm();
     }
-    pasteText.value = ''
-    parsedTiers.value = []
-    parseError.value = ''
-    activeTab.value = 'paste'
+    pasteText.value = "";
+    parsedTiers.value = [];
+    parseError.value = "";
+    activeTab.value = "paste";
   }
-})
+});
 
 function onHide() {
-  emit('cancel')
+  emit("cancel");
 }
 
 function onTypeChange() {
-  form.value.tiers = []
-  parsedTiers.value = []
+  form.value.tiers = [];
+  parsedTiers.value = [];
 }
 
 // ── Row editor ─────────────────────────────────────────────────────────────
 function addRow() {
-  if (form.value.table_type === 'lookup') {
-    form.value.tiers.push({ day_from: 0, day_to: 0, retained_pct: 0 } as any)
+  if (form.value.table_type === "lookup") {
+    form.value.tiers.push({ day_from: 0, day_to: 0, retained_pct: 0 } as any);
   } else {
-    form.value.tiers.push({ day_from: 0, day_to: 0, formula: 'pro_rata' } as any)
+    form.value.tiers.push({ day_from: 0, day_to: 0, formula: "pro_rata" } as any);
   }
-  activeTab.value = 'rows'
+  activeTab.value = "rows";
 }
 
 function removeRow(index: number) {
-  form.value.tiers.splice(index, 1)
+  form.value.tiers.splice(index, 1);
 }
 
 function onCellEditComplete(event: any) {
-  const { data, newValue, field } = event
-  data[field] = newValue
+  const { data, newValue, field } = event;
+  data[field] = newValue;
 }
 
 // ── Paste parser ───────────────────────────────────────────────────────────
@@ -288,62 +351,65 @@ function onCellEditComplete(event: any) {
  *   Processes alternating equal-length range/number blocks and zips them.
  */
 function parsePaste() {
-  parseError.value = ''
-  parsedTiers.value = []
+  parseError.value = "";
+  parsedTiers.value = [];
 
   const lines = pasteText.value
-    .split('\n')
-    .map(l => l.trim())
-    .filter(l => l.length > 0 && !/^(day|days|range|period|retained|terms|force|premium|%)/i.test(l))
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(
+      (l) => l.length > 0 && !/^(day|days|range|period|retained|terms|force|premium|%)/i.test(l),
+    );
 
   if (!lines.length) {
-    parseError.value = 'Nothing to parse. Paste some table text first.'
-    return
+    parseError.value = "Nothing to parse. Paste some table text first.";
+    return;
   }
 
   const parseRange = (s: string): [number, number] | null => {
-    const m = s.replace(/[–—]/g, '-').match(/(\d+)\s*-\s*(\d+)/)
-    return m ? [parseInt(m[1]), parseInt(m[2])] : null
-  }
+    const m = s.replace(/[–—]/g, "-").match(/(\d+)\s*-\s*(\d+)/);
+    return m ? [parseInt(m[1]), parseInt(m[2])] : null;
+  };
 
-  const isRangeLike = (s: string) => /^\d+\s*[-–—]\s*\d+$/.test(s)
-  const isNumberLike = (s: string) => /^\d+(\.\d+)?%?$/.test(s)
+  const isRangeLike = (s: string) => /^\d+\s*[-–—]\s*\d+$/.test(s);
+  const isNumberLike = (s: string) => /^\d+(\.\d+)?%?$/.test(s);
 
-  const result: ShortRateTier[] = []
+  const result: ShortRateTier[] = [];
 
   // ── Strategy 1: regex pair scan ──────────────────────────────────────────
-  if (form.value.table_type === 'lookup') {
-    const pairRe = /(\d+\s*[-–—]\s*\d+)\s+(\d+(?:\.\d+)?)\s*%?/g
+  if (form.value.table_type === "lookup") {
+    const pairRe = /(\d+\s*[-–—]\s*\d+)\s+(\d+(?:\.\d+)?)\s*%?/g;
     for (const line of lines) {
-      pairRe.lastIndex = 0
-      let m: RegExpExecArray | null
+      pairRe.lastIndex = 0;
+      let m: RegExpExecArray | null;
       while ((m = pairRe.exec(line)) !== null) {
-        const parsed = parseRange(m[1])
-        if (!parsed) continue
-        const pct = parseFloat(m[2])
-        if (!isNaN(pct)) result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any)
+        const parsed = parseRange(m[1]);
+        if (!parsed) continue;
+        const pct = parseFloat(m[2]);
+        if (!isNaN(pct))
+          result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any);
       }
     }
   } else {
     // Formula: look for range followed by formula keyword
-    const formulaRe = /(\d+\s*[-–—]\s*\d+)\s+(pro[_ ]?rata(?:[_ ]plus[_ ]penalty)?)/gi
+    const formulaRe = /(\d+\s*[-–—]\s*\d+)\s+(pro[_ ]?rata(?:[_ ]plus[_ ]penalty)?)/gi;
     for (const line of lines) {
-      formulaRe.lastIndex = 0
-      let m: RegExpExecArray | null
+      formulaRe.lastIndex = 0;
+      let m: RegExpExecArray | null;
       while ((m = formulaRe.exec(line)) !== null) {
-        const parsed = parseRange(m[1])
-        if (!parsed) continue
-        const formulaStr = m[2].toLowerCase().replace(/[\s_]+/g, '_')
-        const formula: 'pro_rata' | 'pro_rata_plus_penalty' = formulaStr.includes('penalty')
-          ? 'pro_rata_plus_penalty'
-          : 'pro_rata'
-        const tier: any = { day_from: parsed[0], day_to: parsed[1], formula }
-        if (formula === 'pro_rata_plus_penalty') {
-          const rest = line.slice((m.index ?? 0) + m[0].length)
-          const penM = rest.match(/^\s*(\d+(?:\.\d+)?)\s*%?/)
-          if (penM) tier.penalty_pct = parseFloat(penM[1])
+        const parsed = parseRange(m[1]);
+        if (!parsed) continue;
+        const formulaStr = m[2].toLowerCase().replace(/[\s_]+/g, "_");
+        const formula: "pro_rata" | "pro_rata_plus_penalty" = formulaStr.includes("penalty")
+          ? "pro_rata_plus_penalty"
+          : "pro_rata";
+        const tier: any = { day_from: parsed[0], day_to: parsed[1], formula };
+        if (formula === "pro_rata_plus_penalty") {
+          const rest = line.slice((m.index ?? 0) + m[0].length);
+          const penM = rest.match(/^\s*(\d+(?:\.\d+)?)\s*%?/);
+          if (penM) tier.penalty_pct = parseFloat(penM[1]);
         }
-        result.push(tier)
+        result.push(tier);
       }
     }
   }
@@ -352,80 +418,93 @@ function parsePaste() {
   // Each line is a single token. Alternating equal-length blocks of ranges
   // then numbers are zipped together per block.
   if (!result.length) {
-    const tokens: Array<{ type: 'range' | 'number'; value: string }> = []
+    const tokens: Array<{ type: "range" | "number"; value: string }> = [];
     for (const line of lines) {
-      if (isRangeLike(line)) tokens.push({ type: 'range', value: line })
-      else if (isNumberLike(line)) tokens.push({ type: 'number', value: line })
+      if (isRangeLike(line)) tokens.push({ type: "range", value: line });
+      else if (isNumberLike(line)) tokens.push({ type: "number", value: line });
     }
 
-    let i = 0
+    let i = 0;
     while (i < tokens.length) {
-      if (tokens[i].type !== 'range') { i++; continue }
-      // Collect consecutive range tokens
-      const rangeBlock: string[] = []
-      while (i < tokens.length && tokens[i].type === 'range') rangeBlock.push(tokens[i++].value)
-      // Collect the following number block of same size
-      const numBlock: string[] = []
-      while (i < tokens.length && tokens[i].type === 'number' && numBlock.length < rangeBlock.length) {
-        numBlock.push(tokens[i++].value)
+      if (tokens[i].type !== "range") {
+        i++;
+        continue;
       }
-      if (numBlock.length !== rangeBlock.length) continue
+      // Collect consecutive range tokens
+      const rangeBlock: string[] = [];
+      while (i < tokens.length && tokens[i].type === "range") rangeBlock.push(tokens[i++].value);
+      // Collect the following number block of same size
+      const numBlock: string[] = [];
+      while (
+        i < tokens.length &&
+        tokens[i].type === "number" &&
+        numBlock.length < rangeBlock.length
+      ) {
+        numBlock.push(tokens[i++].value);
+      }
+      if (numBlock.length !== rangeBlock.length) continue;
       for (let j = 0; j < rangeBlock.length; j++) {
-        const parsed = parseRange(rangeBlock[j])
-        if (!parsed) continue
-        if (form.value.table_type === 'lookup') {
-          const pct = parseFloat(numBlock[j].replace('%', ''))
-          if (!isNaN(pct)) result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any)
+        const parsed = parseRange(rangeBlock[j]);
+        if (!parsed) continue;
+        if (form.value.table_type === "lookup") {
+          const pct = parseFloat(numBlock[j].replace("%", ""));
+          if (!isNaN(pct))
+            result.push({ day_from: parsed[0], day_to: parsed[1], retained_pct: pct } as any);
         } else {
-          result.push({ day_from: parsed[0], day_to: parsed[1], formula: 'pro_rata' } as any)
+          result.push({ day_from: parsed[0], day_to: parsed[1], formula: "pro_rata" } as any);
         }
       }
     }
   }
 
   if (!result.length) {
-    parseError.value = 'Could not parse any tiers. Check the format matches the table type selected.'
-    return
+    parseError.value =
+      "Could not parse any tiers. Check the format matches the table type selected.";
+    return;
   }
-  parsedTiers.value = result
+  parsedTiers.value = result;
 }
 
 function applyParsed() {
-  form.value.tiers = [...parsedTiers.value]
-  parsedTiers.value = []
-  pasteText.value = ''
-  activeTab.value = 'rows'
+  form.value.tiers = [...parsedTiers.value];
+  parsedTiers.value = [];
+  pasteText.value = "";
+  activeTab.value = "rows";
 }
 
 // ── Save ───────────────────────────────────────────────────────────────────
 async function save() {
   if (!form.value.name.trim()) {
-    toast.add({ severity: 'warn', summary: 'Table name is required', life: 3000 })
-    return
+    toast.add({ severity: "warn", summary: "Table name is required", life: 3000 });
+    return;
   }
   if (!form.value.tiers.length) {
-    toast.add({ severity: 'warn', summary: 'Add at least one tier', life: 3000 })
-    return
+    toast.add({ severity: "warn", summary: "Add at least one tier", life: 3000 });
+    return;
   }
 
-  saving.value = true
+  saving.value = true;
   try {
     const payload = {
       ...form.value,
       line_of_business_id: form.value.line_of_business_id ?? null,
-    }
+    };
     const saved = editId.value
       ? await updateShortRateTable(editId.value, payload)
-      : await createShortRateTable(payload)
+      : await createShortRateTable(payload);
 
-    toast.add({ severity: 'success', summary: `Table ${editId.value ? 'updated' : 'created'}`, life: 3000 })
-    visible.value = false
-    emit('saved', saved)
+    toast.add({
+      severity: "success",
+      summary: `Table ${editId.value ? "updated" : "created"}`,
+      life: 3000,
+    });
+    visible.value = false;
+    emit("saved", saved);
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? err?.response?.data?.details ?? 'Save failed'
-    toast.add({ severity: 'error', summary: String(msg), life: 5000 })
+    const msg = err?.response?.data?.error ?? err?.response?.data?.details ?? "Save failed";
+    toast.add({ severity: "error", summary: String(msg), life: 5000 });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 </script>

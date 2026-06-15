@@ -1,105 +1,122 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import { api } from '@/services/api'
-import { activitiesApi } from '@/services/activitiesApi'
-import ActivityDialog from '@/components/ActivityDialog.vue'
-import CloseActivityDialog from '@/components/CloseActivityDialog.vue'
-import { formatDate } from '@/utils/formatters'
+import { ref, computed, onMounted } from "vue";
+import { useToast } from "primevue/usetoast";
+import { api } from "@/services/api";
+import { activitiesApi } from "@/services/activitiesApi";
+import ActivityDialog from "@/components/ActivityDialog.vue";
+import CloseActivityDialog from "@/components/CloseActivityDialog.vue";
+import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string; clientName: string | null }>()
-const toast = useToast()
+const props = defineProps<{ customerCode: string; clientName: string | null }>();
+const toast = useToast();
 
 interface Activity {
-  id: number
-  activity_type: string
-  title: string
-  description: string | null
-  status: string
-  priority: string
-  created_at: string
-  follow_up_date: string | null
+  id: number;
+  activity_type: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  created_at: string;
+  follow_up_date: string | null;
 }
 
-const activities = ref<Activity[]>([])
-const loading = ref(false)
-const activityFilter = ref('all')
+const activities = ref<Activity[]>([]);
+const loading = ref(false);
+const activityFilter = ref("all");
 const activityFilterOptions = [
-  { label: 'All Activities', value: 'all' },
-  { label: 'Open Only', value: 'open' },
-  { label: 'Policy Changes', value: 'policy_change' },
-  { label: 'Documents', value: 'documents' },
-  { label: 'Manual', value: 'manual' },
-]
+  { label: "All Activities", value: "all" },
+  { label: "Open Only", value: "open" },
+  { label: "Policy Changes", value: "policy_change" },
+  { label: "Documents", value: "documents" },
+  { label: "Manual", value: "manual" },
+];
 
 const filteredActivities = computed(() => {
-  const f = activityFilter.value
-  if (f === 'all') return activities.value
-  if (f === 'open') return activities.value.filter(a => a.status === 'open')
-  if (f === 'documents') return activities.value.filter(a =>
-    a.activity_type === 'document_generated' || a.activity_type === 'document_uploaded'
-  )
-  return activities.value.filter(a => a.activity_type === f)
-})
+  const f = activityFilter.value;
+  if (f === "all") return activities.value;
+  if (f === "open") return activities.value.filter((a) => a.status === "open");
+  if (f === "documents")
+    return activities.value.filter(
+      (a) => a.activity_type === "document_generated" || a.activity_type === "document_uploaded",
+    );
+  return activities.value.filter((a) => a.activity_type === f);
+});
 
-const showActivityDialog = ref(false)
-const showCloseDialog = ref(false)
-const activityToClose = ref<{ id: number; title: string; client_name?: string | null } | null>(null)
-const closingActivityId = ref<number | null>(null)
+const showActivityDialog = ref(false);
+const showCloseDialog = ref(false);
+const activityToClose = ref<{ id: number; title: string; client_name?: string | null } | null>(
+  null,
+);
+const closingActivityId = ref<number | null>(null);
 
 async function load() {
-  if (!props.customerCode) return
-  loading.value = true
+  if (!props.customerCode) return;
+  loading.value = true;
   try {
-    const { data } = await api.get('/activities', {
+    const { data } = await api.get("/activities", {
       params: {
-        'filter[client_customer_code_eq]': props.customerCode,
-        sort: 'created_at',
-        order: 'desc',
+        "filter[client_customer_code_eq]": props.customerCode,
+        sort: "created_at",
+        order: "desc",
         limit: 200,
       },
-    })
-    activities.value = data.data ?? data
+    });
+    activities.value = data.data ?? data;
   } catch {
-    activities.value = []
+    activities.value = [];
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 function onActivitySaved() {
-  showActivityDialog.value = false
-  load()
+  showActivityDialog.value = false;
+  load();
 }
 
 async function toggleActivityStatus(activity: Activity) {
-  if (activity.status === 'open') {
-    activityToClose.value = { id: activity.id, title: activity.title, client_name: props.clientName }
-    showCloseDialog.value = true
-    return
+  if (activity.status === "open") {
+    activityToClose.value = {
+      id: activity.id,
+      title: activity.title,
+      client_name: props.clientName,
+    };
+    showCloseDialog.value = true;
+    return;
   }
-  closingActivityId.value = activity.id
+  closingActivityId.value = activity.id;
   try {
-    await activitiesApi.reopen(activity.id)
-    await load()
+    await activitiesApi.reopen(activity.id);
+    await load();
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to reopen activity', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to reopen activity",
+      life: 3000,
+    });
   } finally {
-    closingActivityId.value = null
+    closingActivityId.value = null;
   }
 }
 
-function activityPrioritySeverity(p: string): 'secondary' | 'info' | 'warn' | 'danger' {
+function activityPrioritySeverity(p: string): "secondary" | "info" | "warn" | "danger" {
   switch (p) {
-    case 'low': return 'secondary'
-    case 'medium': return 'info'
-    case 'high': return 'warn'
-    case 'urgent': return 'danger'
-    default: return 'secondary'
+    case "low":
+      return "secondary";
+    case "medium":
+      return "info";
+    case "high":
+      return "warn";
+    case "urgent":
+      return "danger";
+    default:
+      return "secondary";
   }
 }
 
-onMounted(load)
+onMounted(load);
 </script>
 
 <template>
@@ -113,7 +130,12 @@ onMounted(load)
         size="small"
         class="w-44"
       />
-      <Button icon="pi pi-plus" label="New Activity" size="small" @click="showActivityDialog = true" />
+      <Button
+        icon="pi pi-plus"
+        label="New Activity"
+        size="small"
+        @click="showActivityDialog = true"
+      />
     </div>
 
     <div v-if="loading" class="flex justify-center py-10">
@@ -138,22 +160,32 @@ onMounted(load)
       </Column>
       <Column header="Type" style="width: 160px">
         <template #body="{ data: a }">
-          <span class="text-sm text-surface-500 capitalize">{{ a.activity_type?.replace(/_/g, ' ') }}</span>
+          <span class="text-sm text-surface-500 capitalize">{{
+            a.activity_type?.replace(/_/g, " ")
+          }}</span>
         </template>
       </Column>
       <Column header="Status" style="width: 100px">
         <template #body="{ data: a }">
-          <Tag :value="a.status" :severity="a.status === 'open' ? 'warn' : 'secondary'" class="capitalize text-xs" />
+          <Tag
+            :value="a.status"
+            :severity="a.status === 'open' ? 'warn' : 'secondary'"
+            class="capitalize text-xs"
+          />
         </template>
       </Column>
       <Column header="Priority" style="width: 100px">
         <template #body="{ data: a }">
-          <Tag :value="a.priority" :severity="activityPrioritySeverity(a.priority)" class="capitalize text-xs" />
+          <Tag
+            :value="a.priority"
+            :severity="activityPrioritySeverity(a.priority)"
+            class="capitalize text-xs"
+          />
         </template>
       </Column>
       <Column header="Description" style="min-width: 200px">
         <template #body="{ data: a }">
-          <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? '—' }}</span>
+          <span class="text-xs text-surface-500 line-clamp-2">{{ a.description ?? "—" }}</span>
         </template>
       </Column>
       <Column style="width: 90px">

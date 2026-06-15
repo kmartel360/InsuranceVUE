@@ -10,29 +10,42 @@
     <div class="flex flex-col gap-4 pt-1">
       <Message severity="info" :closable="false" class="text-sm">
         Updating the policy number applies to <strong>all events</strong> on this policy.
-        Transaction type and commission rate cannot be changed — commission recalculates automatically.
+        Transaction type and commission rate cannot be changed — commission recalculates
+        automatically.
       </Message>
 
       <!-- Named Insureds (NBS / RWL only) -->
       <div v-if="isRootEvent && sortedMembers.length > 0" class="flex flex-col gap-2">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Named Insureds</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Named Insureds</label
+        >
         <div class="flex flex-wrap gap-2">
           <button
             v-for="m in sortedMembers"
             :key="m.id"
             type="button"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-colors cursor-pointer"
-            :class="selectedMemberIds.includes(m.id)
-              ? 'bg-primary/10 border-primary text-primary font-semibold'
-              : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'"
+            :class="
+              selectedMemberIds.includes(m.id)
+                ? 'bg-primary/10 border-primary text-primary font-semibold'
+                : 'bg-surface-50 border-surface-200 text-surface-600 hover:border-surface-400'
+            "
             @click="toggleMember(m.id)"
           >
             <i class="pi pi-building text-xs" v-if="m.member_type === 'entity'" />
             <i class="pi pi-user text-xs" v-else />
-            <span v-if="m.member_type === 'entity'">{{ m.company_name ?? '—' }}</span>
-            <span v-else>{{ m.first_name }} {{ m.last_name ?? '' }}</span>
-            <span v-if="m.is_primary && m.member_type !== 'entity'" class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5">Primary</span>
-            <i v-if="m.google_contact_id" class="pi pi-google text-xs opacity-60" v-tooltip.top="'Linked to Google Contact'" />
+            <span v-if="m.member_type === 'entity'">{{ m.company_name ?? "—" }}</span>
+            <span v-else>{{ m.first_name }} {{ m.last_name ?? "" }}</span>
+            <span
+              v-if="m.is_primary && m.member_type !== 'entity'"
+              class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5"
+              >Primary</span
+            >
+            <i
+              v-if="m.google_contact_id"
+              class="pi pi-google text-xs opacity-60"
+              v-tooltip.top="'Linked to Google Contact'"
+            />
           </button>
         </div>
         <p class="text-xs text-surface-400 m-0">Named insureds assigned to this policy.</p>
@@ -40,18 +53,24 @@
 
       <!-- Policy Number -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Policy Number *</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Policy Number *</label
+        >
         <InputText v-model="form.policy_number" class="w-full" :disabled="loading" />
       </div>
 
       <!-- Start / Expiry -->
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Start Date *</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Start Date *</label
+          >
           <InputText v-model="form.start_date" type="date" class="w-full" :disabled="loading" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Expiry Date</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Expiry Date</label
+          >
           <InputText v-model="form.expiry_date" type="date" class="w-full" :disabled="loading" />
         </div>
       </div>
@@ -59,7 +78,9 @@
       <!-- Premium / Statement Month -->
       <div class="grid grid-cols-2 gap-4">
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Premium</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Premium</label
+          >
           <InputNumber
             v-model="form.premium"
             class="w-full"
@@ -71,183 +92,219 @@
             :max-fraction-digits="2"
             :allow-empty="true"
           />
-          <small v-if="event?.transaction_type === 'XLC'" class="text-surface-400 mt-0.5">Use negative value for cancellation refunds</small>
+          <small v-if="event?.transaction_type === 'XLC'" class="text-surface-400 mt-0.5"
+            >Use negative value for cancellation refunds</small
+          >
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Statement Month</label>
-          <InputText v-model="form.statement_month" type="month" class="w-full" :disabled="loading" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Statement Month</label
+          >
+          <InputText
+            v-model="form.statement_month"
+            type="month"
+            class="w-full"
+            :disabled="loading"
+          />
         </div>
       </div>
 
       <!-- Transaction Date -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Transaction Date</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Transaction Date</label
+        >
         <InputText v-model="form.transaction_date" type="date" class="w-full" :disabled="loading" />
       </div>
 
       <!-- Notes -->
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Notes</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+          >Notes</label
+        >
         <Textarea v-model="form.notes" class="w-full" :rows="2" :disabled="loading" />
       </div>
     </div>
 
     <template #footer>
-      <Button label="Cancel" severity="secondary" size="small" :disabled="loading" @click="visible = false" />
-      <Button label="Save Changes" icon="pi pi-check" severity="primary" size="small" :loading="loading" @click="submit" />
+      <Button
+        label="Cancel"
+        severity="secondary"
+        size="small"
+        :disabled="loading"
+        @click="visible = false"
+      />
+      <Button
+        label="Save Changes"
+        icon="pi pi-check"
+        severity="primary"
+        size="small"
+        :loading="loading"
+        @click="submit"
+      />
     </template>
   </Dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
-import Textarea from 'primevue/textarea'
-import Message from 'primevue/message'
-import { api } from '@/services/api'
-import type { PolicyEvent, AccountMember } from '@/services/clientsApi'
+import { ref, computed, watch } from "vue";
+import Dialog from "primevue/dialog";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import Textarea from "primevue/textarea";
+import Message from "primevue/message";
+import { api } from "@/services/api";
+import type { PolicyEvent, AccountMember } from "@/services/clientsApi";
 
 interface Props {
-  modelValue: boolean
-  event: PolicyEvent | null
-  members?: AccountMember[]
+  modelValue: boolean;
+  event: PolicyEvent | null;
+  members?: AccountMember[];
 }
 
 interface Emits {
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'success'): void
-  (e: 'error', message: string): void
+  (e: "update:modelValue", value: boolean): void;
+  (e: "success"): void;
+  (e: "error", message: string): void;
 }
 
 interface EventForm {
-  policy_number: string
-  start_date: string
-  expiry_date: string
-  premium: number | null
-  statement_month: string
-  transaction_date: string
-  notes: string
+  policy_number: string;
+  start_date: string;
+  expiry_date: string;
+  premium: number | null;
+  statement_month: string;
+  transaction_date: string;
+  notes: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   event: null,
   members: () => [],
-})
+});
 
-const emit = defineEmits<Emits>()
+const emit = defineEmits<Emits>();
 
-const loading = ref(false)
-const selectedMemberIds = ref<number[]>([])
+const loading = ref(false);
+const selectedMemberIds = ref<number[]>([]);
 
 // Only NBS and RWL events are root events — they define the policy's insured list
-const isRootEvent = computed(() =>
-  props.event?.transaction_type === 'NBS' || props.event?.transaction_type === 'RWL'
-)
+const isRootEvent = computed(
+  () => props.event?.transaction_type === "NBS" || props.event?.transaction_type === "RWL",
+);
 
 // Entity first, then insured only — contacts are never named insureds
 const sortedMembers = computed(() => [
-  ...(props.members ?? []).filter(m => m.member_type === 'entity'),
-  ...(props.members ?? []).filter(m => m.member_type === 'insured'),
-])
+  ...(props.members ?? []).filter((m) => m.member_type === "entity"),
+  ...(props.members ?? []).filter((m) => m.member_type === "insured"),
+]);
 
 function toggleMember(id: number) {
-  const idx = selectedMemberIds.value.indexOf(id)
-  if (idx === -1) selectedMemberIds.value.push(id)
-  else selectedMemberIds.value.splice(idx, 1)
+  const idx = selectedMemberIds.value.indexOf(id);
+  if (idx === -1) selectedMemberIds.value.push(id);
+  else selectedMemberIds.value.splice(idx, 1);
 }
 
 const form = ref<EventForm>({
-  policy_number: '',
-  start_date: '',
-  expiry_date: '',
+  policy_number: "",
+  start_date: "",
+  expiry_date: "",
   premium: null,
-  statement_month: '',
-  transaction_date: '',
-  notes: '',
-})
+  statement_month: "",
+  transaction_date: "",
+  notes: "",
+});
 
-const visible = ref(props.modelValue)
+const visible = ref(props.modelValue);
 
-watch(() => props.modelValue, (v) => {
-  visible.value = v
-})
+watch(
+  () => props.modelValue,
+  (v) => {
+    visible.value = v;
+  },
+);
 
 watch(visible, (v) => {
-  emit('update:modelValue', v)
-})
+  emit("update:modelValue", v);
+});
 
 // Pre-fill form when dialog opens or event changes
-watch(() => [props.modelValue, props.event] as const, async ([open, ev]) => {
-  if (open && ev) {
-    form.value = {
-      policy_number: ev.policy_number ?? '',
-      start_date: ev.start_date ? ev.start_date.split('T')[0] : '',
-      expiry_date: ev.expiry_date ? ev.expiry_date.split('T')[0] : '',
-      premium: ev.premium != null ? Number(ev.premium) : null,
-      statement_month: ev.statement_month ? ev.statement_month.substring(0, 7) : '',
-      transaction_date: ev.transaction_date ? ev.transaction_date.split('T')[0] : '',
-      notes: ev.notes ?? '',
-    }
-    // Load existing insured assignments for root events
-    if (ev.transaction_type === 'NBS' || ev.transaction_type === 'RWL') {
-      try {
-        const resp = await api.get(`/policies/${ev.policy_id}/insureds`)
-        const rows: Array<{ member_id: number }> = resp.data?.data ?? []
-        selectedMemberIds.value = rows.map(r => r.member_id)
-      } catch {
-        selectedMemberIds.value = []
+watch(
+  () => [props.modelValue, props.event] as const,
+  async ([open, ev]) => {
+    if (open && ev) {
+      form.value = {
+        policy_number: ev.policy_number ?? "",
+        start_date: ev.start_date ? ev.start_date.split("T")[0] : "",
+        expiry_date: ev.expiry_date ? ev.expiry_date.split("T")[0] : "",
+        premium: ev.premium != null ? Number(ev.premium) : null,
+        statement_month: ev.statement_month ? ev.statement_month.substring(0, 7) : "",
+        transaction_date: ev.transaction_date ? ev.transaction_date.split("T")[0] : "",
+        notes: ev.notes ?? "",
+      };
+      // Load existing insured assignments for root events
+      if (ev.transaction_type === "NBS" || ev.transaction_type === "RWL") {
+        try {
+          const resp = await api.get(`/policies/${ev.policy_id}/insureds`);
+          const rows: Array<{ member_id: number }> = resp.data?.data ?? [];
+          selectedMemberIds.value = rows.map((r) => r.member_id);
+        } catch {
+          selectedMemberIds.value = [];
+        }
+      } else {
+        selectedMemberIds.value = [];
       }
-    } else {
-      selectedMemberIds.value = []
     }
-  }
-}, { immediate: true })
+  },
+  { immediate: true },
+);
 
 function onHide() {
-  emit('update:modelValue', false)
+  emit("update:modelValue", false);
 }
 
 async function submit() {
-  if (!props.event) return
+  if (!props.event) return;
 
   if (!form.value.policy_number.trim()) {
-    emit('error', 'Policy number is required')
-    return
+    emit("error", "Policy number is required");
+    return;
   }
   if (!form.value.start_date) {
-    emit('error', 'Start date is required')
-    return
+    emit("error", "Start date is required");
+    return;
   }
 
   // Build payload with only non-empty fields
-  const payload: Record<string, unknown> = {}
-  if (form.value.policy_number) payload.policy_number = form.value.policy_number
-  if (form.value.start_date) payload.start_date = form.value.start_date
-  if (form.value.expiry_date) payload.expiry_date = form.value.expiry_date
-  if (form.value.premium != null) payload.premium = form.value.premium
-  if (form.value.statement_month) payload.statement_month = form.value.statement_month.slice(0, 7)
-  if (form.value.transaction_date) payload.transaction_date = form.value.transaction_date
+  const payload: Record<string, unknown> = {};
+  if (form.value.policy_number) payload.policy_number = form.value.policy_number;
+  if (form.value.start_date) payload.start_date = form.value.start_date;
+  if (form.value.expiry_date) payload.expiry_date = form.value.expiry_date;
+  if (form.value.premium != null) payload.premium = form.value.premium;
+  if (form.value.statement_month) payload.statement_month = form.value.statement_month.slice(0, 7);
+  if (form.value.transaction_date) payload.transaction_date = form.value.transaction_date;
   // Always include notes so it can be cleared
-  payload.notes = form.value.notes || null
+  payload.notes = form.value.notes || null;
 
-  loading.value = true
+  loading.value = true;
   try {
-    await api.put(`/policy-events/${props.event.id}`, payload)
+    await api.put(`/policy-events/${props.event.id}`, payload);
     // Update policy insureds for root events
     if (isRootEvent.value) {
-      await api.put(`/policies/${props.event.policy_id}/insureds`, { member_ids: selectedMemberIds.value })
+      await api.put(`/policies/${props.event.policy_id}/insureds`, {
+        member_ids: selectedMemberIds.value,
+      });
     }
-    emit('success')
-    visible.value = false
+    emit("success");
+    visible.value = false;
   } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data
-    const msg = resp?.error ?? resp?.message ?? 'Failed to update event'
-    emit('error', msg)
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+      ?.data;
+    const msg = resp?.error ?? resp?.message ?? "Failed to update event";
+    emit("error", msg);
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 </script>

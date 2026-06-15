@@ -4,16 +4,25 @@
     <div class="flex items-start justify-between">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Branches</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Manage branch locations and their settings.</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          Manage branch locations and their settings.
+        </p>
       </div>
       <Button label="New Branch" icon="pi pi-plus" @click="openCreate" />
     </div>
 
     <!-- Brokerage filter banner -->
-    <Message v-if="filteredBrokerageName" severity="info" :closable="true" @close="clearBrokerageFilter">
+    <Message
+      v-if="filteredBrokerageName"
+      severity="info"
+      :closable="true"
+      @close="clearBrokerageFilter"
+    >
       <div class="flex items-center gap-2">
         <i class="pi pi-filter" />
-        <span>Showing branches for: <strong>{{ filteredBrokerageName }}</strong></span>
+        <span
+          >Showing branches for: <strong>{{ filteredBrokerageName }}</strong></span
+        >
       </div>
     </Message>
 
@@ -21,7 +30,12 @@
     <div class="flex flex-wrap items-center gap-3">
       <IconField>
         <InputIcon class="pi pi-search" />
-        <InputText v-model="search" placeholder="Search by name or code…" class="w-72" @keyup.enter="fetchBranches" />
+        <InputText
+          v-model="search"
+          placeholder="Search by name or code…"
+          class="w-72"
+          @keyup.enter="fetchBranches"
+        />
       </IconField>
       <Select
         v-model="brokerageFilter"
@@ -73,7 +87,9 @@
 
           <Column field="brokerage_id" header="Brokerage" sortable>
             <template #body="{ data }">
-              <span class="text-sm text-surface-700">{{ getBrokerageName(data.brokerage_id) }}</span>
+              <span class="text-sm text-surface-700">{{
+                getBrokerageName(data.brokerage_id)
+              }}</span>
             </template>
           </Column>
 
@@ -86,7 +102,7 @@
           <Column field="city" header="Location" sortable>
             <template #body="{ data }">
               <span v-if="data.city || data.province" class="text-sm text-surface-700">
-                {{ [data.city, data.province].filter(Boolean).join(', ') }}
+                {{ [data.city, data.province].filter(Boolean).join(", ") }}
               </span>
               <span v-else class="text-surface-300">—</span>
             </template>
@@ -106,7 +122,10 @@
 
           <Column field="is_active" header="Status" sortable style="text-align: center">
             <template #body="{ data }">
-              <Tag :value="data.is_active ? 'Active' : 'Inactive'" :severity="data.is_active ? 'success' : 'secondary'" />
+              <Tag
+                :value="data.is_active ? 'Active' : 'Inactive'"
+                :severity="data.is_active ? 'success' : 'secondary'"
+              />
             </template>
           </Column>
 
@@ -154,7 +173,9 @@
     >
       <div class="grid grid-cols-2 gap-4">
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Brokerage *</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Brokerage *</label
+          >
           <Select
             v-model="form.brokerage_id"
             :options="brokeries"
@@ -167,53 +188,77 @@
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Branch Name *</label>
-          <InputText v-model="form.name" placeholder="Branch name" :class="{ 'p-invalid': nameError }" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Branch Name *</label
+          >
+          <InputText
+            v-model="form.name"
+            placeholder="Branch name"
+            :class="{ 'p-invalid': nameError }"
+          />
           <small v-if="nameError" class="text-red-500">{{ nameError }}</small>
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Code</label
+          >
           <InputText v-model="form.code" placeholder="Internal code" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Office Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Office Code</label
+          >
           <InputText v-model="form.office_code" placeholder="e.g. BRC001" />
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address Line 1</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Address Line 1</label
+          >
           <InputText v-model="form.address1" />
         </div>
 
         <div class="col-span-2 flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address Line 2</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Address Line 2</label
+          >
           <InputText v-model="form.address2" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">City</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >City</label
+          >
           <InputText v-model="form.city" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Province</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Province</label
+          >
           <InputText v-model="form.province" maxlength="2" placeholder="AB" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Postal Code</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Postal Code</label
+          >
           <InputText v-model="form.postal_code" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Phone</label
+          >
           <InputText v-model="form.phone" />
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Email</label
+          >
           <InputText v-model="form.email" type="email" />
         </div>
 
@@ -230,12 +275,19 @@
     </Dialog>
 
     <!-- Delete Confirmation -->
-    <Dialog v-model:visible="deleteDialog" header="Delete Branch?" modal :style="{ width: '480px' }">
+    <Dialog
+      v-model:visible="deleteDialog"
+      header="Delete Branch?"
+      modal
+      :style="{ width: '480px' }"
+    >
       <p class="text-sm text-surface-700 m-0 mb-3">
-        Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong>?
+        Are you sure you want to delete <strong>{{ deleteTarget?.name }}</strong
+        >?
       </p>
       <p class="text-sm text-surface-500 m-0">
-        This cannot be undone. The branch must have no users, policies, or child branches to be deleted.
+        This cannot be undone. The branch must have no users, policies, or child branches to be
+        deleted.
       </p>
       <template #footer>
         <Button label="Cancel" text @click="deleteDialog = false" :disabled="deleting" />
@@ -248,66 +300,71 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { branchesApi, brokeragesApi, type Branch, type Brokerage } from '@/services/organizationsApi'
+import { ref, computed, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import {
+  branchesApi,
+  brokeragesApi,
+  type Branch,
+  type Brokerage,
+} from "@/services/organizationsApi";
 
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
-import Dialog from 'primevue/dialog'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
-import InputText from 'primevue/inputtext'
-import Message from 'primevue/message'
-import Select from 'primevue/select'
-import Tag from 'primevue/tag'
-import Toast from 'primevue/toast'
-import ToggleSwitch from 'primevue/toggleswitch'
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
+import Dialog from "primevue/dialog";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import Select from "primevue/select";
+import Tag from "primevue/tag";
+import Toast from "primevue/toast";
+import ToggleSwitch from "primevue/toggleswitch";
 
-const router = useRouter()
-const route = useRoute()
-const toast = useToast()
+const router = useRouter();
+const route = useRoute();
+const toast = useToast();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const branches = ref<Branch[]>([])
-const brokeries = ref<Brokerage[]>([])
-const loading = ref(false)
+const branches = ref<Branch[]>([]);
+const brokeries = ref<Brokerage[]>([]);
+const loading = ref(false);
 
-const search = ref('')
-const brokerageFilter = ref<number | null>(null)
-const statusFilter = ref<boolean | null>(null)
+const search = ref("");
+const brokerageFilter = ref<number | null>(null);
+const statusFilter = ref<boolean | null>(null);
 
-const dialog = ref(false)
-const deleteDialog = ref(false)
-const saving = ref(false)
-const deleting = ref(false)
-const editingId = ref<number | null>(null)
-const deleteTarget = ref<Branch | null>(null)
-const nameError = ref('')
-const brokerageError = ref('')
+const dialog = ref(false);
+const deleteDialog = ref(false);
+const saving = ref(false);
+const deleting = ref(false);
+const editingId = ref<number | null>(null);
+const deleteTarget = ref<Branch | null>(null);
+const nameError = ref("");
+const brokerageError = ref("");
 
 const statusOptions = [
-  { label: 'Active', value: true },
-  { label: 'Inactive', value: false },
-]
+  { label: "Active", value: true },
+  { label: "Inactive", value: false },
+];
 
 const brokerageOptions = computed(() =>
-  brokeries.value.map(b => ({ label: b.name, value: b.id })),
-)
+  brokeries.value.map((b) => ({ label: b.name, value: b.id })),
+);
 
 const filteredBrokerageName = computed(() => {
-  if (!brokerageFilter.value) return null
-  return brokeries.value.find(b => b.id === brokerageFilter.value)?.name ?? null
-})
+  if (!brokerageFilter.value) return null;
+  return brokeries.value.find((b) => b.id === brokerageFilter.value)?.name ?? null;
+});
 
-const defaultBranchForm = (): Omit<Branch, 'id'> => ({
-  name: '',
-  code: '',
-  office_code: '',
+const defaultBranchForm = (): Omit<Branch, "id"> => ({
+  name: "",
+  code: "",
+  office_code: "",
   brokerage_id: 0,
   address1: null,
   address2: null,
@@ -317,146 +374,146 @@ const defaultBranchForm = (): Omit<Branch, 'id'> => ({
   phone: null,
   email: null,
   is_active: true,
-})
+});
 
-const form = ref(defaultBranchForm())
+const form = ref(defaultBranchForm());
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function fetchBranches() {
-  loading.value = true
+  loading.value = true;
   try {
-    const params: { search?: string; is_active?: boolean; brokerage_id?: number } = {}
-    if (search.value) params.search = search.value
-    if (statusFilter.value !== null) params.is_active = statusFilter.value
-    if (brokerageFilter.value) params.brokerage_id = brokerageFilter.value
-    const res = await branchesApi.list(params)
-    branches.value = res.branches ?? []
+    const params: { search?: string; is_active?: boolean; brokerage_id?: number } = {};
+    if (search.value) params.search = search.value;
+    if (statusFilter.value !== null) params.is_active = statusFilter.value;
+    if (brokerageFilter.value) params.brokerage_id = brokerageFilter.value;
+    const res = await branchesApi.list(params);
+    branches.value = res.branches ?? [];
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 async function fetchBrokerages() {
   try {
-    const res = await brokeragesApi.list()
-    brokeries.value = res.brokerages ?? []
+    const res = await brokeragesApi.list();
+    brokeries.value = res.brokerages ?? [];
   } catch {
-    brokeries.value = []
+    brokeries.value = [];
   }
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function getBrokerageName(id: number) {
-  return brokeries.value.find(b => b.id === id)?.name ?? '—'
+  return brokeries.value.find((b) => b.id === id)?.name ?? "—";
 }
 
 function clearBrokerageFilter() {
-  brokerageFilter.value = null
-  fetchBranches()
-  router.replace({ query: {} })
+  brokerageFilter.value = null;
+  fetchBranches();
+  router.replace({ query: {} });
 }
 
 function viewBranch(id: number) {
-  router.push({ name: 'admin-branch-detail', params: { id: String(id) } })
+  router.push({ name: "admin-branch-detail", params: { id: String(id) } });
 }
 
 // ─── Dialog helpers ───────────────────────────────────────────────────────────
 
 function openCreate() {
-  editingId.value = null
-  form.value = defaultBranchForm()
-  nameError.value = ''
-  brokerageError.value = ''
-  dialog.value = true
+  editingId.value = null;
+  form.value = defaultBranchForm();
+  nameError.value = "";
+  brokerageError.value = "";
+  dialog.value = true;
 }
 
 function openEdit(item: Branch) {
-  editingId.value = item.id
-  form.value = { ...item }
-  nameError.value = ''
-  brokerageError.value = ''
-  dialog.value = true
+  editingId.value = item.id;
+  form.value = { ...item };
+  nameError.value = "";
+  brokerageError.value = "";
+  dialog.value = true;
 }
 
 function openDelete(item: Branch) {
-  deleteTarget.value = item
-  deleteDialog.value = true
+  deleteTarget.value = item;
+  deleteDialog.value = true;
 }
 
 // ─── Save / Delete ────────────────────────────────────────────────────────────
 
 async function save() {
-  nameError.value = ''
-  brokerageError.value = ''
+  nameError.value = "";
+  brokerageError.value = "";
 
   if (!form.value.name.trim()) {
-    nameError.value = 'Name is required.'
-    return
+    nameError.value = "Name is required.";
+    return;
   }
   if (!form.value.brokerage_id) {
-    brokerageError.value = 'Brokerage is required.'
-    return
+    brokerageError.value = "Brokerage is required.";
+    return;
   }
 
-  saving.value = true
+  saving.value = true;
   try {
     if (editingId.value) {
-      await branchesApi.update(editingId.value, form.value)
-      toast.add({ severity: 'success', summary: 'Saved', detail: 'Branch updated.', life: 3000 })
+      await branchesApi.update(editingId.value, form.value);
+      toast.add({ severity: "success", summary: "Saved", detail: "Branch updated.", life: 3000 });
     } else {
-      await branchesApi.create(form.value)
-      toast.add({ severity: 'success', summary: 'Created', detail: 'Branch created.', life: 3000 })
+      await branchesApi.create(form.value);
+      toast.add({ severity: "success", summary: "Created", detail: "Branch created.", life: 3000 });
     }
-    dialog.value = false
-    await fetchBranches()
+    dialog.value = false;
+    await fetchBranches();
   } catch (e: unknown) {
-    const err = e as Record<string, unknown>
-    const resp = err?.response as Record<string, unknown> | undefined
-    const data = resp?.data as Record<string, unknown> | undefined
+    const err = e as Record<string, unknown>;
+    const resp = err?.response as Record<string, unknown> | undefined;
+    const data = resp?.data as Record<string, unknown> | undefined;
     toast.add({
-      severity: 'error',
-      summary: 'Error',
-      detail: (data?.error as string) ?? (data?.message as string) ?? 'Save failed.',
+      severity: "error",
+      summary: "Error",
+      detail: (data?.error as string) ?? (data?.message as string) ?? "Save failed.",
       life: 4000,
-    })
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 async function confirmDelete() {
-  if (!deleteTarget.value) return
-  deleting.value = true
+  if (!deleteTarget.value) return;
+  deleting.value = true;
   try {
-    await branchesApi.remove(deleteTarget.value.id)
-    toast.add({ severity: 'success', summary: 'Deleted', detail: 'Branch deleted.', life: 3000 })
-    deleteDialog.value = false
-    deleteTarget.value = null
-    await fetchBranches()
+    await branchesApi.remove(deleteTarget.value.id);
+    toast.add({ severity: "success", summary: "Deleted", detail: "Branch deleted.", life: 3000 });
+    deleteDialog.value = false;
+    deleteTarget.value = null;
+    await fetchBranches();
   } catch (e: unknown) {
-    const err = e as Record<string, unknown>
-    const resp = err?.response as Record<string, unknown> | undefined
-    const data = resp?.data as Record<string, unknown> | undefined
+    const err = e as Record<string, unknown>;
+    const resp = err?.response as Record<string, unknown> | undefined;
+    const data = resp?.data as Record<string, unknown> | undefined;
     toast.add({
-      severity: 'error',
-      summary: 'Error',
-      detail: (data?.error as string) ?? 'Delete failed.',
+      severity: "error",
+      summary: "Error",
+      detail: (data?.error as string) ?? "Delete failed.",
       life: 4000,
-    })
+    });
   } finally {
-    deleting.value = false
+    deleting.value = false;
   }
 }
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  const qBrokerage = route.query.brokerage_id
+  const qBrokerage = route.query.brokerage_id;
   if (qBrokerage) {
-    brokerageFilter.value = parseInt(qBrokerage as string, 10)
+    brokerageFilter.value = parseInt(qBrokerage as string, 10);
   }
-  await Promise.all([fetchBrokerages(), fetchBranches()])
-})
+  await Promise.all([fetchBrokerages(), fetchBranches()]);
+});
 </script>

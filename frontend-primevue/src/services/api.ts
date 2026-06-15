@@ -1,37 +1,37 @@
-import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { Capacitor } from '@capacitor/core'
+import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { Capacitor } from "@capacitor/core";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
-const IS_NATIVE = Capacitor.isNativePlatform()
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+const IS_NATIVE = Capacitor.isNativePlatform();
 
 // On native (Android/iOS), cookies are not reliably sent cross-origin.
 // Store the access token in localStorage and attach it as Authorization Bearer.
-const NATIVE_TOKEN_KEY = '_im_access_token'
-const NATIVE_REFRESH_KEY = '_im_refresh_token'
+const NATIVE_TOKEN_KEY = "_im_access_token";
+const NATIVE_REFRESH_KEY = "_im_refresh_token";
 
 export function storeNativeTokens(accessToken: string, refreshToken?: string) {
-  if (!IS_NATIVE) return
-  localStorage.setItem(NATIVE_TOKEN_KEY, accessToken)
-  if (refreshToken) localStorage.setItem(NATIVE_REFRESH_KEY, refreshToken)
+  if (!IS_NATIVE) return;
+  localStorage.setItem(NATIVE_TOKEN_KEY, accessToken);
+  if (refreshToken) localStorage.setItem(NATIVE_REFRESH_KEY, refreshToken);
 }
 
 export function clearNativeTokens() {
-  localStorage.removeItem(NATIVE_TOKEN_KEY)
-  localStorage.removeItem(NATIVE_REFRESH_KEY)
+  localStorage.removeItem(NATIVE_TOKEN_KEY);
+  localStorage.removeItem(NATIVE_REFRESH_KEY);
 }
 
 export function getNativeAccessToken(): string {
-  return localStorage.getItem(NATIVE_TOKEN_KEY) ?? ''
+  return localStorage.getItem(NATIVE_TOKEN_KEY) ?? "";
 }
 
 export function getNativeRefreshToken(): string {
-  return localStorage.getItem(NATIVE_REFRESH_KEY) ?? ''
+  return localStorage.getItem(NATIVE_REFRESH_KEY) ?? "";
 }
 
 export const api: AxiosInstance = axios.create({
-  baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : '/api',
-  withCredentials: true,  // send httpOnly auth cookies on every request
-})
+  baseURL: API_BASE_URL ? `${API_BASE_URL}/api` : "/api",
+  withCredentials: true, // send httpOnly auth cookies on every request
+});
 
 /**
  * Read the CSRF token for the double-submit pattern.
@@ -44,104 +44,104 @@ export const api: AxiosInstance = axios.create({
  * deployments.
  */
 function _getCsrfToken(): string {
-  const fromStorage = localStorage.getItem('csrf_token')
-  if (fromStorage) return fromStorage
+  const fromStorage = localStorage.getItem("csrf_token");
+  if (fromStorage) return fromStorage;
   return (
     document.cookie
-      .split('; ')
-      .find((row) => row.startsWith('csrf_token='))
-      ?.split('=')[1] ?? ''
-  )
+      .split("; ")
+      .find((row) => row.startsWith("csrf_token="))
+      ?.split("=")[1] ?? ""
+  );
 }
 
 // Attach X-CSRF-Token + X-Operator on every mutating request.
 // On native: attach Authorization Bearer token (cookies not reliably sent cross-origin).
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const method = (config.method ?? 'get').toLowerCase()
+  const method = (config.method ?? "get").toLowerCase();
 
   // Native: always attach the stored access token as Bearer
   if (IS_NATIVE) {
-    const token = getNativeAccessToken()
-    if (token) config.headers['Authorization'] = `Bearer ${token}`
+    const token = getNativeAccessToken();
+    if (token) config.headers["Authorization"] = `Bearer ${token}`;
   }
 
-  if (!['get', 'head', 'options'].includes(method)) {
-    const csrf = _getCsrfToken()
-    if (csrf) config.headers['X-CSRF-Token'] = csrf
+  if (!["get", "head", "options"].includes(method)) {
+    const csrf = _getCsrfToken();
+    if (csrf) config.headers["X-CSRF-Token"] = csrf;
   }
 
-  const operator = localStorage.getItem('operator') ?? 'system'
-  config.headers['X-Operator'] = operator
+  const operator = localStorage.getItem("operator") ?? "system";
+  config.headers["X-Operator"] = operator;
 
   if (!(config.data instanceof FormData)) {
-    config.headers['Content-Type'] = 'application/json'
+    config.headers["Content-Type"] = "application/json";
   }
-  return config
-})
+  return config;
+});
 
 // ---------------------------------------------------------------------------
 // 401 response interceptor — transparent access-token refresh
 // ---------------------------------------------------------------------------
 // Requests that arrive while a refresh is already in-flight are queued and
 // retried once the refresh completes (cookies are updated server-side).
-type QueueEntry = { resolve: () => void; reject: (err: unknown) => void }
-let _isRefreshing = false
-let _failedQueue: QueueEntry[] = []
+type QueueEntry = { resolve: () => void; reject: (err: unknown) => void };
+let _isRefreshing = false;
+let _failedQueue: QueueEntry[] = [];
 
 function _drainQueue(err: unknown) {
-  _failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve()))
-  _failedQueue = []
+  _failedQueue.forEach(({ resolve, reject }) => (err ? reject(err) : resolve()));
+  _failedQueue = [];
 }
 
-type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
 api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError<{ error?: string; message?: string }>) => {
     if (error.response?.status === 409) {
-      return Promise.reject({ type: 'VERSION_CONFLICT', ...error.response.data })
+      return Promise.reject({ type: "VERSION_CONFLICT", ...error.response.data });
     }
 
-    const originalRequest = error.config as RetryConfig
-    const url = originalRequest?.url ?? ''
+    const originalRequest = error.config as RetryConfig;
+    const url = originalRequest?.url ?? "";
 
     // Don't attempt refresh for login/refresh endpoints or already-retried requests
     const skipRefresh =
       !error.response ||
       error.response.status !== 401 ||
       originalRequest?._retry ||
-      url.includes('/auth/login') ||
-      url.includes('/auth/refresh')
+      url.includes("/auth/login") ||
+      url.includes("/auth/refresh");
 
-    if (skipRefresh) return Promise.reject(error)
+    if (skipRefresh) return Promise.reject(error);
 
     // Another refresh is already in-flight — queue this request
     if (_isRefreshing) {
       return new Promise<void>((resolve, reject) => {
-        _failedQueue.push({ resolve, reject })
+        _failedQueue.push({ resolve, reject });
       }).then(() => {
         // Cookies were updated server-side; just retry — no header needed
-        return api(originalRequest)
-      })
+        return api(originalRequest);
+      });
     }
 
-    originalRequest._retry = true
-    _isRefreshing = true
+    originalRequest._retry = true;
+    _isRefreshing = true;
 
     try {
       // Dynamic import avoids circular module dependency (auth.ts → api.ts → auth.ts)
-      const { useAuthStore } = await import('@/stores/auth')
-      const auth = useAuthStore()
-      await auth.refreshAccessToken()
-      _drainQueue(null)
-      return api(originalRequest)
+      const { useAuthStore } = await import("@/stores/auth");
+      const auth = useAuthStore();
+      await auth.refreshAccessToken();
+      _drainQueue(null);
+      return api(originalRequest);
     } catch (refreshErr) {
-      const { useAuthStore } = await import('@/stores/auth')
-      useAuthStore().clearAuth()
-      _drainQueue(refreshErr)
-      return Promise.reject(refreshErr)
+      const { useAuthStore } = await import("@/stores/auth");
+      useAuthStore().clearAuth();
+      _drainQueue(refreshErr);
+      return Promise.reject(refreshErr);
     } finally {
-      _isRefreshing = false
+      _isRefreshing = false;
     }
   },
-)
+);

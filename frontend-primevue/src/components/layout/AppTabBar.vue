@@ -5,7 +5,11 @@
     style="min-height: 36px"
   >
     <!-- Scrollable tab list + inline "+" button -->
-    <div ref="scrollEl" class="flex items-stretch overflow-x-auto flex-1 scroll-smooth" style="scrollbar-width: none">
+    <div
+      ref="scrollEl"
+      class="flex items-stretch overflow-x-auto flex-1 scroll-smooth"
+      style="scrollbar-width: none"
+    >
       <div
         v-for="tab in tabStore.tabs"
         :key="tab.key"
@@ -44,7 +48,7 @@
 
     <!-- Close-all button — fixed at the far right -->
     <button
-      v-if="tabStore.tabs.some(t => t.closable)"
+      v-if="tabStore.tabs.some((t) => t.closable)"
       class="shrink-0 flex items-center justify-center w-8 border-l border-surface-200 bg-surface-50 text-surface-400 hover:text-surface-700 hover:bg-surface-100 transition-colors cursor-pointer border-t-0 border-r-0 border-b-0"
       title="Close all tabs"
       @click="closeAll"
@@ -55,48 +59,48 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
-import { useTabStore, type AppTab } from '@/stores/tabs'
+import { ref, watch, nextTick } from "vue";
+import { useRouter } from "vue-router";
+import { useTabStore, type AppTab } from "@/stores/tabs";
 
-const router = useRouter()
-const tabStore = useTabStore()
-const scrollEl = ref<HTMLElement | null>(null)
+const router = useRouter();
+const tabStore = useTabStore();
+const scrollEl = ref<HTMLElement | null>(null);
 
 function addTab() {
-  tabStore.pendingNewTab = true
-  router.push({ path: '/new-tab', query: { t: Date.now() } })
+  tabStore.pendingNewTab = true;
+  router.push({ path: "/new-tab", query: { t: Date.now() } });
 }
 
 function navigateTo(tab: AppTab) {
-  tabStore.activeKey = tab.key
-  router.push(tab.path)
+  tabStore.activeKey = tab.key;
+  router.push(tab.path);
 }
 
 function tryClose(tab: AppTab) {
-  if (!tab.closable) return
-  const navigatePath = tabStore.close(tab.key)
+  if (!tab.closable) return;
+  const navigatePath = tabStore.close(tab.key);
   if (navigatePath !== null) {
-    router.push(navigatePath)
+    router.push(navigatePath);
   }
 }
 
 function closeAll() {
-  tabStore.closeAll()
-  router.push('/dashboard')
+  tabStore.closeAll();
+  router.push("/dashboard");
 }
 
 // Scroll the active tab into view whenever it changes
 watch(
   () => tabStore.activeKey,
   async () => {
-    await nextTick()
-    const el = scrollEl.value
-    if (!el) return
-    const active = el.querySelector('.tab-item.bg-surface-0') as HTMLElement | null
-    active?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-  }
-)
+    await nextTick();
+    const el = scrollEl.value;
+    if (!el) return;
+    const active = el.querySelector(".tab-item.bg-surface-0") as HTMLElement | null;
+    active?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  },
+);
 </script>
 
 <style scoped>

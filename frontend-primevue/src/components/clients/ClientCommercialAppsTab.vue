@@ -1,76 +1,85 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { api } from '@/services/api'
-import { commercialApplicationsApi } from '@/services/commercialApplicationsApi'
-import { formatDate } from '@/utils/formatters'
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import { api } from "@/services/api";
+import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
+import { formatDate } from "@/utils/formatters";
 
-const props = defineProps<{ customerCode: string }>()
-const router = useRouter()
-const toast = useToast()
+const props = defineProps<{ customerCode: string }>();
+const router = useRouter();
+const toast = useToast();
 
 interface CommercialApp {
-  id: number
-  application_type: string
-  status: string
-  created_at: string
-  updated_at: string
-  generated_document_id: number | null
+  id: number;
+  application_type: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  generated_document_id: number | null;
 }
 
-const apps = ref<CommercialApp[]>([])
-const loading = ref(false)
+const apps = ref<CommercialApp[]>([]);
+const loading = ref(false);
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    const { data } = await api.get(`/clients/${props.customerCode}/commercial-applications`)
-    apps.value = data.data ?? []
+    const { data } = await api.get(`/clients/${props.customerCode}/commercial-applications`);
+    apps.value = data.data ?? [];
   } catch {
-    apps.value = []
+    apps.value = [];
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 function appTypeLabel(t: string): string {
-  return t ? t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : '—'
+  return t ? t.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "—";
 }
 
-function appStatusSeverity(status: string): 'secondary' | 'info' | 'success' {
+function appStatusSeverity(status: string): "secondary" | "info" | "success" {
   switch (status) {
-    case 'completed': case 'submitted': return 'info'
-    case 'bound': return 'success'
-    default: return 'secondary'
+    case "completed":
+    case "submitted":
+      return "info";
+    case "bound":
+      return "success";
+    default:
+      return "secondary";
   }
 }
 
 async function downloadApp(app: CommercialApp) {
   try {
-    const { data: blob } = await commercialApplicationsApi.download(app.id)
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `application_${app.id}.docx`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    const { data: blob } = await commercialApplicationsApi.download(app.id);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `application_${app.id}.docx`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Download failed', life: 3000 })
+    toast.add({ severity: "error", summary: "Error", detail: "Download failed", life: 3000 });
   }
 }
 
 async function duplicateApp(app: CommercialApp) {
   try {
-    await commercialApplicationsApi.duplicate(app.id)
-    toast.add({ severity: 'success', summary: 'Duplicated', detail: 'Application duplicated as draft', life: 3000 })
-    await load()
+    await commercialApplicationsApi.duplicate(app.id);
+    toast.add({
+      severity: "success",
+      summary: "Duplicated",
+      detail: "Application duplicated as draft",
+      life: 3000,
+    });
+    await load();
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Duplicate failed', life: 3000 })
+    toast.add({ severity: "error", summary: "Error", detail: "Duplicate failed", life: 3000 });
   }
 }
 
-onMounted(load)
+onMounted(load);
 </script>
 
 <template>
@@ -81,7 +90,12 @@ onMounted(load)
         icon="pi pi-plus"
         label="New Application"
         size="small"
-        @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: 'new' } })"
+        @click="
+          router.push({
+            name: 'commercial-application-wizard',
+            params: { clientCode: customerCode, id: 'new' },
+          })
+        "
       />
     </div>
 
@@ -102,18 +116,31 @@ onMounted(load)
       </Column>
       <Column header="Status" style="width: 110px">
         <template #body="{ data: a }">
-          <Tag :value="a.status" :severity="appStatusSeverity(a.status)" class="capitalize text-xs" />
+          <Tag
+            :value="a.status"
+            :severity="appStatusSeverity(a.status)"
+            class="capitalize text-xs"
+          />
         </template>
       </Column>
       <Column header="Created" style="width: 150px">
-        <template #body="{ data: a }"><span class="text-sm text-surface-700">{{ formatDate(a.created_at) }}</span></template>
+        <template #body="{ data: a }"
+          ><span class="text-sm text-surface-700">{{ formatDate(a.created_at) }}</span></template
+        >
       </Column>
       <Column header="Last Updated" style="width: 150px">
-        <template #body="{ data: a }"><span class="text-sm text-surface-700">{{ formatDate(a.updated_at) }}</span></template>
+        <template #body="{ data: a }"
+          ><span class="text-sm text-surface-700">{{ formatDate(a.updated_at) }}</span></template
+        >
       </Column>
       <Column header="Document" style="width: 120px">
         <template #body="{ data: a }">
-          <Tag v-if="a.generated_document_id" value="Generated" severity="success" class="text-xs" />
+          <Tag
+            v-if="a.generated_document_id"
+            value="Generated"
+            severity="success"
+            class="text-xs"
+          />
           <span v-else class="text-surface-300 text-sm">—</span>
         </template>
       </Column>
@@ -121,18 +148,35 @@ onMounted(load)
         <template #body="{ data: a }">
           <div class="flex items-center justify-end gap-0.5">
             <Button
-              icon="pi pi-arrow-right" text rounded size="small" severity="secondary"
+              icon="pi pi-arrow-right"
+              text
+              rounded
+              size="small"
+              severity="secondary"
               v-tooltip="'Open Application'"
-              @click="router.push({ name: 'commercial-application-wizard', params: { clientCode: customerCode, id: String(a.id) } })"
+              @click="
+                router.push({
+                  name: 'commercial-application-wizard',
+                  params: { clientCode: customerCode, id: String(a.id) },
+                })
+              "
             />
             <Button
-              icon="pi pi-download" text rounded size="small" severity="info"
+              icon="pi pi-download"
+              text
+              rounded
+              size="small"
+              severity="info"
               v-tooltip="'Download Document'"
               :disabled="!a.generated_document_id"
               @click="downloadApp(a)"
             />
             <Button
-              icon="pi pi-copy" text rounded size="small" severity="secondary"
+              icon="pi pi-copy"
+              text
+              rounded
+              size="small"
+              severity="secondary"
               v-tooltip="'Duplicate'"
               @click="duplicateApp(a)"
             />

@@ -1,267 +1,369 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { api } from '@/services/api'
+import { ref, computed, onMounted } from "vue";
+import { useRoute } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import { api } from "@/services/api";
 
-const toast = useToast()
+const toast = useToast();
 
 // ─── Tab ──────────────────────────────────────────────────────────────────────
 
-const activeTab = ref('account')
+const activeTab = ref("account");
 
 // ─── Account tab ──────────────────────────────────────────────────────────────
 
 interface PersonalInfo {
-  id: number | null
-  user_id: number | null
-  full_name: string
-  business_name: string
-  email: string
-  phone: string
-  address: string
-  city: string
-  province: string
-  postal_code: string
-  country: string
-  timezone: string
-  has_spouse: boolean
-  num_dependent_children: number
+  id: number | null;
+  user_id: number | null;
+  full_name: string;
+  business_name: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  province: string;
+  postal_code: string;
+  country: string;
+  timezone: string;
+  has_spouse: boolean;
+  num_dependent_children: number;
 }
 
 interface AccountData {
-  id: number | null
-  email: string
-  username: string
-  active: boolean
-  is_admin: boolean
-  roles: { id: number; name: string }[] | string[]
-  created_at: string
-  personal_info: PersonalInfo
+  id: number | null;
+  email: string;
+  username: string;
+  active: boolean;
+  is_admin: boolean;
+  roles: { id: number; name: string }[] | string[];
+  created_at: string;
+  personal_info: PersonalInfo;
 }
 
 const emptyPersonalInfo = (): PersonalInfo => ({
-  id: null, user_id: null, full_name: '', business_name: '', email: '', phone: '',
-  address: '', city: '', province: '', postal_code: '', country: 'Canada', timezone: '',
-  has_spouse: false, num_dependent_children: 0,
-})
+  id: null,
+  user_id: null,
+  full_name: "",
+  business_name: "",
+  email: "",
+  phone: "",
+  address: "",
+  city: "",
+  province: "",
+  postal_code: "",
+  country: "Canada",
+  timezone: "",
+  has_spouse: false,
+  num_dependent_children: 0,
+});
 
 const emptyAccount = (): AccountData => ({
-  id: null, email: '', username: '', active: true, is_admin: false,
-  roles: [], created_at: '', personal_info: emptyPersonalInfo(),
-})
+  id: null,
+  email: "",
+  username: "",
+  active: true,
+  is_admin: false,
+  roles: [],
+  created_at: "",
+  personal_info: emptyPersonalInfo(),
+});
 
-const accountData = ref<AccountData>(emptyAccount())
-const accountLocal = ref<AccountData>(emptyAccount())
-const accountLoading = ref(false)
-const accountSaving = ref(false)
+const accountData = ref<AccountData>(emptyAccount());
+const accountLocal = ref<AccountData>(emptyAccount());
+const accountLoading = ref(false);
+const accountSaving = ref(false);
 
 const rolesDisplay = computed(() => {
-  const roles = accountData.value.roles
-  if (!roles || roles.length === 0) return 'User'
-  if (typeof roles[0] === 'string') return (roles as string[]).join(', ')
-  return (roles as { id: number; name: string }[]).map((r) => r.name).join(', ')
-})
+  const roles = accountData.value.roles;
+  if (!roles || roles.length === 0) return "User";
+  if (typeof roles[0] === "string") return (roles as string[]).join(", ");
+  return (roles as { id: number; name: string }[]).map((r) => r.name).join(", ");
+});
 
 const loadUserData = async () => {
-  accountLoading.value = true
+  accountLoading.value = true;
   try {
-    const { data } = await api.get('/users/me')
-    if (!data.personal_info) data.personal_info = emptyPersonalInfo()
-    accountData.value = { ...data }
-    accountLocal.value = JSON.parse(JSON.stringify(data))
+    const { data } = await api.get("/users/me");
+    if (!data.personal_info) data.personal_info = emptyPersonalInfo();
+    accountData.value = { ...data };
+    accountLocal.value = JSON.parse(JSON.stringify(data));
   } catch (err) {
-    console.error('Failed to load user data', err)
-    toast.add({ severity: 'error', summary: 'Load failed', detail: 'Could not load user data.', life: 4000 })
+    console.error("Failed to load user data", err);
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load user data.",
+      life: 4000,
+    });
   } finally {
-    accountLoading.value = false
+    accountLoading.value = false;
   }
-}
+};
 
 const resetAccountForm = () => {
-  accountLocal.value = JSON.parse(JSON.stringify(accountData.value))
-}
+  accountLocal.value = JSON.parse(JSON.stringify(accountData.value));
+};
 
 const saveAccountChanges = async () => {
-  accountSaving.value = true
+  accountSaving.value = true;
   try {
     const payload = {
       ...accountLocal.value.personal_info,
       email: accountLocal.value.email,
       username: accountLocal.value.username,
       active: accountLocal.value.active,
-    }
-    const { data } = await api.put('/users/me', payload)
-    if (!data.personal_info) data.personal_info = emptyPersonalInfo()
-    accountData.value = { ...data }
-    accountLocal.value = JSON.parse(JSON.stringify(data))
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Account updated successfully.', life: 3000 })
+    };
+    const { data } = await api.put("/users/me", payload);
+    if (!data.personal_info) data.personal_info = emptyPersonalInfo();
+    accountData.value = { ...data };
+    accountLocal.value = JSON.parse(JSON.stringify(data));
+    toast.add({
+      severity: "success",
+      summary: "Saved",
+      detail: "Account updated successfully.",
+      life: 3000,
+    });
   } catch (err) {
-    const e = err as { response?: { data?: { error?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Save failed', detail: e.response?.data?.error ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Save failed",
+      detail: e.response?.data?.error ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   } finally {
-    accountSaving.value = false
+    accountSaving.value = false;
   }
-}
+};
 
 const provinces = [
-  'Alberta', 'British Columbia', 'Manitoba', 'New Brunswick',
-  'Newfoundland and Labrador', 'Northwest Territories', 'Nova Scotia',
-  'Nunavut', 'Ontario', 'Prince Edward Island', 'Quebec', 'Saskatchewan', 'Yukon',
-]
+  "Alberta",
+  "British Columbia",
+  "Manitoba",
+  "New Brunswick",
+  "Newfoundland and Labrador",
+  "Northwest Territories",
+  "Nova Scotia",
+  "Nunavut",
+  "Ontario",
+  "Prince Edward Island",
+  "Quebec",
+  "Saskatchewan",
+  "Yukon",
+];
 
 const timezones = [
-  'America/St_Johns', 'America/Halifax', 'America/Toronto',
-  'America/Winnipeg', 'America/Regina', 'America/Edmonton', 'America/Vancouver',
-]
+  "America/St_Johns",
+  "America/Halifax",
+  "America/Toronto",
+  "America/Winnipeg",
+  "America/Regina",
+  "America/Edmonton",
+  "America/Vancouver",
+];
 
 // ─── Security tab ─────────────────────────────────────────────────────────────
 
-const showCurrentPw = ref(false)
-const showNewPw = ref(false)
-const showConfirmPw = ref(false)
-const currentPassword = ref('')
-const newPassword = ref('')
-const confirmPassword = ref('')
-const securityLoading = ref(false)
+const showCurrentPw = ref(false);
+const showNewPw = ref(false);
+const showConfirmPw = ref(false);
+const currentPassword = ref("");
+const newPassword = ref("");
+const confirmPassword = ref("");
+const securityLoading = ref(false);
 
 const passwordRequirements = [
-  'Minimum 8 characters long — the more, the better',
-  'At least one lowercase character',
-  'At least one number, symbol, or whitespace character',
-]
+  "Minimum 8 characters long — the more, the better",
+  "At least one lowercase character",
+  "At least one number, symbol, or whitespace character",
+];
 
-const pwMatch = computed(() => !confirmPassword.value || newPassword.value === confirmPassword.value)
+const pwMatch = computed(
+  () => !confirmPassword.value || newPassword.value === confirmPassword.value,
+);
 const pwValid = computed(
   () =>
     !!currentPassword.value &&
     newPassword.value.length >= 8 &&
     newPassword.value === confirmPassword.value,
-)
+);
 
 const resetSecurityForm = () => {
-  currentPassword.value = ''
-  newPassword.value = ''
-  confirmPassword.value = ''
-  showCurrentPw.value = false
-  showNewPw.value = false
-  showConfirmPw.value = false
-}
+  currentPassword.value = "";
+  newPassword.value = "";
+  confirmPassword.value = "";
+  showCurrentPw.value = false;
+  showNewPw.value = false;
+  showConfirmPw.value = false;
+};
 
 const savePassword = async () => {
   if (!pwValid.value) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Please fill in all fields correctly.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Please fill in all fields correctly.",
+      life: 3000,
+    });
+    return;
   }
-  securityLoading.value = true
+  securityLoading.value = true;
   try {
-    await api.post('/users/me/change-password', {
+    await api.post("/users/me/change-password", {
       current_password: currentPassword.value,
       new_password: newPassword.value,
       confirm_password: confirmPassword.value,
-    })
-    toast.add({ severity: 'success', summary: 'Password changed', detail: 'Your password has been updated successfully.', life: 5000 })
-    resetSecurityForm()
+    });
+    toast.add({
+      severity: "success",
+      summary: "Password changed",
+      detail: "Your password has been updated successfully.",
+      life: 5000,
+    });
+    resetSecurityForm();
   } catch (err) {
-    const e = err as { response?: { data?: { error?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Failed', detail: e.response?.data?.error ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Failed",
+      detail: e.response?.data?.error ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   } finally {
-    securityLoading.value = false
+    securityLoading.value = false;
   }
-}
+};
 
 // ─── Notifications tab ────────────────────────────────────────────────────────
 
-interface NotificationRow { type: string; email: boolean; browser: boolean; app: boolean }
+interface NotificationRow {
+  type: string;
+  email: boolean;
+  browser: boolean;
+  app: boolean;
+}
 
 const notificationRows = ref<NotificationRow[]>([
-  { type: 'New for you',                   email: true,  browser: true,  app: true  },
-  { type: 'Account activity',              email: true,  browser: true,  app: true  },
-  { type: 'A new browser used to sign in', email: true,  browser: true,  app: false },
-  { type: 'A new device is linked',        email: true,  browser: false, app: false },
-])
+  { type: "New for you", email: true, browser: true, app: true },
+  { type: "Account activity", email: true, browser: true, app: true },
+  { type: "A new browser used to sign in", email: true, browser: true, app: false },
+  { type: "A new device is linked", email: true, browser: false, app: false },
+]);
 
-const notificationFrequency = ref("Only when I'm online")
-const frequencyOptions = ["Only when I'm online", 'Anytime']
+const notificationFrequency = ref("Only when I'm online");
+const frequencyOptions = ["Only when I'm online", "Anytime"];
 
 const saveNotifications = () => {
-  toast.add({ severity: 'success', summary: 'Saved', detail: 'Notification preferences saved.', life: 3000 })
-}
+  toast.add({
+    severity: "success",
+    summary: "Saved",
+    detail: "Notification preferences saved.",
+    life: 3000,
+  });
+};
 
 // ─── Integrations tab ─────────────────────────────────────────────────────────
 
-interface GoogleStatus { connected: boolean; email: string | null }
+interface GoogleStatus {
+  connected: boolean;
+  email: string | null;
+}
 
-const googleStatus = ref<GoogleStatus>({ connected: false, email: null })
-const googleLoading = ref(false)
-const googleConnecting = ref(false)
-const googleDisconnecting = ref(false)
+const googleStatus = ref<GoogleStatus>({ connected: false, email: null });
+const googleLoading = ref(false);
+const googleConnecting = ref(false);
+const googleDisconnecting = ref(false);
 
 const loadGoogleStatus = async () => {
-  googleLoading.value = true
+  googleLoading.value = true;
   try {
-    const { data } = await api.get('/google-calendar/status')
-    googleStatus.value = data.data
+    const { data } = await api.get("/google-calendar/status");
+    googleStatus.value = data.data;
   } catch {
     // non-fatal
   } finally {
-    googleLoading.value = false
+    googleLoading.value = false;
   }
-}
+};
 
 const connectGoogle = async () => {
-  googleConnecting.value = true
+  googleConnecting.value = true;
   try {
-    const { data } = await api.get('/google-calendar/auth-url')
-    window.location.href = data.auth_url
+    const { data } = await api.get("/google-calendar/auth-url");
+    window.location.href = data.auth_url;
   } catch (err) {
-    const e = err as { response?: { data?: { error?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error ?? e.message ?? 'Could not get authorization URL', life: 5000 })
-    googleConnecting.value = false
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Could not get authorization URL",
+      life: 5000,
+    });
+    googleConnecting.value = false;
   }
-}
+};
 
 const disconnectGoogle = async () => {
-  googleDisconnecting.value = true
+  googleDisconnecting.value = true;
   try {
-    await api.delete('/google-calendar/disconnect')
-    googleStatus.value = { connected: false, email: null }
-    toast.add({ severity: 'success', summary: 'Disconnected', detail: 'Google account has been disconnected.', life: 3000 })
+    await api.delete("/google-calendar/disconnect");
+    googleStatus.value = { connected: false, email: null };
+    toast.add({
+      severity: "success",
+      summary: "Disconnected",
+      detail: "Google account has been disconnected.",
+      life: 3000,
+    });
   } catch (err) {
-    const e = err as { response?: { data?: { error?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error ?? e.message ?? 'Failed to disconnect', life: 5000 })
+    const e = err as { response?: { data?: { error?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error ?? e.message ?? "Failed to disconnect",
+      life: 5000,
+    });
   } finally {
-    googleDisconnecting.value = false
+    googleDisconnecting.value = false;
   }
-}
+};
 
 // Handle redirect back from Google OAuth
-const route = useRoute()
+const route = useRoute();
 const handleOAuthRedirect = () => {
-  const connected = route.query.google_connected
-  const error = route.query.google_error as string | undefined
+  const connected = route.query.google_connected;
+  const error = route.query.google_error as string | undefined;
   if (connected) {
-    activeTab.value = 'integrations'
-    toast.add({ severity: 'success', summary: 'Connected', detail: 'Your Google account has been connected successfully.', life: 4000 })
-    loadGoogleStatus()
+    activeTab.value = "integrations";
+    toast.add({
+      severity: "success",
+      summary: "Connected",
+      detail: "Your Google account has been connected successfully.",
+      life: 4000,
+    });
+    loadGoogleStatus();
   } else if (error) {
-    activeTab.value = 'integrations'
+    activeTab.value = "integrations";
     const messages: Record<string, string> = {
-      access_denied: 'Google authorization was denied.',
-      invalid_response: 'Invalid response from Google. Please try again.',
-      state_invalid: 'Authorization session expired. Please try again.',
-      user_not_found: 'User account not found.',
-      token_exchange_failed: 'Failed to complete authorization. Please try again.',
-    }
-    toast.add({ severity: 'error', summary: 'Connection failed', detail: messages[error] ?? `Google error: ${error}`, life: 6000 })
+      access_denied: "Google authorization was denied.",
+      invalid_response: "Invalid response from Google. Please try again.",
+      state_invalid: "Authorization session expired. Please try again.",
+      user_not_found: "User account not found.",
+      token_exchange_failed: "Failed to complete authorization. Please try again.",
+    };
+    toast.add({
+      severity: "error",
+      summary: "Connection failed",
+      detail: messages[error] ?? `Google error: ${error}`,
+      life: 6000,
+    });
   }
-}
+};
 
 onMounted(() => {
-  loadUserData()
-  loadGoogleStatus()
-  handleOAuthRedirect()
-})
+  loadUserData();
+  loadGoogleStatus();
+  handleOAuthRedirect();
+});
 </script>
 
 <template>
@@ -269,7 +371,9 @@ onMounted(() => {
     <!-- Page Header -->
     <div class="mb-6">
       <h2 class="text-xl font-semibold text-surface-900 m-0">Account Settings</h2>
-      <p class="text-sm text-surface-500 m-0 mt-0.5">Manage your profile, password, and notification preferences</p>
+      <p class="text-sm text-surface-500 m-0 mt-0.5">
+        Manage your profile, password, and notification preferences
+      </p>
     </div>
 
     <Tabs v-model:value="activeTab">
@@ -293,7 +397,6 @@ onMounted(() => {
       </TabList>
 
       <TabPanels>
-
         <!-- ── Account Tab ─────────────────────────────────────────────────── -->
         <TabPanel value="account">
           <div class="pt-4">
@@ -304,12 +407,13 @@ onMounted(() => {
 
             <Card v-else>
               <template #content>
-
                 <!-- User Information -->
                 <p class="text-sm font-semibold text-surface-900 mb-4">User Information</p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Email <span class="text-red-500">*</span>
                     </label>
                     <InputText
@@ -320,7 +424,9 @@ onMounted(() => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Username
                     </label>
                     <InputText
@@ -337,19 +443,43 @@ onMounted(() => {
                 <p class="text-sm font-semibold text-surface-900 mb-4">Personal Information</p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Full Name</label>
-                    <InputText v-model="accountLocal.personal_info.full_name" placeholder="John Doe" class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Full Name</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.full_name"
+                      placeholder="John Doe"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Business Name</label>
-                    <InputText v-model="accountLocal.personal_info.business_name" placeholder="Insurance Agency Inc." class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Business Name</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.business_name"
+                      placeholder="Insurance Agency Inc."
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Phone</label>
-                    <InputText v-model="accountLocal.personal_info.phone" placeholder="+1 (555) 123-4567" class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Phone</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.phone"
+                      placeholder="+1 (555) 123-4567"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Timezone</label>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Timezone</label
+                    >
                     <Select
                       v-model="accountLocal.personal_info.timezone"
                       :options="timezones"
@@ -365,17 +495,34 @@ onMounted(() => {
                 <p class="text-sm font-semibold text-surface-900 mb-4">Address</p>
                 <div class="grid grid-cols-1 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Street Address</label>
-                    <InputText v-model="accountLocal.personal_info.address" placeholder="123 Main Street" class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Street Address</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.address"
+                      placeholder="123 Main Street"
+                      class="w-full"
+                    />
                   </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">City</label>
-                    <InputText v-model="accountLocal.personal_info.city" placeholder="Toronto" class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >City</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.city"
+                      placeholder="Toronto"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Province</label>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Province</label
+                    >
                     <Select
                       v-model="accountLocal.personal_info.province"
                       :options="provinces"
@@ -384,22 +531,35 @@ onMounted(() => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Postal Code</label>
-                    <InputText v-model="accountLocal.personal_info.postal_code" placeholder="M5V 3A8" class="w-full" />
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Postal Code</label
+                    >
+                    <InputText
+                      v-model="accountLocal.personal_info.postal_code"
+                      placeholder="M5V 3A8"
+                      class="w-full"
+                    />
                   </div>
                 </div>
 
                 <Divider class="my-4" />
 
                 <!-- Family Information -->
-                <p class="text-sm font-semibold text-surface-900 mb-4">Family Information <span class="text-xs font-normal text-surface-400 ml-1">for tax purposes</span></p>
+                <p class="text-sm font-semibold text-surface-900 mb-4">
+                  Family Information
+                  <span class="text-xs font-normal text-surface-400 ml-1">for tax purposes</span>
+                </p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div class="flex items-center gap-3">
                     <ToggleSwitch v-model="accountLocal.personal_info.has_spouse" />
                     <span class="text-sm text-surface-700">Has Spouse / Partner</span>
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Number of Dependent Children</label>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Number of Dependent Children</label
+                    >
                     <InputNumber
                       v-model="accountLocal.personal_info.num_dependent_children"
                       :min="0"
@@ -420,14 +580,18 @@ onMounted(() => {
                       <ToggleSwitch v-model="accountLocal.active" :disabled="true" />
                       <span class="text-sm text-surface-700">Account Active</span>
                     </div>
-                    <p class="text-xs text-surface-400 ml-12">Contact administrator to change account status</p>
+                    <p class="text-xs text-surface-400 ml-12">
+                      Contact administrator to change account status
+                    </p>
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Roles</label>
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                      >Roles</label
+                    >
                     <InputText :model-value="rolesDisplay" readonly class="w-full bg-surface-50" />
                   </div>
                 </div>
-
               </template>
 
               <template #footer>
@@ -457,14 +621,17 @@ onMounted(() => {
           <div class="pt-4">
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Change Password</span>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Change Password</span
+                >
               </template>
               <template #content>
-
                 <!-- Current Password -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Current Password <span class="text-red-500">*</span>
                     </label>
                     <IconField>
@@ -489,7 +656,9 @@ onMounted(() => {
                 <!-- New / Confirm Password -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       New Password <span class="text-red-500">*</span>
                     </label>
                     <IconField>
@@ -510,7 +679,9 @@ onMounted(() => {
                     </IconField>
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Confirm New Password <span class="text-red-500">*</span>
                     </label>
                     <IconField>
@@ -547,7 +718,6 @@ onMounted(() => {
                     </li>
                   </ul>
                 </div>
-
               </template>
 
               <template #footer>
@@ -573,14 +743,14 @@ onMounted(() => {
           </div>
         </TabPanel>
 
-
-
         <!-- ── Notifications Tab ───────────────────────────────────────── -->
         <TabPanel value="notifications">
           <div class="pt-4">
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Notification Preferences</span>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Notification Preferences</span
+                >
               </template>
               <template #content>
                 <DataTable :value="notificationRows" size="small" class="mb-6">
@@ -609,7 +779,10 @@ onMounted(() => {
                 <Divider class="my-4" />
 
                 <div class="mb-6">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Notification Frequency</label>
+                  <label
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >Notification Frequency</label
+                  >
                   <Select
                     v-model="notificationFrequency"
                     :options="frequencyOptions"
@@ -630,20 +803,35 @@ onMounted(() => {
           <div class="pt-4">
             <Card>
               <template #title>
-                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Connected Accounts</span>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Connected Accounts</span
+                >
               </template>
               <template #content>
-
                 <!-- Google -->
                 <div class="flex items-center justify-between py-4">
                   <div class="flex items-center gap-4">
                     <!-- Google "G" logo -->
-                    <div class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200">
+                    <div
+                      class="w-10 h-10 rounded-full flex items-center justify-center bg-surface-50 border border-surface-200"
+                    >
                       <svg viewBox="0 0 24 24" class="w-5 h-5" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
-                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                        <path
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                          fill="#4285F4"
+                        />
+                        <path
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                          fill="#34A853"
+                        />
+                        <path
+                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+                          fill="#FBBC05"
+                        />
+                        <path
+                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                          fill="#EA4335"
+                        />
                       </svg>
                     </div>
                     <div>
@@ -654,9 +842,16 @@ onMounted(() => {
                       <div v-if="googleLoading" class="mt-1">
                         <Skeleton width="140px" height="14px" />
                       </div>
-                      <div v-else-if="googleStatus.connected" class="flex items-center gap-1.5 mt-1">
+                      <div
+                        v-else-if="googleStatus.connected"
+                        class="flex items-center gap-1.5 mt-1"
+                      >
                         <i class="pi pi-check-circle text-emerald-600" style="font-size: 0.75rem" />
-                        <span class="text-xs text-emerald-600">Connected{{ googleStatus.email ? ` as ${googleStatus.email}` : '' }}</span>
+                        <span class="text-xs text-emerald-600"
+                          >Connected{{
+                            googleStatus.email ? ` as ${googleStatus.email}` : ""
+                          }}</span
+                        >
                       </div>
                       <div v-else class="flex items-center gap-1.5 mt-1">
                         <i class="pi pi-times-circle text-surface-400" style="font-size: 0.75rem" />
@@ -699,15 +894,14 @@ onMounted(() => {
                 <Divider class="my-1" />
 
                 <p class="text-xs text-surface-400 mt-3">
-                  Connecting your Google account grants access to Google Calendar (read &amp; write) and Contacts (read-only) for this application only.
-                  You can disconnect at any time.
+                  Connecting your Google account grants access to Google Calendar (read &amp; write)
+                  and Contacts (read-only) for this application only. You can disconnect at any
+                  time.
                 </p>
-
               </template>
             </Card>
           </div>
         </TabPanel>
-
       </TabPanels>
     </Tabs>
   </div>

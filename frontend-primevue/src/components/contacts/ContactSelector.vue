@@ -24,7 +24,10 @@
         >
           <i class="pi pi-times text-xs" />
         </button>
-        <i v-else-if="loading" class="pi pi-spin pi-spinner absolute right-2 top-1/2 -translate-y-1/2 text-surface-400 text-xs" />
+        <i
+          v-else-if="loading"
+          class="pi pi-spin pi-spinner absolute right-2 top-1/2 -translate-y-1/2 text-surface-400 text-xs"
+        />
       </div>
       <Button
         v-tooltip.top="'Add new contact'"
@@ -37,7 +40,10 @@
     </div>
 
     <!-- Selected contact pill -->
-    <div v-if="modelValue" class="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">
+    <div
+      v-if="modelValue"
+      class="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2 py-1"
+    >
       <i class="pi pi-check-circle text-emerald-600" />
       <span class="font-semibold">{{ modelValue.name }}</span>
       <span v-if="modelValue.city" class="text-emerald-600">· {{ modelValue.city }}</span>
@@ -58,7 +64,10 @@
         >
           <p class="m-0 text-sm font-semibold text-surface-900">{{ contact.name }}</p>
           <p class="m-0 text-xs text-surface-500">
-            {{ [contact.address1, contact.city, contact.province].filter(Boolean).join(', ') || 'No address on file' }}
+            {{
+              [contact.address1, contact.city, contact.province].filter(Boolean).join(", ") ||
+              "No address on file"
+            }}
           </p>
         </li>
       </ul>
@@ -93,7 +102,12 @@
         <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
           Name <span class="text-red-500">*</span>
         </label>
-        <InputText v-model="newContact.name" class="w-full" size="small" placeholder="Full name or company name" />
+        <InputText
+          v-model="newContact.name"
+          class="w-full"
+          size="small"
+          placeholder="Full name or company name"
+        />
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -101,7 +115,12 @@
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Address
           </label>
-          <InputText v-model="newContact.address1" class="w-full" size="small" placeholder="Street address" />
+          <InputText
+            v-model="newContact.address1"
+            class="w-full"
+            size="small"
+            placeholder="Street address"
+          />
         </div>
         <div>
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -113,13 +132,24 @@
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Province
           </label>
-          <InputText v-model="newContact.province" class="w-full" size="small" maxlength="2" placeholder="e.g. ON" />
+          <InputText
+            v-model="newContact.province"
+            class="w-full"
+            size="small"
+            maxlength="2"
+            placeholder="e.g. ON"
+          />
         </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Postal Code
           </label>
-          <InputText v-model="newContact.postal_code" class="w-full" size="small" placeholder="e.g. A1B 2C3" />
+          <InputText
+            v-model="newContact.postal_code"
+            class="w-full"
+            size="small"
+            placeholder="e.g. A1B 2C3"
+          />
         </div>
       </div>
 
@@ -131,7 +161,13 @@
 
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button label="Cancel" severity="secondary" size="small" text @click="showNewForm = false" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          size="small"
+          text
+          @click="showNewForm = false"
+        />
         <Button
           label="Create & Select"
           icon="pi pi-check"
@@ -146,148 +182,148 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import InputText from 'primevue/inputtext'
-import Button from 'primevue/button'
-import Dialog from 'primevue/dialog'
-import { useToast } from 'primevue/usetoast'
-import { additionalInterestsApi, type AdditionalInterest } from '@/services/contactsApi'
-import { api } from '@/services/api'
+import { ref, watch } from "vue";
+import InputText from "primevue/inputtext";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import { useToast } from "primevue/usetoast";
+import { additionalInterestsApi, type AdditionalInterest } from "@/services/contactsApi";
+import { api } from "@/services/api";
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
 
 interface Props {
-  placeholder?: string
+  placeholder?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  placeholder: 'Search contacts...',
-})
+  placeholder: "Search contacts...",
+});
 
-const modelValue = defineModel<AdditionalInterest | null>({ default: null })
+const modelValue = defineModel<AdditionalInterest | null>({ default: null });
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const toast = useToast()
-const query = ref('')
-const suggestions = ref<AdditionalInterest[]>([])
-const showSuggestions = ref(false)
-const loading = ref(false)
-const highlighted = ref(-1)
+const toast = useToast();
+const query = ref("");
+const suggestions = ref<AdditionalInterest[]>([]);
+const showSuggestions = ref(false);
+const loading = ref(false);
+const highlighted = ref(-1);
 
 // New contact form
-const showNewForm = ref(false)
-const savingNew = ref(false)
-const newFormError = ref('')
+const showNewForm = ref(false);
+const savingNew = ref(false);
+const newFormError = ref("");
 const newContact = ref({
-  name: '',
-  address1: '',
-  address2: '',
-  city: '',
-  province: '',
-  postal_code: '',
-})
+  name: "",
+  address1: "",
+  address2: "",
+  city: "",
+  province: "",
+  postal_code: "",
+});
 
 // Debounce timer
-let searchTimer: ReturnType<typeof setTimeout> | null = null
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ─── Watchers ────────────────────────────────────────────────────────────────
 
 watch(modelValue, (val) => {
   if (val) {
-    query.value = val.name
+    query.value = val.name;
   }
-})
+});
 
 // ─── Methods ─────────────────────────────────────────────────────────────────
 
 function onInput() {
   // Clear selection when user types after selecting
   if (modelValue.value && query.value !== modelValue.value.name) {
-    modelValue.value = null
+    modelValue.value = null;
   }
 
-  if (searchTimer) clearTimeout(searchTimer)
+  if (searchTimer) clearTimeout(searchTimer);
 
   if (query.value.trim().length < 2) {
-    suggestions.value = []
-    showSuggestions.value = false
-    return
+    suggestions.value = [];
+    showSuggestions.value = false;
+    return;
   }
 
-  loading.value = true
+  loading.value = true;
   searchTimer = setTimeout(async () => {
     try {
-      const res = await api.get('/additional-interests', {
+      const res = await api.get("/additional-interests", {
         params: { search: query.value.trim(), per_page: 20 },
-      })
-      const raw = (res.data as any).data ?? res.data
-      suggestions.value = Array.isArray(raw) ? raw : []
-      showSuggestions.value = true
-      highlighted.value = -1
+      });
+      const raw = (res.data as any).data ?? res.data;
+      suggestions.value = Array.isArray(raw) ? raw : [];
+      showSuggestions.value = true;
+      highlighted.value = -1;
     } catch {
-      suggestions.value = []
+      suggestions.value = [];
     } finally {
-      loading.value = false
+      loading.value = false;
     }
-  }, 300)
+  }, 300);
 }
 
 function onFocus() {
   if (suggestions.value.length > 0 && query.value.length >= 2) {
-    showSuggestions.value = true
+    showSuggestions.value = true;
   }
 }
 
 function closeSuggestions() {
-  showSuggestions.value = false
-  highlighted.value = -1
+  showSuggestions.value = false;
+  highlighted.value = -1;
 }
 
 function moveDown() {
-  if (!showSuggestions.value) return
-  highlighted.value = Math.min(highlighted.value + 1, suggestions.value.length - 1)
+  if (!showSuggestions.value) return;
+  highlighted.value = Math.min(highlighted.value + 1, suggestions.value.length - 1);
 }
 
 function moveUp() {
-  if (!showSuggestions.value) return
-  highlighted.value = Math.max(highlighted.value - 1, 0)
+  if (!showSuggestions.value) return;
+  highlighted.value = Math.max(highlighted.value - 1, 0);
 }
 
 function selectHighlighted() {
   if (highlighted.value >= 0 && suggestions.value[highlighted.value]) {
-    selectContact(suggestions.value[highlighted.value])
+    selectContact(suggestions.value[highlighted.value]);
   }
 }
 
 function selectContact(contact: AdditionalInterest) {
-  modelValue.value = contact
-  query.value = contact.name
-  showSuggestions.value = false
-  suggestions.value = []
+  modelValue.value = contact;
+  query.value = contact.name;
+  showSuggestions.value = false;
+  suggestions.value = [];
 }
 
 function clear() {
-  modelValue.value = null
-  query.value = ''
-  suggestions.value = []
-  showSuggestions.value = false
+  modelValue.value = null;
+  query.value = "";
+  suggestions.value = [];
+  showSuggestions.value = false;
 }
 
 function openNewForm() {
   // Pre-fill name from current query text
-  newContact.value.name = query.value
-  showNewForm.value = true
-  showSuggestions.value = false
+  newContact.value.name = query.value;
+  showNewForm.value = true;
+  showSuggestions.value = false;
 }
 
 async function saveNewContact() {
   if (!newContact.value.name.trim()) {
-    newFormError.value = 'Name is required.'
-    return
+    newFormError.value = "Name is required.";
+    return;
   }
-  newFormError.value = ''
-  savingNew.value = true
+  newFormError.value = "";
+  savingNew.value = true;
   try {
     const created = await additionalInterestsApi.create({
       name: newContact.value.name.trim(),
@@ -296,19 +332,31 @@ async function saveNewContact() {
       city: newContact.value.city.trim() || null,
       province: newContact.value.province.trim().toUpperCase() || null,
       postal_code: newContact.value.postal_code.trim() || null,
-    })
-    selectContact(created)
-    showNewForm.value = false
-    toast.add({ severity: 'success', summary: 'Created', detail: `${created.name} has been added.`, life: 3000 })
+    });
+    selectContact(created);
+    showNewForm.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Created",
+      detail: `${created.name} has been added.`,
+      life: 3000,
+    });
   } catch {
-    newFormError.value = 'Failed to create contact. Please try again.'
+    newFormError.value = "Failed to create contact. Please try again.";
   } finally {
-    savingNew.value = false
+    savingNew.value = false;
   }
 }
 
 function resetNewForm() {
-  newContact.value = { name: '', address1: '', address2: '', city: '', province: '', postal_code: '' }
-  newFormError.value = ''
+  newContact.value = {
+    name: "",
+    address1: "",
+    address2: "",
+    city: "",
+    province: "",
+    postal_code: "",
+  };
+  newFormError.value = "";
 }
 </script>

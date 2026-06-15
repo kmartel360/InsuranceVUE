@@ -1,6 +1,5 @@
 <template>
   <div class="space-y-6">
-
     <!-- ── Page header ───────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4">
       <div>
@@ -9,12 +8,7 @@
           Manage categories for organising client and business documents
         </p>
       </div>
-      <Button
-        label="Add Category"
-        icon="pi pi-plus"
-        size="small"
-        @click="openCreateDialog"
-      />
+      <Button label="Add Category" icon="pi pi-plus" size="small" @click="openCreateDialog" />
     </div>
 
     <!-- ── Toolbar ───────────────────────────────────────────────────── -->
@@ -34,7 +28,6 @@
     <!-- ── Category table ────────────────────────────────────────────── -->
     <Card class="shadow-sm!">
       <template #content>
-
         <!-- Loading -->
         <div v-if="loading" class="flex justify-center py-12">
           <i class="pi pi-spin pi-spinner text-2xl text-surface-400" />
@@ -71,7 +64,9 @@
           <!-- Sort order badge -->
           <Column header="#" style="width: 56px">
             <template #body="{ data: cat }">
-              <span class="inline-flex items-center justify-center w-6 h-6 rounded text-xs font-semibold bg-surface-100 text-surface-600">
+              <span
+                class="inline-flex items-center justify-center w-6 h-6 rounded text-xs font-semibold bg-surface-100 text-surface-600"
+              >
                 {{ cat.sort_order }}
               </span>
             </template>
@@ -83,12 +78,15 @@
               <span
                 class="text-sm font-semibold text-surface-900"
                 :class="{ 'opacity-40': !cat.is_active }"
-              >{{ cat.name }}</span>
+                >{{ cat.name }}</span
+              >
               <p
                 v-if="cat.description"
                 class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-1"
                 :class="{ 'opacity-40': !cat.is_active }"
-              >{{ cat.description }}</p>
+              >
+                {{ cat.description }}
+              </p>
             </template>
           </Column>
 
@@ -107,7 +105,11 @@
           <Column header="Req. Policy" style="width: 110px" body-class="text-center">
             <template #body="{ data: cat }">
               <i
-                :class="cat.requires_policy ? 'pi pi-check text-emerald-600' : 'pi pi-minus text-surface-300'"
+                :class="
+                  cat.requires_policy
+                    ? 'pi pi-check text-emerald-600'
+                    : 'pi pi-minus text-surface-300'
+                "
                 class="text-sm"
               />
             </template>
@@ -118,7 +120,9 @@
             <template #body="{ data: cat }">
               <span
                 class="text-sm text-surface-700"
-                :class="cat.document_count > 0 ? 'font-semibold text-surface-900' : 'text-surface-300'"
+                :class="
+                  cat.document_count > 0 ? 'font-semibold text-surface-900' : 'text-surface-300'
+                "
               >
                 {{ cat.document_count }}
               </span>
@@ -165,14 +169,15 @@
                   size="small"
                   severity="danger"
                   :disabled="cat.document_count > 0"
-                  v-tooltip.top="cat.document_count > 0 ? 'Cannot delete — has documents' : 'Delete'"
+                  v-tooltip.top="
+                    cat.document_count > 0 ? 'Cannot delete — has documents' : 'Delete'
+                  "
                   @click="confirmDelete(cat)"
                 />
               </div>
             </template>
           </Column>
         </DataTable>
-
       </template>
     </Card>
 
@@ -184,7 +189,6 @@
       :modal="true"
     >
       <div class="space-y-4 pt-1">
-
         <!-- Name -->
         <div>
           <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
@@ -237,11 +241,7 @@
         <!-- Requires policy + Active flags -->
         <div class="grid grid-cols-2 gap-4">
           <div class="flex items-center gap-2.5">
-            <Checkbox
-              v-model="form.requires_policy"
-              :binary="true"
-              input-id="req-policy"
-            />
+            <Checkbox v-model="form.requires_policy" :binary="true" input-id="req-policy" />
             <div>
               <label for="req-policy" class="text-sm text-surface-700 cursor-pointer">
                 Requires Policy
@@ -257,17 +257,10 @@
             </label>
           </div>
         </div>
-
       </div>
 
       <template #footer>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          text
-          @click="closeFormDialog"
-        />
+        <Button label="Cancel" severity="secondary" size="small" text @click="closeFormDialog" />
         <Button
           :label="editingCategory ? 'Save Changes' : 'Create'"
           icon="pi pi-check"
@@ -289,7 +282,8 @@
       <div class="space-y-3 pt-1">
         <p class="text-sm text-surface-700 m-0">
           Are you sure you want to delete
-          <strong class="text-surface-900">{{ categoryToDelete?.name }}</strong>?
+          <strong class="text-surface-900">{{ categoryToDelete?.name }}</strong
+          >?
         </p>
 
         <div
@@ -298,8 +292,8 @@
         >
           <i class="pi pi-exclamation-triangle text-red-500 mt-0.5 shrink-0" />
           <p class="text-xs text-red-600 m-0">
-            This category has {{ categoryToDelete!.document_count }} document(s) and cannot be deleted.
-            Deactivate it instead.
+            This category has {{ categoryToDelete!.document_count }} document(s) and cannot be
+            deleted. Deactivate it instead.
           </p>
         </div>
         <p v-else class="text-xs text-surface-400 m-0">This action cannot be undone.</p>
@@ -323,24 +317,23 @@
         />
       </template>
     </Dialog>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import Card from 'primevue/card'
-import Button from 'primevue/button'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
-import Select from 'primevue/select'
-import Tag from 'primevue/tag'
-import Checkbox from 'primevue/checkbox'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { useToast } from 'primevue/usetoast'
+import { ref, computed, onMounted } from "vue";
+import Card from "primevue/card";
+import Button from "primevue/button";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Dialog from "primevue/dialog";
+import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
+import Select from "primevue/select";
+import Tag from "primevue/tag";
+import Checkbox from "primevue/checkbox";
+import ToggleSwitch from "primevue/toggleswitch";
+import { useToast } from "primevue/usetoast";
 import {
   getAllCategories,
   createCategory,
@@ -350,76 +343,81 @@ import {
   reorderCategories,
   type DocumentCategory,
   type DocumentCategoryForm,
-} from '@/services/documentCategoriesApi'
+} from "@/services/documentCategoriesApi";
 
 // ─── State ──────────────────────────────────────────────────────────────────
 
-const toast = useToast()
+const toast = useToast();
 
-const loading = ref(false)
-const saving = ref(false)
-const reordering = ref(false)
-const categories = ref<DocumentCategory[]>([])
-const showInactive = ref(false)
+const loading = ref(false);
+const saving = ref(false);
+const reordering = ref(false);
+const categories = ref<DocumentCategory[]>([]);
+const showInactive = ref(false);
 
 // Form / dialogs
-const showFormDialog = ref(false)
-const editingCategory = ref<DocumentCategory | null>(null)
-const showDeleteDialog = ref(false)
-const categoryToDelete = ref<DocumentCategory | null>(null)
+const showFormDialog = ref(false);
+const editingCategory = ref<DocumentCategory | null>(null);
+const showDeleteDialog = ref(false);
+const categoryToDelete = ref<DocumentCategory | null>(null);
 
 const emptyForm = (): DocumentCategoryForm => ({
-  name: '',
-  description: '',
-  category_type: 'client_document',
+  name: "",
+  description: "",
+  category_type: "client_document",
   requires_policy: false,
   sort_order: 0,
   is_active: true,
-})
+});
 
-const form = ref<DocumentCategoryForm>(emptyForm())
-const nameError = ref<string | null>(null)
+const form = ref<DocumentCategoryForm>(emptyForm());
+const nameError = ref<string | null>(null);
 
 // ─── Computed ────────────────────────────────────────────────────────────────
 
 const filteredCategories = computed(() =>
   showInactive.value ? categories.value : categories.value.filter((c) => c.is_active),
-)
+);
 
 const isFormValid = computed(() => {
-  return form.value.name.trim().length > 0 && nameError.value === null
-})
+  return form.value.name.trim().length > 0 && nameError.value === null;
+});
 
 // ─── Options ────────────────────────────────────────────────────────────────
 
 const categoryTypeOptions = [
-  { label: 'Client Documents', value: 'client_document' },
-  { label: 'Tax Documents', value: 'tax_document' },
-  { label: 'General', value: 'general' },
-]
+  { label: "Client Documents", value: "client_document" },
+  { label: "Tax Documents", value: "tax_document" },
+  { label: "General", value: "general" },
+];
 
 function categoryTypeLabel(type: string): string {
-  return { client_document: 'Client', tax_document: 'Tax', general: 'General' }[type] ?? type
+  return { client_document: "Client", tax_document: "Tax", general: "General" }[type] ?? type;
 }
 
-function categoryTypeSeverity(type: string): 'info' | 'warn' | 'secondary' {
+function categoryTypeSeverity(type: string): "info" | "warn" | "secondary" {
   return (
-    ({ client_document: 'info', tax_document: 'warn', general: 'secondary' } as const)[type] ??
-    'secondary'
-  )
+    ({ client_document: "info", tax_document: "warn", general: "secondary" } as const)[type] ??
+    "secondary"
+  );
 }
 
 // ─── Load ────────────────────────────────────────────────────────────────────
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    const data = await getAllCategories()
-    categories.value = data.sort((a, b) => a.sort_order - b.sort_order)
+    const data = await getAllCategories();
+    categories.value = data.sort((a, b) => a.sort_order - b.sort_order);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load categories', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load categories",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
@@ -433,95 +431,116 @@ function applyFilter() {
 
 async function onRowReorder(event: { value: DocumentCategory[] }) {
   // event.value is the full re-ordered array of the currently displayed rows
-  const reordered = event.value.map((cat, idx) => ({ ...cat, sort_order: idx + 1 }))
+  const reordered = event.value.map((cat, idx) => ({ ...cat, sort_order: idx + 1 }));
 
   // Update local state immediately for snappy UI
   if (showInactive.value) {
-    categories.value = reordered
+    categories.value = reordered;
   } else {
-    const inactive = categories.value.filter((c) => !c.is_active)
+    const inactive = categories.value.filter((c) => !c.is_active);
     // Recompute sort_order for inactive items to sit after active ones
-    const maxActive = reordered.length
-    const inactiveWithOrder = inactive.map((c, i) => ({ ...c, sort_order: maxActive + i + 1 }))
-    categories.value = [...reordered, ...inactiveWithOrder]
+    const maxActive = reordered.length;
+    const inactiveWithOrder = inactive.map((c, i) => ({ ...c, sort_order: maxActive + i + 1 }));
+    categories.value = [...reordered, ...inactiveWithOrder];
   }
 
-  const updates = reordered.map((c) => ({ id: c.id, sort_order: c.sort_order }))
-  reordering.value = true
+  const updates = reordered.map((c) => ({ id: c.id, sort_order: c.sort_order }));
+  reordering.value = true;
   try {
-    await reorderCategories(updates)
-    toast.add({ severity: 'success', summary: 'Reordered', detail: 'Category order saved', life: 3000 })
+    await reorderCategories(updates);
+    toast.add({
+      severity: "success",
+      summary: "Reordered",
+      detail: "Category order saved",
+      life: 3000,
+    });
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save order — reloading', life: 4000 })
-    await load()
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to save order — reloading",
+      life: 4000,
+    });
+    await load();
   } finally {
-    reordering.value = false
+    reordering.value = false;
   }
 }
 
 // ─── Create / Edit ───────────────────────────────────────────────────────────
 
 function openCreateDialog() {
-  editingCategory.value = null
+  editingCategory.value = null;
   const nextOrder =
-    categories.value.length > 0 ? Math.max(...categories.value.map((c) => c.sort_order)) + 1 : 1
-  form.value = { ...emptyForm(), sort_order: nextOrder }
-  nameError.value = null
-  showFormDialog.value = true
+    categories.value.length > 0 ? Math.max(...categories.value.map((c) => c.sort_order)) + 1 : 1;
+  form.value = { ...emptyForm(), sort_order: nextOrder };
+  nameError.value = null;
+  showFormDialog.value = true;
 }
 
 function openEditDialog(cat: DocumentCategory) {
-  editingCategory.value = cat
+  editingCategory.value = cat;
   form.value = {
     name: cat.name,
-    description: cat.description ?? '',
+    description: cat.description ?? "",
     category_type: cat.category_type,
     requires_policy: cat.requires_policy,
     sort_order: cat.sort_order,
     is_active: cat.is_active,
-  }
-  nameError.value = null
-  showFormDialog.value = true
+  };
+  nameError.value = null;
+  showFormDialog.value = true;
 }
 
 function closeFormDialog() {
-  showFormDialog.value = false
-  editingCategory.value = null
-  form.value = emptyForm()
-  nameError.value = null
+  showFormDialog.value = false;
+  editingCategory.value = null;
+  form.value = emptyForm();
+  nameError.value = null;
 }
 
 function validateName() {
-  const v = form.value.name
+  const v = form.value.name;
   if (!v.trim()) {
-    nameError.value = 'Name is required'
+    nameError.value = "Name is required";
   } else if (!/^[A-Z0-9 _-]+$/.test(v)) {
-    nameError.value = 'Uppercase letters, numbers, spaces, hyphens, and underscores only'
+    nameError.value = "Uppercase letters, numbers, spaces, hyphens, and underscores only";
   } else {
-    nameError.value = null
+    nameError.value = null;
   }
 }
 
 async function saveCategory() {
-  validateName()
-  if (!isFormValid.value) return
+  validateName();
+  if (!isFormValid.value) return;
 
-  saving.value = true
+  saving.value = true;
   try {
     if (editingCategory.value) {
-      await updateCategory(editingCategory.value.id, form.value)
-      toast.add({ severity: 'success', summary: 'Saved', detail: `"${form.value.name}" updated`, life: 3000 })
+      await updateCategory(editingCategory.value.id, form.value);
+      toast.add({
+        severity: "success",
+        summary: "Saved",
+        detail: `"${form.value.name}" updated`,
+        life: 3000,
+      });
     } else {
-      await createCategory(form.value)
-      toast.add({ severity: 'success', summary: 'Created', detail: `"${form.value.name}" created`, life: 3000 })
+      await createCategory(form.value);
+      toast.add({
+        severity: "success",
+        summary: "Created",
+        detail: `"${form.value.name}" created`,
+        life: 3000,
+      });
     }
-    await load()
-    closeFormDialog()
+    await load();
+    closeFormDialog();
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Failed to save category'
-    toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+    const msg =
+      err?.response?.data?.error ?? err?.response?.data?.message ?? "Failed to save category";
+    toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
@@ -529,38 +548,53 @@ async function saveCategory() {
 
 async function handleToggleActive(cat: DocumentCategory) {
   try {
-    await toggleCategoryActive(cat.id)
-    const verb = cat.is_active ? 'deactivated' : 'activated'
-    toast.add({ severity: 'success', summary: 'Updated', detail: `"${cat.name}" ${verb}`, life: 3000 })
-    await load()
+    await toggleCategoryActive(cat.id);
+    const verb = cat.is_active ? "deactivated" : "activated";
+    toast.add({
+      severity: "success",
+      summary: "Updated",
+      detail: `"${cat.name}" ${verb}`,
+      life: 3000,
+    });
+    await load();
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update status', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to update status",
+      life: 4000,
+    });
   }
 }
 
 // ─── Delete ──────────────────────────────────────────────────────────────────
 
 function confirmDelete(cat: DocumentCategory) {
-  categoryToDelete.value = cat
-  showDeleteDialog.value = true
+  categoryToDelete.value = cat;
+  showDeleteDialog.value = true;
 }
 
 async function executeDelete() {
-  if (!categoryToDelete.value) return
+  if (!categoryToDelete.value) return;
   try {
-    await deleteCategory(categoryToDelete.value.id)
-    toast.add({ severity: 'success', summary: 'Deleted', detail: `"${categoryToDelete.value.name}" deleted`, life: 3000 })
-    await load()
+    await deleteCategory(categoryToDelete.value.id);
+    toast.add({
+      severity: "success",
+      summary: "Deleted",
+      detail: `"${categoryToDelete.value.name}" deleted`,
+      life: 3000,
+    });
+    await load();
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? 'Failed to delete category'
-    toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+    const msg = err?.response?.data?.error ?? "Failed to delete category";
+    toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
   } finally {
-    showDeleteDialog.value = false
-    categoryToDelete.value = null
+    showDeleteDialog.value = false;
+    categoryToDelete.value = null;
   }
 }
 
 // ─── Init ────────────────────────────────────────────────────────────────────
 
-onMounted(load)
+onMounted(load);
 </script>

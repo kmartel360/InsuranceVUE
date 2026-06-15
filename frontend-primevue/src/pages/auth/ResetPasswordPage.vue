@@ -17,22 +17,37 @@
             <Message severity="error" :closable="false">
               This reset link is invalid or has expired.
             </Message>
-            <Button label="Request a new link" class="w-full" @click="router.push('/forgot-password')" />
+            <Button
+              label="Request a new link"
+              class="w-full"
+              @click="router.push('/forgot-password')"
+            />
           </div>
 
           <!-- Success state -->
           <div v-else-if="success" class="text-center space-y-4">
-            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 mx-auto">
+            <div
+              class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 mx-auto"
+            >
               <i class="pi pi-check text-green-600 text-xl" />
             </div>
-            <p class="text-sm text-surface-700">Your password has been reset. You can now sign in.</p>
-            <Button label="Sign in" icon="pi pi-sign-in" class="w-full" @click="router.push('/login')" />
+            <p class="text-sm text-surface-700">
+              Your password has been reset. You can now sign in.
+            </p>
+            <Button
+              label="Sign in"
+              icon="pi pi-sign-in"
+              class="w-full"
+              @click="router.push('/login')"
+            />
           </div>
 
           <!-- Form state -->
           <form v-else @submit.prevent="handleSubmit" class="space-y-4">
             <div class="flex flex-col gap-1">
-              <label for="password" class="text-sm font-medium text-surface-700">New password</label>
+              <label for="password" class="text-sm font-medium text-surface-700"
+                >New password</label
+              >
               <Password
                 id="password"
                 v-model="form.password"
@@ -50,7 +65,9 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label for="confirm" class="text-sm font-medium text-surface-700">Confirm password</label>
+              <label for="confirm" class="text-sm font-medium text-surface-700"
+                >Confirm password</label
+              >
               <Password
                 id="confirm"
                 v-model="form.confirm"
@@ -83,49 +100,49 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { api } from '@/services/api'
+import { ref, reactive, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { api } from "@/services/api";
 
-const router = useRouter()
-const route = useRoute()
+const router = useRouter();
+const route = useRoute();
 
-const token = ref('')
-const loading = ref(false)
-const success = ref(false)
-const serverError = ref('')
-const form = reactive({ password: '', confirm: '' })
-const errors = reactive({ password: '', confirm: '' })
+const token = ref("");
+const loading = ref(false);
+const success = ref(false);
+const serverError = ref("");
+const form = reactive({ password: "", confirm: "" });
+const errors = reactive({ password: "", confirm: "" });
 
 onMounted(() => {
-  token.value = (route.query.token as string) ?? ''
-})
+  token.value = (route.query.token as string) ?? "";
+});
 
 function validate(): boolean {
-  errors.password = form.password ? '' : 'Password is required'
-  errors.confirm = form.confirm ? '' : 'Please confirm your password'
+  errors.password = form.password ? "" : "Password is required";
+  errors.confirm = form.confirm ? "" : "Please confirm your password";
   if (form.password && form.confirm && form.password !== form.confirm) {
-    errors.confirm = 'Passwords do not match'
+    errors.confirm = "Passwords do not match";
   }
-  return !errors.password && !errors.confirm
+  return !errors.password && !errors.confirm;
 }
 
 async function handleSubmit() {
-  serverError.value = ''
-  if (!validate()) return
+  serverError.value = "";
+  if (!validate()) return;
 
-  loading.value = true
+  loading.value = true;
   try {
-    await api.post('/auth/reset-password', {
+    await api.post("/auth/reset-password", {
       reset_token: token.value,
       new_password: form.password,
-    })
-    success.value = true
+    });
+    success.value = true;
   } catch (err: any) {
-    const msg = err?.response?.data?.error ?? 'Something went wrong. The link may have expired.'
-    serverError.value = msg
+    const msg = err?.response?.data?.error ?? "Something went wrong. The link may have expired.";
+    serverError.value = msg;
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 </script>

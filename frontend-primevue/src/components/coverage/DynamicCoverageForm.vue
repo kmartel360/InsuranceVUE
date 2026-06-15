@@ -11,7 +11,9 @@
         <template #content>
           <div class="grid grid-cols-2 gap-4">
             <div>
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+              <label
+                class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >
                 Insurance Company
               </label>
               <AutoComplete
@@ -31,11 +33,7 @@
       <template v-if="layoutMode === 'tabs'">
         <Tabs :value="activeTab" @update:value="activeTab = $event as number">
           <TabList>
-            <Tab
-              v-for="(section, idx) in schema.sections"
-              :key="section.key"
-              :value="idx"
-            >
+            <Tab v-for="(section, idx) in schema.sections" :key="section.key" :value="idx">
               {{ section.label || `Section ${idx + 1}` }}
             </Tab>
           </TabList>
@@ -78,12 +76,18 @@
               ]"
               @click="goToPage(idx)"
             >
-              <span :class="[
-                'w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
-                currentPage === idx ? 'bg-white/20' : '',
-              ]">{{ idx + 1 }}</span>
+              <span
+                :class="[
+                  'w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+                  currentPage === idx ? 'bg-white/20' : '',
+                ]"
+                >{{ idx + 1 }}</span
+              >
               <span>{{ page.label }}</span>
-              <i v-if="completedPages.has(idx) && currentPage !== idx" class="pi pi-check text-xs" />
+              <i
+                v-if="completedPages.has(idx) && currentPage !== idx"
+                class="pi pi-check text-xs"
+              />
             </button>
             <div v-if="idx < pages.length - 1" class="h-px flex-1 min-w-4 bg-surface-200" />
           </template>
@@ -109,14 +113,11 @@
             :disabled="currentPage === 0"
             @click="currentPage--"
           />
-          <span class="text-xs text-surface-400">Page {{ currentPage + 1 }} of {{ pages.length }}</span>
+          <span class="text-xs text-surface-400"
+            >Page {{ currentPage + 1 }} of {{ pages.length }}</span
+          >
           <template v-if="currentPage < pages.length - 1">
-            <Button
-              label="Next"
-              icon="pi pi-arrow-right"
-              icon-pos="right"
-              @click="advancePage"
-            />
+            <Button label="Next" icon="pi pi-arrow-right" icon-pos="right" @click="advancePage" />
           </template>
           <template v-else>
             <Button label="Save" icon="pi pi-check" :loading="saving" @click="save" />
@@ -148,67 +149,64 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import {
-  getPolicyCoverage,
-  upsertPolicyCoverage,
-} from '@/services/coverageSchemaApi'
-import type { CoverageSchemaRecord, CoverageSectionDef } from '@/services/coverageSchemaApi'
-import DynamicCoverageSection from './DynamicCoverageSection.vue'
-import { api } from '@/services/api'
+import { ref, reactive, computed, watch, onMounted } from "vue";
+import { useToast } from "primevue/usetoast";
+import { getPolicyCoverage, upsertPolicyCoverage } from "@/services/coverageSchemaApi";
+import type { CoverageSchemaRecord, CoverageSectionDef } from "@/services/coverageSchemaApi";
+import DynamicCoverageSection from "./DynamicCoverageSection.vue";
+import { api } from "@/services/api";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
 const props = withDefaults(
   defineProps<{
-    policyId: number
-    schemaSlug: string
+    policyId: number;
+    schemaSlug: string;
     /** Show insurance company selector at the top */
-    showInsurer?: boolean
+    showInsurer?: boolean;
   }>(),
-  { showInsurer: false }
-)
+  { showInsurer: false },
+);
 
 const emit = defineEmits<{
-  saved: [formData: Record<string, unknown>]
-}>()
+  saved: [formData: Record<string, unknown>];
+}>();
 
-const toast = useToast()
+const toast = useToast();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const loading = ref(true)
-const saving = ref(false)
-const schema = ref<CoverageSchemaRecord | null>(null)
+const loading = ref(true);
+const saving = ref(false);
+const schema = ref<CoverageSchemaRecord | null>(null);
 /** Flat map: section_key → { field_key: value } */
-const formData = reactive<Record<string, Record<string, unknown>>>({})
-const originalJson = ref('')
+const formData = reactive<Record<string, Record<string, unknown>>>({});
+const originalJson = ref("");
 
-const selectedInsurer = ref<{ id: number; name: string } | null>(null)
-const insurerSuggestions = ref<Array<{ id: number; name: string }>>([])
+const selectedInsurer = ref<{ id: number; name: string } | null>(null);
+const insurerSuggestions = ref<Array<{ id: number; name: string }>>([]);
 
 // ─── Layout helpers ───────────────────────────────────────────────────────────
 
-const layoutMode = computed(() => schema.value?.layout_mode ?? 'sections')
+const layoutMode = computed(() => schema.value?.layout_mode ?? "sections");
 
 // Tabs
-const activeTab = ref(0)
+const activeTab = ref(0);
 
 // Pages — group sections by their `page` number (1-based); sections with no
 // page number or page === 1 fall onto page 1.
 interface PageGroup {
-  label: string
-  sections: CoverageSectionDef[]
+  label: string;
+  sections: CoverageSectionDef[];
 }
 
 const pages = computed<PageGroup[]>(() => {
-  if (!schema.value) return []
-  const map = new Map<number, CoverageSectionDef[]>()
+  if (!schema.value) return [];
+  const map = new Map<number, CoverageSectionDef[]>();
   for (const section of schema.value.sections) {
-    const p = section.page ?? 1
-    if (!map.has(p)) map.set(p, [])
-    map.get(p)!.push(section)
+    const p = section.page ?? 1;
+    if (!map.has(p)) map.set(p, []);
+    map.get(p)!.push(section);
   }
   // Sort by page number and build labels
   return [...map.entries()]
@@ -216,125 +214,134 @@ const pages = computed<PageGroup[]>(() => {
     .map(([pageNum, sections]) => ({
       label: `Page ${pageNum}`,
       sections,
-    }))
-})
+    }));
+});
 
-const currentPage = ref(0)
-const completedPages = ref(new Set<number>())
+const currentPage = ref(0);
+const completedPages = ref(new Set<number>());
 
-const currentPageSections = computed<CoverageSectionDef[]>(() =>
-  pages.value[currentPage.value]?.sections ?? []
-)
+const currentPageSections = computed<CoverageSectionDef[]>(
+  () => pages.value[currentPage.value]?.sections ?? [],
+);
 
 function goToPage(idx: number) {
   if (idx < currentPage.value || completedPages.value.has(idx - 1) || idx === 0) {
-    currentPage.value = idx
+    currentPage.value = idx;
   }
 }
 
 function advancePage() {
-  completedPages.value.add(currentPage.value)
-  currentPage.value++
+  completedPages.value.add(currentPage.value);
+  currentPage.value++;
 }
 
 // Reset pagination when schema changes
 watch(schema, () => {
-  currentPage.value = 0
-  completedPages.value = new Set()
-  activeTab.value = 0
-})
+  currentPage.value = 0;
+  completedPages.value = new Set();
+  activeTab.value = 0;
+});
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    const listRes = await api.get('/coverage-schemas', { params: { active_only: 'false' } })
-    const found = (listRes.data.data as CoverageSchemaRecord[]).find(s => s.slug === props.schemaSlug)
-    if (!found) throw new Error('Schema not found')
-    schema.value = found
+    const listRes = await api.get("/coverage-schemas", { params: { active_only: "false" } });
+    const found = (listRes.data.data as CoverageSchemaRecord[]).find(
+      (s) => s.slug === props.schemaSlug,
+    );
+    if (!found) throw new Error("Schema not found");
+    schema.value = found;
 
     for (const sec of found.sections) {
-      if (!formData[sec.key]) formData[sec.key] = {}
+      if (!formData[sec.key]) formData[sec.key] = {};
     }
 
-    const existing = await getPolicyCoverage(props.policyId, props.schemaSlug)
+    const existing = await getPolicyCoverage(props.policyId, props.schemaSlug);
     if (existing) {
-      const saved = existing.form_data as Record<string, unknown>
+      const saved = existing.form_data as Record<string, unknown>;
       for (const sec of found.sections) {
-        const secSaved = saved[sec.key]
-        if (secSaved && typeof secSaved === 'object') {
-          formData[sec.key] = { ...(secSaved as Record<string, unknown>) }
+        const secSaved = saved[sec.key];
+        if (secSaved && typeof secSaved === "object") {
+          formData[sec.key] = { ...(secSaved as Record<string, unknown>) };
         }
       }
       if (existing.insurance_company_id) {
-        selectedInsurer.value = { id: existing.insurance_company_id, name: '' }
+        selectedInsurer.value = { id: existing.insurance_company_id, name: "" };
       }
     }
-    originalJson.value = JSON.stringify(formData)
+    originalJson.value = JSON.stringify(formData);
   } catch (err: unknown) {
-    const msg = (err as { message?: string })?.message ?? 'Failed to load coverage data'
-    if (msg !== 'Schema not found') {
-      toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+    const msg = (err as { message?: string })?.message ?? "Failed to load coverage data";
+    if (msg !== "Schema not found") {
+      toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
     }
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
-onMounted(load)
-watch(() => [props.policyId, props.schemaSlug], load)
+onMounted(load);
+watch(() => [props.policyId, props.schemaSlug], load);
 
 // ─── Section helpers ──────────────────────────────────────────────────────────
 
 function getSectionData(sectionKey: string): Record<string, unknown> {
-  return formData[sectionKey] ?? {}
+  return formData[sectionKey] ?? {};
 }
 
 function onSectionUpdate(sectionKey: string, data: Record<string, unknown>) {
-  formData[sectionKey] = data
+  formData[sectionKey] = data;
 }
 
 // ─── Insurer autocomplete ─────────────────────────────────────────────────────
 
 async function searchInsurers(event: { query: string }) {
   try {
-    const res = await api.get('/insurance-companies', { params: { search: event.query, per_page: 20 } })
+    const res = await api.get("/insurance-companies", {
+      params: { search: event.query, per_page: 20 },
+    });
     insurerSuggestions.value = (res.data.data ?? res.data).map(
-      (c: { id: number; name: string }) => ({ id: c.id, name: c.name })
-    )
+      (c: { id: number; name: string }) => ({ id: c.id, name: c.name }),
+    );
   } catch {
-    insurerSuggestions.value = []
+    insurerSuggestions.value = [];
   }
 }
 
 // ─── Save / Reset ─────────────────────────────────────────────────────────────
 
 async function save() {
-  saving.value = true
+  saving.value = true;
   try {
-    const nested: Record<string, unknown> = {}
+    const nested: Record<string, unknown> = {};
     for (const key of Object.keys(formData)) {
-      nested[key] = { ...formData[key] }
+      nested[key] = { ...formData[key] };
     }
     await upsertPolicyCoverage(props.policyId, props.schemaSlug, {
       form_data: nested,
       insurance_company_id: selectedInsurer.value?.id ?? null,
-    })
-    originalJson.value = JSON.stringify(formData)
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Coverage data saved', life: 3000 })
-    emit('saved', nested)
+    });
+    originalJson.value = JSON.stringify(formData);
+    toast.add({ severity: "success", summary: "Saved", detail: "Coverage data saved", life: 3000 });
+    emit("saved", nested);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save coverage data', life: 5000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to save coverage data",
+      life: 5000,
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 function reset() {
-  const original = JSON.parse(originalJson.value) as Record<string, Record<string, unknown>>
+  const original = JSON.parse(originalJson.value) as Record<string, Record<string, unknown>>;
   for (const key of Object.keys(formData)) {
-    formData[key] = original[key] ?? {}
+    formData[key] = original[key] ?? {};
   }
 }
 </script>

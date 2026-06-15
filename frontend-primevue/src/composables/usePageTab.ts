@@ -1,6 +1,6 @@
-import { watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { useTabStore } from '@/stores/tabs'
+import { watch } from "vue";
+import { useRoute } from "vue-router";
+import { useTabStore } from "@/stores/tabs";
 
 /**
  * Call inside a page component's setup() to register the page as a tab
@@ -12,11 +12,11 @@ import { useTabStore } from '@/stores/tabs'
  * setTabTitle(`Smith, John`)
  */
 export function usePageTab() {
-  const route = useRoute()
-  const tabStore = useTabStore()
+  const route = useRoute();
+  const tabStore = useTabStore();
 
   function setTabTitle(title: string) {
-    tabStore.setTitle(route.fullPath, title)
+    tabStore.setTitle(route.fullPath, title);
   }
 
   // Also update if the route itself changes (e.g. query param tabs)
@@ -24,9 +24,9 @@ export function usePageTab() {
     () => route.fullPath,
     () => {
       // Reset to meta title on navigation
-      tabStore.setTitle(route.fullPath, String(route.meta.title ?? 'Page'))
-    }
-  )
+      tabStore.setTitle(route.fullPath, String(route.meta.title ?? "Page"));
+    },
+  );
 
-  return { setTabTitle }
+  return { setTabTitle };
 }

@@ -4,7 +4,9 @@
     <div class="flex items-start justify-between">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Data Cleanup</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Delete individual transactions or entire policies — irreversible</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          Delete individual transactions or entire policies — irreversible
+        </p>
       </div>
       <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200">
         <i class="pi pi-exclamation-triangle text-red-600 text-xs" />
@@ -15,7 +17,9 @@
     <!-- Search -->
     <Card class="!shadow-sm">
       <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Find Policy</span>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+          >Find Policy</span
+        >
       </template>
       <template #content>
         <div class="flex gap-3">
@@ -27,7 +31,9 @@
           />
           <Button label="Search" icon="pi pi-search" :loading="searching" @click="search" />
         </div>
-        <p v-if="searched && results.length === 0" class="text-sm text-surface-500 mt-3">No policies found.</p>
+        <p v-if="searched && results.length === 0" class="text-sm text-surface-500 mt-3">
+          No policies found.
+        </p>
       </template>
     </Card>
 
@@ -41,7 +47,12 @@
               class="flex items-center gap-1.5 shrink-0 text-surface-400 hover:text-surface-700 border-none bg-transparent cursor-pointer p-0"
               @click="toggleExpand(policy)"
             >
-              <i :class="['pi text-xs', expandedId === policy.id ? 'pi-chevron-down' : 'pi-chevron-right']" />
+              <i
+                :class="[
+                  'pi text-xs',
+                  expandedId === policy.id ? 'pi-chevron-down' : 'pi-chevron-right',
+                ]"
+              />
             </button>
             <div class="flex-1 grid grid-cols-2 md:grid-cols-6 gap-3 min-w-0">
               <div>
@@ -58,19 +69,29 @@
               </div>
               <div>
                 <p class="text-xs text-surface-400 m-0">Client</p>
-                <p class="text-sm text-surface-700 m-0">{{ policy.client_name ?? policy.client_customer_code }}</p>
+                <p class="text-sm text-surface-700 m-0">
+                  {{ policy.client_name ?? policy.client_customer_code }}
+                </p>
               </div>
               <div>
                 <p class="text-xs text-surface-400 m-0">Insurer</p>
-                <p class="text-sm text-surface-500 m-0">{{ policy.insurance_company_name ?? '—' }}</p>
+                <p class="text-sm text-surface-500 m-0">
+                  {{ policy.insurance_company_name ?? "—" }}
+                </p>
               </div>
               <div>
                 <p class="text-xs text-surface-400 m-0">Status</p>
-                <Tag :severity="statusSeverity(policy.policy_status)" :value="policy.policy_status ?? '—'" class="mt-0.5" />
+                <Tag
+                  :severity="statusSeverity(policy.policy_status)"
+                  :value="policy.policy_status ?? '—'"
+                  class="mt-0.5"
+                />
               </div>
               <div>
                 <p class="text-xs text-surface-400 m-0">Events</p>
-                <p class="text-sm text-surface-700 m-0">{{ eventsMap[policy.id]?.length ?? '…' }}</p>
+                <p class="text-sm text-surface-700 m-0">
+                  {{ eventsMap[policy.id]?.length ?? "…" }}
+                </p>
               </div>
             </div>
             <!-- Delete whole policy -->
@@ -86,34 +107,40 @@
 
           <!-- Expanded events sub-table -->
           <div v-if="expandedId === policy.id" class="mt-4 border-t pt-4">
-            <p v-if="loadingEvents === policy.id" class="text-sm text-surface-500">Loading transactions…</p>
+            <p v-if="loadingEvents === policy.id" class="text-sm text-surface-500">
+              Loading transactions…
+            </p>
             <DataTable
               v-else-if="eventsMap[policy.id]?.length"
               :value="eventsMap[policy.id]"
               size="small"
               class="text-xs"
             >
-              <Column field="transaction_type" header="Type" style="width:80px">
+              <Column field="transaction_type" header="Type" style="width: 80px">
                 <template #body="{ data }">
                   <span class="font-semibold text-surface-900">{{ data.transaction_type }}</span>
                 </template>
               </Column>
-              <Column field="transaction_date" header="Date" style="width:110px">
+              <Column field="transaction_date" header="Date" style="width: 110px">
                 <template #body="{ data }">
-                  <span class="text-surface-700">{{ data.transaction_date ?? data.start_date ?? '—' }}</span>
+                  <span class="text-surface-700">{{
+                    data.transaction_date ?? data.start_date ?? "—"
+                  }}</span>
                 </template>
               </Column>
-              <Column field="premium" header="Premium" style="width:120px">
+              <Column field="premium" header="Premium" style="width: 120px">
                 <template #body="{ data }">
-                  <span class="font-semibold text-surface-900">{{ formatCurrency(data.premium) }}</span>
+                  <span class="font-semibold text-surface-900">{{
+                    formatCurrency(data.premium)
+                  }}</span>
                 </template>
               </Column>
-              <Column field="statement_month" header="Stmt Month" style="width:110px">
+              <Column field="statement_month" header="Stmt Month" style="width: 110px">
                 <template #body="{ data }">
-                  <span class="text-surface-500">{{ data.statement_month ?? '—' }}</span>
+                  <span class="text-surface-500">{{ data.statement_month ?? "—" }}</span>
                 </template>
               </Column>
-              <Column header="" style="width:130px">
+              <Column header="" style="width: 130px">
                 <template #body="{ data }">
                   <Button
                     icon="pi pi-trash"
@@ -133,13 +160,22 @@
     </div>
 
     <!-- Confirm dialog -->
-    <Dialog v-model:visible="confirmVisible" :header="confirmTitle" :style="{ width: '480px' }" modal>
+    <Dialog
+      v-model:visible="confirmVisible"
+      :header="confirmTitle"
+      :style="{ width: '480px' }"
+      modal
+    >
       <div class="space-y-4">
         <p class="text-sm text-surface-700 m-0">{{ confirmMessage }}</p>
         <div class="p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p class="text-xs font-semibold text-red-700 mb-1">Type <strong>{{ confirmKey }}</strong> to confirm:</p>
+          <p class="text-xs font-semibold text-red-700 mb-1">
+            Type <strong>{{ confirmKey }}</strong> to confirm:
+          </p>
           <InputText v-model="confirmInput" class="w-full" :placeholder="confirmKey" />
-          <p v-if="confirmInput && confirmInput !== confirmKey" class="text-xs text-red-600 mt-1">Does not match.</p>
+          <p v-if="confirmInput && confirmInput !== confirmKey" class="text-xs text-red-600 mt-1">
+            Does not match.
+          </p>
         </div>
       </div>
       <template #footer>
@@ -158,161 +194,180 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import Card from 'primevue/card'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Tag from 'primevue/tag'
-import Dialog from 'primevue/dialog'
-import { useToast } from 'primevue/usetoast'
-import { api } from '@/services/api'
+import { ref, reactive } from "vue";
+import Card from "primevue/card";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Tag from "primevue/tag";
+import Dialog from "primevue/dialog";
+import { useToast } from "primevue/usetoast";
+import { api } from "@/services/api";
 
-const toast = useToast()
+const toast = useToast();
 
 // ── Search ────────────────────────────────────────────────────────────────────
-const searchQuery = ref('')
-const searching   = ref(false)
-const searched    = ref(false)
-const results     = ref<any[]>([])
+const searchQuery = ref("");
+const searching = ref(false);
+const searched = ref(false);
+const results = ref<any[]>([]);
 
 // ── Expanded events ───────────────────────────────────────────────────────────
-const expandedId   = ref<number | null>(null)
-const loadingEvents = ref<number | null>(null)
-const eventsMap    = reactive<Record<number, any[]>>({})
+const expandedId = ref<number | null>(null);
+const loadingEvents = ref<number | null>(null);
+const eventsMap = reactive<Record<number, any[]>>({});
 
 // ── Confirm dialog ────────────────────────────────────────────────────────────
-const confirmVisible = ref(false)
-const confirmTitle   = ref('')
-const confirmMessage = ref('')
-const confirmKey     = ref('')
-const confirmInput   = ref('')
-const deleting       = ref(false)
-let   pendingAction: (() => Promise<void>) | null = null
+const confirmVisible = ref(false);
+const confirmTitle = ref("");
+const confirmMessage = ref("");
+const confirmKey = ref("");
+const confirmInput = ref("");
+const deleting = ref(false);
+let pendingAction: (() => Promise<void>) | null = null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 function statusSeverity(status: string | null): string {
   switch (status) {
-    case 'active':    return 'success'
-    case 'cancelled': return 'danger'
-    case 'lapsed':    return 'warn'
-    case 'quoted':    return 'info'
-    default:          return 'secondary'
+    case "active":
+      return "success";
+    case "cancelled":
+      return "danger";
+    case "lapsed":
+      return "warn";
+    case "quoted":
+      return "info";
+    default:
+      return "secondary";
   }
 }
 
 function formatCurrency(val: number | null | string): string {
-  const n = Number(val)
-  if (val == null || isNaN(n)) return '—'
-  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(n)
+  const n = Number(val);
+  if (val == null || isNaN(n)) return "—";
+  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(n);
 }
 
 async function search() {
-  if (!searchQuery.value.trim()) return
-  searching.value = true
-  searched.value  = false
-  expandedId.value = null
+  if (!searchQuery.value.trim()) return;
+  searching.value = true;
+  searched.value = false;
+  expandedId.value = null;
   try {
-    const res = await api.get('/policies', {
-      params: { 'filter[policy_number_icontains]': searchQuery.value.trim(), per_page: 20 },
-    })
-    results.value = res.data.policies ?? res.data.data ?? res.data ?? []
-    searched.value = true
+    const res = await api.get("/policies", {
+      params: { "filter[policy_number_icontains]": searchQuery.value.trim(), per_page: 20 },
+    });
+    results.value = res.data.policies ?? res.data.data ?? res.data ?? [];
+    searched.value = true;
     // Pre-load events for all returned policies
-    results.value.forEach(p => loadEventsFor(p.id))
+    results.value.forEach((p) => loadEventsFor(p.id));
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Search failed', detail: err?.response?.data?.message ?? String(err), life: 5000 })
+    toast.add({
+      severity: "error",
+      summary: "Search failed",
+      detail: err?.response?.data?.message ?? String(err),
+      life: 5000,
+    });
   } finally {
-    searching.value = false
+    searching.value = false;
   }
 }
 
 async function loadEventsFor(policyId: number) {
-  if (eventsMap[policyId]) return
-  loadingEvents.value = policyId
+  if (eventsMap[policyId]) return;
+  loadingEvents.value = policyId;
   try {
-    const res = await api.get('/policy-events', { params: { policy_id: policyId, per_page: 200 } })
-    eventsMap[policyId] = res.data ?? []
+    const res = await api.get("/policy-events", { params: { policy_id: policyId, per_page: 200 } });
+    eventsMap[policyId] = res.data ?? [];
   } catch {
-    eventsMap[policyId] = []
+    eventsMap[policyId] = [];
   } finally {
-    if (loadingEvents.value === policyId) loadingEvents.value = null
+    if (loadingEvents.value === policyId) loadingEvents.value = null;
   }
 }
 
 async function toggleExpand(policy: any) {
   if (expandedId.value === policy.id) {
-    expandedId.value = null
-    return
+    expandedId.value = null;
+    return;
   }
-  expandedId.value = policy.id
-  await loadEventsFor(policy.id)
+  expandedId.value = policy.id;
+  await loadEventsFor(policy.id);
 }
 
 // ── Delete single event ────────────────────────────────────────────────────────
 function promptDeleteEvent(policy: any, event: any) {
-  confirmTitle.value   = 'Delete Transaction'
-  confirmMessage.value = `This will permanently delete the ${event.transaction_type} event for policy ${policy.policy_number}.`
-  confirmKey.value     = event.transaction_type
-  confirmInput.value   = ''
+  confirmTitle.value = "Delete Transaction";
+  confirmMessage.value = `This will permanently delete the ${event.transaction_type} event for policy ${policy.policy_number}.`;
+  confirmKey.value = event.transaction_type;
+  confirmInput.value = "";
   pendingAction = async () => {
-    await api.delete(`/policy-events/${event.id}`)
+    await api.delete(`/policy-events/${event.id}`);
     // Remove from local events list
-    eventsMap[policy.id] = (eventsMap[policy.id] ?? []).filter((e: any) => e.id !== event.id)
-    toast.add({ severity: 'success', summary: 'Transaction deleted', detail: `${event.transaction_type} removed from ${policy.policy_number}.`, life: 5000 })
-  }
-  confirmVisible.value = true
+    eventsMap[policy.id] = (eventsMap[policy.id] ?? []).filter((e: any) => e.id !== event.id);
+    toast.add({
+      severity: "success",
+      summary: "Transaction deleted",
+      detail: `${event.transaction_type} removed from ${policy.policy_number}.`,
+      life: 5000,
+    });
+  };
+  confirmVisible.value = true;
 }
 
 // ── Delete whole policy ────────────────────────────────────────────────────────
 function promptDeletePolicy(policy: any) {
-  const isRenewal = policy.term_type === 'RWL' || policy.is_renewal
+  const isRenewal = policy.term_type === "RWL" || policy.is_renewal;
   const renewalNote = isRenewal
     ? ' The prior term (same policy number, status "renewed") will be restored to active.'
-    : ''
-  confirmTitle.value   = 'Delete Entire Policy'
-  confirmMessage.value = `This will permanently delete policy ${policy.policy_number} (${policy.term_type ?? 'term'}) and ALL of its transactions, commission records, and ledger entries.${renewalNote}`
-  confirmKey.value     = policy.policy_number
-  confirmInput.value   = ''
+    : "";
+  confirmTitle.value = "Delete Entire Policy";
+  confirmMessage.value = `This will permanently delete policy ${policy.policy_number} (${policy.term_type ?? "term"}) and ALL of its transactions, commission records, and ledger entries.${renewalNote}`;
+  confirmKey.value = policy.policy_number;
+  confirmInput.value = "";
   pendingAction = async () => {
-    const res = await api.post(`/admin/policies/${policy.id}/hard-delete`)
-    const d = res.data.deleted
-    const restored = res.data.prior_term_restored
+    const res = await api.post(`/admin/policies/${policy.id}/hard-delete`);
+    const d = res.data.deleted;
+    const restored = res.data.prior_term_restored;
 
-    results.value = results.value.filter(p => p.id !== policy.id)
-    delete eventsMap[policy.id]
+    results.value = results.value.filter((p) => p.id !== policy.id);
+    delete eventsMap[policy.id];
 
     // If the prior term was restored, update it in the results list if present
     if (restored) {
-      const priorInResults = results.value.find(p => p.id === restored.id)
+      const priorInResults = results.value.find((p) => p.id === restored.id);
       if (priorInResults) {
-        priorInResults.policy_status = 'active'
-        priorInResults.is_active = true
+        priorInResults.policy_status = "active";
+        priorInResults.is_active = true;
       }
     }
 
-    let detail = `${d.policy_number}: ${d.events} events, ${d.commission_calculations} calculations, ${d.ledger_entries} ledger entries removed.`
+    let detail = `${d.policy_number}: ${d.events} events, ${d.commission_calculations} calculations, ${d.ledger_entries} ledger entries removed.`;
     if (restored) {
-      detail += ` Prior term (${restored.term_type ?? 'NBS'}, started ${restored.start_date ?? '?'}) restored to active.`
+      detail += ` Prior term (${restored.term_type ?? "NBS"}, started ${restored.start_date ?? "?"}) restored to active.`;
     }
-    toast.add({ severity: 'success', summary: 'Policy deleted', detail, life: 8000 })
-  }
-  confirmVisible.value = true
+    toast.add({ severity: "success", summary: "Policy deleted", detail, life: 8000 });
+  };
+  confirmVisible.value = true;
 }
 
 async function runDelete() {
-  if (!pendingAction || confirmInput.value !== confirmKey.value) return
-  deleting.value = true
+  if (!pendingAction || confirmInput.value !== confirmKey.value) return;
+  deleting.value = true;
   try {
-    await pendingAction()
-    confirmVisible.value = false
+    await pendingAction();
+    confirmVisible.value = false;
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Delete failed', detail: err?.response?.data?.message ?? String(err), life: 8000 })
+    toast.add({
+      severity: "error",
+      summary: "Delete failed",
+      detail: err?.response?.data?.message ?? String(err),
+      life: 8000,
+    });
   } finally {
-    deleting.value = false
+    deleting.value = false;
   }
 }
 </script>
-

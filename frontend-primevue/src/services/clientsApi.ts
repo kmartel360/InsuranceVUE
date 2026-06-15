@@ -1,130 +1,138 @@
-import { api } from '@/services/api'
+import { api } from "@/services/api";
 
 // ─── Phone / email entry shapes ────────────────────────────────────────────
 
 export interface PhoneEntry {
-  type: string   // 'mobile' | 'home' | 'work' | 'primary' | ...
-  number: string
+  type: string; // 'mobile' | 'home' | 'work' | 'primary' | ...
+  number: string;
 }
 
 export interface EmailEntry {
-  type: string   // 'personal' | 'work' | 'primary' | ...
-  email: string
+  type: string; // 'personal' | 'work' | 'primary' | ...
+  email: string;
 }
 
 export interface AddressEntry {
-  type: 'mailing' | 'home' | 'billing' | 'other'
-  is_primary: boolean
-  address1: string
-  address2: string | null
-  city: string
-  province: string
-  postal_code: string
+  type: "mailing" | "home" | "billing" | "other";
+  is_primary: boolean;
+  address1: string;
+  address2: string | null;
+  city: string;
+  province: string;
+  postal_code: string;
 }
 
 // ─── Policy Event ───────────────────────────────────────────────────────────
 
 export interface PolicyEvent {
-  id: number
-  policy_id: number
-  policy_number: string | null
-  transaction_type: string | null
-  transaction_category: string | null
-  start_date: string | null
-  expiry_date: string | null
-  transaction_date: string | null
-  premium: string | null
-  commission_rate: string | null
-  actual_commission: string | null
-  statement_month: string | null
-  notes: string | null
-  created_at: string | null
-  updated_at: string | null
+  id: number;
+  policy_id: number;
+  policy_number: string | null;
+  transaction_type: string | null;
+  transaction_category: string | null;
+  start_date: string | null;
+  expiry_date: string | null;
+  transaction_date: string | null;
+  premium: string | null;
+  commission_rate: string | null;
+  actual_commission: string | null;
+  statement_month: string | null;
+  notes: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 // ─── Policy ─────────────────────────────────────────────────────────────────
 
 export interface Policy {
-  id: number
-  policy_number: string
-  line_of_business: string | null
-  line_of_business_id: number | null
-  insurance_company: string | null
-  insurance_company_id: number | null
-  lob_coverage_type: string | null
-  start_date: string | null
-  expiry_date: string | null
-  is_renewal: boolean
-  term_type: string | null
-  issued_at: string | null
-  premium: string | null
-  latest_premium: string | null
-  is_active: boolean
-  policy_status: string
-  cancellation_date: string | null
-  billing_type: string
-  commission_rate: string | null
-  actual_commission: string | null
-  commission_agreement_id: number | null
-  events?: PolicyEvent[]
+  id: number;
+  policy_number: string;
+  line_of_business: string | null;
+  line_of_business_id: number | null;
+  insurance_company: string | null;
+  insurance_company_id: number | null;
+  lob_coverage_type: string | null;
+  start_date: string | null;
+  expiry_date: string | null;
+  is_renewal: boolean;
+  term_type: string | null;
+  issued_at: string | null;
+  premium: string | null;
+  latest_premium: string | null;
+  is_active: boolean;
+  policy_status: string;
+  cancellation_date: string | null;
+  billing_type: string;
+  commission_rate: string | null;
+  actual_commission: string | null;
+  commission_agreement_id: number | null;
+  events?: PolicyEvent[];
   /** Nested list of named/additional insureds with member details */
-  policy_insureds?: PolicyInsured[]
+  policy_insureds?: PolicyInsured[];
   /** Formatted string of all named insureds, e.g. "John Smith & Mary Smith" */
-  named_insureds_display?: string
-  created_at: string | null
-  updated_at: string | null
-  version: number
+  named_insureds_display?: string;
+  created_at: string | null;
+  updated_at: string | null;
+  version: number;
 }
 
 // ─── Client ─────────────────────────────────────────────────────────────────
 
 export interface Client {
-  customer_code: string
-  customer_type: 'personal' | 'commercial' | null
-  name: string
-  first_name: string | null
-  last_name: string | null
-  first_name_2: string | null
-  last_name_2: string | null
-  company_name: string | null
-  contact: string | null
+  customer_code: string;
+  customer_type: "personal" | "commercial" | null;
+  name: string;
+  first_name: string | null;
+  last_name: string | null;
+  first_name_2: string | null;
+  last_name_2: string | null;
+  company_name: string | null;
+  contact: string | null;
   /** Legacy single phone — prefer phones[] */
-  phone: string | null
+  phone: string | null;
   /** Legacy single email — prefer emails[] */
-  email: string | null
-  phones: PhoneEntry[]
-  emails: EmailEntry[]
-  address: string | null
-  address1: string | null
-  address2: string | null
-  city: string | null
-  province: string | null
-  postal_code: string | null
-  notes: string | null
-  active: boolean
-  created_at: string | null
-  updated_at: string | null
-  version: number
-  total_premium: number | null
-  total_premium_formatted: string | null
-  total_commission: number | null
-  total_commission_formatted: string | null
-  policies?: Policy[]
+  email: string | null;
+  phones: PhoneEntry[];
+  emails: EmailEntry[];
+  address: string | null;
+  address1: string | null;
+  address2: string | null;
+  city: string | null;
+  province: string | null;
+  postal_code: string | null;
+  notes: string | null;
+  active: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+  version: number;
+  total_premium: number | null;
+  total_premium_formatted: string | null;
+  total_commission: number | null;
+  total_commission_formatted: string | null;
+  policies?: Policy[];
 }
 
-export interface ClientListItem
-  extends Pick<Client,
-    | 'customer_code' | 'customer_type' | 'name'
-    | 'first_name' | 'last_name' | 'company_name'
-    | 'phone' | 'email' | 'city' | 'province' | 'active'
-  > {}
+export interface ClientListItem extends Pick<
+  Client,
+  | "customer_code"
+  | "customer_type"
+  | "name"
+  | "first_name"
+  | "last_name"
+  | "company_name"
+  | "phone"
+  | "email"
+  | "city"
+  | "province"
+  | "active"
+> {}
 
 export interface ClientsPage {
-  clients: ClientListItem[]
-  total: number
-  page: number
-  per_page: number
-  pages: number
+  clients: ClientListItem[];
+  total: number;
+  page: number;
+  per_page: number;
+  pages: number;
 }
 
 // ─── API calls ───────────────────────────────────────────────────────────────
@@ -132,147 +140,172 @@ export interface ClientsPage {
 // ─── Client Financials ────────────────────────────────────────────────────────
 
 export interface FinancialYearlySummary {
-  year: number
-  new_biz_commission: number
-  renewal_commission: number
-  total_commission: number
-  total_premium: number
+  year: number;
+  new_biz_commission: number;
+  renewal_commission: number;
+  total_commission: number;
+  total_premium: number;
 }
 
 export interface FinancialPolicySummary {
-  policy_number: string
-  line_of_business: string | null
-  insurance_company: string | null
-  total_premium: number
-  total_commission: number
-  first_date: string | null
-  last_date: string | null
+  policy_number: string;
+  line_of_business: string | null;
+  insurance_company: string | null;
+  total_premium: number;
+  total_commission: number;
+  first_date: string | null;
+  last_date: string | null;
 }
 
 export interface FinancialTransaction {
-  id: number
-  date: string
-  policy_number: string | null
-  type: string | null
-  lob: string | null
-  insurer: string | null
-  premium: number
-  commission: number
-  statement_month: string | null
+  id: number;
+  date: string;
+  policy_number: string | null;
+  type: string | null;
+  lob: string | null;
+  insurer: string | null;
+  premium: number;
+  commission: number;
+  statement_month: string | null;
 }
 
 export interface ClientFinancials {
-  yearly_summary: FinancialYearlySummary[]
-  policy_summary: FinancialPolicySummary[]
-  transactions: FinancialTransaction[]
-  lifetime_commission: number
-  lifetime_premium: number
+  yearly_summary: FinancialYearlySummary[];
+  policy_summary: FinancialPolicySummary[];
+  transactions: FinancialTransaction[];
+  lifetime_commission: number;
+  lifetime_premium: number;
 }
 
 // ─── Account Member ───────────────────────────────────────────────────────────
 
 export interface AccountMember {
-  id: number
-  customer_code: string
-  member_type: 'insured' | 'contact' | 'entity'
-  relationship: string | null
-  company_name: string | null   // entity members only
-  first_name: string | null     // null for entity members
-  last_name: string | null
-  dob: string | null
-  phones: PhoneEntry[]
-  emails: EmailEntry[]
-  addresses: AddressEntry[]
-  is_primary: boolean
-  notes: string | null
-  google_contact_id: number | null
-  created_at: string
-  updated_at: string
+  id: number;
+  customer_code: string;
+  member_type: "insured" | "contact" | "entity";
+  relationship: string | null;
+  company_name: string | null; // entity members only
+  first_name: string | null; // null for entity members
+  last_name: string | null;
+  dob: string | null;
+  phones: PhoneEntry[];
+  emails: EmailEntry[];
+  addresses: AddressEntry[];
+  is_primary: boolean;
+  notes: string | null;
+  google_contact_id: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
-export type AccountMemberPayload = Omit<AccountMember, 'id' | 'customer_code' | 'google_contact_id' | 'created_at' | 'updated_at'>
+export type AccountMemberPayload = Omit<
+  AccountMember,
+  "id" | "customer_code" | "google_contact_id" | "created_at" | "updated_at"
+>;
 
 export interface MemberRelationshipType {
-  id: number
-  code: string
-  label: string
-  member_type: 'insured' | 'contact' | 'both'
-  is_active: boolean
-  sort_order: number
+  id: number;
+  code: string;
+  label: string;
+  member_type: "insured" | "contact" | "both";
+  is_active: boolean;
+  sort_order: number;
 }
 
 // ─── Policy Insured ───────────────────────────────────────────────────────────
 
 export interface PolicyInsured {
-  id: number
-  policy_id: number
-  member_id: number
-  role: 'named_insured' | 'additional_insured'
-  member?: AccountMember
+  id: number;
+  policy_id: number;
+  member_id: number;
+  role: "named_insured" | "additional_insured";
+  member?: AccountMember;
 }
 
 export const clientsApi = {
-  list(params: {
-    page?: number
-    per_page?: number
-    search?: string
-    active?: boolean
-  } = {}): Promise<ClientsPage> {
-    return api.get<{ data?: ClientsPage } & ClientsPage>('/clients', { params })
-      .then(r => r.data.data ?? r.data as ClientsPage)
+  list(
+    params: {
+      page?: number;
+      per_page?: number;
+      search?: string;
+      active?: boolean;
+    } = {},
+  ): Promise<ClientsPage> {
+    return api
+      .get<{ data?: ClientsPage } & ClientsPage>("/clients", { params })
+      .then((r) => r.data.data ?? (r.data as ClientsPage));
   },
 
   get(customerCode: string, include?: string[]): Promise<Client> {
-    return api.get<Client>(`/clients/${customerCode}`, {
-      params: include?.length ? { include: include.join(',') } : undefined,
-    }).then(r => r.data)
+    return api
+      .get<Client>(`/clients/${customerCode}`, {
+        params: include?.length ? { include: include.join(",") } : undefined,
+      })
+      .then((r) => r.data);
   },
 
-  update(customerCode: string, data: Partial<Client> & {
-    phones?: PhoneEntry[]
-    emails?: EmailEntry[]
-  }): Promise<Client> {
-    return api.put<Client>(`/clients/${customerCode}`, data).then(r => r.data)
+  update(
+    customerCode: string,
+    data: Partial<Client> & {
+      phones?: PhoneEntry[];
+      emails?: EmailEntry[];
+    },
+  ): Promise<Client> {
+    return api.put<Client>(`/clients/${customerCode}`, data).then((r) => r.data);
   },
 
-  create(data: Partial<Client> & {
-    customer_code: string
-    phones: PhoneEntry[]
-    emails: EmailEntry[]
-  }): Promise<Client> {
-    return api.post<Client>('/clients', data).then(r => r.data)
+  create(
+    data: Partial<Client> & {
+      customer_code: string;
+      phones: PhoneEntry[];
+      emails: EmailEntry[];
+    },
+  ): Promise<Client> {
+    return api.post<Client>("/clients", data).then((r) => r.data);
   },
 
   getFinancials(customerCode: string): Promise<ClientFinancials> {
-    return api.get<{ success: boolean; data: ClientFinancials }>(`/clients/${customerCode}/financials`)
-      .then(r => r.data.data)
+    return api
+      .get<{ success: boolean; data: ClientFinancials }>(`/clients/${customerCode}/financials`)
+      .then((r) => r.data.data);
   },
 
   // ─── Account Members ───────────────────────────────────────────
   listMembers(customerCode: string): Promise<AccountMember[]> {
-    return api.get<{ success: boolean; data: AccountMember[] }>(`/clients/${customerCode}/members`)
-      .then(r => r.data.data)
+    return api
+      .get<{ success: boolean; data: AccountMember[] }>(`/clients/${customerCode}/members`)
+      .then((r) => r.data.data);
   },
 
   createMember(customerCode: string, payload: AccountMemberPayload): Promise<AccountMember> {
-    return api.post<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members`, payload)
-      .then(r => r.data.data)
+    return api
+      .post<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members`, payload)
+      .then((r) => r.data.data);
   },
 
-  updateMember(customerCode: string, memberId: number, payload: Partial<AccountMemberPayload>): Promise<AccountMember> {
-    return api.put<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members/${memberId}`, payload)
-      .then(r => r.data.data)
+  updateMember(
+    customerCode: string,
+    memberId: number,
+    payload: Partial<AccountMemberPayload>,
+  ): Promise<AccountMember> {
+    return api
+      .put<{ success: boolean; data: AccountMember }>(
+        `/clients/${customerCode}/members/${memberId}`,
+        payload,
+      )
+      .then((r) => r.data.data);
   },
 
   deleteMember(customerCode: string, memberId: number): Promise<void> {
-    return api.delete(`/clients/${customerCode}/members/${memberId}`).then(() => undefined)
+    return api.delete(`/clients/${customerCode}/members/${memberId}`).then(() => undefined);
   },
 
   // ─── Relationship types (lookup) ───────────────────────────────
   listRelationshipTypes(activeOnly = true): Promise<MemberRelationshipType[]> {
-    return api.get<{ success: boolean; data: MemberRelationshipType[] }>('/member-relationship-types', {
-      params: { active: activeOnly ? 'true' : 'false' },
-    }).then(r => r.data.data)
+    return api
+      .get<{ success: boolean; data: MemberRelationshipType[] }>("/member-relationship-types", {
+        params: { active: activeOnly ? "true" : "false" },
+      })
+      .then((r) => r.data.data);
   },
-}
-
+};

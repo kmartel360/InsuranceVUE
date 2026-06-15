@@ -45,7 +45,9 @@
 
             <div class="flex items-center gap-2">
               <Checkbox v-model="rememberMe" inputId="rememberMe" :binary="true" />
-              <label for="rememberMe" class="text-sm text-surface-700 cursor-pointer select-none">Remember me</label>
+              <label for="rememberMe" class="text-sm text-surface-700 cursor-pointer select-none"
+                >Remember me</label
+              >
             </div>
 
             <Message v-if="loginError" severity="error" :closable="false">
@@ -95,11 +97,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { useAuthStore } from '@/stores/auth'
-import Checkbox from 'primevue/checkbox'
+import { ref, reactive, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import { useAuthStore } from "@/stores/auth";
+import Checkbox from "primevue/checkbox";
 import {
   isNative,
   isBiometricsAvailable,
@@ -108,97 +110,98 @@ import {
   loadBiometricCredentials,
   hapticSuccess,
   hapticError,
-} from '@/composables/useCapacitor'
+} from "@/composables/useCapacitor";
 
-const router = useRouter()
-const route = useRoute()
-const auth = useAuthStore()
-const toast = useToast()
+const router = useRouter();
+const route = useRoute();
+const auth = useAuthStore();
+const toast = useToast();
 
-const loading = ref(false)
-const loginError = ref('')
-const form = reactive({ email: '', password: '' })
-const errors = reactive({ email: '', password: '' })
-const rememberMe = ref(true)
+const loading = ref(false);
+const loginError = ref("");
+const form = reactive({ email: "", password: "" });
+const errors = reactive({ email: "", password: "" });
+const rememberMe = ref(true);
 
-const biometricsAvailable = ref(false)
-const hasSavedCredentials = ref(false)
-const biometricLoading = ref(false)
+const biometricsAvailable = ref(false);
+const hasSavedCredentials = ref(false);
+const biometricLoading = ref(false);
 
 onMounted(async () => {
   // Check biometry availability silently — never auto-prompt, never block the form
   try {
-    biometricsAvailable.value = await isBiometricsAvailable()
-    hasSavedCredentials.value = !!loadBiometricCredentials()
+    biometricsAvailable.value = await isBiometricsAvailable();
+    hasSavedCredentials.value = !!loadBiometricCredentials();
   } catch {
     // Plugin unavailable or error — biometrics simply stay disabled
   }
-})
+});
 
 function validate() {
-  errors.email = form.email ? '' : 'Email is required'
-  errors.password = form.password ? '' : 'Password is required'
-  return !errors.email && !errors.password
+  errors.email = form.email ? "" : "Email is required";
+  errors.password = form.password ? "" : "Password is required";
+  return !errors.email && !errors.password;
 }
 
 async function handleLogin() {
-  loginError.value = ''
-  if (!validate()) return
+  loginError.value = "";
+  if (!validate()) return;
 
-  loading.value = true
+  loading.value = true;
   try {
-    await auth.login(form.email, form.password, rememberMe.value)
+    await auth.login(form.email, form.password, rememberMe.value);
 
     // On native: save credentials for biometric login and notify user the first time
     if (isNative) {
-      const isFirstTime = !loadBiometricCredentials()
-      saveBiometricCredentials(form.email, form.password)
+      const isFirstTime = !loadBiometricCredentials();
+      saveBiometricCredentials(form.email, form.password);
       if (biometricsAvailable.value && isFirstTime) {
         toast.add({
-          severity: 'success',
-          summary: 'Biometric login enabled',
-          detail: 'Next time you can sign in with fingerprint or face unlock.',
+          severity: "success",
+          summary: "Biometric login enabled",
+          detail: "Next time you can sign in with fingerprint or face unlock.",
           life: 4000,
-        })
+        });
       }
     }
 
-    await hapticSuccess()
-    const redirect = (route.query.redirect as string) ?? '/clients'
-    await router.push(redirect)
+    await hapticSuccess();
+    const redirect = (route.query.redirect as string) ?? "/clients";
+    await router.push(redirect);
   } catch (err: any) {
-    await hapticError()
-    loginError.value = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Invalid credentials'
+    await hapticError();
+    loginError.value =
+      err?.response?.data?.error ?? err?.response?.data?.message ?? "Invalid credentials";
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 async function handleBiometricLogin() {
-  biometricLoading.value = true
-  loginError.value = ''
+  biometricLoading.value = true;
+  loginError.value = "";
   try {
-    const ok = await authenticateWithBiometrics('Sign in to InsureManager')
+    const ok = await authenticateWithBiometrics("Sign in to InsureManager");
     if (!ok) {
       // User cancelled — not an error, just dismiss silently
-      return
+      return;
     }
-    const creds = loadBiometricCredentials()
+    const creds = loadBiometricCredentials();
     if (!creds) {
-      loginError.value = 'Please sign in with your password first to enable biometric login.'
-      return
+      loginError.value = "Please sign in with your password first to enable biometric login.";
+      return;
     }
-    await auth.login(creds.email, creds.password)
-    await hapticSuccess()
-    const redirect = (route.query.redirect as string) ?? '/clients'
-    await router.push(redirect)
+    await auth.login(creds.email, creds.password);
+    await hapticSuccess();
+    const redirect = (route.query.redirect as string) ?? "/clients";
+    await router.push(redirect);
   } catch (err: any) {
-    await hapticError()
+    await hapticError();
     // Only show error for actual auth failures, not user cancellations
-    const message = err?.response?.data?.error ?? err?.response?.data?.message
-    if (message) loginError.value = message
+    const message = err?.response?.data?.error ?? err?.response?.data?.message;
+    if (message) loginError.value = message;
   } finally {
-    biometricLoading.value = false
+    biometricLoading.value = false;
   }
 }
 </script>

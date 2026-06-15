@@ -4,7 +4,9 @@
     <div class="flex items-start justify-between mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Prospects</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">CRM pipeline — track leads before converting to clients</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          CRM pipeline — track leads before converting to clients
+        </p>
       </div>
       <Button label="New Prospect" icon="pi pi-plus" @click="router.push('/prospects/new')" />
     </div>
@@ -15,18 +17,26 @@
         v-for="stage in stages"
         :key="stage.value"
         class="bg-white rounded-xl border border-surface-200 p-4 cursor-pointer transition-all"
-        :class="activeStatus === stage.value ? 'ring-2 ring-primary border-primary' : 'hover:border-surface-300'"
+        :class="
+          activeStatus === stage.value
+            ? 'ring-2 ring-primary border-primary'
+            : 'hover:border-surface-300'
+        "
         @click="toggleStatus(stage.value)"
       >
         <div class="text-xs uppercase tracking-wide text-surface-400">{{ stage.label }}</div>
-        <div class="text-2xl font-bold mt-1" :class="stage.color">{{ stageCounts[stage.value] ?? 0 }}</div>
+        <div class="text-2xl font-bold mt-1" :class="stage.color">
+          {{ stageCounts[stage.value] ?? 0 }}
+        </div>
       </div>
     </div>
 
     <!-- Filters row -->
     <div class="flex items-end gap-3 mb-4 flex-wrap">
       <div class="flex-1 min-w-50">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Search</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          >Search</label
+        >
         <InputText
           v-model="search"
           placeholder="Name, company…"
@@ -35,7 +45,9 @@
         />
       </div>
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Source</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          >Source</label
+        >
         <Select
           v-model="filterSource"
           :options="sourceOptions"
@@ -70,21 +82,18 @@
     </div>
 
     <!-- Table -->
-    <DataTable
-      v-else
-      :value="prospects"
-      size="small"
-      row-hover
-      striped-rows
-    >
+    <DataTable v-else :value="prospects" size="small" row-hover striped-rows>
       <!-- Name -->
       <Column header="Name">
         <template #body="{ data }: { data: Prospect }">
-          <RouterLink :to="`/prospects/${data.id}/edit`" class="text-sm font-semibold text-primary hover:underline">
+          <RouterLink
+            :to="`/prospects/${data.id}/edit`"
+            class="text-sm font-semibold text-primary hover:underline"
+          >
             {{ data.display_name }}
           </RouterLink>
           <div class="text-xs text-surface-500 mt-0.5">
-            {{ data.customer_type === 'commercial' ? 'Commercial' : 'Personal' }}
+            {{ data.customer_type === "commercial" ? "Commercial" : "Personal" }}
           </div>
         </template>
       </Column>
@@ -93,7 +102,7 @@
       <Column header="Contact">
         <template #body="{ data }: { data: Prospect }">
           <div class="text-sm text-surface-700">
-            {{ primaryEmail(data) || primaryPhone(data) || '—' }}
+            {{ primaryEmail(data) || primaryPhone(data) || "—" }}
           </div>
         </template>
       </Column>
@@ -115,7 +124,7 @@
       <!-- Assigned to -->
       <Column header="Assigned To">
         <template #body="{ data }: { data: Prospect }">
-          <span class="text-sm text-surface-700">{{ data.assigned_user_name || '—' }}</span>
+          <span class="text-sm text-surface-700">{{ data.assigned_user_name || "—" }}</span>
         </template>
       </Column>
 
@@ -123,7 +132,11 @@
       <Column header="Est. Premium">
         <template #body="{ data }: { data: Prospect }">
           <span v-if="data.estimated_annual_premium" class="text-sm font-semibold text-primary">
-            ${{ Number(data.estimated_annual_premium).toLocaleString('en-CA', { minimumFractionDigits: 0 }) }}
+            ${{
+              Number(data.estimated_annual_premium).toLocaleString("en-CA", {
+                minimumFractionDigits: 0,
+              })
+            }}
           </span>
           <span v-else class="text-surface-300">—</span>
         </template>
@@ -135,7 +148,11 @@
           <span
             v-if="data.follow_up_date"
             class="text-sm"
-            :class="isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost' ? 'text-red-600 font-semibold' : 'text-surface-700'"
+            :class="
+              isPast(data.follow_up_date) && data.status !== 'won' && data.status !== 'lost'
+                ? 'text-red-600 font-semibold'
+                : 'text-surface-700'
+            "
           >
             {{ formatDate(data.follow_up_date) }}
           </span>
@@ -149,21 +166,27 @@
           <div class="flex items-center gap-1">
             <Button
               icon="pi pi-pencil"
-              text rounded size="small"
+              text
+              rounded
+              size="small"
               v-tooltip.top="'Edit'"
               @click="router.push(`/prospects/${data.id}/edit`)"
             />
             <Button
               v-if="data.status !== 'won' && data.status !== 'lost'"
               icon="pi pi-arrow-right-arrow-left"
-              text rounded size="small"
+              text
+              rounded
+              size="small"
               severity="success"
               v-tooltip.top="'Convert to client'"
               @click="confirmConvert(data)"
             />
             <Button
               icon="pi pi-trash"
-              text rounded size="small"
+              text
+              rounded
+              size="small"
               severity="danger"
               v-tooltip.top="'Delete'"
               @click="confirmDelete(data)"
@@ -174,171 +197,195 @@
     </DataTable>
 
     <!-- Convert confirm -->
-    <Dialog v-model:visible="convertDialog.show" header="Convert to Client" :style="{ width: '420px' }" modal>
+    <Dialog
+      v-model:visible="convertDialog.show"
+      header="Convert to Client"
+      :style="{ width: '420px' }"
+      modal
+    >
       <p class="text-sm text-surface-700 m-0">
-        Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a new client?
-        A unique client code will be generated automatically.
+        Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a new client? A
+        unique client code will be generated automatically.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="convertDialog.show = false" />
-        <Button label="Convert" icon="pi pi-check" :loading="convertDialog.loading" @click="doConvert" />
+        <Button
+          label="Convert"
+          icon="pi pi-check"
+          :loading="convertDialog.loading"
+          @click="doConvert"
+        />
       </template>
     </Dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onActivated } from 'vue'
-import { useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { useConfirm } from 'primevue/useconfirm'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import Select from 'primevue/select'
-import Tag from 'primevue/tag'
-import Dialog from 'primevue/dialog'
-import { prospectsApi, type Prospect, type ProspectStatus, type ProspectSource } from '@/services/prospectsApi'
+import { ref, computed, onMounted, onActivated } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import Select from "primevue/select";
+import Tag from "primevue/tag";
+import Dialog from "primevue/dialog";
+import {
+  prospectsApi,
+  type Prospect,
+  type ProspectStatus,
+  type ProspectSource,
+} from "@/services/prospectsApi";
 
-const router = useRouter()
-const toast  = useToast()
-const confirm = useConfirm()
+const router = useRouter();
+const toast = useToast();
+const confirm = useConfirm();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const loading   = ref(false)
-const prospects = ref<Prospect[]>([])
-const search    = ref('')
-const filterSource = ref<ProspectSource | null>(null)
-const activeStatus = ref<ProspectStatus | null>(null)
+const loading = ref(false);
+const prospects = ref<Prospect[]>([]);
+const search = ref("");
+const filterSource = ref<ProspectSource | null>(null);
+const activeStatus = ref<ProspectStatus | null>(null);
 
-let searchTimer: ReturnType<typeof setTimeout> | null = null
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 const convertDialog = ref<{ show: boolean; prospect: Prospect | null; loading: boolean }>({
-  show: false, prospect: null, loading: false,
-})
+  show: false,
+  prospect: null,
+  loading: false,
+});
 
 // ─── Pipeline stages ─────────────────────────────────────────────────────────
 
 const stages = [
-  { value: 'new' as ProspectStatus,       label: 'New',       color: 'text-surface-700' },
-  { value: 'contacted' as ProspectStatus, label: 'Contacted', color: 'text-blue-600'    },
-  { value: 'quoted' as ProspectStatus,    label: 'Quoted',    color: 'text-amber-600'   },
-  { value: 'won' as ProspectStatus,       label: 'Won',       color: 'text-emerald-600' },
-  { value: 'lost' as ProspectStatus,      label: 'Lost',      color: 'text-red-500'     },
-]
+  { value: "new" as ProspectStatus, label: "New", color: "text-surface-700" },
+  { value: "contacted" as ProspectStatus, label: "Contacted", color: "text-blue-600" },
+  { value: "quoted" as ProspectStatus, label: "Quoted", color: "text-amber-600" },
+  { value: "won" as ProspectStatus, label: "Won", color: "text-emerald-600" },
+  { value: "lost" as ProspectStatus, label: "Lost", color: "text-red-500" },
+];
 
 const stageCounts = computed(() => {
-  const counts: Record<string, number> = {}
+  const counts: Record<string, number> = {};
   for (const p of prospects.value) {
-    counts[p.status] = (counts[p.status] ?? 0) + 1
+    counts[p.status] = (counts[p.status] ?? 0) + 1;
   }
-  return counts
-})
+  return counts;
+});
 
 // ─── Source options ───────────────────────────────────────────────────────────
 
 const sourceOptions = [
-  { label: 'Referral',     value: 'referral'   },
-  { label: 'Cold call',    value: 'cold_call'  },
-  { label: 'Web',          value: 'web'        },
-  { label: 'Walk-in',      value: 'walk_in'    },
-  { label: 'Other',        value: 'other'      },
-]
+  { label: "Referral", value: "referral" },
+  { label: "Cold call", value: "cold_call" },
+  { label: "Web", value: "web" },
+  { label: "Walk-in", value: "walk_in" },
+  { label: "Other", value: "other" },
+];
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
 async function loadProspects() {
-  loading.value = true
+  loading.value = true;
   try {
-    const params: Record<string, unknown> = { per_page: 500 }
-    if (activeStatus.value)  params.status = activeStatus.value
-    if (filterSource.value)  params.source = filterSource.value
-    if (search.value.trim()) params.search = search.value.trim()
-    const res = await prospectsApi.list(params as never)
-    prospects.value = res.data
+    const params: Record<string, unknown> = { per_page: 500 };
+    if (activeStatus.value) params.status = activeStatus.value;
+    if (filterSource.value) params.source = filterSource.value;
+    if (search.value.trim()) params.search = search.value.trim();
+    const res = await prospectsApi.list(params as never);
+    prospects.value = res.data;
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load prospects', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load prospects",
+      life: 3000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 function onSearchInput() {
-  if (searchTimer) clearTimeout(searchTimer)
-  searchTimer = setTimeout(loadProspects, 300)
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadProspects, 300);
 }
 
 function toggleStatus(status: ProspectStatus) {
-  activeStatus.value = activeStatus.value === status ? null : status
-  loadProspects()
+  activeStatus.value = activeStatus.value === status ? null : status;
+  loadProspects();
 }
 
 function clearFilters() {
-  search.value       = ''
-  filterSource.value = null
-  activeStatus.value = null
-  loadProspects()
+  search.value = "";
+  filterSource.value = null;
+  activeStatus.value = null;
+  loadProspects();
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function primaryEmail(p: Prospect) {
-  return p.emails?.[0]?.email || null
+  return p.emails?.[0]?.email || null;
 }
 function primaryPhone(p: Prospect) {
-  return p.phones?.[0]?.number || null
+  return p.phones?.[0]?.number || null;
 }
 function formatDate(d: string | null) {
-  if (!d) return ''
-  const [y, m, day] = d.split('-')
-  return `${day}/${m}/${y}`
+  if (!d) return "";
+  const [y, m, day] = d.split("-");
+  return `${day}/${m}/${y}`;
 }
 function isPast(d: string | null) {
-  if (!d) return false
-  return new Date(d) < new Date()
+  if (!d) return false;
+  return new Date(d) < new Date();
 }
 function sourceLabel(s: string | null) {
-  return sourceOptions.find(o => o.value === s)?.label ?? s ?? '—'
+  return sourceOptions.find((o) => o.value === s)?.label ?? s ?? "—";
 }
 function statusLabel(s: ProspectStatus) {
-  return stages.find(st => st.value === s)?.label ?? s
+  return stages.find((st) => st.value === s)?.label ?? s;
 }
-function statusSeverity(s: ProspectStatus): 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' {
-  const map: Record<ProspectStatus, 'success' | 'info' | 'warn' | 'danger' | 'secondary'> = {
-    new:       'secondary',
-    contacted: 'info',
-    quoted:    'warn',
-    won:       'success',
-    lost:      'danger',
-  }
-  return map[s] ?? 'secondary'
+function statusSeverity(
+  s: ProspectStatus,
+): "success" | "info" | "warn" | "danger" | "secondary" | "contrast" {
+  const map: Record<ProspectStatus, "success" | "info" | "warn" | "danger" | "secondary"> = {
+    new: "secondary",
+    contacted: "info",
+    quoted: "warn",
+    won: "success",
+    lost: "danger",
+  };
+  return map[s] ?? "secondary";
 }
 
 // ─── Convert ──────────────────────────────────────────────────────────────────
 
 function confirmConvert(p: Prospect) {
-  convertDialog.value = { show: true, prospect: p, loading: false }
+  convertDialog.value = { show: true, prospect: p, loading: false };
 }
 
 async function doConvert() {
-  const p = convertDialog.value.prospect!
-  convertDialog.value.loading = true
+  const p = convertDialog.value.prospect!;
+  convertDialog.value.loading = true;
   try {
-    const res = await prospectsApi.convert(p.id)
+    const res = await prospectsApi.convert(p.id);
     toast.add({
-      severity: 'success',
-      summary: 'Converted!',
+      severity: "success",
+      summary: "Converted!",
       detail: `${p.display_name} converted → client ${res.customer_code}`,
       life: 5000,
-    })
-    convertDialog.value.show = false
-    router.push(`/clients/${res.customer_code}`)
+    });
+    convertDialog.value.show = false;
+    router.push(`/clients/${res.customer_code}`);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Conversion failed', life: 3000 })
+    toast.add({ severity: "error", summary: "Error", detail: "Conversion failed", life: 3000 });
   } finally {
-    convertDialog.value.loading = false
+    convertDialog.value.loading = false;
   }
 }
 
@@ -347,25 +394,30 @@ async function doConvert() {
 function confirmDelete(p: Prospect) {
   confirm.require({
     message: `Delete ${p.display_name}? This cannot be undone.`,
-    header: 'Delete Prospect',
-    icon: 'pi pi-exclamation-triangle',
-    rejectLabel: 'Cancel',
-    acceptLabel: 'Delete',
-    acceptClass: 'p-button-danger',
+    header: "Delete Prospect",
+    icon: "pi pi-exclamation-triangle",
+    rejectLabel: "Cancel",
+    acceptLabel: "Delete",
+    acceptClass: "p-button-danger",
     accept: async () => {
       try {
-        await prospectsApi.delete(p.id)
-        prospects.value = prospects.value.filter(x => x.id !== p.id)
-        toast.add({ severity: 'success', summary: 'Deleted', detail: 'Prospect removed', life: 2000 })
+        await prospectsApi.delete(p.id);
+        prospects.value = prospects.value.filter((x) => x.id !== p.id);
+        toast.add({
+          severity: "success",
+          summary: "Deleted",
+          detail: "Prospect removed",
+          life: 2000,
+        });
       } catch {
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Delete failed', life: 3000 })
+        toast.add({ severity: "error", summary: "Error", detail: "Delete failed", life: 3000 });
       }
     },
-  })
+  });
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
-onMounted(loadProspects)
-onActivated(loadProspects)
+onMounted(loadProspects);
+onActivated(loadProspects);
 </script>

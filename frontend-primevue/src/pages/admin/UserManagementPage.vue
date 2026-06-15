@@ -1,171 +1,216 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
 
 // ── PrimeVue component imports (required — not auto-registered) ───────────────
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
-import Dialog from 'primevue/dialog'
-import IconField from 'primevue/iconfield'
-import InputIcon from 'primevue/inputicon'
-import InputText from 'primevue/inputtext'
-import Message from 'primevue/message'
-import Paginator from 'primevue/paginator'
-import Select from 'primevue/select'
-import Tag from 'primevue/tag'
-import Toast from 'primevue/toast'
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
+import Dialog from "primevue/dialog";
+import IconField from "primevue/iconfield";
+import InputIcon from "primevue/inputicon";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import Paginator from "primevue/paginator";
+import Select from "primevue/select";
+import Tag from "primevue/tag";
+import Toast from "primevue/toast";
 
-import userManagementApi from '@/services/userManagementApi'
-import { brokeragesApi, branchesApi } from '@/services/organizationsApi'
+import userManagementApi from "@/services/userManagementApi";
+import { brokeragesApi, branchesApi } from "@/services/organizationsApi";
 
-const router = useRouter()
-const toast = useToast()
+const router = useRouter();
+const toast = useToast();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const users = ref<any[]>([])
-const roles = ref<any[]>([])
-const brokerages = ref<any[]>([])
-const loading = ref(false)
+const users = ref<any[]>([]);
+const roles = ref<any[]>([]);
+const brokerages = ref<any[]>([]);
+const loading = ref(false);
 
-const searchQuery = ref('')
-const activeFilter = ref<string>('')
-const roleFilter = ref('')
-const brokerageFilter = ref<number | null>(null)
+const searchQuery = ref("");
+const activeFilter = ref<string>("");
+const roleFilter = ref("");
+const brokerageFilter = ref<number | null>(null);
 
-const page = ref(1)
-const perPage = ref(25)
-const totalUsers = ref(0)
-const totalPages = ref(1)
+const page = ref(1);
+const perPage = ref(25);
+const totalUsers = ref(0);
+const totalPages = ref(1);
 
 // Password reset dialog
-const passwordDialog = ref(false)
-const passwordForm = ref({ userId: null as number | null, userEmail: '', newPassword: '', confirmPassword: '' })
-const passwordSaving = ref(false)
+const passwordDialog = ref(false);
+const passwordForm = ref({
+  userId: null as number | null,
+  userEmail: "",
+  newPassword: "",
+  confirmPassword: "",
+});
+const passwordSaving = ref(false);
 
 // Deactivate confirm
-const deleteDialog = ref(false)
-const deleteTarget = ref<any>(null)
+const deleteDialog = ref(false);
+const deleteTarget = ref<any>(null);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const getUserFullName = (user: any) => {
-  const pi = user.personal_info
-  const first = user.first_name || pi?.first_name || ''
-  const last = user.last_name || pi?.last_name || ''
-  return `${first} ${last}`.trim() || user.username || user.email
-}
+  const pi = user.personal_info;
+  const first = user.first_name || pi?.first_name || "";
+  const last = user.last_name || pi?.last_name || "";
+  return `${first} ${last}`.trim() || user.username || user.email;
+};
 
 const getBranchName = (branchId: any, branches: any[]) => {
-  return branches.find(b => b.id === branchId)?.name || ''
-}
+  return branches.find((b) => b.id === branchId)?.name || "";
+};
 
 const getBrokerageName = (brokerageId: any) => {
-  return brokerages.value.find(b => b.id === brokerageId)?.name || ''
-}
+  return brokerages.value.find((b) => b.id === brokerageId)?.name || "";
+};
 
 const formatDate = (d: any) => {
-  if (!d) return '—'
-  const s = String(d)
-  const dt = s.includes('T') ? new Date(s) : new Date(s + 'T00:00:00')
-  return dt.toLocaleDateString('en-CA')
-}
+  if (!d) return "—";
+  const s = String(d);
+  const dt = s.includes("T") ? new Date(s) : new Date(s + "T00:00:00");
+  return dt.toLocaleDateString("en-CA");
+};
 
 // ─── Data loading ─────────────────────────────────────────────────────────────
 
-const branches = ref<any[]>([])
+const branches = ref<any[]>([]);
 
 const loadUsers = async () => {
-  loading.value = true
+  loading.value = true;
   try {
-    const params: Record<string, any> = { page: page.value, per_page: perPage.value }
-    if (searchQuery.value) params.search = searchQuery.value
-    if (activeFilter.value !== '') params.active = activeFilter.value
-    if (roleFilter.value) params.role = roleFilter.value
-    if (brokerageFilter.value) params.brokerage_id = brokerageFilter.value
+    const params: Record<string, any> = { page: page.value, per_page: perPage.value };
+    if (searchQuery.value) params.search = searchQuery.value;
+    if (activeFilter.value !== "") params.active = activeFilter.value;
+    if (roleFilter.value) params.role = roleFilter.value;
+    if (brokerageFilter.value) params.brokerage_id = brokerageFilter.value;
 
-    const response = await userManagementApi.getUsers(params)
-    users.value = response.data ?? []
-    totalUsers.value = response.total ?? 0
-    totalPages.value = response.total_pages ?? response.totalPages ?? 1
+    const response = await userManagementApi.getUsers(params);
+    users.value = response.data ?? [];
+    totalUsers.value = response.total ?? 0;
+    totalPages.value = response.total_pages ?? response.totalPages ?? 1;
   } catch (err) {
-    console.error('Error loading users:', err)
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load users.', life: 4000 })
+    console.error("Error loading users:", err);
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to load users.", life: 4000 });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 const loadSupporting = async () => {
   const [rolesRes, brokeragesRes, branchesRes] = await Promise.allSettled([
     userManagementApi.getRoles(),
     brokeragesApi.list({ is_active: true }),
     branchesApi.list({ is_active: true }),
-  ])
-  if (rolesRes.status === 'fulfilled') roles.value = rolesRes.value.data ?? []
-  if (brokeragesRes.status === 'fulfilled') brokerages.value = (brokeragesRes.value as any).brokerages ?? []
-  if (branchesRes.status === 'fulfilled') branches.value = (branchesRes.value as any).branches ?? []
-}
+  ]);
+  if (rolesRes.status === "fulfilled") roles.value = rolesRes.value.data ?? [];
+  if (brokeragesRes.status === "fulfilled")
+    brokerages.value = (brokeragesRes.value as any).brokerages ?? [];
+  if (branchesRes.status === "fulfilled")
+    branches.value = (branchesRes.value as any).branches ?? [];
+};
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 const openPasswordDialog = (user: any) => {
-  passwordForm.value = { userId: user.id, userEmail: user.email, newPassword: '', confirmPassword: '' }
-  passwordDialog.value = true
-}
+  passwordForm.value = {
+    userId: user.id,
+    userEmail: user.email,
+    newPassword: "",
+    confirmPassword: "",
+  };
+  passwordDialog.value = true;
+};
 
 const resetPassword = async () => {
   if (!passwordForm.value.newPassword) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'New password is required.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "New password is required.",
+      life: 3000,
+    });
+    return;
   }
   if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Passwords do not match.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Passwords do not match.",
+      life: 3000,
+    });
+    return;
   }
   if (passwordForm.value.newPassword.length < 6) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Password must be at least 6 characters.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Password must be at least 6 characters.",
+      life: 3000,
+    });
+    return;
   }
-  passwordSaving.value = true
+  passwordSaving.value = true;
   try {
-    await userManagementApi.resetPassword(passwordForm.value.userId!, passwordForm.value.newPassword)
-    toast.add({ severity: 'success', summary: 'Done', detail: 'Password reset successfully.', life: 3000 })
-    passwordDialog.value = false
+    await userManagementApi.resetPassword(
+      passwordForm.value.userId!,
+      passwordForm.value.newPassword,
+    );
+    toast.add({
+      severity: "success",
+      summary: "Done",
+      detail: "Password reset successfully.",
+      life: 3000,
+    });
+    passwordDialog.value = false;
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error ?? 'Failed to reset password.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error ?? "Failed to reset password.",
+      life: 4000,
+    });
   } finally {
-    passwordSaving.value = false
+    passwordSaving.value = false;
   }
-}
+};
 
 const openDeleteDialog = (user: any) => {
-  deleteTarget.value = user
-  deleteDialog.value = true
-}
+  deleteTarget.value = user;
+  deleteDialog.value = true;
+};
 
 const deactivateUser = async () => {
-  if (!deleteTarget.value) return
-  loading.value = true
+  if (!deleteTarget.value) return;
+  loading.value = true;
   try {
-    await userManagementApi.deleteUser(deleteTarget.value.id)
-    toast.add({ severity: 'success', summary: 'Done', detail: 'User deactivated.', life: 3000 })
-    deleteDialog.value = false
-    deleteTarget.value = null
-    await loadUsers()
+    await userManagementApi.deleteUser(deleteTarget.value.id);
+    toast.add({ severity: "success", summary: "Done", detail: "User deactivated.", life: 3000 });
+    deleteDialog.value = false;
+    deleteTarget.value = null;
+    await loadUsers();
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error ?? 'Failed to deactivate user.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error ?? "Failed to deactivate user.",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 onMounted(async () => {
-  await Promise.all([loadUsers(), loadSupporting()])
-})
+  await Promise.all([loadUsers(), loadSupporting()]);
+});
 </script>
 
 <template>
@@ -175,13 +220,11 @@ onMounted(async () => {
     <div class="flex items-start justify-between gap-4 mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">User Management</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Create and manage system users, roles, and permissions</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          Create and manage system users, roles, and permissions
+        </p>
       </div>
-      <Button
-        label="Create User"
-        icon="pi pi-plus"
-        @click="router.push('/admin/users/new')"
-      />
+      <Button label="Create User" icon="pi pi-plus" @click="router.push('/admin/users/new')" />
     </div>
 
     <!-- ── Filters ──────────────────────────────────────────────────────────── -->
@@ -194,7 +237,10 @@ onMounted(async () => {
               v-model="searchQuery"
               placeholder="Search name, email, username..."
               class="w-full"
-              @input="page = 1; loadUsers()"
+              @input="
+                page = 1;
+                loadUsers();
+              "
             />
           </IconField>
 
@@ -209,17 +255,26 @@ onMounted(async () => {
             option-value="value"
             placeholder="Status"
             class="w-full"
-            @change="page = 1; loadUsers()"
+            @change="
+              page = 1;
+              loadUsers();
+            "
           />
 
           <Select
             v-model="roleFilter"
-            :options="[{ label: 'All Roles', value: '' }, ...roles.map(r => ({ label: r.name, value: r.name }))]"
+            :options="[
+              { label: 'All Roles', value: '' },
+              ...roles.map((r) => ({ label: r.name, value: r.name })),
+            ]"
             option-label="label"
             option-value="value"
             placeholder="Role"
             class="w-full"
-            @change="page = 1; loadUsers()"
+            @change="
+              page = 1;
+              loadUsers();
+            "
           />
 
           <Select
@@ -230,7 +285,10 @@ onMounted(async () => {
             placeholder="Brokerage"
             show-clear
             class="w-full"
-            @change="page = 1; loadUsers()"
+            @change="
+              page = 1;
+              loadUsers();
+            "
           />
         </div>
       </template>
@@ -239,13 +297,7 @@ onMounted(async () => {
     <!-- ── Table ────────────────────────────────────────────────────────────── -->
     <Card>
       <template #content>
-        <DataTable
-          :value="users"
-          :loading="loading"
-          size="small"
-          striped-rows
-          class="w-full"
-        >
+        <DataTable :value="users" :loading="loading" size="small" striped-rows class="w-full">
           <template #empty>
             <div class="text-center py-8 text-surface-400">
               <i class="pi pi-users text-4xl mb-3 block opacity-40" />
@@ -273,8 +325,12 @@ onMounted(async () => {
           <Column header="Branch" class="min-w-40">
             <template #body="{ data }">
               <template v-if="data.branch_id">
-                <p class="text-sm text-surface-700 m-0">{{ getBranchName(data.branch_id, branches) }}</p>
-                <p class="text-xs text-surface-500 m-0 mt-0.5">{{ getBrokerageName(data.brokerage_id) }}</p>
+                <p class="text-sm text-surface-700 m-0">
+                  {{ getBranchName(data.branch_id, branches) }}
+                </p>
+                <p class="text-xs text-surface-500 m-0 mt-0.5">
+                  {{ getBrokerageName(data.brokerage_id) }}
+                </p>
               </template>
               <span v-else class="text-surface-300">Not assigned</span>
             </template>
@@ -284,15 +340,10 @@ onMounted(async () => {
           <Column header="Role / Level" class="min-w-36">
             <template #body="{ data }">
               <div class="flex flex-wrap gap-1 mb-1">
-                <Tag
-                  v-for="role in data.roles"
-                  :key="role.id"
-                  :value="role.name"
-                  severity="info"
-                />
+                <Tag v-for="role in data.roles" :key="role.id" :value="role.name" severity="info" />
               </div>
               <p v-if="data.user_level" class="text-xs text-surface-500 m-0">
-                {{ data.user_level.replace('_', ' ').toUpperCase() }}
+                {{ data.user_level.replace("_", " ").toUpperCase() }}
               </p>
             </template>
           </Column>
@@ -332,7 +383,6 @@ onMounted(async () => {
                   size="small"
                   v-tooltip.top="'Edit'"
                   @click="router.push(`/admin/users/${data.id}/edit`)"
-
                 />
                 <Button
                   icon="pi pi-key"
@@ -365,7 +415,10 @@ onMounted(async () => {
               v-model="perPage"
               :options="[10, 25, 50, 100]"
               class="w-24"
-              @change="page = 1; loadUsers()"
+              @change="
+                page = 1;
+                loadUsers();
+              "
             />
           </div>
           <Paginator
@@ -373,7 +426,12 @@ onMounted(async () => {
             :rows="perPage"
             :total-records="totalUsers"
             :first="(page - 1) * perPage"
-            @page="(e) => { page = e.page + 1; loadUsers() }"
+            @page="
+              (e) => {
+                page = e.page + 1;
+                loadUsers();
+              }
+            "
             :rows-per-page-options="[]"
           />
           <span class="text-sm text-surface-500">
@@ -415,10 +473,18 @@ onMounted(async () => {
           type="password"
           placeholder="Repeat password"
           class="w-full"
-          :class="passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword ? 'p-invalid' : ''"
+          :class="
+            passwordForm.confirmPassword &&
+            passwordForm.newPassword !== passwordForm.confirmPassword
+              ? 'p-invalid'
+              : ''
+          "
         />
         <small
-          v-if="passwordForm.confirmPassword && passwordForm.newPassword !== passwordForm.confirmPassword"
+          v-if="
+            passwordForm.confirmPassword &&
+            passwordForm.newPassword !== passwordForm.confirmPassword
+          "
           class="text-red-500 text-xs mt-1"
         >
           Passwords do not match
@@ -438,16 +504,17 @@ onMounted(async () => {
   </Dialog>
 
   <!-- ── Deactivate Confirm Dialog ──────────────────────────────────────────── -->
-  <Dialog
-    v-model:visible="deleteDialog"
-    modal
-    header="Deactivate User"
-    :style="{ width: '420px' }"
-  >
+  <Dialog v-model:visible="deleteDialog" modal header="Deactivate User" :style="{ width: '420px' }">
     <p class="text-sm text-surface-700 mb-3">Are you sure you want to deactivate this user?</p>
     <div class="bg-surface-50 rounded-lg p-3 text-sm mb-3">
-      <p class="m-0"><span class="text-surface-500">Email:</span> <span class="font-semibold">{{ deleteTarget?.email }}</span></p>
-      <p class="m-0 mt-1"><span class="text-surface-500">Username:</span> <span class="font-semibold">{{ deleteTarget?.username || 'N/A' }}</span></p>
+      <p class="m-0">
+        <span class="text-surface-500">Email:</span>
+        <span class="font-semibold">{{ deleteTarget?.email }}</span>
+      </p>
+      <p class="m-0 mt-1">
+        <span class="text-surface-500">Username:</span>
+        <span class="font-semibold">{{ deleteTarget?.username || "N/A" }}</span>
+      </p>
     </div>
     <Message severity="warn" :closable="false" class="text-sm">
       The user will be set to inactive and will no longer be able to log in.
@@ -455,7 +522,13 @@ onMounted(async () => {
 
     <template #footer>
       <Button label="Cancel" severity="secondary" outlined @click="deleteDialog = false" />
-      <Button label="Deactivate" icon="pi pi-ban" severity="danger" :loading="loading" @click="deactivateUser" />
+      <Button
+        label="Deactivate"
+        icon="pi pi-ban"
+        severity="danger"
+        :loading="loading"
+        @click="deactivateUser"
+      />
     </template>
   </Dialog>
 </template>

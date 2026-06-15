@@ -1,9 +1,9 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: 'com.insurancemanager.app',
-  appName: 'Insurance Manager',
-  webDir: 'dist',
+  appId: "com.insurancemanager.app",
+  appName: "Insurance Manager",
+  webDir: "dist",
   server: {
     // During live-reload development point to your dev server
     // Remove or comment out for production builds
@@ -24,17 +24,17 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 0,        // we call hide() manually from main.ts
+      launchShowDuration: 0, // we call hide() manually from main.ts
       launchAutoHide: false,
-      backgroundColor: '#ffffff',
+      backgroundColor: "#ffffff",
       showSpinner: false,
-      androidSpinnerStyle: 'small',
-      iosSpinnerStyle: 'small',
-      spinnerColor: '#6366f1',
+      androidSpinnerStyle: "small",
+      iosSpinnerStyle: "small",
+      spinnerColor: "#6366f1",
     },
     StatusBar: {
-      style: 'DEFAULT',
-      backgroundColor: '#ffffff',
+      style: "DEFAULT",
+      backgroundColor: "#ffffff",
       overlaysWebView: false,
     },
   },

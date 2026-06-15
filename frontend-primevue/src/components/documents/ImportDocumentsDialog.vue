@@ -23,14 +23,17 @@
     <div v-else-if="files.length === 0" class="py-10 text-center">
       <i class="pi pi-check-circle text-4xl text-emerald-400 block mb-3" />
       <p class="text-sm font-semibold text-surface-700 m-0">No untracked files found</p>
-      <p class="text-xs text-surface-400 m-0 mt-1">All documents in this client's folder are already registered.</p>
+      <p class="text-xs text-surface-400 m-0 mt-1">
+        All documents in this client's folder are already registered.
+      </p>
     </div>
 
     <!-- File list -->
     <div v-else class="space-y-3">
       <p class="text-sm text-surface-500 m-0">
-        Found <strong>{{ files.length }}</strong> unregistered file{{ files.length !== 1 ? 's' : '' }}.
-        Select files to import and assign a category to each.
+        Found <strong>{{ files.length }}</strong> unregistered file{{
+          files.length !== 1 ? "s" : ""
+        }}. Select files to import and assign a category to each.
       </p>
 
       <DataTable
@@ -134,114 +137,114 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
-import Select from 'primevue/select'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import { useToast } from 'primevue/usetoast'
-import { templateApi } from '@/services/templateApi'
-import { api } from '@/services/api'
-import type { Policy } from '@/services/clientsApi'
+import { ref, computed } from "vue";
+import Dialog from "primevue/dialog";
+import Button from "primevue/button";
+import Select from "primevue/select";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import { useToast } from "primevue/usetoast";
+import { templateApi } from "@/services/templateApi";
+import { api } from "@/services/api";
+import type { Policy } from "@/services/clientsApi";
 
 interface UntrackedFile {
-  filename: string
-  file_path: string
-  file_size: number
-  mime_type: string
-  policy_id: number | null
+  filename: string;
+  file_path: string;
+  file_size: number;
+  mime_type: string;
+  policy_id: number | null;
 }
 
 interface Assignment {
-  category_id: number | null
-  policy_id: number | null
+  category_id: number | null;
+  policy_id: number | null;
 }
 
 interface Props {
-  clientCode: string
-  policies?: Policy[]
+  clientCode: string;
+  policies?: Policy[];
 }
 
-const props = withDefaults(defineProps<Props>(), { policies: () => [] })
+const props = withDefaults(defineProps<Props>(), { policies: () => [] });
 
 const emit = defineEmits<{
-  (e: 'imported'): void
-}>()
+  (e: "imported"): void;
+}>();
 
-const visible = defineModel<boolean>({ default: false })
-const toast = useToast()
+const visible = defineModel<boolean>({ default: false });
+const toast = useToast();
 
-const scanning = ref(false)
-const scanError = ref('')
-const files = ref<UntrackedFile[]>([])
-const assignments = ref<Record<string, Assignment>>({})
-const selected = ref<UntrackedFile[]>([])
-const importing = ref(false)
+const scanning = ref(false);
+const scanError = ref("");
+const files = ref<UntrackedFile[]>([]);
+const assignments = ref<Record<string, Assignment>>({});
+const selected = ref<UntrackedFile[]>([]);
+const importing = ref(false);
 
-const categories = ref<Array<{ id: number; name: string }>>([])
-const loadingCategories = ref(false)
+const categories = ref<Array<{ id: number; name: string }>>([]);
+const loadingCategories = ref(false);
 
-const bulkCategory = ref<number | null>(null)
-const bulkPolicy = ref<number | null>(null)
+const bulkCategory = ref<number | null>(null);
+const bulkPolicy = ref<number | null>(null);
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
 const policyOptions = computed(() => [
-  { value: null, label: 'General (no policy)' },
-  ...props.policies.map(p => ({
+  { value: null, label: "General (no policy)" },
+  ...props.policies.map((p) => ({
     value: p.id,
-    label: `${p.policy_number}${p.insurance_company ? ' — ' + p.insurance_company : ''}`,
+    label: `${p.policy_number}${p.insurance_company ? " — " + p.insurance_company : ""}`,
   })),
-])
+]);
 
 const allSelectedHaveCategory = computed(() =>
-  selected.value.every(f => assignments.value[f.file_path]?.category_id != null)
-)
+  selected.value.every((f) => assignments.value[f.file_path]?.category_id != null),
+);
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 async function onOpen() {
-  await Promise.all([loadCategories(), scan()])
+  await Promise.all([loadCategories(), scan()]);
 }
 
 async function loadCategories() {
-  if (categories.value.length > 0) return
-  loadingCategories.value = true
+  if (categories.value.length > 0) return;
+  loadingCategories.value = true;
   try {
-    const all = await templateApi.listCategories()
-    categories.value = all.filter(c => c.is_active)
+    const all = await templateApi.listCategories();
+    categories.value = all.filter((c) => c.is_active);
   } catch {
     // non-fatal
   } finally {
-    loadingCategories.value = false
+    loadingCategories.value = false;
   }
 }
 
 async function scan() {
-  scanning.value = true
-  scanError.value = ''
-  files.value = []
-  selected.value = []
-  assignments.value = {}
+  scanning.value = true;
+  scanError.value = "";
+  files.value = [];
+  selected.value = [];
+  assignments.value = {};
   try {
-    const { data } = await api.get(`/clients/${props.clientCode}/documents/scan`)
-    const found: UntrackedFile[] = data.files ?? []
-    files.value = found
+    const { data } = await api.get(`/clients/${props.clientCode}/documents/scan`);
+    const found: UntrackedFile[] = data.files ?? [];
+    files.value = found;
     // Pre-populate assignments from scan suggestions
     for (const f of found) {
       assignments.value[f.file_path] = {
         category_id: null,
         policy_id: f.policy_id ?? null,
-      }
+      };
     }
     // Auto-select all
-    selected.value = [...found]
+    selected.value = [...found];
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-    scanError.value = msg ?? 'Failed to scan documents folder.'
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+    scanError.value = msg ?? "Failed to scan documents folder.";
   } finally {
-    scanning.value = false
+    scanning.value = false;
   }
 }
 
@@ -250,75 +253,80 @@ async function scan() {
 function applyBulk() {
   for (const f of selected.value) {
     if (bulkCategory.value != null) {
-      assignments.value[f.file_path].category_id = bulkCategory.value
+      assignments.value[f.file_path].category_id = bulkCategory.value;
     }
     if (bulkPolicy.value !== undefined) {
-      assignments.value[f.file_path].policy_id = bulkPolicy.value
+      assignments.value[f.file_path].policy_id = bulkPolicy.value;
     }
   }
 }
 
 async function doImport() {
-  if (selected.value.length === 0) return
+  if (selected.value.length === 0) return;
 
-  const filesToImport = selected.value.map(f => ({
+  const filesToImport = selected.value.map((f) => ({
     file_path: f.file_path,
     filename: f.filename,
     mime_type: f.mime_type,
     document_category_id: assignments.value[f.file_path]?.category_id,
     policy_id: assignments.value[f.file_path]?.policy_id ?? null,
-    notes: 'Imported from filesystem',
-  }))
+    notes: "Imported from filesystem",
+  }));
 
-  importing.value = true
+  importing.value = true;
   try {
     const { data } = await api.post(`/clients/${props.clientCode}/documents/import`, {
       files: filesToImport,
-    })
-    const count = data.imported_count ?? filesToImport.length
+    });
+    const count = data.imported_count ?? filesToImport.length;
     toast.add({
-      severity: 'success',
-      summary: 'Import Complete',
-      detail: `${count} document${count !== 1 ? 's' : ''} imported successfully.`,
+      severity: "success",
+      summary: "Import Complete",
+      detail: `${count} document${count !== 1 ? "s" : ""} imported successfully.`,
       life: 4000,
-    })
-    visible.value = false
-    emit('imported')
+    });
+    visible.value = false;
+    emit("imported");
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-    toast.add({ severity: 'error', summary: 'Import Failed', detail: msg ?? 'Import failed.', life: 4000 })
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+    toast.add({
+      severity: "error",
+      summary: "Import Failed",
+      detail: msg ?? "Import failed.",
+      life: 4000,
+    });
   } finally {
-    importing.value = false
+    importing.value = false;
   }
 }
 
 function reset() {
-  files.value = []
-  selected.value = []
-  assignments.value = {}
-  scanError.value = ''
-  bulkCategory.value = null
-  bulkPolicy.value = null
+  files.value = [];
+  selected.value = [];
+  assignments.value = {};
+  scanError.value = "";
+  bulkCategory.value = null;
+  bulkPolicy.value = null;
 }
 
 function policyLabel(policyId: number | null): string {
-  if (!policyId) return 'General'
-  const p = props.policies.find(p => p.id === policyId)
-  return p ? p.policy_number : `Policy #${policyId}`
+  if (!policyId) return "General";
+  const p = props.policies.find((p) => p.id === policyId);
+  return p ? p.policy_number : `Policy #${policyId}`;
 }
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 function fileIcon(filename: string): string {
-  const ext = (filename ?? '').split('.').pop()?.toLowerCase() ?? ''
-  if (ext === 'pdf') return 'pi pi-file-pdf'
-  if (['doc', 'docx'].includes(ext)) return 'pi pi-file-word'
-  if (['xls', 'xlsx'].includes(ext)) return 'pi pi-file-excel'
-  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'].includes(ext)) return 'pi pi-image'
-  return 'pi pi-file'
+  const ext = (filename ?? "").split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "pdf") return "pi pi-file-pdf";
+  if (["doc", "docx"].includes(ext)) return "pi pi-file-word";
+  if (["xls", "xlsx"].includes(ext)) return "pi pi-file-excel";
+  if (["jpg", "jpeg", "png", "gif", "bmp", "webp"].includes(ext)) return "pi pi-image";
+  return "pi pi-file";
 }
 </script>

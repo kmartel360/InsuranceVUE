@@ -1,63 +1,63 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import { api } from '@/services/api'
+import { ref, computed, watch, onMounted } from "vue";
+import { api } from "@/services/api";
 import {
   taxProfileApi,
   budgetProjectionApi,
   type TaxProfile,
   type BudgetProjectionItem,
-} from '@/services/budgetApi'
+} from "@/services/budgetApi";
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
 interface Expenses {
-  advertising: number
-  insurance: number
-  interestBankCharges: number
-  professionalFees: number
-  officeExpenses: number
-  supplies: number
-  mealsEntertainment: number
-  vehicleFuel: number
-  vehicleInsurance: number
-  vehicleLicense: number
-  vehicleMaintenance: number
-  vehicleInterest: number
-  vehicleLease: number
-  vehicleBusinessPercent: number
-  homeHeat: number
-  homeElectricity: number
-  homeInsurance: number
-  homeMaintenance: number
-  homeMortgageInterest: number
-  homePropertyTax: number
-  homeRent: number
-  homeOther: number
-  homeOfficeBusinessPercent: number
-  rent: number
-  salariesWages: number
-  telephoneUtilities: number
-  travel: number
-  otherExpenses: number
-  cca: number
+  advertising: number;
+  insurance: number;
+  interestBankCharges: number;
+  professionalFees: number;
+  officeExpenses: number;
+  supplies: number;
+  mealsEntertainment: number;
+  vehicleFuel: number;
+  vehicleInsurance: number;
+  vehicleLicense: number;
+  vehicleMaintenance: number;
+  vehicleInterest: number;
+  vehicleLease: number;
+  vehicleBusinessPercent: number;
+  homeHeat: number;
+  homeElectricity: number;
+  homeInsurance: number;
+  homeMaintenance: number;
+  homeMortgageInterest: number;
+  homePropertyTax: number;
+  homeRent: number;
+  homeOther: number;
+  homeOfficeBusinessPercent: number;
+  rent: number;
+  salariesWages: number;
+  telephoneUtilities: number;
+  travel: number;
+  otherExpenses: number;
+  cca: number;
 }
 
 interface TaxBracket {
-  max: number
-  rate: number
+  max: number;
+  rate: number;
 }
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const taxYear = ref(2025)
-const maritalStatus = ref('single')
-const spouseIncome = ref(0)
-const numberOfChildren = ref(0)
-const childrenUnder7 = ref(0)
-const loading = ref(false)
-const isProjection = ref(false)
-const grossRevenue = ref(0)
-const otherIncome = ref(0)
+const taxYear = ref(2025);
+const maritalStatus = ref("single");
+const spouseIncome = ref(0);
+const numberOfChildren = ref(0);
+const childrenUnder7 = ref(0);
+const loading = ref(false);
+const isProjection = ref(false);
+const grossRevenue = ref(0);
+const otherIncome = ref(0);
 
 const expenses = ref<Expenses>({
   advertising: 0,
@@ -89,17 +89,17 @@ const expenses = ref<Expenses>({
   travel: 0,
   otherExpenses: 0,
   cca: 0,
-})
+});
 
-const rrspContributions = ref(0)
-const childcareExpenses = ref(0)
-const medicalExpenses = ref(0)
-const tuitionFees = ref(0)
-const taxInstallmentsPaid = ref(0)
+const rrspContributions = ref(0);
+const childcareExpenses = ref(0);
+const medicalExpenses = ref(0);
+const tuitionFees = ref(0);
+const taxInstallmentsPaid = ref(0);
 
-const saveStatus = ref<'' | 'saving' | 'saved' | 'error'>('')
-const profileId = ref<number | null>(null)
-const isLoading = ref(false)
+const saveStatus = ref<"" | "saving" | "saved" | "error">("");
+const profileId = ref<number | null>(null);
+const isLoading = ref(false);
 
 // ─── 2025 Tax Constants ───────────────────────────────────────────────────────
 
@@ -109,7 +109,7 @@ const federalBrackets: TaxBracket[] = [
   { max: 173205, rate: 0.26 },
   { max: 246752, rate: 0.29 },
   { max: Infinity, rate: 0.33 },
-]
+];
 
 const ontarioBrackets: TaxBracket[] = [
   { max: 51446, rate: 0.0505 },
@@ -117,56 +117,56 @@ const ontarioBrackets: TaxBracket[] = [
   { max: 150000, rate: 0.1116 },
   { max: 220000, rate: 0.1216 },
   { max: Infinity, rate: 0.1316 },
-]
+];
 
-const basicPersonalAmount = 15705
-const spouseAmount = 15705
-const eligibleDependantAmount = 15705
-const childcareLimit7 = 8000
-const childcareLimit16 = 5000
-const medicalExpenseThreshold = 2635
-const federalTaxCreditRate = 0.15
-const ontarioBasicPersonalAmount = 11865
+const basicPersonalAmount = 15705;
+const spouseAmount = 15705;
+const eligibleDependantAmount = 15705;
+const childcareLimit7 = 8000;
+const childcareLimit16 = 5000;
+const medicalExpenseThreshold = 2635;
+const federalTaxCreditRate = 0.15;
+const ontarioBasicPersonalAmount = 11865;
 
-const cppExemption = 3500
-const cppMaxEarnings = 68500
-const cppRate = 0.0595
+const cppExemption = 3500;
+const cppMaxEarnings = 68500;
+const cppRate = 0.0595;
 
 // ─── Tax Category Mapping ─────────────────────────────────────────────────────
 
 const taxCategoryMapping: Record<string, keyof Expenses> = {
-  advertising: 'advertising',
-  insurance: 'insurance',
-  interest: 'interestBankCharges',
-  professional: 'professionalFees',
-  office: 'officeExpenses',
-  supplies: 'supplies',
-  meals: 'mealsEntertainment',
-  telephone: 'telephoneUtilities',
-  utilities: 'telephoneUtilities',
-  travel: 'travel',
-  rent: 'rent',
-  other: 'otherExpenses',
-  vehicle_fuel: 'vehicleFuel',
-  vehicle_insurance: 'vehicleInsurance',
-  vehicle_license: 'vehicleLicense',
-  vehicle_maintenance: 'vehicleMaintenance',
-  vehicle_interest: 'vehicleInterest',
-  vehicle_lease: 'vehicleLease',
-  home_heat: 'homeHeat',
-  home_electricity: 'homeElectricity',
-  home_insurance: 'homeInsurance',
-  home_maintenance: 'homeMaintenance',
-  home_mortgage_interest: 'homeMortgageInterest',
-  home_property_tax: 'homePropertyTax',
-  home_rent: 'homeRent',
-  home_other: 'homeOther',
-}
+  advertising: "advertising",
+  insurance: "insurance",
+  interest: "interestBankCharges",
+  professional: "professionalFees",
+  office: "officeExpenses",
+  supplies: "supplies",
+  meals: "mealsEntertainment",
+  telephone: "telephoneUtilities",
+  utilities: "telephoneUtilities",
+  travel: "travel",
+  rent: "rent",
+  other: "otherExpenses",
+  vehicle_fuel: "vehicleFuel",
+  vehicle_insurance: "vehicleInsurance",
+  vehicle_license: "vehicleLicense",
+  vehicle_maintenance: "vehicleMaintenance",
+  vehicle_interest: "vehicleInterest",
+  vehicle_lease: "vehicleLease",
+  home_heat: "homeHeat",
+  home_electricity: "homeElectricity",
+  home_insurance: "homeInsurance",
+  home_maintenance: "homeMaintenance",
+  home_mortgage_interest: "homeMortgageInterest",
+  home_property_tax: "homePropertyTax",
+  home_rent: "homeRent",
+  home_other: "homeOther",
+};
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
 const totalVehicleExpenses = computed(() => {
-  const e = expenses.value
+  const e = expenses.value;
   return (
     e.vehicleFuel +
     e.vehicleInsurance +
@@ -174,11 +174,11 @@ const totalVehicleExpenses = computed(() => {
     e.vehicleMaintenance +
     e.vehicleInterest +
     e.vehicleLease
-  )
-})
+  );
+});
 
 const totalHomeOfficeExpenses = computed(() => {
-  const e = expenses.value
+  const e = expenses.value;
   return (
     e.homeHeat +
     e.homeElectricity +
@@ -188,14 +188,14 @@ const totalHomeOfficeExpenses = computed(() => {
     e.homePropertyTax +
     e.homeRent +
     e.homeOther
-  )
-})
+  );
+});
 
 const netBusinessIncome = computed(() => {
-  const e = expenses.value
-  const vehicleDeductible = (totalVehicleExpenses.value * e.vehicleBusinessPercent) / 100
-  const homeOfficeDeductible = (totalHomeOfficeExpenses.value * e.homeOfficeBusinessPercent) / 100
-  const mealsDeductible = e.mealsEntertainment * 0.5
+  const e = expenses.value;
+  const vehicleDeductible = (totalVehicleExpenses.value * e.vehicleBusinessPercent) / 100;
+  const homeOfficeDeductible = (totalHomeOfficeExpenses.value * e.homeOfficeBusinessPercent) / 100;
+  const mealsDeductible = e.mealsEntertainment * 0.5;
 
   const totalDeductions =
     e.advertising +
@@ -212,234 +212,247 @@ const netBusinessIncome = computed(() => {
     e.otherExpenses +
     e.cca +
     vehicleDeductible +
-    homeOfficeDeductible
+    homeOfficeDeductible;
 
-  return Math.max(0, grossRevenue.value - totalDeductions)
-})
+  return Math.max(0, grossRevenue.value - totalDeductions);
+});
 
 const cppContributions = computed(() => {
-  const netIncome = netBusinessIncome.value
-  const cppableEarnings = Math.max(0, Math.min(netIncome, cppMaxEarnings) - cppExemption)
-  const employee = Math.round(cppableEarnings * cppRate)
-  const employer = Math.round(cppableEarnings * cppRate)
+  const netIncome = netBusinessIncome.value;
+  const cppableEarnings = Math.max(0, Math.min(netIncome, cppMaxEarnings) - cppExemption);
+  const employee = Math.round(cppableEarnings * cppRate);
+  const employer = Math.round(cppableEarnings * cppRate);
   return {
     employee,
     employer,
     total: employee + employer,
     deductible: employer,
-  }
-})
+  };
+});
 
-const totalIncome = computed(() =>
-  netBusinessIncome.value + otherIncome.value - cppContributions.value.deductible,
-)
+const totalIncome = computed(
+  () => netBusinessIncome.value + otherIncome.value - cppContributions.value.deductible,
+);
 
-const netIncome = computed(() =>
-  totalIncome.value - rrspContributions.value - childcareExpenses.value,
-)
+const netIncome = computed(
+  () => totalIncome.value - rrspContributions.value - childcareExpenses.value,
+);
 
-const taxableIncome = computed(() => Math.max(0, netIncome.value))
+const taxableIncome = computed(() => Math.max(0, netIncome.value));
 
 function calculateProgressiveTax(income: number, brackets: TaxBracket[]): number {
-  let tax = 0
-  let prev = 0
+  let tax = 0;
+  let prev = 0;
   for (const bracket of brackets) {
-    if (income <= prev) break
-    const taxable = Math.min(income, bracket.max) - prev
-    tax += taxable * bracket.rate
-    prev = bracket.max
+    if (income <= prev) break;
+    const taxable = Math.min(income, bracket.max) - prev;
+    tax += taxable * bracket.rate;
+    prev = bracket.max;
   }
-  return Math.round(tax)
+  return Math.round(tax);
 }
 
-const federalTax = computed(() => calculateProgressiveTax(taxableIncome.value, federalBrackets))
-const ontarioTax = computed(() => calculateProgressiveTax(taxableIncome.value, ontarioBrackets))
+const federalTax = computed(() => calculateProgressiveTax(taxableIncome.value, federalBrackets));
+const ontarioTax = computed(() => calculateProgressiveTax(taxableIncome.value, ontarioBrackets));
 
 const federalCredits = computed(() => {
-  let credits = basicPersonalAmount
-  if (maritalStatus.value === 'married' && spouseIncome.value < spouseAmount) {
-    credits += spouseAmount - spouseIncome.value
+  let credits = basicPersonalAmount;
+  if (maritalStatus.value === "married" && spouseIncome.value < spouseAmount) {
+    credits += spouseAmount - spouseIncome.value;
   }
-  if (maritalStatus.value === 'single' && numberOfChildren.value > 0) {
-    credits += eligibleDependantAmount
+  if (maritalStatus.value === "single" && numberOfChildren.value > 0) {
+    credits += eligibleDependantAmount;
   }
-  credits += cppContributions.value.employee
-  credits += tuitionFees.value
-  const medAboveThreshold = Math.max(0, medicalExpenses.value - Math.min(totalIncome.value * 0.03, medicalExpenseThreshold))
-  credits += medAboveThreshold
-  return Math.round(credits * federalTaxCreditRate)
-})
+  credits += cppContributions.value.employee;
+  credits += tuitionFees.value;
+  const medAboveThreshold = Math.max(
+    0,
+    medicalExpenses.value - Math.min(totalIncome.value * 0.03, medicalExpenseThreshold),
+  );
+  credits += medAboveThreshold;
+  return Math.round(credits * federalTaxCreditRate);
+});
 
 const ontarioCredits = computed(() => {
-  const basic = ontarioBasicPersonalAmount * 0.0505
-  const cpp = cppContributions.value.employee * 0.0505
-  return Math.round(basic + cpp)
-})
+  const basic = ontarioBasicPersonalAmount * 0.0505;
+  const cpp = cppContributions.value.employee * 0.0505;
+  return Math.round(basic + cpp);
+});
 
 const totalTaxPayable = computed(() => {
-  const federal = Math.max(0, federalTax.value - federalCredits.value + cppContributions.value.total)
-  const ontario = Math.max(0, ontarioTax.value - ontarioCredits.value)
-  return federal + ontario
-})
+  const federal = Math.max(
+    0,
+    federalTax.value - federalCredits.value + cppContributions.value.total,
+  );
+  const ontario = Math.max(0, ontarioTax.value - ontarioCredits.value);
+  return federal + ontario;
+});
 
 const marginalTaxRate = computed(() => {
-  const income = taxableIncome.value
-  const federalRate = federalBrackets.find((b) => income <= b.max)?.rate ?? 0.33
-  const ontarioRate = ontarioBrackets.find((b) => income <= b.max)?.rate ?? 0.1316
-  return (federalRate + ontarioRate) * 100
-})
+  const income = taxableIncome.value;
+  const federalRate = federalBrackets.find((b) => income <= b.max)?.rate ?? 0.33;
+  const ontarioRate = ontarioBrackets.find((b) => income <= b.max)?.rate ?? 0.1316;
+  return (federalRate + ontarioRate) * 100;
+});
 
 const effectiveTaxRate = computed(() => {
-  if (totalIncome.value <= 0) return 0
-  return (totalTaxPayable.value / totalIncome.value) * 100
-})
+  if (totalIncome.value <= 0) return 0;
+  return (totalTaxPayable.value / totalIncome.value) * 100;
+});
 
 const quarterlyInstallments = computed(() =>
   totalTaxPayable.value > 3000 ? Math.round(totalTaxPayable.value / 4) : 0,
-)
+);
 
-const balanceDue = computed(() =>
-  Math.max(0, totalTaxPayable.value - taxInstallmentsPaid.value),
-)
+const balanceDue = computed(() => Math.max(0, totalTaxPayable.value - taxInstallmentsPaid.value));
 
 const refundExpected = computed(() =>
   Math.max(0, taxInstallmentsPaid.value - totalTaxPayable.value),
-)
+);
 
-const gstHstRequired = computed(() => grossRevenue.value > 30000)
+const gstHstRequired = computed(() => grossRevenue.value > 30000);
 
 const estimatedHST = computed(() => {
-  const netHST = (grossRevenue.value - netBusinessIncome.value) * 0.13
-  return Math.max(0, Math.round(netHST))
-})
+  const netHST = (grossRevenue.value - netBusinessIncome.value) * 0.13;
+  return Math.max(0, Math.round(netHST));
+});
 
-const rrspRoom = computed(() =>
-  Math.min(Math.round(netBusinessIncome.value * 0.18), 32490),
-)
+const rrspRoom = computed(() => Math.min(Math.round(netBusinessIncome.value * 0.18), 32490));
 
-const childcareMax = computed(() =>
-  childrenUnder7.value * childcareLimit7 + (numberOfChildren.value - childrenUnder7.value) * childcareLimit16,
-)
+const childcareMax = computed(
+  () =>
+    childrenUnder7.value * childcareLimit7 +
+    (numberOfChildren.value - childrenUnder7.value) * childcareLimit16,
+);
 
 // ─── Data Loading ──────────────────────────────────────────────────────────────
 
 const loadEarningsData = async (): Promise<void> => {
   try {
-    const response = await api.get<{ summary?: { total?: number } }>('/analytics/earnings', {
+    const response = await api.get<{ summary?: { total?: number } }>("/analytics/earnings", {
       params: { fiscal_year: taxYear.value },
-    })
+    });
     if (response.data?.summary?.total !== undefined) {
-      grossRevenue.value = response.data.summary.total
+      grossRevenue.value = response.data.summary.total;
     }
   } catch {
     // earnings may not be available; skip silently
   }
-}
+};
 
 const loadTaxProfile = async (): Promise<void> => {
   try {
-    const response = await taxProfileApi.get(taxYear.value)
-    const d = response.data
+    const response = await taxProfileApi.get(taxYear.value);
+    const d = response.data;
     if (d?.id) {
-      profileId.value = d.id ?? null
-      maritalStatus.value = d.marital_status ?? 'single'
-      spouseIncome.value = d.spouse_income ?? 0
-      numberOfChildren.value = d.number_of_children ?? 0
-      childrenUnder7.value = d.children_under_7 ?? 0
-      expenses.value.vehicleBusinessPercent = d.vehicle_business_percent ?? 0
-      expenses.value.homeOfficeBusinessPercent = d.home_office_business_percent ?? 0
-      rrspContributions.value = d.rrsp_contributions ?? 0
-      childcareExpenses.value = d.childcare_expenses ?? 0
-      medicalExpenses.value = d.medical_expenses ?? 0
-      tuitionFees.value = d.tuition_fees ?? 0
-      otherIncome.value = d.other_income ?? 0
-      taxInstallmentsPaid.value = d.tax_installments_paid ?? 0
-      expenses.value.advertising = d.advertising ?? 0
-      expenses.value.insurance = d.insurance ?? 0
-      expenses.value.interestBankCharges = d.interest_bank_charges ?? 0
-      expenses.value.professionalFees = d.professional_fees ?? 0
-      expenses.value.officeExpenses = d.office_expenses ?? 0
-      expenses.value.supplies = d.supplies ?? 0
-      expenses.value.mealsEntertainment = d.meals_entertainment ?? 0
-      expenses.value.rent = d.rent ?? 0
-      expenses.value.salariesWages = d.salaries_wages ?? 0
-      expenses.value.telephoneUtilities = d.telephone_utilities ?? 0
-      expenses.value.travel = d.travel ?? 0
-      expenses.value.otherExpenses = d.other_expenses ?? 0
-      expenses.value.cca = d.cca ?? 0
-      expenses.value.vehicleFuel = d.vehicle_fuel ?? 0
-      expenses.value.vehicleLicense = d.vehicle_license ?? 0
-      expenses.value.vehicleMaintenance = d.vehicle_maintenance ?? 0
+      profileId.value = d.id ?? null;
+      maritalStatus.value = d.marital_status ?? "single";
+      spouseIncome.value = d.spouse_income ?? 0;
+      numberOfChildren.value = d.number_of_children ?? 0;
+      childrenUnder7.value = d.children_under_7 ?? 0;
+      expenses.value.vehicleBusinessPercent = d.vehicle_business_percent ?? 0;
+      expenses.value.homeOfficeBusinessPercent = d.home_office_business_percent ?? 0;
+      rrspContributions.value = d.rrsp_contributions ?? 0;
+      childcareExpenses.value = d.childcare_expenses ?? 0;
+      medicalExpenses.value = d.medical_expenses ?? 0;
+      tuitionFees.value = d.tuition_fees ?? 0;
+      otherIncome.value = d.other_income ?? 0;
+      taxInstallmentsPaid.value = d.tax_installments_paid ?? 0;
+      expenses.value.advertising = d.advertising ?? 0;
+      expenses.value.insurance = d.insurance ?? 0;
+      expenses.value.interestBankCharges = d.interest_bank_charges ?? 0;
+      expenses.value.professionalFees = d.professional_fees ?? 0;
+      expenses.value.officeExpenses = d.office_expenses ?? 0;
+      expenses.value.supplies = d.supplies ?? 0;
+      expenses.value.mealsEntertainment = d.meals_entertainment ?? 0;
+      expenses.value.rent = d.rent ?? 0;
+      expenses.value.salariesWages = d.salaries_wages ?? 0;
+      expenses.value.telephoneUtilities = d.telephone_utilities ?? 0;
+      expenses.value.travel = d.travel ?? 0;
+      expenses.value.otherExpenses = d.other_expenses ?? 0;
+      expenses.value.cca = d.cca ?? 0;
+      expenses.value.vehicleFuel = d.vehicle_fuel ?? 0;
+      expenses.value.vehicleLicense = d.vehicle_license ?? 0;
+      expenses.value.vehicleMaintenance = d.vehicle_maintenance ?? 0;
     }
   } catch {
     // no profile yet; skip silently
   }
-}
+};
 
 const loadBudgetData = async (): Promise<void> => {
-  loading.value = true
-  isLoading.value = true
+  loading.value = true;
+  isLoading.value = true;
   try {
-    await loadEarningsData()
+    await loadEarningsData();
 
-    const projResponse = await budgetProjectionApi.get(taxYear.value)
-    isProjection.value = projResponse.data.is_projection ?? false
-    const budgetItems: BudgetProjectionItem[] = projResponse.data.budgets ?? []
+    const projResponse = await budgetProjectionApi.get(taxYear.value);
+    isProjection.value = projResponse.data.is_projection ?? false;
+    const budgetItems: BudgetProjectionItem[] = projResponse.data.budgets ?? [];
 
     const manualVehicle = {
       vehicleFuel: expenses.value.vehicleFuel,
       vehicleLicense: expenses.value.vehicleLicense,
       vehicleMaintenance: expenses.value.vehicleMaintenance,
-    }
+    };
 
     // Reset non-percentage expense fields
-    const skipKeys = new Set<keyof Expenses>(['vehicleBusinessPercent', 'homeOfficeBusinessPercent'])
-    ;(Object.keys(expenses.value) as (keyof Expenses)[]).forEach((k) => {
-      if (!skipKeys.has(k)) expenses.value[k] = 0
-    })
+    const skipKeys = new Set<keyof Expenses>([
+      "vehicleBusinessPercent",
+      "homeOfficeBusinessPercent",
+    ]);
+    (Object.keys(expenses.value) as (keyof Expenses)[]).forEach((k) => {
+      if (!skipKeys.has(k)) expenses.value[k] = 0;
+    });
 
-    const categoryTotals: Record<string, number> = {}
+    const categoryTotals: Record<string, number> = {};
     budgetItems.forEach((item) => {
-      const taxCat = item.tax_category_value
-      if (!taxCat) return
-      let annualAmount = 0
+      const taxCat = item.tax_category_value;
+      if (!taxCat) return;
+      let annualAmount = 0;
       if (Array.isArray(item.monthly)) {
-        annualAmount = item.monthly.reduce((sum, m) => sum + parseFloat(String(m.amount ?? 0)), 0)
+        annualAmount = item.monthly.reduce((sum, m) => sum + parseFloat(String(m.amount ?? 0)), 0);
       } else if (item.projected_annual_total) {
-        annualAmount = parseFloat(String(item.projected_annual_total))
+        annualAmount = parseFloat(String(item.projected_annual_total));
       }
-      categoryTotals[taxCat] = (categoryTotals[taxCat] ?? 0) + annualAmount
-    })
+      categoryTotals[taxCat] = (categoryTotals[taxCat] ?? 0) + annualAmount;
+    });
 
-    const manualKeys = new Set<keyof Expenses>(['vehicleFuel', 'vehicleLicense', 'vehicleMaintenance'])
+    const manualKeys = new Set<keyof Expenses>([
+      "vehicleFuel",
+      "vehicleLicense",
+      "vehicleMaintenance",
+    ]);
     Object.keys(categoryTotals).forEach((taxCat) => {
-      const field = taxCategoryMapping[taxCat]
+      const field = taxCategoryMapping[taxCat];
       if (field && !manualKeys.has(field)) {
-        const amt = categoryTotals[taxCat]
-        if (amt !== undefined) expenses.value[field] = Math.round(amt)
+        const amt = categoryTotals[taxCat];
+        if (amt !== undefined) expenses.value[field] = Math.round(amt);
       }
-    })
+    });
 
-    await loadTaxProfile()
+    await loadTaxProfile();
 
     // Restore manual vehicle expenses if profile had none
     if (expenses.value.vehicleFuel === 0 && manualVehicle.vehicleFuel > 0)
-      expenses.value.vehicleFuel = manualVehicle.vehicleFuel
+      expenses.value.vehicleFuel = manualVehicle.vehicleFuel;
     if (expenses.value.vehicleLicense === 0 && manualVehicle.vehicleLicense > 0)
-      expenses.value.vehicleLicense = manualVehicle.vehicleLicense
+      expenses.value.vehicleLicense = manualVehicle.vehicleLicense;
     if (expenses.value.vehicleMaintenance === 0 && manualVehicle.vehicleMaintenance > 0)
-      expenses.value.vehicleMaintenance = manualVehicle.vehicleMaintenance
+      expenses.value.vehicleMaintenance = manualVehicle.vehicleMaintenance;
   } catch (err) {
-    console.error('Error loading budget data:', err)
+    console.error("Error loading budget data:", err);
   } finally {
-    loading.value = false
-    setTimeout(() => { isLoading.value = false }, 500)
+    loading.value = false;
+    setTimeout(() => {
+      isLoading.value = false;
+    }, 500);
   }
-}
+};
 
 const saveTaxProfile = async (): Promise<void> => {
-  if (isLoading.value) return
-  saveStatus.value = 'saving'
+  if (isLoading.value) return;
+  saveStatus.value = "saving";
   try {
     const profileData: TaxProfile = {
       year: taxYear.value,
@@ -471,23 +484,29 @@ const saveTaxProfile = async (): Promise<void> => {
       vehicle_fuel: expenses.value.vehicleFuel,
       vehicle_license: expenses.value.vehicleLicense,
       vehicle_maintenance: expenses.value.vehicleMaintenance,
-    }
-    const response = await taxProfileApi.save(profileData)
+    };
+    const response = await taxProfileApi.save(profileData);
     if (response.data) {
-      profileId.value = response.data.id ?? null
-      saveStatus.value = 'saved'
-      setTimeout(() => { saveStatus.value = '' }, 2000)
+      profileId.value = response.data.id ?? null;
+      saveStatus.value = "saved";
+      setTimeout(() => {
+        saveStatus.value = "";
+      }, 2000);
     }
   } catch (err) {
-    console.error('Error saving tax profile:', err)
-    saveStatus.value = 'error'
-    setTimeout(() => { saveStatus.value = '' }, 3000)
+    console.error("Error saving tax profile:", err);
+    saveStatus.value = "error";
+    setTimeout(() => {
+      saveStatus.value = "";
+    }, 3000);
   }
-}
+};
 
 // ─── Watchers ─────────────────────────────────────────────────────────────────
 
-watch(taxYear, () => { loadBudgetData() })
+watch(taxYear, () => {
+  loadBudgetData();
+});
 
 watch(
   () => ({
@@ -504,26 +523,28 @@ watch(
     expenses: { ...expenses.value },
   }),
   () => {
-    if (!isLoading.value && saveStatus.value !== 'saving') {
-      saveTaxProfile()
+    if (!isLoading.value && saveStatus.value !== "saving") {
+      saveTaxProfile();
     }
   },
   { deep: true },
-)
+);
 
-onMounted(() => { loadBudgetData() })
+onMounted(() => {
+  loadBudgetData();
+});
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const fmt = (n: number) => n.toLocaleString('en-CA', { maximumFractionDigits: 0 })
-const fmtPct = (n: number) => n.toFixed(2)
+const fmt = (n: number) => n.toLocaleString("en-CA", { maximumFractionDigits: 0 });
+const fmtPct = (n: number) => n.toFixed(2);
 
-const yearOptions = [2024, 2025, 2026]
+const yearOptions = [2024, 2025, 2026];
 
 const maritalStatusOptions = [
-  { label: 'Single', value: 'single' },
-  { label: 'Married / Common-Law', value: 'married' },
-]
+  { label: "Single", value: "single" },
+  { label: "Married / Common-Law", value: "married" },
+];
 </script>
 
 <template>
@@ -560,11 +581,7 @@ const maritalStatusOptions = [
               Save error
             </span>
 
-            <Select
-              v-model="taxYear"
-              :options="yearOptions"
-              class="w-28"
-            />
+            <Select v-model="taxYear" :options="yearOptions" class="w-28" />
             <Button
               label="Load from Budget"
               icon="pi pi-download"
@@ -583,35 +600,38 @@ const maritalStatusOptions = [
       </template>
       <template #content>
         <Message severity="warn" :closable="false" class="mb-3">
-          <strong>Disclaimer:</strong> This is an estimation tool for planning purposes only.
-          It provides reasonable guidelines but is not a substitute for professional tax advice.
+          <strong>Disclaimer:</strong> This is an estimation tool for planning purposes only. It
+          provides reasonable guidelines but is not a substitute for professional tax advice.
           Consult with a licensed accountant or tax professional for accurate tax filing.
         </Message>
         <Message v-if="loading" severity="info" :closable="false" class="mb-3">
           <strong>Loading budget data…</strong>
         </Message>
         <Message v-if="isProjection" severity="warn" :closable="false">
-          <strong>Projection Mode:</strong> This year's data is projected based on {{ taxYear - 1 }}.
-          Add actual budget items and expenses to see real numbers.
+          <strong>Projection Mode:</strong> This year's data is projected based on
+          {{ taxYear - 1 }}. Add actual budget items and expenses to see real numbers.
         </Message>
       </template>
     </Card>
 
     <!-- ── Main Grid ──────────────────────────────────────────────────────── -->
     <div class="grid grid-cols-12 gap-4">
-
       <!-- ── Left: Input Panels ─────────────────────────────────────────── -->
       <div class="col-span-12 lg:col-span-8 flex flex-col gap-4">
-
         <!-- Personal Information -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Personal Information</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Personal Information</span
+            >
           </template>
           <template #content>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Marital Status</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Marital Status</label
+                >
                 <Select
                   v-model="maritalStatus"
                   :options="maritalStatusOptions"
@@ -621,15 +641,24 @@ const maritalStatusOptions = [
                 />
               </div>
               <div v-if="maritalStatus === 'married'">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Spouse Net Income</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Spouse Net Income</label
+                >
                 <InputNumber v-model="spouseIncome" prefix="$" :min="0" fluid />
               </div>
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Children Under 18</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Children Under 18</label
+                >
                 <InputNumber v-model="numberOfChildren" :min="0" :max="20" fluid />
               </div>
               <div v-if="numberOfChildren > 0">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Children Under 7</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Children Under 7</label
+                >
                 <InputNumber v-model="childrenUnder7" :min="0" :max="numberOfChildren" fluid />
               </div>
             </div>
@@ -639,17 +668,27 @@ const maritalStatusOptions = [
         <!-- Business Income -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Business Income</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Business Income</span
+            >
           </template>
           <template #content>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Gross Business Revenue</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Gross Business Revenue</label
+                >
                 <InputNumber v-model="grossRevenue" prefix="$" :min="0" fluid />
-                <p class="text-xs text-surface-500 mt-1">Line 8000 — Total sales / commissions / fees</p>
+                <p class="text-xs text-surface-500 mt-1">
+                  Line 8000 — Total sales / commissions / fees
+                </p>
               </div>
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Other Income</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Other Income</label
+                >
                 <InputNumber v-model="otherIncome" prefix="$" :min="0" fluid />
                 <p class="text-xs text-surface-500 mt-1">Interest, dividends, rental income</p>
               </div>
@@ -660,7 +699,9 @@ const maritalStatusOptions = [
         <!-- Business Expenses (T2125) -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Business Expenses (T2125)</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Business Expenses (T2125)</span
+            >
           </template>
           <template #content>
             <Accordion>
@@ -675,36 +716,70 @@ const maritalStatusOptions = [
                 <AccordionContent>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Advertising &amp; Promotion</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Advertising &amp; Promotion</label
+                      >
                       <InputNumber v-model="expenses.advertising" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Business Insurance</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Business Insurance</label
+                      >
                       <InputNumber v-model="expenses.insurance" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Interest &amp; Bank Charges</label>
-                      <InputNumber v-model="expenses.interestBankCharges" prefix="$" :min="0" fluid />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Interest &amp; Bank Charges</label
+                      >
+                      <InputNumber
+                        v-model="expenses.interestBankCharges"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Professional Fees</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Professional Fees</label
+                      >
                       <InputNumber v-model="expenses.professionalFees" prefix="$" :min="0" fluid />
                       <p class="text-xs text-surface-500 mt-1">Legal, accounting, consulting</p>
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Office Expenses</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Office Expenses</label
+                      >
                       <InputNumber v-model="expenses.officeExpenses" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Supplies</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Supplies</label
+                      >
                       <InputNumber v-model="expenses.supplies" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Telephone &amp; Utilities</label>
-                      <InputNumber v-model="expenses.telephoneUtilities" prefix="$" :min="0" fluid />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Telephone &amp; Utilities</label
+                      >
+                      <InputNumber
+                        v-model="expenses.telephoneUtilities"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Other Expenses</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Other Expenses</label
+                      >
                       <InputNumber v-model="expenses.otherExpenses" prefix="$" :min="0" fluid />
                     </div>
                   </div>
@@ -722,12 +797,25 @@ const maritalStatusOptions = [
                 <AccordionContent>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Meals &amp; Entertainment</label>
-                      <InputNumber v-model="expenses.mealsEntertainment" prefix="$" :min="0" fluid />
-                      <p class="text-xs text-surface-500 mt-1">50% deductible — applied automatically</p>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Meals &amp; Entertainment</label
+                      >
+                      <InputNumber
+                        v-model="expenses.mealsEntertainment"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                      />
+                      <p class="text-xs text-surface-500 mt-1">
+                        50% deductible — applied automatically
+                      </p>
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Travel Expenses</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Travel Expenses</label
+                      >
                       <InputNumber v-model="expenses.travel" prefix="$" :min="0" fluid />
                       <p class="text-xs text-surface-500 mt-1">Airfare, hotels, transportation</p>
                     </div>
@@ -743,52 +831,109 @@ const maritalStatusOptions = [
                       <i class="pi pi-car" />
                       <span>Vehicle Expenses (Motor Vehicle — T2125)</span>
                     </div>
-                    <span v-if="totalVehicleExpenses > 0" class="text-xs font-semibold text-primary">
-                      ${{ fmt(totalVehicleExpenses) }} · {{ expenses.vehicleBusinessPercent }}% business
+                    <span
+                      v-if="totalVehicleExpenses > 0"
+                      class="text-xs font-semibold text-primary"
+                    >
+                      ${{ fmt(totalVehicleExpenses) }} · {{ expenses.vehicleBusinessPercent }}%
+                      business
                     </span>
                   </div>
                 </AccordionHeader>
                 <AccordionContent>
                   <Message severity="info" :closable="false" class="mb-3 mt-2">
-                    Vehicle expenses are tracked in Budget with "Business Vehicle" categories.
-                    Fuel, License, and Maintenance can be manually entered below.
-                    Other values auto-load from your budget.
+                    Vehicle expenses are tracked in Budget with "Business Vehicle" categories. Fuel,
+                    License, and Maintenance can be manually entered below. Other values auto-load
+                    from your budget.
                   </Message>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Fuel (Manual Entry)</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Fuel (Manual Entry)</label
+                      >
                       <InputNumber v-model="expenses.vehicleFuel" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Insurance</label>
-                      <InputNumber v-model="expenses.vehicleInsurance" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Insurance</label
+                      >
+                      <InputNumber
+                        v-model="expenses.vehicleInsurance"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">License &amp; Registration (Manual Entry)</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >License &amp; Registration (Manual Entry)</label
+                      >
                       <InputNumber v-model="expenses.vehicleLicense" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Maintenance &amp; Repairs (Manual Entry)</label>
-                      <InputNumber v-model="expenses.vehicleMaintenance" prefix="$" :min="0" fluid />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Maintenance &amp; Repairs (Manual Entry)</label
+                      >
+                      <InputNumber
+                        v-model="expenses.vehicleMaintenance"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Interest on Vehicle Loan</label>
-                      <InputNumber v-model="expenses.vehicleInterest" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Interest on Vehicle Loan</label
+                      >
+                      <InputNumber
+                        v-model="expenses.vehicleInterest"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Lease Payments</label>
-                      <InputNumber v-model="expenses.vehicleLease" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Lease Payments</label
+                      >
+                      <InputNumber
+                        v-model="expenses.vehicleLease"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                   </div>
                   <Divider />
                   <p class="text-sm font-semibold text-surface-700 mb-3">
-                    Total Vehicle Expenses: <span class="text-surface-900">${{ fmt(totalVehicleExpenses) }}</span>
+                    Total Vehicle Expenses:
+                    <span class="text-surface-900">${{ fmt(totalVehicleExpenses) }}</span>
                   </p>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Business Use Percentage</label>
-                      <InputNumber v-model="expenses.vehicleBusinessPercent" suffix="%" :min="0" :max="100" fluid />
-                      <p class="text-xs text-surface-500 mt-1">What % of vehicle use is for business?</p>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Business Use Percentage</label
+                      >
+                      <InputNumber
+                        v-model="expenses.vehicleBusinessPercent"
+                        suffix="%"
+                        :min="0"
+                        :max="100"
+                        fluid
+                      />
+                      <p class="text-xs text-surface-500 mt-1">
+                        What % of vehicle use is for business?
+                      </p>
                     </div>
                   </div>
                   <Message
@@ -797,7 +942,11 @@ const maritalStatusOptions = [
                     :closable="false"
                     class="mt-3"
                   >
-                    Deductible Amount: ${{ fmt(Math.round((totalVehicleExpenses * expenses.vehicleBusinessPercent) / 100)) }}
+                    Deductible Amount: ${{
+                      fmt(
+                        Math.round((totalVehicleExpenses * expenses.vehicleBusinessPercent) / 100),
+                      )
+                    }}
                   </Message>
                 </AccordionContent>
               </AccordionPanel>
@@ -810,62 +959,151 @@ const maritalStatusOptions = [
                       <i class="pi pi-home" />
                       <span>Home Office Expenses (Business Use of Home — T2125)</span>
                     </div>
-                    <span v-if="totalHomeOfficeExpenses > 0" class="text-xs font-semibold text-primary">
-                      ${{ fmt(totalHomeOfficeExpenses) }} · {{ expenses.homeOfficeBusinessPercent }}% business
+                    <span
+                      v-if="totalHomeOfficeExpenses > 0"
+                      class="text-xs font-semibold text-primary"
+                    >
+                      ${{ fmt(totalHomeOfficeExpenses) }} ·
+                      {{ expenses.homeOfficeBusinessPercent }}% business
                     </span>
                   </div>
                 </AccordionHeader>
                 <AccordionContent>
                   <Message severity="info" :closable="false" class="mb-3 mt-2">
-                    Home office expenses are tracked in Budget with "Business Use of Home" categories.
-                    Values auto-load from your budget.
+                    Home office expenses are tracked in Budget with "Business Use of Home"
+                    categories. Values auto-load from your budget.
                   </Message>
                   <Message severity="warn" :closable="false" class="mb-3">
-                    Must be principal place of business OR used exclusively for business to meet clients regularly.
+                    Must be principal place of business OR used exclusively for business to meet
+                    clients regularly.
                   </Message>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Heat</label>
-                      <InputNumber v-model="expenses.homeHeat" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Heat</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeHeat"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Electricity</label>
-                      <InputNumber v-model="expenses.homeElectricity" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Electricity</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeElectricity"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Home Insurance</label>
-                      <InputNumber v-model="expenses.homeInsurance" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Home Insurance</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeInsurance"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Maintenance &amp; Repairs</label>
-                      <InputNumber v-model="expenses.homeMaintenance" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Maintenance &amp; Repairs</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeMaintenance"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Mortgage Interest</label>
-                      <InputNumber v-model="expenses.homeMortgageInterest" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Mortgage Interest</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeMortgageInterest"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Property Tax</label>
-                      <InputNumber v-model="expenses.homePropertyTax" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Property Tax</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homePropertyTax"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Rent</label>
-                      <InputNumber v-model="expenses.homeRent" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Rent</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeRent"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Other Home Expenses</label>
-                      <InputNumber v-model="expenses.homeOther" prefix="$" :min="0" fluid :disabled="true" />
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Other Home Expenses</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeOther"
+                        prefix="$"
+                        :min="0"
+                        fluid
+                        :disabled="true"
+                      />
                     </div>
                   </div>
                   <Divider />
                   <p class="text-sm font-semibold text-surface-700 mb-3">
-                    Total Home Office Expenses: <span class="text-surface-900">${{ fmt(totalHomeOfficeExpenses) }}</span>
+                    Total Home Office Expenses:
+                    <span class="text-surface-900">${{ fmt(totalHomeOfficeExpenses) }}</span>
                   </p>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Business Use Percentage</label>
-                      <InputNumber v-model="expenses.homeOfficeBusinessPercent" suffix="%" :min="0" :max="100" fluid />
-                      <p class="text-xs text-surface-500 mt-1">Office sq ft ÷ total home sq ft × 100</p>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Business Use Percentage</label
+                      >
+                      <InputNumber
+                        v-model="expenses.homeOfficeBusinessPercent"
+                        suffix="%"
+                        :min="0"
+                        :max="100"
+                        fluid
+                      />
+                      <p class="text-xs text-surface-500 mt-1">
+                        Office sq ft ÷ total home sq ft × 100
+                      </p>
                     </div>
                   </div>
                   <Message
@@ -874,7 +1112,13 @@ const maritalStatusOptions = [
                     :closable="false"
                     class="mt-3"
                   >
-                    Deductible Amount: ${{ fmt(Math.round((totalHomeOfficeExpenses * expenses.homeOfficeBusinessPercent) / 100)) }}
+                    Deductible Amount: ${{
+                      fmt(
+                        Math.round(
+                          (totalHomeOfficeExpenses * expenses.homeOfficeBusinessPercent) / 100,
+                        ),
+                      )
+                    }}
                   </Message>
                 </AccordionContent>
               </AccordionPanel>
@@ -890,15 +1134,24 @@ const maritalStatusOptions = [
                 <AccordionContent>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Business Premises Rent</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Business Premises Rent</label
+                      >
                       <InputNumber v-model="expenses.rent" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Salaries &amp; Wages</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Salaries &amp; Wages</label
+                      >
                       <InputNumber v-model="expenses.salariesWages" prefix="$" :min="0" fluid />
                     </div>
                     <div>
-                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Capital Cost Allowance</label>
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                        >Capital Cost Allowance</label
+                      >
                       <InputNumber v-model="expenses.cca" prefix="$" :min="0" fluid />
                       <p class="text-xs text-surface-500 mt-1">Depreciation of assets</p>
                     </div>
@@ -912,32 +1165,51 @@ const maritalStatusOptions = [
         <!-- Personal Deductions & Credits -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Personal Deductions &amp; Credits</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Personal Deductions &amp; Credits</span
+            >
           </template>
           <template #content>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">RRSP Contributions</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >RRSP Contributions</label
+                >
                 <InputNumber v-model="rrspContributions" prefix="$" :min="0" fluid />
                 <p class="text-xs text-surface-500 mt-1">Room: ${{ fmt(rrspRoom) }}</p>
               </div>
               <div v-if="numberOfChildren > 0">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Child Care Expenses</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Child Care Expenses</label
+                >
                 <InputNumber v-model="childcareExpenses" prefix="$" :min="0" fluid />
                 <p class="text-xs text-surface-500 mt-1">Max: ${{ fmt(childcareMax) }}</p>
               </div>
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Medical Expenses</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Medical Expenses</label
+                >
                 <InputNumber v-model="medicalExpenses" prefix="$" :min="0" fluid />
               </div>
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Tuition Fees</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Tuition Fees</label
+                >
                 <InputNumber v-model="tuitionFees" prefix="$" :min="0" fluid />
               </div>
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Tax Installments Paid</label>
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                  >Tax Installments Paid</label
+                >
                 <InputNumber v-model="taxInstallmentsPaid" prefix="$" :min="0" fluid />
-                <p class="text-xs text-surface-500 mt-1">Total installments paid for this tax year</p>
+                <p class="text-xs text-surface-500 mt-1">
+                  Total installments paid for this tax year
+                </p>
               </div>
             </div>
           </template>
@@ -946,11 +1218,12 @@ const maritalStatusOptions = [
 
       <!-- ── Right: Results ─────────────────────────────────────────────── -->
       <div class="col-span-12 lg:col-span-4 flex flex-col gap-4">
-
         <!-- Tax Summary -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Tax Summary</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Tax Summary</span
+            >
           </template>
           <template #content>
             <div class="flex flex-col gap-2 text-sm">
@@ -966,17 +1239,28 @@ const maritalStatusOptions = [
                 <span class="text-surface-700">Total Income</span>
                 <span class="font-semibold text-surface-900">${{ fmt(totalIncome) }}</span>
               </div>
-              <div v-if="rrspContributions > 0" class="flex justify-between pl-4 text-surface-500 text-xs">
+              <div
+                v-if="rrspContributions > 0"
+                class="flex justify-between pl-4 text-surface-500 text-xs"
+              >
                 <span>Less: RRSP Contributions</span>
                 <span>−${{ fmt(rrspContributions) }}</span>
               </div>
-              <div v-if="childcareExpenses > 0" class="flex justify-between pl-4 text-surface-500 text-xs">
+              <div
+                v-if="childcareExpenses > 0"
+                class="flex justify-between pl-4 text-surface-500 text-xs"
+              >
                 <span>Less: Childcare Expenses</span>
                 <span>−${{ fmt(childcareExpenses) }}</span>
               </div>
-              <div v-if="rrspContributions > 0 || childcareExpenses > 0" class="flex justify-between">
+              <div
+                v-if="rrspContributions > 0 || childcareExpenses > 0"
+                class="flex justify-between"
+              >
                 <span class="text-surface-700">Net Income</span>
-                <span class="font-semibold text-surface-900">${{ fmt(totalIncome - rrspContributions - childcareExpenses) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(totalIncome - rrspContributions - childcareExpenses) }}</span
+                >
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">Taxable Income</span>
@@ -989,21 +1273,40 @@ const maritalStatusOptions = [
                 <span>Federal Credits</span>
                 <span>−${{ fmt(federalCredits) }}</span>
               </div>
-              <div v-if="medicalExpenses > 0" class="flex justify-between pl-4 text-xs text-surface-500">
+              <div
+                v-if="medicalExpenses > 0"
+                class="flex justify-between pl-4 text-xs text-surface-500"
+              >
                 <span>• Medical expenses</span>
-                <span>${{ fmt(Math.max(0, medicalExpenses - Math.min(totalIncome * 0.03, medicalExpenseThreshold))) }} × 15%</span>
+                <span
+                  >${{
+                    fmt(
+                      Math.max(
+                        0,
+                        medicalExpenses - Math.min(totalIncome * 0.03, medicalExpenseThreshold),
+                      ),
+                    )
+                  }}
+                  × 15%</span
+                >
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">Federal Tax</span>
-                <span class="font-semibold text-surface-900">${{ fmt(federalTax - federalCredits) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(federalTax - federalCredits) }}</span
+                >
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">Ontario Tax</span>
-                <span class="font-semibold text-surface-900">${{ fmt(ontarioTax - ontarioCredits) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(ontarioTax - ontarioCredits) }}</span
+                >
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">CPP Contributions</span>
-                <span class="font-semibold text-surface-900">${{ fmt(cppContributions.total) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(cppContributions.total) }}</span
+                >
               </div>
 
               <Divider class="my-1" />
@@ -1027,16 +1330,25 @@ const maritalStatusOptions = [
         <!-- Quarterly Installments -->
         <Card v-if="quarterlyInstallments > 0 || taxInstallmentsPaid > 0">
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Tax Installments</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Tax Installments</span
+            >
           </template>
           <template #content>
-            <Message v-if="quarterlyInstallments > 0" severity="warn" :closable="false" class="mb-3">
+            <Message
+              v-if="quarterlyInstallments > 0"
+              severity="warn"
+              :closable="false"
+              class="mb-3"
+            >
               Tax owing exceeds $3,000 — installments required
             </Message>
             <div class="flex flex-col gap-2 text-sm">
               <div v-if="quarterlyInstallments > 0" class="flex justify-between items-center">
                 <span class="font-semibold text-surface-900">Per Quarter</span>
-                <span class="text-2xl font-bold text-primary">${{ fmt(quarterlyInstallments) }}</span>
+                <span class="text-2xl font-bold text-primary"
+                  >${{ fmt(quarterlyInstallments) }}</span
+                >
               </div>
               <p v-if="quarterlyInstallments > 0" class="text-xs text-surface-500">
                 Due: March 15, June 15, Sept 15, Dec 15
@@ -1045,7 +1357,9 @@ const maritalStatusOptions = [
                 <Divider class="my-1" />
                 <div class="flex justify-between">
                   <span class="text-surface-700">Installments Paid</span>
-                  <span class="font-semibold text-surface-900">${{ fmt(taxInstallmentsPaid) }}</span>
+                  <span class="font-semibold text-surface-900"
+                    >${{ fmt(taxInstallmentsPaid) }}</span
+                  >
                 </div>
                 <div v-if="balanceDue > 0" class="flex justify-between">
                   <span class="font-semibold text-surface-900">Balance Due</span>
@@ -1063,7 +1377,9 @@ const maritalStatusOptions = [
         <!-- GST/HST -->
         <Card v-if="gstHstRequired">
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">GST / HST</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >GST / HST</span
+            >
           </template>
           <template #content>
             <Message severity="info" :closable="false" class="mb-3">
@@ -1072,11 +1388,15 @@ const maritalStatusOptions = [
             <div class="flex flex-col gap-2 text-sm">
               <div class="flex justify-between">
                 <span class="text-surface-700">Estimated HST Collected</span>
-                <span class="font-semibold text-surface-900">${{ fmt(Math.round(grossRevenue * 0.13)) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(Math.round(grossRevenue * 0.13)) }}</span
+                >
               </div>
               <div class="flex justify-between">
                 <span class="text-surface-700">Estimated ITC</span>
-                <span class="font-semibold text-surface-900">${{ fmt(Math.round(grossRevenue * 0.13) - estimatedHST) }}</span>
+                <span class="font-semibold text-surface-900"
+                  >${{ fmt(Math.round(grossRevenue * 0.13) - estimatedHST) }}</span
+                >
               </div>
               <Divider class="my-1" />
               <div class="flex justify-between">
@@ -1090,7 +1410,9 @@ const maritalStatusOptions = [
         <!-- Optimization Tips -->
         <Card>
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Optimization Tips</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Optimization Tips</span
+            >
           </template>
           <template #content>
             <ul class="flex flex-col gap-3 list-none p-0 m-0">
@@ -1100,8 +1422,12 @@ const maritalStatusOptions = [
               >
                 <i class="pi pi-lightbulb text-yellow-500 mt-0.5 shrink-0" />
                 <span>
-                  Additional RRSP contribution of <strong>${{ fmt(rrspRoom - rrspContributions) }}</strong>
-                  could save ~<strong>${{ fmt(Math.round((rrspRoom - rrspContributions) * marginalTaxRate / 100)) }}</strong>
+                  Additional RRSP contribution of
+                  <strong>${{ fmt(rrspRoom - rrspContributions) }}</strong> could save ~<strong
+                    >${{
+                      fmt(Math.round(((rrspRoom - rrspContributions) * marginalTaxRate) / 100))
+                    }}</strong
+                  >
                 </span>
               </li>
               <li
@@ -1125,7 +1451,6 @@ const maritalStatusOptions = [
             </ul>
           </template>
         </Card>
-
       </div>
     </div>
   </div>

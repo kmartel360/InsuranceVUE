@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import Tabs from 'primevue/tabs'
-import TabList from 'primevue/tablist'
-import Tab from 'primevue/tab'
-import TabPanels from 'primevue/tabpanels'
-import TabPanel from 'primevue/tabpanel'
-import ToggleSwitch from 'primevue/toggleswitch'
-import Drawer from 'primevue/drawer'
-import Select from 'primevue/select'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
-import Button from 'primevue/button'
-import Dialog from 'primevue/dialog'
-import Tag from 'primevue/tag'
-import Message from 'primevue/message'
-import Skeleton from 'primevue/skeleton'
-import Checkbox from 'primevue/checkbox'
+import { ref, computed, onMounted } from "vue";
+import { useToast } from "primevue/usetoast";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import ToggleSwitch from "primevue/toggleswitch";
+import Drawer from "primevue/drawer";
+import Select from "primevue/select";
+import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
+import Button from "primevue/button";
+import Dialog from "primevue/dialog";
+import Tag from "primevue/tag";
+import Message from "primevue/message";
+import Skeleton from "primevue/skeleton";
+import Checkbox from "primevue/checkbox";
 import {
   templateManagementApi,
   type RawStep,
@@ -24,393 +24,455 @@ import {
   type FormComponent,
   type LibraryComponent,
   type FieldDef,
-} from '@/services/templateManagementApi'
-import DynamicStep from '@/components/wizard/DynamicStep.vue'
+} from "@/services/templateManagementApi";
+import DynamicStep from "@/components/wizard/DynamicStep.vue";
 
-const toast = useToast()
+const toast = useToast();
 
 // ─── State ─────────────────────────────────────────────────────────────────────
 
-const loading = ref(true)
-const steps = ref<HydratedStep[]>([])
-const libraryComponents = ref<LibraryComponent[]>([])
-const currentTab = ref<string>('')
+const loading = ref(true);
+const steps = ref<HydratedStep[]>([]);
+const libraryComponents = ref<LibraryComponent[]>([]);
+const currentTab = ref<string>("");
 
-const previewMode = ref(false)
-const previewFormData = ref<Record<string, any>>({})
-const drawerOpen = ref(false)
-const isDragOver = ref<number | null>(null) // step id being hovered
-const searchQuery = ref('')
+const previewMode = ref(false);
+const previewFormData = ref<Record<string, any>>({});
+const drawerOpen = ref(false);
+const isDragOver = ref<number | null>(null); // step id being hovered
+const searchQuery = ref("");
 
 // Step dialog
-const stepDialog = ref(false)
-const stepEditMode = ref(false)
-const stepData = ref<Partial<RawStep>>({})
+const stepDialog = ref(false);
+const stepEditMode = ref(false);
+const stepData = ref<Partial<RawStep>>({});
 
 // Component dialog
-const componentDialog = ref(false)
-const componentData = ref<Partial<LibraryComponent> & { field_schema: { type?: string; fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[] } }>({
-  name: '',
-  code: '',
-  section_type: 'form',
+const componentDialog = ref(false);
+const componentData = ref<
+  Partial<LibraryComponent> & {
+    field_schema: {
+      type?: string;
+      fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[];
+    };
+  }
+>({
+  name: "",
+  code: "",
+  section_type: "form",
   field_schema: { fields: [] },
-})
+});
 
 // Delete step confirm
-const deleteStepDialog = ref(false)
-const stepToDelete = ref<HydratedStep | null>(null)
+const deleteStepDialog = ref(false);
+const stepToDelete = ref<HydratedStep | null>(null);
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
 interface HydratedStep extends RawStep {
-  children: (RawComponent & { field_schema?: FormComponent['field_schema'] })[]
+  children: (RawComponent & { field_schema?: FormComponent["field_schema"] })[];
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const fieldTypes = [
-  { label: 'Text',                  value: 'text'      },
-  { label: 'Number',                value: 'number'    },
-  { label: 'Currency',              value: 'currency'  },
-  { label: 'Date',                  value: 'date'      },
-  { label: 'Email',                 value: 'email'     },
-  { label: 'Phone',                 value: 'tel'       },
-  { label: 'Checkbox',              value: 'checkbox'  },
-  { label: 'Switch',                value: 'switch'    },
-  { label: 'Select',                value: 'select'    },
-  { label: 'Radio Group',           value: 'radio'     },
-  { label: 'Textarea',              value: 'textarea'  },
-  { label: 'Label (Display Only)',  value: 'label'     },
-]
+  { label: "Text", value: "text" },
+  { label: "Number", value: "number" },
+  { label: "Currency", value: "currency" },
+  { label: "Date", value: "date" },
+  { label: "Email", value: "email" },
+  { label: "Phone", value: "tel" },
+  { label: "Checkbox", value: "checkbox" },
+  { label: "Switch", value: "switch" },
+  { label: "Select", value: "select" },
+  { label: "Radio Group", value: "radio" },
+  { label: "Textarea", value: "textarea" },
+  { label: "Label (Display Only)", value: "label" },
+];
 
 const sectionTypes = [
-  { label: 'Form',           value: 'form'           },
-  { label: 'Form Group',     value: 'form_group'     },
-  { label: 'Table',          value: 'table'          },
-  { label: 'Checkbox Group', value: 'checkbox_group' },
-  { label: 'Repeater',       value: 'repeater'       },
-]
+  { label: "Form", value: "form" },
+  { label: "Form Group", value: "form_group" },
+  { label: "Table", value: "table" },
+  { label: "Checkbox Group", value: "checkbox_group" },
+  { label: "Repeater", value: "repeater" },
+];
 
-const widthOptions = [2, 3, 4, 6, 12].map(n => ({ label: `${n}/12`, value: n }))
+const widthOptions = [2, 3, 4, 6, 12].map((n) => ({ label: `${n}/12`, value: n }));
 
 const operatorOptions = [
-  { label: 'Equals',        value: 'equals'     },
-  { label: 'Not Equals',    value: 'not_equals' },
-  { label: 'Is True/Yes',   value: 'truthy'     },
-  { label: 'Is False/No',   value: 'falsy'      },
-]
+  { label: "Equals", value: "equals" },
+  { label: "Not Equals", value: "not_equals" },
+  { label: "Is True/Yes", value: "truthy" },
+  { label: "Is False/No", value: "falsy" },
+];
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 
 const filteredLibrary = computed(() => {
-  if (!searchQuery.value) return libraryComponents.value
-  const q = searchQuery.value.toLowerCase()
+  if (!searchQuery.value) return libraryComponents.value;
+  const q = searchQuery.value.toLowerCase();
   return libraryComponents.value.filter(
-    c => c.name.toLowerCase().includes(q) || (c.code ?? '').toLowerCase().includes(q),
-  )
-})
+    (c) => c.name.toLowerCase().includes(q) || (c.code ?? "").toLowerCase().includes(q),
+  );
+});
 
-const activeStep = computed(() =>
-  steps.value.find(s => String(s.id) === currentTab.value) ?? null,
-)
+const activeStep = computed(
+  () => steps.value.find((s) => String(s.id) === currentTab.value) ?? null,
+);
 
 // ─── Data loading ──────────────────────────────────────────────────────────────
 
 const loadData = async () => {
-  loading.value = true
+  loading.value = true;
   try {
     const [stepsRes, libRes] = await Promise.all([
       templateManagementApi.getSections(),
       templateManagementApi.getComponents(),
-    ])
+    ]);
 
     const rawSteps = (stepsRes.data.steps ?? []).sort(
       (a, b) => a.order_priority - b.order_priority,
-    )
+    );
 
     const hydrated: HydratedStep[] = await Promise.all(
       rawSteps.map(async (step) => {
         try {
-          const childRes = await templateManagementApi.getSectionComponents(step.id)
-          return { ...step, children: childRes.data.components ?? [] }
+          const childRes = await templateManagementApi.getSectionComponents(step.id);
+          return { ...step, children: childRes.data.components ?? [] };
         } catch {
-          return { ...step, children: [] }
+          return { ...step, children: [] };
         }
       }),
-    )
+    );
 
-    steps.value = hydrated
-    libraryComponents.value = libRes.data.components ?? []
+    steps.value = hydrated;
+    libraryComponents.value = libRes.data.components ?? [];
 
     if (hydrated.length > 0 && !currentTab.value) {
-      currentTab.value = String(hydrated[0].id)
+      currentTab.value = String(hydrated[0].id);
     }
   } catch (err) {
-    console.error('VisualBuilder load failed', err)
-    toast.add({ severity: 'error', summary: 'Load failed', detail: 'Could not load wizard configuration.', life: 4000 })
+    console.error("VisualBuilder load failed", err);
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load wizard configuration.",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 // ─── Drag & Drop ──────────────────────────────────────────────────────────────
 
 const onDragStart = (evt: DragEvent, component: LibraryComponent) => {
-  evt.dataTransfer!.effectAllowed = 'copy'
-  evt.dataTransfer!.setData('componentId', String(component.id))
-}
+  evt.dataTransfer!.effectAllowed = "copy";
+  evt.dataTransfer!.setData("componentId", String(component.id));
+};
 
 const onDragOver = (evt: DragEvent, stepId: number) => {
-  evt.preventDefault()
-  isDragOver.value = stepId
-}
+  evt.preventDefault();
+  isDragOver.value = stepId;
+};
 
 const onDragLeave = () => {
-  isDragOver.value = null
-}
+  isDragOver.value = null;
+};
 
 const onDrop = async (evt: DragEvent, step: HydratedStep) => {
-  evt.preventDefault()
-  isDragOver.value = null
-  const componentId = parseInt(evt.dataTransfer!.getData('componentId'))
-  if (!componentId) return
-  const comp = libraryComponents.value.find(c => c.id === componentId)
-  if (comp) await linkComponent(comp, step)
-}
+  evt.preventDefault();
+  isDragOver.value = null;
+  const componentId = parseInt(evt.dataTransfer!.getData("componentId"));
+  if (!componentId) return;
+  const comp = libraryComponents.value.find((c) => c.id === componentId);
+  if (comp) await linkComponent(comp, step);
+};
 
 // ─── Component linking ────────────────────────────────────────────────────────
 
 const linkComponent = async (comp: LibraryComponent, step: HydratedStep | null) => {
-  const target = step ?? activeStep.value
-  if (!target) return
+  const target = step ?? activeStep.value;
+  if (!target) return;
   try {
     await templateManagementApi.linkComponent(target.id, comp.id, {
       order_position: (target.children?.length ?? 0) + 1,
       is_required: false,
-    })
-    await loadData()
-    toast.add({ severity: 'success', summary: 'Added', detail: `"${comp.name}" added to ${target.name}.`, life: 2500 })
+    });
+    await loadData();
+    toast.add({
+      severity: "success",
+      summary: "Added",
+      detail: `"${comp.name}" added to ${target.name}.`,
+      life: 2500,
+    });
   } catch (err) {
-    console.error('Link failed', err)
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not add component.', life: 3000 })
+    console.error("Link failed", err);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not add component.",
+      life: 3000,
+    });
   }
-}
+};
 
 const unlinkComponent = async (step: HydratedStep, comp: LibraryComponent) => {
   try {
-    await templateManagementApi.unlinkComponent(step.id, comp.id)
-    await loadData()
-    toast.add({ severity: 'success', summary: 'Removed', detail: `"${comp.name}" removed.`, life: 2500 })
+    await templateManagementApi.unlinkComponent(step.id, comp.id);
+    await loadData();
+    toast.add({
+      severity: "success",
+      summary: "Removed",
+      detail: `"${comp.name}" removed.`,
+      life: 2500,
+    });
   } catch (err) {
-    console.error('Unlink failed', err)
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Could not remove component.', life: 3000 })
+    console.error("Unlink failed", err);
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Could not remove component.",
+      life: 3000,
+    });
   }
-}
+};
 
 // ─── Step management ──────────────────────────────────────────────────────────
 
 const openStepDialog = (step?: HydratedStep) => {
-  stepEditMode.value = !!step
-  stepData.value = step ? { ...step } : { name: '', description: '', code: '', order_priority: 0 }
-  stepDialog.value = true
-}
+  stepEditMode.value = !!step;
+  stepData.value = step ? { ...step } : { name: "", description: "", code: "", order_priority: 0 };
+  stepDialog.value = true;
+};
 
 const autoGenerateStepCode = () => {
   if (!stepEditMode.value && stepData.value.name) {
     stepData.value.code = stepData.value.name
       .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '_')
-      .replace(/_+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
   }
-}
+};
 
 const saveStep = async () => {
-  if (!stepData.value.name?.trim()) return
+  if (!stepData.value.name?.trim()) return;
 
-  const payload = { ...stepData.value }
+  const payload = { ...stepData.value };
 
   if (stepEditMode.value) {
-    await templateManagementApi.updateSection(stepData.value.id!, payload)
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Step updated.', life: 2500 })
+    await templateManagementApi.updateSection(stepData.value.id!, payload);
+    toast.add({ severity: "success", summary: "Saved", detail: "Step updated.", life: 2500 });
   } else {
-    const sorted = [...steps.value].sort((a, b) => a.order_priority - b.order_priority)
+    const sorted = [...steps.value].sort((a, b) => a.order_priority - b.order_priority);
     if (sorted.length >= 2) {
-      payload.order_priority = sorted[sorted.length - 2].order_priority - 5
+      payload.order_priority = sorted[sorted.length - 2].order_priority - 5;
     } else {
-      payload.order_priority = (sorted[sorted.length - 1]?.order_priority ?? 0) + 10
+      payload.order_priority = (sorted[sorted.length - 1]?.order_priority ?? 0) + 10;
     }
-    await templateManagementApi.createSection(payload)
-    toast.add({ severity: 'success', summary: 'Created', detail: 'New step added.', life: 2500 })
+    await templateManagementApi.createSection(payload);
+    toast.add({ severity: "success", summary: "Created", detail: "New step added.", life: 2500 });
   }
 
-  stepDialog.value = false
-  await loadData()
-}
+  stepDialog.value = false;
+  await loadData();
+};
 
 const confirmDeleteStep = (step: HydratedStep) => {
-  stepToDelete.value = step
-  deleteStepDialog.value = true
-}
+  stepToDelete.value = step;
+  deleteStepDialog.value = true;
+};
 
 const doDeleteStep = async () => {
-  if (!stepToDelete.value) return
-  await templateManagementApi.deleteSection(stepToDelete.value.id)
-  deleteStepDialog.value = false
-  toast.add({ severity: 'success', summary: 'Deleted', detail: 'Step removed.', life: 2500 })
+  if (!stepToDelete.value) return;
+  await templateManagementApi.deleteSection(stepToDelete.value.id);
+  deleteStepDialog.value = false;
+  toast.add({ severity: "success", summary: "Deleted", detail: "Step removed.", life: 2500 });
   if (currentTab.value === String(stepToDelete.value.id)) {
-    currentTab.value = ''
+    currentTab.value = "";
   }
-  await loadData()
+  await loadData();
   if (!currentTab.value && steps.value.length) {
-    currentTab.value = String(steps.value[0].id)
+    currentTab.value = String(steps.value[0].id);
   }
-}
+};
 
 // ─── Component CRUD ────────────────────────────────────────────────────────────
 
 const resetComponentData = () => {
   componentData.value = {
-    name: '',
-    code: '',
-    description: '',
-    section_type: 'form',
-    field_schema: { version: '1.0', fields: [] },
-  }
-}
+    name: "",
+    code: "",
+    description: "",
+    section_type: "form",
+    field_schema: { version: "1.0", fields: [] },
+  };
+};
 
 const openComponentDialog = (existing?: LibraryComponent) => {
   if (existing) {
     const copy = JSON.parse(JSON.stringify(existing)) as LibraryComponent & {
-      field_schema: { fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[] }
-    }
-    if (!copy.field_schema) copy.field_schema = { fields: [] }
+      field_schema: { fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[] };
+    };
+    if (!copy.field_schema) copy.field_schema = { fields: [] };
     // Hydrate UI helpers
-    const hydratedFields = copy.field_schema.fields as (FieldDef & { optionsStr?: string; showConditions?: boolean })[]
-    hydratedFields.forEach(f => {
-      if (Array.isArray(f.options)) f.optionsStr = f.options.map(o => o.value).join(', ')
-    })
-    componentData.value = copy as typeof componentData.value
+    const hydratedFields = copy.field_schema.fields as (FieldDef & {
+      optionsStr?: string;
+      showConditions?: boolean;
+    })[];
+    hydratedFields.forEach((f) => {
+      if (Array.isArray(f.options)) f.optionsStr = f.options.map((o) => o.value).join(", ");
+    });
+    componentData.value = copy as typeof componentData.value;
   } else {
-    resetComponentData()
+    resetComponentData();
   }
-  componentDialog.value = true
-}
+  componentDialog.value = true;
+};
 
 const saveComponent = async () => {
-  if (!componentData.value.name?.trim()) return
+  if (!componentData.value.name?.trim()) return;
 
   if (!componentData.value.code) {
     componentData.value.code =
-      'commercial_' + componentData.value.name.toLowerCase().replace(/[^a-z0-9]/g, '_')
+      "commercial_" + componentData.value.name.toLowerCase().replace(/[^a-z0-9]/g, "_");
   }
 
-  if (componentData.value.section_type === 'checkbox_group') {
-    componentData.value.field_schema.type = 'checkbox_group'
+  if (componentData.value.section_type === "checkbox_group") {
+    componentData.value.field_schema.type = "checkbox_group";
   } else {
-    componentData.value.field_schema.type = 'form_group'
+    componentData.value.field_schema.type = "form_group";
   }
 
   // Process fields
-  const processedFields = componentData.value.field_schema.fields.map(f => {
-    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean }
+  const processedFields = componentData.value.field_schema.fields.map((f) => {
+    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean };
     if (clean.optionsStr) {
-      clean.options = clean.optionsStr.split(',').map(s => s.trim()).filter(Boolean).map(v => ({ label: v, value: v }))
+      clean.options = clean.optionsStr
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((v) => ({ label: v, value: v }));
     }
-    delete clean.optionsStr
-    delete clean.showConditions
-    if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = 'equals'
-    return clean
-  })
+    delete clean.optionsStr;
+    delete clean.showConditions;
+    if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
+    return clean;
+  });
 
   const payload: Partial<LibraryComponent> = {
     name: componentData.value.name,
     code: componentData.value.code,
-    section_type: componentData.value.section_type ?? 'form',
-    description: componentData.value.description ?? '',
+    section_type: componentData.value.section_type ?? "form",
+    description: componentData.value.description ?? "",
     field_schema: { ...componentData.value.field_schema, fields: processedFields },
     default_props: componentData.value.default_props ?? {},
     placeholder_map: componentData.value.placeholder_map ?? {},
     is_active: componentData.value.is_active !== false,
     ...(componentData.value.icon ? { icon: componentData.value.icon } : {}),
-    ...(componentData.value.vue_component_name ? { vue_component_name: componentData.value.vue_component_name } : {}),
-  }
+    ...(componentData.value.vue_component_name
+      ? { vue_component_name: componentData.value.vue_component_name }
+      : {}),
+  };
 
   try {
     if (componentData.value.id) {
-      await templateManagementApi.updateComponent(componentData.value.id, payload)
-      toast.add({ severity: 'success', summary: 'Saved', detail: 'Component updated.', life: 2500 })
+      await templateManagementApi.updateComponent(componentData.value.id, payload);
+      toast.add({
+        severity: "success",
+        summary: "Saved",
+        detail: "Component updated.",
+        life: 2500,
+      });
     } else {
-      await templateManagementApi.createComponent(payload)
-      toast.add({ severity: 'success', summary: 'Created', detail: 'Component created.', life: 2500 })
+      await templateManagementApi.createComponent(payload);
+      toast.add({
+        severity: "success",
+        summary: "Created",
+        detail: "Component created.",
+        life: 2500,
+      });
     }
-    componentDialog.value = false
-    await loadData()
+    componentDialog.value = false;
+    await loadData();
   } catch (err: unknown) {
-    const e = err as { response?: { data?: { errors?: unknown; message?: string } }; message?: string }
-    console.error('Save component failed', err)
+    const e = err as {
+      response?: { data?: { errors?: unknown; message?: string } };
+      message?: string;
+    };
+    console.error("Save component failed", err);
     toast.add({
-      severity: 'error',
-      summary: 'Save failed',
-      detail: JSON.stringify(e.response?.data?.errors) || e.message || 'Unknown error',
+      severity: "error",
+      summary: "Save failed",
+      detail: JSON.stringify(e.response?.data?.errors) || e.message || "Unknown error",
       life: 5000,
-    })
+    });
   }
-}
+};
 
 // ─── Field management ─────────────────────────────────────────────────────────
 
 const addField = () => {
   componentData.value.field_schema.fields.push({
-    key: '', name: '', label: '', type: 'text', required: false, md: 12,
-  } as FieldDef)
-}
+    key: "",
+    name: "",
+    label: "",
+    type: "text",
+    required: false,
+    md: 12,
+  } as FieldDef);
+};
 
 const removeField = (idx: number) => {
-  componentData.value.field_schema.fields.splice(idx, 1)
-}
+  componentData.value.field_schema.fields.splice(idx, 1);
+};
 
 const moveFieldUp = (idx: number) => {
-  if (idx === 0) return
-  const arr = componentData.value.field_schema.fields
-  ;[arr[idx], arr[idx - 1]] = [arr[idx - 1], arr[idx]]
-}
+  if (idx === 0) return;
+  const arr = componentData.value.field_schema.fields;
+  [arr[idx], arr[idx - 1]] = [arr[idx - 1], arr[idx]];
+};
 
 const moveFieldDown = (idx: number) => {
-  const arr = componentData.value.field_schema.fields
-  if (idx === arr.length - 1) return
-  ;[arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]]
-}
+  const arr = componentData.value.field_schema.fields;
+  if (idx === arr.length - 1) return;
+  [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+};
 
 const addCondition = (field: FieldDef) => {
-  field.conditional = { field: '', operator: 'equals', value: '' }
-  ;(field as FieldDef & { showConditions: boolean }).showConditions = true
-}
+  field.conditional = { field: "", operator: "equals", value: "" };
+  (field as FieldDef & { showConditions: boolean }).showConditions = true;
+};
 
 const removeCondition = (field: FieldDef) => {
-  delete field.conditional
-  delete (field as FieldDef & { showConditions?: boolean }).showConditions
-}
+  delete field.conditional;
+  delete (field as FieldDef & { showConditions?: boolean }).showConditions;
+};
 
 const autoFillFieldName = (field: FieldDef) => {
-  if (!field.name || field.name === '') {
-    field.name = field.label.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_')
+  if (!field.name || field.name === "") {
+    field.name = field.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "_")
+      .replace(/_+/g, "_");
   }
-}
+};
 
 const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
-    .filter(f => f.key || f.name)
-    .map(f => {
-      const id = f.key || f.name || ''
-      return { label: f.label || id, value: id }
-    })
+    .filter((f) => f.key || f.name)
+    .map((f) => {
+      const id = f.key || f.name || "";
+      return { label: f.label || id, value: id };
+    });
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
-onMounted(loadData)
+onMounted(loadData);
 </script>
 
 <template>
@@ -437,12 +499,7 @@ onMounted(loadData)
           size="small"
           @click="drawerOpen = true"
         />
-        <Button
-          label="Add Step"
-          icon="pi pi-plus"
-          size="small"
-          @click="openStepDialog()"
-        />
+        <Button label="Add Step" icon="pi pi-plus" size="small" @click="openStepDialog()" />
       </div>
     </div>
 
@@ -470,29 +527,16 @@ onMounted(loadData)
     </div>
 
     <!-- ── Step tabs ─────────────────────────────────────────────────────────── -->
-    <Tabs
-      v-else
-      v-model:value="currentTab"
-      class="flex-1 flex flex-col min-h-0"
-    >
+    <Tabs v-else v-model:value="currentTab" class="flex-1 flex flex-col min-h-0">
       <TabList>
-        <Tab
-          v-for="step in steps"
-          :key="step.id"
-          :value="String(step.id)"
-        >
+        <Tab v-for="step in steps" :key="step.id" :value="String(step.id)">
           <span class="text-sm">{{ step.name }}</span>
           <span class="ml-1.5 text-xs text-surface-400">({{ step.children.length }})</span>
         </Tab>
       </TabList>
 
       <TabPanels class="flex-1 overflow-auto pt-4">
-        <TabPanel
-          v-for="step in steps"
-          :key="step.id"
-          :value="String(step.id)"
-          class="p-0 pt-4"
-        >
+        <TabPanel v-for="step in steps" :key="step.id" :value="String(step.id)" class="p-0 pt-4">
           <!-- Step header bar -->
           <div class="flex items-start justify-between gap-4 mb-4 px-1">
             <div>
@@ -524,7 +568,11 @@ onMounted(loadData)
           <!-- ── Preview mode: render actual form ─────────────────────── -->
           <div v-if="previewMode" class="rounded-xl border border-surface-200 bg-white p-5">
             <DynamicStep
-              :step-config="{ id: step.id, ...(step.name ? { name: step.name } : {}), ...(step.description ? { description: step.description } : {}) }"
+              :step-config="{
+                id: step.id,
+                ...(step.name ? { name: step.name } : {}),
+                ...(step.description ? { description: step.description } : {}),
+              }"
               v-model="previewFormData"
             />
           </div>
@@ -553,7 +601,7 @@ onMounted(loadData)
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
                   <p class="text-xs text-surface-500 m-0 mt-0.5">
-                    {{ comp.section_type ?? 'form' }}
+                    {{ comp.section_type ?? "form" }}
                     <template v-if="(comp as any).field_schema?.fields?.length">
                       · {{ (comp as any).field_schema.fields.length }} field(s)
                     </template>
@@ -625,7 +673,9 @@ onMounted(loadData)
       <div class="flex flex-col gap-3 h-full">
         <!-- Search -->
         <div class="relative">
-          <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
+          <i
+            class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10"
+          />
           <InputText
             v-model="searchQuery"
             placeholder="Search components..."
@@ -647,7 +697,7 @@ onMounted(loadData)
             <i class="pi pi-file text-surface-400 text-sm shrink-0" />
             <div class="flex-1 min-w-0">
               <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ comp.name }}</p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">{{ comp.section_type ?? 'form' }}</p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">{{ comp.section_type ?? "form" }}</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <Button
@@ -753,8 +803,8 @@ onMounted(loadData)
     >
       <p class="text-sm text-surface-700 m-0">
         Are you sure you want to delete
-        <strong>{{ stepToDelete?.name }}</strong>? This will also remove all component
-        assignments from this step.
+        <strong>{{ stepToDelete?.name }}</strong
+        >? This will also remove all component assignments from this step.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteStepDialog = false" />
@@ -775,13 +825,17 @@ onMounted(loadData)
         <!-- Basic info -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >
               Name <span class="text-red-500">*</span>
             </label>
             <InputText v-model="componentData.name" class="w-full" placeholder="Component name" />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >
               Code
             </label>
             <InputText
@@ -792,7 +846,9 @@ onMounted(loadData)
             />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >
               Type
             </label>
             <Select
@@ -809,29 +865,66 @@ onMounted(loadData)
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-surface-700">Fields</span>
-            <Button label="Add Field" icon="pi pi-plus" size="small" severity="secondary" @click="addField" />
+            <Button
+              label="Add Field"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              @click="addField"
+            />
           </div>
 
           <div class="border rounded-lg overflow-hidden">
             <table class="w-full text-xs">
               <thead class="bg-surface-50 border-b border-surface-200">
                 <tr>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[20%]">Label</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[15%]">Name (key)</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[13%]">Type</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Options (CSV)</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[9%]">Width</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]">Req.</th>
-                  <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Visibility</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[8%]">Sort</th>
-                  <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"></th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[20%]"
+                  >
+                    Label
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[15%]"
+                  >
+                    Name (key)
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[13%]"
+                  >
+                    Type
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]"
+                  >
+                    Options (CSV)
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[9%]"
+                  >
+                    Width
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"
+                  >
+                    Req.
+                  </th>
+                  <th
+                    class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]"
+                  >
+                    Visibility
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[8%]"
+                  >
+                    Sort
+                  </th>
+                  <th
+                    class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"
+                  ></th>
                 </tr>
               </thead>
               <tbody>
-                <template
-                  v-for="(field, idx) in componentData.field_schema.fields"
-                  :key="idx"
-                >
+                <template v-for="(field, idx) in componentData.field_schema.fields" :key="idx">
                   <tr class="border-b border-surface-100 hover:bg-surface-50">
                     <td class="px-1 py-1">
                       <InputText
@@ -889,7 +982,11 @@ onMounted(loadData)
                         value="Cond."
                         severity="warn"
                         class="cursor-pointer text-[10px]"
-                        @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions"
+                        @click="
+                          (field as FieldDef & { showConditions?: boolean }).showConditions = !(
+                            field as FieldDef & { showConditions?: boolean }
+                          ).showConditions
+                        "
                       />
                       <Button
                         v-else
@@ -934,7 +1031,10 @@ onMounted(loadData)
 
                   <!-- Conditional visibility row -->
                   <tr
-                    v-if="field.conditional && (field as FieldDef & { showConditions?: boolean }).showConditions"
+                    v-if="
+                      field.conditional &&
+                      (field as FieldDef & { showConditions?: boolean }).showConditions
+                    "
                     class="bg-amber-50 border-b border-amber-100"
                   >
                     <td colspan="9" class="px-3 py-2">
@@ -949,7 +1049,7 @@ onMounted(loadData)
                           placeholder="Field…"
                           class="text-xs!"
                           size="small"
-                          style="width: 160px;"
+                          style="width: 160px"
                         />
                         <Select
                           v-model="field.conditional.operator"
@@ -958,7 +1058,7 @@ onMounted(loadData)
                           option-value="value"
                           class="text-xs!"
                           size="small"
-                          style="width: 130px;"
+                          style="width: 130px"
                         />
                         <InputText
                           v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')"
@@ -966,7 +1066,7 @@ onMounted(loadData)
                           placeholder="e.g. Yes"
                           class="text-xs!"
                           size="small"
-                          style="width: 120px;"
+                          style="width: 120px"
                         />
                         <Button
                           icon="pi pi-trash"

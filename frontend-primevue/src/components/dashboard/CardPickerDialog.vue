@@ -39,20 +39,20 @@
 
 <script setup lang="ts">
 export interface CardDef {
-  id: string
-  title: string
-  description: string
+  id: string;
+  title: string;
+  description: string;
 }
 
 defineProps<{
-  visible: boolean
-  allCardDefs: CardDef[]
-  activeIds: string[]
-}>()
+  visible: boolean;
+  allCardDefs: CardDef[];
+  activeIds: string[];
+}>();
 
 defineEmits<{
-  'update:visible': [value: boolean]
-  'add': [id: string]
-  'remove': [id: string]
-}>()
+  "update:visible": [value: boolean];
+  add: [id: string];
+  remove: [id: string];
+}>();
 </script>

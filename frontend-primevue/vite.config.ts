@@ -1,77 +1,83 @@
-import { fileURLToPath } from 'node:url'
-import tailwindcss from '@tailwindcss/vite'
-import vue from '@vitejs/plugin-vue'
-import AutoImport from 'unplugin-auto-import/vite'
-import Components from 'unplugin-vue-components/vite'
-import { PrimeVueResolver } from 'unplugin-vue-components/resolvers'
-import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import vue from "@vitejs/plugin-vue";
+import AutoImport from "unplugin-auto-import/vite";
+import Components from "unplugin-vue-components/vite";
+import { PrimeVueResolver } from "unplugin-vue-components/resolvers";
+import { defineConfig } from "vite-plus";
 
 export default defineConfig(({ mode }) => {
   // "rust" mode: point to Axum backend on :5001, serve on :5175
-  const isRustMode = mode === 'rust'
+  const isRustMode = mode === "rust";
 
   return {
-  plugins: [
-    vue(),
-    tailwindcss(),
-
-    // Auto-import Vue/Router/Pinia composables
-    AutoImport({
-      imports: ['vue', 'vue-router', '@vueuse/core', 'pinia'],
-      vueTemplate: true,
-      dts: 'src/auto-imports.d.ts',
-    }),
-
-    // Auto-register PrimeVue components + local components
-    Components({
-      dirs: ['src/components'],
-      dts: 'src/components.d.ts',
-      resolvers: [PrimeVueResolver()],
-    }),
-  ],
-
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    fmt: {},
+    lint: {
+      jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+      rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+      options: { typeAware: true, typeCheck: true },
     },
-  },
+    plugins: [
+      vue(),
+      tailwindcss(),
 
-  server: {
-    port: isRustMode ? 5175 : 5174,
-    proxy: {
-      '/api': {
-        target: isRustMode ? 'http://127.0.0.1:5001' : 'http://127.0.0.1:5000',
-        changeOrigin: true,
-        cookieDomainRewrite: 'localhost',
+      // Auto-import Vue/Router/Pinia composables
+      AutoImport({
+        imports: ["vue", "vue-router", "@vueuse/core", "pinia"],
+        vueTemplate: true,
+        dts: "src/auto-imports.d.ts",
+      }),
+
+      // Auto-register PrimeVue components + local components
+      Components({
+        dirs: ["src/components"],
+        dts: "src/components.d.ts",
+        resolvers: [PrimeVueResolver()],
+      }),
+    ],
+
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
-  },
 
-  build: {
-    target: 'baseline-widely-available',
-    chunkSizeWarningLimit: 5000,
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            { name: 'vue-vendor', test: /node_modules\/(vue|vue-router|pinia)/ },
-            { name: 'primevue',   test: /node_modules\/primevue/ },
-          ],
+    server: {
+      port: isRustMode ? 5175 : 5174,
+      proxy: {
+        "/api": {
+          target: isRustMode ? "http://127.0.0.1:5001" : "http://127.0.0.1:5000",
+          changeOrigin: true,
+          cookieDomainRewrite: "localhost",
         },
       },
     },
-  },
 
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['src/test/setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'html'],
-      exclude: ['node_modules/', 'src/test/'],
+    build: {
+      target: "baseline-widely-available",
+      chunkSizeWarningLimit: 5000,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "vue-vendor", test: /node_modules\/(vue|vue-router|pinia)/ },
+              { name: "primevue", test: /node_modules\/primevue/ },
+            ],
+          },
+        },
+      },
     },
-  },
-  } // end returned config object
-}) // end defineConfig
+
+    test: {
+      globals: true,
+      environment: "jsdom",
+      setupFiles: ["src/test/setup.ts"],
+      include: ["src/**/*.{test,spec}.{ts,tsx}"],
+      coverage: {
+        provider: "v8",
+        reporter: ["text", "html"],
+        exclude: ["node_modules/", "src/test/"],
+      },
+    },
+  };
+}); // end defineConfig

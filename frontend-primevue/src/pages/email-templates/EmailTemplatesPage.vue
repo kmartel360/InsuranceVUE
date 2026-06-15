@@ -1,338 +1,384 @@
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick, onMounted } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import { useConfirm } from 'primevue/useconfirm'
-import { emailTemplatesApi, type EmailTemplate, type AvailableVariables } from '@/services/emailTemplatesApi'
+import { ref, reactive, computed, watch, nextTick, onMounted } from "vue";
+import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
+import {
+  emailTemplatesApi,
+  type EmailTemplate,
+  type AvailableVariables,
+} from "@/services/emailTemplatesApi";
 
-const toast = useToast()
-const confirm = useConfirm()
+const toast = useToast();
+const confirm = useConfirm();
 
 // ─── State ────────────────────────────────────────────────────────────────────
-const templates = ref<EmailTemplate[]>([])
-const loading = ref(false)
-const saving = ref(false)
-const deleting = ref(false)
-const resetting = ref(false)
-const selectedKey = ref<string | null>(null)
-const selectedTemplate = ref<EmailTemplate | null>(null)
-const listSearch = ref('')
+const templates = ref<EmailTemplate[]>([]);
+const loading = ref(false);
+const saving = ref(false);
+const deleting = ref(false);
+const resetting = ref(false);
+const selectedKey = ref<string | null>(null);
+const selectedTemplate = ref<EmailTemplate | null>(null);
+const listSearch = ref("");
 
-const form = reactive({ name: '', subject: '', body: '' })
-const dirty = ref(false)
-const editingName = ref(false)
-const nameInput = ref<InstanceType<any> | null>(null)
+const form = reactive({ name: "", subject: "", body: "" });
+const dirty = ref(false);
+const editingName = ref(false);
+const nameInput = ref<InstanceType<any> | null>(null);
 
-const bodyRef = ref<InstanceType<any> | null>(null)
-const cursorPos = ref(0)
+const bodyRef = ref<InstanceType<any> | null>(null);
+const cursorPos = ref(0);
 
 // Variables drawer
-const showVariablesDrawer = ref(false)
-const availableVariables = ref<AvailableVariables>({})
-const variableSearch = ref('')
+const showVariablesDrawer = ref(false);
+const availableVariables = ref<AvailableVariables>({});
+const variableSearch = ref("");
 
 // Preview dialog
-const showPreviewDialog = ref(false)
-const previewLoading = ref(false)
-const previewResult = ref<{ subject: string; body: string; using_sample_data: boolean } | null>(null)
-const previewRecipient = ref('')
+const showPreviewDialog = ref(false);
+const previewLoading = ref(false);
+const previewResult = ref<{ subject: string; body: string; using_sample_data: boolean } | null>(
+  null,
+);
+const previewRecipient = ref("");
 
 // New template dialog
-const showNewDialog = ref(false)
-const newForm = reactive({ key: '', name: '' })
-const creating = ref(false)
+const showNewDialog = ref(false);
+const newForm = reactive({ key: "", name: "" });
+const creating = ref(false);
 
 // ─── Computed ─────────────────────────────────────────────────────────────────
 const filteredTemplates = computed(() => {
-  const q = listSearch.value.trim().toLowerCase()
-  if (!q) return templates.value
+  const q = listSearch.value.trim().toLowerCase();
+  if (!q) return templates.value;
   return templates.value.filter(
-    t => t.name.toLowerCase().includes(q) || t.key.toLowerCase().includes(q),
-  )
-})
+    (t) => t.name.toLowerCase().includes(q) || t.key.toLowerCase().includes(q),
+  );
+});
 
 const filteredVariableGroups = computed(() => {
-  const q = variableSearch.value.trim().toLowerCase()
-  const result: AvailableVariables = {}
+  const q = variableSearch.value.trim().toLowerCase();
+  const result: AvailableVariables = {};
   for (const [group, vars] of Object.entries(availableVariables.value)) {
     const filtered = q
       ? vars.filter(
-          v =>
+          (v) =>
             v.variable.toLowerCase().includes(q) ||
             v.description.toLowerCase().includes(q) ||
             v.field_name.toLowerCase().includes(q),
         )
-      : vars
-    if (filtered.length) result[group] = filtered
+      : vars;
+    if (filtered.length) result[group] = filtered;
   }
-  return result
-})
+  return result;
+});
 
-const hasVariables = computed(() => Object.keys(availableVariables.value).length > 0)
+const hasVariables = computed(() => Object.keys(availableVariables.value).length > 0);
 
 // ─── Watchers ─────────────────────────────────────────────────────────────────
 watch(
   () => ({ ...form }),
   (val) => {
-    if (!selectedTemplate.value) return
+    if (!selectedTemplate.value) return;
     dirty.value =
       val.name !== selectedTemplate.value.name ||
       val.subject !== selectedTemplate.value.subject ||
-      val.body !== selectedTemplate.value.body
+      val.body !== selectedTemplate.value.body;
   },
   { deep: true },
-)
+);
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 async function loadTemplates() {
-  loading.value = true
+  loading.value = true;
   try {
-    const res = await emailTemplatesApi.getAll({ per_page: 100 })
-    templates.value = res.data.data
+    const res = await emailTemplatesApi.getAll({ per_page: 100 });
+    templates.value = res.data.data;
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load templates', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load templates",
+      life: 3000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 async function loadVariables() {
   try {
-    const res = await emailTemplatesApi.getAvailableVariables()
-    availableVariables.value = res.data.data
+    const res = await emailTemplatesApi.getAvailableVariables();
+    availableVariables.value = res.data.data;
   } catch {
     // Non-critical — silently fail
   }
 }
 
 onMounted(() => {
-  loadTemplates()
-  loadVariables()
-})
+  loadTemplates();
+  loadVariables();
+});
 
 // ─── Select template ──────────────────────────────────────────────────────────
 function selectTemplate(key: string) {
-  if (key === selectedKey.value) return
+  if (key === selectedKey.value) return;
 
   const doSelect = () => {
-    const t = templates.value.find(x => x.key === key) ?? null
-    selectedTemplate.value = t
-    selectedKey.value = key
+    const t = templates.value.find((x) => x.key === key) ?? null;
+    selectedTemplate.value = t;
+    selectedKey.value = key;
     if (t) {
-      form.name = t.name
-      form.subject = t.subject
-      form.body = t.body
+      form.name = t.name;
+      form.subject = t.subject;
+      form.body = t.body;
     }
-    dirty.value = false
-    editingName.value = false
-    previewResult.value = null
-    variableSearch.value = ''
-  }
+    dirty.value = false;
+    editingName.value = false;
+    previewResult.value = null;
+    variableSearch.value = "";
+  };
 
   if (dirty.value) {
     confirm.require({
-      message: 'You have unsaved changes. Discard and switch templates?',
-      header: 'Unsaved Changes',
-      icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Discard',
-      rejectLabel: 'Keep Editing',
-      acceptClass: 'p-button-danger',
+      message: "You have unsaved changes. Discard and switch templates?",
+      header: "Unsaved Changes",
+      icon: "pi pi-exclamation-triangle",
+      acceptLabel: "Discard",
+      rejectLabel: "Keep Editing",
+      acceptClass: "p-button-danger",
       accept: doSelect,
-    })
+    });
   } else {
-    doSelect()
+    doSelect();
   }
 }
 
 // ─── Save ─────────────────────────────────────────────────────────────────────
 async function saveTemplate() {
-  if (!selectedKey.value) return
-  saving.value = true
+  if (!selectedKey.value) return;
+  saving.value = true;
   try {
     const res = await emailTemplatesApi.update(selectedKey.value, {
       name: form.name,
       subject: form.subject,
       body: form.body,
-    })
-    const updated = res.data
-    const idx = templates.value.findIndex(t => t.key === selectedKey.value)
-    if (idx !== -1) templates.value[idx] = updated
-    selectedTemplate.value = updated
-    dirty.value = false
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Template updated', life: 2500 })
+    });
+    const updated = res.data;
+    const idx = templates.value.findIndex((t) => t.key === selectedKey.value);
+    if (idx !== -1) templates.value[idx] = updated;
+    selectedTemplate.value = updated;
+    dirty.value = false;
+    toast.add({ severity: "success", summary: "Saved", detail: "Template updated", life: 2500 });
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to save template', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to save template",
+      life: 3000,
+    });
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 // ─── Delete ───────────────────────────────────────────────────────────────────
 function confirmDelete() {
-  if (!selectedTemplate.value) return
+  if (!selectedTemplate.value) return;
   confirm.require({
     message: `Delete "${selectedTemplate.value.name}"? This cannot be undone.`,
-    header: 'Delete Template',
-    icon: 'pi pi-trash',
-    acceptLabel: 'Delete',
-    rejectLabel: 'Cancel',
-    acceptClass: 'p-button-danger',
+    header: "Delete Template",
+    icon: "pi pi-trash",
+    acceptLabel: "Delete",
+    rejectLabel: "Cancel",
+    acceptClass: "p-button-danger",
     accept: doDelete,
-  })
+  });
 }
 
 async function doDelete() {
-  if (!selectedKey.value) return
-  deleting.value = true
+  if (!selectedKey.value) return;
+  deleting.value = true;
   try {
-    await emailTemplatesApi.delete(selectedKey.value)
-    templates.value = templates.value.filter(t => t.key !== selectedKey.value)
-    selectedTemplate.value = null
-    selectedKey.value = null
-    dirty.value = false
-    toast.add({ severity: 'success', summary: 'Deleted', detail: 'Template removed', life: 2500 })
+    await emailTemplatesApi.delete(selectedKey.value);
+    templates.value = templates.value.filter((t) => t.key !== selectedKey.value);
+    selectedTemplate.value = null;
+    selectedKey.value = null;
+    dirty.value = false;
+    toast.add({ severity: "success", summary: "Deleted", detail: "Template removed", life: 2500 });
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete template', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to delete template",
+      life: 3000,
+    });
   } finally {
-    deleting.value = false
+    deleting.value = false;
   }
 }
 
 // ─── Reset ────────────────────────────────────────────────────────────────────
 function confirmReset() {
-  if (!selectedTemplate.value) return
+  if (!selectedTemplate.value) return;
   confirm.require({
     message: `Reset "${selectedTemplate.value.name}" to its default content? Your edits will be lost.`,
-    header: 'Reset to Default',
-    icon: 'pi pi-refresh',
-    acceptLabel: 'Reset',
-    rejectLabel: 'Cancel',
-    acceptClass: 'p-button-warning',
+    header: "Reset to Default",
+    icon: "pi pi-refresh",
+    acceptLabel: "Reset",
+    rejectLabel: "Cancel",
+    acceptClass: "p-button-warning",
     accept: doReset,
-  })
+  });
 }
 
 async function doReset() {
-  if (!selectedKey.value) return
-  resetting.value = true
+  if (!selectedKey.value) return;
+  resetting.value = true;
   try {
-    const res = await emailTemplatesApi.reset(selectedKey.value)
-    const updated = res.data
-    const idx = templates.value.findIndex(t => t.key === selectedKey.value)
-    if (idx !== -1) templates.value[idx] = updated
-    selectedTemplate.value = updated
-    form.name = updated.name
-    form.subject = updated.subject
-    form.body = updated.body
-    dirty.value = false
-    toast.add({ severity: 'success', summary: 'Reset', detail: 'Template restored to default', life: 2500 })
+    const res = await emailTemplatesApi.reset(selectedKey.value);
+    const updated = res.data;
+    const idx = templates.value.findIndex((t) => t.key === selectedKey.value);
+    if (idx !== -1) templates.value[idx] = updated;
+    selectedTemplate.value = updated;
+    form.name = updated.name;
+    form.subject = updated.subject;
+    form.body = updated.body;
+    dirty.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Reset",
+      detail: "Template restored to default",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to reset template', life: 3000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to reset template",
+      life: 3000,
+    });
   } finally {
-    resetting.value = false
+    resetting.value = false;
   }
 }
 
 // ─── Variable insertion ───────────────────────────────────────────────────────
 function trackCursor(e: Event) {
-  cursorPos.value = (e.target as HTMLTextAreaElement).selectionStart ?? 0
+  cursorPos.value = (e.target as HTMLTextAreaElement).selectionStart ?? 0;
 }
 
 function insertVariable(variable: string) {
   // variable already includes curly braces e.g. "{customer_code}"
-  const pos = cursorPos.value
-  const body = form.body
-  form.body = body.slice(0, pos) + variable + body.slice(pos)
-  dirty.value = true
-  cursorPos.value = pos + variable.length
-  showVariablesDrawer.value = false
+  const pos = cursorPos.value;
+  const body = form.body;
+  form.body = body.slice(0, pos) + variable + body.slice(pos);
+  dirty.value = true;
+  cursorPos.value = pos + variable.length;
+  showVariablesDrawer.value = false;
   nextTick(() => {
-    const el = bodyRef.value?.$el as HTMLTextAreaElement | undefined
+    const el = bodyRef.value?.$el as HTMLTextAreaElement | undefined;
     if (el) {
-      el.selectionStart = el.selectionEnd = pos + variable.length
-      el.focus()
+      el.selectionStart = el.selectionEnd = pos + variable.length;
+      el.focus();
     }
-  })
+  });
 }
 
 // ─── Preview ──────────────────────────────────────────────────────────────────
 async function openPreview() {
-  if (!selectedKey.value) return
-  showPreviewDialog.value = true
-  previewLoading.value = true
-  previewResult.value = null
+  if (!selectedKey.value) return;
+  showPreviewDialog.value = true;
+  previewLoading.value = true;
+  previewResult.value = null;
   try {
-    const res = await emailTemplatesApi.preview(selectedKey.value, { use_sample_data: true })
-    previewResult.value = res.data
+    const res = await emailTemplatesApi.preview(selectedKey.value, { use_sample_data: true });
+    previewResult.value = res.data;
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to generate preview', life: 3000 })
-    showPreviewDialog.value = false
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to generate preview",
+      life: 3000,
+    });
+    showPreviewDialog.value = false;
   } finally {
-    previewLoading.value = false
+    previewLoading.value = false;
   }
 }
 
 function openInMail() {
-  if (!previewResult.value) return
-  const subject = encodeURIComponent(previewResult.value.subject)
-  const body = encodeURIComponent(previewResult.value.body)
-  const to = previewRecipient.value.trim()
-  window.open(`mailto:${to}?subject=${subject}&body=${body}`, '_blank')
+  if (!previewResult.value) return;
+  const subject = encodeURIComponent(previewResult.value.subject);
+  const body = encodeURIComponent(previewResult.value.body);
+  const to = previewRecipient.value.trim();
+  window.open(`mailto:${to}?subject=${subject}&body=${body}`, "_blank");
 }
 
 function copyBody() {
-  if (!previewResult.value) return
+  if (!previewResult.value) return;
   navigator.clipboard.writeText(previewResult.value.body).then(() => {
-    toast.add({ severity: 'success', summary: 'Copied', detail: 'Email body copied to clipboard', life: 2000 })
-  })
+    toast.add({
+      severity: "success",
+      summary: "Copied",
+      detail: "Email body copied to clipboard",
+      life: 2000,
+    });
+  });
 }
 
 // ─── Name inline edit ─────────────────────────────────────────────────────────
 function startEditName() {
-  editingName.value = true
+  editingName.value = true;
   nextTick(() => {
-    const el = nameInput.value?.$el as HTMLInputElement | undefined
-    el?.focus()
-    el?.select()
-  })
+    const el = nameInput.value?.$el as HTMLInputElement | undefined;
+    el?.focus();
+    el?.select();
+  });
 }
 
 function commitName() {
-  editingName.value = false
+  editingName.value = false;
   if (selectedTemplate.value && form.name !== selectedTemplate.value.name) {
-    dirty.value = true
+    dirty.value = true;
   }
 }
 
 // ─── New template dialog ──────────────────────────────────────────────────────
 function openNewDialog() {
-  newForm.key = ''
-  newForm.name = ''
-  showNewDialog.value = true
+  newForm.key = "";
+  newForm.name = "";
+  showNewDialog.value = true;
 }
 
 async function createTemplate() {
-  const key = newForm.key.trim()
-  const name = newForm.name.trim()
-  if (!key || !name) return
+  const key = newForm.key.trim();
+  const name = newForm.name.trim();
+  if (!key || !name) return;
 
-  creating.value = true
+  creating.value = true;
   try {
     const res = await emailTemplatesApi.create({
       key,
       name,
       subject: name,
       body: `Dear {first_name},\n\n\n\nBest regards,`,
-    })
-    const created = res.data
-    templates.value.unshift(created)
-    showNewDialog.value = false
-    selectTemplate(created.key)
-    toast.add({ severity: 'success', summary: 'Created', detail: `Template "${name}" created`, life: 2500 })
+    });
+    const created = res.data;
+    templates.value.unshift(created);
+    showNewDialog.value = false;
+    selectTemplate(created.key);
+    toast.add({
+      severity: "success",
+      summary: "Created",
+      detail: `Template "${name}" created`,
+      life: 2500,
+    });
   } catch (err: any) {
-    const detail = err?.response?.data?.message ?? 'Failed to create template'
-    toast.add({ severity: 'error', summary: 'Error', detail, life: 3000 })
+    const detail = err?.response?.data?.message ?? "Failed to create template";
+    toast.add({ severity: "error", summary: "Error", detail, life: 3000 });
   } finally {
-    creating.value = false
+    creating.value = false;
   }
 }
 </script>
@@ -343,19 +389,22 @@ async function createTemplate() {
     <div class="flex items-center justify-between">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Email Templates</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Manage and customise outbound email templates</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          Manage and customise outbound email templates
+        </p>
       </div>
     </div>
 
     <!-- Body: two-panel layout -->
     <div class="flex gap-4 flex-1 min-h-0" style="height: calc(100vh - 160px)">
-
       <!-- Left panel: template list -->
       <div class="flex flex-col gap-3" style="width: 280px; flex-shrink: 0">
         <Card class="flex-1 overflow-hidden">
           <template #title>
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Templates</span>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Templates</span
+              >
               <Button
                 icon="pi pi-plus"
                 text
@@ -368,13 +417,11 @@ async function createTemplate() {
           </template>
           <template #content>
             <div class="flex flex-col gap-2 h-full">
-              <InputText
-                v-model="listSearch"
-                placeholder="Search..."
-                class="w-full"
-                size="small"
-              />
-              <div class="flex flex-col gap-1 overflow-y-auto flex-1" style="max-height: calc(100vh - 280px)">
+              <InputText v-model="listSearch" placeholder="Search..." class="w-full" size="small" />
+              <div
+                class="flex flex-col gap-1 overflow-y-auto flex-1"
+                style="max-height: calc(100vh - 280px)"
+              >
                 <div v-if="loading" class="flex justify-center py-4">
                   <ProgressSpinner style="width: 28px; height: 28px" />
                 </div>
@@ -392,11 +439,19 @@ async function createTemplate() {
                   >
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-sm font-semibold truncate">{{ t.name }}</span>
-                      <Tag v-if="t.is_system" severity="secondary" value="System" class="text-xs shrink-0" />
+                      <Tag
+                        v-if="t.is_system"
+                        severity="secondary"
+                        value="System"
+                        class="text-xs shrink-0"
+                      />
                     </div>
                     <div class="text-xs text-surface-400 mt-0.5 truncate">{{ t.key }}</div>
                   </button>
-                  <div v-if="!filteredTemplates.length" class="text-sm text-surface-400 text-center py-4">
+                  <div
+                    v-if="!filteredTemplates.length"
+                    class="text-sm text-surface-400 text-center py-4"
+                  >
                     No templates found
                   </div>
                 </template>
@@ -433,7 +488,9 @@ async function createTemplate() {
                   @keyup.enter="commitName"
                   @keyup.escape="editingName = false"
                 />
-                <span v-else class="text-base font-semibold text-surface-900 truncate">{{ form.name }}</span>
+                <span v-else class="text-base font-semibold text-surface-900 truncate">{{
+                  form.name
+                }}</span>
                 <Button
                   icon="pi pi-pencil"
                   text
@@ -498,7 +555,9 @@ async function createTemplate() {
 
               <!-- Subject -->
               <div>
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                >
                   Subject
                 </label>
                 <InputText v-model="form.subject" class="w-full" placeholder="Email subject line" />
@@ -506,7 +565,9 @@ async function createTemplate() {
 
               <!-- Body -->
               <div class="flex flex-col flex-1 min-h-0">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                <label
+                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                >
                   Body
                 </label>
                 <Textarea
@@ -519,8 +580,8 @@ async function createTemplate() {
                   @click="trackCursor"
                 />
                 <p class="text-xs text-surface-400 mt-1 m-0">
-                  Use <code class="bg-surface-100 px-1 rounded">{variable_name}</code> for dynamic content.
-                  Click <strong>Variables</strong> to browse and insert.
+                  Use <code class="bg-surface-100 px-1 rounded">{variable_name}</code> for dynamic
+                  content. Click <strong>Variables</strong> to browse and insert.
                 </p>
               </div>
             </div>
@@ -537,20 +598,13 @@ async function createTemplate() {
       style="width: 420px"
     >
       <div class="flex flex-col gap-4 h-full">
-        <InputText
-          v-model="variableSearch"
-          placeholder="Search variables..."
-          class="w-full"
-        />
+        <InputText v-model="variableSearch" placeholder="Search variables..." class="w-full" />
 
         <div v-if="!hasVariables" class="text-sm text-surface-400 text-center py-6">
           Loading variables...
         </div>
 
-        <div
-          v-else
-          class="flex flex-col gap-5 overflow-y-auto flex-1"
-        >
+        <div v-else class="flex flex-col gap-5 overflow-y-auto flex-1">
           <div v-for="(vars, group) in filteredVariableGroups" :key="group">
             <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2 m-0">
               {{ group }}
@@ -562,7 +616,9 @@ async function createTemplate() {
                 class="flex items-start justify-between gap-3 p-2 rounded-lg hover:bg-surface-50"
               >
                 <div class="flex-1 min-w-0">
-                  <code class="text-xs bg-surface-100 text-primary-700 px-1.5 py-0.5 rounded font-mono">
+                  <code
+                    class="text-xs bg-surface-100 text-primary-700 px-1.5 py-0.5 rounded font-mono"
+                  >
                     {{ v.variable }}
                   </code>
                   <p class="text-xs text-surface-500 mt-0.5 m-0">{{ v.description }}</p>
@@ -577,7 +633,10 @@ async function createTemplate() {
               </div>
             </div>
           </div>
-          <div v-if="!Object.keys(filteredVariableGroups).length" class="text-sm text-surface-400 text-center py-4">
+          <div
+            v-if="!Object.keys(filteredVariableGroups).length"
+            class="text-sm text-surface-400 text-center py-4"
+          >
             No variables match your search
           </div>
         </div>
@@ -597,11 +656,7 @@ async function createTemplate() {
 
       <div v-else-if="previewResult" class="flex flex-col gap-4">
         <!-- Sample data notice -->
-        <Message
-          v-if="previewResult.using_sample_data"
-          severity="info"
-          class="m-0"
-        >
+        <Message v-if="previewResult.using_sample_data" severity="info" class="m-0">
           Preview is using sample data — placeholders were not resolved from a real client.
         </Message>
 
@@ -610,7 +665,9 @@ async function createTemplate() {
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Subject
           </label>
-          <div class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900">
+          <div
+            class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900"
+          >
             {{ previewResult.subject }}
           </div>
         </div>
@@ -623,7 +680,8 @@ async function createTemplate() {
           <pre
             class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900 whitespace-pre-wrap font-sans overflow-y-auto m-0"
             style="max-height: 340px"
-          >{{ previewResult.body }}</pre>
+            >{{ previewResult.body }}</pre
+          >
         </div>
 
         <!-- Compose section -->
@@ -638,17 +696,8 @@ async function createTemplate() {
               placeholder="Recipient email (optional)"
               class="flex-1"
             />
-            <Button
-              label="Open in Mail"
-              icon="pi pi-send"
-              @click="openInMail"
-            />
-            <Button
-              label="Copy Body"
-              icon="pi pi-copy"
-              severity="secondary"
-              @click="copyBody"
-            />
+            <Button label="Open in Mail" icon="pi pi-send" @click="openInMail" />
+            <Button label="Copy Body" icon="pi pi-copy" severity="secondary" @click="copyBody" />
           </div>
         </div>
       </div>
@@ -659,32 +708,22 @@ async function createTemplate() {
     </Dialog>
 
     <!-- ─── New Template Dialog ──────────────────────────────────────────────── -->
-    <Dialog
-      v-model:visible="showNewDialog"
-      header="New Template"
-      :style="{ width: '480px' }"
-      modal
-    >
+    <Dialog v-model:visible="showNewDialog" header="New Template" :style="{ width: '480px' }" modal>
       <div class="flex flex-col gap-4 pt-1">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Key <span class="text-surface-400 font-normal normal-case tracking-normal">(unique identifier, camelCase)</span>
+            Key
+            <span class="text-surface-400 font-normal normal-case tracking-normal"
+              >(unique identifier, camelCase)</span
+            >
           </label>
-          <InputText
-            v-model="newForm.key"
-            class="w-full"
-            placeholder="e.g. welcomeEmail"
-          />
+          <InputText v-model="newForm.key" class="w-full" placeholder="e.g. welcomeEmail" />
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Display Name
           </label>
-          <InputText
-            v-model="newForm.name"
-            class="w-full"
-            placeholder="e.g. Welcome Email"
-          />
+          <InputText v-model="newForm.name" class="w-full" placeholder="e.g. Welcome Email" />
         </div>
       </div>
 

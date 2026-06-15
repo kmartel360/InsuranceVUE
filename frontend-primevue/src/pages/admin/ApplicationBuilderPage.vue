@@ -1,293 +1,377 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useToast } from 'primevue/usetoast'
-import { VueDraggable } from 'vue-draggable-plus'
-import Stepper from 'primevue/stepper'
-import StepList from 'primevue/steplist'
-import Step from 'primevue/step'
-import StepPanels from 'primevue/steppanels'
-import StepPanel from 'primevue/steppanel'
-import DynamicStep from '@/components/wizard/DynamicStep.vue'
+import { ref, computed, onMounted } from "vue";
+import { useToast } from "primevue/usetoast";
+import { VueDraggable } from "vue-draggable-plus";
+import Stepper from "primevue/stepper";
+import StepList from "primevue/steplist";
+import Step from "primevue/step";
+import StepPanels from "primevue/steppanels";
+import StepPanel from "primevue/steppanel";
+import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import {
   templateManagementApi,
   type ApplicationType,
   type WizardStep,
   type WizardComponent,
-} from '@/services/templateManagementApi'
+} from "@/services/templateManagementApi";
 
-const toast = useToast()
+const toast = useToast();
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
-const loading = ref(true)
-const applicationTypes = ref<ApplicationType[]>([])
-const availableSteps = ref<WizardStep[]>([])
+const loading = ref(true);
+const applicationTypes = ref<ApplicationType[]>([]);
+const availableSteps = ref<WizardStep[]>([]);
 
 // Wizard state
-const wizardMode = ref(false)
-const builderCurrentStep = ref('0')
-const editingApplication = ref<ApplicationType | null>(null)
-const previewMode = ref(false)
-const previewCurrentStep = ref('0')
-const previewFormData = ref<Record<number, Record<string, any>>>({})
+const wizardMode = ref(false);
+const builderCurrentStep = ref("0");
+const editingApplication = ref<ApplicationType | null>(null);
+const previewMode = ref(false);
+const previewCurrentStep = ref("0");
+const previewFormData = ref<Record<number, Record<string, any>>>({});
 
-const includedSteps = computed(() => availableSteps.value.filter(s => s.included))
+const includedSteps = computed(() => availableSteps.value.filter((s) => s.included));
 
-const previewCurrentStepIndex = computed(() => parseInt(previewCurrentStep.value, 10))
-const isPreviewLastStep = computed(() =>
-  includedSteps.value.length > 0 && previewCurrentStepIndex.value === includedSteps.value.length - 1
-)
+const previewCurrentStepIndex = computed(() => parseInt(previewCurrentStep.value, 10));
+const isPreviewLastStep = computed(
+  () =>
+    includedSteps.value.length > 0 &&
+    previewCurrentStepIndex.value === includedSteps.value.length - 1,
+);
 
-const builderCurrentStepIndex = computed(() => parseInt(builderCurrentStep.value, 10))
-const isBuilderLastStep = computed(() =>
-  availableSteps.value.length > 0 && builderCurrentStepIndex.value === availableSteps.value.length - 1
-)
+const builderCurrentStepIndex = computed(() => parseInt(builderCurrentStep.value, 10));
+const isBuilderLastStep = computed(
+  () =>
+    availableSteps.value.length > 0 &&
+    builderCurrentStepIndex.value === availableSteps.value.length - 1,
+);
 
 function getStepFormData(stepId: number): Record<string, any> {
-  if (!previewFormData.value[stepId]) previewFormData.value[stepId] = {}
-  return previewFormData.value[stepId]
+  if (!previewFormData.value[stepId]) previewFormData.value[stepId] = {};
+  return previewFormData.value[stepId];
 }
 
 function setStepFormData(stepId: number, val: Record<string, any>): void {
-  previewFormData.value[stepId] = val
+  previewFormData.value[stepId] = val;
 }
 
 // Dialog state
-const newApplicationDialog = ref(false)
-const deleteConfirmDialog = ref(false)
-const reorderDialog = ref(false)
-const applicationToDelete = ref<ApplicationType | null>(null)
+const newApplicationDialog = ref(false);
+const deleteConfirmDialog = ref(false);
+const reorderDialog = ref(false);
+const applicationToDelete = ref<ApplicationType | null>(null);
 
 // New application form
-const applicationData = ref({ name: '', code: '', description: '' })
-const selectedFile = ref<File | null>(null)
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const formSaving = ref(false)
+const applicationData = ref({ name: "", code: "", description: "" });
+const selectedFile = ref<File | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const formSaving = ref(false);
 
 // (no native drag state needed — using VueDraggable per-step)
 
 // ─── Coverage sections (hardcoded, same as original) ─────────────────────────
 
 interface CoverageSection {
-  code: string
-  label: string
-  description: string
-  enabled: boolean
+  code: string;
+  label: string;
+  description: string;
+  enabled: boolean;
 }
 
 const coverageSections = ref<CoverageSection[]>([
-  { code: 'property',               label: '1. Property Coverage',             description: 'Building, contents, equipment, and property-related coverages', enabled: true },
-  { code: 'multi_peril',            label: '2. Multi-Peril Coverage',          description: 'CEF, tool floater, and installation floater coverages',         enabled: true },
-  { code: 'business_interruption',  label: '3. Business Interruption',         description: 'ALS and specified limit business income protection',             enabled: true },
-  { code: 'equipment_breakdown',    label: '4. Equipment Breakdown',           description: 'Coverage for mechanical and electrical equipment failures',      enabled: true },
-  { code: 'crime',                  label: '5. Crime Coverage',                description: 'Employee dishonesty and crime-related coverages',               enabled: true },
-  { code: 'liability',              label: '6. Liability Coverage',            description: 'CGL, umbrella, and additional liability coverages',             enabled: true },
-  { code: 'cyber',                  label: '7. Cyber / Privacy Breach',        description: 'Cyber liability and data breach coverage',                      enabled: true },
-  { code: 'legal',                  label: '8. Legal Advice & Legal Expense',  description: 'Legal advice and expense coverage',                            enabled: true },
-])
+  {
+    code: "property",
+    label: "1. Property Coverage",
+    description: "Building, contents, equipment, and property-related coverages",
+    enabled: true,
+  },
+  {
+    code: "multi_peril",
+    label: "2. Multi-Peril Coverage",
+    description: "CEF, tool floater, and installation floater coverages",
+    enabled: true,
+  },
+  {
+    code: "business_interruption",
+    label: "3. Business Interruption",
+    description: "ALS and specified limit business income protection",
+    enabled: true,
+  },
+  {
+    code: "equipment_breakdown",
+    label: "4. Equipment Breakdown",
+    description: "Coverage for mechanical and electrical equipment failures",
+    enabled: true,
+  },
+  {
+    code: "crime",
+    label: "5. Crime Coverage",
+    description: "Employee dishonesty and crime-related coverages",
+    enabled: true,
+  },
+  {
+    code: "liability",
+    label: "6. Liability Coverage",
+    description: "CGL, umbrella, and additional liability coverages",
+    enabled: true,
+  },
+  {
+    code: "cyber",
+    label: "7. Cyber / Privacy Breach",
+    description: "Cyber liability and data breach coverage",
+    enabled: true,
+  },
+  {
+    code: "legal",
+    label: "8. Legal Advice & Legal Expense",
+    description: "Legal advice and expense coverage",
+    enabled: true,
+  },
+]);
 
 // ─── Data loading ──────────────────────────────────────────────────────────────
 
 const loadData = async () => {
-  loading.value = true
+  loading.value = true;
   try {
     const [appRes, stepsRes] = await Promise.all([
       templateManagementApi.getApplicationTypes({ is_active: true }),
       templateManagementApi.getSections(),
-    ])
+    ]);
 
-    applicationTypes.value = appRes.data.application_types ?? []
+    applicationTypes.value = appRes.data.application_types ?? [];
 
     const rawSteps = (stepsRes.data.steps ?? []).sort(
       (a, b) => a.order_priority - b.order_priority,
-    )
+    );
 
     const hydrated = await Promise.all(
       rawSteps.map(async (step) => {
         try {
-          const childRes = await templateManagementApi.getSectionComponents(step.id)
+          const childRes = await templateManagementApi.getSectionComponents(step.id);
           return {
             ...step,
             included: true,
             children: (childRes.data.components ?? []).map((c) => ({ ...c, included: true })),
-          } satisfies WizardStep
+          } satisfies WizardStep;
         } catch {
-          return { ...step, included: true, children: [] } satisfies WizardStep
+          return { ...step, included: true, children: [] } satisfies WizardStep;
         }
       }),
-    )
+    );
 
-    availableSteps.value = hydrated
+    availableSteps.value = hydrated;
   } catch (err) {
-    console.error('Failed to load application builder data', err)
-    toast.add({ severity: 'error', summary: 'Load failed', detail: 'Could not load application types.', life: 4000 })
+    console.error("Failed to load application builder data", err);
+    toast.add({
+      severity: "error",
+      summary: "Load failed",
+      detail: "Could not load application types.",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 // ─── New application dialog ────────────────────────────────────────────────────
 
 const openNewApplicationDialog = () => {
-  applicationData.value = { name: '', code: '', description: '' }
-  selectedFile.value = null
-  newApplicationDialog.value = true
-}
+  applicationData.value = { name: "", code: "", description: "" };
+  selectedFile.value = null;
+  newApplicationDialog.value = true;
+};
 
 const autoGenerateCode = () => {
   applicationData.value.code = applicationData.value.name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-}
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+};
 
 const onFileSelected = (evt: Event) => {
-  const input = evt.target as HTMLInputElement
-  selectedFile.value = input.files?.[0] ?? null
-}
+  const input = evt.target as HTMLInputElement;
+  selectedFile.value = input.files?.[0] ?? null;
+};
 
 const createApplication = async () => {
   if (!applicationData.value.name.trim()) {
-    toast.add({ severity: 'warn', summary: 'Required', detail: 'Please enter a name for the application type.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Required",
+      detail: "Please enter a name for the application type.",
+      life: 3000,
+    });
+    return;
   }
   if (!selectedFile.value) {
-    toast.add({ severity: 'warn', summary: 'Required', detail: 'Please upload a Word template (.docx) — required for document generation.', life: 4000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Required",
+      detail: "Please upload a Word template (.docx) — required for document generation.",
+      life: 4000,
+    });
+    return;
   }
 
-  formSaving.value = true
+  formSaving.value = true;
   try {
-    const formData = new FormData()
-    formData.append('name', applicationData.value.name)
-    formData.append('code', applicationData.value.code)
+    const formData = new FormData();
+    formData.append("name", applicationData.value.name);
+    formData.append("code", applicationData.value.code);
     if (applicationData.value.description) {
-      formData.append('description', applicationData.value.description)
+      formData.append("description", applicationData.value.description);
     }
-    formData.append('enabled_components', JSON.stringify([]))
-    formData.append('template_file', selectedFile.value)
+    formData.append("enabled_components", JSON.stringify([]));
+    formData.append("template_file", selectedFile.value);
 
-    const response = await templateManagementApi.createApplicationType(formData)
-    newApplicationDialog.value = false
-    await loadData()
+    const response = await templateManagementApi.createApplicationType(formData);
+    newApplicationDialog.value = false;
+    await loadData();
 
     // Open wizard for newly created application
-    const newApp = applicationTypes.value.find((a) => a.id === response.data.id)
-    if (newApp) editApplication(newApp)
+    const newApp = applicationTypes.value.find((a) => a.id === response.data.id);
+    if (newApp) editApplication(newApp);
   } catch (err) {
-    const e = err as { response?: { data?: { message?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Create failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Create failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   } finally {
-    formSaving.value = false
+    formSaving.value = false;
   }
-}
+};
 
 // ─── Edit / wizard ─────────────────────────────────────────────────────────────
 
 const editApplication = (app: ApplicationType) => {
-  editingApplication.value = app
+  editingApplication.value = app;
 
   // Reset all steps to included
   availableSteps.value.forEach((step) => {
-    step.included = true
-    step.children.forEach((c) => { c.included = true })
-  })
+    step.included = true;
+    step.children.forEach((c) => {
+      c.included = true;
+    });
+  });
 
   // Reset coverages to enabled
-  coverageSections.value.forEach((c) => { c.enabled = true })
+  coverageSections.value.forEach((c) => {
+    c.enabled = true;
+  });
 
   // Apply saved coverage configuration
   if (app.available_coverages != null && app.available_coverages.length > 0) {
-    coverageSections.value.forEach((c) => { c.enabled = false })
+    coverageSections.value.forEach((c) => {
+      c.enabled = false;
+    });
     app.available_coverages.forEach((code) => {
-      const section = coverageSections.value.find((c) => c.code === code)
-      if (section) section.enabled = true
-    })
+      const section = coverageSections.value.find((c) => c.code === code);
+      if (section) section.enabled = true;
+    });
   } else if (Array.isArray(app.available_coverages) && app.available_coverages.length === 0) {
-    coverageSections.value.forEach((c) => { c.enabled = false })
+    coverageSections.value.forEach((c) => {
+      c.enabled = false;
+    });
   }
 
   // Apply saved enabled components
   if (app.enabled_components && app.enabled_components.length > 0) {
-    const enabledIds = new Set(app.enabled_components)
+    const enabledIds = new Set(app.enabled_components);
     availableSteps.value.forEach((step) => {
-      step.included = step.children.some((c) => enabledIds.has(c.id))
-      step.children.forEach((c) => { c.included = enabledIds.has(c.id) })
-    })
+      step.included = step.children.some((c) => enabledIds.has(c.id));
+      step.children.forEach((c) => {
+        c.included = enabledIds.has(c.id);
+      });
+    });
   }
 
   // Apply saved component order from wizard_config
   if (app.wizard_config?.steps) {
     app.wizard_config.steps.forEach((configStep) => {
-      const step = availableSteps.value.find((s) => s.id === configStep.step_id)
-      if (!step) return
-      const ordered: WizardComponent[] = []
+      const step = availableSteps.value.find((s) => s.id === configStep.step_id);
+      if (!step) return;
+      const ordered: WizardComponent[] = [];
       configStep.components.forEach((compId) => {
-        const comp = step.children.find((c) => c.id === compId)
-        if (comp) ordered.push(comp)
-      })
-      step.children.forEach((c) => { if (!ordered.includes(c)) ordered.push(c) })
-      step.children = ordered
-    })
+        const comp = step.children.find((c) => c.id === compId);
+        if (comp) ordered.push(comp);
+      });
+      step.children.forEach((c) => {
+        if (!ordered.includes(c)) ordered.push(c);
+      });
+      step.children = ordered;
+    });
   }
 
-  builderCurrentStep.value = '0'
-  previewMode.value = false
-  wizardMode.value = true
-}
+  builderCurrentStep.value = "0";
+  previewMode.value = false;
+  wizardMode.value = true;
+};
 
 const closeWizard = () => {
-  wizardMode.value = false
-  editingApplication.value = null
-  previewMode.value = false
-}
+  wizardMode.value = false;
+  editingApplication.value = null;
+  previewMode.value = false;
+};
 
 const togglePreviewMode = () => {
-  previewMode.value = !previewMode.value
-  previewCurrentStep.value = '0'
-}
+  previewMode.value = !previewMode.value;
+  previewCurrentStep.value = "0";
+};
 
 // ─── Coverage helpers ──────────────────────────────────────────────────────────
 
 const getCoverageConfiguration = () =>
-  coverageSections.value.filter((c) => c.enabled).map((c) => c.code)
+  coverageSections.value.filter((c) => c.enabled).map((c) => c.code);
 
 const selectAllCoverages = (value: boolean) => {
-  coverageSections.value.forEach((c) => { c.enabled = value })
-}
+  coverageSections.value.forEach((c) => {
+    c.enabled = value;
+  });
+};
 
 const isCoverageScheduleStep = (step: WizardStep): boolean => {
-  if (step.code === 'commercial_coverage_schedule' || step.name === 'Schedule of Coverage') {
-    return true
+  if (step.code === "commercial_coverage_schedule" || step.name === "Schedule of Coverage") {
+    return true;
   }
   return step.children.some(
-    (c) => c.code === 'commercial_coverage_schedule' || c.name === 'Schedule of Coverage',
-  )
-}
+    (c) => c.code === "commercial_coverage_schedule" || c.name === "Schedule of Coverage",
+  );
+};
 
 // ─── Step component toggle helpers ────────────────────────────────────────────
 
 const onStepToggle = (step: WizardStep) => {
-  step.children.forEach((c) => { c.included = step.included })
-}
+  step.children.forEach((c) => {
+    c.included = step.included;
+  });
+};
 
 const selectAllComponents = (step: WizardStep, value: boolean) => {
-  step.children.forEach((c) => { c.included = value })
-}
+  step.children.forEach((c) => {
+    c.included = value;
+  });
+};
 
 // (component reorder handled by VueDraggable v-model directly on step.children)
 
 // ─── Save configuration ────────────────────────────────────────────────────────
 
 const saveConfiguration = async () => {
-  if (!editingApplication.value) return
+  if (!editingApplication.value) return;
 
-  const enabledComponents: number[] = []
+  const enabledComponents: number[] = [];
   availableSteps.value.forEach((step) => {
     if (step.included) {
-      step.children.forEach((comp) => { if (comp.included) enabledComponents.push(comp.id) })
+      step.children.forEach((comp) => {
+        if (comp.included) enabledComponents.push(comp.id);
+      });
     }
-  })
+  });
 
   const wizardConfig = {
     steps: availableSteps.value
@@ -297,73 +381,98 @@ const saveConfiguration = async () => {
         name: s.name,
         components: s.children.filter((c) => c.included).map((c) => c.id),
       })),
-  }
+  };
 
-  const availableCoverages = getCoverageConfiguration()
+  const availableCoverages = getCoverageConfiguration();
 
   try {
     await templateManagementApi.updateApplicationType(editingApplication.value.id, {
       enabled_components: enabledComponents,
       wizard_config: wizardConfig,
       available_coverages: availableCoverages,
-    })
-    toast.add({ severity: 'success', summary: 'Saved', detail: 'Configuration saved successfully.', life: 3000 })
-    await loadData()
-    closeWizard()
+    });
+    toast.add({
+      severity: "success",
+      summary: "Saved",
+      detail: "Configuration saved successfully.",
+      life: 3000,
+    });
+    await loadData();
+    closeWizard();
   } catch (err) {
-    const e = err as { response?: { data?: { message?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Save failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Save failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   }
-}
+};
 
 // ─── Generate placeholder reference ───────────────────────────────────────────
 
 const generatePlaceholderReference = async (app: ApplicationType) => {
   try {
-    const response = await templateManagementApi.generatePlaceholderReference(app.id)
+    const response = await templateManagementApi.generatePlaceholderReference(app.id);
     const blob = new Blob([response.data], {
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${app.code}_placeholder_reference.docx`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${app.code}_placeholder_reference.docx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   } catch (err) {
-    const e = err as { response?: { data?: { message?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Download failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Download failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   }
-}
+};
 
 // ─── Delete ────────────────────────────────────────────────────────────────────
 
 const deleteApplication = (app: ApplicationType) => {
-  applicationToDelete.value = app
-  deleteConfirmDialog.value = true
-}
+  applicationToDelete.value = app;
+  deleteConfirmDialog.value = true;
+};
 
 const confirmDelete = async () => {
-  if (!applicationToDelete.value) return
+  if (!applicationToDelete.value) return;
   try {
-    await templateManagementApi.deleteApplicationType(applicationToDelete.value.id)
-    deleteConfirmDialog.value = false
-    applicationToDelete.value = null
-    await loadData()
-    toast.add({ severity: 'success', summary: 'Deleted', detail: 'Application type deleted.', life: 3000 })
+    await templateManagementApi.deleteApplicationType(applicationToDelete.value.id);
+    deleteConfirmDialog.value = false;
+    applicationToDelete.value = null;
+    await loadData();
+    toast.add({
+      severity: "success",
+      summary: "Deleted",
+      detail: "Application type deleted.",
+      life: 3000,
+    });
   } catch (err) {
-    const e = err as { response?: { data?: { message?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Delete failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Delete failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   }
-}
+};
 
 // ─── Step reordering ──────────────────────────────────────────────────────────
 
 const onStepReorder = () => {
   // availableSteps v-model already updated by VueDraggable
-}
+};
 
 const saveStepOrder = async () => {
   try {
@@ -371,44 +480,46 @@ const saveStepOrder = async () => {
       availableSteps.value.map((step, index) =>
         templateManagementApi.updateSection(step.id, { order_priority: (index + 1) * 10 }),
       ),
-    )
-    reorderDialog.value = false
-    toast.add({ severity: 'success', summary: 'Order saved', detail: 'Step order saved successfully.', life: 3000 })
+    );
+    reorderDialog.value = false;
+    toast.add({
+      severity: "success",
+      summary: "Order saved",
+      detail: "Step order saved successfully.",
+      life: 3000,
+    });
   } catch (err) {
-    const e = err as { response?: { data?: { message?: string } }; message?: string }
-    toast.add({ severity: 'error', summary: 'Save failed', detail: e.response?.data?.message ?? e.message ?? 'Unknown error', life: 5000 })
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Save failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
   }
-}
+};
 
-onMounted(loadData)
+onMounted(loadData);
 </script>
 
 <template>
   <Toast />
   <div>
-
     <!-- ── List View ───────────────────────────────────────────────────────── -->
     <template v-if="!wizardMode">
       <div class="flex items-start justify-between mb-6">
         <div>
           <h2 class="text-xl font-semibold text-surface-900 m-0">Application Type Builder</h2>
-          <p class="text-sm text-surface-500 m-0 mt-0.5">Configure wizard steps and components for each commercial application type</p>
+          <p class="text-sm text-surface-500 m-0 mt-0.5">
+            Configure wizard steps and components for each commercial application type
+          </p>
         </div>
-        <Button
-          label="New Application Type"
-          icon="pi pi-plus"
-          @click="openNewApplicationDialog"
-        />
+        <Button label="New Application Type" icon="pi pi-plus" @click="openNewApplicationDialog" />
       </div>
 
       <Card>
         <template #content>
-          <DataTable
-            :value="applicationTypes"
-            :loading="loading"
-            size="small"
-            row-hover
-          >
+          <DataTable :value="applicationTypes" :loading="loading" size="small" row-hover>
             <Column field="name" header="Name">
               <template #body="{ data }">
                 <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
@@ -421,7 +532,7 @@ onMounted(loadData)
             </Column>
             <Column field="description" header="Description">
               <template #body="{ data }">
-                <span class="text-sm text-surface-700">{{ data.description ?? '—' }}</span>
+                <span class="text-sm text-surface-700">{{ data.description ?? "—" }}</span>
               </template>
             </Column>
             <Column header="Components" style="width: 130px">
@@ -503,13 +614,7 @@ onMounted(loadData)
             severity="success"
             @click="saveConfiguration"
           />
-          <Button
-            icon="pi pi-times"
-            label="Close"
-            severity="secondary"
-            text
-            @click="closeWizard"
-          />
+          <Button icon="pi pi-times" label="Close" severity="secondary" text @click="closeWizard" />
         </div>
       </div>
 
@@ -525,11 +630,7 @@ onMounted(loadData)
         <template v-else>
           <Stepper v-model:value="previewCurrentStep" class="w-full" linear>
             <StepList>
-              <Step
-                v-for="(step, idx) in includedSteps"
-                :key="step.id"
-                :value="String(idx)"
-              >
+              <Step v-for="(step, idx) in includedSteps" :key="step.id" :value="String(idx)">
                 <span class="text-sm">{{ step.name }}</span>
               </Step>
             </StepList>
@@ -542,10 +643,14 @@ onMounted(loadData)
                 class="p-0 pt-6"
               >
                 <DynamicStep
-                  :step-config="{ id: step.id, ...(step.name ? { name: step.name } : {}), ...(step.description ? { description: step.description } : {}) }"
+                  :step-config="{
+                    id: step.id,
+                    ...(step.name ? { name: step.name } : {}),
+                    ...(step.description ? { description: step.description } : {}),
+                  }"
                   :modelValue="getStepFormData(step.id)"
-                  :enabled-coverages="coverageSections.filter(c => c.enabled).map(c => c.code)"
-                  :only-component-ids="step.children.filter(c => c.included).map(c => c.id)"
+                  :enabled-coverages="coverageSections.filter((c) => c.enabled).map((c) => c.code)"
+                  :only-component-ids="step.children.filter((c) => c.included).map((c) => c.id)"
                   @update:modelValue="setStepFormData(step.id, $event)"
                 />
               </StepPanel>
@@ -591,16 +696,14 @@ onMounted(loadData)
         <template v-else>
           <Stepper v-model:value="builderCurrentStep" class="w-full">
             <StepList>
-              <Step
-                v-for="(step, index) in availableSteps"
-                :key="step.id"
-                :value="String(index)"
-              >
+              <Step v-for="(step, index) in availableSteps" :key="step.id" :value="String(index)">
                 <div class="flex items-center gap-1.5">
                   <i
                     :class="[
                       'pi text-xs',
-                      step.included ? 'pi-check-circle text-emerald-500' : 'pi-circle text-surface-400',
+                      step.included
+                        ? 'pi-check-circle text-emerald-500'
+                        : 'pi-circle text-surface-400',
                     ]"
                   />
                   <span>{{ step.name }}</span>
@@ -618,11 +721,15 @@ onMounted(loadData)
                 <!-- Step header -->
                 <div class="flex justify-between items-start mb-6">
                   <div>
-                    <h3 class="text-base font-semibold text-surface-900 m-0 mb-1">{{ step.name }}</h3>
+                    <h3 class="text-base font-semibold text-surface-900 m-0 mb-1">
+                      {{ step.name }}
+                    </h3>
                     <p class="text-sm text-surface-500 m-0">{{ step.description }}</p>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-sm text-surface-700">{{ step.included ? 'Included' : 'Excluded' }}</span>
+                    <span class="text-sm text-surface-700">{{
+                      step.included ? "Included" : "Excluded"
+                    }}</span>
                     <ToggleSwitch
                       v-model="step.included"
                       @update:model-value="onStepToggle(step)"
@@ -633,22 +740,37 @@ onMounted(loadData)
                 <!-- ── Builder content ─────────────────────────────────── -->
                 <div>
                   <Message v-if="!step.included" severity="info" :closable="false" class="mb-4">
-                    This step is excluded. Enable it using the toggle above to configure its components.
+                    This step is excluded. Enable it using the toggle above to configure its
+                    components.
                   </Message>
 
                   <template v-else>
                     <!-- Coverage Schedule special configuration -->
                     <div v-if="isCoverageScheduleStep(step)" class="mb-6">
                       <Message severity="info" :closable="false" class="mb-4">
-                        <strong>Coverage Schedule Configuration:</strong> Select which coverage sections should be available in this application type.
+                        <strong>Coverage Schedule Configuration:</strong> Select which coverage
+                        sections should be available in this application type.
                       </Message>
                       <div class="flex items-center justify-between mb-4">
-                        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                        <p
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0"
+                        >
                           Available Coverage Sections
                         </p>
                         <div class="flex gap-2">
-                          <Button label="Select All" size="small" text @click="selectAllCoverages(true)" />
-                          <Button label="Deselect All" size="small" text severity="secondary" @click="selectAllCoverages(false)" />
+                          <Button
+                            label="Select All"
+                            size="small"
+                            text
+                            @click="selectAllCoverages(true)"
+                          />
+                          <Button
+                            label="Deselect All"
+                            size="small"
+                            text
+                            severity="secondary"
+                            @click="selectAllCoverages(false)"
+                          />
                         </div>
                       </div>
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
@@ -663,14 +785,14 @@ onMounted(loadData)
                           ]"
                           @click="coverage.enabled = !coverage.enabled"
                         >
-                          <Checkbox
-                            v-model="coverage.enabled"
-                            :binary="true"
-                            @click.stop
-                          />
+                          <Checkbox v-model="coverage.enabled" :binary="true" @click.stop />
                           <div class="flex-1 min-w-0">
-                            <p class="text-sm font-semibold text-surface-900 m-0">{{ coverage.label }}</p>
-                            <p class="text-xs text-surface-500 m-0 mt-0.5">{{ coverage.description }}</p>
+                            <p class="text-sm font-semibold text-surface-900 m-0">
+                              {{ coverage.label }}
+                            </p>
+                            <p class="text-xs text-surface-500 m-0 mt-0.5">
+                              {{ coverage.description }}
+                            </p>
                           </div>
                           <Tag
                             :value="coverage.enabled ? 'Enabled' : 'Disabled'"
@@ -683,10 +805,25 @@ onMounted(loadData)
 
                     <!-- Component list -->
                     <div class="flex items-center justify-between mb-3">
-                      <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Components</p>
+                      <p
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0"
+                      >
+                        Components
+                      </p>
                       <div class="flex gap-2">
-                        <Button label="Select All" size="small" text @click="selectAllComponents(step, true)" />
-                        <Button label="Deselect All" size="small" text severity="secondary" @click="selectAllComponents(step, false)" />
+                        <Button
+                          label="Select All"
+                          size="small"
+                          text
+                          @click="selectAllComponents(step, true)"
+                        />
+                        <Button
+                          label="Deselect All"
+                          size="small"
+                          text
+                          severity="secondary"
+                          @click="selectAllComponents(step, false)"
+                        />
                       </div>
                     </div>
 
@@ -706,13 +843,14 @@ onMounted(loadData)
                             : 'border-surface-100 bg-surface-50',
                         ]"
                       >
-                        <i class="pi pi-bars comp-drag-handle text-surface-300 cursor-grab text-sm shrink-0" />
-                        <Checkbox
-                          v-model="component.included"
-                          :binary="true"
+                        <i
+                          class="pi pi-bars comp-drag-handle text-surface-300 cursor-grab text-sm shrink-0"
                         />
+                        <Checkbox v-model="component.included" :binary="true" />
                         <div class="flex-1 min-w-0">
-                          <p class="text-sm font-semibold text-surface-900 m-0">{{ component.name }}</p>
+                          <p class="text-sm font-semibold text-surface-900 m-0">
+                            {{ component.name }}
+                          </p>
                           <p class="text-xs text-surface-500 m-0">{{ component.section_type }}</p>
                         </div>
                         <Tag
@@ -723,7 +861,10 @@ onMounted(loadData)
                       </div>
                     </VueDraggable>
 
-                    <div v-if="step.children.length === 0" class="text-center py-8 text-surface-400 text-sm">
+                    <div
+                      v-if="step.children.length === 0"
+                      class="text-center py-8 text-surface-400 text-sm"
+                    >
                       No components available for this step.
                     </div>
                   </template>
@@ -734,12 +875,7 @@ onMounted(loadData)
 
           <!-- Builder footer nav -->
           <div class="flex items-center justify-between pt-4 border-t border-surface-200 mt-4">
-            <Button
-              label="Close"
-              severity="secondary"
-              text
-              @click="closeWizard"
-            />
+            <Button label="Close" severity="secondary" text @click="closeWizard" />
             <div class="flex items-center gap-2">
               <Button
                 v-if="builderCurrentStepIndex > 0"
@@ -769,7 +905,8 @@ onMounted(loadData)
             </div>
           </div>
         </template>
-      </template> <!-- end builder mode -->
+      </template>
+      <!-- end builder mode -->
     </template>
 
     <!-- ── New Application Dialog ──────────────────────────────────────────── -->
@@ -808,12 +945,7 @@ onMounted(loadData)
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
             Description
           </label>
-          <Textarea
-            v-model="applicationData.description"
-            class="w-full"
-            rows="3"
-            auto-resize
-          />
+          <Textarea v-model="applicationData.description" class="w-full" rows="3" auto-resize />
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
@@ -826,8 +958,10 @@ onMounted(loadData)
               severity="secondary"
               @click="fileInputRef?.click()"
             />
-            <span :class="['text-sm', selectedFile ? 'text-surface-700' : 'text-surface-400 italic']">
-              {{ selectedFile ? selectedFile.name : 'No file chosen' }}
+            <span
+              :class="['text-sm', selectedFile ? 'text-surface-700' : 'text-surface-400 italic']"
+            >
+              {{ selectedFile ? selectedFile.name : "No file chosen" }}
             </span>
           </div>
           <input
@@ -842,8 +976,19 @@ onMounted(loadData)
       </div>
 
       <template #footer>
-        <Button label="Cancel" severity="secondary" text @click="newApplicationDialog = false" :disabled="formSaving" />
-        <Button label="Create & Configure" icon="pi pi-check" :loading="formSaving" @click="createApplication" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          @click="newApplicationDialog = false"
+          :disabled="formSaving"
+        />
+        <Button
+          label="Create & Configure"
+          icon="pi pi-check"
+          :loading="formSaving"
+          @click="createApplication"
+        />
       </template>
     </Dialog>
 
@@ -858,8 +1003,8 @@ onMounted(loadData)
         <i class="pi pi-exclamation-triangle text-2xl text-red-500 shrink-0 mt-0.5" />
         <p class="text-sm text-surface-700 m-0">
           Are you sure you want to delete application type
-          <strong>&ldquo;{{ applicationToDelete?.name }}&rdquo;</strong>?
-          This action cannot be undone.
+          <strong>&ldquo;{{ applicationToDelete?.name }}&rdquo;</strong>? This action cannot be
+          undone.
         </p>
       </div>
       <template #footer>
@@ -899,10 +1044,7 @@ onMounted(loadData)
           <span class="text-sm font-semibold text-surface-900 flex-1">
             {{ index + 1 }}. {{ step.name }}
           </span>
-          <span
-            v-if="index >= availableSteps.length - 2"
-            class="text-xs text-surface-400 italic"
-          >
+          <span v-if="index >= availableSteps.length - 2" class="text-xs text-surface-400 italic">
             should remain last
           </span>
         </div>
@@ -913,6 +1055,5 @@ onMounted(loadData)
         <Button label="Save Order" icon="pi pi-save" @click="saveStepOrder" />
       </template>
     </Dialog>
-
   </div>
 </template>

@@ -4,9 +4,15 @@
     <div class="flex items-start justify-between mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Coverage Schemas</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Define dynamic coverage forms for policies</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">
+          Define dynamic coverage forms for policies
+        </p>
       </div>
-      <Button label="New Schema" icon="pi pi-plus" @click="router.push('/admin/coverage-schemas/new')" />
+      <Button
+        label="New Schema"
+        icon="pi pi-plus"
+        @click="router.push('/admin/coverage-schemas/new')"
+      />
     </div>
 
     <!-- Loading -->
@@ -29,7 +35,7 @@
           <template #header>
             <div class="flex items-center justify-between">
               <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-                {{ schemas.length }} schema{{ schemas.length !== 1 ? 's' : '' }}
+                {{ schemas.length }} schema{{ schemas.length !== 1 ? "s" : "" }}
               </span>
               <IconField>
                 <InputIcon class="pi pi-search" />
@@ -45,7 +51,12 @@
           <template #empty>
             <div class="py-10 text-center text-sm text-surface-400">
               No coverage schemas defined yet.
-              <Button label="Create your first schema" text class="ml-2" @click="router.push('/admin/coverage-schemas/new')" />
+              <Button
+                label="Create your first schema"
+                text
+                class="ml-2"
+                @click="router.push('/admin/coverage-schemas/new')"
+              />
             </div>
           </template>
 
@@ -72,7 +83,7 @@
           <!-- Description -->
           <Column header="Description" field="description">
             <template #body="{ data }: { data: CoverageSchemaRecord }">
-              <span class="text-sm text-surface-500">{{ data.description || '—' }}</span>
+              <span class="text-sm text-surface-500">{{ data.description || "—" }}</span>
             </template>
           </Column>
 
@@ -105,19 +116,29 @@
             <template #body="{ data }: { data: CoverageSchemaRecord }">
               <div class="flex gap-1 justify-end">
                 <Button
-                  icon="pi pi-pencil" text rounded size="small" severity="secondary"
+                  icon="pi pi-pencil"
+                  text
+                  rounded
+                  size="small"
+                  severity="secondary"
                   v-tooltip.top="'Edit'"
                   @click="router.push(`/admin/coverage-schemas/${data.id}`)"
                 />
                 <Button
                   :icon="data.is_active ? 'pi pi-eye-slash' : 'pi pi-eye'"
-                  text rounded size="small"
+                  text
+                  rounded
+                  size="small"
                   :severity="data.is_active ? 'warn' : 'secondary'"
                   v-tooltip.top="data.is_active ? 'Deactivate' : 'Activate'"
                   @click="toggleActive(data)"
                 />
                 <Button
-                  icon="pi pi-trash" text rounded size="small" severity="danger"
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  size="small"
+                  severity="danger"
                   v-tooltip.top="'Delete'"
                   @click="confirmDelete(data)"
                 />
@@ -134,64 +155,74 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import { useConfirm } from 'primevue/useconfirm'
-import { FilterMatchMode } from '@primevue/core/api'
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
+import { FilterMatchMode } from "@primevue/core/api";
 import {
   listCoverageSchemas,
   updateCoverageSchema,
   deleteCoverageSchema,
-} from '@/services/coverageSchemaApi'
-import type { CoverageSchemaRecord } from '@/services/coverageSchemaApi'
+} from "@/services/coverageSchemaApi";
+import type { CoverageSchemaRecord } from "@/services/coverageSchemaApi";
 
-const router = useRouter()
-const toast = useToast()
-const confirm = useConfirm()
+const router = useRouter();
+const toast = useToast();
+const confirm = useConfirm();
 
-const loading = ref(true)
-const schemas = ref<CoverageSchemaRecord[]>([])
+const loading = ref(true);
+const schemas = ref<CoverageSchemaRecord[]>([]);
 
 const filters = ref({
-  global: { value: '', matchMode: FilterMatchMode.CONTAINS },
-})
+  global: { value: "", matchMode: FilterMatchMode.CONTAINS },
+});
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 async function load() {
-  loading.value = true
+  loading.value = true;
   try {
-    schemas.value = await listCoverageSchemas(false)
+    schemas.value = await listCoverageSchemas(false);
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load schemas', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load schemas",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
-onMounted(load)
+onMounted(load);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function totalFields(schema: CoverageSchemaRecord): number {
-  return (schema.sections ?? []).reduce((sum, s) => sum + (s.fields?.length ?? 0), 0)
+  return (schema.sections ?? []).reduce((sum, s) => sum + (s.fields?.length ?? 0), 0);
 }
 
 // ─── Toggle active ────────────────────────────────────────────────────────────
 
 async function toggleActive(schema: CoverageSchemaRecord) {
   try {
-    await updateCoverageSchema(schema.id, { is_active: !schema.is_active })
-    schema.is_active = !schema.is_active
+    await updateCoverageSchema(schema.id, { is_active: !schema.is_active });
+    schema.is_active = !schema.is_active;
     toast.add({
-      severity: schema.is_active ? 'success' : 'info',
-      summary: schema.is_active ? 'Activated' : 'Deactivated',
+      severity: schema.is_active ? "success" : "info",
+      summary: schema.is_active ? "Activated" : "Deactivated",
       detail: schema.name,
       life: 2500,
-    })
+    });
   } catch {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to update schema', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to update schema",
+      life: 4000,
+    });
   }
 }
 
@@ -200,19 +231,29 @@ async function toggleActive(schema: CoverageSchemaRecord) {
 function confirmDelete(schema: CoverageSchemaRecord) {
   confirm.require({
     message: `Delete "${schema.name}"? This cannot be undone.`,
-    header: 'Delete Schema',
-    icon: 'pi pi-trash',
-    rejectProps: { label: 'Cancel', severity: 'secondary' },
-    acceptProps: { label: 'Delete', severity: 'danger' },
+    header: "Delete Schema",
+    icon: "pi pi-trash",
+    rejectProps: { label: "Cancel", severity: "secondary" },
+    acceptProps: { label: "Delete", severity: "danger" },
     accept: async () => {
       try {
-        await deleteCoverageSchema(schema.id)
-        schemas.value = schemas.value.filter(s => s.id !== schema.id)
-        toast.add({ severity: 'success', summary: 'Deleted', detail: `"${schema.name}" deleted`, life: 3000 })
+        await deleteCoverageSchema(schema.id);
+        schemas.value = schemas.value.filter((s) => s.id !== schema.id);
+        toast.add({
+          severity: "success",
+          summary: "Deleted",
+          detail: `"${schema.name}" deleted`,
+          life: 3000,
+        });
       } catch {
-        toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete schema', life: 4000 })
+        toast.add({
+          severity: "error",
+          summary: "Error",
+          detail: "Failed to delete schema",
+          life: 4000,
+        });
       }
     },
-  })
+  });
 }
 </script>

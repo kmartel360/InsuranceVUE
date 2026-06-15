@@ -9,12 +9,12 @@
       'md:static md:z-auto md:translate-x-0 md:shadow-none md:h-full md:shrink-0',
       collapsed ? 'md:w-[68px]' : 'md:w-[260px]',
     ]"
-    style="border-right: 1px solid rgba(255,255,255,0.08);"
+    style="border-right: 1px solid rgba(255, 255, 255, 0.08)"
   >
     <!-- Logo -->
     <div
       class="flex items-center gap-3 px-4 h-16 shrink-0"
-      style="border-bottom: 1px solid rgba(255,255,255,0.08);"
+      style="border-bottom: 1px solid rgba(255, 255, 255, 0.08)"
     >
       <div class="w-8 h-8 rounded-lg bg-navy-300 flex items-center justify-center shrink-0">
         <i class="pi pi-shield text-navy-900 text-sm" />
@@ -57,11 +57,14 @@
             <div
               v-if="!collapsed"
               class="text-xs font-semibold uppercase tracking-widest px-2"
-              style="color: rgba(255,255,255,0.25)"
+              style="color: rgba(255, 255, 255, 0.25)"
             >
               Admin
             </div>
-            <div v-else style="border-top: 1px solid rgba(255,255,255,0.12); margin: 4px 4px 0" />
+            <div
+              v-else
+              style="border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 4px 4px 0"
+            />
           </li>
           <li>
             <RouterLink :to="adminItem.to" custom v-slot="{ navigate, isActive }">
@@ -101,7 +104,7 @@
     </nav>
 
     <!-- User / logout -->
-    <div class="p-3" style="border-top: 1px solid rgba(255,255,255,0.08);">
+    <div class="p-3" style="border-top: 1px solid rgba(255, 255, 255, 0.08)">
       <div v-if="!collapsed && auth.user" class="px-3 py-1.5 mb-1">
         <p class="text-xs text-navy-400 m-0 truncate">{{ auth.user.username }}</p>
       </div>
@@ -117,42 +120,42 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useRouter } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
 
-defineProps<{ collapsed: boolean; mobileOpen?: boolean }>()
-const emit = defineEmits<{ close: [] }>()
+defineProps<{ collapsed: boolean; mobileOpen?: boolean }>();
+const emit = defineEmits<{ close: [] }>();
 
-const router = useRouter()
-const auth = useAuthStore()
+const router = useRouter();
+const auth = useAuthStore();
 
 const navItems = [
-  { label: 'Dashboard',   to: '/dashboard',   icon: 'pi-home'        },
-  { label: 'Clients',     to: '/clients',     icon: 'pi-users'       },
-  { label: 'Prospects',   to: '/prospects',   icon: 'pi-user'      },
-  { label: 'Additional Interests',    to: '/contacts',    icon: 'pi-address-book' },
-  { label: 'Activities',  to: '/activities',  icon: 'pi-list-check'  },
-  { label: 'Google Contacts', to: '/google-contacts', icon: 'pi-google' },
-  { label: 'Renewals',    to: '/renewals',    icon: 'pi-refresh'     },
-  { label: 'Marketing',   to: '/marketing',   icon: 'pi-megaphone'   },
-  { label: 'Email Templates', to: '/email-templates', icon: 'pi-envelope'  },
-  { label: 'Insurers',    to: '/insurance-companies', icon: 'pi-building'    },
-  { label: 'Earnings',    to: '/earnings',         icon: 'pi-wallet'        },
-  { label: 'Book of Business', to: '/book-of-business', icon: 'pi-briefcase'     },
-  { label: 'Report',     to: '/reports',          icon: 'pi-chart-bar'     },
-  { label: 'Budget & Tax', to: '/budget',           icon: 'pi-wallet'        },
-  { label: 'Tax Estimator',     to: '/tax-estimator',    icon: 'pi-calculator'    },
-  { label: 'Account Settings',   to: '/account-settings', icon: 'pi-user-edit'     },
-]
+  { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
+  { label: "Clients", to: "/clients", icon: "pi-users" },
+  { label: "Prospects", to: "/prospects", icon: "pi-user" },
+  { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
+  { label: "Activities", to: "/activities", icon: "pi-list-check" },
+  { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },
+  { label: "Renewals", to: "/renewals", icon: "pi-refresh" },
+  { label: "Marketing", to: "/marketing", icon: "pi-megaphone" },
+  { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
+  { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
+  { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
+  { label: "Book of Business", to: "/book-of-business", icon: "pi-briefcase" },
+  { label: "Report", to: "/reports", icon: "pi-chart-bar" },
+  { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
+  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
+  { label: "Account Settings", to: "/account-settings", icon: "pi-user-edit" },
+];
 
-const adminItem = { label: 'Admin', to: '/admin', icon: 'pi-shield' }
+const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
-  { label: 'Coverage Schemas', to: '/admin/coverage-schemas', icon: 'pi-th-large' },
-  { label: 'System Settings',  to: '/admin/system-settings',  icon: 'pi-sliders-h' },
-]
+  { label: "Coverage Schemas", to: "/admin/coverage-schemas", icon: "pi-th-large" },
+  { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
+];
 
 async function handleLogout() {
-  await auth.logout()
-  await router.push('/login')
+  await auth.logout();
+  await router.push("/login");
 }
 </script>

@@ -8,12 +8,18 @@
   >
     <div class="space-y-4">
       <!-- Error message -->
-      <Message v-if="error" severity="error" :closable="true" @close="error = ''">{{ error }}</Message>
+      <Message v-if="error" severity="error" :closable="true" @close="error = ''">{{
+        error
+      }}</Message>
 
       <!-- File drop zone -->
       <div
         class="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors"
-        :class="dragging ? 'border-primary bg-primary/5' : 'border-surface-300 hover:border-primary/50 hover:bg-surface-50'"
+        :class="
+          dragging
+            ? 'border-primary bg-primary/5'
+            : 'border-surface-300 hover:border-primary/50 hover:bg-surface-50'
+        "
         @dragover.prevent="dragging = true"
         @dragleave="dragging = false"
         @drop.prevent="handleDrop"
@@ -29,18 +35,26 @@
 
         <div v-if="!selectedFile">
           <i class="pi pi-file text-4xl text-surface-400 mb-3 block" />
-          <p class="text-sm font-semibold text-surface-700 m-0 mb-1">Drop your .docx or .pdf file here</p>
+          <p class="text-sm font-semibold text-surface-700 m-0 mb-1">
+            Drop your .docx or .pdf file here
+          </p>
           <p class="text-xs text-surface-500 m-0">or click to browse — max 10MB</p>
         </div>
 
         <div v-else class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <i
-              :class="selectedFile?.name.endsWith('.pdf') ? 'pi pi-file-pdf text-red-500' : 'pi pi-file-word text-violet-600'"
+              :class="
+                selectedFile?.name.endsWith('.pdf')
+                  ? 'pi pi-file-pdf text-red-500'
+                  : 'pi pi-file-word text-violet-600'
+              "
               class="text-2xl shrink-0"
             />
             <div class="text-left min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ selectedFile.name }}</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 truncate">
+                {{ selectedFile.name }}
+              </p>
               <p class="text-xs text-surface-500 m-0">{{ formatFileSize(selectedFile.size) }}</p>
             </div>
           </div>
@@ -102,19 +116,27 @@
         <div class="grid grid-cols-2 gap-2 pt-1">
           <div class="flex items-center gap-2">
             <Checkbox v-model="requiresPolicy" :binary="true" inputId="requires-policy" />
-            <label for="requires-policy" class="text-sm text-surface-700 cursor-pointer">Requires Policy</label>
+            <label for="requires-policy" class="text-sm text-surface-700 cursor-pointer"
+              >Requires Policy</label
+            >
           </div>
           <div class="flex items-center gap-2">
             <Checkbox v-model="showCoverages" :binary="true" inputId="show-coverages" />
-            <label for="show-coverages" class="text-sm text-surface-700 cursor-pointer">Show Coverages</label>
+            <label for="show-coverages" class="text-sm text-surface-700 cursor-pointer"
+              >Show Coverages</label
+            >
           </div>
           <div class="flex items-center gap-2">
             <Checkbox v-model="showCertificateHolder" :binary="true" inputId="show-cert-holder" />
-            <label for="show-cert-holder" class="text-sm text-surface-700 cursor-pointer">Show Certificate Holder</label>
+            <label for="show-cert-holder" class="text-sm text-surface-700 cursor-pointer"
+              >Show Certificate Holder</label
+            >
           </div>
           <div class="flex items-center gap-2">
             <Checkbox v-model="showNamedInsured" :binary="true" inputId="show-named-insured" />
-            <label for="show-named-insured" class="text-sm text-surface-700 cursor-pointer">Show Named Insured</label>
+            <label for="show-named-insured" class="text-sm text-surface-700 cursor-pointer"
+              >Show Named Insured</label
+            >
           </div>
         </div>
       </div>
@@ -134,110 +156,117 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import Dialog from 'primevue/dialog'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
-import Select from 'primevue/select'
-import Checkbox from 'primevue/checkbox'
-import Message from 'primevue/message'
-import { templateApi, type DocumentTemplate } from '@/services/templateApi'
-import { getAllCategories } from '@/services/documentCategoriesApi'
+import { ref, computed, onMounted } from "vue";
+import Dialog from "primevue/dialog";
+import Button from "primevue/button";
+import InputText from "primevue/inputtext";
+import Textarea from "primevue/textarea";
+import Select from "primevue/select";
+import Checkbox from "primevue/checkbox";
+import Message from "primevue/message";
+import { templateApi, type DocumentTemplate } from "@/services/templateApi";
+import { getAllCategories } from "@/services/documentCategoriesApi";
 
 interface Props {
-  modelValue: boolean
+  modelValue: boolean;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: boolean): void
-  (e: 'upload-complete', template: DocumentTemplate): void
-}>()
+  (e: "update:modelValue", value: boolean): void;
+  (e: "upload-complete", template: DocumentTemplate): void;
+}>();
 
 const visible = computed({
   get: () => props.modelValue,
-  set: (v) => emit('update:modelValue', v),
-})
+  set: (v) => emit("update:modelValue", v),
+});
 
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const selectedFile = ref<File | null>(null)
-const templateName = ref('')
-const description = ref('')
-const category = ref('')
-const requiresPolicy = ref(true)
-const showCoverages = ref(false)
-const showCertificateHolder = ref(false)
-const showNamedInsured = ref(false)
-const dragging = ref(false)
-const uploading = ref(false)
-const error = ref('')
-const loadingCategories = ref(false)
-const categoryOptions = ref<{ value: string; title: string }[]>([])
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const selectedFile = ref<File | null>(null);
+const templateName = ref("");
+const description = ref("");
+const category = ref("");
+const requiresPolicy = ref(true);
+const showCoverages = ref(false);
+const showCertificateHolder = ref(false);
+const showNamedInsured = ref(false);
+const dragging = ref(false);
+const uploading = ref(false);
+const error = ref("");
+const loadingCategories = ref(false);
+const categoryOptions = ref<{ value: string; title: string }[]>([]);
 
-onMounted(loadCategories)
+onMounted(loadCategories);
 
 async function loadCategories() {
-  loadingCategories.value = true
+  loadingCategories.value = true;
   try {
-    const cats = await getAllCategories()
+    const cats = await getAllCategories();
     categoryOptions.value = cats
       .filter((c) => c.is_active)
-      .map((c) => ({ value: c.name, title: c.name }))
+      .map((c) => ({ value: c.name, title: c.name }));
   } catch {
     // non-fatal
   } finally {
-    loadingCategories.value = false
+    loadingCategories.value = false;
   }
 }
 
 function triggerFileInput() {
-  fileInputRef.value?.click()
+  fileInputRef.value?.click();
 }
 
 function validateFile(file: File): string | null {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  if (ext !== 'docx' && ext !== 'pdf') return 'Only .docx or .pdf files are allowed'
-  if (file.size > 10 * 1024 * 1024) return `File too large (${(file.size / 1024 / 1024).toFixed(1)}MB — max 10MB)`
-  return null
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext !== "docx" && ext !== "pdf") return "Only .docx or .pdf files are allowed";
+  if (file.size > 10 * 1024 * 1024)
+    return `File too large (${(file.size / 1024 / 1024).toFixed(1)}MB — max 10MB)`;
+  return null;
 }
 
 function handleFileSelect(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const err = validateFile(file)
-  if (err) { error.value = err; return }
-  selectedFile.value = file
-  error.value = ''
-  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, '')
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  const err = validateFile(file);
+  if (err) {
+    error.value = err;
+    return;
+  }
+  selectedFile.value = file;
+  error.value = "";
+  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, "");
 }
 
 function handleDrop(e: DragEvent) {
-  dragging.value = false
-  const file = e.dataTransfer?.files[0]
-  if (!file) return
-  const err = validateFile(file)
-  if (err) { error.value = err; return }
-  selectedFile.value = file
-  error.value = ''
-  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, '')
+  dragging.value = false;
+  const file = e.dataTransfer?.files[0];
+  if (!file) return;
+  const err = validateFile(file);
+  if (err) {
+    error.value = err;
+    return;
+  }
+  selectedFile.value = file;
+  error.value = "";
+  if (!templateName.value) templateName.value = file.name.replace(/\.(docx|pdf)$/i, "");
 }
 
 function removeFile() {
-  selectedFile.value = null
-  error.value = ''
+  selectedFile.value = null;
+  error.value = "";
 }
 
 function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 async function handleUpload() {
-  if (!selectedFile.value || !templateName.value || !category.value) return
-  uploading.value = true
-  error.value = ''
+  if (!selectedFile.value || !templateName.value || !category.value) return;
+  uploading.value = true;
+  error.value = "";
   try {
     const meta = {
       name: templateName.value,
@@ -247,26 +276,26 @@ async function handleUpload() {
       show_certificate_holder: showCertificateHolder.value,
       show_named_insured: showNamedInsured.value,
       ...(description.value ? { description: description.value } : {}),
-    }
-    const template = await templateApi.upload(selectedFile.value, meta)
-    visible.value = false
-    emit('upload-complete', template)
+    };
+    const template = await templateApi.upload(selectedFile.value, meta);
+    visible.value = false;
+    emit("upload-complete", template);
   } catch (err: any) {
-    error.value = err?.response?.data?.message ?? err?.message ?? 'Upload failed'
+    error.value = err?.response?.data?.message ?? err?.message ?? "Upload failed";
   } finally {
-    uploading.value = false
+    uploading.value = false;
   }
 }
 
 function resetForm() {
-  selectedFile.value = null
-  templateName.value = ''
-  description.value = ''
-  category.value = ''
-  requiresPolicy.value = true
-  showCoverages.value = false
-  showCertificateHolder.value = false
-  showNamedInsured.value = false
-  error.value = ''
+  selectedFile.value = null;
+  templateName.value = "";
+  description.value = "";
+  category.value = "";
+  requiresPolicy.value = true;
+  showCoverages.value = false;
+  showCertificateHolder.value = false;
+  showNamedInsured.value = false;
+  error.value = "";
 }
 </script>

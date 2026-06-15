@@ -1,16 +1,13 @@
 <template>
   <div class="space-y-5">
-
     <!-- Header -->
     <div class="flex items-center gap-3">
       <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
       <div>
         <h2 class="text-2xl font-bold text-surface-900 m-0">
-          {{ month ? fmtMonth(month) : 'Transactions' }}
+          {{ month ? fmtMonth(month) : "Transactions" }}
         </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Earnings detail &mdash; payment month
-        </p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Earnings detail &mdash; payment month</p>
       </div>
     </div>
 
@@ -30,7 +27,6 @@
     </div>
 
     <template v-else-if="detail">
-
       <!-- KPI row -->
       <div class="grid grid-cols-3 gap-4">
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
@@ -50,7 +46,9 @@
       <!-- Transactions table -->
       <Card>
         <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Transactions</span>
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+            >Transactions</span
+          >
           <span class="text-xs text-surface-400 font-normal ml-2">sorted by client name</span>
         </template>
         <template #content>
@@ -71,7 +69,8 @@
                 <RouterLink
                   :to="`/clients/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
-                >{{ tx.client_name }}</RouterLink>
+                  >{{ tx.client_name }}</RouterLink
+                >
               </template>
             </Column>
 
@@ -80,7 +79,8 @@
                 <RouterLink
                   :to="`/clients/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
-                >{{ tx.policy_number }}</RouterLink>
+                  >{{ tx.policy_number }}</RouterLink
+                >
               </template>
             </Column>
 
@@ -98,7 +98,11 @@
 
             <Column field="transaction_type" header="Type" sortable style="width: 80px">
               <template #body="{ data: tx }: { data: EarningsTransaction }">
-                <Tag :value="tx.transaction_type" :severity="txSeverity(tx.transaction_type)" class="text-xs" />
+                <Tag
+                  :value="tx.transaction_type"
+                  :severity="txSeverity(tx.transaction_type)"
+                  class="text-xs"
+                />
               </template>
             </Column>
 
@@ -119,89 +123,88 @@
                 <span class="text-sm font-semibold text-primary">{{ fmt(tx.commission) }}</span>
               </template>
             </Column>
-
           </DataTable>
         </template>
       </Card>
-
     </template>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Skeleton from 'primevue/skeleton'
-import Tag from 'primevue/tag'
+import { ref, computed, onMounted } from "vue";
+import { useRoute, useRouter, RouterLink } from "vue-router";
+import Button from "primevue/button";
+import Card from "primevue/card";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Skeleton from "primevue/skeleton";
+import Tag from "primevue/tag";
 import {
   analyticsApi,
   type EarningsMonthDetail,
   type EarningsTransaction,
-} from '@/services/analyticsApi'
+} from "@/services/analyticsApi";
 
-const route = useRoute()
-const router = useRouter()
+const route = useRoute();
+const router = useRouter();
 
-const month = route.params.month as string
-const fiscalYear = route.query.fiscal_year ? Number(route.query.fiscal_year) : undefined
+const month = route.params.month as string;
+const fiscalYear = route.query.fiscal_year ? Number(route.query.fiscal_year) : undefined;
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
-const detail = ref<EarningsMonthDetail | null>(null)
-const loading = ref(false)
-const error = ref<string | null>(null)
+const detail = ref<EarningsMonthDetail | null>(null);
+const loading = ref(false);
+const error = ref<string | null>(null);
 
 async function load() {
-  loading.value = true
-  error.value = null
+  loading.value = true;
+  error.value = null;
   try {
-    detail.value = await analyticsApi.getEarningsMonthDetail(month, fiscalYear)
+    detail.value = await analyticsApi.getEarningsMonthDetail(month, fiscalYear);
   } catch {
-    error.value = 'Failed to load transactions.'
+    error.value = "Failed to load transactions.";
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
-onMounted(load)
+onMounted(load);
 
 // ─── Totals ───────────────────────────────────────────────────────────────────
 
 const totals = computed(() => {
-  if (!detail.value) return { commission: 0, premium: 0 }
+  if (!detail.value) return { commission: 0, premium: 0 };
   return detail.value.transactions.reduce(
     (acc: { commission: number; premium: number }, tx: EarningsTransaction) => ({
       commission: acc.commission + tx.commission,
       premium: acc.premium + tx.premium,
     }),
     { commission: 0, premium: 0 },
-  )
-})
+  );
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function fmt(v: number | null | undefined): string {
-  if (v == null) return '—'
-  return new Intl.NumberFormat('en-CA', {
-    style: 'currency', currency: 'CAD', maximumFractionDigits: 0,
-  }).format(v)
+  if (v == null) return "—";
+  return new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+    maximumFractionDigits: 0,
+  }).format(v);
 }
 
 function fmtMonth(ym: string): string {
-  const [y, m] = ym.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-CA", { month: "long", year: "numeric" });
 }
 
-function txSeverity(type: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
-  if (type === 'NBS') return 'success'
-  if (type === 'RWL') return 'info'
-  if (type === 'XLC' || type === 'CAN') return 'danger'
-  if (type === 'CHG' || type === 'END') return 'warn'
-  return 'secondary'
+function txSeverity(type: string): "success" | "info" | "warn" | "danger" | "secondary" {
+  if (type === "NBS") return "success";
+  if (type === "RWL") return "info";
+  if (type === "XLC" || type === "CAN") return "danger";
+  if (type === "CHG" || type === "END") return "warn";
+  return "secondary";
 }
 </script>

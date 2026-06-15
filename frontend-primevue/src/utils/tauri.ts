@@ -12,17 +12,17 @@
  */
 
 export function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 export interface EmailComposeOptions {
-  to: string
-  subject: string
-  body: string
+  to: string;
+  subject: string;
+  body: string;
   /** Original filename — used for the temp-file name. */
-  fileName: string
+  fileName: string;
   /** Base64-encoded bytes of the attachment. */
-  fileData: string
+  fileData: string;
 }
 
 /**
@@ -34,22 +34,24 @@ export interface EmailComposeOptions {
  */
 export async function openEmailCompose(options: EmailComposeOptions): Promise<string> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tauri = (window as any).__TAURI__ as { core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> } }
-  return tauri.core.invoke('open_email_compose', {
-    to:       options.to,
-    subject:  options.subject,
-    body:     options.body,
+  const tauri = (window as any).__TAURI__ as {
+    core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> };
+  };
+  return tauri.core.invoke("open_email_compose", {
+    to: options.to,
+    subject: options.subject,
+    body: options.body,
     fileName: options.fileName,
     fileData: options.fileData,
-  }) as Promise<string>
+  }) as Promise<string>;
 }
 
 /** Convert a Blob to a Base64 string (without the data-URL prefix). */
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload  = () => resolve((reader.result as string).split(',')[1]!)
-    reader.onerror = reject
-    reader.readAsDataURL(blob)
-  })
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(",")[1]!);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
 }

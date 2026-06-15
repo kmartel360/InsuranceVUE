@@ -14,13 +14,21 @@
         <template #content>
           <!-- Success state -->
           <div v-if="sent" class="text-center space-y-4">
-            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 mx-auto">
+            <div
+              class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 mx-auto"
+            >
               <i class="pi pi-check text-green-600 text-xl" />
             </div>
             <p class="text-sm text-surface-700">
-              If that email is registered, a reset link has been sent. Check your inbox (and spam folder).
+              If that email is registered, a reset link has been sent. Check your inbox (and spam
+              folder).
             </p>
-            <Button label="Back to sign in" severity="secondary" class="w-full" @click="router.push('/login')" />
+            <Button
+              label="Back to sign in"
+              severity="secondary"
+              class="w-full"
+              @click="router.push('/login')"
+            />
           </div>
 
           <!-- Form state -->
@@ -68,35 +76,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { api } from '@/services/api'
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { api } from "@/services/api";
 
-const router = useRouter()
+const router = useRouter();
 
-const email = ref('')
-const emailError = ref('')
-const serverError = ref('')
-const loading = ref(false)
-const sent = ref(false)
+const email = ref("");
+const emailError = ref("");
+const serverError = ref("");
+const loading = ref(false);
+const sent = ref(false);
 
 async function handleSubmit() {
-  emailError.value = ''
-  serverError.value = ''
+  emailError.value = "";
+  serverError.value = "";
 
   if (!email.value.trim()) {
-    emailError.value = 'Email is required'
-    return
+    emailError.value = "Email is required";
+    return;
   }
 
-  loading.value = true
+  loading.value = true;
   try {
-    await api.post('/auth/forgot-password', { email: email.value.trim() })
-    sent.value = true
+    await api.post("/auth/forgot-password", { email: email.value.trim() });
+    sent.value = true;
   } catch {
-    serverError.value = 'Something went wrong. Please try again.'
+    serverError.value = "Something went wrong. Please try again.";
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 </script>

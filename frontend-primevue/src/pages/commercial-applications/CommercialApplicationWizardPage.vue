@@ -104,11 +104,7 @@
     <template v-else>
       <Stepper v-model:value="currentStep" class="w-full" linear>
         <StepList>
-          <Step
-            v-for="(step, idx) in wizardSteps"
-            :key="step.step_id"
-            :value="String(idx)"
-          >
+          <Step v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
             <span class="text-sm">{{ step.name }}</span>
           </Step>
         </StepList>
@@ -183,165 +179,182 @@
   <div v-else class="flex flex-col items-center justify-center py-20 gap-3 text-surface-400">
     <i class="pi pi-exclamation-circle text-4xl" />
     <p class="text-sm m-0">Unable to load application. Please go back and try again.</p>
-    <Button label="Back to Client" size="small" severity="secondary" @click="router.push(`/clients/${clientCode}`)" />
+    <Button
+      label="Back to Client"
+      size="small"
+      severity="secondary"
+      @click="router.push(`/clients/${clientCode}`)"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
-import Button from 'primevue/button'
-import Tag from 'primevue/tag'
-import Stepper from 'primevue/stepper'
-import StepList from 'primevue/steplist'
-import Step from 'primevue/step'
-import StepPanels from 'primevue/steppanels'
-import StepPanel from 'primevue/steppanel'
-import ProgressSpinner from 'primevue/progressspinner'
-import { useAuthStore } from '@/stores/auth'
-import { commercialApplicationsApi } from '@/services/commercialApplicationsApi'
-import { templateManagementApi, type ApplicationType, type WizardConfigStep } from '@/services/templateManagementApi'
-import DynamicStep from '@/components/wizard/DynamicStep.vue'
+import { ref, computed, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import Button from "primevue/button";
+import Tag from "primevue/tag";
+import Stepper from "primevue/stepper";
+import StepList from "primevue/steplist";
+import Step from "primevue/step";
+import StepPanels from "primevue/steppanels";
+import StepPanel from "primevue/steppanel";
+import ProgressSpinner from "primevue/progressspinner";
+import { useAuthStore } from "@/stores/auth";
+import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
+import {
+  templateManagementApi,
+  type ApplicationType,
+  type WizardConfigStep,
+} from "@/services/templateManagementApi";
+import DynamicStep from "@/components/wizard/DynamicStep.vue";
 
 // ─── Router / route ──────────────────────────────────────────────────────────
 
-const route = useRoute()
-const router = useRouter()
-const toast = useToast()
-const auth = useAuthStore()
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+const auth = useAuthStore();
 
 // ─── Route params ────────────────────────────────────────────────────────────
 
-const clientCode = computed(() => route.params.clientCode as string)
-const applicationId = computed(() => route.params.id as string)
-const isNew = computed(() => applicationId.value === 'new')
+const clientCode = computed(() => route.params.clientCode as string);
+const applicationId = computed(() => route.params.id as string);
+const isNew = computed(() => applicationId.value === "new");
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
-const loading = ref(false)
-const configLoading = ref(false)
-const saving = ref(false)
+const loading = ref(false);
+const configLoading = ref(false);
+const saving = ref(false);
 
-const applicationTypes = ref<ApplicationType[]>([])
-const selectedTypeId = ref<number | null>(null)
-const selectedApplicationType = ref<ApplicationType | null>(null)
-const wizardSteps = ref<WizardConfigStep[]>([])
+const applicationTypes = ref<ApplicationType[]>([]);
+const selectedTypeId = ref<number | null>(null);
+const selectedApplicationType = ref<ApplicationType | null>(null);
+const wizardSteps = ref<WizardConfigStep[]>([]);
 
-const currentStep = ref('0')
-const formData = ref<Record<string, any>>({ status: 'draft' })
+const currentStep = ref("0");
+const formData = ref<Record<string, any>>({ status: "draft" });
 
 // ─── Computed ────────────────────────────────────────────────────────────────
 
-const currentStepIndex = computed(() => parseInt(currentStep.value, 10))
-const isLastStep = computed(() => wizardSteps.value.length > 0 && currentStepIndex.value === wizardSteps.value.length - 1)
+const currentStepIndex = computed(() => parseInt(currentStep.value, 10));
+const isLastStep = computed(
+  () => wizardSteps.value.length > 0 && currentStepIndex.value === wizardSteps.value.length - 1,
+);
 
 // Build stepConfig objects without undefined properties (exactOptionalPropertyTypes)
 const stepConfigs = computed(() =>
-  wizardSteps.value.map(step => ({
+  wizardSteps.value.map((step) => ({
     id: step.step_id,
     name: step.name,
     ...(step.description ? { description: step.description } : {}),
-  }))
-)
+  })),
+);
 
 const statusSeverity = computed(() => {
-  const status = (formData.value.status as string || 'draft').toLowerCase()
-  const map: Record<string, 'secondary' | 'info' | 'success' | 'danger' | 'warn'> = {
-    draft: 'secondary',
-    completed: 'success',
-    submitted: 'info',
-    bound: 'success',
-  }
-  return map[status] ?? 'secondary'
-})
+  const status = ((formData.value.status as string) || "draft").toLowerCase();
+  const map: Record<string, "secondary" | "info" | "success" | "danger" | "warn"> = {
+    draft: "secondary",
+    completed: "success",
+    submitted: "info",
+    bound: "success",
+  };
+  return map[status] ?? "secondary";
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function showSuccess(msg: string) {
-  toast.add({ severity: 'success', summary: 'Success', detail: msg, life: 4000 })
+  toast.add({ severity: "success", summary: "Success", detail: msg, life: 4000 });
 }
 
 function showError(msg: string) {
-  toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 6000 })
+  toast.add({ severity: "error", summary: "Error", detail: msg, life: 6000 });
 }
 
 // ─── Load application types (new-app type selection) ─────────────────────────
 
 async function loadApplicationTypes() {
   try {
-    const { data } = await templateManagementApi.getApplicationTypes({ is_active: true })
-    applicationTypes.value = data.application_types ?? []
+    const { data } = await templateManagementApi.getApplicationTypes({ is_active: true });
+    applicationTypes.value = data.application_types ?? [];
   } catch {
-    showError('Failed to load application types')
+    showError("Failed to load application types");
   }
 }
 
 // ─── Type selection confirmed — fetch full wizard config ─────────────────────
 
 async function confirmTypeSelection() {
-  const found = applicationTypes.value.find(t => t.id === selectedTypeId.value)
-  if (!found) return
+  const found = applicationTypes.value.find((t) => t.id === selectedTypeId.value);
+  if (!found) return;
 
-  selectedApplicationType.value = found
-  await loadWizardConfiguration(found.id)
+  selectedApplicationType.value = found;
+  await loadWizardConfiguration(found.id);
 }
 
 // ─── Load wizard steps from the full application type ────────────────────────
 
 async function loadWizardConfiguration(appTypeId: number) {
-  configLoading.value = true
+  configLoading.value = true;
   try {
-    const { data: appType } = await templateManagementApi.getApplicationType(appTypeId)
-    selectedApplicationType.value = appType
+    const { data: appType } = await templateManagementApi.getApplicationType(appTypeId);
+    selectedApplicationType.value = appType;
 
-    const steps = appType.wizard_config?.steps
+    const steps = appType.wizard_config?.steps;
     if (!steps?.length) {
-      showError('No wizard steps configured for this application type.')
-      wizardSteps.value = []
-      return
+      showError("No wizard steps configured for this application type.");
+      wizardSteps.value = [];
+      return;
     }
-    wizardSteps.value = steps
-    currentStep.value = '0'
+    wizardSteps.value = steps;
+    currentStep.value = "0";
   } catch (err: any) {
-    showError('Failed to load wizard configuration: ' + (err?.response?.data?.error ?? err?.message ?? 'Unknown error'))
+    showError(
+      "Failed to load wizard configuration: " +
+        (err?.response?.data?.error ?? err?.message ?? "Unknown error"),
+    );
   } finally {
-    configLoading.value = false
+    configLoading.value = false;
   }
 }
 
 // ─── Load existing application ────────────────────────────────────────────────
 
 async function loadExistingApplication() {
-  loading.value = true
+  loading.value = true;
   try {
-    const { data: app } = await commercialApplicationsApi.get(Number(applicationId.value))
-    formData.value = { ...(app.form_data ?? {}), status: app.status ?? 'draft' }
+    const { data: app } = await commercialApplicationsApi.get(Number(applicationId.value));
+    formData.value = { ...app.form_data, status: app.status ?? "draft" };
 
-    await loadApplicationTypes()
+    await loadApplicationTypes();
 
-    const appTypeId = app.application_type_id
+    const appTypeId = app.application_type_id;
     if (!appTypeId) {
-      showError('Application is missing its type — cannot load wizard.')
-      return
+      showError("Application is missing its type — cannot load wizard.");
+      return;
     }
 
-    const found = applicationTypes.value.find(t => t.id === appTypeId)
-    if (found) selectedApplicationType.value = found
+    const found = applicationTypes.value.find((t) => t.id === appTypeId);
+    if (found) selectedApplicationType.value = found;
 
-    await loadWizardConfiguration(appTypeId)
+    await loadWizardConfiguration(appTypeId);
   } catch (err: any) {
-    showError('Failed to load application: ' + (err?.response?.data?.error ?? err?.message ?? 'Unknown error'))
+    showError(
+      "Failed to load application: " +
+        (err?.response?.data?.error ?? err?.message ?? "Unknown error"),
+    );
   } finally {
-    loading.value = false
+    loading.value = false;
   }
 }
 
 // ─── Save draft ──────────────────────────────────────────────────────────────
 
 async function saveAsDraft() {
-  if (!selectedApplicationType.value) return
-  saving.value = true
+  if (!selectedApplicationType.value) return;
+  saving.value = true;
   try {
     if (isNew.value) {
       const { data: created } = await commercialApplicationsApi.create({
@@ -349,50 +362,50 @@ async function saveAsDraft() {
         application_type_id: selectedApplicationType.value.id,
         form_data: formData.value,
         ...(auth.user?.username ? { created_by: auth.user.username } : {}),
-        status: 'draft',
-      })
-      showSuccess('Application saved as draft')
+        status: "draft",
+      });
+      showSuccess("Application saved as draft");
       // Update URL to the real ID without remounting
       router.replace({
-        name: 'commercial-application-wizard',
+        name: "commercial-application-wizard",
         params: { clientCode: clientCode.value, id: String(created.id) },
-      })
+      });
     } else {
       await commercialApplicationsApi.update(Number(applicationId.value), {
         form_data: formData.value,
-        status: 'draft',
-      })
-      showSuccess('Application saved')
+        status: "draft",
+      });
+      showSuccess("Application saved");
     }
   } catch {
-    showError('Failed to save application')
+    showError("Failed to save application");
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
 // ─── Navigation ──────────────────────────────────────────────────────────────
 
 async function goNext() {
-  await saveAsDraft()
+  await saveAsDraft();
   if (currentStepIndex.value < wizardSteps.value.length - 1) {
-    currentStep.value = String(currentStepIndex.value + 1)
+    currentStep.value = String(currentStepIndex.value + 1);
   }
 }
 
 function goPrev() {
   if (currentStepIndex.value > 0) {
-    currentStep.value = String(currentStepIndex.value - 1)
+    currentStep.value = String(currentStepIndex.value - 1);
   }
 }
 
 // ─── Submit application ──────────────────────────────────────────────────────
 
 async function submitApplication() {
-  if (!selectedApplicationType.value) return
-  saving.value = true
+  if (!selectedApplicationType.value) return;
+  saving.value = true;
   try {
-    let submittedId: number
+    let submittedId: number;
 
     if (isNew.value) {
       const { data: created } = await commercialApplicationsApi.create({
@@ -400,35 +413,37 @@ async function submitApplication() {
         application_type_id: selectedApplicationType.value.id,
         form_data: formData.value,
         ...(auth.user?.username ? { created_by: auth.user.username } : {}),
-        status: 'draft',
-      })
-      submittedId = created.id
+        status: "draft",
+      });
+      submittedId = created.id;
     } else {
       await commercialApplicationsApi.update(Number(applicationId.value), {
         form_data: formData.value,
-        status: 'submitted',
-      })
-      submittedId = Number(applicationId.value)
+        status: "submitted",
+      });
+      submittedId = Number(applicationId.value);
     }
 
     // Generate the Word document
     try {
-      await commercialApplicationsApi.generate(submittedId, auth.user?.username)
-      showSuccess('Application submitted and document generated successfully')
+      await commercialApplicationsApi.generate(submittedId, auth.user?.username);
+      showSuccess("Application submitted and document generated successfully");
     } catch (genErr: any) {
-      const msg: string = genErr?.response?.data?.error ?? genErr?.message ?? 'Unknown error'
-      if (msg.includes('No template configured')) {
-        showError('Submitted, but no Word template is configured. Upload one in Application Builder.')
+      const msg: string = genErr?.response?.data?.error ?? genErr?.message ?? "Unknown error";
+      if (msg.includes("No template configured")) {
+        showError(
+          "Submitted, but no Word template is configured. Upload one in Application Builder.",
+        );
       } else {
-        showError(`Submitted, but document generation failed: ${msg}`)
+        showError(`Submitted, but document generation failed: ${msg}`);
       }
     }
 
-    router.push(`/clients/${clientCode.value}`)
+    router.push(`/clients/${clientCode.value}`);
   } catch {
-    showError('Failed to submit application')
+    showError("Failed to submit application");
   } finally {
-    saving.value = false
+    saving.value = false;
   }
 }
 
@@ -436,9 +451,9 @@ async function submitApplication() {
 
 onMounted(async () => {
   if (isNew.value) {
-    await loadApplicationTypes()
+    await loadApplicationTypes();
   } else {
-    await loadExistingApplication()
+    await loadExistingApplication();
   }
-})
+});
 </script>

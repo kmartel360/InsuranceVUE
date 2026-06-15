@@ -1,17 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
-    <DataTable
-      :value="rows"
-      size="small"
-      class="text-sm"
-      :showGridlines="true"
-    >
-      <Column
-        v-for="col in columns"
-        :key="colKey(col)"
-        :header="col.label"
-        :field="colKey(col)"
-      >
+    <DataTable :value="rows" size="small" class="text-sm" :showGridlines="true">
+      <Column v-for="col in columns" :key="colKey(col)" :header="col.label" :field="colKey(col)">
         <template #body="{ data, index }">
           <!-- Checkbox column -->
           <template v-if="col.type === 'checkbox'">
@@ -98,112 +88,115 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Checkbox from 'primevue/checkbox'
-import Select from 'primevue/select'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import Button from 'primevue/button'
-import type { FormField, FormComponent } from '@/services/templateManagementApi'
+import { ref, computed, watch } from "vue";
+import DataTable from "primevue/datatable";
+import Column from "primevue/column";
+import Checkbox from "primevue/checkbox";
+import Select from "primevue/select";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
+import Button from "primevue/button";
+import type { FormField, FormComponent } from "@/services/templateManagementApi";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 /** Resolve the model key for a column — DB stores 'name', TypeScript type prefers 'key'. */
 function colKey(col: FormField): string {
-  return col.key ?? (col as any).name ?? ''
+  return col.key ?? (col as any).name ?? "";
 }
 
 /** Normalize options to always be {label, value} objects. */
 function normalizeOptions(opts: any[]): { label: string; value: string }[] {
-  return opts.map(opt => {
-    if (typeof opt === 'string') return { label: opt, value: opt }
-    if (opt.label !== undefined) return opt
-    if (opt.title !== undefined) return { label: opt.title, value: opt.value ?? opt.title }
-    return { label: String(opt), value: String(opt) }
-  })
+  return opts.map((opt) => {
+    if (typeof opt === "string") return { label: opt, value: opt };
+    if (opt.label !== undefined) return opt;
+    if (opt.title !== undefined) return { label: opt.title, value: opt.value ?? opt.title };
+    return { label: String(opt), value: String(opt) };
+  });
 }
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 
 const props = defineProps<{
-  schema: FormComponent['field_schema']
-  modelValue: Record<string, any>[]
-}>()
+  schema: FormComponent["field_schema"];
+  modelValue: Record<string, any>[];
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: Record<string, any>[]]
-}>()
+  "update:modelValue": [value: Record<string, any>[]];
+}>();
 
 // ─── Derived config ─────────────────────────────────────────────────────────
 
-const columns = computed<FormField[]>(() => props.schema.columns ?? props.schema.fields ?? [])
-const minRows = computed(() => props.schema.min_rows ?? 0)
-const maxRows = computed(() => props.schema.max_rows ?? 100)
-const addButtonText = computed(() => props.schema.add_button_text ?? 'Add Row')
+const columns = computed<FormField[]>(() => props.schema.columns ?? props.schema.fields ?? []);
+const minRows = computed(() => props.schema.min_rows ?? 0);
+const maxRows = computed(() => props.schema.max_rows ?? 100);
+const addButtonText = computed(() => props.schema.add_button_text ?? "Add Row");
 
 // ─── Local reactive rows ────────────────────────────────────────────────────
 
 function makeEmptyRow(): Record<string, any> {
-  const row: Record<string, any> = {}
+  const row: Record<string, any> = {};
   for (const col of columns.value) {
-    row[colKey(col)] = col.type === 'checkbox' ? false : ''
+    row[colKey(col)] = col.type === "checkbox" ? false : "";
   }
-  return row
+  return row;
 }
 
 function initRows(): Record<string, any>[] {
   if (props.modelValue?.length) {
-    return props.modelValue.map(r => ({ ...r }))
+    return props.modelValue.map((r) => ({ ...r }));
   }
-  const defaultCount = Math.max(minRows.value, 1)
-  return Array.from({ length: defaultCount }, makeEmptyRow)
+  const defaultCount = Math.max(minRows.value, 1);
+  return Array.from({ length: defaultCount }, makeEmptyRow);
 }
 
-const rows = ref<Record<string, any>[]>(initRows())
+const rows = ref<Record<string, any>[]>(initRows());
 
-let syncing = false
+let syncing = false;
 
 watch(
   () => props.modelValue,
   (newVal) => {
-    if (syncing) return
-    rows.value = newVal?.length ? newVal.map(r => ({ ...r })) : [makeEmptyRow()]
+    if (syncing) return;
+    rows.value = newVal?.length ? newVal.map((r) => ({ ...r })) : [makeEmptyRow()];
   },
-  { deep: true }
-)
+  { deep: true },
+);
 
 watch(
   rows,
   (newVal) => {
-    syncing = true
-    emit('update:modelValue', newVal.map(r => ({ ...r })))
-    setTimeout(() => { syncing = false }, 0)
+    syncing = true;
+    emit(
+      "update:modelValue",
+      newVal.map((r) => ({ ...r })),
+    );
+    setTimeout(() => {
+      syncing = false;
+    }, 0);
   },
-  { deep: true }
-)
+  { deep: true },
+);
 
 // ─── Row operations ─────────────────────────────────────────────────────────
 
 function addRow(): void {
   if (rows.value.length < maxRows.value) {
-    rows.value = [...rows.value, makeEmptyRow()]
+    rows.value = [...rows.value, makeEmptyRow()];
   }
 }
 
 function removeRow(index: number): void {
   if (rows.value.length > minRows.value) {
-    const updated = [...rows.value]
-    updated.splice(index, 1)
-    rows.value = updated
+    const updated = [...rows.value];
+    updated.splice(index, 1);
+    rows.value = updated;
   }
 }
 
 function updateCell(rowIndex: number, key: string, value: any): void {
-  const updated = rows.value.map((row, i) =>
-    i === rowIndex ? { ...row, [key]: value } : row
-  )
-  rows.value = updated
+  const updated = rows.value.map((row, i) => (i === rowIndex ? { ...row, [key]: value } : row));
+  rows.value = updated;
 }
 </script>

@@ -1,238 +1,272 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
+import { ref, computed, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
 
 // ── PrimeVue component imports (required — not auto-registered) ───────────────
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import Checkbox from 'primevue/checkbox'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
-import Dialog from 'primevue/dialog'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import Message from 'primevue/message'
-import MultiSelect from 'primevue/multiselect'
-import Select from 'primevue/select'
-import SelectButton from 'primevue/selectbutton'
-import Tab from 'primevue/tab'
-import TabList from 'primevue/tablist'
-import TabPanel from 'primevue/tabpanel'
-import TabPanels from 'primevue/tabpanels'
-import Tabs from 'primevue/tabs'
-import Tag from 'primevue/tag'
-import Textarea from 'primevue/textarea'
-import Toast from 'primevue/toast'
+import Button from "primevue/button";
+import Card from "primevue/card";
+import Checkbox from "primevue/checkbox";
+import Column from "primevue/column";
+import DataTable from "primevue/datatable";
+import Dialog from "primevue/dialog";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
+import Message from "primevue/message";
+import MultiSelect from "primevue/multiselect";
+import Select from "primevue/select";
+import SelectButton from "primevue/selectbutton";
+import Tab from "primevue/tab";
+import TabList from "primevue/tablist";
+import TabPanel from "primevue/tabpanel";
+import TabPanels from "primevue/tabpanels";
+import Tabs from "primevue/tabs";
+import Tag from "primevue/tag";
+import Textarea from "primevue/textarea";
+import Toast from "primevue/toast";
 
-import userManagementApi from '@/services/userManagementApi'
-import { brokeragesApi, branchesApi, userAgreementsApi } from '@/services/organizationsApi'
+import userManagementApi from "@/services/userManagementApi";
+import { brokeragesApi, branchesApi, userAgreementsApi } from "@/services/organizationsApi";
 
-const route = useRoute()
-const router = useRouter()
-const toast = useToast()
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
 
 // ─── Page state ───────────────────────────────────────────────────────────────
 
-const loading = ref(false)
-const roles = ref<any[]>([])
-const brokerages = ref<any[]>([])
-const branches = ref<any[]>([])
-const activeTab = ref('profile')
+const loading = ref(false);
+const roles = ref<any[]>([]);
+const brokerages = ref<any[]>([]);
+const branches = ref<any[]>([]);
+const activeTab = ref("profile");
 
-const isEditMode = computed(() => !!route.params.id)
-const pageTitle = computed(() => isEditMode.value ? 'Edit User' : 'Create New User')
+const isEditMode = computed(() => !!route.params.id);
+const pageTitle = computed(() => (isEditMode.value ? "Edit User" : "Create New User"));
 
 const backRoute = computed(() => {
-  if (route.query.back === 'branch' && route.query.branchId) {
-    return `/admin/organizations/branches/${route.query.branchId}`
+  if (route.query.back === "branch" && route.query.branchId) {
+    return `/admin/organizations/branches/${route.query.branchId}`;
   }
-  return '/admin/users'
-})
+  return "/admin/users";
+});
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
 const form = ref({
   id: null as number | null,
-  email: '',
-  username: '',
-  password: '',
-  confirmPassword: '',
+  email: "",
+  username: "",
+  password: "",
+  confirmPassword: "",
   active: true,
   is_admin: false,
   role_ids: [] as number[],
-  first_name: '',
-  middle_name: '',
-  last_name: '',
+  first_name: "",
+  middle_name: "",
+  last_name: "",
   brokerage_id: null as number | null,
   branch_id: null as number | null,
-  user_level: 'agent',
-  department: '',
-  employment_type: 'full_time',
-  employee_number: '',
+  user_level: "agent",
+  department: "",
+  employment_type: "full_time",
+  employee_number: "",
   hire_date: null as string | null,
-  license_number: '',
+  license_number: "",
   license_expiry: null as string | null,
-  license_province: '',
-})
+  license_province: "",
+});
 
 // Coerce both sides to Number to avoid string/int mismatch when API returns IDs as strings
 const selectedBrokerageBranches = computed(() => {
-  if (!form.value.brokerage_id) return []
-  const bid = Number(form.value.brokerage_id)
-  return branches.value.filter(b => Number(b.brokerage_id) === bid)
-})
+  if (!form.value.brokerage_id) return [];
+  const bid = Number(form.value.brokerage_id);
+  return branches.value.filter((b) => Number(b.brokerage_id) === bid);
+});
 
 const formValid = computed(() => {
-  if (!form.value.email) return false
+  if (!form.value.email) return false;
   if (!isEditMode.value) {
-    if (!form.value.password) return false
-    if (form.value.password !== form.value.confirmPassword) return false
-    if (form.value.password.length < 6) return false
+    if (!form.value.password) return false;
+    if (form.value.password !== form.value.confirmPassword) return false;
+    if (form.value.password.length < 6) return false;
   }
-  return true
-})
+  return true;
+});
 
 // ─── Security (password reset) state ─────────────────────────────────────────
 
-const securityForm = ref({ newPassword: '', confirmPassword: '' })
-const savingPassword = ref(false)
+const securityForm = ref({ newPassword: "", confirmPassword: "" });
+const savingPassword = ref(false);
 
-const passwordsMatch = computed(() =>
-  !securityForm.value.confirmPassword || securityForm.value.newPassword === securityForm.value.confirmPassword
-)
+const passwordsMatch = computed(
+  () =>
+    !securityForm.value.confirmPassword ||
+    securityForm.value.newPassword === securityForm.value.confirmPassword,
+);
 
 const resetPasswordAdmin = async () => {
   if (!securityForm.value.newPassword) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'New password is required.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "New password is required.",
+      life: 3000,
+    });
+    return;
   }
   if (!passwordsMatch.value) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Passwords do not match.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Passwords do not match.",
+      life: 3000,
+    });
+    return;
   }
   if (securityForm.value.newPassword.length < 6) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Password must be at least 6 characters.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Password must be at least 6 characters.",
+      life: 3000,
+    });
+    return;
   }
-  savingPassword.value = true
+  savingPassword.value = true;
   try {
-    await userManagementApi.resetPassword(Number(route.params.id), securityForm.value.newPassword)
-    toast.add({ severity: 'success', summary: 'Done', detail: 'Password updated successfully.', life: 3000 })
-    securityForm.value = { newPassword: '', confirmPassword: '' }
+    await userManagementApi.resetPassword(Number(route.params.id), securityForm.value.newPassword);
+    toast.add({
+      severity: "success",
+      summary: "Done",
+      detail: "Password updated successfully.",
+      life: 3000,
+    });
+    securityForm.value = { newPassword: "", confirmPassword: "" };
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error || 'Failed to update password.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error || "Failed to update password.",
+      life: 4000,
+    });
   } finally {
-    savingPassword.value = false
+    savingPassword.value = false;
   }
-}
+};
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const userLevels = [
-  { label: 'Agent', value: 'agent' },
-  { label: 'Branch Manager', value: 'branch_manager' },
-  { label: 'Regional Manager', value: 'regional_manager' },
-  { label: 'Corporate', value: 'corporate' },
-]
+  { label: "Agent", value: "agent" },
+  { label: "Branch Manager", value: "branch_manager" },
+  { label: "Regional Manager", value: "regional_manager" },
+  { label: "Corporate", value: "corporate" },
+];
 
 const employmentTypes = [
-  { label: 'Full Time', value: 'full_time' },
-  { label: 'Part Time', value: 'part_time' },
-  { label: 'Contractor', value: 'contractor' },
-  { label: 'Commission Only', value: 'commission_only' },
-]
+  { label: "Full Time", value: "full_time" },
+  { label: "Part Time", value: "part_time" },
+  { label: "Contractor", value: "contractor" },
+  { label: "Commission Only", value: "commission_only" },
+];
 
-const provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']
+const provinces = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 
 // ─── Commission agreements ────────────────────────────────────────────────────
 
-const agreements = ref<any[]>([])
-const loadingAgreements = ref(false)
-const agrDialog = ref(false)
-const editingAgr = ref<any>(null)
-const savingAgr = ref(false)
-const deactivatingAgr = ref<number | null>(null)
+const agreements = ref<any[]>([]);
+const loadingAgreements = ref(false);
+const agrDialog = ref(false);
+const editingAgr = ref<any>(null);
+const savingAgr = ref(false);
+const deactivatingAgr = ref<number | null>(null);
 
 const agrForm = ref({
-  transaction_type: 'NBS' as 'NBS' | 'RWL',
+  transaction_type: "NBS" as "NBS" | "RWL",
   user_percentage: 0,
   effective_date: new Date().toISOString().slice(0, 10),
-  end_date: '',
-  notes: '',
-})
+  end_date: "",
+  notes: "",
+});
 
 // ─── Data loaders ─────────────────────────────────────────────────────────────
 
 const loadUser = async () => {
-  if (!route.params.id) return
-  loading.value = true
+  if (!route.params.id) return;
+  loading.value = true;
   try {
-    const user = await userManagementApi.getUser(Number(route.params.id))
-    const pi = (user as any).personal_info || {}
+    const user = await userManagementApi.getUser(Number(route.params.id));
+    const pi = (user as any).personal_info || {};
     form.value = {
       id: user.id ?? null,
       email: user.email,
-      username: user.username || '',
-      password: '',
-      confirmPassword: '',
+      username: user.username || "",
+      password: "",
+      confirmPassword: "",
       active: user.active,
       is_admin: user.is_admin,
       role_ids: user.roles?.map((r: any) => r.id) || [],
-      first_name: (user as any).first_name || pi.first_name || '',
-      middle_name: (user as any).middle_name || pi.middle_name || '',
-      last_name: (user as any).last_name || pi.last_name || '',
+      first_name: (user as any).first_name || pi.first_name || "",
+      middle_name: (user as any).middle_name || pi.middle_name || "",
+      last_name: (user as any).last_name || pi.last_name || "",
       brokerage_id: user.brokerage_id != null ? Number(user.brokerage_id) : null,
       branch_id: user.branch_id != null ? Number(user.branch_id) : null,
-      user_level: (user as any).user_level || 'agent',
-      department: (user as any).department || '',
-      employment_type: (user as any).employment_type || 'full_time',
-      employee_number: (user as any).employee_number || '',
+      user_level: (user as any).user_level || "agent",
+      department: (user as any).department || "",
+      employment_type: (user as any).employment_type || "full_time",
+      employee_number: (user as any).employee_number || "",
       hire_date: (user as any).hire_date || null,
-      license_number: (user as any).license_number || '',
+      license_number: (user as any).license_number || "",
       license_expiry: (user as any).license_expiry || null,
-      license_province: (user as any).license_province || '',
-    }
+      license_province: (user as any).license_province || "",
+    };
   } catch (err) {
-    console.error('Error loading user:', err)
-    toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to load user.', life: 4000 })
+    console.error("Error loading user:", err);
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to load user.", life: 4000 });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 const loadAgreements = async () => {
-  if (!route.params.id) return
-  loadingAgreements.value = true
+  if (!route.params.id) return;
+  loadingAgreements.value = true;
   try {
-    const res = await userAgreementsApi.getUserCommissionAgreements(Number(route.params.id), true)
-    agreements.value = res.agreements || []
+    const res = await userAgreementsApi.getUserCommissionAgreements(Number(route.params.id), true);
+    agreements.value = res.agreements || [];
   } catch (e) {
-    console.error('Failed to load commission agreements', e)
+    console.error("Failed to load commission agreements", e);
   } finally {
-    loadingAgreements.value = false
+    loadingAgreements.value = false;
   }
-}
+};
 
 const loadSupporting = async () => {
   const [rolesRes, brokeragesRes, branchesRes] = await Promise.allSettled([
     userManagementApi.getRoles(),
     brokeragesApi.list({ is_active: true }),
     branchesApi.list({ is_active: true }),
-  ])
-  if (rolesRes.status === 'fulfilled') roles.value = rolesRes.value.data ?? []
-  if (brokeragesRes.status === 'fulfilled') brokerages.value = (brokeragesRes.value as any).brokerages ?? []
-  if (branchesRes.status === 'fulfilled') branches.value = (branchesRes.value as any).branches ?? []
-}
+  ]);
+  if (rolesRes.status === "fulfilled") roles.value = rolesRes.value.data ?? [];
+  if (brokeragesRes.status === "fulfilled")
+    brokerages.value = (brokeragesRes.value as any).brokerages ?? [];
+  if (branchesRes.status === "fulfilled")
+    branches.value = (branchesRes.value as any).branches ?? [];
+};
 
 // ─── Save user ────────────────────────────────────────────────────────────────
 
 const saveUser = async () => {
   if (!formValid.value) {
-    toast.add({ severity: 'warn', summary: 'Validation', detail: 'Please fix form errors before saving.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "Validation",
+      detail: "Please fix form errors before saving.",
+      life: 3000,
+    });
+    return;
   }
-  loading.value = true
+  loading.value = true;
   try {
     const userData: any = {
       email: form.value.email,
@@ -253,106 +287,162 @@ const saveUser = async () => {
       license_number: form.value.license_number,
       license_expiry: form.value.license_expiry,
       license_province: form.value.license_province,
-    }
+    };
     if (isEditMode.value) {
-      await userManagementApi.updateUser(Number(route.params.id), userData)
-      toast.add({ severity: 'success', summary: 'Saved', detail: 'User updated successfully.', life: 3000 })
+      await userManagementApi.updateUser(Number(route.params.id), userData);
+      toast.add({
+        severity: "success",
+        summary: "Saved",
+        detail: "User updated successfully.",
+        life: 3000,
+      });
     } else {
-      await userManagementApi.createUser({ ...userData, password: form.value.password, confirmed: true })
-      toast.add({ severity: 'success', summary: 'Created', detail: 'User created successfully.', life: 3000 })
-      setTimeout(() => router.push(backRoute.value), 800)
+      await userManagementApi.createUser({
+        ...userData,
+        password: form.value.password,
+        confirmed: true,
+      });
+      toast.add({
+        severity: "success",
+        summary: "Created",
+        detail: "User created successfully.",
+        life: 3000,
+      });
+      setTimeout(() => router.push(backRoute.value), 800);
     }
   } catch (err: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: err.response?.data?.error || 'Failed to save user.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: err.response?.data?.error || "Failed to save user.",
+      life: 4000,
+    });
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 
 // ─── Agreement actions ─────────────────────────────────────────────────────────
 
 const openAddAgreement = () => {
-  editingAgr.value = null
+  editingAgr.value = null;
   Object.assign(agrForm.value, {
-    transaction_type: 'NBS', user_percentage: 0,
-    effective_date: new Date().toISOString().slice(0, 10), end_date: '', notes: '',
-  })
-  agrDialog.value = true
-}
+    transaction_type: "NBS",
+    user_percentage: 0,
+    effective_date: new Date().toISOString().slice(0, 10),
+    end_date: "",
+    notes: "",
+  });
+  agrDialog.value = true;
+};
 
 const openEditAgreement = (agr: any) => {
-  editingAgr.value = agr
+  editingAgr.value = agr;
   Object.assign(agrForm.value, {
     transaction_type: agr.transaction_type,
     user_percentage: agr.user_percentage,
-    effective_date: agr.effective_date || '',
-    end_date: agr.end_date || '',
-    notes: agr.notes || '',
-  })
-  agrDialog.value = true
-}
+    effective_date: agr.effective_date || "",
+    end_date: agr.end_date || "",
+    notes: agr.notes || "",
+  });
+  agrDialog.value = true;
+};
 
 const saveAgreement = async () => {
   if (!form.value.branch_id) {
-    toast.add({ severity: 'warn', summary: 'No Branch', detail: 'User must be assigned to a branch first.', life: 3000 })
-    return
+    toast.add({
+      severity: "warn",
+      summary: "No Branch",
+      detail: "User must be assigned to a branch first.",
+      life: 3000,
+    });
+    return;
   }
-  savingAgr.value = true
+  savingAgr.value = true;
   try {
     const payload = {
       ...agrForm.value,
       user_id: Number(route.params.id),
       end_date: agrForm.value.end_date || null,
-    }
-    let res
+    };
+    let res;
     if (editingAgr.value) {
-      res = await branchesApi.updateUserAgreement(form.value.branch_id!, editingAgr.value.id, payload as any)
+      res = await branchesApi.updateUserAgreement(
+        form.value.branch_id!,
+        editingAgr.value.id,
+        payload as any,
+      );
     } else {
-      res = await branchesApi.createUserAgreement(form.value.branch_id!, payload as any)
+      res = await branchesApi.createUserAgreement(form.value.branch_id!, payload as any);
     }
     if ((res as any).success) {
-      agrDialog.value = false
-      toast.add({ severity: 'success', summary: 'Saved', detail: 'Agreement saved.', life: 3000 })
-      await loadAgreements()
+      agrDialog.value = false;
+      toast.add({ severity: "success", summary: "Saved", detail: "Agreement saved.", life: 3000 });
+      await loadAgreements();
     } else {
-      toast.add({ severity: 'error', summary: 'Error', detail: (res as any).error || 'Save failed.', life: 4000 })
+      toast.add({
+        severity: "error",
+        summary: "Error",
+        detail: (res as any).error || "Save failed.",
+        life: 4000,
+      });
     }
   } catch (e: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error || 'Save failed.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error || "Save failed.",
+      life: 4000,
+    });
   } finally {
-    savingAgr.value = false
+    savingAgr.value = false;
   }
-}
+};
 
 const deactivateAgreement = async (agr: any) => {
-  deactivatingAgr.value = agr.id
+  deactivatingAgr.value = agr.id;
   try {
-    const branchId = agr.branch_id ?? form.value.branch_id
-    const res = await branchesApi.deleteUserAgreement(branchId, agr.id)
+    const branchId = agr.branch_id ?? form.value.branch_id;
+    const res = await branchesApi.deleteUserAgreement(branchId, agr.id);
     if ((res as any).success) {
-      toast.add({ severity: 'success', summary: 'Deactivated', detail: 'Agreement deactivated.', life: 3000 })
-      await loadAgreements()
+      toast.add({
+        severity: "success",
+        summary: "Deactivated",
+        detail: "Agreement deactivated.",
+        life: 3000,
+      });
+      await loadAgreements();
     } else {
-      toast.add({ severity: 'error', summary: 'Error', detail: (res as any).error || 'Failed.', life: 4000 })
+      toast.add({
+        severity: "error",
+        summary: "Error",
+        detail: (res as any).error || "Failed.",
+        life: 4000,
+      });
     }
   } catch (e: any) {
-    toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.error || 'Failed.', life: 4000 })
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: e.response?.data?.error || "Failed.",
+      life: 4000,
+    });
   } finally {
-    deactivatingAgr.value = null
+    deactivatingAgr.value = null;
   }
-}
+};
 
-const formatPct = (v: any) => `${Number(v).toFixed(2)}%`
-const formatDate = (d: any) => d ? new Date(d).toLocaleDateString('en-CA') : '—'
+const formatPct = (v: any) => `${Number(v).toFixed(2)}%`;
+const formatDate = (d: any) => (d ? new Date(d).toLocaleDateString("en-CA") : "—");
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  await loadSupporting()
+  await loadSupporting();
   if (isEditMode.value) {
-    await Promise.all([loadUser(), loadAgreements()])
+    await Promise.all([loadUser(), loadAgreements()]);
   }
-})
+});
 </script>
 
 <template>
@@ -371,7 +461,11 @@ onMounted(async () => {
       <div>
         <h2 class="text-2xl font-bold text-surface-900 m-0">{{ pageTitle }}</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          {{ isEditMode ? 'Update user details and commission agreements' : 'Fill in the details to create a new system user' }}
+          {{
+            isEditMode
+              ? "Update user details and commission agreements"
+              : "Fill in the details to create a new system user"
+          }}
         </p>
       </div>
     </div>
@@ -379,15 +473,11 @@ onMounted(async () => {
     <!-- ── Tabs ────────────────────────────────────────────────────────────── -->
     <Tabs v-model:value="activeTab">
       <TabList>
-        <Tab value="profile">
-          <i class="pi pi-user mr-2" />Profile
-        </Tab>
+        <Tab value="profile"> <i class="pi pi-user mr-2" />Profile </Tab>
         <Tab v-if="isEditMode" value="agreements">
           <i class="pi pi-dollar mr-2" />Commission Agreements
         </Tab>
-        <Tab v-if="isEditMode" value="security">
-          <i class="pi pi-lock mr-2" />Security
-        </Tab>
+        <Tab v-if="isEditMode" value="security"> <i class="pi pi-lock mr-2" />Security </Tab>
       </TabList>
 
       <TabPanels>
@@ -395,27 +485,43 @@ onMounted(async () => {
         <TabPanel value="profile">
           <Card>
             <template #content>
-
               <!-- Account Information -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Account Information
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Email <span class="text-red-500">*</span>
                     </label>
-                    <InputText v-model="form.email" type="email" placeholder="user@example.com" class="w-full" />
+                    <InputText
+                      v-model="form.email"
+                      type="email"
+                      placeholder="user@example.com"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Username
                     </label>
-                    <InputText v-model="form.username" placeholder="Optional login username" class="w-full" />
+                    <InputText
+                      v-model="form.username"
+                      placeholder="Optional login username"
+                      class="w-full"
+                    />
                   </div>
                   <div v-if="!isEditMode">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Password <span class="text-red-500">*</span>
                     </label>
                     <InputText
@@ -426,7 +532,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div v-if="!isEditMode">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Confirm Password <span class="text-red-500">*</span>
                     </label>
                     <InputText
@@ -434,36 +542,53 @@ onMounted(async () => {
                       type="password"
                       placeholder="Repeat password"
                       class="w-full"
-                      :class="form.confirmPassword && form.password !== form.confirmPassword ? 'p-invalid' : ''"
+                      :class="
+                        form.confirmPassword && form.password !== form.confirmPassword
+                          ? 'p-invalid'
+                          : ''
+                      "
                     />
                     <small
                       v-if="form.confirmPassword && form.password !== form.confirmPassword"
                       class="text-red-500 text-xs mt-1"
-                    >Passwords do not match</small>
+                      >Passwords do not match</small
+                    >
                   </div>
                 </div>
               </div>
 
               <!-- Personal Information -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Personal Information
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       First Name
                     </label>
                     <InputText v-model="form.first_name" placeholder="First name" class="w-full" />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Middle Name
                     </label>
-                    <InputText v-model="form.middle_name" placeholder="Middle name" class="w-full" />
+                    <InputText
+                      v-model="form.middle_name"
+                      placeholder="Middle name"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Last Name
                     </label>
                     <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
@@ -473,12 +598,16 @@ onMounted(async () => {
 
               <!-- Organization -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Organization
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Brokerage
                     </label>
                     <Select
@@ -493,7 +622,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Branch
                     </label>
                     <Select
@@ -508,7 +639,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       User Level
                     </label>
                     <Select
@@ -520,28 +653,44 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Department
                     </label>
-                    <InputText v-model="form.department" placeholder="e.g. Personal Lines" class="w-full" />
+                    <InputText
+                      v-model="form.department"
+                      placeholder="e.g. Personal Lines"
+                      class="w-full"
+                    />
                   </div>
                 </div>
               </div>
 
               <!-- Employment -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Employment
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Employee Number
                     </label>
-                    <InputText v-model="form.employee_number" placeholder="EMP-001" class="w-full" />
+                    <InputText
+                      v-model="form.employee_number"
+                      placeholder="EMP-001"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Employment Type
                     </label>
                     <Select
@@ -553,7 +702,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Hire Date
                     </label>
                     <InputText v-model="form.hire_date" type="date" class="w-full" />
@@ -563,18 +714,28 @@ onMounted(async () => {
 
               <!-- Licensing -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Licensing
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       License Number
                     </label>
-                    <InputText v-model="form.license_number" placeholder="License #" class="w-full" />
+                    <InputText
+                      v-model="form.license_number"
+                      placeholder="License #"
+                      class="w-full"
+                    />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Province
                     </label>
                     <Select
@@ -586,7 +747,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Expiry Date
                     </label>
                     <InputText v-model="form.license_expiry" type="date" class="w-full" />
@@ -596,12 +759,16 @@ onMounted(async () => {
 
               <!-- Roles & Permissions -->
               <div class="mb-6">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Roles & Permissions
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Roles
                     </label>
                     <MultiSelect
@@ -617,11 +784,15 @@ onMounted(async () => {
                   <div class="flex flex-col gap-3 justify-center">
                     <div class="flex items-center gap-2">
                       <Checkbox v-model="form.is_admin" binary input-id="chk-admin" />
-                      <label for="chk-admin" class="text-sm text-surface-700 cursor-pointer">Admin User</label>
+                      <label for="chk-admin" class="text-sm text-surface-700 cursor-pointer"
+                        >Admin User</label
+                      >
                     </div>
                     <div class="flex items-center gap-2">
                       <Checkbox v-model="form.active" binary input-id="chk-active" />
-                      <label for="chk-active" class="text-sm text-surface-700 cursor-pointer">Active</label>
+                      <label for="chk-active" class="text-sm text-surface-700 cursor-pointer"
+                        >Active</label
+                      >
                     </div>
                   </div>
                 </div>
@@ -629,7 +800,12 @@ onMounted(async () => {
 
               <!-- Actions -->
               <div class="flex justify-end gap-2 pt-4 border-t border-surface-100">
-                <Button label="Cancel" severity="secondary" outlined @click="router.push(backRoute)" />
+                <Button
+                  label="Cancel"
+                  severity="secondary"
+                  outlined
+                  @click="router.push(backRoute)"
+                />
                 <Button
                   :label="isEditMode ? 'Update User' : 'Create User'"
                   icon="pi pi-save"
@@ -649,7 +825,9 @@ onMounted(async () => {
               <div class="flex items-start justify-between gap-4 mb-4">
                 <div>
                   <h3 class="text-sm font-semibold text-surface-900 m-0">Commission Agreements</h3>
-                  <p class="text-sm text-surface-500 m-0 mt-0.5">Managed per branch. User must be assigned to a branch to add agreements.</p>
+                  <p class="text-sm text-surface-500 m-0 mt-0.5">
+                    Managed per branch. User must be assigned to a branch to add agreements.
+                  </p>
                 </div>
                 <Button
                   label="Add Agreement"
@@ -659,7 +837,12 @@ onMounted(async () => {
                 />
               </div>
 
-              <Message v-if="!form.branch_id" severity="info" :closable="false" class="mb-4 text-sm">
+              <Message
+                v-if="!form.branch_id"
+                severity="info"
+                :closable="false"
+                class="mb-4 text-sm"
+              >
                 This user is not assigned to a branch. Assign them on the Profile tab first.
               </Message>
 
@@ -671,7 +854,9 @@ onMounted(async () => {
                 class="w-full"
               >
                 <template #empty>
-                  <div class="text-center py-6 text-surface-400 text-sm">No commission agreements yet</div>
+                  <div class="text-center py-6 text-surface-400 text-sm">
+                    No commission agreements yet
+                  </div>
                 </template>
 
                 <Column header="Type" class="w-24">
@@ -685,25 +870,31 @@ onMounted(async () => {
 
                 <Column header="User %" class="w-24 text-right">
                   <template #body="{ data }">
-                    <span class="text-sm font-semibold text-primary">{{ formatPct(data.user_percentage) }}</span>
+                    <span class="text-sm font-semibold text-primary">{{
+                      formatPct(data.user_percentage)
+                    }}</span>
                   </template>
                 </Column>
 
                 <Column header="Branch" class="min-w-36">
                   <template #body="{ data }">
-                    <span class="text-sm text-surface-700">{{ data.branch_name || '—' }}</span>
+                    <span class="text-sm text-surface-700">{{ data.branch_name || "—" }}</span>
                   </template>
                 </Column>
 
                 <Column header="Effective" class="w-32">
                   <template #body="{ data }">
-                    <span class="text-sm text-surface-700">{{ formatDate(data.effective_date) }}</span>
+                    <span class="text-sm text-surface-700">{{
+                      formatDate(data.effective_date)
+                    }}</span>
                   </template>
                 </Column>
 
                 <Column header="End Date" class="w-32">
                   <template #body="{ data }">
-                    <span class="text-sm text-surface-500">{{ data.end_date ? formatDate(data.end_date) : '—' }}</span>
+                    <span class="text-sm text-surface-500">{{
+                      data.end_date ? formatDate(data.end_date) : "—"
+                    }}</span>
                   </template>
                 </Column>
 
@@ -718,7 +909,7 @@ onMounted(async () => {
 
                 <Column header="Notes" class="min-w-32">
                   <template #body="{ data }">
-                    <span class="text-sm text-surface-500">{{ data.notes || '—' }}</span>
+                    <span class="text-sm text-surface-500">{{ data.notes || "—" }}</span>
                   </template>
                 </Column>
 
@@ -758,17 +949,21 @@ onMounted(async () => {
           <Card>
             <template #content>
               <div class="max-w-md">
-                <h3 class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2">
+                <h3
+                  class="text-sm font-semibold text-surface-500 uppercase tracking-wider mb-4 border-b border-surface-100 pb-2"
+                >
                   Reset Password
                 </h3>
                 <p class="text-sm text-surface-500 mb-4">
-                  Set a new password for <strong class="text-surface-900">{{ form.email }}</strong>.
-                  The user will be able to log in with the new password immediately.
+                  Set a new password for <strong class="text-surface-900">{{ form.email }}</strong
+                  >. The user will be able to log in with the new password immediately.
                 </p>
 
                 <div class="flex flex-col gap-4">
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       New Password <span class="text-red-500">*</span>
                     </label>
                     <InputText
@@ -779,7 +974,9 @@ onMounted(async () => {
                     />
                   </div>
                   <div>
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                    >
                       Confirm New Password <span class="text-red-500">*</span>
                     </label>
                     <InputText
@@ -789,7 +986,10 @@ onMounted(async () => {
                       class="w-full"
                       :class="securityForm.confirmPassword && !passwordsMatch ? 'p-invalid' : ''"
                     />
-                    <small v-if="securityForm.confirmPassword && !passwordsMatch" class="text-red-500 text-xs mt-1">
+                    <small
+                      v-if="securityForm.confirmPassword && !passwordsMatch"
+                      class="text-red-500 text-xs mt-1"
+                    >
                       Passwords do not match
                     </small>
                   </div>
@@ -807,7 +1007,6 @@ onMounted(async () => {
             </template>
           </Card>
         </TabPanel>
-
       </TabPanels>
     </Tabs>
   </div>
