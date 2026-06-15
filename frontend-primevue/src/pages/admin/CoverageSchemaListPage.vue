@@ -159,7 +159,7 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import { FilterMatchMode } from "@primevue/core/api";
+import { FilterMatchMode } from "primevue/api";
 import {
   listCoverageSchemas,
   updateCoverageSchema,
