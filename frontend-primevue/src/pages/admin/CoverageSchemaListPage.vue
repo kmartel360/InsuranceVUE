@@ -159,7 +159,6 @@ import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
-import { FilterMatchMode } from "@primevue/core/api";
 import {
   listCoverageSchemas,
   updateCoverageSchema,
@@ -175,7 +174,7 @@ const loading = ref(true);
 const schemas = ref<CoverageSchemaRecord[]>([]);
 
 const filters = ref({
-  global: { value: "", matchMode: FilterMatchMode.CONTAINS },
+  global: { value: "", matchMode: "contains" },
 });
 
 // ─── Load ─────────────────────────────────────────────────────────────────────
