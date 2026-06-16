@@ -518,8 +518,8 @@ watch(selectedPolicyId, (pid) => {
 async function loadPolicyVehicles(policyId: number) {
   loadingVehicles.value = true;
   try {
-    const ac = await autoCoverageApi.getByPolicy(policyId);
-    policyVehicles.value = (ac as any)?.vehicles ?? [];
+    const res = await autoCoverageApi.getByPolicy(policyId);
+    policyVehicles.value = res.data?.vehicles ?? [];
   } catch {
     policyVehicles.value = [];
   } finally {

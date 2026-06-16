@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
-import { useConfirm } from "primevue/useconfirm";
 import Avatar from "primevue/avatar";
 import {
   clientsApi,
   type AccountMember,
-  type AddressEntry,
-  type AccountMemberPayload,
-  type MemberRelationshipType,
 } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 
 const props = defineProps<{ customerCode: string; customerType: string | null }>();
-const emit = defineEmits<{ clientChanged: [] }>();
+const emit = defineEmits<{
+  clientChanged: [];
+  editMember: [member: AccountMember];
+  addMember: [];
+}>();
 
 const toast = useToast();
-const confirm = useConfirm();
 
 // ── Account Members ─────────────────────────────────────────────────────────
 
@@ -32,79 +31,6 @@ const sortedMembers = computed(() => [
   ...accountMembers.value.filter((m) => m.member_type !== "entity"),
 ]);
 
-// ── Member form ──────────────────────────────────────────────────────────────
-
-const memberFormVisible = ref(false);
-const memberFormSaving = ref(false);
-const memberFormMember = ref<AccountMember | null>(null);
-const memberFormCopyFrom = ref<AccountMember | null>(null);
-const relationshipTypes = ref<MemberRelationshipType[]>([]);
-
-const relationshipTypeOptions = computed(() =>
-  relationshipTypes.value.map((r) => ({ label: r.label, value: r.code })),
-);
-
-const emptyMemberForm = () => ({
-  member_type: "insured" as "insured" | "contact" | "entity",
-  relationship: null as string | null,
-  company_name: "",
-  first_name: "",
-  last_name: "",
-  dob: null as Date | null,
-  is_primary: false,
-  notes: "",
-});
-
-const memberForm = ref(emptyMemberForm());
-const memberFormPhones = ref<{ type: string; number: string }[]>([]);
-const memberFormEmails = ref<{ type: string; email: string }[]>([]);
-const memberFormAddresses = ref<AddressEntry[]>([]);
-
-const addressTypeOptions = [
-  { label: "Mailing", value: "mailing" },
-  { label: "Home", value: "home" },
-  { label: "Billing", value: "billing" },
-  { label: "Other", value: "other" },
-];
-
-function emptyAddress(): AddressEntry {
-  return {
-    type: "mailing",
-    is_primary: false,
-    address1: "",
-    address2: null,
-    city: "",
-    province: "",
-    postal_code: "",
-  };
-}
-
-function addAddress() {
-  const addr = emptyAddress();
-  if (memberFormAddresses.value.length === 0) addr.is_primary = true;
-  memberFormAddresses.value.push(addr);
-}
-
-function removeAddress(idx: number) {
-  memberFormAddresses.value.splice(idx, 1);
-  if (
-    memberFormAddresses.value.length > 0 &&
-    !memberFormAddresses.value.some((a) => a.is_primary)
-  ) {
-    memberFormAddresses.value[0]!.is_primary = true;
-  }
-}
-
-function setPrimaryAddress(idx: number) {
-  memberFormAddresses.value.forEach((a, i) => {
-    a.is_primary = i === idx;
-  });
-}
-
-function copyAddressesFrom(source: AccountMember) {
-  memberFormAddresses.value = source.addresses?.map((a) => ({ ...a })) ?? [];
-}
-
 async function loadMembers() {
   membersLoading.value = true;
   try {
@@ -116,138 +42,6 @@ async function loadMembers() {
   }
 }
 
-async function loadRelationshipTypes() {
-  try {
-    relationshipTypes.value = await clientsApi.listRelationshipTypes();
-  } catch {
-    /* non-critical */
-  }
-}
-
-function openMemberForm(m: AccountMember | null) {
-  memberFormMember.value = m;
-  memberFormCopyFrom.value = null;
-  if (m) {
-    memberForm.value = {
-      member_type: m.member_type,
-      relationship: m.relationship,
-      company_name: m.company_name ?? "",
-      first_name: m.first_name ?? "",
-      last_name: m.last_name ?? "",
-      dob: m.dob ? new Date(m.dob) : null,
-      is_primary: m.is_primary,
-      notes: m.notes ?? "",
-    };
-    memberFormPhones.value = m.phones?.map((p) => ({ ...p })) ?? [];
-    memberFormEmails.value = m.emails?.map((e) => ({ ...e })) ?? [];
-    memberFormAddresses.value = m.addresses?.map((a) => ({ ...a })) ?? [];
-  } else {
-    const isCommercial = (props.customerType ?? "") === "commercial";
-    const hasEntity = accountMembers.value.some((x) => x.member_type === "entity");
-    const defaultType: "insured" | "contact" | "entity" = isCommercial
-      ? hasEntity
-        ? "contact"
-        : "entity"
-      : "insured";
-    memberForm.value = { ...emptyMemberForm(), member_type: defaultType };
-    memberFormPhones.value = [];
-    memberFormEmails.value = [];
-    memberFormAddresses.value = [];
-    const withAddr = accountMembers.value.find((x) => x.addresses?.length);
-    if (withAddr) memberFormCopyFrom.value = withAddr;
-  }
-  memberFormVisible.value = true;
-}
-
-async function saveMember() {
-  const isEntity = memberForm.value.member_type === "entity";
-  if (isEntity ? !memberForm.value.company_name.trim() : !memberForm.value.first_name.trim())
-    return;
-  memberFormSaving.value = true;
-  try {
-    const phones = memberFormPhones.value.filter((p) => p.number.trim());
-    const emails = memberFormEmails.value.filter((e) => e.email.trim());
-
-    const payload: AccountMemberPayload = {
-      member_type: memberForm.value.member_type,
-      relationship: isEntity ? null : memberForm.value.relationship || null,
-      company_name: isEntity ? memberForm.value.company_name.trim() || null : null,
-      first_name: isEntity ? null : memberForm.value.first_name.trim() || null,
-      last_name: isEntity ? null : memberForm.value.last_name?.trim() || null,
-      dob: memberForm.value.dob ? memberForm.value.dob.toISOString().slice(0, 10) : null,
-      phones,
-      emails,
-      addresses: memberFormAddresses.value.filter((a) => a.address1.trim()),
-      is_primary: memberForm.value.is_primary,
-      notes: memberForm.value.notes?.trim() || null,
-    };
-
-    if (memberFormMember.value) {
-      const updated = await clientsApi.updateMember(
-        props.customerCode,
-        memberFormMember.value.id,
-        payload,
-      );
-      const idx = accountMembers.value.findIndex((m) => m.id === updated.id);
-      if (idx !== -1) accountMembers.value[idx] = updated;
-      if (updated.is_primary)
-        accountMembers.value = accountMembers.value.map((m) =>
-          m.id !== updated.id && m.member_type === updated.member_type
-            ? { ...m, is_primary: false }
-            : m,
-        );
-      emit("clientChanged");
-    } else {
-      const created = await clientsApi.createMember(props.customerCode, payload);
-      if (created.is_primary)
-        accountMembers.value = accountMembers.value.map((m) =>
-          m.member_type === created.member_type ? { ...m, is_primary: false } : m,
-        );
-      accountMembers.value.push(created);
-      accountMembers.value.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0));
-      emit("clientChanged");
-    }
-    memberFormVisible.value = false;
-    toast.add({ severity: "success", summary: "Saved", detail: "Member saved", life: 2500 });
-  } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to save member", life: 3000 });
-  } finally {
-    memberFormSaving.value = false;
-  }
-}
-
-async function deleteMember(m: AccountMember) {
-  confirm.require({
-    message:
-      m.member_type === "entity"
-        ? `Remove company entity "${m.company_name ?? "this entity"}" from this account?`
-        : `Remove ${m.first_name ?? "this member"}${m.last_name ? " " + m.last_name : ""} from this account?`,
-    header: m.member_type === "entity" ? "Delete Entity" : "Delete Member",
-    icon: "pi pi-exclamation-triangle",
-    acceptLabel: "Delete",
-    rejectLabel: "Cancel",
-    accept: async () => {
-      try {
-        await clientsApi.deleteMember(props.customerCode, m.id);
-        accountMembers.value = accountMembers.value.filter((x) => x.id !== m.id);
-        emit("clientChanged");
-        toast.add({
-          severity: "success",
-          summary: "Deleted",
-          detail: "Member removed",
-          life: 2500,
-        });
-      } catch {
-        toast.add({
-          severity: "error",
-          summary: "Error",
-          detail: "Failed to delete member",
-          life: 3000,
-        });
-      }
-    },
-  });
-}
 
 // ── Google Contact section ───────────────────────────────────────────────────
 
@@ -395,10 +189,10 @@ async function confirmGcLink() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadMembers(), loadRelationshipTypes(), loadLinkedGoogleContact()]);
+  await Promise.all([loadMembers(), loadLinkedGoogleContact()]);
 });
 
-defineExpose({ accountMembers });
+defineExpose({ accountMembers, loadMembers });
 </script>
 
 <template>
@@ -418,7 +212,7 @@ defineExpose({ accountMembers });
         rounded
         size="small"
         v-tooltip.top="customerType === 'commercial' ? 'Add contact' : 'Add member'"
-        @click="openMemberForm(null)"
+        @click="emit('add-member')"
       />
     </div>
 
@@ -454,16 +248,16 @@ defineExpose({ accountMembers });
                 v-if="m.member_type === 'entity'"
                 value="Entity"
                 severity="warn"
-                class="!text-xs"
+                class="text-xs!"
               />
-              <Tag v-else-if="m.is_primary" value="Primary" severity="info" class="!text-xs" />
-              <Tag v-else value="Member" severity="secondary" class="!text-xs" />
+              <Tag v-else-if="m.is_primary" value="Primary" severity="info" class="text-xs!" />
+              <Tag v-else value="Member" severity="secondary" class="text-xs!" />
             </div>
           </div>
           <!-- Phone (first) -->
           <div
             v-if="m.phones?.length"
-            class="flex flex-col gap-0.5 px-3 py-2 min-w-0 shrink-0 hidden sm:flex"
+            class="min-w-0 shrink-0 px-3 py-2 max-sm:hidden sm:flex sm:flex-col sm:gap-0.5"
           >
             <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Phone</p>
             <a
@@ -475,7 +269,7 @@ defineExpose({ accountMembers });
           <!-- Email (first) -->
           <div
             v-if="m.emails?.length"
-            class="flex flex-col gap-0.5 px-3 py-2 min-w-0 shrink-0 hidden md:flex"
+            class="min-w-0 shrink-0 px-3 py-2 max-md:hidden md:flex md:flex-col md:gap-0.5"
           >
             <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Email</p>
             <a
@@ -492,16 +286,7 @@ defineExpose({ accountMembers });
               rounded
               size="small"
               v-tooltip.top="'Edit'"
-              @click="openMemberForm(m)"
-            />
-            <Button
-              icon="pi pi-trash"
-              text
-              rounded
-              size="small"
-              severity="danger"
-              v-tooltip.top="'Delete'"
-              @click="deleteMember(m)"
+              @click="emit('edit-member', m)"
             />
           </div>
         </div>
@@ -621,7 +406,7 @@ defineExpose({ accountMembers });
                 icon="pi pi-link"
                 text
                 size="small"
-                class="!text-xs"
+                class="text-xs!"
                 v-tooltip.top="'Link to a Google Contact'"
                 @click="openGcLinkForMember(m)"
               />
@@ -642,266 +427,10 @@ defineExpose({ accountMembers });
         size="small"
         severity="secondary"
         outlined
-        @click="openMemberForm(null)"
+        @click="emit('add-member')"
       />
     </div>
   </div>
-
-  <!-- ── Member form dialog ──────────────────────────────────────────────── -->
-  <Dialog
-    v-model:visible="memberFormVisible"
-    :header="
-      memberFormMember
-        ? memberFormMember.member_type === 'entity'
-          ? 'Edit Entity'
-          : 'Edit Member'
-        : memberForm.member_type === 'entity'
-          ? 'Add Entity'
-          : customerType === 'commercial'
-            ? 'Add Contact'
-            : 'Add Member'
-    "
-    :style="{ width: '560px' }"
-    modal
-  >
-    <div class="flex flex-col gap-4 pt-1">
-      <!-- member_type — only for commercial -->
-      <div v-if="customerType === 'commercial'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
-        <Select
-          v-model="memberForm.member_type"
-          :options="[
-            { label: 'Entity (Company)', value: 'entity' },
-            { label: 'Contact (Person)', value: 'contact' },
-            { label: 'Insured', value: 'insured' },
-          ]"
-          optionLabel="label"
-          optionValue="value"
-          class="w-full"
-        />
-      </div>
-
-      <!-- Entity: company name -->
-      <div v-if="memberForm.member_type === 'entity'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >Company Name <span class="text-red-400">*</span></label
-        >
-        <InputText v-model="memberForm.company_name" class="w-full" />
-      </div>
-      <!-- Person: name -->
-      <div v-else class="grid grid-cols-2 gap-3">
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >First Name <span class="text-red-400">*</span></label
-          >
-          <InputText v-model="memberForm.first_name" class="w-full" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Last Name</label
-          >
-          <InputText v-model="memberForm.last_name" class="w-full" />
-        </div>
-      </div>
-
-      <div v-if="memberForm.member_type !== 'entity'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >Relationship</label
-        >
-        <Select
-          v-model="memberForm.relationship"
-          :options="relationshipTypeOptions"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="Select…"
-          class="w-full"
-          showClear
-        />
-      </div>
-
-      <div v-if="memberForm.member_type !== 'entity'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-          >Date of Birth</label
-        >
-        <DatePicker v-model="memberForm.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
-      </div>
-
-      <!-- Phones -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Phones</label
-          >
-          <Button
-            label="Add"
-            icon="pi pi-plus"
-            text
-            size="small"
-            class="!text-xs"
-            @click="memberFormPhones.push({ type: 'mobile', number: '' })"
-          />
-        </div>
-        <div v-for="(p, i) in memberFormPhones" :key="i" class="flex gap-2 items-center">
-          <InputText v-model="p.type" class="w-24 shrink-0" size="small" placeholder="mobile" />
-          <InputText
-            v-model="p.number"
-            class="flex-1"
-            size="small"
-            placeholder="e.g. 416-555-1234"
-          />
-          <Button
-            icon="pi pi-times"
-            text
-            rounded
-            size="small"
-            severity="danger"
-            @click="memberFormPhones.splice(i, 1)"
-          />
-        </div>
-        <p v-if="!memberFormPhones.length" class="text-xs text-surface-400 m-0">
-          No phones — click Add to add one.
-        </p>
-      </div>
-
-      <!-- Emails -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Emails</label
-          >
-          <Button
-            label="Add"
-            icon="pi pi-plus"
-            text
-            size="small"
-            class="!text-xs"
-            @click="memberFormEmails.push({ type: 'personal', email: '' })"
-          />
-        </div>
-        <div v-for="(e, i) in memberFormEmails" :key="i" class="flex gap-2 items-center">
-          <InputText v-model="e.type" class="w-24 shrink-0" size="small" placeholder="personal" />
-          <InputText
-            v-model="e.email"
-            class="flex-1"
-            size="small"
-            placeholder="e.g. name@example.com"
-          />
-          <Button
-            icon="pi pi-times"
-            text
-            rounded
-            size="small"
-            severity="danger"
-            @click="memberFormEmails.splice(i, 1)"
-          />
-        </div>
-        <p v-if="!memberFormEmails.length" class="text-xs text-surface-400 m-0">
-          No emails — click Add to add one.
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <Checkbox v-model="memberForm.is_primary" binary inputId="memberPrimary" />
-        <label for="memberPrimary" class="text-sm text-surface-700">Primary member</label>
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
-        <Textarea v-model="memberForm.notes" rows="2" class="w-full" />
-      </div>
-
-      <!-- Addresses -->
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-            >Addresses</label
-          >
-          <div class="flex items-center gap-1.5">
-            <Button
-              v-if="!memberFormMember && memberFormCopyFrom && memberFormCopyFrom.addresses?.length"
-              :label="
-                'Copy from ' +
-                (memberFormCopyFrom.company_name ?? memberFormCopyFrom.first_name ?? 'previous')
-              "
-              icon="pi pi-copy"
-              text
-              size="small"
-              class="!text-xs"
-              @click="copyAddressesFrom(memberFormCopyFrom)"
-            />
-            <Button
-              label="Add Address"
-              icon="pi pi-plus"
-              text
-              size="small"
-              class="!text-xs"
-              @click="addAddress"
-            />
-          </div>
-        </div>
-
-        <div
-          v-for="(addr, idx) in memberFormAddresses"
-          :key="idx"
-          class="flex flex-col gap-2 rounded-lg border p-3"
-          :class="addr.is_primary ? 'border-primary/40 bg-primary/5' : 'border-surface-200'"
-        >
-          <div class="flex items-center gap-2">
-            <Select
-              v-model="addr.type"
-              :options="addressTypeOptions"
-              optionLabel="label"
-              optionValue="value"
-              class="flex-1 !text-sm"
-            />
-            <Button
-              v-if="!addr.is_primary"
-              label="Set Primary"
-              text
-              size="small"
-              class="!text-xs shrink-0"
-              @click="setPrimaryAddress(idx)"
-            />
-            <Tag v-else value="Primary" severity="info" class="!text-xs !py-0 shrink-0" />
-            <Button
-              icon="pi pi-trash"
-              text
-              rounded
-              size="small"
-              severity="danger"
-              @click="removeAddress(idx)"
-            />
-          </div>
-          <InputText v-model="addr.address1" placeholder="Street address" class="w-full" />
-          <InputText v-model="addr.address2" placeholder="Unit / Suite (optional)" class="w-full" />
-          <div class="grid grid-cols-3 gap-2">
-            <InputText v-model="addr.city" placeholder="City" class="w-full" />
-            <InputText v-model="addr.province" placeholder="Province" class="w-full" />
-            <InputText v-model="addr.postal_code" placeholder="Postal" class="w-full" />
-          </div>
-        </div>
-
-        <p v-if="!memberFormAddresses.length" class="text-xs text-surface-400 m-0">
-          No addresses — click Add Address to add one.
-        </p>
-      </div>
-    </div>
-
-    <template #footer>
-      <Button label="Cancel" severity="secondary" @click="memberFormVisible = false" />
-      <Button
-        label="Save"
-        icon="pi pi-check"
-        :loading="memberFormSaving"
-        :disabled="
-          memberForm.member_type === 'entity'
-            ? !memberForm.company_name?.trim()
-            : !memberForm.first_name.trim()
-        "
-        @click="saveMember"
-      />
-    </template>
-  </Dialog>
 
   <!-- ── Google Contact Sync dialog ─────────────────────────────────────── -->
   <GoogleContactSyncDialog
@@ -951,7 +480,7 @@ defineExpose({ accountMembers });
             :image="gc.photo_url || undefined"
             :label="gc.photo_url ? undefined : gc.display_name?.slice(0, 2)?.toUpperCase() || 'G'"
             shape="circle"
-            class="!bg-primary/10 !text-primary font-bold shrink-0"
+            class="bg-primary/10! text-primary! font-bold shrink-0"
           />
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ gc.display_name }}</p>

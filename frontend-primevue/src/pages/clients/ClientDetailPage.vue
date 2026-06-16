@@ -35,7 +35,7 @@
     </div>
 
     <!-- Client identity card -->
-    <Card class="!shadow-sm">
+    <Card class="shadow-sm!">
       <template #content>
         <div
           class="flex flex-wrap items-stretch divide-x divide-surface-200 -m-5 overflow-hidden rounded-lg"
@@ -47,7 +47,7 @@
             <Tag
               :value="client.active ? 'Active' : 'Inactive'"
               :severity="client.active ? 'success' : 'danger'"
-              class="!text-xs self-start"
+              class="text-xs! self-start"
             />
           </div>
           <div class="flex flex-col gap-0.5 px-5 py-3">
@@ -55,7 +55,7 @@
             <Tag
               :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
               :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
-              class="!text-xs self-start"
+              class="text-xs! self-start"
             />
           </div>
           <div class="flex flex-col gap-0.5 px-5 py-3">
@@ -71,13 +71,15 @@
     <!-- Info grid -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <!-- Members / Contacts card -->
-      <Card class="!shadow-sm lg:col-span-2">
+      <Card class="shadow-sm! lg:col-span-2">
         <template #content>
           <ClientMembersCard
             ref="membersCardRef"
             :key="customerCode"
             :customer-code="customerCode"
             :customer-type="client.customer_type"
+            @add-member="openAddMember"
+            @edit-member="openEditMember"
             @client-changed="load"
           />
         </template>
@@ -85,7 +87,7 @@
 
       <!-- Address + meta sidebar -->
       <div class="space-y-4">
-        <Card class="!shadow-sm">
+        <Card class="shadow-sm!">
           <template #title>
             <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
               >Address</span
@@ -106,7 +108,7 @@
           </template>
         </Card>
 
-        <Card class="!shadow-sm">
+        <Card class="shadow-sm!">
           <template #title>
             <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
               >Financial</span
@@ -139,7 +141,7 @@
           </template>
         </Card>
 
-        <Card v-if="clientNotes" class="!shadow-sm">
+        <Card v-if="clientNotes" class="shadow-sm!">
           <template #title>
             <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
               >Notes</span
@@ -153,7 +155,7 @@
     </div>
 
     <!-- Tabbed content -->
-    <Card class="!shadow-sm">
+    <Card class="shadow-sm!">
       <template #content>
         <Tabs v-model:value="activeTab">
           <TabList>
@@ -226,13 +228,23 @@
       </template>
     </Card>
 
-    <!-- Edit Client dialog -->
-    <ClientFormDialog
-      v-model="showEditDialog"
-      :initial-data="client"
-      :entity-member="entityMember"
+    <ClientEditDrawer
+      v-model="showClientDrawer"
+      :client="client"
       :primary-member="primaryMember"
+      :entity-member="entityMember"
       @saved="onClientSaved"
+    />
+
+    <MemberEditDrawer
+      v-model="showMemberDrawer"
+      :customer-code="customerCode"
+      :customer-type="client.customer_type"
+      :member="editingMember"
+      :all-members="accountMembers"
+      :relationship-types="relationshipTypes"
+      @saved="onMemberSaved"
+      @deleted="onMemberDeleted"
     />
 
     <!-- Send Email dialog -->
@@ -357,10 +369,11 @@ import { ref, computed, onMounted, watch, defineComponent, h } from "vue";
 import { type PropType } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type Client, type AccountMember } from "@/services/clientsApi";
+import { clientsApi, type Client, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
 import { api } from "@/services/api";
 import { listCoverageSchemas, type CoverageSchemaRecord } from "@/services/coverageSchemaApi";
-import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
+import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
+import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/clients/ClientMembersCard.vue";
 import ClientPoliciesTab from "@/components/clients/ClientPoliciesTab.vue";
@@ -499,7 +512,10 @@ const addressStreet = computed(() => {
 });
 
 // Dialogs
-const showEditDialog = ref(false);
+const showClientDrawer = ref(false);
+const showMemberDrawer = ref(false);
+const editingMember = ref<AccountMember | null>(null);
+const relationshipTypes = ref<MemberRelationshipType[]>([]);
 const showEmailDialog = ref(false);
 const emailDoc = ref<{ id: number; filename: string } | null>(null);
 const showChangeCodeDialog = ref(false);
@@ -522,10 +538,10 @@ const actionItems = computed(() => [
     label: "Client",
     items: [
       {
-        label: "Edit Client",
+        label: "Edit Account",
         icon: "pi pi-pencil",
         command: () => {
-          showEditDialog.value = true;
+          showClientDrawer.value = true;
         },
       },
       { label: "Send Email", icon: "pi pi-envelope", command: () => sendEmail() },
@@ -606,8 +622,33 @@ const actionItems = computed(() => [
 ]);
 
 // Handlers
-function onClientSaved(updated: Client) {
-  if (client.value) client.value = { ...client.value, ...updated };
+async function refreshClientAndMembers() {
+  await Promise.all([load(), membersCardRef.value?.loadMembers?.()]);
+  editingMember.value = null;
+}
+
+function openAddMember() {
+  editingMember.value = null;
+  showMemberDrawer.value = true;
+}
+
+function openEditMember(member: AccountMember) {
+  editingMember.value = member;
+  showMemberDrawer.value = true;
+}
+
+async function onClientSaved(_updated: Client) {
+  await refreshClientAndMembers();
+}
+
+async function onMemberSaved(_member: AccountMember) {
+  showMemberDrawer.value = false;
+  await refreshClientAndMembers();
+}
+
+async function onMemberDeleted(_memberId: number) {
+  showMemberDrawer.value = false;
+  await refreshClientAndMembers();
 }
 
 function onQuotesReload(switchTo?: string) {
@@ -742,6 +783,12 @@ onMounted(() => {
   const tabParam = route.query.tab;
   if (typeof tabParam === "string" && tabParam) activeTab.value = tabParam;
   load();
+  clientsApi
+    .listRelationshipTypes()
+    .then((types) => {
+      relationshipTypes.value = types;
+    })
+    .catch(() => {});
   listCoverageSchemas(true)
     .then((schemas) => {
       coverageSchemas.value = schemas;

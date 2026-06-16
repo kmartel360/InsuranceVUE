@@ -102,6 +102,9 @@ export interface Client {
   postal_code: string | null;
   notes: string | null;
   active: boolean;
+  brokerage_id: number | null;
+  branch_id: number | null;
+  writing_user_id: number | null;
   created_at: string | null;
   updated_at: string | null;
   version: number;
