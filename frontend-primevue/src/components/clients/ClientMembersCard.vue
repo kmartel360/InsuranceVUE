@@ -121,6 +121,46 @@ async function unlinkGc(gc: LinkedGoogleContact) {
   }
 }
 
+// Create & Link Google Contact
+const gcCreateVisible = ref(false);
+const gcCreateLoading = ref(false);
+const gcCreateMember = ref<AccountMember | null>(null);
+
+function openGcCreateForMember(m: AccountMember) {
+  gcCreateMember.value = m;
+  gcCreateVisible.value = true;
+}
+
+async function confirmGcCreate() {
+  if (!gcCreateMember.value) return;
+  gcCreateLoading.value = true;
+  const m = gcCreateMember.value;
+  try {
+    await googleContactsApi.createAndLink({
+      member_id: m.id,
+      given_name: m.first_name ?? null,
+      family_name: m.last_name ?? null,
+      phones: (m.phones ?? []).map((p) => ({ value: p.number, type: p.type })),
+      emails: (m.emails ?? []).map((e) => ({ value: e.email, type: e.type })),
+    });
+    gcCreateVisible.value = false;
+    gcCreateMember.value = null;
+    await Promise.all([loadLinkedGoogleContact(), loadMembers()]);
+    toast.add({ severity: "success", summary: "Google Contact Created", detail: "Contact linked successfully.", life: 3000 });
+    emit("client-changed");
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: detail ?? "Failed to create Google Contact. Check that Google is connected.",
+      life: 5000,
+    });
+  } finally {
+    gcCreateLoading.value = false;
+  }
+}
+
 const gcFindVisible = ref(false);
 const gcFindQuery = ref("");
 const gcFindLoading = ref(false);
@@ -416,12 +456,21 @@ defineExpose({ accountMembers, loadMembers });
               <i class="pi pi-google text-[11px] text-surface-300" />
               <span class="text-xs text-surface-400 flex-1">Not linked</span>
               <Button
+                label="Create"
+                icon="pi pi-google"
+                text
+                size="small"
+                class="text-xs!"
+                v-tooltip.top="'Create a new Google Contact and link'"
+                @click="openGcCreateForMember(m)"
+              />
+              <Button
                 label="Link"
                 icon="pi pi-link"
                 text
                 size="small"
                 class="text-xs!"
-                v-tooltip.top="'Link to a Google Contact'"
+                v-tooltip.top="'Link to an existing Google Contact'"
                 @click="openGcLinkForMember(m)"
               />
             </template>
@@ -454,7 +503,37 @@ defineExpose({ accountMembers, loadMembers });
     @synced="onGcSynced"
   />
 
-  <!-- ── Google Contact Find & Link dialog ──────────────────────────────── -->
+  <!-- ── Google Contact Create & Link dialog ──────────────────────────── -->
+  <Dialog
+    v-model:visible="gcCreateVisible"
+    header="Create Google Contact"
+    :style="{ width: '480px' }"
+    modal
+  >
+    <div class="flex flex-col gap-3">
+      <p class="text-sm text-surface-600 m-0">
+        A new Google Contact will be created and linked to this member.
+      </p>
+      <div v-if="gcCreateMember" class="rounded-lg bg-surface-50 border border-surface-200 px-3 py-2.5 space-y-1">
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Member</p>
+        <p class="text-sm font-semibold text-surface-900 m-0">
+          <template v-if="gcCreateMember.member_type === 'entity'">{{ gcCreateMember.company_name }}</template>
+          <template v-else>{{ gcCreateMember.first_name }} {{ gcCreateMember.last_name }}</template>
+        </p>
+        <p v-if="gcCreateMember.emails?.length" class="text-xs text-surface-500 m-0">{{ gcCreateMember.emails[0]!.email }}</p>
+        <p v-if="gcCreateMember.phones?.length" class="text-xs text-surface-500 m-0">{{ gcCreateMember.phones[0]!.number }}</p>
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="gcCreateVisible = false" />
+      <Button
+        label="Create & Link"
+        icon="pi pi-google"
+        :loading="gcCreateLoading"
+        @click="confirmGcCreate"
+      />
+    </template>
+  </Dialog>
   <Dialog
     v-model:visible="gcFindVisible"
     header="Find &amp; Link Google Contact"

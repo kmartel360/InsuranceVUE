@@ -113,12 +113,13 @@ def _normalize_phone(s: str) -> str:
 
 def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     """
-    Score every active Client against the Google contact.
+    Score every active account against the Google contact using member-level data.
+    Members are the source of truth for contact information (phones, emails, names).
+
     Matching criteria (descending priority):
-      1. Email exact match       → score 1.0
-      2. Phone last-10 match     → score 0.90
-      3. Name token_sort_ratio   → scaled 0–1 (threshold 0.55)
-      4. Company name match      → scaled 0–1 (threshold 0.65)
+      1. Email exact match against any member email  → score 1.0
+      2. Phone last-10 match against any member phone → score 0.90
+      3. Name token_sort_ratio against member names   → scaled 0–1 (threshold 0.55)
     Returns top `limit` candidates with score ≥ 0.50.
     """
     from rapidfuzz import fuzz
@@ -129,77 +130,79 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     contact_phones = {_normalize_phone(p.get('value', '')) for p in (contact.phone_numbers or []) if p.get('value')}
     contact_phones.discard('')
 
+    # Load all active accounts
     clients = models.Client.query.filter_by(active=True).all()
+    if not clients:
+        return []
 
-    # Pre-load all member emails/phones to avoid N+1 queries and include member-level contact data
-    all_member_emails: dict[str, set[str]] = {}
-    all_member_phones: dict[str, set[str]] = {}
-    if clients:
-        member_records = models.AccountMember.query.filter(
-            models.AccountMember.customer_code.in_([c.customer_code for c in clients])
-        ).all()
-        for m in member_records:
-            code = m.customer_code
-            for e in (m.emails or []):
-                if isinstance(e, dict) and e.get('email'):
-                    all_member_emails.setdefault(code, set()).add(e['email'].lower())
-            for p in (m.phones or []):
-                if isinstance(p, dict) and p.get('number'):
-                    all_member_phones.setdefault(code, set()).add(_normalize_phone(p['number']))
+    # Load all members for those accounts in one query — members are the contact source of truth
+    all_members = models.AccountMember.query.filter(
+        models.AccountMember.customer_code.in_([c.customer_code for c in clients])
+    ).all()
+
+    # Build per-account member indexes
+    member_emails: dict[str, set[str]] = {}   # customer_code → set of lowercase emails
+    member_phones: dict[str, set[str]] = {}   # customer_code → set of normalised phones
+    member_names:  dict[str, list[str]] = {}  # customer_code → list of searchable name strings
+
+    for m in all_members:
+        code = m.customer_code
+        for e in (m.emails or []):
+            if isinstance(e, dict) and e.get('email'):
+                member_emails.setdefault(code, set()).add(e['email'].lower())
+        for p in (m.phones or []):
+            if isinstance(p, dict) and p.get('number'):
+                normalised = _normalize_phone(p['number'])
+                if normalised:
+                    member_phones.setdefault(code, set()).add(normalised)
+        # Build searchable name strings
+        if m.member_type == 'entity' and m.company_name:
+            member_names.setdefault(code, []).append(m.company_name.lower())
+        elif m.first_name or m.last_name:
+            full = f"{m.first_name or ''} {m.last_name or ''}".strip().lower()
+            if full:
+                member_names.setdefault(code, []).append(full)
 
     candidates = []
 
     for client in clients:
+        code = client.customer_code
         score = 0.0
         reasons: list[str] = []
 
-        # --- Email ---
-        client_emails: set[str] = set()
-        if client.email:
-            client_emails.add(client.email.lower())
-        for e in (client.emails or []):
-            if isinstance(e, dict) and e.get('email'):
-                client_emails.add(e['email'].lower())
-        client_emails |= all_member_emails.get(client.customer_code, set())
-
-        if contact_emails & client_emails:
+        # 1. Email match against any member
+        if contact_emails & member_emails.get(code, set()):
             score = 1.0
             reasons.append('Email match')
 
-        # --- Phone ---
-        if score < 0.90:
-            client_phones: set[str] = set()
-            if client.phone:
-                client_phones.add(_normalize_phone(client.phone))
-            for p in (client.phones or []):
-                if isinstance(p, dict) and p.get('number'):
-                    client_phones.add(_normalize_phone(p['number']))
-            client_phones |= all_member_phones.get(client.customer_code, set())
-            client_phones.discard('')
+        # 2. Phone match against any member
+        if score < 0.90 and contact_phones & member_phones.get(code, set()):
+            score = max(score, 0.90)
+            reasons.append('Phone match')
 
-            if contact_phones & client_phones:
-                score = max(score, 0.90)
-                reasons.append('Phone match')
-
-        # --- Name ---
+        # 3. Name fuzzy match — score against each member name, take best
         if score < 0.90 and contact_name:
-            client_full = (client.name or '').lower()
-            if client_full:
-                name_ratio = fuzz.token_sort_ratio(contact_name, client_full) / 100.0
-                if name_ratio >= 0.55:
-                    if name_ratio > score:
-                        score = name_ratio
-                    reasons.append(f'Name {int(name_ratio * 100)}%')
+            best_name_score = 0.0
+            for name_str in member_names.get(code, []):
+                ratio = fuzz.token_sort_ratio(contact_name, name_str) / 100.0
+                if ratio > best_name_score:
+                    best_name_score = ratio
+            if best_name_score >= 0.55:
+                score = max(score, best_name_score)
+                reasons.append(f'Name {int(best_name_score * 100)}%')
 
         if score >= 0.50:
+            # Surface a representative email/phone from members for display in the UI
+            display_email = next(iter(member_emails.get(code, [])), None)
+            display_phone = next(iter(member_phones.get(code, [])), None)
             candidates.append({
-                'customer_code':   client.customer_code,
-                'name':            client.name,
-                'email':           client.email,
-                'phone':           client.phone,
-                'customer_type':   client.customer_type,
-                'score':           round(score, 3),
-                'reasons':         reasons,
+                'customer_code': code,
+                'name':          client.name,
+                'email':         display_email,
+                'phone':         display_phone,
+                'customer_type': client.customer_type,
+                'score':         round(score, 3),
+                'reasons':       reasons,
             })
 
     candidates.sort(key=lambda x: x['score'], reverse=True)
