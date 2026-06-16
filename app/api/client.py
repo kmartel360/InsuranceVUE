@@ -404,6 +404,19 @@ def get_client(customer_code):
     return jsonify(schema_instance.dump(client))
 
 
+@api_bp.route('/clients/generate-code', methods=['GET'])
+@limiter.limit('120 per hour')
+def generate_customer_code():
+    """Generate a unique 6-digit customer code that doesn't already exist."""
+    import random
+    existing = {row[0] for row in db.session.query(models.Client.customer_code).all()}
+    for _ in range(50):
+        code = f'{random.randint(100000, 999999)}'
+        if code not in existing:
+            return jsonify({'success': True, 'data': {'customer_code': code}})
+    return jsonify({'success': False, 'error': 'Could not generate unique code'}), 500
+
+
 @api_bp.route('/clients', methods=['POST'])
 @limiter.limit('60 per hour')
 @body(client_schema)

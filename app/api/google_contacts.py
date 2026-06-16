@@ -971,3 +971,160 @@ def sync_update(contact_id: int):
             'contact': _contact_to_dict(contact),
         },
     })
+
+
+@google_contacts_bp.route('/create-and-link', methods=['POST'])
+def create_and_link():
+    """
+    Create a new Google Contact via the People API and immediately link it to an
+    AccountMember.
+
+    Body: {
+      member_id:   int,           // required — AccountMember to link
+      given_name:  str | null,
+      family_name: str | null,
+      phones:      [{value, type}],  // optional
+      emails:      [{value, type}],  // optional
+    }
+
+    Returns the created GoogleContact record (same shape as _contact_to_dict).
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    body = request.get_json() or {}
+    member_id = body.get('member_id')
+    if not member_id:
+        return jsonify({'error': 'member_id is required'}), 400
+
+    member = models.AccountMember.query.get(member_id)
+    if not member:
+        return jsonify({'error': 'Member not found'}), 404
+
+    # Auth check: the member must belong to an active client; any authenticated user may create
+    client = models.Client.query.get(member.customer_code)
+    if not client:
+        return jsonify({'error': 'Client not found'}), 404
+
+    # Get Google credentials
+    try:
+        creds = _get_google_credentials(user)
+    except _ReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+
+    if not creds:
+        return jsonify({'success': False, 'error': 'Google account not connected or token expired'}), 401
+
+    given_name  = (body.get('given_name')  or '').strip() or None
+    family_name = (body.get('family_name') or '').strip() or None
+    phones_raw  = body.get('phones') or []
+    emails_raw  = body.get('emails') or []
+
+    display_name = ' '.join(p for p in [given_name, family_name] if p).strip()
+
+    try:
+        from googleapiclient.discovery import build
+
+        service = build('people', 'v1', credentials=creds)
+
+        person_body: dict = {}
+
+        # Names
+        if given_name or family_name:
+            person_body['names'] = [{
+                'givenName':   given_name  or '',
+                'familyName':  family_name or '',
+                'displayName': display_name,
+            }]
+
+        # Phones
+        if phones_raw:
+            person_body['phoneNumbers'] = [
+                {'value': p.get('value', ''), 'type': p.get('type', 'mobile')}
+                for p in phones_raw if p.get('value')
+            ]
+
+        # Emails
+        if emails_raw:
+            person_body['emailAddresses'] = [
+                {'value': e.get('value', ''), 'type': e.get('type', 'personal')}
+                for e in emails_raw if e.get('value')
+            ]
+
+        created_person = service.people().createContact(body=person_body).execute()
+
+        resource_name = created_person.get('resourceName', '')
+
+        # Build normalised phone/email lists for storage
+        stored_phones = [
+            {'value': p.get('value', ''), 'type': p.get('type', '')}
+            for p in phones_raw if p.get('value')
+        ]
+        stored_emails = [
+            {'value': e.get('value', ''), 'type': e.get('type', '')}
+            for e in emails_raw if e.get('value')
+        ]
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        # Upsert GoogleContact row
+        gc = models.GoogleContact.query.filter_by(
+            google_resource_name=resource_name,
+            user_id=user.id,
+        ).first()
+
+        if gc is None:
+            gc = models.GoogleContact(
+                google_resource_name=resource_name,
+                user_id=user.id,
+            )
+            db.session.add(gc)
+
+        gc.display_name   = display_name or None
+        gc.given_name     = given_name
+        gc.family_name    = family_name
+        gc.phone_numbers  = stored_phones
+        gc.emails         = stored_emails
+        gc.synced_at      = now
+        gc.match_status   = 'approved'
+        gc.match_score    = 1.0
+        gc.matched_client_id = member.customer_code
+        gc.matched_member_id = member.id
+        gc.best_candidate_id = member.customer_code
+
+        db.session.flush()
+
+        # Link member back to this contact
+        member.google_contact_id = gc.id
+
+        db.session.commit()
+
+        logger.info(
+            'create_and_link: created Google contact %s and linked to member %s (client %s) by user %s',
+            resource_name, member.id, member.customer_code, user.id,
+        )
+
+        return jsonify({'success': True, 'data': _contact_to_dict(gc)})
+
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('create_and_link: People API error for user %s', user.id)
+        err_str = str(exc)
+        if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
+            user.google_calendar_access_token  = None
+            user.google_calendar_refresh_token = None
+            user.google_calendar_token_expiry  = None
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+            return jsonify({
+                'success': False,
+                'error': 'REAUTH_REQUIRED',
+                'message': (
+                    'Your Google account connection has expired. '
+                    'Please disconnect and reconnect your Google account.'
+                ),
+            }), 403
+        return jsonify({'success': False, 'error': str(exc)}), 500

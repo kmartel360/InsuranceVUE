@@ -162,4 +162,22 @@ export const googleContactsApi = {
       `/google-contacts/${contactId}/unlink`,
     );
   },
+
+  /**
+   * Create a new Google Contact via the People API and immediately link it to an
+   * AccountMember. Throws on failure — caller should handle errors gracefully.
+   */
+  async createAndLink(payload: {
+    member_id: number;
+    given_name: string | null;
+    family_name: string | null;
+    phones: { value: string; type: string }[];
+    emails: { value: string; type: string }[];
+  }): Promise<GoogleContact> {
+    const res = await api.post<{ success: boolean; data: GoogleContact }>(
+      "/google-contacts/create-and-link",
+      payload,
+    );
+    return res.data.data;
+  },
 };

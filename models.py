@@ -405,7 +405,7 @@ class ClientActivity(db.Model):
     # Relationships
     client_customer_code = db.Column(
         db.String(6), 
-        db.ForeignKey("client.customer_code"), 
+        db.ForeignKey("account.customer_code"), 
         nullable=False, 
         index=True
     )
@@ -469,7 +469,7 @@ class Referral(db.Model):
     """Track referrals from existing clients."""
     __tablename__ = "referral"
     id = db.Column(db.Integer, primary_key=True)
-    referrer_customer_code = db.Column(db.String(10), db.ForeignKey("client.customer_code"), nullable=True, index=True)
+    referrer_customer_code = db.Column(db.String(10), db.ForeignKey("account.customer_code"), nullable=True, index=True)
     prospect_name = db.Column(db.String(256), nullable=False)
     prospect_phone = db.Column(db.String(32), nullable=True)
     prospect_email = db.Column(db.String(256), nullable=True)
@@ -477,7 +477,7 @@ class Referral(db.Model):
     notes = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.Date, default=date.today, nullable=False)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today, nullable=False)
-    converted_customer_code = db.Column(db.String(10), db.ForeignKey("client.customer_code"), nullable=True)
+    converted_customer_code = db.Column(db.String(10), db.ForeignKey("account.customer_code"), nullable=True)
     
     # Relationships
     referrer = db.relationship("Client", foreign_keys=[referrer_customer_code], backref="referrals_given")
@@ -532,6 +532,7 @@ class EmailTemplate(db.Model):
 
 
 class Client(db.Model):
+    __tablename__ = 'account'  # renamed from 'client' — model class kept as Client for backward compat
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)
     customer_type = db.Column(db.String(16))  # 'personal' or 'commercial'
@@ -673,7 +674,7 @@ class AccountMember(db.Model):
     id            = db.Column(db.Integer, primary_key=True)
     customer_code = db.Column(
         db.String(6),
-        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
+        db.ForeignKey('account.customer_code', ondelete='CASCADE'),
         nullable=False,
         index=True,
     )
@@ -714,7 +715,7 @@ class Policy(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # Foreign key to client by customer_code (external system - PERMANENT)
     client_customer_code = db.Column(
-        db.String(6), db.ForeignKey("client.customer_code"), nullable=False, index=True
+        db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
     policy_number = db.Column(db.String(64), nullable=False, index=True)
     # Foreign key to canonical LineOfBusiness (policy_type.id)
@@ -908,7 +909,7 @@ class PolicyEvent(db.Model):
     policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=False, index=True)
     # Foreign key to client by customer_code (external system - PERMANENT)
     client_customer_code = db.Column(
-        db.String(6), db.ForeignKey("client.customer_code"), nullable=True, index=True
+        db.String(6), db.ForeignKey("account.customer_code"), nullable=True, index=True
     )
     policy_number = db.Column(db.String(64), index=True)  # Denormalized for convenience
     transaction_type = db.Column(db.String(32))
@@ -1451,7 +1452,7 @@ class ClientDocument(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     client_customer_code = db.Column(
-        db.String(6), db.ForeignKey("client.customer_code"), nullable=False, index=True
+        db.String(6), db.ForeignKey("account.customer_code"), nullable=False, index=True
     )
     policy_id = db.Column(db.Integer, db.ForeignKey("policy.id"), nullable=True, index=True)
     filename = db.Column(db.String(512), nullable=False)  # Stored filename on disk
@@ -1981,7 +1982,7 @@ class Document(db.Model):
     # Client documents (insurance-related)
     client_customer_code = db.Column(
         db.String(6), 
-        db.ForeignKey("client.customer_code", ondelete="CASCADE"),
+        db.ForeignKey("account.customer_code", ondelete="CASCADE"),
         nullable=True,
         index=True
     )
@@ -2429,7 +2430,7 @@ class CommercialApplication(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     client_customer_code = db.Column(
         db.String(6), 
-        db.ForeignKey("client.customer_code"), 
+        db.ForeignKey("account.customer_code"), 
         nullable=False,
         index=True
     )
@@ -3266,7 +3267,7 @@ class GoogleContactClient(db.Model):
     )
     customer_code     = db.Column(
         db.String(6),
-        db.ForeignKey('client.customer_code', ondelete='CASCADE'),
+        db.ForeignKey('account.customer_code', ondelete='CASCADE'),
         nullable=False,
         index=True,
     )
@@ -3502,7 +3503,7 @@ class Prospect(db.Model):
 
     # Conversion
     converted_at          = db.Column(db.DateTime)
-    converted_client_code = db.Column(db.String(6), db.ForeignKey('client.customer_code', ondelete='SET NULL'), nullable=True)
+    converted_client_code = db.Column(db.String(6), db.ForeignKey('account.customer_code', ondelete='SET NULL'), nullable=True)
 
     # Timestamps
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
@@ -3675,7 +3676,7 @@ class MarketingEmailSend(db.Model):
     id                    = db.Column(db.Integer, primary_key=True)
     campaign_id           = db.Column(db.Integer, db.ForeignKey('marketing_campaign.id',   ondelete='CASCADE'),  nullable=True, index=True)
     automation_id         = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='SET NULL'), nullable=True, index=True)
-    client_customer_code  = db.Column(db.String(6), db.ForeignKey('client.customer_code',  ondelete='SET NULL'), nullable=True, index=True)
+    client_customer_code  = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True, index=True)
     email_address         = db.Column(db.String(256), nullable=False)
     subject               = db.Column(db.String(256), nullable=False)
     # status: pending | sent | failed
@@ -3709,7 +3710,7 @@ class MarketingAutomationLog(db.Model):
 
     id                   = db.Column(db.Integer, primary_key=True)
     automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
-    client_customer_code = db.Column(db.String(6), db.ForeignKey('client.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
+    client_customer_code = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
     policy_id            = db.Column(db.Integer, db.ForeignKey('policy.id',               ondelete='SET NULL'), nullable=True)
     prospect_id          = db.Column(db.Integer, db.ForeignKey('prospects.id',            ondelete='SET NULL'), nullable=True,  index=True)
     trigger_date         = db.Column(db.Date,     nullable=False)

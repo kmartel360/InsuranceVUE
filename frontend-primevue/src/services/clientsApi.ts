@@ -266,6 +266,20 @@ export const clientsApi = {
   },
 
   // ─── Account Members ───────────────────────────────────────────
+  /** Search AccountMember records globally (across all accounts). */
+  searchMembers(params: {
+    q: string;
+    type?: "insured" | "contact" | "entity";
+    limit?: number;
+  }): Promise<(AccountMember & { client: { customer_code: string; name: string; customer_type: string | null; active: boolean } | null })[]> {
+    return api
+      .get<{ success: boolean; data: (AccountMember & { client: { customer_code: string; name: string; customer_type: string | null; active: boolean } | null })[] }>(
+        "/members/search",
+        { params },
+      )
+      .then((r) => r.data.data);
+  },
+
   listMembers(customerCode: string): Promise<AccountMember[]> {
     return api
       .get<{ success: boolean; data: AccountMember[] }>(`/clients/${customerCode}/members`)
@@ -293,6 +307,13 @@ export const clientsApi = {
 
   deleteMember(customerCode: string, memberId: number): Promise<void> {
     return api.delete(`/clients/${customerCode}/members/${memberId}`).then(() => undefined);
+  },
+
+  /** Generate a unique 6-digit customer code (server-side collision check). */
+  generateCode(): Promise<string> {
+    return api
+      .get<{ success: boolean; data: { customer_code: string } }>("/clients/generate-code")
+      .then((r) => r.data.data.customer_code);
   },
 
   // ─── Relationship types (lookup) ───────────────────────────────

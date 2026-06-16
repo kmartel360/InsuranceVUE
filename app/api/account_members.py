@@ -144,6 +144,77 @@ def _sync_client_address(client: models.Client) -> None:
         client.postal_code = addr['postal_code']
 
 
+# ── Member search (global) ────────────────────────────────────────────────────
+
+@member_bp.route('/members/search', methods=['GET'])
+def search_members():
+    """Global member search across all accounts.
+
+    Query params:
+      q        — search string (min 2 chars); matched against first_name, last_name,
+                 company_name, phones JSON text, emails JSON text
+      type     — optional filter: 'insured' | 'contact' | 'entity'
+      limit    — max results (default 20, max 50)
+
+    Response items include a `client` sub-object with customer_code, name, customer_type.
+    """
+    import sqlalchemy as sa
+
+    q = (request.args.get('q') or '').strip()
+    member_type_filter = request.args.get('type')
+    limit = min(int(request.args.get('limit', 20)), 50)
+
+    if len(q) < 2:
+        return jsonify({'success': True, 'data': []})
+
+    term = f'%{q}%'
+
+    query = (
+        models.AccountMember.query
+        .join(models.Client, models.AccountMember.customer_code == models.Client.customer_code)
+        .filter(
+            sa.or_(
+                models.AccountMember.first_name.ilike(term),
+                models.AccountMember.last_name.ilike(term),
+                models.AccountMember.company_name.ilike(term),
+                sa.cast(models.AccountMember.phones, sa.Text).ilike(term),
+                sa.cast(models.AccountMember.emails, sa.Text).ilike(term),
+                # Combined first+last name search
+                sa.func.concat(
+                    sa.func.coalesce(models.AccountMember.first_name, ''),
+                    ' ',
+                    sa.func.coalesce(models.AccountMember.last_name, '')
+                ).ilike(term),
+            )
+        )
+        .order_by(
+            models.AccountMember.is_primary.desc(),
+            models.AccountMember.last_name,
+            models.AccountMember.first_name,
+        )
+    )
+
+    if member_type_filter in ('insured', 'contact', 'entity'):
+        query = query.filter(models.AccountMember.member_type == member_type_filter)
+
+    members = query.limit(limit).all()
+
+    results = []
+    for m in members:
+        d = _member_schema.dump(m)
+        # Attach a lightweight client summary so the UI can show which account they belong to
+        c = m.client
+        d['client'] = {
+            'customer_code': c.customer_code,
+            'name': c.name,
+            'customer_type': c.customer_type,
+            'active': c.active,
+        } if c else None
+        results.append(d)
+
+    return jsonify({'success': True, 'data': results})
+
+
 # ── Member CRUD ───────────────────────────────────────────────────────────────
 
 @member_bp.route('/clients/<string:customer_code>/members', methods=['GET'])
