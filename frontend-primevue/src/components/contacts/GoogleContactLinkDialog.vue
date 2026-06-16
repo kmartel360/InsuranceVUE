@@ -1104,9 +1104,9 @@ function populateForms() {
   // If there's a chosen member, use their data as the app name/contact fields
   const m = chosenMember.value;
   appForm.value = {
-    first_name: m?.first_name ?? c.first_name ?? "",
-    last_name: m?.last_name ?? c.last_name ?? "",
-    company_name: c.company_name ?? "",
+    first_name: m?.first_name ?? "",
+    last_name: m?.last_name ?? "",
+    company_name: c.customer_type === "commercial" ? (c.name ?? "") : "",
     contact: c.contact ?? "",
     dob: m?.dob ? String(m.dob) : "",
     emails: (c.emails || []).map((e) => ({ type: e.type || "personal", email: e.email || "" })),

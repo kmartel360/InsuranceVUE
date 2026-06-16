@@ -70,7 +70,9 @@ def get_clients():
         models.Client,
         allowed_fields=['name', 'customer_code', 'email', 'phone', 'active', 
                         'province', 'city', 'customer_type', 'created_at', 'updated_at',
-                        'first_name', 'last_name', 'company_name', 'postal_code']
+                        'name', 'customer_code', 'email', 'phone', 'active',
+                        'province', 'city', 'customer_type', 'created_at', 'updated_at',
+                        'postal_code']
     )
     
     # Apply custom filters
@@ -164,8 +166,7 @@ def get_clients():
     
     # Build dynamic field list based on includes
     fields_to_include = [
-        'customer_code', 'name', 'customer_type', 'first_name', 'last_name',
-        'first_name_2', 'last_name_2', 'company_name', 'contact',
+        'customer_code', 'name', 'customer_type', 'contact',
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
         'active', 'created_at', 'updated_at', 'version'
@@ -258,11 +259,6 @@ def search_clients():
         models.Client.customer_code,
         models.Client.customer_type,
         models.Client.name,
-        models.Client.first_name,
-        models.Client.last_name,
-        models.Client.first_name_2,
-        models.Client.last_name_2,
-        models.Client.company_name,
         models.Client.contact,
         models.Client.phone,
         models.Client.email,
@@ -295,11 +291,6 @@ def search_clients():
         models.Client.customer_code,
         models.Client.customer_type,
         models.Client.name,
-        models.Client.first_name,
-        models.Client.last_name,
-        models.Client.first_name_2,
-        models.Client.last_name_2,
-        models.Client.company_name,
         models.Client.contact,
         models.Client.phone,
         models.Client.email,
@@ -341,7 +332,6 @@ def search_clients():
             'customer_code': client.customer_code,
             'customer_type': client.customer_type,
             'name': client.name,
-            'company_name': client.company_name,
             'email': client.email,
             'phone': client.primary_phone or client.phone,
             'city': client.city,
@@ -393,8 +383,7 @@ def get_client(customer_code):
     
     # Build dynamic field list based on includes
     fields_to_include = [
-        'customer_code', 'name', 'customer_type', 'first_name', 'last_name',
-        'first_name_2', 'last_name_2', 'company_name', 'contact',
+        'customer_code', 'name', 'customer_type', 'contact',
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
         'active', 'created_at', 'updated_at', 'version'
@@ -461,10 +450,9 @@ def update_client(customer_code):
 
     # Track changes for audit (capture old values before update)
     changes = {}
-    for field in ['customer_type', 'name', 'first_name', 'last_name', 'first_name_2', 
-                  'last_name_2', 'company_name', 'contact', 'phone', 'email', 
+    for field in ['customer_type', 'name', 'contact', 'phone', 'email',
                   'phones', 'emails',
-                  'address', 'address1', 'address2', 'city', 'province', 
+                  'address', 'address1', 'address2', 'city', 'province',
                   'postal_code', 'active']:
         if field in request_data:
             old_value = getattr(existing_client, field)

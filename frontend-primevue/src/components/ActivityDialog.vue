@@ -409,7 +409,7 @@ async function populateClient(code: string, name?: string | null) {
   } else {
     try {
       const client = await clientsApi.get(code);
-      const label = `${code} — ${client.name ?? [client.first_name, client.last_name].filter(Boolean).join(" ") ?? ""}`;
+      const label = `${code} — ${client.name ?? ""}`;
       clientSearch.value = { label, value: code };
       clientSuggestions.value = [{ label, value: code }];
     } catch {

@@ -535,13 +535,7 @@ class Client(db.Model):
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)
     customer_type = db.Column(db.String(16))  # 'personal' or 'commercial'
-    name = db.Column(db.String(128), nullable=False)
-    first_name = db.Column(db.String(64))
-    last_name = db.Column(db.String(64))
-    # Second person (e.g., spouse for joint policies)
-    first_name_2 = db.Column(db.String(64))
-    last_name_2 = db.Column(db.String(64))
-    company_name = db.Column(db.String(128))
+    name = db.Column(db.String(128), nullable=False)  # computed from AccountMember records
     contact = db.Column(db.String(128))
     phone = db.Column(db.String(64))  # Legacy single phone field (deprecated, use phones JSON)
     email = db.Column(db.String(256))  # Legacy single email field (deprecated, use emails JSON)

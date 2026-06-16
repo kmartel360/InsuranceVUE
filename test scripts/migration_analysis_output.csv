@@ -1,0 +1,244 @@
+customer_code,customer_type,name,active,action,migration_needed,flat_first_name,flat_last_name,flat_first_name_2,flat_last_name_2,flat_company_name,cnt_entity,cnt_insured,cnt_contact,cnt_total,contact_data_to_migrate
+002484,personal,Liberio Amaral & Nancy Amaral,True,OK_insured,False,Liberio,Amaral,,,,0,2,0,2,address
+009797,personal,"Brown, Steve",True,OK_insured,False,Steve,Brown,,,,0,1,0,1,address
+012156,personal,"Cater, Vanessa",True,OK_insured,False,Vanessa,Cater,,,,0,1,0,1,none
+014890,personal,"Compton, Jonathan",True,OK_insured,False,Jonathan,Compton,,,,0,1,0,1,address
+020908,commercial,Eclipse Roofing Ltd.,True,OK_entity,False,Eduart,Gjoshi,,,Eclipse Roofing Ltd.,1,0,2,3,"address, phones_json(1), emails_json(1)"
+021854,commercial,Eurotech Roofing Ltd.,True,OK_entity,False,,,,,,1,0,1,2,address
+048849,personal,"Milostivyi, Alexander",True,OK_insured,False,Alexander,Milostivyi,,,,0,1,0,1,address
+052885,commercial,NMK Foods ,True,OK_entity,False,Adnan,Foods,,,NMK Foods ,1,0,1,2,"address, emails_json(1)"
+077115,commercial,Viva Electrical Contractors,True,OK_entity,False,Ann-marie,Pereira,,,Viva Electrical Contractors,1,0,1,2,"address, phones_json(1), emails_json(1)"
+093180,commercial,Ultra Weld,True,OK_entity,False,,,,,Ultra Weld,1,0,0,1,none
+100809,commercial,Churchill McLaughlin Property Management Specialists Ltd,True,OK_entity,False,,,,,Churchill McLaughlin Property Management Specialists Ltd,1,0,0,1,"address, emails_json(1)"
+106868,personal,Adam Platek,True,OK_insured,False,Adam,Platek,,,,0,1,0,1,phones_json(1)
+113502,personal,"McGuire, Veronica",True,OK_insured,False,Veronica,McGuire,,,,0,1,0,1,none
+115409,personal,Greg Villamere,True,OK_insured,False,Greg,Villamere,,,,0,1,0,1,"address, phones_json(1)"
+116729,personal,"Amaral, Eduardo",True,OK_insured,False,Eduardo,Amaral,,,,0,1,0,1,none
+119769,commercial,Raytech Forklift Service Ltd,True,OK_entity,False,,,,,Raytech Forklift Service Ltd,1,0,1,2,"address, emails_json(1)"
+121819,commercial,Xpress24 Restoration Inc,True,OK_entity,False,,,,,Xpress24 Restoration Inc,1,0,0,1,none
+123778,commercial,Euro-tech Roofing Supplies Ltd,True,OK_entity,False,,,,,Euro-tech Roofing Supplies Ltd,1,0,0,1,address
+128348,personal,"Duro, llirjan",True,OK_insured,False,llirjan,Duro,,,,0,1,0,1,address
+129852,personal,"Chislett, Patricia",True,OK_insured,False,Patricia,Chislett,,,,0,1,0,1,address
+135065,personal,"Trivedi, Bhupendra",True,OK_insured,False,Bhupendra,Trivedi,,,,0,1,0,1,address
+137811,commercial,Rego's Building Maintenance,True,OK_entity,False,,,,,Rego's Building Maintenance,1,0,1,2,address
+139401,personal,"Quartarone, Antonino",True,OK_insured,False,Antonino,Quartarone,,,,0,1,0,1,none
+143308,personal,"Fonseca, Laurie",True,OK_insured,False,Laurie,Fonseca,,,,0,1,0,1,none
+151254,personal,"Benevides-Sousa, Helder",True,OK_insured,False,Helder,Benevides-Sousa,,,,0,1,0,1,none
+152548,personal,"Brown, Stephen",True,OK_insured,False,Stephen,Brown,,,,0,1,0,1,none
+158317,personal,Kevin Martel,True,OK_insured,False,Kevin,Martel,,,,0,1,0,1,"address, phones_json(1), emails_json(1), legacy_phone, legacy_email"
+159777,personal,"Naykalyk, Lawernce",True,OK_insured,False,Lawernce,Naykalyk,,,,0,1,0,1,address
+160681,commercial,Raytech Forklift Service ltd,True,OK_entity,False,,,,,Raytech Forklift Service ltd,1,0,0,1,address
+161562,commercial,Puppy Play Time Inc,True,OK_entity,False,,,,,Puppy Play Time Inc,1,0,0,1,none
+163872,personal,"Barnett, William",True,OK_insured,False,William,Barnett,,,,0,1,0,1,none
+166108,personal,"Nuri, Oguzhan",True,OK_insured,False,Oguzhan,Nuri,,,,0,1,0,1,address
+169782,personal,"Watts, Micaela",True,OK_insured,False,Micaela,Watts,,,,0,1,0,1,none
+174085,personal,"Pashollari, Alfons",True,OK_insured,False,Alfons,Pashollari,,,,0,1,0,1,none
+176957,personal,"Ronan, David",True,OK_insured,False,David,Ronan,,,,0,1,0,1,none
+177622,personal,"Davidson, Gavin",True,OK_insured,False,Gavin,Davidson,,,,0,1,0,1,none
+181926,personal,"Nagy, Andrew",True,OK_insured,False,Andrew,Nagy,,,,0,1,0,1,none
+188015,commercial,Premium Construction Roofing Ltd - OLD,False,OK_entity,False,,,,,Premium Construction Roofing Ltd - OLD,1,0,0,1,address
+189674,personal,"Potoczny, Wlodzimierz",True,OK_insured,False,Wlodzimierz,Potoczny,,,,0,1,0,1,none
+191146,personal,"Cipriano, Alexandra",True,OK_insured,False,Alexandra,Cipriano,,,,0,1,0,1,none
+195387,personal,"Bell, Mandy",True,OK_insured,False,Mandy,Bell,Robert,Coyle,,0,2,0,2,address
+198576,personal,Chris Belore,True,OK_insured,False,Chris,Belore,Lynn,Belore,,0,2,0,2,"address, phones_json(1)"
+200796,personal,"Bui, Thanh",True,OK_insured,False,Thanh,Bui,,,,0,1,0,1,none
+202297,personal,"Chivers, Darren",True,OK_insured,False,Darren,Chivers,,,,0,1,0,1,none
+204125,personal,"Buchanan, Curtis",True,OK_insured,False,Curtis,Buchanan,,,,0,1,0,1,none
+206779,commercial,WallTec 80 Inc,True,OK_entity,False,,,,,WallTec 80 Inc,1,0,0,1,none
+221429,commercial,De Sousa Custom Builds Ltd,True,OK_entity,False,,,,,De Sousa Custom Builds Ltd,1,0,0,1,address
+225563,commercial,Freshly Made Inc.,True,OK_entity,False,,,,,Freshly Made Inc.,1,0,0,1,none
+232111,personal,"Petrov, Bodgan",True,OK_insured,False,Bodgan,Petrov,,,,0,1,0,1,address
+235487,commercial,2253245 Ontario Inc.,True,OK_entity,False,,,,,2253245 Ontario Inc.,1,0,0,1,none
+236984,personal,Barb Fuller,True,OK_insured,False,Barb,Fuller,,,,0,1,0,1,none
+238110,personal,"Cipriano, Johnathan",True,OK_insured,False,Johnathan,Cipriano,,,,0,1,0,1,none
+242711,commercial,RD Superior Mobile Services Inc.,True,OK_entity,False,,,,,RD Superior Mobile Services Inc.,1,0,0,1,none
+245044,commercial,MMMP Holding Inc,True,OK_entity,False,,,,,MMMP Holding Inc,1,0,1,2,"address, emails_json(1)"
+246789,personal,"Eliadis, Cassandra",True,OK_insured,False,Cassandra,Eliadis,,,,0,1,0,1,none
+251675,personal,"Del Rosario, Nellie",True,OK_insured,False,Nellie,Del Rosario,,,,0,1,0,1,none
+252780,personal,"Lancaster, Krista",True,OK_insured,False,Krista,Lancaster,,,,0,1,0,1,none
+255580,personal,"Mangialardo, Michael",True,OK_insured,False,Michael,Mangialardo,,,,0,1,0,1,none
+255682,personal,"Hendrickson, Sherry",True,OK_insured,False,Sherry,Hendrickson,,,,0,1,0,1,none
+260136,personal,"Scott, William",True,OK_insured,False,William,Scott,,,,0,1,0,1,address
+260209,personal,"Gjoshi, Altin",True,OK_insured,False,Altin,Gjoshi,,,,0,1,0,1,none
+261689,personal,"Brod, Edit",False,OK_insured,False,Edit,Brod,,,,0,1,0,1,address
+265320,personal,"Amaral, Maria",True,OK_insured,False,Maria,Amaral,,,,0,1,0,1,none
+266893,commercial,Brad Furlong,True,OK_entity,False,Brad - Michelle,Furlong,,,Brad Furlong,1,0,1,2,"address, phones_json(1)"
+267717,personal,Jason Toering,True,OK_insured,False,Jason,Toering,,,,0,1,0,1,phones_json(1)
+268243,personal,"Mcadam, Simone",True,OK_insured,False,Simone,Mcadam,,,,0,1,0,1,none
+268422,personal,"Gjoshi, Eduart",True,OK_insured,False,Eduart,Gjoshi,,,,0,1,0,1,address
+271685,personal,"Bardales, Mariela",True,OK_insured,False,Mariela,Bardales,,,,0,1,0,1,none
+276842,personal,"Chislett, Michael",True,OK_insured,False,Michael,Chislett,,,,0,1,0,1,none
+277030,personal,"Locz,John",True,OK_insured,False,John,Locz,,,,0,1,0,1,none
+277213,personal,"Schuller, Leonard",True,OK_insured,False,Leonard,Schuller,,,,0,1,0,1,none
+284769,commercial,Michael Schamber Audiology,True,OK_entity,False,,,,,Michael Schamber Audiology,1,0,0,1,address
+288566,commercial,Trademasters Roofing Inc,True,OK_entity,False,,,,,Trademasters Roofing Inc,1,0,0,1,none
+291320,commercial,2403057 Ontario Inc,True,OK_entity,False,,,,,2403057 Ontario Inc,1,0,0,1,none
+299135,personal,"Bourgoin, Norm",True,OK_insured,False,Norm,Bourgoin,,,,0,1,0,1,none
+300033,personal,"Lampert, Victor",True,OK_insured,False,Victor,Lampert,,,,0,1,0,1,address
+300256,personal,"Facchini, Ronald",True,OK_insured,False,Ronald,Facchini,,,,0,1,0,1,none
+304937,commercial,ARED Construction Inc,True,OK_entity,False,Altin,Gjoshi,,,ARED Construction Inc,1,0,1,2,phones_json(1)
+316834,personal,"Najmullaha, Pacha",True,OK_insured,False,Pacha,Najmullaha,,,,0,1,0,1,none
+318810,commercial,Computer Paper Converters Inc,True,OK_entity,False,,,,,Computer Paper Converters Inc,1,0,0,1,address
+320788,personal,Valdo Melo,True,OK_insured,False,Valdo,Melo,,,,0,1,0,1,phones_json(1)
+321887,commercial,S&G Roofing,True,OK_entity,False,,,,,S&G Roofing,1,0,0,1,address
+328930,personal,"Sufaj, Miro",True,OK_insured,False,Miro,Sufaj,,,,0,1,0,1,none
+329611,personal,"Facchini, Luigi",True,OK_insured,False,Luigi,Facchini,,,,0,1,0,1,address
+330188,personal,"Gaiter, Colin",True,OK_insured,False,Colin,Gaiter,,,,0,1,0,1,none
+335032,commercial,MBS Roofing LTD,True,OK_entity,False,,,,,MBS Roofing LTD,1,0,1,2,address
+338424,personal,"Cameron, Karlee",True,OK_insured,False,Karlee,Cameron,,,,0,1,0,1,none
+342200,personal,"Helvoort, Nathan",True,OK_insured,False,Nathan,Helvoort,,,,0,1,0,1,none
+343047,personal,Bernd Schumann,True,OK_insured,False,Bernd,Schumann,,,,0,1,0,1,none
+344516,commercial,SVS Rehab Inc,True,OK_entity,False,,,,,SVS Rehab Inc,1,0,1,2,"address, emails_json(1)"
+345070,commercial,RM Custom Display Inc.,True,OK_entity,False,,,,,RM Custom Display Inc.,1,0,0,1,none
+345767,personal,"Petel, Blake",True,OK_insured,False,Blake,Petel,,,,0,1,0,1,"address, emails_json(1)"
+346286,personal,"Shima, Gresi",True,OK_insured,False,Gresi,Shima,,,,0,1,0,1,address
+347078,commercial,Kozel Roofing,True,OK_entity,False,,,,,Kozel Roofing,1,0,1,2,address
+347926,commercial,Ray Jones,True,OK_entity,False,,,,,Ray Jones,1,0,0,1,none
+349450,personal,"Church, Kathryn",True,OK_insured,False,Kathryn,Church,,,,0,1,0,1,"address, phones_json(1)"
+351049,personal,"Norman, Charlotte",True,OK_insured,False,Charlotte,Norman,,,,0,1,0,1,address
+353619,personal,"moura, Adelia",True,OK_insured,False,Adelia,moura,,,,0,1,0,1,none
+355631,commercial,1001454069 ONTARIO INC. operating as Focal Tow ,True,OK_entity,False,,,,,1001454069 ONTARIO INC. operating as Focal Tow ,1,0,1,2,"address, emails_json(1)"
+358753,personal,"Deanovic, Daniel",True,OK_insured,False,Daniel,Deanovic,,,,0,1,0,1,none
+358827,personal,"Coram, Natalie",True,OK_insured,False,Natalie,Coram,,,,0,1,0,1,none
+364322,personal,Kurtis Chong,True,OK_insured,False,,,,,,0,1,0,1,none
+368298,commercial,1000654571 Ontario Inc,False,OK_entity,False,,,,,1000654571 Ontario Inc,1,0,0,1,address
+378648,personal,Laura De Hart & Ken De Hart,True,OK_insured,False,Laura,De Hart,,,,0,2,0,2,phones_json(1)
+379639,personal,"Sousa, Antonio",True,OK_insured,False,Antonio,Sousa,,,,0,1,0,1,none
+381960,personal,"Gailer, Colin",True,OK_insured,False,Colin,Gailer,,,,0,1,0,1,none
+399567,commercial,Mirya Hardwood Floor and Stairs,True,OK_entity,False,,,,,Mirya Hardwood Floor and Stairs,1,0,0,1,none
+403137,commercial,Realty Pros Real Estate Inc,True,OK_entity,False,,,,,Realty Pros Real Estate Inc,1,0,0,1,none
+404602,personal,"Moloney, Mark",True,OK_insured,False,Mark,Moloney,,,,0,1,0,1,none
+406232,commercial,Eclipse Home Buildings Inc,True,OK_entity,False,,,,,Eclipse Home Buildings Inc,1,0,0,1,none
+412413,personal,Christopher Findley,True,OK_insured,False,Christopher,Findley,,,,0,1,0,1,phones_json(1)
+422520,commercial,Aere Dynasty Services,True,OK_entity,False,,,,,Aere Dynasty Services,1,0,0,1,none
+422714,personal,"Bouma, Peter",True,OK_insured,False,Peter,Bouma,,,,0,1,0,1,none
+425641,personal,"Fonseca, Francisco",False,OK_insured,False,Francisco,Fonseca,,,,0,1,0,1,address
+431234,personal,"Ankenmann, Gary",True,OK_insured,False,Gary,Ankenmann,,,,0,1,0,1,none
+436718,commercial,1730745 Ontario Inc. o/a The Dizzy,True,OK_entity,False,,,,,1730745 Ontario Inc. o/a The Dizzy,1,0,1,2,"address, emails_json(1), legacy_phone, legacy_email"
+447037,personal,"De Sousa, Joanne",True,OK_insured,False,Joanne,De Sousa,,,,0,1,0,1,none
+449521,personal,"Wafa, Tabish & Tapesh",True,OK_insured,False,Tabish,Wafa,Tapesh,Wafa,,0,2,0,2,address
+451114,personal,"Rawn, David",True,OK_insured,False,David,Rawn,,,,0,1,0,1,none
+453328,personal,"Fink, Mary & Andaloro, Brian",True,OK_insured,False,Mary,Fink,Brian,Andaloro,,0,2,0,2,address
+455876,personal,James Andaloro & Jack Andaloro,True,OK_insured,False,James,Andaloro,Jack,Andaloro,,0,2,0,2,"address, emails_json(2)"
+458354,personal,"Barnett, Allen",True,OK_insured,False,Allen,Barnett,,,,0,1,0,1,none
+464723,personal,Karen Grujic,True,OK_insured,False,,,,,,0,1,0,1,none
+467391,personal,"Del Mei, Natalie",False,OK_insured,False,Natalie,Del Mei,,,,0,1,0,1,address
+468776,personal,"Tawfik, Mark",True,OK_insured,False,Mark,Tawfik,,,,0,1,0,1,none
+472362,commercial,Ultimate Fades Inc.,True,OK_entity,False,,,,,Ultimate Fades Inc.,1,0,1,2,address
+472418,personal,"Evans, Debra",True,OK_insured,False,Debra,Evans,,,,0,1,0,1,none
+480082,personal,Thomas Balint,True,OK_insured,False,Thomas,Balint,,,,0,1,0,1,phones_json(1)
+487994,personal,"Roke, Dorothy",True,OK_insured,False,Dorothy,Roke,,,,0,1,0,1,none
+488425,personal,"Belore, Lindsey",True,OK_insured,False,Lindsey,Belore,,,,0,1,0,1,address
+488480,personal,"Barnett, Melony",True,OK_insured,False,Melony,Barnett,,,,0,1,0,1,none
+491189,personal,"Curry, Carter",True,OK_insured,False,Carter,Curry,,,,0,1,0,1,none
+492267,personal,William Munroe,True,OK_insured,False,,,,,,0,1,0,1,none
+500364,commercial,2740686 Ontario Inc.,True,OK_entity,False,,,,,2740686 Ontario Inc.,1,0,0,1,none
+500894,personal,"Rusha, Alqi",True,OK_insured,False,Alqi,Rusha,,,,0,1,0,1,none
+504712,commercial,2533219 Ontario Inc O/A DirectFlooringDeals,True,OK_entity,False,,,,,2533219 Ontario Inc O/A DirectFlooringDeals,1,0,1,2,"address, legacy_phone, legacy_email"
+505584,personal,"Ahmed, Rauf",True,OK_insured,False,Rauf,Ahmed,,,,0,1,0,1,address
+508367,personal,"Duro, Santiago",True,OK_insured,False,Santiago,Duro,,,,0,1,0,1,none
+512224,personal,"Parsons, Don",True,OK_insured,False,Don,Parsons,,,,0,1,0,1,none
+517006,personal,Andrew Hamilton,True,OK_insured,False,Andrew,Hamilton,,,,0,1,0,1,address
+517849,personal,"Watts, Ron & Elizabeth",True,OK_insured,False,Ron & Elizabeth,Watts,,,,0,1,0,1,none
+524987,personal,"Neufeld, Shirley",True,OK_insured,False,Shirley,Neufeld,,,,0,1,0,1,none
+525032,personal,"Adams, Tyler",True,OK_insured,False,Tyler,Adams,,,,0,1,0,1,address
+534690,commercial,Michael Jones,True,OK_entity,False,,,,,Michael Jones,1,0,0,1,none
+538966,personal,"Zelaya, Jose",True,OK_insured,False,Jose,Zelaya,,,,0,1,0,1,none
+547678,commercial,R.DEE's Truck\Trailer Inc,True,OK_entity,False,,,,,R.DEE's Truck\Trailer Inc,1,0,1,2,"address, emails_json(2)"
+556319,commercial,Andrew's Kitchen Renovation,True,OK_entity,False,,,,,Andrew's Kitchen Renovation,1,0,0,1,address
+562056,personal,"Addante, Jessica",True,OK_insured,False,Jessica,Addante,,,,0,1,0,1,none
+563068,commercial,Zachery Boldt,True,OK_entity,False,,,,,Zachery Boldt,1,0,0,1,none
+576635,personal,"Ruelas, Jonathan",True,OK_insured,False,Jonathan,Ruelas,,,,0,1,0,1,none
+581729,commercial,Imperial Forklift Equipment Inc.,True,OK_entity,False,,,,,Imperial Forklift Equipment Inc.,1,0,0,1,none
+583320,commercial,Safina Textiles Inc,True,OK_entity,False,,,,,Safina Textiles Inc,1,0,0,1,none
+585572,personal,Sandra Kitching,True,OK_insured,False,Sandra,Kitching,,,,0,1,0,1,address
+586138,personal,"De Sousa, Paul",True,OK_insured,False,Paul,De Sousa,,,,0,1,0,1,none
+587462,commercial,2548879 Ontario Inc. O/A The Detail Pros,True,OK_entity,False,,,,,2548879 Ontario Inc. O/A The Detail Pros,1,0,1,2,"address, legacy_phone, legacy_email"
+590780,personal,"Ottaviano, Caterina",True,OK_insured,False,Caterina,Ottaviano,,,,0,1,0,1,none
+606179,personal,"Chapman, Laura",True,OK_insured,False,Laura,Chapman,,,,0,1,0,1,none
+608742,personal,"Hoffmann, Karol",True,OK_insured,False,Karol,Hoffmann,,,,0,1,0,1,none
+611437,commercial,DNA Drains And Plumbers Services,True,OK_entity,False,,,,,DNA Drains And Plumbers Services,1,0,0,1,none
+611489,personal,"Parsons, Robert",True,OK_insured,False,Robert,Parsons,,,,0,1,0,1,none
+613833,personal,"Mackay, Jason",True,OK_insured,False,Jason,Mackay,,,,0,1,0,1,none
+616721,commercial,S-Force Autotech Inc,True,OK_entity,False,,,,,S-Force Autotech Inc,1,0,0,1,none
+619885,commercial,3394603 Canada Inc,True,OK_entity,False,,,,,3394603 Canada Inc,1,0,1,2,"address, legacy_email"
+622910,personal,"Mortimer, David",True,OK_insured,False,David,Mortimer,,,,0,1,0,1,none
+624040,personal,"Proulx, James",True,OK_insured,False,James,Proulx,,,,0,1,0,1,none
+629895,commercial,Eclipse Home Building Ltd,True,OK_entity,False,,,,,Eclipse Home Building Ltd,1,0,0,1,none
+642505,personal,Scott & Sheri Wark,True,OK_insured,False,Scott & Sheri,Wark,,,,0,1,0,1,phones_json(1)
+646711,personal,"Chislett, Tracey",True,OK_insured,False,Tracey,Chislett,,,,0,1,0,1,none
+650743,commercial,1893846 Ontario Inc o/a Riviera Roofing,True,OK_entity,False,,,,,1893846 Ontario Inc o/a Riviera Roofing,1,0,1,2,"address, emails_json(1)"
+654193,commercial,Trademasters Roofing Inc,True,OK_entity,False,,,,,Trademasters Roofing Inc,1,0,1,2,address
+667027,personal,"Pinheiro, Jennifer",True,OK_insured,False,Jennifer,Pinheiro,,,,0,1,0,1,none
+672279,commercial,1001222106 Ontario Inc,True,OK_entity,False,,,,,1001222106 Ontario Inc,1,0,0,1,none
+676507,commercial,Marinko Buric,True,OK_entity,False,Marinko,Buric,,,Marinko Buric,1,0,2,3,"address, legacy_phone, legacy_email"
+678679,personal,"Renzulli, Domenico",True,OK_insured,False,Domenico,Renzulli,,,,0,1,0,1,none
+681660,personal,"Careri, Teressa",True,OK_insured,False,Teressa,Careri,,,,0,1,0,1,address
+688675,personal,"Yikes, Danny",False,OK_insured,False,Danny,Yikes,,,,0,1,0,1,address
+699631,personal,"Jasinski, Jonathan",True,OK_insured,False,Jonathan,Jasinski,,,,0,1,0,1,none
+705828,commercial,Alltech Aluminum Roofing Inc,True,OK_entity,False,Viktor,,,,Alltech Aluminum Roofing Inc,1,0,1,2,"address, phones_json(1), emails_json(1)"
+713225,personal,William Whalen,True,OK_insured,False,William,Whalen,,,,0,1,0,1,phones_json(2)
+717394,commercial,Premium Construction Roofing,True,OK_entity,False,,,,,Premium Construction Roofing,1,0,0,1,address
+720496,personal,"Pageau, Eva",True,OK_insured,False,Eva,Pageau,,,,0,1,0,1,none
+729390,personal,"Dcruz, Clyde",True,OK_insured,False,Clyde,Dcruz,,,,0,1,0,1,none
+730244,personal,"Thompson, Alan",True,OK_insured,False,Alan,Thompson,,,,0,1,0,1,none
+731696,personal,"Lancaster, Dakota",True,OK_insured,False,Dakota,Lancaster,,,,0,1,0,1,none
+735900,personal,"Hackett, John",True,OK_insured,False,John,Hackett,,,,0,1,0,1,none
+742394,personal,"Campbell, Rowan",True,OK_insured,False,Rowan,Campbell,,,,0,1,0,1,none
+746287,personal,"Vidhani, Emanuela & Mebelli, Eoglent",True,OK_insured,False,Emanuela,Vidhani,Eoglent,Mebelli,,0,2,0,2,address
+751463,personal,"Godinho, Amanda",True,OK_insured,False,Amanda,Godinho,,,,0,1,0,1,none
+753948,personal,"Evans, Clive",True,OK_insured,False,Clive,Evans,,,,0,1,0,1,none
+756617,commercial,Tuy Nguyen,True,OK_entity,False,,,,,Tuy Nguyen,1,0,0,1,none
+757957,personal,"Kirkpatrick, Ashley",True,OK_insured,False,Ashley,Kirkpatrick,,,,0,1,0,1,none
+761363,personal,"Mcewin, Sarah",True,OK_insured,False,Sarah,Mcewin,,,,0,1,0,1,none
+763281,personal,Aiysha Upal,True,OK_insured,False,Aiysha,Upal,,,,0,1,0,1,phones_json(1)
+763542,personal,"Mackay, Magdalena",True,OK_insured,False,Magdalena,Mackay,,,,0,1,0,1,address
+769243,personal,Angela Symdo,True,OK_insured,False,Angela,Symdo,,,,0,1,0,1,address
+770133,personal,"Eliadis, Larry",True,OK_insured,False,Larry,Eliadis,,,,0,1,0,1,none
+771325,personal,"Campbell, Vincent",True,OK_insured,False,Vincent,Campbell,,,,0,1,0,1,none
+771991,commercial,DNA Drains and Plumbing Services In,True,OK_entity,False,,,,,DNA Drains and Plumbing Services In,1,0,0,1,none
+782522,personal,Monica Szymenko,True,OK_insured,False,Monica,Szymenko,,,,0,1,0,1,"address, phones_json(1)"
+783599,commercial,Cipriano Construction Inc,True,OK_entity,False,,,,,Cipriano Construction Inc,1,0,0,1,none
+785885,personal,Carlos Cruz Alverez,True,OK_insured,False,Carlos,Cruz Alverez,,,,0,1,0,1,"address, phones_json(1), emails_json(1)"
+797665,personal,"Cipriano, Fernando",True,OK_insured,False,Fernando,Cipriano,,,,0,1,0,1,none
+797678,personal,"Duro, Ilirjan",True,OK_insured,False,Ilirjan,Duro,,,,0,1,0,1,none
+797693,personal,"Roy, Matt",True,OK_insured,False,Matt,Roy,,,,0,1,0,1,none
+803213,personal,"Chislett, Patricia",True,OK_insured,False,Patricia,Chislett,,,,0,1,0,1,none
+805198,personal,"Glynn, Allison",True,OK_insured,False,Allison,Glynn,,,,0,1,0,1,none
+812628,commercial,2313296 Ontario Inc. o/a Pro Detailing Supplies,True,OK_entity,False,,,,,2313296 Ontario Inc. o/a Pro Detailing Supplies,1,0,1,2,"address, phones_json(1), legacy_phone"
+813382,personal,Denise Correia,True,OK_insured,False,Denise,Correia,,,,0,1,0,1,"phones_json(1), emails_json(1)"
+818135,personal,"Chabilal Khan, Saleena",True,OK_insured,False,Saleena,Chabilal Khan,,,,0,1,0,1,none
+820040,commercial,I & V Holdings Inc,True,OK_entity,False,,,,,I & V Holdings Inc,1,0,0,1,none
+833090,commercial,Sterling Restoration & PM Inc,True,OK_entity,False,,,,,Sterling Restoration & PM Inc,1,0,0,1,address
+834202,commercial,Terra Torque Contracting Ltd.,True,OK_entity,False,,,,,Terra Torque Contracting Ltd.,1,0,0,1,address
+842254,personal,"Horst, Ashley",True,OK_insured,False,Ashley,Horst,,,,0,1,0,1,address
+851803,personal,"Amaral, Nancy & Liberio",True,OK_insured,False,Nancy,Amaral,Liberio,Amaral,,0,2,0,2,"address, phones_json(1), emails_json(1)"
+852784,personal,"Florio, Carmine",True,OK_insured,False,Carmine,Florio,,,,0,1,0,1,none
+854476,commercial,Royal Pro Services Ltd,True,OK_entity,False,,,,,Royal Pro Services Ltd,1,0,1,2,address
+858432,personal,"Wawrynchuk, Tish",True,OK_insured,False,Tish,Wawrynchuk,,,,0,1,0,1,none
+859859,commercial,Ultra Stainless Process Welding,True,OK_entity,False,,,,,Ultra Stainless Process Welding,1,0,0,1,none
+862711,personal,"Chislett, Trevor",True,OK_insured,False,Trevor,Chislett,,,,0,1,0,1,none
+868180,commercial,Kidz Korner Incorporated,True,OK_entity,False,,,,,Kidz Korner Incorporated,1,0,0,1,none
+876923,personal,"Kitching, Dakota",True,OK_insured,False,Dakota,Kitching,,,,0,1,0,1,none
+884120,personal,"Broci, Edit",True,OK_insured,False,Edit,Broci,,,,0,1,0,1,address
+888887,commercial,Commercial Ltd - Test Client,True,OK_entity,False,,,,,Commercial Ltd - Test Client,1,0,0,1,address
+894487,personal,"Grujic, Steve",True,OK_insured,False,Steve,Grujic,,,,0,1,0,1,none
+894557,personal,"Day, Cassandra",True,OK_insured,False,Cassandra,Day,,,,0,1,0,1,none
+899356,personal,"Monterosso, Luis",True,OK_insured,False,Luis,Monterosso,,,,0,1,0,1,address
+900904,personal,"Paladino, Alessandro",True,OK_insured,False,Alessandro,Paladino,,,,0,1,0,1,none
+916887,commercial,Anu Raina Designs Inc.,True,OK_entity,False,,,,,Anu Raina Designs Inc.,1,0,0,1,address
+932166,commercial,TNM Polishing Inc,True,OK_entity,False,,,,,TNM Polishing Inc,1,0,0,1,none
+935559,commercial,RC Stone Inc.,True,OK_entity,False,,,,,RC Stone Inc.,1,0,0,1,none
+936282,commercial,Blue Zone Courts Inc,True,OK_entity,False,,,,,Blue Zone Courts Inc,1,0,0,1,none
+937141,personal,"Prieur, Jocelyn",True,OK_insured,False,Jocelyn,Prieur,,,,0,1,0,1,none
+938028,personal,"Foley, Phil",True,OK_insured,False,Phil,Foley,,,,0,1,0,1,none
+938609,personal,"Fonseca, Laurie",True,OK_insured,False,Laurie,Fonseca,,,,0,1,0,1,"address, emails_json(1)"
+945385,personal,"Ylkos, Danny",True,OK_insured,False,Danny,Ylkos,,,,0,1,0,1,none
+957201,personal,"Boldt, Larry",True,OK_insured,False,Larry,Boldt,,,,0,1,0,1,address
+973123,personal,Ed Rieckelman & Tracy Rieckelman,True,OK_insured,False,Edward,Rieckelman,Tracy,Rieckelman,,0,2,0,2,address
+973715,commercial,Brad Furlong 0/A Rhino Waterproofi,True,OK_entity,False,,,,,Brad Furlong 0/A Rhino Waterproofi,1,0,0,1,"address, emails_json(1)"
+978482,personal,Siegfried Pflanzer,True,OK_insured,False,Siegfried,Pflanzer,,,,0,1,0,1,phones_json(1)
+989660,commercial,Kashish Kollections,True,OK_entity,False,,,,,Kashish Kollections,1,0,0,1,none
+991510,personal,"Mcnutt, William",True,OK_insured,False,William,Mcnutt,,,,0,1,0,1,none
+994545,personal,"Elezi, Etna",True,OK_insured,False,Etna,Elezi,,,,0,1,0,1,none
+995060,personal,"Racki, Vlasta",True,OK_insured,False,Vlasta,Racki,,,,0,1,0,1,address

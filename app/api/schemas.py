@@ -64,11 +64,6 @@ class ClientSchema(ma.SQLAlchemySchema):
     customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
     customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial', 'farm']))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
-    first_name = ma.auto_field(validate=validate.Length(max=100))
-    last_name = ma.auto_field()
-    first_name_2 = ma.auto_field()
-    last_name_2 = ma.auto_field()
-    company_name = ma.auto_field()
     contact = ma.auto_field()
     
     # New JSON fields (preferred)
@@ -379,9 +374,9 @@ class ClientActivitySchema(ma.SQLAlchemySchema):
     closed_by_username = fields.Method('get_closed_by_username', dump_only=True)
     
     def get_client_name(self, obj):
-        """Get client company_name or name"""
+        """Get client name"""
         if obj.client:
-            return obj.client.company_name or obj.client.name
+            return obj.client.name
         return None
     
     def get_policy_number(self, obj):

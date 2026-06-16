@@ -822,9 +822,9 @@ function populateForms() {
   }
 
   appForm.value = {
-    first_name: (usesMember ? m!.first_name : c.first_name) ?? "",
-    last_name: (usesMember ? m!.last_name : c.last_name) ?? "",
-    company_name: c.company_name ?? "",
+    first_name: (usesMember ? m!.first_name : null) ?? "",
+    last_name: (usesMember ? m!.last_name : null) ?? "",
+    company_name: c.customer_type === "commercial" ? (c.name ?? "") : "",
     contact: c.contact ?? "",
     dob: (usesMember ? m!.dob : null) ? String(usesMember ? m!.dob : null) : "",
     emails: ((usesMember ? m!.emails : c.emails) || []).map((e) => ({

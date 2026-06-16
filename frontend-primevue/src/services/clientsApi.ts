@@ -82,11 +82,6 @@ export interface Client {
   customer_code: string;
   customer_type: "personal" | "commercial" | null;
   name: string;
-  first_name: string | null;
-  last_name: string | null;
-  first_name_2: string | null;
-  last_name_2: string | null;
-  company_name: string | null;
   contact: string | null;
   /** Legacy single phone — prefer phones[] */
   phone: string | null;
@@ -120,9 +115,6 @@ export interface ClientListItem extends Pick<
   | "customer_code"
   | "customer_type"
   | "name"
-  | "first_name"
-  | "last_name"
-  | "company_name"
   | "phone"
   | "email"
   | "city"

@@ -333,11 +333,7 @@ _COMMERCIAL_LOBS = {"commercial auto", "fleet", "garage", "commercial"}
 def _client_display_name(client) -> str:
     if not client:
         return "(no client)"
-    if client.company_name:
-        return client.company_name
-    parts = [client.first_name, client.last_name]
-    name = " ".join(p for p in parts if p)
-    return name or client.name or "(unnamed)"
+    return client.name or "(unnamed)"
 
 
 def _is_suspected_mismatch(client, lob_name: str) -> bool:
@@ -347,7 +343,7 @@ def _is_suspected_mismatch(client, lob_name: str) -> bool:
     lob_lower = lob_name.strip().lower()
     client_type = (client.customer_type or "").lower()
     is_personal_auto = lob_lower in _PERSONAL_AUTO_LOBS
-    is_commercial_client = client_type == "commercial" or bool(client.company_name)
+    is_commercial_client = client_type == "commercial"
     return is_personal_auto and is_commercial_client
 
 
@@ -450,10 +446,7 @@ def policies_by_company():
             "client_name": _client_display_name(client),
             "client_type": (client.customer_type or "").lower() if client else None,
             "is_commercial_client": bool(
-                client and (
-                    (client.customer_type or "").lower() == "commercial"
-                    or client.company_name
-                )
+                client and (client.customer_type or "").lower() == "commercial"
             ) if client else False,
             "insurance_company_id": ic_id,
             "insurance_company_name": ic.name if ic else "(unknown)",

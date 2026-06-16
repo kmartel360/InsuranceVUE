@@ -183,8 +183,7 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
 
         # --- Name ---
         if score < 0.90 and contact_name:
-            client_full = (client.name or
-                           f"{client.first_name or ''} {client.last_name or ''}".strip()).lower()
+            client_full = (client.name or '').lower()
             if client_full:
                 name_ratio = fuzz.token_sort_ratio(contact_name, client_full) / 100.0
                 if name_ratio >= 0.55:
@@ -192,18 +191,10 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
                         score = name_ratio
                     reasons.append(f'Name {int(name_ratio * 100)}%')
 
-            # Also try company name for commercial clients
-            if client.company_name:
-                company_ratio = fuzz.token_sort_ratio(contact_name, client.company_name.lower()) / 100.0
-                if company_ratio >= 0.65 and company_ratio > score:
-                    score = company_ratio
-                    reasons.append(f'Company {int(company_ratio * 100)}%')
-
         if score >= 0.50:
             candidates.append({
                 'customer_code':   client.customer_code,
                 'name':            client.name,
-                'company_name':    client.company_name,
                 'email':           client.email,
                 'phone':           client.phone,
                 'customer_type':   client.customer_type,
@@ -818,14 +809,11 @@ def sync_update(contact_id: int):
                     for p in (app_data['phones'] or []) if p.get('number')
                 ]
 
-        # Rebuild display name
-        if client.customer_type == 'commercial':
-            client.name = client.company_name or client.name
-        else:
-            from .account_members import _auto_name
-            new_name = _auto_name(client)
-            if new_name:
-                client.name = new_name
+        # Rebuild display name from members
+        from .account_members import _auto_name
+        new_name = _auto_name(client)
+        if new_name:
+            client.name = new_name
 
         # Increment version for optimistic-lock consumers
         client._version = (client._version or 1) + 1

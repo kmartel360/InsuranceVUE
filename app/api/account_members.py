@@ -53,7 +53,7 @@ def _auto_name(client: models.Client) -> str:
         )
         if entity and entity.company_name:
             return entity.company_name.strip()
-        return (client.company_name or client.name or '').strip()
+        return (client.name or '').strip()
 
     # Personal / farm: insured members only (contacts are dependents, not account identifiers)
     members = (
@@ -76,8 +76,8 @@ def _auto_name(client: models.Client) -> str:
 
 
 def _sync_client_name(client: models.Client) -> str | None:
-    """Recompute and persist Client.name (and company_name for commercial) from members.
-    
+    """Recompute and persist Client.name from members.
+
     Returns the old name if it changed, otherwise None.
     """
     old_name = client.name
@@ -85,16 +85,6 @@ def _sync_client_name(client: models.Client) -> str | None:
     if new_name and new_name != client.name:
         client.name = new_name
         client._version = (client._version or 1) + 1
-    # For commercial, also keep client.company_name in sync with entity member
-    if client.customer_type == 'commercial':
-        entity = (
-            models.AccountMember.query
-            .filter_by(customer_code=client.customer_code, member_type='entity')
-            .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
-            .first()
-        )
-        if entity and entity.company_name and entity.company_name != client.company_name:
-            client.company_name = entity.company_name
     return old_name if client.name != old_name else None
 
 
