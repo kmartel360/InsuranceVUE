@@ -233,6 +233,9 @@
       :client="client"
       :primary-member="primaryMember"
       :entity-member="entityMember"
+      @request-change-code="openChangeCodeDialog"
+      @request-merge="showMergeDialog = true"
+      @request-toggle-active="client?.active ? (showDeactivateDialog = true) : toggleClientActive()"
       @saved="onClientSaved"
     />
 

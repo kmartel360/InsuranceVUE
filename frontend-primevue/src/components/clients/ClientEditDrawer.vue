@@ -14,6 +14,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "update:modelValue", val: boolean): void;
   (e: "saved", client: Client): void;
+  (e: "request-change-code"): void;
+  (e: "request-merge"): void;
+  (e: "request-toggle-active"): void;
 }>();
 
 const toast = useToast();
@@ -297,6 +300,37 @@ onMounted(loadBrokerData);
               class="w-full"
               showClear
               filter
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Advanced</span>
+
+          <div class="grid grid-cols-1 gap-2">
+            <Button
+              label="Change Customer Code"
+              icon="pi pi-hashtag"
+              severity="secondary"
+              outlined
+              class="justify-start"
+              @click="emit('request-change-code')"
+            />
+            <Button
+              label="Merge Client"
+              icon="pi pi-sitemap"
+              severity="secondary"
+              outlined
+              class="justify-start"
+              @click="emit('request-merge')"
+            />
+            <Button
+              :label="form.active ? 'Deactivate Client' : 'Reactivate Client'"
+              :icon="form.active ? 'pi pi-user-minus' : 'pi pi-user-plus'"
+              :severity="form.active ? 'danger' : 'success'"
+              outlined
+              class="justify-start"
+              @click="emit('request-toggle-active')"
             />
           </div>
         </div>
