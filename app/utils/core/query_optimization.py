@@ -25,7 +25,13 @@ def optimize_client_query(query, include_policies=False, include_events=False):
             selectinload(models.Client.policies)
             .selectinload(models.Policy.insurance_company_rel)
         )
-        
+        # Always load named insureds + member details so named_insureds_display populates
+        query = query.options(
+            selectinload(models.Client.policies)
+            .selectinload(models.Policy.policy_insureds)
+            .joinedload(models.PolicyInsured.member)
+        )
+
         if include_events:
             # Load events for each policy
             query = query.options(
@@ -57,5 +63,10 @@ def optimize_policy_query(query, include_events=False, include_client=False):
     # Always load related lookups
     query = query.options(joinedload(models.Policy.line_of_business_rel))
     query = query.options(joinedload(models.Policy.insurance_company_rel))
-    
+    # Always load named insureds + member details so named_insureds_display populates
+    query = query.options(
+        selectinload(models.Policy.policy_insureds)
+        .joinedload(models.PolicyInsured.member)
+    )
+
     return query

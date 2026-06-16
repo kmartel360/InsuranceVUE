@@ -13,9 +13,9 @@ from sqlalchemy.orm import class_mapper
 
 from app.extensions import db
 from models import (
-    Client, Policy, AdditionalInterest, InsuranceCompany, 
+    Client, Policy, AdditionalInterest, InsuranceCompany,
     CommercialCoverage, LineOfBusiness, User,
-    AutoCoverage, HomeCoverage,
+    AutoCoverage, HomeCoverage, AccountMember,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -70,6 +70,7 @@ class FieldResolver:
     TABLE_MODEL_MAP = {
         'client': Client,
         'policy': Policy,
+        'account_member': AccountMember,
         'contact': AdditionalInterest,
         'named_insured_contact': AdditionalInterest,
         'insurance_company': InsuranceCompany,
@@ -315,6 +316,70 @@ class FieldResolver:
                     names.append(name)
             return ' & '.join(names)
             
+        elif table_name == 'account_member':
+            # Resolve from an AccountMember (named insured or entity member).
+            # named_insured_id is the AccountMember.id to use.
+            # For address fields: prefer the member's own primary address; fall back
+            # to the entity member's address on the same account; finally use Client.
+            member = AccountMember.query.get(named_insured_id) if named_insured_id else None
+            if not member and client_code:
+                # No explicit member — use primary member for personal, entity for commercial
+                client = Client.query.filter_by(customer_code=client_code).first()
+                if client:
+                    members = list(client.account_members)
+                    member = next((m for m in members if m.member_type == 'entity'), None) \
+                             or next((m for m in members if m.is_primary), None) \
+                             or (members[0] if members else None)
+            if not member:
+                return ''
+
+            # Compute a primary address dict from the member's addresses JSON
+            def _primary_addr(m):
+                addrs = m.addresses or []
+                return next((a for a in addrs if a.get('is_primary')), addrs[0] if addrs else None)
+
+            addr = _primary_addr(member)
+
+            # For commercial accounts: if member has no address, fall back to entity member
+            if not addr and client_code:
+                entity = AccountMember.query.filter_by(
+                    customer_code=client_code, member_type='entity'
+                ).first()
+                if entity and entity.id != member.id:
+                    addr = _primary_addr(entity)
+
+            # Final fallback: Client flat address columns
+            client_obj = Client.query.filter_by(customer_code=client_code).first() if client_code else None
+
+            # Computed convenience fields for address
+            if field_path == 'full_name':
+                if member.member_type == 'entity':
+                    return (member.company_name or '').strip()
+                fn = (member.first_name or '').strip()
+                ln = (member.last_name or '').strip()
+                return f"{fn} {ln}".strip() if ln else fn
+            if field_path == 'mailing_address':
+                if addr:
+                    return addr.get('address1') or addr.get('address2') or ''
+                return (client_obj.address1 or client_obj.address or '') if client_obj else ''
+            if field_path == 'city':
+                if addr:
+                    return addr.get('city', '')
+                return (client_obj.city or '') if client_obj else ''
+            if field_path == 'province':
+                if addr:
+                    return addr.get('province', '')
+                return (client_obj.province or '') if client_obj else ''
+            if field_path == 'postal_code':
+                if addr:
+                    return addr.get('postal_code', '')
+                return (client_obj.postal_code or '') if client_obj else ''
+            if field_path == 'address2':
+                return (addr.get('address2') or '') if addr else ''
+
+            # Plain model fields (first_name, last_name, company_name, dob, notes, etc.)
+            return getattr(member, field_path, '') or ''
+
         elif table_name == 'contact':
             # Certificate holder contact: use certificate_holder_id if provided,
             # otherwise fall back to the policy's primary contact.

@@ -32,7 +32,18 @@ _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 # ── Helpers ──────────────────────────────────────────────────────────────────
 
 def _auto_name(client: models.Client) -> str:
-    """Generate display name from primary members (entity for commercial, insured for personal)."""
+    """Generate display name from members that *define* this account's identity.
+
+    Personal / farm accounts
+    ------------------------
+    Name = all member_type='insured' members joined with ' & ', primary first.
+    member_type='contact' are dependents (kids, other household members) and do
+    NOT contribute to the account name — they have their own accounts if needed.
+
+    Commercial accounts
+    -------------------
+    Name = entity member's company_name (the incorporated/registered name).
+    """
     if client.customer_type == 'commercial':
         entity = (
             models.AccountMember.query
@@ -41,9 +52,10 @@ def _auto_name(client: models.Client) -> str:
             .first()
         )
         if entity and entity.company_name:
-            return entity.company_name
-        return client.company_name or client.name or ''
+            return entity.company_name.strip()
+        return (client.company_name or client.name or '').strip()
 
+    # Personal / farm: insured members only (contacts are dependents, not account identifiers)
     members = (
         models.AccountMember.query
         .filter_by(customer_code=client.customer_code, member_type='insured')
@@ -51,13 +63,16 @@ def _auto_name(client: models.Client) -> str:
         .all()
     )
     if not members:
-        return client.name or ''
+        return (client.name or '').strip()
 
-    parts = [
-        f"{m.first_name}{' ' + m.last_name if m.last_name else ''}"
-        for m in members if m.first_name
-    ]
-    return ' & '.join(parts) if parts else (client.name or '')
+    parts = []
+    for m in members:
+        fn = (m.first_name or '').strip()
+        ln = (m.last_name or '').strip()
+        full = f"{fn} {ln}".strip() if ln else fn
+        if full:
+            parts.append(full)
+    return ' & '.join(parts) if parts else (client.name or '').strip()
 
 
 def _sync_client_name(client: models.Client) -> str | None:

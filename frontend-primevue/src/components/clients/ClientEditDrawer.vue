@@ -2,15 +2,13 @@
 import { ref, watch, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import Drawer from "primevue/drawer";
-import { clientsApi, type Client, type AccountMember, type AccountMemberPayload } from "@/services/clientsApi";
+import { clientsApi, type Client } from "@/services/clientsApi";
 import { brokeragesApi, branchesApi, type Brokerage, type Branch } from "@/services/organizationsApi";
 import userManagementApi, { type User } from "@/services/userManagementApi";
 
 const props = defineProps<{
   modelValue: boolean;
   client: Client | null;
-  primaryMember?: AccountMember | null;
-  entityMember?: AccountMember | null;
 }>();
 const emit = defineEmits<{
   (e: "update:modelValue", val: boolean): void;
@@ -27,9 +25,6 @@ const saving = ref(false);
 
 interface FormData {
   active: boolean;
-  first_name: string;
-  last_name: string;
-  company_name: string;
   notes: string;
   brokerage_id: number | null;
   branch_id: number | null;
@@ -39,9 +34,6 @@ interface FormData {
 function blankForm(): FormData {
   return {
     active: true,
-    first_name: "",
-    last_name: "",
-    company_name: "",
     notes: "",
     brokerage_id: null,
     branch_id: null,
@@ -52,14 +44,8 @@ function blankForm(): FormData {
 const form = ref<FormData>(blankForm());
 
 function fromClient(c: Client): FormData {
-  const isCommercial = c.customer_type === "commercial";
-  const identityMember = isCommercial ? props.entityMember : props.primaryMember;
-
   return {
     active: c.active ?? true,
-    first_name: identityMember?.first_name ?? c.first_name ?? "",
-    last_name: identityMember?.last_name ?? c.last_name ?? "",
-    company_name: identityMember?.company_name ?? c.company_name ?? "",
     notes: c.notes ?? "",
     brokerage_id: c.brokerage_id ?? null,
     branch_id: c.branch_id ?? null,
@@ -81,8 +67,8 @@ watch(
 );
 watch(visible, (v) => emit("update:modelValue", v));
 watch(
-  [() => props.client, () => props.primaryMember, () => props.entityMember],
-  ([client]) => {
+  () => props.client,
+  (client) => {
     if (visible.value && client) {
       form.value = fromClient(client);
     }
@@ -144,7 +130,6 @@ async function save() {
   const c = props.client;
   saving.value = true;
   try {
-    const isCommercial = c.customer_type === "commercial";
     const payload: Partial<Client> = {
       active: form.value.active,
       notes: form.value.notes.trim() || null,
@@ -152,32 +137,7 @@ async function save() {
       branch_id: form.value.branch_id,
       writing_user_id: form.value.writing_user_id,
     };
-    let memberUpdate: Promise<AccountMember> | null = null;
-
-    if (isCommercial) {
-      payload.company_name = form.value.company_name.trim() || null;
-      if (props.entityMember) {
-        const entityPayload: Partial<AccountMemberPayload> = {
-          company_name: form.value.company_name.trim() || null,
-        };
-        memberUpdate = clientsApi.updateMember(c.customer_code, props.entityMember.id, entityPayload);
-      }
-    } else {
-      payload.first_name = form.value.first_name.trim() || null;
-      payload.last_name = form.value.last_name.trim() || null;
-      if (props.primaryMember) {
-        const memberPayload: Partial<AccountMemberPayload> = {
-          first_name: form.value.first_name.trim() || null,
-          last_name: form.value.last_name.trim() || null,
-        };
-        memberUpdate = clientsApi.updateMember(c.customer_code, props.primaryMember.id, memberPayload);
-      }
-    }
-
-    const requests: [Promise<Client>, ...Promise<unknown>[]] = [clientsApi.update(c.customer_code, payload)];
-    if (memberUpdate) requests.push(memberUpdate);
-
-    const [saved] = await Promise.all(requests);
+    const saved = await clientsApi.update(c.customer_code, payload);
     visible.value = false;
     toast.add({ severity: "success", summary: "Saved", detail: "Client updated", life: 2500 });
     emit("saved", saved);
@@ -223,28 +183,14 @@ onMounted(loadBrokerData);
               Client is active
             </label>
           </div>
-        </div>
 
-        <!-- ── Identity ───────────────────────────────────────────────────── -->
-        <div class="flex flex-col gap-3">
-          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Identity</span>
-
-          <!-- Commercial -->
-          <div v-if="client.customer_type === 'commercial'" class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Company Name</label>
-            <InputText v-model="form.company_name" class="w-full" />
-          </div>
-
-          <!-- Personal -->
-          <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name</label>
-              <InputText v-model="form.first_name" class="w-full" />
+          <!-- Read-only account name (computed from members) -->
+          <div class="flex items-center justify-between rounded-lg bg-surface-50 border border-surface-100 px-4 py-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Account Name</p>
+              <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5 truncate">{{ client.name }}</p>
             </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
-              <InputText v-model="form.last_name" class="w-full" />
-            </div>
+            <span class="text-xs text-surface-400 ml-3 shrink-0">from members</span>
           </div>
         </div>
 

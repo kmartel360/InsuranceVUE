@@ -231,8 +231,6 @@
     <ClientEditDrawer
       v-model="showClientDrawer"
       :client="client"
-      :primary-member="primaryMember"
-      :entity-member="entityMember"
       @request-change-code="openChangeCodeDialog"
       @request-merge="showMergeDialog = true"
       @request-toggle-active="client?.active ? (showDeactivateDialog = true) : toggleClientActive()"
@@ -448,12 +446,6 @@ const documentsTabRef = ref<InstanceType<typeof ClientDocumentsTab>>();
 const accountMembers = computed<AccountMember[]>(() => membersCardRef.value?.accountMembers ?? []);
 const entityMember = computed(
   () => accountMembers.value.find((m) => m.member_type === "entity") ?? null,
-);
-const primaryMember = computed(
-  () =>
-    accountMembers.value.find((m) => m.member_type === "insured" && m.is_primary) ??
-    accountMembers.value.find((m) => m.member_type === "insured") ??
-    null,
 );
 
 // Derived from client

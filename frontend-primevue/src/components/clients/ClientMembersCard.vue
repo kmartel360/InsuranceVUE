@@ -252,8 +252,20 @@ defineExpose({ accountMembers, loadMembers });
                 severity="warn"
                 class="text-xs!"
               />
-              <Tag v-else-if="m.is_primary" value="Primary" severity="info" class="text-xs!" />
-              <Tag v-else value="Member" severity="secondary" class="text-xs!" />
+              <template v-else-if="m.member_type === 'insured'">
+                <Tag v-if="m.is_primary" value="Primary Insured" severity="info" class="text-xs!" />
+                <Tag v-else value="Insured" severity="secondary" class="text-xs!" />
+              </template>
+              <template v-else>
+                <!-- contact type: dependent in personal, company contact in commercial -->
+                <Tag
+                  v-if="customerType === 'commercial'"
+                  value="Contact"
+                  severity="secondary"
+                  class="text-xs!"
+                />
+                <Tag v-else value="Dependent" severity="secondary" class="text-xs!" />
+              </template>
             </div>
           </div>
           <!-- Phone (first) -->

@@ -77,13 +77,30 @@ const entityCompanyName = computed(
 
 const drawerHeader = computed(() => {
   if (isEditing.value) {
-    return props.member!.member_type === "entity" ? "Edit Entity" : "Edit Member";
+    if (props.member!.member_type === "entity") return "Edit Entity";
+    if (props.member!.member_type === "contact") return props.customerType === "commercial" ? "Edit Contact" : "Edit Dependent";
+    return "Edit Insured";
   }
-  return form.value.member_type === "entity"
-    ? "Add Entity"
-    : props.customerType === "commercial"
-      ? "Add Contact"
-      : "Add Member";
+  if (form.value.member_type === "entity") return "Add Entity";
+  if (form.value.member_type === "contact") return props.customerType === "commercial" ? "Add Contact" : "Add Dependent";
+  return "Add Insured";
+});
+
+// Type options differ by account type:
+// Personal/farm: insured (named on policies, drives account name) | contact (dependent — kid, other household)
+// Commercial:    entity (the company) | contact (person at the company) | insured (person who can be named on policies)
+const memberTypeOptions = computed(() => {
+  if (props.customerType === "commercial") {
+    return [
+      { label: "Entity (Company)", value: "entity" },
+      { label: "Contact (Person at company)", value: "contact" },
+      { label: "Insured (Named on policies)", value: "insured" },
+    ];
+  }
+  return [
+    { label: "Insured (Named on account & policies)", value: "insured" },
+    { label: "Dependent / Contact (e.g. child)", value: "contact" },
+  ];
 });
 
 const relationshipTypeOptions = computed(() =>
@@ -503,15 +520,11 @@ function deleteMember() {
 
         <div v-if="showGooglePanel" class="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_320px] xl:items-start">
           <div class="flex flex-col gap-5">
-            <div v-if="customerType === 'commercial'" class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1">
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
               <Select
                 v-model="form.member_type"
-                :options="[
-                  { label: 'Entity (Company)', value: 'entity' },
-                  { label: 'Contact (Person)', value: 'contact' },
-                  { label: 'Insured', value: 'insured' },
-                ]"
+                :options="memberTypeOptions"
                 optionLabel="label"
                 optionValue="value"
                 class="w-full"
@@ -734,15 +747,11 @@ function deleteMember() {
         </div>
 
         <div v-else class="flex flex-col gap-5">
-          <div v-if="customerType === 'commercial'" class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
             <Select
               v-model="form.member_type"
-              :options="[
-                { label: 'Entity (Company)', value: 'entity' },
-                { label: 'Contact (Person)', value: 'contact' },
-                { label: 'Insured', value: 'insured' },
-              ]"
+              :options="memberTypeOptions"
               optionLabel="label"
               optionValue="value"
               class="w-full"

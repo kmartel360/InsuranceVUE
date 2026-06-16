@@ -42,6 +42,11 @@
                 class="ml-2 text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5"
                 >Primary</span
               >
+              <span
+                v-if="m.member_type === 'contact'"
+                class="ml-2 text-xs bg-surface-100 text-surface-500 rounded px-1.5 py-0.5"
+                >Contact</span
+              >
               <span v-if="m.relationship" class="ml-1.5 text-xs text-surface-400">{{
                 m.relationship
               }}</span>
@@ -332,10 +337,11 @@ const props = withDefaults(
 
 const selectedMemberIds = ref<number[]>([]);
 
-// Entity first, then insured only — contacts are never named insureds
+// Entity first, then insured, then contacts (contacts can be named on commercial policies, e.g. owner on commercial auto)
 const sortedMembers = computed(() => [
   ...props.members.filter((m) => m.member_type === "entity"),
   ...props.members.filter((m) => m.member_type === "insured"),
+  ...props.members.filter((m) => m.member_type === "contact"),
 ]);
 
 function toggleMember(id: number) {
