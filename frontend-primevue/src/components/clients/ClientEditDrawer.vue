@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
+import Drawer from "primevue/drawer";
 import { clientsApi, type Client, type AccountMember, type AccountMemberPayload } from "@/services/clientsApi";
 import { brokeragesApi, branchesApi, type Brokerage, type Branch } from "@/services/organizationsApi";
 import userManagementApi, { type User } from "@/services/userManagementApi";

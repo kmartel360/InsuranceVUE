@@ -2,6 +2,7 @@
 import { ref, computed, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
+import Drawer from "primevue/drawer";
 import {
   clientsApi,
   type AccountMember,
