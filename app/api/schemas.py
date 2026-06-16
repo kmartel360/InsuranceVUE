@@ -58,11 +58,12 @@ class ClientSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Client
         load_instance = True
+        unknown = EXCLUDE
 
     version = fields.Integer(dump_only=True, attribute='_version')
 
     customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
-    customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial', 'farm']))
+    customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial']))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     contact = ma.auto_field()
     
