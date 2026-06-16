@@ -60,7 +60,7 @@
           </div>
           <div class="flex flex-col gap-0.5 px-5 py-3">
             <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Code</p>
-            <p class="text-sm font-semibold text-surface-900 m-0 font-mono">
+            <p class="text-sm font-semibold text-surface-900 m-0">
               {{ client.customer_code }}
             </p>
           </div>

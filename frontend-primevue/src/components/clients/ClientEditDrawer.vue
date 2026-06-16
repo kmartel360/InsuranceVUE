@@ -114,7 +114,7 @@ async function loadBrokerData() {
   const [bRes, brRes, uRes] = await Promise.allSettled([
     brokeragesApi.list({ is_active: true }),
     branchesApi.list({ is_active: true }),
-    userManagementApi.getUsers({ is_active: true }),
+    userManagementApi.getUsers({ active: true }),
   ]);
   if (bRes.status === "fulfilled") brokerages.value = bRes.value.brokerages;
   if (brRes.status === "fulfilled") branches.value = brRes.value.branches;
@@ -195,7 +195,7 @@ onMounted(loadBrokerData);
     v-model:visible="visible"
     header="Edit Account"
     position="right"
-    :style="{ width: '440px' }"
+    :style="{ width: 'min(96vw, 440px)' }"
     :modal="true"
   >
     <template #default>
@@ -235,7 +235,7 @@ onMounted(loadBrokerData);
           </div>
 
           <!-- Personal -->
-          <div v-else class="grid grid-cols-2 gap-3">
+          <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="flex flex-col gap-1">
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name</label>
               <InputText v-model="form.first_name" class="w-full" />

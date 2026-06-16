@@ -67,7 +67,9 @@ const isEditing = computed(() => !!props.member);
 const isEntity = computed(() => form.value.member_type === "entity");
 const canUseGoogle = computed(() => !!props.member && form.value.member_type !== "entity");
 const showGooglePanel = computed(() => canUseGoogle.value && !!linkedContact.value);
-const drawerWidth = computed(() => (showGooglePanel.value ? "840px" : "480px"));
+const drawerWidth = computed(() =>
+  showGooglePanel.value ? "min(96vw, 840px)" : "min(96vw, 480px)",
+);
 const entityCompanyName = computed(
   () => (props.allMembers ?? []).find((member) => member.member_type === "entity")?.company_name ?? "",
 );
@@ -523,7 +525,7 @@ function deleteMember() {
               <InputText v-model="form.company_name" class="w-full" />
             </div>
 
-            <div v-else class="grid grid-cols-2 gap-3">
+            <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div class="flex flex-col gap-1">
                 <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
                   First Name <span class="text-red-400">*</span>
@@ -634,7 +636,7 @@ function deleteMember() {
                 </div>
                 <InputText v-model="address.address1" placeholder="Street address" class="w-full" />
                 <InputText v-model="address.address2" placeholder="Unit / Suite (optional)" class="w-full" />
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <InputText v-model="address.city" placeholder="City" class="w-full" />
                   <InputText v-model="address.province" placeholder="Province" class="w-full" />
                   <InputText v-model="address.postal_code" placeholder="Postal" class="w-full" />
@@ -645,14 +647,14 @@ function deleteMember() {
             </div>
           </div>
 
-          <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-4 flex flex-col gap-4">
+          <div class="rounded-xl border border-surface-200 bg-surface-50/60 p-4 flex flex-col gap-4">
             <div>
-              <p class="text-xs font-semibold text-blue-700 uppercase tracking-wider m-0">Google Data</p>
-              <p class="text-sm text-blue-500 m-0 mt-0.5">Read-only reference with one-click copy.</p>
+              <p class="text-xs font-semibold text-primary uppercase tracking-wider m-0">Google Data</p>
+              <p class="text-sm text-surface-500 m-0 mt-0.5">Read-only reference with one-click copy.</p>
             </div>
 
             <div class="flex flex-col gap-3">
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">First Name</p>
@@ -662,7 +664,7 @@ function deleteMember() {
                 </div>
               </div>
 
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Last Name</p>
@@ -672,7 +674,7 @@ function deleteMember() {
                 </div>
               </div>
 
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Date of Birth</p>
@@ -682,7 +684,7 @@ function deleteMember() {
                 </div>
               </div>
 
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3 flex flex-col gap-2">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Phones</p>
@@ -699,7 +701,7 @@ function deleteMember() {
                 <p v-else class="text-sm text-surface-400 m-0">No phone numbers</p>
               </div>
 
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3 flex flex-col gap-2">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Emails</p>
@@ -716,7 +718,7 @@ function deleteMember() {
                 <p v-else class="text-sm text-surface-400 m-0">No email addresses</p>
               </div>
 
-              <div class="rounded-lg bg-white/80 border border-blue-100 p-3 flex flex-col gap-2">
+              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Address</p>
@@ -752,7 +754,7 @@ function deleteMember() {
             <InputText v-model="form.company_name" class="w-full" />
           </div>
 
-          <div v-else class="grid grid-cols-2 gap-3">
+          <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="flex flex-col gap-1">
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name <span class="text-red-400">*</span></label>
               <InputText v-model="form.first_name" class="w-full" />
@@ -840,7 +842,7 @@ function deleteMember() {
               </div>
               <InputText v-model="address.address1" placeholder="Street address" class="w-full" />
               <InputText v-model="address.address2" placeholder="Unit / Suite (optional)" class="w-full" />
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <InputText v-model="address.city" placeholder="City" class="w-full" />
                 <InputText v-model="address.province" placeholder="Province" class="w-full" />
                 <InputText v-model="address.postal_code" placeholder="Postal" class="w-full" />

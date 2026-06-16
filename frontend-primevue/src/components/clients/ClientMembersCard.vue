@@ -11,9 +11,9 @@ import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDial
 
 const props = defineProps<{ customerCode: string; customerType: string | null }>();
 const emit = defineEmits<{
-  clientChanged: [];
-  editMember: [member: AccountMember];
-  addMember: [];
+  (e: "client-changed"): void;
+  (e: "edit-member", member: AccountMember): void;
+  (e: "add-member"): void;
 }>();
 
 const toast = useToast();
@@ -110,6 +110,7 @@ async function unlinkGc(gc: LinkedGoogleContact) {
       detail: `${gc.display_name} unlinked`,
       life: 3000,
     });
+    emit("client-changed");
   } catch {
     toast.add({
       severity: "error",
@@ -176,6 +177,7 @@ async function confirmGcLink() {
     const linked =
       linkedGoogleContacts.value.find((c) => c.id === res.data.data.id) ?? res.data.data;
     openGcSync(linked);
+    emit("client-changed");
   } catch {
     toast.add({
       severity: "error",
@@ -376,7 +378,7 @@ defineExpose({ accountMembers, loadMembers });
             class="flex items-center gap-1.5 pt-0.5 border-t border-surface-100 mt-0.5"
           >
             <template v-if="memberGcMap.get(m.id)">
-              <i class="pi pi-google text-[11px] text-blue-500" />
+              <i class="pi pi-google text-[11px] text-primary" />
               <span class="text-xs text-surface-500 flex-1 truncate">{{
                 memberGcMap.get(m.id)?.display_name ?? "Google Contact"
               }}</span>
