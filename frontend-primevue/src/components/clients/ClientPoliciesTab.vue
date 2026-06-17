@@ -106,7 +106,7 @@ function openCoverageTab(route: Parameters<typeof router.push>[0]) {
 
 function onCoverage(p: Policy, event: MouseEvent) {
   const lob = (p.line_of_business ?? "").toLowerCase();
-  const isAuto = lob.includes("auto") || lob.includes("automobile");
+  const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
   if (isAuto) {
     openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });
     return;
