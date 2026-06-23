@@ -1,734 +1,1217 @@
 <template>
-  <div class="p-6">
-    <!-- Header -->
-    <div class="flex items-center gap-3 mb-6">
-      <Button icon="pi pi-arrow-left" text severity="secondary" @click="goBack" />
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage</h2>
-        <p v-if="policy" class="text-sm text-surface-500 m-0 mt-0.5">
-          Policy {{ policy.policy_number }}
-          <span v-if="policy.insurance_company_name" class="mx-1">·</span>
-          <span v-if="policy.insurance_company_name">{{ policy.insurance_company_name }}</span>
-        </p>
-      </div>
-      <div class="ml-auto flex gap-2">
-        <Button
-          label="Save Changes"
-          icon="pi pi-save"
-          :loading="saving"
-          :disabled="!hasChanges"
-          @click="save"
-        />
-      </div>
-    </div>
-
-    <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-16">
-      <ProgressSpinner style="width: 48px; height: 48px" />
-    </div>
-
-    <!-- Error -->
-    <Message v-else-if="loadError" severity="error" class="mb-4">{{ loadError }}</Message>
-
-    <!-- Form -->
-    <div v-else class="flex flex-col gap-6">
-      <!-- Description of Operations -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Description of Operations</span
-          >
-        </template>
-        <template #content>
-          <Textarea
-            v-model="form.description_of_operations"
-            class="w-full"
-            rows="4"
-            placeholder="Describe the operations covered under this policy..."
-            autoResize
-          />
-        </template>
-      </Card>
-
-      <!-- Liability Coverage -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Liability Coverage</span
-          >
-        </template>
-        <template #content>
-          <!-- Claims Made / Occurrence toggle -->
-          <div class="flex items-center gap-6 mb-4">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_claims_made"
-                :binary="true"
-                inputId="chk_claims_made"
-                @change="onClaimsMadeChange"
-              />
-              <label for="chk_claims_made" class="text-sm text-surface-700 cursor-pointer"
-                >Claims Made</label
-              >
+  <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
+    <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
+      <template #loading>
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-2">
+              <Skeleton height="2rem" width="16rem" />
+              <Skeleton height="1rem" width="20rem" />
             </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_occurrence"
-                :binary="true"
-                inputId="chk_occurrence"
-                @change="onOccurrenceChange"
-              />
-              <label for="chk_occurrence" class="text-sm text-surface-700 cursor-pointer"
-                >Occurrence</label
-              >
-            </div>
+            <Skeleton height="2.75rem" width="8.5rem" />
           </div>
+          <Skeleton height="5.5rem" />
+          <Skeleton height="11rem" />
+          <Skeleton height="20rem" />
+        </div>
+      </template>
 
-          <!-- Coverage table: checkbox | coverage name | deductible | limit -->
-          <table class="w-full text-sm border-collapse">
-            <thead>
-              <tr class="border-b border-surface-200">
-                <th class="pb-2 w-8"></th>
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2"
-                >
-                  Coverage
-                </th>
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2"
-                >
-                  Deductible
-                </th>
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2"
-                >
-                  Limit / Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <!-- General Aggregate — no per-row checkbox -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2"></td>
-                <td class="py-2 text-surface-700 font-semibold">General Aggregate</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.additional_coverages.deductibles.each_occurrence_deductible"
-                    placeholder="e.g. $5,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.general_aggregate"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Each Occurrence -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2"></td>
-                <td class="py-2 text-surface-700">Each Occurrence</td>
-                <td class="py-2 pl-2 text-surface-300 text-sm">—</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.each_occurrence"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Products & Completed Operations Aggregate -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="
-                      form.additional_coverages.checkboxes
-                        .chk_products_and_completed_operations_aggregate
-                    "
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Products & Completed Operations Aggregate</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="
-                      form.additional_coverages.deductibles
-                        .products_and_completed_operations_aggregate_deductible
-                    "
-                    placeholder="e.g. $5,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.products_and_completed_operations_aggregate"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Personal & Advertising Injury Liability -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="
-                      form.additional_coverages.checkboxes
-                        .chk_personal_and_advertising_injury_liability
-                    "
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Personal & Advertising Injury Liability</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="
-                      form.additional_coverages.deductibles
-                        .personal_and_advertising_injury_liability_deductible
-                    "
-                    placeholder="e.g. $5,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.personal_and_advertising_injury_liability"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Medical Payments — no deductible -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="form.additional_coverages.checkboxes.chk_medical_payments"
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Medical Payments</td>
-                <td class="py-2 pl-2 text-surface-300 text-sm">—</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.medical_payments"
-                    placeholder="e.g. $50,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Tenants Legal Liability -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="form.additional_coverages.checkboxes.chk_tenants_legal_liability"
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Tenants Legal Liability</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="
-                      form.additional_coverages.deductibles.tenants_legal_liability_deductible
-                    "
-                    placeholder="e.g. $1,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.tenants_legal_liability"
-                    placeholder="e.g. $1,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Non-Owned Automobiles -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="form.additional_coverages.checkboxes.chk_non_owned_automobiles"
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Non-Owned Automobiles</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.additional_coverages.deductibles.non_owned_automobiles_deductible"
-                    placeholder="e.g. $1,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.non_owned_automobiles"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Hired Automobiles -->
-              <tr class="border-b border-surface-100">
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="form.additional_coverages.checkboxes.chk_hired_automobiles"
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Hired Automobiles</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.additional_coverages.deductibles.hired_automobiles_deductible"
-                    placeholder="e.g. $1,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.hired_automobiles"
-                    placeholder="e.g. $50,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-              <!-- Pollution Liability Extension -->
-              <tr>
-                <td class="py-2 text-center">
-                  <Checkbox
-                    v-model="form.additional_coverages.checkboxes.chk_pollution_liability"
-                    :binary="true"
-                  />
-                </td>
-                <td class="py-2 text-surface-700">Pollution Liability Extension</td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.additional_coverages.deductibles.pollution_liability_deductible"
-                    placeholder="e.g. $5,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.liability_data.pollution_liability"
-                    placeholder="e.g. $1,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          <!-- Liability Checkboxes -->
-          <div class="flex flex-wrap gap-x-6 gap-y-2 mt-4 pt-4 border-t border-surface-100">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_employers_liability"
-                :binary="true"
-                inputId="chk_emp_liability"
-              />
-              <label for="chk_emp_liability" class="text-sm text-surface-700 cursor-pointer"
-                >Employers' Liability</label
-              >
-            </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_cross_liability"
-                :binary="true"
-                inputId="chk_cross"
-              />
-              <label for="chk_cross" class="text-sm text-surface-700 cursor-pointer"
-                >Cross Liability</label
-              >
-            </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_waiver_of_subrogation"
-                :binary="true"
-                inputId="chk_waiver"
-              />
-              <label for="chk_waiver" class="text-sm text-surface-700 cursor-pointer"
-                >Waiver of Subrogation</label
-              >
-            </div>
-          </div>
-        </template>
-      </Card>
-
-      <!-- Additional Coverage Options -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Additional Coverage Options</span
-          >
-        </template>
-        <template #content>
-          <div class="flex flex-wrap gap-x-6 gap-y-2">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="
-                  form.additional_coverages.checkboxes.chk_productions_and_completed_operations
-                "
-                :binary="true"
-                inputId="chk_pco"
-              />
-              <label for="chk_pco" class="text-sm text-surface-700 cursor-pointer"
-                >Productions & Completed Operations</label
-              >
-            </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.additional_coverages.checkboxes.chk_excess_liability"
-                :binary="true"
-                inputId="chk_excess"
-              />
-              <label for="chk_excess" class="text-sm text-surface-700 cursor-pointer"
-                >Excess Liability</label
-              >
-            </div>
-          </div>
-
-          <!-- Excess Liability Details -->
-          <div
-            v-if="form.additional_coverages.checkboxes.chk_excess_liability"
-            class="mt-4 pt-4 border-t border-surface-100"
-          >
-            <h4 class="text-sm font-semibold text-surface-700 mb-3">Excess Liability Details</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Amount</label
-                >
-                <InputText
-                  v-model="form.additional_coverages.excess_liability!.amount"
-                  placeholder="e.g. $3,000,000"
-                  class="w-full"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Policy Number</label
-                >
-                <InputText
-                  v-model="form.additional_coverages.excess_liability!.policy_number"
-                  placeholder="e.g. XS-123456"
-                  class="w-full"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Insurance Company</label
-                >
-                <InputText
-                  v-model="form.additional_coverages.excess_liability!.insurance_company"
-                  placeholder="e.g. Totten"
-                  class="w-full"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Effective Date</label
-                >
-                <InputText
-                  v-model="form.additional_coverages.excess_liability!.start_date"
-                  placeholder="YYYY-MM-DD"
-                  class="w-full"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Expiry Date</label
-                >
-                <InputText
-                  v-model="form.additional_coverages.excess_liability!.end_date"
-                  placeholder="YYYY-MM-DD"
-                  class="w-full"
-                />
-              </div>
-            </div>
-          </div>
-        </template>
-      </Card>
-
-      <!-- Automobile Liability -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Automobile Liability</span
-          >
-        </template>
-        <template #content>
-          <!-- Vehicle type checkboxes -->
-          <div class="flex flex-wrap gap-x-6 gap-y-2 mb-5">
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.automobile_liability_data.chk_described_automobiles"
-                :binary="true"
-                inputId="chk_described_autos"
-              />
-              <label for="chk_described_autos" class="text-sm text-surface-700 cursor-pointer"
-                >Described Automobiles</label
-              >
-            </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.automobile_liability_data.chk_all_owned_automobiles"
-                :binary="true"
-                inputId="chk_all_owned_autos"
-              />
-              <label for="chk_all_owned_autos" class="text-sm text-surface-700 cursor-pointer"
-                >All Owned Automobiles</label
-              >
-            </div>
-            <div class="flex items-center gap-2">
-              <Checkbox
-                v-model="form.automobile_liability_data.chk_leased_automobiles"
-                :binary="true"
-                inputId="chk_leased_autos"
-              />
-              <label for="chk_leased_autos" class="text-sm text-surface-700 cursor-pointer"
-                >Leased Automobiles</label
-              >
-            </div>
-          </div>
-
-          <!-- Auto insurer details -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Insurance Company</label
-              >
-              <InputText
-                v-model="form.automobile_liability_data.insurance_company"
-                placeholder="e.g. Intact"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Policy Number</label
-              >
-              <InputText
-                v-model="form.automobile_liability_data.policy_number"
-                placeholder="e.g. AUTO-123456"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Effective Date</label
-              >
-              <InputText
-                v-model="form.automobile_liability_data.effective_date"
-                placeholder="YYYY-MM-DD"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Expiry Date</label
-              >
-              <InputText
-                v-model="form.automobile_liability_data.expiry_date"
-                placeholder="YYYY-MM-DD"
-                class="w-full"
-              />
-            </div>
-          </div>
-
-          <!-- BI & PD Combined table -->
-          <table class="w-full text-sm border-collapse">
-            <thead>
-              <tr class="border-b border-surface-200">
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2"
-                >
-                  Coverage
-                </th>
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2"
-                >
-                  Deductible
-                </th>
-                <th
-                  class="text-left text-xs font-semibold text-surface-400 uppercase tracking-wider pb-2 w-44 pl-2"
-                >
-                  Limit / Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="py-2 text-surface-700 font-semibold">
-                  Bodily Injury &amp; Property Damage Combined
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.automobile_liability_data.bi_pd_deductible"
-                    placeholder="e.g. $500"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-                <td class="py-2 pl-2">
-                  <InputText
-                    v-model="form.automobile_liability_data.bi_pd_limit"
-                    placeholder="e.g. $2,000,000"
-                    class="w-full"
-                    size="small"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </template>
-      </Card>
-
-      <!-- Property Coverage -->
-      <Card>
-        <template #title>
-          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-            >Property Coverage</span
-          >
-        </template>
-        <template #content>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Building Limit</label
-              >
-              <InputText
-                v-model="form.property_data.building_limit"
-                placeholder="e.g. $500,000"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Building Deductible</label
-              >
-              <InputText
-                v-model="form.property_data.building_deductible"
-                placeholder="e.g. $5,000"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Business Personal Property</label
-              >
-              <InputText
-                v-model="form.property_data.business_personal_property"
-                placeholder="e.g. $100,000"
-                class="w-full"
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >BPP Deductible</label
-              >
-              <InputText
-                v-model="form.property_data.bpp_deductible"
-                placeholder="e.g. $1,000"
-                class="w-full"
-              />
-            </div>
-          </div>
-        </template>
-      </Card>
-
-      <!-- Custom Coverages -->
-      <Card>
-        <template #title>
-          <div class="flex items-center justify-between w-full">
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Custom Coverages</span
-            >
+      <div class="space-y-5">
+        <!-- Header -->
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div class="flex min-w-0 items-start gap-3">
             <Button
-              label="Add Coverage"
-              icon="pi pi-plus"
-              size="small"
+              icon="pi pi-arrow-left"
               text
-              @click="addCustomCoverage"
+              rounded
+              severity="secondary"
+              class="h-11 w-11 shrink-0"
+              aria-label="Back"
+              @click="goBack"
+            />
+            <div class="min-w-0">
+              <h2 class="text-2xl font-bold text-surface-900 m-0">Commercial Coverage</h2>
+              <p class="text-sm text-surface-500 m-0 mt-0.5">
+                {{ policySubtitle }}
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row lg:shrink-0">
+            <Button
+              label="Save Changes"
+              icon="pi pi-save"
+              class="h-11 w-full justify-center sm:w-auto"
+              :loading="saving"
+              :disabled="!hasChanges"
+              @click="save"
             />
           </div>
-        </template>
-        <template #content>
-          <div v-if="customCoverages.length === 0" class="text-sm text-surface-500 italic py-2">
-            No custom coverages added.
-          </div>
-          <div v-else class="flex flex-col gap-3">
+        </div>
+
+        <Card class="detail-card">
+          <template #content>
             <div
-              v-for="(cc, idx) in customCoverages"
-              :key="idx"
-              class="border border-surface-200 rounded-lg p-4"
+              class="-m-4 grid overflow-hidden rounded-lg divide-y divide-surface-200 sm:-m-5 md:grid-cols-3 md:divide-x md:divide-y-0"
             >
-              <div class="flex items-start gap-4">
-                <div class="flex items-center gap-2 pt-1">
-                  <Checkbox v-model="cc.checked" :binary="true" :inputId="`cc_active_${idx}`" />
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Policy
+                </p>
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ policy?.policy_number ?? "Not linked yet" }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Insurer
+                </p>
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ policyInsurer }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Term
+                </p>
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ policyTerm }}
+                </p>
+              </div>
+            </div>
+          </template>
+        </Card>
+
+        <!-- Form -->
+        <div class="flex flex-col gap-6">
+          <!-- Description of Operations -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Description of Operations</span
+              >
+            </template>
+            <template #content>
+              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                Capture the insured's core operations so the liability, property, and auto schedules
+                below stay anchored to the actual risk.
+              </p>
+              <Textarea
+                v-model="form.description_of_operations"
+                class="w-full"
+                rows="4"
+                placeholder="Describe the operations covered under this policy..."
+                autoResize
+              />
+            </template>
+          </Card>
+
+          <!-- Liability Coverage -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Liability Coverage</span
+              >
+            </template>
+            <template #content>
+              <!-- Claims Made / Occurrence toggle -->
+              <div
+                class="mb-4 flex flex-col gap-3 rounded-lg border border-surface-200 bg-surface-50 px-4 py-3 sm:flex-row sm:flex-wrap"
+              >
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_claims_made"
+                    :binary="true"
+                    inputId="chk_claims_made"
+                    @change="onClaimsMadeChange"
+                  />
+                  <label for="chk_claims_made" class="text-sm text-surface-700 cursor-pointer"
+                    >Claims Made</label
+                  >
                 </div>
-                <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div class="flex flex-col gap-1">
-                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                      >Coverage Name</label
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_occurrence"
+                    :binary="true"
+                    inputId="chk_occurrence"
+                    @change="onOccurrenceChange"
+                  />
+                  <label for="chk_occurrence" class="text-sm text-surface-700 cursor-pointer"
+                    >Occurrence</label
+                  >
+                </div>
+              </div>
+
+              <!-- Coverage table: checkbox | coverage name | deductible | limit -->
+              <div class="space-y-3 md:hidden">
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <p class="text-sm font-semibold text-surface-900 m-0">General Aggregate</p>
+                  <div class="mt-3 grid grid-cols-1 gap-3">
+                    <div class="flex flex-col gap-1">
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                        >Deductible</label
+                      >
+                      <InputText
+                        v-model="form.additional_coverages.deductibles.each_occurrence_deductible"
+                        placeholder="e.g. $5,000"
+                        class="w-full"
+                        size="small"
+                      />
+                    </div>
+                    <div class="flex flex-col gap-1">
+                      <label
+                        class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                        >Limit / Amount</label
+                      >
+                      <InputText
+                        v-model="form.liability_data.general_aggregate"
+                        placeholder="e.g. $2,000,000"
+                        class="w-full"
+                        size="small"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <p class="text-sm font-semibold text-surface-900 m-0">Each Occurrence</p>
+                  <div class="mt-3 flex flex-col gap-1">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                      >Limit / Amount</label
                     >
                     <InputText
-                      v-model="cc.name"
-                      placeholder="e.g. Cyber Liability"
+                      v-model="form.liability_data.each_occurrence"
+                      placeholder="e.g. $2,000,000"
+                      class="w-full"
+                      size="small"
+                    />
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="
+                        form.additional_coverages.checkboxes
+                          .chk_products_and_completed_operations_aggregate
+                      "
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Products &amp; Completed Operations Aggregate
+                      </p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles
+                                .products_and_completed_operations_aggregate_deductible
+                            "
+                            placeholder="e.g. $5,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="
+                              form.liability_data.products_and_completed_operations_aggregate
+                            "
+                            placeholder="e.g. $2,000,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="
+                        form.additional_coverages.checkboxes
+                          .chk_personal_and_advertising_injury_liability
+                      "
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Personal &amp; Advertising Injury Liability
+                      </p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles
+                                .personal_and_advertising_injury_liability_deductible
+                            "
+                            placeholder="e.g. $5,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="form.liability_data.personal_and_advertising_injury_liability"
+                            placeholder="e.g. $2,000,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="form.additional_coverages.checkboxes.chk_medical_payments"
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">Medical Payments</p>
+                      <div class="mt-3 flex flex-col gap-1">
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                          >Limit / Amount</label
+                        >
+                        <InputText
+                          v-model="form.liability_data.medical_payments"
+                          placeholder="e.g. $50,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="form.additional_coverages.checkboxes.chk_tenants_legal_liability"
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Tenants Legal Liability
+                      </p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles
+                                .tenants_legal_liability_deductible
+                            "
+                            placeholder="e.g. $1,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="form.liability_data.tenants_legal_liability"
+                            placeholder="e.g. $1,000,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="form.additional_coverages.checkboxes.chk_non_owned_automobiles"
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Non-Owned Automobiles
+                      </p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles.non_owned_automobiles_deductible
+                            "
+                            placeholder="e.g. $1,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="form.liability_data.non_owned_automobiles"
+                            placeholder="e.g. $2,000,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="form.additional_coverages.checkboxes.chk_hired_automobiles"
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">Hired Automobiles</p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles.hired_automobiles_deductible
+                            "
+                            placeholder="e.g. $1,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="form.liability_data.hired_automobiles"
+                            placeholder="e.g. $50,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+                  <div class="flex items-start gap-3">
+                    <Checkbox
+                      v-model="form.additional_coverages.checkboxes.chk_pollution_liability"
+                      :binary="true"
+                    />
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        Pollution Liability Extension
+                      </p>
+                      <div class="mt-3 grid grid-cols-1 gap-3">
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Deductible</label
+                          >
+                          <InputText
+                            v-model="
+                              form.additional_coverages.deductibles.pollution_liability_deductible
+                            "
+                            placeholder="e.g. $5,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <label
+                            class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                            >Limit / Amount</label
+                          >
+                          <InputText
+                            v-model="form.liability_data.pollution_liability"
+                            placeholder="e.g. $1,000,000"
+                            class="w-full"
+                            size="small"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hidden overflow-x-auto md:block">
+                <table class="coverage-table min-w-[44rem] w-full text-sm border-collapse">
+                  <thead>
+                    <tr class="border-b border-surface-200">
+                      <th class="pb-2 w-8"></th>
+                      <th
+                        class="pb-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >
+                        Coverage
+                      </th>
+                      <th
+                        class="pb-2 pl-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider w-44"
+                      >
+                        Deductible
+                      </th>
+                      <th
+                        class="pb-2 pl-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider w-44"
+                      >
+                        Limit / Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- General Aggregate — no per-row checkbox -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2"></td>
+                      <td class="py-2 text-surface-700 font-semibold">General Aggregate</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.additional_coverages.deductibles.each_occurrence_deductible"
+                          placeholder="e.g. $5,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.general_aggregate"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Each Occurrence -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2"></td>
+                      <td class="py-2 text-surface-700">Each Occurrence</td>
+                      <td class="py-2 pl-2 text-surface-300 text-sm">—</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.each_occurrence"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Products & Completed Operations Aggregate -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="
+                            form.additional_coverages.checkboxes
+                              .chk_products_and_completed_operations_aggregate
+                          "
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">
+                        Products & Completed Operations Aggregate
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles
+                              .products_and_completed_operations_aggregate_deductible
+                          "
+                          placeholder="e.g. $5,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.products_and_completed_operations_aggregate"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Personal & Advertising Injury Liability -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="
+                            form.additional_coverages.checkboxes
+                              .chk_personal_and_advertising_injury_liability
+                          "
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Personal & Advertising Injury Liability</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles
+                              .personal_and_advertising_injury_liability_deductible
+                          "
+                          placeholder="e.g. $5,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.personal_and_advertising_injury_liability"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Medical Payments — no deductible -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="form.additional_coverages.checkboxes.chk_medical_payments"
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Medical Payments</td>
+                      <td class="py-2 pl-2 text-surface-300 text-sm">—</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.medical_payments"
+                          placeholder="e.g. $50,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Tenants Legal Liability -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="form.additional_coverages.checkboxes.chk_tenants_legal_liability"
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Tenants Legal Liability</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles.tenants_legal_liability_deductible
+                          "
+                          placeholder="e.g. $1,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.tenants_legal_liability"
+                          placeholder="e.g. $1,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Non-Owned Automobiles -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="form.additional_coverages.checkboxes.chk_non_owned_automobiles"
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Non-Owned Automobiles</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles.non_owned_automobiles_deductible
+                          "
+                          placeholder="e.g. $1,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.non_owned_automobiles"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Hired Automobiles -->
+                    <tr class="border-b border-surface-100">
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="form.additional_coverages.checkboxes.chk_hired_automobiles"
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Hired Automobiles</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles.hired_automobiles_deductible
+                          "
+                          placeholder="e.g. $1,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.hired_automobiles"
+                          placeholder="e.g. $50,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                    <!-- Pollution Liability Extension -->
+                    <tr>
+                      <td class="py-2 text-center">
+                        <Checkbox
+                          v-model="form.additional_coverages.checkboxes.chk_pollution_liability"
+                          :binary="true"
+                        />
+                      </td>
+                      <td class="py-2 text-surface-700">Pollution Liability Extension</td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="
+                            form.additional_coverages.deductibles.pollution_liability_deductible
+                          "
+                          placeholder="e.g. $5,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.liability_data.pollution_liability"
+                          placeholder="e.g. $1,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Liability Checkboxes -->
+              <div
+                class="mt-4 grid gap-3 border-t border-surface-100 pt-4 md:grid-cols-2 xl:grid-cols-3"
+              >
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_employers_liability"
+                    :binary="true"
+                    inputId="chk_emp_liability"
+                  />
+                  <label for="chk_emp_liability" class="text-sm text-surface-700 cursor-pointer"
+                    >Employers' Liability</label
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_cross_liability"
+                    :binary="true"
+                    inputId="chk_cross"
+                  />
+                  <label for="chk_cross" class="text-sm text-surface-700 cursor-pointer"
+                    >Cross Liability</label
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_waiver_of_subrogation"
+                    :binary="true"
+                    inputId="chk_waiver"
+                  />
+                  <label for="chk_waiver" class="text-sm text-surface-700 cursor-pointer"
+                    >Waiver of Subrogation</label
+                  >
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Additional Coverage Options -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Additional Coverage Options</span
+              >
+            </template>
+            <template #content>
+              <div class="grid gap-3 md:grid-cols-2">
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="
+                      form.additional_coverages.checkboxes.chk_productions_and_completed_operations
+                    "
+                    :binary="true"
+                    inputId="chk_pco"
+                  />
+                  <label for="chk_pco" class="text-sm text-surface-700 cursor-pointer"
+                    >Productions & Completed Operations</label
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.additional_coverages.checkboxes.chk_excess_liability"
+                    :binary="true"
+                    inputId="chk_excess"
+                  />
+                  <label for="chk_excess" class="text-sm text-surface-700 cursor-pointer"
+                    >Excess Liability</label
+                  >
+                </div>
+              </div>
+
+              <!-- Excess Liability Details -->
+              <div
+                v-if="form.additional_coverages.checkboxes.chk_excess_liability"
+                class="mt-4 rounded-lg border border-surface-200 bg-surface-50 p-4"
+              >
+                <h4 class="text-sm font-semibold text-surface-900 mb-3">
+                  Excess Liability Details
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >Amount</label
+                    >
+                    <InputText
+                      v-model="form.additional_coverages.excess_liability!.amount"
+                      placeholder="e.g. $3,000,000"
                       class="w-full"
                     />
                   </div>
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                      >Limit</label
+                      >Policy Number</label
                     >
-                    <InputText v-model="cc.limit" placeholder="e.g. $500,000" class="w-full" />
+                    <InputText
+                      v-model="form.additional_coverages.excess_liability!.policy_number"
+                      placeholder="e.g. XS-123456"
+                      class="w-full"
+                    />
                   </div>
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                      >Deductible</label
+                      >Insurance Company</label
                     >
-                    <InputText v-model="cc.deductible" placeholder="e.g. $1,000" class="w-full" />
+                    <InputText
+                      v-model="form.additional_coverages.excess_liability!.insurance_company"
+                      placeholder="e.g. Totten"
+                      class="w-full"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >Effective Date</label
+                    >
+                    <InputText
+                      v-model="form.additional_coverages.excess_liability!.start_date"
+                      placeholder="YYYY-MM-DD"
+                      class="w-full"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >Expiry Date</label
+                    >
+                    <InputText
+                      v-model="form.additional_coverages.excess_liability!.end_date"
+                      placeholder="YYYY-MM-DD"
+                      class="w-full"
+                    />
                   </div>
                 </div>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Automobile Liability -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Automobile Liability</span
+              >
+            </template>
+            <template #content>
+              <!-- Vehicle type checkboxes -->
+              <div class="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.automobile_liability_data.chk_described_automobiles"
+                    :binary="true"
+                    inputId="chk_described_autos"
+                  />
+                  <label for="chk_described_autos" class="text-sm text-surface-700 cursor-pointer"
+                    >Described Automobiles</label
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.automobile_liability_data.chk_all_owned_automobiles"
+                    :binary="true"
+                    inputId="chk_all_owned_autos"
+                  />
+                  <label for="chk_all_owned_autos" class="text-sm text-surface-700 cursor-pointer"
+                    >All Owned Automobiles</label
+                  >
+                </div>
+                <div class="flex items-center gap-2">
+                  <Checkbox
+                    v-model="form.automobile_liability_data.chk_leased_automobiles"
+                    :binary="true"
+                    inputId="chk_leased_autos"
+                  />
+                  <label for="chk_leased_autos" class="text-sm text-surface-700 cursor-pointer"
+                    >Leased Automobiles</label
+                  >
+                </div>
+              </div>
+
+              <!-- Auto insurer details -->
+              <div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Insurance Company</label
+                  >
+                  <InputText
+                    v-model="form.automobile_liability_data.insurance_company"
+                    placeholder="e.g. Intact"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Policy Number</label
+                  >
+                  <InputText
+                    v-model="form.automobile_liability_data.policy_number"
+                    placeholder="e.g. AUTO-123456"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Effective Date</label
+                  >
+                  <InputText
+                    v-model="form.automobile_liability_data.effective_date"
+                    placeholder="YYYY-MM-DD"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Expiry Date</label
+                  >
+                  <InputText
+                    v-model="form.automobile_liability_data.expiry_date"
+                    placeholder="YYYY-MM-DD"
+                    class="w-full"
+                  />
+                </div>
+              </div>
+
+              <!-- BI & PD Combined table -->
+              <div class="rounded-lg border border-surface-200 bg-surface-50 p-4 md:hidden">
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  Bodily Injury &amp; Property Damage Combined
+                </p>
+                <div class="mt-3 grid grid-cols-1 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                      >Deductible</label
+                    >
+                    <InputText
+                      v-model="form.automobile_liability_data.bi_pd_deductible"
+                      placeholder="e.g. $500"
+                      class="w-full"
+                      size="small"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em]"
+                      >Limit / Amount</label
+                    >
+                    <InputText
+                      v-model="form.automobile_liability_data.bi_pd_limit"
+                      placeholder="e.g. $2,000,000"
+                      class="w-full"
+                      size="small"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="hidden overflow-x-auto md:block">
+                <table class="coverage-table min-w-[36rem] w-full text-sm border-collapse">
+                  <thead>
+                    <tr class="border-b border-surface-200">
+                      <th
+                        class="pb-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                      >
+                        Coverage
+                      </th>
+                      <th
+                        class="pb-2 pl-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider w-44"
+                      >
+                        Deductible
+                      </th>
+                      <th
+                        class="pb-2 pl-2 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider w-44"
+                      >
+                        Limit / Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="py-2 text-surface-700 font-semibold">
+                        Bodily Injury &amp; Property Damage Combined
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.automobile_liability_data.bi_pd_deductible"
+                          placeholder="e.g. $500"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                      <td class="py-2 pl-2">
+                        <InputText
+                          v-model="form.automobile_liability_data.bi_pd_limit"
+                          placeholder="e.g. $2,000,000"
+                          class="w-full"
+                          size="small"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Property Coverage -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Property Coverage</span
+              >
+            </template>
+            <template #content>
+              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                Use this section for the primary building and business personal property limits that
+                support the commercial package.
+              </p>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Building Limit</label
+                  >
+                  <InputText
+                    v-model="form.property_data.building_limit"
+                    placeholder="e.g. $500,000"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Building Deductible</label
+                  >
+                  <InputText
+                    v-model="form.property_data.building_deductible"
+                    placeholder="e.g. $5,000"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Business Personal Property</label
+                  >
+                  <InputText
+                    v-model="form.property_data.business_personal_property"
+                    placeholder="e.g. $100,000"
+                    class="w-full"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >BPP Deductible</label
+                  >
+                  <InputText
+                    v-model="form.property_data.bpp_deductible"
+                    placeholder="e.g. $1,000"
+                    class="w-full"
+                  />
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Custom Coverages -->
+          <Card class="detail-card">
+            <template #title>
+              <div
+                class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Custom Coverages</span
+                >
                 <Button
-                  icon="pi pi-trash"
-                  text
-                  severity="danger"
+                  label="Add Coverage"
+                  icon="pi pi-plus"
                   size="small"
-                  class="mt-1 shrink-0"
-                  @click="removeCustomCoverage(idx)"
+                  text
+                  class="w-full justify-center sm:w-auto"
+                  @click="addCustomCoverage"
                 />
               </div>
-            </div>
-          </div>
-        </template>
-      </Card>
-    </div>
+            </template>
+            <template #content>
+              <div
+                v-if="customCoverages.length === 0"
+                class="rounded-lg border border-dashed border-surface-300 bg-surface-50 px-4 py-6 text-center"
+              >
+                <p class="text-sm font-semibold text-surface-900 m-0">No custom coverages added</p>
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  Add manuscript or package-specific coverages here when the standard sections above
+                  do not capture the policy wording.
+                </p>
+              </div>
+              <div v-else class="flex flex-col gap-3">
+                <div
+                  v-for="(cc, idx) in customCoverages"
+                  :key="idx"
+                  class="rounded-lg border border-surface-200 p-4"
+                >
+                  <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    <div class="flex items-center gap-2 sm:pt-1">
+                      <Checkbox v-model="cc.checked" :binary="true" :inputId="`cc_active_${idx}`" />
+                      <label
+                        :for="`cc_active_${idx}`"
+                        class="text-sm font-semibold text-surface-900 cursor-pointer sm:hidden"
+                        >Active</label
+                      >
+                    </div>
+                    <div class="grid flex-1 grid-cols-1 gap-3 md:grid-cols-3">
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >Coverage Name</label
+                        >
+                        <InputText
+                          v-model="cc.name"
+                          placeholder="e.g. Cyber Liability"
+                          class="w-full"
+                        />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >Limit</label
+                        >
+                        <InputText v-model="cc.limit" placeholder="e.g. $500,000" class="w-full" />
+                      </div>
+                      <div class="flex flex-col gap-1">
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                          >Deductible</label
+                        >
+                        <InputText
+                          v-model="cc.deductible"
+                          placeholder="e.g. $1,000"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      icon="pi pi-trash"
+                      text
+                      severity="danger"
+                      size="small"
+                      class="self-end sm:mt-1 sm:shrink-0"
+                      aria-label="Remove custom coverage"
+                      @click="removeCustomCoverage(idx)"
+                    />
+                  </div>
+                </div>
+              </div>
+            </template>
+          </Card>
+        </div>
+      </div>
+    </PageLoadState>
 
     <!-- Unsaved changes notice -->
-    <div v-if="hasChanges && !loading" class="fixed bottom-6 right-6">
+    <div
+      v-if="hasChanges && !loading"
+      class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
+    >
       <div
-        class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 flex items-center gap-3 shadow-md"
+        class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
       >
-        <i class="pi pi-exclamation-triangle text-amber-500" />
-        <span class="text-sm text-amber-700">You have unsaved changes</span>
-        <Button label="Save" size="small" :loading="saving" @click="save" />
+        <div class="flex items-start gap-3">
+          <i class="pi pi-exclamation-triangle mt-0.5 text-amber-500" />
+          <div>
+            <p class="text-sm font-semibold text-amber-900 m-0">Unsaved changes</p>
+            <p class="text-sm text-amber-700 m-0">
+              Save before leaving this commercial coverage file.
+            </p>
+          </div>
+        </div>
+        <Button
+          label="Save"
+          size="small"
+          class="w-full sm:w-auto"
+          :loading="saving"
+          @click="save"
+        />
       </div>
     </div>
   </div>
@@ -738,6 +1221,7 @@
 import { ref, reactive, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import PageLoadState from "@/components/ui/PageLoadState.vue";
 import {
   commercialCoverageApi,
   type CommercialCoverage,
@@ -750,6 +1234,16 @@ import {
 } from "@/services/coverageApi";
 import { api } from "@/services/api";
 
+interface PolicySummary {
+  policy_number?: string | null;
+  insurance_company_name?: string | null;
+  insurance_company?: string | null;
+  start_date?: string | null;
+  effective_date?: string | null;
+  expiry_date?: string | null;
+  end_date?: string | null;
+}
+
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -760,7 +1254,7 @@ const policyId = computed(() => Number(route.params.policyId));
 const loading = ref(true);
 const saving = ref(false);
 const loadError = ref<string | null>(null);
-const policy = ref<any>(null);
+const policy = ref<PolicySummary | null>(null);
 
 function emptyAdditionalCoverages(): AdditionalCoverages {
   return {
@@ -851,9 +1345,40 @@ const hasChanges = computed(() => {
   const current = JSON.stringify({ form, customCoverages: customCoverages.value });
   return current !== savedSnapshot;
 });
+const policyInsurer = computed(
+  () => policy.value?.insurance_company_name || policy.value?.insurance_company || "Not recorded",
+);
+const policyTerm = computed(() => {
+  const start = policy.value?.start_date || policy.value?.effective_date;
+  const end = policy.value?.expiry_date || policy.value?.end_date;
+
+  if (!start && !end) return "Not recorded";
+  if (!start) return `Until ${end}`;
+  if (!end) return `From ${start}`;
+  return `${start} - ${end}`;
+});
+const policySubtitle = computed(() => {
+  const insurer = policy.value?.insurance_company_name || policy.value?.insurance_company;
+
+  if (!policy.value?.policy_number && !insurer) {
+    return "Manage commercial liability, property, and auto schedules in one coverage file.";
+  }
+
+  return [
+    policy.value?.policy_number ? `Policy ${policy.value.policy_number}` : null,
+    insurer ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+});
 
 function snapshot() {
   savedSnapshot = JSON.stringify({ form, customCoverages: customCoverages.value });
+}
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  const maybeResponse = err as { response?: { status?: number; data?: { message?: string } } };
+  return maybeResponse.response?.data?.message ?? fallback;
 }
 
 function onClaimsMadeChange() {
@@ -915,11 +1440,12 @@ async function loadData() {
     const res = await commercialCoverageApi.getByPolicy(policyId.value);
     applyServerData(res.data);
     snapshot();
-  } catch (err: any) {
-    if (err?.response?.status === 404) {
+  } catch (err: unknown) {
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status === 404) {
       snapshot();
     } else {
-      loadError.value = err?.response?.data?.message ?? "Failed to load coverage data.";
+      loadError.value = getErrorMessage(err, "Failed to load coverage data.");
     }
   } finally {
     loading.value = false;
@@ -946,11 +1472,11 @@ async function save() {
       detail: "Commercial coverage saved.",
       life: 3000,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     toast.add({
       severity: "error",
       summary: "Save failed",
-      detail: err?.response?.data?.message ?? "An error occurred.",
+      detail: getErrorMessage(err, "An error occurred."),
       life: 5000,
     });
   } finally {
@@ -965,7 +1491,16 @@ function goBack() {
 async function loadPolicy() {
   try {
     const res = await api.get(`/policies/${policyId.value}`);
-    policy.value = res.data;
+    const data = res.data?.data ?? res.data;
+    policy.value = {
+      policy_number: data?.policy_number ?? null,
+      insurance_company_name: data?.insurance_company_name ?? null,
+      insurance_company: data?.insurance_company ?? null,
+      start_date: data?.start_date ?? null,
+      effective_date: data?.effective_date ?? null,
+      expiry_date: data?.expiry_date ?? null,
+      end_date: data?.end_date ?? null,
+    };
   } catch {
     // Non-critical — header info only
   }
@@ -976,3 +1511,15 @@ onMounted(() => {
   loadPolicy();
 });
 </script>
+
+<style scoped>
+.detail-card :deep(.p-card) {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+
+.coverage-table td,
+.coverage-table th {
+  vertical-align: top;
+}
+</style>
