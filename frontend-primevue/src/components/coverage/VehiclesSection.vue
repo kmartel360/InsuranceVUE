@@ -1,16 +1,188 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-3">
-      <p class="text-sm text-surface-500 m-0">Vehicles covered under this auto policy.</p>
-      <Button label="Add Vehicle" icon="pi pi-plus" size="small" @click="openAdd" />
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-base font-semibold text-surface-900 m-0">Vehicles</h3>
+          <Tag
+            severity="secondary"
+            :value="`${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'}`"
+            class="text-xs"
+          />
+          <Tag
+            v-if="vehiclesWithAdditionalInterest"
+            severity="info"
+            :value="`${vehiclesWithAdditionalInterest} additional interest${vehiclesWithAdditionalInterest === 1 ? '' : 's'}`"
+            class="text-xs"
+          />
+        </div>
+        <p class="max-w-[68ch] text-sm text-surface-500 m-0">
+          Track each insured vehicle, its ownership details, and the coverage package attached to
+          it.
+        </p>
+      </div>
+      <Button
+        label="Add Vehicle"
+        icon="pi pi-plus"
+        size="small"
+        class="w-full justify-center sm:w-auto"
+        @click="openAdd"
+      />
     </div>
 
     <!-- Empty state -->
     <div
       v-if="vehicles.length === 0 && !showPane"
-      class="border border-dashed border-surface-200 rounded-lg p-8 text-center text-sm text-surface-400"
+      class="rounded-xl border border-dashed border-surface-300 bg-surface-50/70 px-6 py-10 text-center"
     >
-      No vehicles added yet. Click "Add Vehicle" to get started.
+      <div
+        class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-0 text-primary shadow-sm"
+      >
+        <i class="pi pi-car text-lg" />
+      </div>
+      <p class="text-sm font-semibold text-surface-900 m-0">No vehicles added yet</p>
+      <p class="mx-auto mt-2 max-w-[34rem] text-sm text-surface-500">
+        Add each vehicle that needs to be rated so ownership, deductibles, and endorsements are
+        captured in one place.
+      </p>
+      <div class="mt-4 flex justify-center">
+        <Button label="Add Vehicle" icon="pi pi-plus" @click="openAdd" />
+      </div>
+    </div>
+
+    <div v-if="vehicles.length > 0" class="space-y-3 md:hidden">
+      <div
+        v-for="(vehicle, index) in vehicles"
+        :key="vehicle.id"
+        class="rounded-xl border border-surface-200 bg-surface-0 p-4"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 space-y-1">
+            <p class="text-sm font-semibold text-surface-900 m-0 break-words">
+              {{ vehicleTitle(vehicle) || "Unnamed Vehicle" }}
+            </p>
+            <p class="text-sm text-surface-500 m-0">{{ vehicle.vin || "VIN not recorded" }}</p>
+          </div>
+          <Tag
+            v-if="vehicle.ownership"
+            :value="capitalize(vehicle.ownership)"
+            :severity="
+              vehicle.ownership === 'leased'
+                ? 'warn'
+                : vehicle.ownership === 'financed'
+                  ? 'info'
+                  : 'secondary'
+            "
+            class="text-xs shrink-0"
+          />
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              Liability
+            </p>
+            <p class="mt-1 text-sm font-semibold text-surface-900 m-0">
+              {{ vehicle.liability_limit ? formatMillion(vehicle.liability_limit) : "—" }}
+            </p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              DCPD
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">
+              {{
+                vehicle.dcpd_deductible === "none"
+                  ? "Declined"
+                  : vehicle.dcpd_deductible != null
+                    ? `$${vehicle.dcpd_deductible.toLocaleString()}`
+                    : "—"
+              }}
+            </p>
+          </div>
+          <div class="col-span-2">
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              Loss & Damage
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">{{ mobileCoverageSummary(vehicle) }}</p>
+          </div>
+        </div>
+
+        <details class="mt-4 overflow-hidden rounded-lg border border-surface-200 bg-surface-50">
+          <summary
+            class="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-surface-900"
+          >
+            More details
+          </summary>
+          <div class="border-t border-surface-200 px-3 py-3">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Purchase Date
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">{{ vehicle.purchase_date || "—" }}</p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Purchased As
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">
+                  {{ vehicle.purchase_condition ? capitalize(vehicle.purchase_condition) : "—" }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  KM at Purchase
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">
+                  {{
+                    vehicle.km_at_purchase != null
+                      ? `${vehicle.km_at_purchase.toLocaleString()} km`
+                      : "—"
+                  }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Additional Interest
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">
+                  {{ vehicle.lienholder_name || "None recorded" }}
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                Endorsements
+              </p>
+              <p class="mt-1 text-sm text-surface-700 m-0">
+                {{ mobileEndorsementSummary(vehicle) }}
+              </p>
+            </div>
+          </div>
+        </details>
+
+        <div class="mt-4 flex gap-2">
+          <Button
+            label="Edit"
+            icon="pi pi-pencil"
+            severity="secondary"
+            outlined
+            class="h-11 flex-1"
+            @click="openEdit(index)"
+          />
+          <Button
+            icon="pi pi-trash"
+            severity="danger"
+            text
+            rounded
+            class="h-11 w-11 shrink-0"
+            aria-label="Remove vehicle"
+            @click="removeVehicle(index)"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- Vehicles table -->
@@ -20,7 +192,7 @@
       :value="vehicles"
       size="small"
       :row-class="rowClass"
-      class="rounded-lg border border-surface-200 overflow-hidden"
+      class="hidden overflow-hidden rounded-lg border border-surface-200 md:block"
     >
       <Column expander style="width: 3rem" />
       <Column header="Vehicle" style="min-width: 180px">
@@ -43,7 +215,7 @@
                   ? 'info'
                   : 'secondary'
             "
-            style="font-size: 0.7rem"
+            class="text-xs"
           />
           <span v-else class="text-surface-300 text-sm">—</span>
         </template>
@@ -89,6 +261,16 @@
               {{ data.comp_specified_type === "comprehensive" ? "Comp" : "Specified" }}
               {{ formatDed(data.comp_specified_deductible) }}
             </span>
+            <span
+              v-if="
+                !data.collision_all_perils_type &&
+                !data.comp_specified_type &&
+                data.collision_all_perils_type !== 'none' &&
+                data.comp_specified_type !== 'none'
+              "
+              class="text-sm text-surface-500"
+              >None configured</span
+            >
           </div>
         </template>
       </Column>
@@ -117,13 +299,13 @@
         </template>
       </Column>
       <template #expansion="{ data }">
-        <div class="px-6 py-4 bg-surface-50">
-          <div class="grid grid-cols-2 gap-6">
+        <div class="bg-surface-50 px-4 py-4 sm:px-6 sm:py-5">
+          <div class="grid gap-6 xl:grid-cols-2">
             <!-- LEFT: Vehicle Details + Additional Interest -->
             <div class="flex flex-col gap-5">
               <!-- Vehicle Details -->
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                   Vehicle Details
                 </p>
                 <div
@@ -170,7 +352,7 @@
 
               <!-- Additional Interest (always shown in left column, empty state if none) -->
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                   {{ data.ownership === "leased" ? "Lessor" : "Additional Interest / Lienholder" }}
                 </p>
                 <div
@@ -218,7 +400,7 @@
             <div class="flex flex-col gap-5">
               <!-- Coverages -->
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                   Coverages
                 </p>
                 <div
@@ -385,16 +567,19 @@
     </DataTable>
 
     <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
-    <div v-if="showPane" class="mt-4 border border-primary/30 rounded-lg overflow-hidden shadow-sm">
+    <div v-if="showPane" class="detail-pane mt-4 overflow-hidden rounded-xl bg-surface-0">
       <!-- Pane header -->
       <div
-        class="flex items-center justify-between px-4 py-3 bg-primary/5 border-b border-primary/20"
+        class="flex flex-col gap-3 border-b border-surface-200 px-4 py-4 md:flex-row md:items-start md:justify-between"
       >
-        <div class="flex items-center gap-2">
-          <i class="pi pi-car text-primary text-sm" />
-          <span class="text-sm font-semibold text-surface-900">
-            {{ editingIndex === null ? "New Vehicle" : vehicleTitle(form) || "Edit Vehicle" }}
-          </span>
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-car text-primary text-sm" />
+            <span class="text-sm font-semibold text-surface-900">{{ paneTitle }}</span>
+          </div>
+          <p class="text-sm text-surface-500 m-0">
+            {{ paneSubtitle }}
+          </p>
         </div>
         <Button
           icon="pi pi-times"
@@ -408,7 +593,7 @@
 
       <!-- Pane content via tabs -->
       <div class="p-4">
-        <Tabs v-model:value="detailTab">
+        <Tabs v-model:value="detailTab" class="detail-pane-tabs">
           <TabList>
             <Tab value="details">Vehicle Details</Tab>
             <Tab value="coverages">Coverages</Tab>
@@ -422,7 +607,7 @@
                   <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                     Auto Details
                   </p>
-                  <div class="grid grid-cols-4 gap-3">
+                  <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Year</label
@@ -467,7 +652,7 @@
                   <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                     Purchase Details
                   </p>
-                  <div class="grid grid-cols-3 gap-3">
+                  <div class="grid gap-3 md:grid-cols-3">
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Purchase Date</label
@@ -514,7 +699,7 @@
                   <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
                     Ownership
                   </p>
-                  <div class="grid grid-cols-2 gap-3">
+                  <div class="grid gap-3 md:grid-cols-2">
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Leased / Financed?</label
@@ -574,7 +759,7 @@
                   >
                     Third-Party Liability
                   </legend>
-                  <div class="grid grid-cols-3 gap-4 mt-1">
+                  <div class="mt-1 grid gap-4 md:grid-cols-3">
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Limit</label
@@ -597,7 +782,7 @@
                   >
                     Direct Compensation – Property Damage (DCPD)
                   </legend>
-                  <div class="grid grid-cols-3 gap-4 mt-1">
+                  <div class="mt-1 grid gap-4 md:grid-cols-3">
                     <div class="flex flex-col gap-1">
                       <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                         >Deductible</label
@@ -621,10 +806,10 @@
                   </legend>
                   <div class="flex flex-col gap-4 mt-2">
                     <div>
-                      <p class="text-xs font-semibold text-surface-600 mb-2">
+                      <p class="text-xs font-semibold text-surface-500 mb-2">
                         Collision or All Perils
                       </p>
-                      <div class="grid grid-cols-2 gap-3">
+                      <div class="grid gap-3 md:grid-cols-2">
                         <div class="flex flex-col gap-1">
                           <label
                             class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
@@ -660,7 +845,7 @@
                       </div>
                     </div>
                     <div>
-                      <p class="text-xs font-semibold text-surface-600 mb-2">
+                      <p class="text-xs font-semibold text-surface-500 mb-2">
                         Comprehensive or Specified Perils
                         <span
                           v-if="form.collision_all_perils_type === 'all_perils'"
@@ -670,7 +855,7 @@
                         </span>
                       </p>
                       <div
-                        class="grid grid-cols-2 gap-3"
+                        class="grid gap-3 md:grid-cols-2"
                         :class="{
                           'opacity-40 pointer-events-none':
                             form.collision_all_perils_type === 'all_perils',
@@ -856,9 +1041,16 @@
       </div>
 
       <!-- Pane footer -->
-      <div class="flex justify-end gap-2 px-4 py-3 border-t border-surface-200 bg-surface-50">
-        <Button label="Cancel" severity="secondary" @click="closePane" />
-        <Button label="Save Vehicle" icon="pi pi-check" @click="saveVehicle" />
+      <div
+        class="flex flex-col-reverse gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3 sm:flex-row sm:justify-end"
+      >
+        <Button label="Cancel" severity="secondary" class="w-full sm:w-auto" @click="closePane" />
+        <Button
+          label="Save Vehicle"
+          icon="pi pi-check"
+          class="w-full sm:w-auto"
+          @click="saveVehicle"
+        />
       </div>
     </div>
   </div>
@@ -876,6 +1068,9 @@ const emit = defineEmits<{ (e: "update:modelValue", v: OntarioVehicle[]): void }
 
 const vehicles = computed(() => props.modelValue ?? []);
 const toast = useToast();
+const vehiclesWithAdditionalInterest = computed(
+  () => vehicles.value.filter((vehicle) => !!vehicle.lienholder_name).length,
+);
 
 const showPane = ref(false);
 const detailTab = ref<"details" | "coverages" | "endorsements">("details");
@@ -933,6 +1128,21 @@ function rowClass(data: OntarioVehicle) {
   const idx = vehicles.value.indexOf(data);
   return idx === editingIndex.value ? "bg-primary/5" : "";
 }
+const paneTitle = computed(() =>
+  editingIndex.value === null ? "New Vehicle" : vehicleTitle(form) || "Edit Vehicle",
+);
+const paneSubtitle = computed(() => {
+  if (form.ownership === "leased") {
+    return "Capture lease and coverage details together so required endorsements stay in sync.";
+  }
+  if (form.ownership === "financed") {
+    return "Keep lienholder and endorsement details together while you update the vehicle record.";
+  }
+
+  return editingIndex.value === null
+    ? "Add vehicle details, ownership, and coverage selections before this risk is rated."
+    : "Review ownership, deductibles, and endorsements without leaving the coverage workflow.";
+});
 
 function openAdd() {
   Object.assign(form, emptyVehicle());
@@ -1065,4 +1275,64 @@ function formatMillion(n: number): string {
 function formatDed(n: number | null | undefined): string {
   return n != null ? `$${n.toLocaleString()}` : "";
 }
+function mobileCoverageSummary(vehicle: Partial<OntarioVehicle>): string {
+  const coverageBits: string[] = [];
+
+  if (vehicle.collision_all_perils_type === "all_perils") {
+    coverageBits.push(`All Perils ${formatDed(vehicle.collision_all_perils_deductible)}`.trim());
+    coverageBits.push("Comprehensive included");
+  } else {
+    if (vehicle.collision_all_perils_type === "collision") {
+      coverageBits.push(`Collision ${formatDed(vehicle.collision_all_perils_deductible)}`.trim());
+    } else if (vehicle.collision_all_perils_type === "none") {
+      coverageBits.push("Collision declined");
+    }
+
+    if (vehicle.comp_specified_type === "comprehensive") {
+      coverageBits.push(`Comprehensive ${formatDed(vehicle.comp_specified_deductible)}`.trim());
+    } else if (vehicle.comp_specified_type === "specified_perils") {
+      coverageBits.push(`Specified ${formatDed(vehicle.comp_specified_deductible)}`.trim());
+    } else if (vehicle.comp_specified_type === "none") {
+      coverageBits.push("Comprehensive declined");
+    }
+  }
+
+  return coverageBits.length ? coverageBits.join(" · ") : "No loss or damage selections yet";
+}
+function mobileEndorsementSummary(vehicle: Partial<OntarioVehicle>): string {
+  const items: string[] = [];
+  if (vehicle.opcf_5a) items.push("OPCF 5A");
+  if (vehicle.opcf_20) items.push("OPCF 20");
+  if (vehicle.opcf_23a) items.push("OPCF 23A");
+  if (vehicle.opcf_43) items.push("OPCF 43");
+  if (vehicle.opcf_44) items.push("OPCF 44");
+  if (vehicle.accident_waiver) items.push("Accident Waiver");
+  if (vehicle.minor_conviction_protection) items.push("Minor Conviction Protection");
+  return items.length ? items.join(" · ") : "No endorsements selected";
+}
 </script>
+
+<style scoped>
+.detail-pane {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-content) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
+  display: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-tab-list) {
+  min-width: max-content;
+}
+
+.detail-pane-tabs :deep(.p-tab) {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+</style>

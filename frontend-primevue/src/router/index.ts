@@ -307,18 +307,6 @@ const router = createRouter({
           meta: { title: "Data Cleanup", requiresAdmin: true },
         },
         {
-          path: "admin/coverage-schemas",
-          name: "admin-coverage-schemas",
-          component: () => import("@/pages/admin/CoverageSchemaListPage.vue"),
-          meta: { title: "Coverage Schemas", requiresAdmin: true },
-        },
-        {
-          path: "admin/coverage-schemas/:id",
-          name: "admin-coverage-schema-edit",
-          component: () => import("@/pages/admin/CoverageSchemaEditPage.vue"),
-          meta: { title: "Coverage Schema", requiresAdmin: true },
-        },
-        {
           path: "clients/:clientCode/commercial-applications/:id",
           name: "commercial-application-wizard",
           component: () =>
@@ -328,26 +316,20 @@ const router = createRouter({
         {
           path: "policies/:policyId/auto-coverage",
           name: "auto-coverage",
-          component: () => import("@/pages/policies/AutoCoveragePage.vue"),
+          component: () => import("@/pages/coverage/AutoCoveragePage.vue"),
           meta: { title: "Auto Coverage", icon: "pi-car" },
         },
         {
           path: "policies/:policyId/home-coverage",
           name: "home-coverage",
-          component: () => import("@/pages/policies/HomeCoveragePage.vue"),
+          component: () => import("@/pages/coverage/HomeCoveragePage.vue"),
           meta: { title: "Home Coverage", icon: "pi-home" },
         },
         {
           path: "policies/:policyId/commercial-coverage",
           name: "commercial-coverage",
-          component: () => import("@/pages/policies/CommercialCoveragePage.vue"),
+          component: () => import("@/pages/coverage/CommercialCoveragePage.vue"),
           meta: { title: "Commercial Coverage", icon: "pi-building" },
-        },
-        {
-          path: "policies/:policyId/coverage/:slug",
-          name: "dynamic-coverage",
-          component: () => import("@/pages/policies/DynamicCoveragePage.vue"),
-          meta: { title: "Coverage", icon: "pi-th-large" },
         },
       ],
     },

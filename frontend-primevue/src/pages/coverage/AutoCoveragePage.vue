@@ -1,91 +1,176 @@
 <template>
-  <div class="p-6">
-    <!-- Header -->
-    <div class="flex items-center gap-3 mb-6">
-      <Button icon="pi pi-arrow-left" text severity="secondary" @click="goBack" />
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Auto Coverage</h2>
-        <p v-if="policy" class="text-sm text-surface-500 m-0 mt-0.5">
-          Policy {{ policy.policy_number }}
-          <span v-if="policy.insurance_company_name" class="mx-1">·</span>
-          <span v-if="policy.insurance_company_name">{{ policy.insurance_company_name }}</span>
-        </p>
+  <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
+    <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
+      <template #loading>
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-2">
+              <Skeleton height="2rem" width="14rem" />
+              <Skeleton height="1rem" width="18rem" />
+            </div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <Skeleton height="2.75rem" width="8.5rem" />
+              <Skeleton height="2.75rem" width="8rem" />
+            </div>
+          </div>
+          <Skeleton height="5.5rem" />
+          <Skeleton height="32rem" />
+        </div>
+      </template>
+
+      <div class="space-y-5">
+        <!-- Header -->
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div class="flex min-w-0 items-start gap-3">
+            <Button
+              icon="pi pi-arrow-left"
+              text
+              rounded
+              severity="secondary"
+              class="h-11 w-11 shrink-0"
+              aria-label="Back"
+              @click="goBack"
+            />
+            <div class="min-w-0">
+              <h2 class="text-2xl font-bold leading-tight text-balance text-surface-900 m-0">
+                Auto Coverage
+              </h2>
+              <p class="text-sm text-surface-500 m-0 mt-0.5">
+                {{ policySubtitle }}
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row lg:shrink-0">
+            <Button
+              label="Import from PDF"
+              icon="pi pi-upload"
+              severity="secondary"
+              outlined
+              class="h-11 w-full justify-center sm:w-auto"
+              @click="triggerPdfUpload"
+            />
+            <input
+              ref="pdfFileInput"
+              type="file"
+              accept=".pdf"
+              class="hidden"
+              @change="onPdfSelected"
+            />
+            <Button
+              label="Save Changes"
+              icon="pi pi-save"
+              class="h-11 w-full justify-center sm:w-auto"
+              :loading="saving"
+              :disabled="!hasChanges"
+              @click="save"
+            />
+          </div>
+        </div>
+
+        <Card class="detail-card">
+          <template #content>
+            <div
+              class="-m-4 grid divide-y divide-surface-200 overflow-hidden rounded-lg sm:-m-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            >
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Policy
+                </p>
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ policy?.policy_number ?? "Not linked yet" }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Vehicles
+                </p>
+                <p class="text-2xl font-bold text-surface-900 m-0">
+                  {{ coverage.vehicles.length }}
+                </p>
+              </div>
+              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Drivers
+                </p>
+                <p class="text-2xl font-bold text-primary m-0">{{ coverage.drivers.length }}</p>
+              </div>
+            </div>
+          </template>
+        </Card>
+
+        <Card class="detail-card">
+          <template #content>
+            <Tabs v-model:value="activeTab" class="coverage-tabs">
+              <TabList>
+                <Tab value="vehicles">
+                  <i class="pi pi-car mr-2" />
+                  Vehicles
+                  <span
+                    v-if="coverage.vehicles.length"
+                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
+                    >{{ coverage.vehicles.length }}</span
+                  >
+                </Tab>
+                <Tab value="drivers">
+                  <i class="pi pi-id-card mr-2" />
+                  Drivers
+                  <span
+                    v-if="coverage.drivers.length"
+                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
+                    >{{ coverage.drivers.length }}</span
+                  >
+                </Tab>
+              </TabList>
+              <TabPanels>
+                <TabPanel value="vehicles">
+                  <VehiclesSection v-model="coverage.vehicles" class="pt-1 sm:pt-2" />
+                </TabPanel>
+                <TabPanel value="drivers">
+                  <DriversSection
+                    v-model="coverage.drivers"
+                    :account-members="accountMembers"
+                    class="pt-1 sm:pt-2"
+                  />
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
+          </template>
+        </Card>
       </div>
-      <div class="ml-auto flex gap-2">
+    </PageLoadState>
+
+    <!-- Unsaved changes notice -->
+    <div
+      v-if="hasChanges && !loading"
+      class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
+    >
+      <div
+        class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div class="flex items-start gap-3">
+          <i class="pi pi-exclamation-triangle mt-0.5 text-amber-500" />
+          <div>
+            <p class="text-sm font-semibold text-amber-900 m-0">Unsaved changes</p>
+            <p class="text-sm text-amber-700 m-0">Save before leaving this coverage file.</p>
+          </div>
+        </div>
         <Button
-          label="Import from PDF"
-          icon="pi pi-upload"
-          severity="secondary"
-          @click="triggerPdfUpload"
-        />
-        <input
-          ref="pdfFileInput"
-          type="file"
-          accept=".pdf"
-          class="hidden"
-          @change="onPdfSelected"
-        />
-        <Button
-          label="Save Changes"
-          icon="pi pi-save"
+          label="Save"
+          size="small"
+          class="w-full sm:w-auto"
           :loading="saving"
-          :disabled="!hasChanges"
           @click="save"
         />
       </div>
     </div>
 
-    <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-16">
-      <ProgressSpinner style="width: 48px; height: 48px" />
-    </div>
-
-    <!-- Error -->
-    <Message v-else-if="loadError" severity="error" class="mb-4">{{ loadError }}</Message>
-
-    <!-- Content -->
-    <div v-else>
-      <Tabs v-model:value="activeTab">
-        <TabList>
-          <Tab value="vehicles">
-            <i class="pi pi-car mr-2" />
-            Vehicles
-            <Badge v-if="coverage.vehicles.length" :value="coverage.vehicles.length" class="ml-2" />
-          </Tab>
-          <Tab value="drivers">
-            <i class="pi pi-id-card mr-2" />
-            Drivers
-            <Badge v-if="coverage.drivers.length" :value="coverage.drivers.length" class="ml-2" />
-          </Tab>
-        </TabList>
-        <TabPanels>
-          <TabPanel value="vehicles">
-            <VehiclesSection v-model="coverage.vehicles" class="pt-2" />
-          </TabPanel>
-          <TabPanel value="drivers">
-            <DriversSection
-              v-model="coverage.drivers"
-              :account-members="accountMembers"
-              class="pt-2"
-            />
-          </TabPanel>
-        </TabPanels>
-      </Tabs>
-    </div>
-
-    <!-- Unsaved changes notice -->
-    <div v-if="hasChanges && !loading" class="fixed bottom-6 right-6">
-      <div
-        class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 flex items-center gap-3 shadow-md"
-      >
-        <i class="pi pi-exclamation-triangle text-amber-500" />
-        <span class="text-sm text-amber-700">You have unsaved changes</span>
-        <Button label="Save" size="small" :loading="saving" @click="save" />
-      </div>
-    </div>
-
     <!-- PDF parsing indicator -->
-    <Dialog v-model:visible="importing" modal :closable="false" :style="{ width: '340px' }">
+    <Dialog
+      v-model:visible="importing"
+      modal
+      :closable="false"
+      :style="{ width: 'min(340px, calc(100vw - 2rem))' }"
+    >
       <template #header><span class="text-sm font-semibold">Reading PDF…</span></template>
       <div class="flex flex-col items-center gap-4 py-4">
         <ProgressSpinner style="width: 48px; height: 48px" />
@@ -98,58 +183,64 @@
       v-model:visible="showImportDialog"
       modal
       header="Import from PDF"
-      :style="{ width: '640px' }"
+      :style="{ width: 'min(720px, calc(100vw - 2rem))' }"
     >
-      <div class="flex flex-col gap-4 pt-2">
+      <div class="flex flex-col gap-5 pt-2">
         <!-- Summary -->
-        <div class="flex gap-4">
-          <div class="flex-1 p-3 border border-surface-200 rounded-lg bg-surface-50">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-1">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
               Vehicles found
             </p>
-            <p class="text-2xl font-bold text-primary m-0">{{ importPreview.vehicles.length }}</p>
+            <p class="mt-1 text-2xl font-bold text-primary m-0">
+              {{ importPreview.vehicles.length }}
+            </p>
           </div>
-          <div class="flex-1 p-3 border border-surface-200 rounded-lg bg-surface-50">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-1">
+          <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
               Drivers found
             </p>
-            <p class="text-2xl font-bold text-primary m-0">{{ importPreview.drivers.length }}</p>
+            <p class="mt-1 text-2xl font-bold text-primary m-0">
+              {{ importPreview.drivers.length }}
+            </p>
           </div>
         </div>
 
         <!-- Vehicle previews -->
         <div v-if="importPreview.vehicles.length">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 mb-2">
             Vehicles
           </p>
-          <div class="flex flex-col gap-1">
+          <div class="flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
             <div
               v-for="v in importPreview.vehicles"
               :key="v.id"
-              class="flex items-center gap-3 px-3 py-2 border border-surface-200 rounded-lg bg-white text-sm"
+              class="flex flex-col items-start gap-2 rounded-lg border border-surface-200 bg-white px-3 py-2 text-sm sm:flex-row sm:items-center sm:gap-3"
             >
               <i class="pi pi-car text-surface-400" />
               <span class="font-semibold text-surface-900">{{
                 [v.year, v.make, v.model].filter(Boolean).join(" ") || "Unknown Vehicle"
               }}</span>
-              <span v-if="v.vin" class="text-xs text-surface-400 ml-auto">{{ v.vin }}</span>
+              <span v-if="v.vin" class="text-xs text-surface-500 sm:ml-auto">{{ v.vin }}</span>
             </div>
           </div>
         </div>
 
         <!-- Driver previews -->
         <div v-if="importPreview.drivers.length">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 mb-2">
             Drivers
           </p>
-          <div class="flex flex-col gap-2">
+          <div class="flex max-h-[26rem] flex-col gap-2 overflow-y-auto pr-1">
             <div
               v-for="d in importPreview.drivers"
               :key="d.id"
               class="border border-surface-200 rounded-lg bg-white overflow-hidden"
             >
               <!-- Driver header row -->
-              <div class="flex items-center gap-3 px-3 py-2 text-sm">
+              <div
+                class="flex flex-col items-start gap-2 px-3 py-2 text-sm sm:flex-row sm:items-center sm:gap-3"
+              >
                 <i class="pi pi-id-card text-surface-400" />
                 <span class="font-semibold text-surface-900">{{
                   [d.first_name, d.last_name].filter(Boolean).join(" ") || "Unknown Driver"
@@ -163,7 +254,7 @@
                 <!-- linked badge -->
                 <span
                   v-if="memberSummary.find((m) => m.driver_id === d.id)?.status === 'linked'"
-                  class="ml-auto text-xs text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-medium"
+                  class="text-xs font-medium text-emerald-700 sm:ml-auto rounded-full bg-emerald-50 px-2 py-0.5"
                 >
                   <i class="pi pi-link mr-1" />linked to existing member
                 </span>
@@ -269,7 +360,7 @@
 
         <!-- Merge mode -->
         <div class="border-t border-surface-200 pt-3">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 mb-2">
             Import mode
           </p>
           <div class="flex flex-col gap-2">
@@ -289,10 +380,17 @@
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" severity="secondary" text @click="showImportDialog = false" />
+        <Button
+          label="Cancel"
+          severity="secondary"
+          text
+          class="w-full sm:w-auto"
+          @click="showImportDialog = false"
+        />
         <Button
           label="Import"
           icon="pi pi-check"
+          class="w-full sm:w-auto"
           :loading="confirmingMembers"
           @click="applyImport"
         />
@@ -305,6 +403,7 @@
 import { ref, reactive, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import PageLoadState from "@/components/ui/PageLoadState.vue";
 import {
   autoCoverageApi,
   type AutoCoverage,
@@ -330,6 +429,12 @@ import VehiclesSection from "@/components/coverage/VehiclesSection.vue";
 import DiffPanel from "@/components/coverage/DriverMemberDiffPanel.vue";
 import type { FieldChoices } from "@/components/coverage/DriverMemberDiffPanel.vue";
 
+interface PolicySummary {
+  policy_number?: string | null;
+  insurance_company_name?: string | null;
+  client_customer_code?: string | null;
+}
+
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
@@ -340,7 +445,7 @@ const policyId = computed(() => Number(route.params.policyId));
 const loading = ref(true);
 const saving = ref(false);
 const loadError = ref<string | null>(null);
-const policy = ref<any>(null);
+const policy = ref<PolicySummary | null>(null);
 const accountMembers = ref<AccountMember[]>([]);
 const activeTab = ref("vehicles");
 
@@ -417,6 +522,18 @@ const coverage = reactive<AutoCoverage>({
 let savedSnapshot = "";
 
 const hasChanges = computed(() => JSON.stringify(coverage) !== savedSnapshot);
+const policySubtitle = computed(() => {
+  if (!policy.value?.policy_number && !policy.value?.insurance_company_name) {
+    return "Manage vehicles, drivers, and imported policy details.";
+  }
+
+  return [
+    policy.value?.policy_number ? `Policy ${policy.value.policy_number}` : null,
+    policy.value?.insurance_company_name ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+});
 
 function snapshot() {
   savedSnapshot = JSON.stringify(coverage);
@@ -719,3 +836,28 @@ onMounted(() => {
   loadPolicy();
 });
 </script>
+
+<style scoped>
+.detail-card :deep(.p-card) {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+
+.coverage-tabs :deep(.p-tablist-content) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.coverage-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
+  display: none;
+}
+
+.coverage-tabs :deep(.p-tablist-tab-list) {
+  min-width: max-content;
+}
+
+.coverage-tabs :deep(.p-tab) {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+</style>

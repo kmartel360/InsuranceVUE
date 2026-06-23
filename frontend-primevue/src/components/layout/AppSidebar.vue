@@ -150,7 +150,6 @@ const navItems = [
 
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
-  { label: "Coverage Schemas", to: "/admin/coverage-schemas", icon: "pi-th-large" },
   { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
 ];
 

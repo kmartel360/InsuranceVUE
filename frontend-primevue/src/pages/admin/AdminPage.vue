@@ -159,18 +159,6 @@ const sections: AdminSection[] = [
     ],
   },
   {
-    title: "Coverage Schemas",
-    description: "Define dynamic coverage types and their form fields without writing code.",
-    icon: "pi-th-large",
-    headerClass: "bg-teal-50 border-teal-100",
-    iconBgClass: "bg-teal-100",
-    iconClass: "text-teal-600",
-    links: [
-      { label: "Manage Coverage Schemas", to: "/admin/coverage-schemas", icon: "pi-th-large" },
-      { label: "New Coverage Schema", to: "/admin/coverage-schemas/new", icon: "pi-plus" },
-    ],
-  },
-  {
     title: "System",
     description: "Settings, data integrity checks, migration, and email templates.",
     icon: "pi-cog",

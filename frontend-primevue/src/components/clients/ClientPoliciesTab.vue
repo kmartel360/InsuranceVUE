@@ -7,7 +7,6 @@ import Menu from "primevue/menu";
 import type { MenuItem } from "primevue/menuitem";
 import { api } from "@/services/api";
 import type { Client, Policy, PolicyEvent, AccountMember } from "@/services/clientsApi";
-import type { CoverageSchemaRecord } from "@/services/coverageSchemaApi";
 import { useTabStore } from "@/stores/tabs";
 import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
 import PolicyActionDialog from "@/components/policies/PolicyActionDialog.vue";
@@ -19,7 +18,6 @@ const props = defineProps<{
   policies: Policy[];
   customerCode: string;
   accountMembers: AccountMember[];
-  coverageSchemas: CoverageSchemaRecord[];
   client: Client;
 }>();
 
@@ -43,9 +41,6 @@ const shortRateCalcPolicy = ref<Policy | null>(null);
 const showEditEventDialog = ref(false);
 const editingEvent = ref<PolicyEvent | null>(null);
 
-// Coverage menu
-const coverageMenuRef = ref<InstanceType<typeof Menu> | null>(null);
-const coverageMenuItems = ref<MenuItem[]>([]);
 const policyActionsMenuRef = ref<InstanceType<typeof Menu> | null>(null);
 const policyActionsMenuItems = ref<MenuItem[]>([]);
 
@@ -121,7 +116,7 @@ function openCoverageTab(route: Parameters<typeof router.push>[0]) {
   router.push(route);
 }
 
-function onCoverage(p: Policy, event: MouseEvent) {
+function onCoverage(p: Policy) {
   const lob = (p.line_of_business ?? "").toLowerCase();
   const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
   if (isAuto) {
@@ -138,30 +133,7 @@ function onCoverage(p: Policy, event: MouseEvent) {
     openCoverageTab({ name: "home-coverage", params: { policyId: p.id } });
     return;
   }
-  const items: typeof coverageMenuItems.value = [
-    {
-      label: "Commercial Coverage",
-      icon: "pi pi-building",
-      command: () => openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } }),
-    },
-  ];
-  if (props.coverageSchemas.length > 0) {
-    items.push({ separator: true });
-    for (const schema of props.coverageSchemas) {
-      const capturedSchema = schema;
-      items.push({
-        label: capturedSchema.name,
-        icon: capturedSchema.icon ? `pi ${capturedSchema.icon}` : "pi pi-th-large",
-        command: () =>
-          openCoverageTab({
-            name: "dynamic-coverage",
-            params: { policyId: p.id, slug: capturedSchema.slug },
-          }),
-      });
-    }
-  }
-  coverageMenuItems.value = items;
-  coverageMenuRef.value?.show(event);
+  openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } });
 }
 
 function openPolicyActions(p: Policy, event: MouseEvent) {
@@ -424,7 +396,7 @@ defineExpose({ openNewPolicy, openShortRate });
               severity="secondary"
               outlined
               class="h-11 flex-1"
-              @click="onCoverage(p, $event)"
+              @click="onCoverage(p)"
             />
             <Button
               icon="pi pi-ellipsis-v"
@@ -649,7 +621,7 @@ defineExpose({ openNewPolicy, openShortRate });
                   rounded
                   aria-label="Coverage"
                   v-tooltip.top="'Coverage'"
-                  @click.stop="onCoverage(p, $event)"
+                  @click.stop="onCoverage(p)"
                 />
                 <Button
                   icon="pi pi-ellipsis-v"
@@ -776,7 +748,6 @@ defineExpose({ openNewPolicy, openShortRate });
       </div>
     </div>
 
-    <Menu ref="coverageMenuRef" :model="coverageMenuItems" popup />
     <Menu ref="policyActionsMenuRef" :model="policyActionsMenuItems" popup />
 
     <NewPolicyDialog

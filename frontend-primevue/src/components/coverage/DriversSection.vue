@@ -1,26 +1,227 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-3">
-      <p class="text-sm text-surface-500 m-0">Drivers on this auto policy.</p>
-      <div class="flex gap-2">
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-base font-semibold text-surface-900 m-0">Drivers</h3>
+          <Tag
+            severity="secondary"
+            :value="`${drivers.length} driver${drivers.length === 1 ? '' : 's'}`"
+            class="text-xs"
+          />
+          <Tag
+            v-if="totalClaims"
+            severity="warn"
+            :value="`${totalClaims} claim${totalClaims === 1 ? '' : 's'}`"
+            class="text-xs"
+          />
+          <Tag
+            v-if="totalConvictions"
+            severity="danger"
+            :value="`${totalConvictions} conviction${totalConvictions === 1 ? '' : 's'}`"
+            class="text-xs"
+          />
+        </div>
+        <p class="max-w-[68ch] text-sm text-surface-500 m-0">
+          Keep driver identity, licensing, and incident history aligned with the client record.
+        </p>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button
           v-if="accountMembers.length > 0"
           label="Import from Client"
           icon="pi pi-user-plus"
           size="small"
           severity="secondary"
+          class="w-full justify-center sm:w-auto"
           @click="showImportDialog = true"
         />
-        <Button label="Add Driver" icon="pi pi-plus" size="small" @click="openAdd" />
+        <Button
+          label="Add Driver"
+          icon="pi pi-plus"
+          size="small"
+          class="w-full justify-center sm:w-auto"
+          @click="openAdd"
+        />
       </div>
     </div>
 
     <!-- Empty state -->
     <div
       v-if="drivers.length === 0 && !showPane"
-      class="border border-dashed border-surface-200 rounded-lg p-8 text-center text-sm text-surface-400"
+      class="rounded-xl border border-dashed border-surface-300 bg-surface-50/70 px-6 py-10 text-center"
     >
-      No drivers added yet. Click "Add Driver" to get started.
+      <div
+        class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-0 text-primary shadow-sm"
+      >
+        <i class="pi pi-id-card text-lg" />
+      </div>
+      <p class="text-sm font-semibold text-surface-900 m-0">No drivers on this policy yet</p>
+      <p class="mx-auto mt-2 max-w-[34rem] text-sm text-surface-500">
+        Add the principal and occasional drivers here so underwriting and coverage changes stay tied
+        to the right people.
+      </p>
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        <Button label="Add Driver" icon="pi pi-plus" @click="openAdd" />
+        <Button
+          v-if="accountMembers.length > 0"
+          label="Import from Client"
+          icon="pi pi-user-plus"
+          severity="secondary"
+          @click="showImportDialog = true"
+        />
+      </div>
+    </div>
+
+    <div v-if="drivers.length > 0" class="space-y-3 md:hidden">
+      <div
+        v-for="(driver, index) in drivers"
+        :key="driver.id"
+        class="rounded-xl border border-surface-200 bg-surface-0 p-4"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 space-y-1">
+            <p class="text-sm font-semibold text-surface-900 m-0 break-words">
+              {{ fullName(driver) || "Unnamed Driver" }}
+            </p>
+            <p class="text-sm text-surface-500 m-0">
+              {{ [roleLabel(driver.role), driver.relationship].filter(Boolean).join(" · ") || "—" }}
+            </p>
+          </div>
+          <div class="flex flex-wrap justify-end gap-1.5">
+            <Tag severity="secondary" :value="driver.date_of_birth || 'DOB —'" class="text-xs" />
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              License
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">{{ driver.license_number || "—" }}</p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              G Date
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">{{ driver.g_date || "—" }}</p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              Claims
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">{{ driver.claims?.length ?? 0 }}</p>
+          </div>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+              Convictions
+            </p>
+            <p class="mt-1 text-sm text-surface-700 m-0">{{ driver.convictions?.length ?? 0 }}</p>
+          </div>
+        </div>
+
+        <details class="mt-4 overflow-hidden rounded-lg border border-surface-200 bg-surface-50">
+          <summary
+            class="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-surface-900"
+          >
+            More details
+          </summary>
+          <div class="border-t border-surface-200 px-3 py-3">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Training
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">
+                  {{ driver.drivers_training ? driver.drivers_training_date || "Completed" : "No" }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Current Carrier
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">{{ driver.current_carrier || "—" }}</p>
+              </div>
+              <div class="col-span-2">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Insurance History
+                </p>
+                <p class="mt-1 text-sm text-surface-700 m-0">
+                  {{ driver.continuously_insured_since || "—" }}
+                  <span v-if="driver.current_company_since">
+                    · Current co. since {{ driver.current_company_since }}</span
+                  >
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-4 space-y-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Claims
+                </p>
+                <div v-if="driver.claims?.length" class="mt-2 space-y-2">
+                  <div
+                    v-for="claim in driver.claims"
+                    :key="claim.id"
+                    class="rounded-lg border border-surface-200 bg-surface-0 px-3 py-2"
+                  >
+                    <p class="text-sm font-semibold text-surface-900 m-0">
+                      {{ claim.date || "—" }}
+                    </p>
+                    <p class="mt-1 text-sm text-surface-500 m-0">
+                      {{ claim.at_fault ? "At-Fault" : "Not At-Fault" }}
+                      <span v-if="claim.description"> · {{ claim.description }}</span>
+                    </p>
+                  </div>
+                </div>
+                <p v-else class="mt-2 text-sm text-surface-500 m-0">No claims recorded.</p>
+              </div>
+
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Convictions
+                </p>
+                <div v-if="driver.convictions?.length" class="mt-2 space-y-2">
+                  <div
+                    v-for="conviction in driver.convictions"
+                    :key="conviction.id"
+                    class="rounded-lg border border-surface-200 bg-surface-0 px-3 py-2"
+                  >
+                    <p class="text-sm font-semibold text-surface-900 m-0">
+                      {{ conviction.conviction_type || "Unspecified conviction" }}
+                    </p>
+                    <p class="mt-1 text-sm text-surface-500 m-0">
+                      {{ conviction.date || "—" }} · {{ conviction.severity || "MINOR" }}
+                    </p>
+                  </div>
+                </div>
+                <p v-else class="mt-2 text-sm text-surface-500 m-0">No convictions recorded.</p>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="mt-4 flex gap-2">
+          <Button
+            label="Edit"
+            icon="pi pi-pencil"
+            severity="secondary"
+            outlined
+            class="h-11 flex-1"
+            @click="openEdit(index)"
+          />
+          <Button
+            icon="pi pi-trash"
+            severity="danger"
+            text
+            rounded
+            class="h-11 w-11 shrink-0"
+            aria-label="Remove driver"
+            @click="removeDriver(index)"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- Drivers table -->
@@ -30,7 +231,7 @@
       :value="drivers"
       size="small"
       :row-class="rowClass"
-      class="rounded-lg border border-surface-200 overflow-hidden"
+      class="hidden overflow-hidden rounded-lg border border-surface-200 md:block"
     >
       <Column expander style="width: 3rem" />
       <Column header="Driver" style="min-width: 180px">
@@ -38,7 +239,9 @@
           <div class="text-sm font-semibold text-surface-900">
             {{ fullName(data) || "Unnamed Driver" }}
           </div>
-          <div class="text-xs text-surface-500">{{ data.relationship || "" }}</div>
+          <div class="text-sm text-surface-500">
+            {{ [roleLabel(data.role), data.relationship].filter(Boolean).join(" · ") || "—" }}
+          </div>
         </template>
       </Column>
       <Column header="DOB" style="width: 110px">
@@ -58,23 +261,23 @@
       </Column>
       <Column header="Claims / Convictions" style="width: 140px">
         <template #body="{ data }">
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-1.5">
             <span
-              class="text-xs px-1.5 py-0.5 rounded"
+              class="rounded-full px-2 py-0.5 text-xs font-semibold"
               :class="
                 data.claims?.length
-                  ? 'bg-orange-50 text-orange-700 font-semibold'
-                  : 'text-surface-300'
+                  ? 'bg-orange-50 text-orange-700'
+                  : 'bg-surface-100 text-surface-500'
               "
             >
               {{ data.claims?.length ?? 0 }} claim{{ (data.claims?.length ?? 0) !== 1 ? "s" : "" }}
             </span>
             <span
-              class="text-xs px-1.5 py-0.5 rounded"
+              class="rounded-full px-2 py-0.5 text-xs font-semibold"
               :class="
                 data.convictions?.length
-                  ? 'bg-red-50 text-red-700 font-semibold'
-                  : 'text-surface-300'
+                  ? 'bg-red-50 text-red-700'
+                  : 'bg-surface-100 text-surface-500'
               "
             >
               {{ data.convictions?.length ?? 0 }} conv.
@@ -107,59 +310,59 @@
         </template>
       </Column>
       <template #expansion="{ data }">
-        <div class="px-6 py-4 bg-surface-50">
-          <div class="grid grid-cols-2 gap-6">
+        <div class="bg-surface-50 px-4 py-4 sm:px-6 sm:py-5">
+          <div class="grid gap-6 xl:grid-cols-2">
             <!-- LEFT: Driver Info -->
             <div class="flex flex-col gap-4">
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Date of Birth
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.date_of_birth || "—" }}</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Gender
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.gender || "—" }}</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Marital Status
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.marital_status || "—" }}</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Retired
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.retired ? "Yes" : "No" }}</p>
                 </div>
               </div>
-              <div class="grid grid-cols-3 gap-3">
+              <div class="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     G1 Date
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.g1_date || "—" }}</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     G2 Date
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.g2_date || "—" }}</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     G Date
                   </p>
                   <p class="text-sm text-surface-700 m-0">{{ data.g_date || "—" }}</p>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Driver Training
                   </p>
                   <p class="text-sm text-surface-700 m-0">
@@ -167,7 +370,7 @@
                   </p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Continuously Insured
                   </p>
                   <p class="text-sm text-surface-700 m-0">
@@ -175,7 +378,7 @@
                   </p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-0.5">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-0.5">
                     Current Co. Since
                   </p>
                   <p class="text-sm text-surface-700 m-0">
@@ -189,10 +392,12 @@
             <div class="flex flex-col gap-4">
               <!-- Claims -->
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
                   Claims ({{ data.claims?.length ?? 0 }})
                 </p>
-                <div v-if="!data.claims?.length" class="text-xs text-surface-300 italic">None</div>
+                <div v-if="!data.claims?.length" class="text-sm text-surface-500">
+                  No claims recorded.
+                </div>
                 <div v-else class="flex flex-col gap-1">
                   <div
                     v-for="c in data.claims"
@@ -213,11 +418,11 @@
               </div>
               <!-- Convictions -->
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-1">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
                   Convictions ({{ data.convictions?.length ?? 0 }})
                 </p>
-                <div v-if="!data.convictions?.length" class="text-xs text-surface-300 italic">
-                  None
+                <div v-if="!data.convictions?.length" class="text-sm text-surface-500">
+                  No convictions recorded.
                 </div>
                 <div v-else class="flex flex-col gap-1">
                   <div
@@ -250,16 +455,19 @@
     </DataTable>
 
     <!-- ── Inline Detail Pane ────────────────────────────────────────────── -->
-    <div v-if="showPane" class="mt-4 border border-primary/30 rounded-lg overflow-hidden shadow-sm">
+    <div v-if="showPane" class="detail-pane mt-4 overflow-hidden rounded-xl bg-surface-0">
       <!-- Pane header -->
       <div
-        class="flex items-center justify-between px-4 py-3 bg-primary/5 border-b border-primary/20"
+        class="flex flex-col gap-3 border-b border-surface-200 px-4 py-4 md:flex-row md:items-start md:justify-between"
       >
-        <div class="flex items-center gap-2">
-          <i class="pi pi-id-card text-primary text-sm" />
-          <span class="text-sm font-semibold text-surface-900">
-            {{ editingIndex === null ? "New Driver" : fullName(form) || "Edit Driver" }}
-          </span>
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <i class="pi pi-id-card text-primary text-sm" />
+            <span class="text-sm font-semibold text-surface-900">{{ paneTitle }}</span>
+          </div>
+          <p class="text-sm text-surface-500 m-0">
+            {{ paneSubtitle }}
+          </p>
         </div>
         <Button
           icon="pi pi-times"
@@ -272,11 +480,11 @@
       </div>
 
       <!-- Member link banner -->
-      <div class="px-4 py-2.5 border-b border-surface-200">
+      <div class="border-b border-surface-200 px-4 py-3">
         <!-- Linked to existing member -->
         <div
           v-if="form.member_id"
-          class="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700"
+          class="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700"
         >
           <i class="pi pi-link" />
           <span class="font-semibold">Linked to client member:</span>
@@ -295,7 +503,7 @@
         <!-- Not linked — will create new -->
         <div
           v-else
-          class="flex items-center justify-between gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-700"
+          class="flex flex-col items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700 sm:flex-row sm:items-center sm:justify-between"
         >
           <div class="flex items-center gap-2">
             <i class="pi pi-user-plus" />
@@ -318,7 +526,7 @@
       </div>
 
       <div class="p-4">
-        <Tabs v-model:value="detailTab">
+        <Tabs v-model:value="detailTab" class="detail-pane-tabs">
           <TabList>
             <Tab value="profile">Profile</Tab>
             <Tab value="licensing">Licensing</Tab>
@@ -329,7 +537,7 @@
             <!-- Profile -->
             <TabPanel value="profile">
               <div class="flex flex-col gap-4 pt-3">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >First Name <span class="text-red-500">*</span></label
@@ -343,7 +551,7 @@
                     <InputText v-model="form.last_name" placeholder="Last name" class="w-full" />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >Date of Birth</label
@@ -369,7 +577,7 @@
                     />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >Marital Status</label
@@ -399,7 +607,7 @@
                     />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >Role on Policy</label
@@ -423,7 +631,7 @@
                     />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >License Number</label
@@ -473,7 +681,7 @@
                     <InputText v-model="form.license_province" placeholder="ON" class="w-full" />
                   </div>
                 </div>
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid gap-3 md:grid-cols-3">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >G1 License Date</label
@@ -524,7 +732,7 @@
             <!-- Insurance History -->
             <TabPanel value="history">
               <div class="flex flex-col gap-4 pt-3">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >Current Carrier</label
@@ -546,7 +754,7 @@
                     />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 md:grid-cols-2">
                   <div class="flex flex-col gap-1">
                     <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                       >Current Company Insured Since</label
@@ -584,16 +792,16 @@
                     <div
                       v-for="(claim, ci) in form.claims"
                       :key="claim.id"
-                      class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg"
+                      class="grid grid-cols-1 items-start gap-3 rounded-lg border border-surface-200 p-3 md:grid-cols-12 md:gap-2"
                     >
-                      <div class="col-span-3 flex flex-col gap-1">
+                      <div class="flex flex-col gap-1 md:col-span-3">
                         <label
                           class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                           >Date</label
                         >
                         <InputText v-model="claim.date" placeholder="YYYY-MM-DD" class="w-full" />
                       </div>
-                      <div class="col-span-2 flex items-center gap-2 pt-5">
+                      <div class="flex items-center gap-2 md:col-span-2 md:pt-5">
                         <Checkbox
                           v-model="claim.at_fault"
                           :binary="true"
@@ -605,7 +813,7 @@
                           >At-Fault</label
                         >
                       </div>
-                      <div class="col-span-6 flex flex-col gap-1">
+                      <div class="flex flex-col gap-1 md:col-span-6">
                         <label
                           class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                           >Description</label
@@ -616,7 +824,7 @@
                           class="w-full"
                         />
                       </div>
-                      <div class="col-span-1 flex justify-end pt-5">
+                      <div class="flex justify-end md:col-span-1 md:pt-5">
                         <Button
                           icon="pi pi-trash"
                           text
@@ -653,16 +861,16 @@
                     <div
                       v-for="(conv, ci) in form.convictions"
                       :key="conv.id"
-                      class="grid grid-cols-12 gap-2 items-start p-3 border border-surface-200 rounded-lg"
+                      class="grid grid-cols-1 items-start gap-3 rounded-lg border border-surface-200 p-3 md:grid-cols-12 md:gap-2"
                     >
-                      <div class="col-span-2 flex flex-col gap-1">
+                      <div class="flex flex-col gap-1 md:col-span-2">
                         <label
                           class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                           >Date</label
                         >
                         <InputText v-model="conv.date" placeholder="YYYY-MM-DD" class="w-full" />
                       </div>
-                      <div class="col-span-3 flex flex-col gap-1">
+                      <div class="flex flex-col gap-1 md:col-span-3">
                         <label
                           class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                           >Severity</label
@@ -676,7 +884,7 @@
                           class="w-full"
                         />
                       </div>
-                      <div class="col-span-4 flex flex-col gap-1">
+                      <div class="flex flex-col gap-1 md:col-span-4">
                         <label
                           class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
                           >Type of Conviction</label
@@ -687,7 +895,7 @@
                           class="w-full"
                         />
                       </div>
-                      <div class="col-span-1 flex justify-end pt-5">
+                      <div class="flex justify-end md:col-span-1 md:pt-5">
                         <Button
                           icon="pi pi-trash"
                           text
@@ -707,11 +915,14 @@
       </div>
 
       <!-- Pane footer -->
-      <div class="flex justify-end gap-2 px-4 py-3 border-t border-surface-200 bg-surface-50">
-        <Button label="Cancel" severity="secondary" @click="closePane" />
+      <div
+        class="flex flex-col-reverse gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3 sm:flex-row sm:justify-end"
+      >
+        <Button label="Cancel" severity="secondary" class="w-full sm:w-auto" @click="closePane" />
         <Button
           label="Save Driver"
           icon="pi pi-check"
+          class="w-full sm:w-auto"
           :disabled="!form.first_name?.trim()"
           @click="saveDriver"
         />
@@ -723,7 +934,7 @@
       v-model:visible="showImportDialog"
       modal
       header="Add Driver from Client Members"
-      :style="{ width: '480px' }"
+      :style="{ width: 'min(32rem, calc(100vw - 2rem))' }"
     >
       <div class="flex flex-col gap-2 pt-2">
         <p class="text-sm text-surface-500 m-0 mb-2">
@@ -738,7 +949,7 @@
         <div
           v-for="member in importableMembers"
           :key="member.id"
-          class="flex items-center justify-between p-3 border border-surface-200 rounded-lg hover:border-primary/40 hover:bg-primary/5 cursor-pointer transition-colors"
+          class="flex cursor-pointer items-center justify-between rounded-xl border border-surface-200 p-3 transition-colors hover:border-primary/40 hover:bg-primary/5"
           @click="importMember(member)"
         >
           <div>
@@ -756,7 +967,13 @@
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" text severity="secondary" @click="showImportDialog = false" />
+        <Button
+          label="Cancel"
+          text
+          severity="secondary"
+          class="w-full sm:w-auto"
+          @click="showImportDialog = false"
+        />
       </template>
     </Dialog>
 
@@ -765,7 +982,7 @@
       v-model:visible="showMemberPickerInPane"
       modal
       header="Link to Existing Client Member"
-      :style="{ width: '420px' }"
+      :style="{ width: 'min(30rem, calc(100vw - 2rem))' }"
     >
       <div class="flex flex-col gap-2 pt-2">
         <p class="text-sm text-surface-500 m-0 mb-1">
@@ -780,7 +997,7 @@
         <div
           v-for="member in importableMembers"
           :key="member.id"
-          class="flex items-center justify-between p-3 border border-surface-200 rounded-lg hover:border-primary/40 hover:bg-primary/5 cursor-pointer transition-colors"
+          class="flex cursor-pointer items-center justify-between rounded-xl border border-surface-200 p-3 transition-colors hover:border-primary/40 hover:bg-primary/5"
           @click="linkMemberFromPicker(member)"
         >
           <div>
@@ -798,7 +1015,13 @@
         </div>
       </div>
       <template #footer>
-        <Button label="Cancel" text severity="secondary" @click="showMemberPickerInPane = false" />
+        <Button
+          label="Cancel"
+          text
+          severity="secondary"
+          class="w-full sm:w-auto"
+          @click="showMemberPickerInPane = false"
+        />
       </template>
     </Dialog>
   </div>
@@ -835,6 +1058,12 @@ const expandedRows = ref<Record<string, boolean>>({});
 const importableMembers = computed(() =>
   accountMembers.value.filter((m) => m.member_type !== "entity" && (m.first_name || m.last_name)),
 );
+const totalClaims = computed(() =>
+  drivers.value.reduce((sum, driver) => sum + (driver.claims?.length ?? 0), 0),
+);
+const totalConvictions = computed(() =>
+  drivers.value.reduce((sum, driver) => sum + (driver.convictions?.length ?? 0), 0),
+);
 
 const linkedMemberName = computed(() => {
   if (!form.member_id) return null;
@@ -843,6 +1072,18 @@ const linkedMemberName = computed(() => {
     return [m.first_name, m.last_name].filter(Boolean).join(" ") || `Member #${form.member_id}`;
   // member_id set but not in our list (e.g. freshly created) — use form name
   return [form.first_name, form.last_name].filter(Boolean).join(" ") || `Member #${form.member_id}`;
+});
+const paneTitle = computed(() =>
+  editingIndex.value === null ? "New Driver" : fullName(form) || "Edit Driver",
+);
+const paneSubtitle = computed(() => {
+  if (form.member_id) {
+    return `Linked to ${linkedMemberName.value || "an existing client member"} so driver details stay synchronized.`;
+  }
+
+  return editingIndex.value === null
+    ? "Capture profile, licensing, and history details before this driver is rated."
+    : "Update licensing, claims, and conviction details without leaving the coverage workflow.";
 });
 
 function emptyDriver(): OntarioDriver {
@@ -895,6 +1136,12 @@ function validateLicense() {
 
 function fullName(d: Partial<OntarioDriver>): string {
   return [d.first_name, d.last_name].filter(Boolean).join(" ");
+}
+function roleLabel(role: string | null | undefined): string {
+  if (role === "principal") return "Principal";
+  if (role === "occasional") return "Occasional";
+  if (role === "excluded") return "Excluded";
+  return "";
 }
 
 function rowClass(data: OntarioDriver) {
@@ -1050,3 +1297,28 @@ const LICENSE_CLASS_OPTIONS = [
   { label: "F", value: "F" },
 ];
 </script>
+
+<style scoped>
+.detail-pane {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-content) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
+  display: none;
+}
+
+.detail-pane-tabs :deep(.p-tablist-tab-list) {
+  min-width: max-content;
+}
+
+.detail-pane-tabs :deep(.p-tab) {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+</style>

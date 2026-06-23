@@ -783,46 +783,6 @@ class CommercialCoverageSchema(ma.SQLAlchemySchema):
 
 
 # ============================================================================
-# Dynamic Coverage Schema System
-# ============================================================================
-
-class CoverageSchemaSchema(ma.SQLAlchemySchema):
-    """Schema for CoverageSchema model — defines a coverage type and its fields."""
-    class Meta:
-        model = models.CoverageSchema
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    name = ma.auto_field(required=True)
-    slug = ma.auto_field(required=True)
-    description = ma.auto_field()
-    icon = ma.auto_field()
-    sections = fields.Raw()
-    layout_mode = ma.auto_field()
-    is_active = ma.auto_field()
-    sort_order = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-
-
-class PolicyCoverageSchema(ma.SQLAlchemySchema):
-    """Schema for PolicyCoverage model — one policy's data for a coverage schema."""
-    class Meta:
-        model = models.PolicyCoverage
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    policy_id = ma.auto_field(required=True)
-    coverage_schema_id = ma.auto_field(required=True)
-    form_data = fields.Raw()
-    insurance_company_id = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    # Read-only nested schema info for convenience
-    schema = fields.Nested(CoverageSchemaSchema, dump_only=True)
-
-
-# ============================================================================
 # Auto Coverage Nested Schemas
 # ============================================================================
 

@@ -238,7 +238,6 @@
                     :policies="issuedPolicies"
                     :customer-code="customerCode"
                     :account-members="accountMembers"
-                    :coverage-schemas="coverageSchemas"
                     :client="client"
                     @reload="load"
                   />
@@ -424,7 +423,6 @@ import {
   type MemberRelationshipType,
 } from "@/services/clientsApi";
 import { api } from "@/services/api";
-import { listCoverageSchemas, type CoverageSchemaRecord } from "@/services/coverageSchemaApi";
 import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
 import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
@@ -488,7 +486,6 @@ const client = ref<Client | null>(null);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
-const coverageSchemas = ref<CoverageSchemaRecord[]>([]);
 
 const customerCode = computed(() => route.params["id"] as string);
 const dialogWidth = "min(420px, calc(100vw - 2rem))";
@@ -568,7 +565,6 @@ const showMemberDrawer = ref(false);
 const editingMember = ref<AccountMember | null>(null);
 const relationshipTypes = ref<MemberRelationshipType[]>([]);
 const relationshipTypesError = ref<string | null>(null);
-const coverageSchemasError = ref<string | null>(null);
 const showEmailDialog = ref(false);
 const emailDoc = ref<{ id: number; filename: string } | null>(null);
 const showChangeCodeDialog = ref(false);
@@ -585,10 +581,7 @@ const activePolicyCount = computed(
   () => issuedPolicies.value.filter((p) => p.policy_status === "active").length,
 );
 const supportingDataWarning = computed(() => {
-  if (relationshipTypesError.value && coverageSchemasError.value) {
-    return "Some editing tools and coverage actions could not be loaded.";
-  }
-  return relationshipTypesError.value ?? coverageSchemasError.value;
+  return relationshipTypesError.value;
 });
 
 // Actions menu
@@ -842,25 +835,11 @@ async function load() {
 
 async function loadSupportingData() {
   relationshipTypesError.value = null;
-  coverageSchemasError.value = null;
-
-  const [relationshipTypesResult, coverageSchemasResult] = await Promise.allSettled([
-    clientsApi.listRelationshipTypes(),
-    listCoverageSchemas(true),
-  ]);
-
-  if (relationshipTypesResult.status === "fulfilled") {
-    relationshipTypes.value = relationshipTypesResult.value;
-  } else {
+  try {
+    relationshipTypes.value = await clientsApi.listRelationshipTypes();
+  } catch {
     relationshipTypes.value = [];
     relationshipTypesError.value = "Relationship types could not be loaded.";
-  }
-
-  if (coverageSchemasResult.status === "fulfilled") {
-    coverageSchemas.value = coverageSchemasResult.value;
-  } else {
-    coverageSchemas.value = [];
-    coverageSchemasError.value = "Coverage schemas could not be loaded.";
   }
 }
 
