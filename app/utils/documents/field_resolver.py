@@ -457,6 +457,10 @@ class FieldResolver:
             v = vehicles[vehicle_idx]
             if field_path == 'year_make_model':
                 return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
+            if field_path == 'endorsements_summary':
+                return FieldResolver._compute_endorsements_summary(v)
+            if field_path.endswith('_display'):
+                return FieldResolver._compute_endorsement_display(v, field_path[:-8])
             return FieldResolver._resolve_from_dict(v, field_path)
 
         elif table_name.startswith('auto_vehicle_'):
@@ -471,6 +475,10 @@ class FieldResolver:
             # Computed convenience field
             if field_path == 'year_make_model':
                 return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
+            if field_path == 'endorsements_summary':
+                return FieldResolver._compute_endorsements_summary(v)
+            if field_path.endswith('_display'):
+                return FieldResolver._compute_endorsement_display(v, field_path[:-8])
             return FieldResolver._resolve_from_dict(v, field_path)
 
         # If no object found, return empty string
@@ -496,6 +504,71 @@ class FieldResolver:
         if value is None:
             return ""
         return value
+
+    @staticmethod
+    def _compute_endorsements_summary(v: dict) -> str:
+        """Return a newline-separated list of all selected endorsements with formatted values.
+
+        Template usage: map a variable to ``endorsements_summary`` — the resolved value
+        is a multi-line string ready to drop into a Word paragraph placeholder.
+
+        Example output (vehicle with OPCF 20 at $1,500 and OPCF 43 for 36 months)::
+
+            OPCF 20 \u2013 Loss of Use ($1,500)
+            OPCF 43 \u2013 Limited Waiver of Depreciation (36 months)
+        """
+        lines = []
+        if v.get('opcf_5a'):
+            lines.append('OPCF 5A \u2013 Permission to Rent or Lease')
+        if v.get('opcf_20'):
+            limit = v.get('opcf_20_limit')
+            suffix = f' (${int(limit):,})' if limit else ''
+            lines.append(f'OPCF 20 \u2013 Loss of Use{suffix}')
+        if v.get('opcf_23a'):
+            lines.append('OPCF 23A \u2013 Legal Liability for Damage to Non-Owned Autos')
+        if v.get('opcf_43'):
+            months = v.get('opcf_43_months')
+            suffix = f' ({int(months)} months)' if months else ''
+            lines.append(f'OPCF 43 \u2013 Limited Waiver of Depreciation{suffix}')
+        if v.get('opcf_44'):
+            lines.append('OPCF 44 \u2013 Family Protection Coverage')
+        if v.get('accident_waiver'):
+            lines.append('Accident Waiver / Forgiveness')
+        if v.get('minor_conviction_protection'):
+            lines.append('Minor Conviction Protection')
+        return '\n'.join(lines)
+
+    @staticmethod
+    def _compute_endorsement_display(v: dict, key: str) -> str:
+        """Return a formatted display string for one endorsement, or '' if not selected.
+
+        ``key`` is the raw field name without the ``_display`` suffix, e.g. ``opcf_20``.
+        Unknown keys return an empty string so unrecognised ``*_display`` lookups are safe.
+        """
+        if key == 'opcf_5a':
+            return 'OPCF 5A \u2013 Permission to Rent or Lease' if v.get('opcf_5a') else ''
+        if key == 'opcf_20':
+            if not v.get('opcf_20'):
+                return ''
+            limit = v.get('opcf_20_limit')
+            return (f'OPCF 20 \u2013 Loss of Use (${int(limit):,})'
+                    if limit else 'OPCF 20 \u2013 Loss of Use')
+        if key == 'opcf_23a':
+            return ('OPCF 23A \u2013 Legal Liability for Damage to Non-Owned Autos'
+                    if v.get('opcf_23a') else '')
+        if key == 'opcf_43':
+            if not v.get('opcf_43'):
+                return ''
+            months = v.get('opcf_43_months')
+            return (f'OPCF 43 \u2013 Limited Waiver of Depreciation ({int(months)} months)'
+                    if months else 'OPCF 43 \u2013 Limited Waiver of Depreciation')
+        if key == 'opcf_44':
+            return 'OPCF 44 \u2013 Family Protection Coverage' if v.get('opcf_44') else ''
+        if key == 'accident_waiver':
+            return 'Accident Waiver / Forgiveness' if v.get('accident_waiver') else ''
+        if key == 'minor_conviction_protection':
+            return 'Minor Conviction Protection' if v.get('minor_conviction_protection') else ''
+        return ''
 
     @staticmethod
     def _get_nested_value(obj: Any, field_path: str) -> Any:

@@ -143,6 +143,15 @@
     { "name": "opcf_43_months",             "label": "Vehicle — OPCF 43 Months",             "type": "Numeric" },
     { "name": "opcf_44",                    "label": "Vehicle — OPCF 44",                    "type": "Boolean" },
     { "name": "accident_waiver",            "label": "Vehicle — Accident Waiver",            "type": "Boolean" },
-    { "name": "minor_conviction_protection","label": "Vehicle — Minor Conviction Protection","type": "Boolean" }
+    { "name": "minor_conviction_protection","label": "Vehicle — Minor Conviction Protection","type": "Boolean" },
+
+    { "name": "endorsements_summary",               "label": "Vehicle — Endorsements Summary (all selected, formatted list)", "type": "String" },
+    { "name": "opcf_5a_display",                    "label": "Vehicle — OPCF 5A (formatted, blank if not selected)",          "type": "String" },
+    { "name": "opcf_20_display",                    "label": "Vehicle — OPCF 20 with limit (blank if not selected)",          "type": "String" },
+    { "name": "opcf_23a_display",                   "label": "Vehicle — OPCF 23A (blank if not selected)",                    "type": "String" },
+    { "name": "opcf_43_display",                    "label": "Vehicle — OPCF 43 with months (blank if not selected)",         "type": "String" },
+    { "name": "opcf_44_display",                    "label": "Vehicle — OPCF 44 (blank if not selected)",                     "type": "String" },
+    { "name": "accident_waiver_display",            "label": "Vehicle — Accident Waiver (blank if not selected)",             "type": "String" },
+    { "name": "minor_conviction_protection_display","label": "Vehicle — Minor Conviction Protection (blank if not selected)", "type": "String" }
   ]
 }
