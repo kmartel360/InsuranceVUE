@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
@@ -30,6 +30,22 @@ const toast = useToast();
 const confirm = useConfirm();
 
 const expandedPolicies = ref<Record<string, boolean>>({});
+
+// Historical policy toggle
+const ACTIVE_STATUSES = new Set(['active']);
+const activePolicies = computed(() =>
+  props.policies.filter(p => ACTIVE_STATUSES.has(p.policy_status))
+);
+const historicalPolicies = computed(() =>
+  props.policies.filter(p => !ACTIVE_STATUSES.has(p.policy_status))
+);
+// Default open when the client has no active policies (e.g. all cancelled)
+const showHistorical = ref(false);
+const displayedPolicies = computed(() =>
+  showHistorical.value || activePolicies.value.length === 0
+    ? props.policies
+    : activePolicies.value
+);
 
 // Policy dialogs
 const showNewPolicyDialog = ref(false);
@@ -353,7 +369,7 @@ defineExpose({ openNewPolicy, openShortRate });
     <div v-else class="space-y-4">
       <div class="space-y-3 md:hidden">
         <div
-          v-for="p in policies"
+          v-for="p in displayedPolicies"
           :key="p.id"
           class="rounded-xl border border-surface-200 bg-surface-0 p-4"
         >
@@ -561,7 +577,7 @@ defineExpose({ openNewPolicy, openShortRate });
 
       <div class="hidden md:block">
         <DataTable
-          :value="policies"
+          :value="displayedPolicies"
           v-model:expandedRows="expandedPolicies"
           data-key="id"
           size="small"
@@ -774,6 +790,27 @@ defineExpose({ openNewPolicy, openShortRate });
             </div>
           </template>
         </DataTable>
+      </div>
+
+      <!-- Historical policies toggle -->
+      <div
+        v-if="historicalPolicies.length > 0 && activePolicies.length > 0"
+        class="flex justify-center pt-1"
+      >
+        <Button
+          :label="
+            showHistorical
+              ? 'Hide historical policies'
+              : `Show ${historicalPolicies.length} historical ${
+                  historicalPolicies.length === 1 ? 'policy' : 'policies'
+                }`
+          "
+          :icon="showHistorical ? 'pi pi-chevron-up' : 'pi pi-history'"
+          text
+          severity="secondary"
+          size="small"
+          @click="showHistorical = !showHistorical"
+        />
       </div>
     </div>
 
