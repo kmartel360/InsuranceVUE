@@ -20,7 +20,6 @@ declare module 'vue' {
     AppTabBar: typeof import('./components/layout/AppTabBar.vue')['default']
     AutoComplete: typeof import('primevue/autocomplete')['default']
     Avatar: typeof import('primevue/avatar')['default']
-    Badge: typeof import('primevue/badge')['default']
     Button: typeof import('primevue/button')['default']
     Card: typeof import('primevue/card')['default']
     CardPickerDialog: typeof import('./components/dashboard/CardPickerDialog.vue')['default']

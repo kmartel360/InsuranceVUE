@@ -303,7 +303,7 @@ async function handleUpload() {
       show_coverages: showCoverages.value,
       show_certificate_holder: showCertificateHolder.value,
       show_named_insured: showNamedInsured.value,
-      policy_type: policyType.value || undefined,
+      policy_type: policyType.value || null,
       ...(description.value ? { description: description.value } : {}),
     };
     const template = await templateApi.upload(selectedFile.value, meta);
