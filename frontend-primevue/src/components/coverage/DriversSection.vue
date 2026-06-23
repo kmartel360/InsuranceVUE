@@ -229,6 +229,7 @@
       v-if="drivers.length > 0"
       v-model:expandedRows="expandedRows"
       :value="drivers"
+      dataKey="id"
       size="small"
       :row-class="rowClass"
       class="hidden overflow-hidden rounded-lg border border-surface-200 md:block"

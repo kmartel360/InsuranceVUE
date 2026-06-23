@@ -190,6 +190,7 @@
       v-if="vehicles.length > 0"
       v-model:expandedRows="expandedRows"
       :value="vehicles"
+      dataKey="id"
       size="small"
       :row-class="rowClass"
       class="hidden overflow-hidden rounded-lg border border-surface-200 md:block"
