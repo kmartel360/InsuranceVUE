@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-06-23T15:03:21.922Z",
+  "title": "Design System: InsureManager",
+  "extensions": {
+    "colorMeta": {
+      "action-slate": {
+        "role": "primary",
+        "displayName": "Action Slate",
+        "canonical": "#6b7280",
+        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f9fafb"]
+      },
+      "action-slate-press": {
+        "role": "primary",
+        "displayName": "Action Slate Press",
+        "canonical": "#4b5563",
+        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f3f4f6"]
+      },
+      "shell-navy": {
+        "role": "secondary",
+        "displayName": "Brokerage Navy",
+        "canonical": "#152638",
+        "tonalRamp": ["#0d1a29", "#152638", "#1e3347", "#273f57", "#435161", "#687a8f", "#909eae", "#e8ecf1"]
+      },
+      "shell-navy-hover": {
+        "role": "secondary",
+        "displayName": "Sidebar Steel",
+        "canonical": "#435161",
+        "tonalRamp": ["#0d1a29", "#152638", "#1e3347", "#273f57", "#435161", "#536275", "#687a8f", "#c9d4dc"]
+      },
+      "shell-navy-soft": {
+        "role": "neutral",
+        "displayName": "Sidebar Slate",
+        "canonical": "#687a8f",
+        "tonalRamp": ["#152638", "#1e3347", "#273f57", "#435161", "#536275", "#687a8f", "#909eae", "#e8ecf1"]
+      },
+      "neutral-ink": {
+        "role": "neutral",
+        "displayName": "Ledger Ink",
+        "canonical": "#111827",
+        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f9fafb"]
+      },
+      "neutral-bg": {
+        "role": "neutral",
+        "displayName": "Ground Mist",
+        "canonical": "#f9fafb",
+        "tonalRamp": ["#111827", "#1f2937", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#f3f4f6", "#f9fafb"]
+      },
+      "neutral-panel": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+      },
+      "neutral-border": {
+        "role": "neutral",
+        "displayName": "Quiet Border",
+        "canonical": "#e5e7eb",
+        "tonalRamp": ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+      },
+      "status-amber": {
+        "role": "tertiary",
+        "displayName": "Admin Amber",
+        "canonical": "#f59e0b",
+        "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fef3c7"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Major page and auth headings." },
+      "headline": { "displayName": "Headline", "purpose": "Page titles and strong section headers." },
+      "title": { "displayName": "Title", "purpose": "Card titles and compact heading moments." },
+      "body": { "displayName": "Body", "purpose": "Default UI copy and table text." },
+      "label": { "displayName": "Label", "purpose": "Uppercase metadata, group labels, and compact annotations." }
+    },
+    "shadows": [
+      {
+        "name": "overlay-lift",
+        "value": "0 20px 40px rgba(0, 0, 0, 0.18)",
+        "purpose": "Mobile drawer and large overlays."
+      },
+      {
+        "name": "utility-lift",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.08)",
+        "purpose": "Floating controls and compact utility chrome."
+      },
+      {
+        "name": "panel-lift",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.08)",
+        "purpose": "Dialogs and lightweight popovers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-standard",
+        "value": "200ms ease",
+        "purpose": "Default state transitions across shell and controls."
+      },
+      {
+        "name": "drawer-shift",
+        "value": "300ms ease",
+        "purpose": "Sidebar open and collapse transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Compact primary action for save, confirm, and create flows.",
+      "html": "<button class=\"ds-btn-primary\">New Client</button>",
+      "css": ".ds-btn-primary { background: #6b7280; color: #ffffff; border: none; border-radius: 8px; height: 36px; padding: 0 16px; font: 600 0.875rem/1 Inter, system-ui, sans-serif; cursor: pointer; transition: background 200ms ease, transform 200ms ease; } .ds-btn-primary:hover { background: #4b5563; } .ds-btn-primary:focus-visible { outline: 2px solid #4b5563; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Secondary Icon Button",
+      "kind": "button",
+      "refersTo": "button-primary-hover",
+      "description": "Quiet circular utility action used in headers and table rows.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Toggle sidebar\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M4 7h16v2H4zm0 5h16v2H4zm0 5h16v2H4z\"/></svg></button>",
+      "css": ".ds-icon-btn { width: 36px; height: 36px; border: 1px solid #e5e7eb; border-radius: 999px; background: #ffffff; color: #6b7280; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 200ms ease, color 200ms ease, border-color 200ms ease; } .ds-icon-btn:hover { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; } .ds-icon-btn:focus-visible { outline: 2px solid #4b5563; outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Header-level global search field for fast lookup across clients and policies.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Search</span><input class=\"ds-input\" type=\"text\" value=\"Search clients, policies…\" /></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font-family: Inter, system-ui, sans-serif; } .ds-field-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6b7280; } .ds-input { width: 100%; height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #e5e7eb; background: #ffffff; color: #111827; font: 400 0.9375rem/1.5 Inter, system-ui, sans-serif; } .ds-input::placeholder { color: #6b7280; } .ds-input:focus-visible { outline: 2px solid #4b5563; outline-offset: 2px; border-color: #4b5563; }"
+    },
+    {
+      "name": "Card Panel",
+      "kind": "card",
+      "refersTo": "card-default",
+      "description": "Default work-surface container for search, lists, and forms.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">Clients</h3><p class=\"ds-card-copy\">Search, review, and manage records inside a calm bordered panel.</p></section>",
+      "css": ".ds-card { background: #ffffff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; font-family: Inter, system-ui, sans-serif; } .ds-card-title { margin: 0 0 8px; font-size: 1rem; font-weight: 600; line-height: 1.3; } .ds-card-copy { margin: 0; font-size: 0.9375rem; line-height: 1.5; color: #4b5563; }"
+    },
+    {
+      "name": "Sidebar Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Primary shell navigation pattern with dark framing and clear active state.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-item-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg><span>Dashboard</span></a><a class=\"ds-nav-item\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-8 2a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-3.33 0-6 1.34-6 3v2h12v-2c0-1.66-2.67-3-6-3Zm8-2c-.29 0-.62.02-.97.05A5.8 5.8 0 0 1 18 18v2h4v-2c0-1.66-2.67-3-6-3Z\"/></svg><span>Clients</span></a></nav>",
+      "css": ".ds-nav { width: 240px; display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: #152638; font-family: Inter, system-ui, sans-serif; } .ds-nav-item { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #909eae; text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: background 200ms ease, color 200ms ease; } .ds-nav-item:hover { background: rgba(255, 255, 255, 0.10); color: #ffffff; } .ds-nav-item-active { background: #435161; color: #ffffff; }"
+    },
+    {
+      "name": "Status Tag",
+      "kind": "chip",
+      "refersTo": "card-default",
+      "description": "Compact state label for inactive, warning, or admin-only conditions.",
+      "html": "<span class=\"ds-tag\">Inactive</span>",
+      "css": ".ds-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: #f3f4f6; color: #4b5563; font: 600 0.75rem/1 Inter, system-ui, sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trusted Brokerage Desk",
+    "overview": "This interface is a restrained operational workspace built for daily insurance work, not a showpiece. The visual language is calm, cool-toned, and procedural: white and light-surface work areas, a dark navy shell that anchors navigation, and a slate accent used for action and emphasis without turning the UI into a branded billboard.\n\nThe density is intentional. Tables, search, tabs, dialogs, and admin tools are allowed to carry real information as long as hierarchy stays sharp and controls remain familiar. PrimeVue conventions are an asset here: the UI earns trust by feeling standard where users expect standard behavior, then tightening the spacing and state language so the product feels deliberate rather than generic.\n\nThis system explicitly rejects interfaces that are playful or flashy, that feel like a marketing site, or that chase attention with decorative motion and trend styling. It should read as dependable business software the moment the user lands on it.",
+    "keyCharacteristics": [
+      "Calm cool-neutral surfaces with a darker shell for orientation",
+      "Fixed, compact type scale for scanability in dense workflows",
+      "Flat-by-default containers with light shadow reserved for overlays and lift moments",
+      "Familiar form controls and table patterns tuned for business throughput",
+      "Accent color used sparingly so actions stay legible and trustworthy"
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Action Slate is the default accent on product surfaces. Navy structures the shell; amber signals exception. Do not turn every state into a different brand color.", "section": "colors" },
+      { "name": "The Shell Separation Rule", "body": "The dark navy family belongs to navigation and framing surfaces first. Keep the main work canvas light so tasks, forms, and tables remain readable for long sessions.", "section": "colors" },
+      { "name": "The Fixed-Scale Rule", "body": "Product screens use a fixed rem scale, not fluid headline theatrics. Consistency across routes matters more than dramatic size shifts.", "section": "typography" },
+      { "name": "The Scan-First Rule", "body": "In dense views, weight and contrast do the hierarchy work before size does. Increase size sparingly; increase clarity aggressively.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "If a surface is part of the normal work canvas, keep it flat. Use lift to indicate layering or temporary state, never to make ordinary cards feel fashionable.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep the main workspace light and readable, with dark navy reserved for shell framing and orientation.",
+      "Do use Action Slate (#6b7280) sparingly for primary actions and high-value emphasis.",
+      "Do keep headings, labels, buttons, and table cells on a tight fixed scale that supports scanning.",
+      "Do prefer flat panels with borders before adding shadows.",
+      "Do keep forms, tables, tabs, and dialogs visually familiar so the product feels dependable under daily use."
+    ],
+    "donts": [
+      "Don't make the interface playful or flashy. This is a business web app.",
+      "Don't let the product feel like a marketing site through oversized hero styling, decorative gradients, or attention-seeking motion.",
+      "Don't flood content surfaces with navy, amber, or any other saturated accent; the work canvas must stay calm.",
+      "Don't use heavy shadows, glassmorphism, or decorative blur as the default surface treatment.",
+      "Don't invent novel form controls or non-standard navigation patterns when familiar PrimeVue patterns already serve the workflow."
+    ]
+  }
+}

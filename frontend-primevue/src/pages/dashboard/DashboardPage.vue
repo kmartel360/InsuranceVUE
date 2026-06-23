@@ -1,12 +1,15 @@
 <template>
-  <div class="p-4 space-y-4">
+  <div class="p-4 space-y-5 md:p-5">
     <!-- ── Header ───────────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 flex-wrap">
-      <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Dashboard</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">{{ monthLabel }}</p>
+      <div class="space-y-1">
+        <h2 class="text-xl font-semibold text-surface-900 m-0">Dashboard</h2>
+        <p class="text-sm text-surface-500 m-0">{{ monthLabel }} snapshot</p>
+        <p v-if="editMode" class="text-sm text-surface-500 m-0">
+          Drag cards to reorder them, resize column cards, and pin priority cards full width.
+        </p>
       </div>
-      <div class="flex gap-2 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
         <template v-if="editMode">
           <Button
             label="Add Card"
@@ -17,14 +20,14 @@
             @click="showCardPicker = true"
           />
           <Button
-            label="2 Col"
+            label="2 columns"
             size="small"
             :severity="numCols === 2 ? 'primary' : 'secondary'"
             :outlined="numCols !== 2"
             @click="setNumCols(2)"
           />
           <Button
-            label="3 Col"
+            label="3 columns"
             size="small"
             :severity="numCols === 3 ? 'primary' : 'secondary'"
             :outlined="numCols !== 3"
@@ -53,11 +56,17 @@
       class="space-y-4"
       :class="
         editMode && topCards.length === 0
-          ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2'
+          ? 'min-h-20 rounded-xl border-2 border-dashed border-surface-200 p-3'
           : ''
       "
       @end="persistLayout"
     >
+      <div
+        v-if="editMode && topCards.length === 0"
+        class="flex min-h-14 items-center justify-center rounded-lg bg-surface-50 px-4 text-sm text-surface-500"
+      >
+        Drop full-width cards here
+      </div>
       <div v-for="id in topCards" :key="id" class="relative group">
         <div
           v-if="editMode"
@@ -65,27 +74,32 @@
         />
         <button
           v-if="editMode"
-          class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+          type="button"
+          class="drag-handle absolute top-2 left-2 z-20 flex h-10 w-10 items-center justify-center rounded-lg border border-surface-200 bg-surface-0 text-surface-700 shadow-sm transition-colors hover:bg-surface-50 hover:text-surface-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-grab active:cursor-grabbing"
           title="Drag to reorder"
+          aria-label="Drag to reorder card"
           @click.stop
         >
-          <i class="pi pi-bars text-surface-500 text-xs" />
+          <i class="pi pi-bars text-sm" />
         </button>
         <button
           v-if="editMode"
-          class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+          type="button"
+          class="absolute top-2 right-2 z-20 flex h-10 w-10 items-center justify-center rounded-lg border border-surface-200 bg-surface-0 text-red-500 shadow-sm transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
           title="Remove card"
+          aria-label="Remove card from dashboard"
           @click="removeCard(id)"
         >
-          <i class="pi pi-times text-red-500 text-xs" />
+          <i class="pi pi-times text-sm" />
         </button>
         <div
           v-if="editMode"
-          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1 bg-surface-0/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1 rounded-lg border border-surface-200 bg-surface-0/95 px-2 py-1 shadow-sm backdrop-blur-sm"
           @click.stop
         >
           <button
-            class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+            type="button"
+            class="flex h-8 items-center gap-1 rounded-md border border-surface-200 bg-transparent px-2 text-xs font-semibold text-surface-700 transition-colors hover:bg-surface-100 hover:text-surface-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             title="Move to columns"
             @click="unpinFromTop(id)"
           >
@@ -105,14 +119,19 @@
       :disabled="!editMode"
       handle=".drag-handle"
       :class="[
-        'grid gap-4 [grid-auto-rows:220px]',
-        numCols === 3 ? 'grid-cols-3' : 'grid-cols-2',
+        columnGridClass,
         editMode && colCards.length === 0
-          ? 'min-h-14 rounded-lg border-2 border-dashed border-surface-200 p-2'
+          ? 'min-h-20 rounded-xl border-2 border-dashed border-surface-200 p-3'
           : '',
       ]"
       @end="persistLayout"
     >
+      <div
+        v-if="editMode && colCards.length === 0"
+        class="flex min-h-14 items-center justify-center rounded-lg bg-surface-50 px-4 text-sm text-surface-500"
+      >
+        Drop column cards here
+      </div>
       <div v-for="card in colCards" :key="card.id" :class="colItemClass(card)">
         <div
           v-if="editMode"
@@ -120,28 +139,33 @@
         />
         <button
           v-if="editMode"
-          class="drag-handle absolute top-2 left-2 z-20 w-7 h-7 rounded bg-surface-100 hover:bg-surface-200 flex items-center justify-center cursor-grab active:cursor-grabbing shadow-sm"
+          type="button"
+          class="drag-handle absolute top-2 left-2 z-20 flex h-10 w-10 items-center justify-center rounded-lg border border-surface-200 bg-surface-0 text-surface-700 shadow-sm transition-colors hover:bg-surface-50 hover:text-surface-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-grab active:cursor-grabbing"
           title="Drag to reorder"
+          aria-label="Drag to reorder card"
           @click.stop
         >
-          <i class="pi pi-bars text-surface-500 text-xs" />
+          <i class="pi pi-bars text-sm" />
         </button>
         <button
           v-if="editMode"
-          class="absolute top-2 right-2 z-20 w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shadow-sm"
+          type="button"
+          class="absolute top-2 right-2 z-20 flex h-10 w-10 items-center justify-center rounded-lg border border-surface-200 bg-surface-0 text-red-500 shadow-sm transition-colors hover:border-red-200 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-300"
           title="Remove card"
+          aria-label="Remove card from dashboard"
           @click="removeCard(card.id)"
         >
-          <i class="pi pi-times text-red-500 text-xs" />
+          <i class="pi pi-times text-sm" />
         </button>
         <!-- Width + pin controls -->
         <div
           v-if="editMode"
-          class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 bg-surface-0/90 backdrop-blur-sm border border-surface-200 rounded-lg px-2 py-1 shadow-sm"
+          class="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-surface-200 bg-surface-0/95 px-2 py-1 shadow-sm backdrop-blur-sm"
           @click.stop
         >
           <button
-            class="w-6 h-6 rounded flex items-center justify-center border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-md border border-surface-200 bg-transparent text-surface-700 transition-colors hover:bg-surface-100 hover:text-surface-900 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             title="Narrower"
             :disabled="card.colSpan <= 1"
             @click="changeSpan(card.id, -1)"
@@ -152,7 +176,8 @@
             {{ Math.min(card.colSpan, numCols) }}/{{ numCols }}
           </span>
           <button
-            class="w-6 h-6 rounded flex items-center justify-center border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100 disabled:opacity-30 disabled:cursor-not-allowed"
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-md border border-surface-200 bg-transparent text-surface-700 transition-colors hover:bg-surface-100 hover:text-surface-900 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             title="Wider"
             :disabled="card.colSpan >= numCols"
             @click="changeSpan(card.id, 1)"
@@ -161,7 +186,8 @@
           </button>
           <span class="w-px bg-surface-200 self-stretch mx-0.5" />
           <button
-            class="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold border bg-transparent text-surface-600 border-surface-200 hover:bg-surface-100"
+            type="button"
+            class="flex h-8 items-center gap-1 rounded-md border border-surface-200 bg-transparent px-2 text-xs font-semibold text-surface-700 transition-colors hover:bg-surface-100 hover:text-surface-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             title="Pin to top as full-width"
             @click="pinToTop(card.id)"
           >
@@ -203,7 +229,7 @@
 
 <script setup lang="ts">
 import type { ApexOptions } from "apexcharts";
-import { ref, computed, onMounted, onActivated, provide, reactive } from "vue";
+import { ref, computed, onMounted, onActivated, provide, reactive, type Ref } from "vue";
 import { VueDraggable } from "vue-draggable-plus";
 import Button from "primevue/button";
 import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
@@ -413,26 +439,8 @@ function openCloseActivityDialog(a: CloseActivityTarget) {
 }
 
 function onDashActivityClosed() {
-  loadingOpenActivities.value = true;
-  dashboardApi
-    .getOpenActivities(8)
-    .then((d) => {
-      openActivities.value = d;
-    })
-    .catch((e) => console.error("Open activities failed:", e))
-    .finally(() => {
-      loadingOpenActivities.value = false;
-    });
-  loadingOverdueActivities.value = true;
-  dashboardApi
-    .getOverdueActivities(8)
-    .then((d) => {
-      overdueActivities.value = d;
-    })
-    .catch((e) => console.error("Overdue activities failed:", e))
-    .finally(() => {
-      loadingOverdueActivities.value = false;
-    });
+  void loadOpenActivities();
+  void loadOverdueActivities();
 }
 const allActiveCardIds = computed(() => [...topCards.value, ...colCards.value.map((c) => c.id)]);
 
@@ -505,13 +513,30 @@ const TALL_CARDS = new Set([
   "commercial-apps",
 ]);
 function colItemClass(card: ColCard): string[] {
-  const colSpan = `col-span-${Math.min(card.colSpan, numCols.value)}`;
+  const effectiveSpan = Math.min(card.colSpan, numCols.value);
   const rowSpan = TALL_CARDS.has(card.id) ? "row-span-2" : "row-span-1";
-  return ["relative group h-full", rowSpan, colSpan];
+  const spanClass =
+    numCols.value === 3
+      ? effectiveSpan === 3
+        ? "col-span-1 md:col-span-2 xl:col-span-3"
+        : effectiveSpan === 2
+          ? "col-span-1 md:col-span-2 xl:col-span-2"
+          : "col-span-1"
+      : effectiveSpan === 2
+        ? "col-span-1 lg:col-span-2"
+        : "col-span-1";
+  return ["relative group h-full", rowSpan, spanClass];
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
 const currentYear = new Date().getFullYear();
+const chartPrimaryColorFallback = "#6b7280";
+
+const columnGridClass = computed(() =>
+  numCols.value === 3
+    ? "grid grid-cols-1 gap-4 [grid-auto-rows:220px] md:grid-cols-2 xl:grid-cols-3"
+    : "grid grid-cols-1 gap-4 [grid-auto-rows:220px] lg:grid-cols-2",
+);
 
 const monthLabel = computed(() =>
   new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" }),
@@ -562,7 +587,10 @@ function formatDate(d: string | null | undefined): string {
 
 function isOverdue(date: string | null | undefined): boolean {
   if (!date) return false;
-  return new Date(date) < new Date();
+  const followUp = new Date(`${date}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return followUp < today;
 }
 
 function appStatusSeverity(status: string): "success" | "warn" | "danger" | "info" | "secondary" {
@@ -600,6 +628,17 @@ const commercialApps = ref<CommercialApp[]>([]);
 const renewalPipeline = ref<RenewalPipelineSummary | null>(null);
 const commissionTrend = ref<CommissionTrendPoint[]>([]);
 
+const cardStatsError = ref<string | null>(null);
+const monthStatsError = ref<string | null>(null);
+const upcomingRenewalsError = ref<string | null>(null);
+const newClientsError = ref<string | null>(null);
+const openActivitiesError = ref<string | null>(null);
+const overdueActivitiesError = ref<string | null>(null);
+const policySummaryError = ref<string | null>(null);
+const ytdError = ref<string | null>(null);
+const commercialAppsError = ref<string | null>(null);
+const renewalPipelineError = ref<string | null>(null);
+
 const loadingUpcomingRenewals = ref(false);
 const loadingNewClients = ref(false);
 const loadingOpenActivities = ref(false);
@@ -619,7 +658,7 @@ const kpiCards = computed(() => {
       label: "Total Clients",
       value: s?.totalClients ?? 0,
       sub: s ? `${s.activeClients} active` : (null as string | null),
-      subClass: "text-surface-400",
+      subClass: "text-surface-500",
       icon: "pi-users",
       bgClass: "bg-sky-50",
       textClass: "text-sky-600",
@@ -628,7 +667,7 @@ const kpiCards = computed(() => {
       label: "Active Policies",
       value: s?.activePolicies ?? 0,
       sub: s ? `${s.totalPolicies} total` : (null as string | null),
-      subClass: "text-surface-400",
+      subClass: "text-surface-500",
       icon: "pi-file",
       bgClass: "bg-emerald-50",
       textClass: "text-emerald-600",
@@ -653,6 +692,55 @@ const kpiCards = computed(() => {
     },
   ];
 });
+
+function getCssVar(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  const value = window.getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
+const chartPrimaryColor = computed(() => getCssVar("--p-primary-color", chartPrimaryColorFallback));
+
+async function loadWithState<T>({
+  loading,
+  error,
+  request,
+  onSuccess,
+  message,
+}: {
+  loading: Ref<boolean>;
+  error: Ref<string | null>;
+  request: () => Promise<T>;
+  onSuccess: (data: T) => void;
+  message: string;
+}) {
+  error.value = null;
+  loading.value = true;
+  try {
+    const data = await request();
+    onSuccess(data);
+  } catch {
+    error.value = message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadCoreStats() {
+  cardStatsError.value = null;
+  monthStatsError.value = null;
+  try {
+    const [cards, month] = await Promise.all([
+      dashboardApi.getCardStats(),
+      dashboardApi.getMonthStats(),
+    ]);
+    cardStats.value = cards;
+    monthStats.value = month;
+  } catch {
+    cardStatsError.value = "Unable to load key metrics.";
+    monthStatsError.value = "Unable to load monthly performance.";
+  }
+}
 
 const perfCards = computed(() => {
   const s = monthStats.value;
@@ -683,41 +771,41 @@ const perfCards = computed(() => {
 
 // ─── Load logic ───────────────────────────────────────────────────────────────
 async function loadPolicySummary() {
-  loadingPolicySummary.value = true;
-  try {
-    const policies = await dashboardApi.getActivePoliciesSummary();
-    bookOfBusiness.value = {
-      activePolicyCount: policies.length,
-      totalActivePremium: policies.reduce((sum, p) => {
-        const v = parseFloat(p.latest_premium ?? p.premium ?? "0");
-        return sum + (isNaN(v) ? 0 : v);
-      }, 0),
-      totalActiveCommission: 0,
-    };
-    const lobMap = new Map<string, number>();
-    for (const p of policies) {
-      const key = p.line_of_business || "Unknown";
-      lobMap.set(key, (lobMap.get(key) ?? 0) + 1);
-    }
-    lobBreakdown.value = [...lobMap.entries()]
-      .map(([lob, count]) => ({ lob, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
+  await loadWithState({
+    loading: loadingPolicySummary,
+    error: policySummaryError,
+    message: "Unable to load book of business data.",
+    request: () => dashboardApi.getActivePoliciesSummary(),
+    onSuccess: (policies) => {
+      bookOfBusiness.value = {
+        activePolicyCount: policies.length,
+        totalActivePremium: policies.reduce((sum, p) => {
+          const v = parseFloat(p.latest_premium ?? p.premium ?? "0");
+          return sum + (isNaN(v) ? 0 : v);
+        }, 0),
+        totalActiveCommission: 0,
+      };
+      const lobMap = new Map<string, number>();
+      for (const p of policies) {
+        const key = p.line_of_business || "Unknown";
+        lobMap.set(key, (lobMap.get(key) ?? 0) + 1);
+      }
+      lobBreakdown.value = [...lobMap.entries()]
+        .map(([lob, count]) => ({ lob, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10);
 
-    const coMap = new Map<string, number>();
-    for (const p of policies) {
-      const key = p.insurance_company || "Unknown";
-      coMap.set(key, (coMap.get(key) ?? 0) + 1);
-    }
-    topCompanies.value = [...coMap.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
-  } catch (e) {
-    console.error("Policy summary failed:", e);
-  } finally {
-    loadingPolicySummary.value = false;
-  }
+      const coMap = new Map<string, number>();
+      for (const p of policies) {
+        const key = p.insurance_company || "Unknown";
+        coMap.set(key, (coMap.get(key) ?? 0) + 1);
+      }
+      topCompanies.value = [...coMap.entries()]
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+    },
+  });
 }
 
 // ─── Renewal pipeline helpers ─────────────────────────────────────────────────
@@ -759,7 +847,7 @@ const sparklineOptions = computed<ApexOptions>(() => ({
     animations: { enabled: false },
   },
   stroke: { curve: "smooth", width: 2 },
-  colors: ["#6366f1"],
+  colors: [chartPrimaryColor.value],
   tooltip: {
     fixed: { enabled: false },
     x: { show: false },
@@ -793,6 +881,16 @@ provide(
     commercialApps,
     renewalPipeline,
     commissionTrend,
+    cardStatsError,
+    monthStatsError,
+    upcomingRenewalsError,
+    newClientsError,
+    openActivitiesError,
+    overdueActivitiesError,
+    policySummaryError,
+    ytdError,
+    commercialAppsError,
+    renewalPipelineError,
     kpiCards,
     perfCards,
     monthLabel,
@@ -811,6 +909,15 @@ provide(
     showAddContactDialog,
     showAddActivityDialog,
     openCloseActivityDialog,
+    loadCoreStats,
+    loadNewClients,
+    loadUpcomingRenewals,
+    loadOpenActivities,
+    loadOverdueActivities,
+    loadPolicySummary,
+    loadYtdEarnings,
+    loadCommercialApps,
+    loadRenewalPipeline,
     fmt,
     fmtDash,
     fmtShort,
@@ -832,110 +939,115 @@ async function loadDashboard() {
   _dashLastLoaded.value = Date.now();
 
   // Core stats (fast, always load)
-  try {
-    const [cards, month] = await Promise.all([
-      dashboardApi.getCardStats(),
-      dashboardApi.getMonthStats(),
-    ]);
-    cardStats.value = cards;
-    monthStats.value = month;
-  } catch (e) {
-    console.error("Dashboard stats failed:", e);
-  }
+  await loadCoreStats();
 
   // Recently visited clients come from localStorage — refresh on each load
   recentClients.value = getRecentClients();
 
-  // New clients from API
-  loadingNewClients.value = true;
-  dashboardApi
-    .getRecentClients(10)
-    .then((d) => {
-      newClients.value = d;
-    })
-    .catch((e) => console.error("New clients failed:", e))
-    .finally(() => {
-      loadingNewClients.value = false;
-    });
+  void Promise.all([
+    loadNewClients(),
+    loadUpcomingRenewals(),
+    loadOpenActivities(),
+    loadOverdueActivities(),
+    loadPolicySummary(),
+    loadYtdEarnings(),
+    loadCommercialApps(),
+    loadRenewalPipeline(),
+    loadCommissionTrend(),
+  ]);
+}
 
-  loadingUpcomingRenewals.value = true;
-  dashboardApi
-    .getUpcomingRenewals(60, 10)
-    .then((d) => {
-      upcomingRenewals.value = d;
-    })
-    .catch((e) => console.error("Upcoming renewals failed:", e))
-    .finally(() => {
-      loadingUpcomingRenewals.value = false;
-    });
+async function loadNewClients() {
+  await loadWithState({
+    loading: loadingNewClients,
+    error: newClientsError,
+    message: "Unable to load new clients.",
+    request: () => dashboardApi.getRecentClients(10),
+    onSuccess: (data) => {
+      newClients.value = data;
+    },
+  });
+}
 
-  loadingOpenActivities.value = true;
-  dashboardApi
-    .getOpenActivities(8)
-    .then((d) => {
-      openActivities.value = d;
-    })
-    .catch((e) => console.error("Open activities failed:", e))
-    .finally(() => {
-      loadingOpenActivities.value = false;
-    });
+async function loadUpcomingRenewals() {
+  await loadWithState({
+    loading: loadingUpcomingRenewals,
+    error: upcomingRenewalsError,
+    message: "Unable to load upcoming renewals.",
+    request: () => dashboardApi.getUpcomingRenewals(60, 10),
+    onSuccess: (data) => {
+      upcomingRenewals.value = data;
+    },
+  });
+}
 
-  loadingOverdueActivities.value = true;
-  dashboardApi
-    .getOverdueActivities(8)
-    .then((d) => {
-      overdueActivities.value = d;
-    })
-    .catch((e) => console.error("Overdue activities failed:", e))
-    .finally(() => {
-      loadingOverdueActivities.value = false;
-    });
+async function loadOpenActivities() {
+  await loadWithState({
+    loading: loadingOpenActivities,
+    error: openActivitiesError,
+    message: "Unable to load open activities.",
+    request: () => dashboardApi.getOpenActivities(8),
+    onSuccess: (data) => {
+      openActivities.value = data;
+    },
+  });
+}
 
-  loadPolicySummary();
+async function loadOverdueActivities() {
+  await loadWithState({
+    loading: loadingOverdueActivities,
+    error: overdueActivitiesError,
+    message: "Unable to load overdue activities.",
+    request: () => dashboardApi.getOverdueActivities(8),
+    onSuccess: (data) => {
+      overdueActivities.value = data;
+    },
+  });
+}
 
-  loadingYtd.value = true;
-  dashboardApi
-    .getYtdEarnings()
-    .then((d) => {
-      ytdEarnings.value = d;
-    })
-    .catch((e) => console.error("YTD earnings failed:", e))
-    .finally(() => {
-      loadingYtd.value = false;
-    });
+async function loadYtdEarnings() {
+  await loadWithState({
+    loading: loadingYtd,
+    error: ytdError,
+    message: "Unable to load YTD earnings.",
+    request: () => dashboardApi.getYtdEarnings(),
+    onSuccess: (data) => {
+      ytdEarnings.value = data;
+    },
+  });
+}
 
-  loadingCommercialApps.value = true;
-  dashboardApi
-    .getCommercialApps(10)
-    .then((d) => {
-      commercialApps.value = d;
-    })
-    .catch((e) => console.error("Commercial apps failed:", e))
-    .finally(() => {
-      loadingCommercialApps.value = false;
-    });
+async function loadCommercialApps() {
+  await loadWithState({
+    loading: loadingCommercialApps,
+    error: commercialAppsError,
+    message: "Unable to load commercial applications.",
+    request: () => dashboardApi.getCommercialApps(10),
+    onSuccess: (data) => {
+      commercialApps.value = data;
+    },
+  });
+}
 
-  loadingRenewalPipeline.value = true;
-  dashboardApi
-    .getRenewalPipelineSummary()
-    .then((d) => {
-      renewalPipeline.value = d;
-    })
-    .catch((e) => console.error("Renewal pipeline failed:", e))
-    .finally(() => {
-      loadingRenewalPipeline.value = false;
-    });
+async function loadRenewalPipeline() {
+  await loadWithState({
+    loading: loadingRenewalPipeline,
+    error: renewalPipelineError,
+    message: "Unable to load renewal pipeline.",
+    request: () => dashboardApi.getRenewalPipelineSummary(),
+    onSuccess: (data) => {
+      renewalPipeline.value = data;
+    },
+  });
+}
 
+async function loadCommissionTrend() {
   loadingCommissionTrend.value = true;
-  dashboardApi
-    .getCommissionTrend(6)
-    .then((d) => {
-      commissionTrend.value = d;
-    })
-    .catch((e) => console.error("Commission trend failed:", e))
-    .finally(() => {
-      loadingCommissionTrend.value = false;
-    });
+  try {
+    commissionTrend.value = await dashboardApi.getCommissionTrend(6);
+  } finally {
+    loadingCommissionTrend.value = false;
+  }
 }
 
 onMounted(loadDashboard);

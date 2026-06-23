@@ -16,28 +16,36 @@
           <p class="text-sm font-semibold text-surface-900 m-0">{{ card.title }}</p>
           <p class="text-xs text-surface-500 m-0">{{ card.description }}</p>
         </div>
-        <button
+        <Button
           v-if="activeIds.includes(card.id)"
-          class="w-7 h-7 rounded bg-red-50 hover:bg-red-100 flex items-center justify-center shrink-0"
-          title="Remove"
+          icon="pi pi-minus"
+          rounded
+          text
+          severity="danger"
+          size="small"
+          class="shrink-0"
+          aria-label="Remove dashboard card"
           @click="$emit('remove', card.id)"
-        >
-          <i class="pi pi-minus text-red-500 text-xs" />
-        </button>
-        <button
+        />
+        <Button
           v-else
-          class="w-7 h-7 rounded bg-emerald-50 hover:bg-emerald-100 flex items-center justify-center shrink-0"
-          title="Add"
+          icon="pi pi-plus"
+          rounded
+          text
+          severity="success"
+          size="small"
+          class="shrink-0"
+          aria-label="Add dashboard card"
           @click="$emit('add', card.id)"
-        >
-          <i class="pi pi-plus text-emerald-600 text-xs" />
-        </button>
+        />
       </div>
     </div>
   </Dialog>
 </template>
 
 <script setup lang="ts">
+import Button from "primevue/button";
+
 export interface CardDef {
   id: string;
   title: string;

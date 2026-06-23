@@ -1,10 +1,10 @@
-import { watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useTabStore } from "@/stores/tabs";
 
 /**
  * Call inside a page component's setup() to register the page as a tab
- * and optionally update the tab title after async data loads.
+ * and optionally upgrade the tab title after async data loads.
  *
  * @example
  * const { setTabTitle } = usePageTab()
@@ -14,19 +14,31 @@ import { useTabStore } from "@/stores/tabs";
 export function usePageTab() {
   const route = useRoute();
   const tabStore = useTabStore();
+  const currentTabKey = computed(() => route.fullPath);
+  const defaultTabTitle = computed(() => String(route.meta.title ?? "Page"));
 
-  function setTabTitle(title: string) {
-    tabStore.setTitle(route.fullPath, title);
+  function syncTabTitle(title: string) {
+    tabStore.setTitle(currentTabKey.value, title);
   }
 
-  // Also update if the route itself changes (e.g. query param tabs)
+  function setTabTitle(title: string | null | undefined) {
+    const normalizedTitle = title?.trim();
+    syncTabTitle(normalizedTitle || defaultTabTitle.value);
+  }
+
+  function resetTabTitle() {
+    syncTabTitle(defaultTabTitle.value);
+  }
+
+  // When the route key changes, re-apply the route meta title until the page
+  // upgrades it with real loaded data.
   watch(
-    () => route.fullPath,
+    [currentTabKey, defaultTabTitle],
     () => {
-      // Reset to meta title on navigation
-      tabStore.setTitle(route.fullPath, String(route.meta.title ?? "Page"));
+      resetTabTitle();
     },
+    { immediate: true },
   );
 
-  return { setTabTitle };
+  return { setTabTitle, resetTabTitle };
 }

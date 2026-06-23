@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import { api } from "@/services/api";
 import type { Client, Policy, PolicyEvent, AccountMember } from "@/services/clientsApi";
 import type { CoverageSchemaRecord } from "@/services/coverageSchemaApi";
@@ -44,9 +45,9 @@ const editingEvent = ref<PolicyEvent | null>(null);
 
 // Coverage menu
 const coverageMenuRef = ref<InstanceType<typeof Menu> | null>(null);
-const coverageMenuItems = ref<
-  Array<{ label?: string; icon?: string; command?: () => void; separator?: boolean }>
->([]);
+const coverageMenuItems = ref<MenuItem[]>([]);
+const policyActionsMenuRef = ref<InstanceType<typeof Menu> | null>(null);
+const policyActionsMenuItems = ref<MenuItem[]>([]);
 
 const TX_LABELS: Record<string, string> = {
   NBS: "New Business",
@@ -99,6 +100,22 @@ function isRenewable(expiryDate: string | null | undefined): boolean {
   return daysUntilExpiry <= 45;
 }
 
+function isPolicyExpanded(policyId: number): boolean {
+  return !!expandedPolicies.value[String(policyId)];
+}
+
+function togglePolicyExpanded(policyId: number) {
+  const key = String(policyId);
+  expandedPolicies.value = {
+    ...expandedPolicies.value,
+    [key]: !expandedPolicies.value[key],
+  };
+}
+
+function policyEvents(p: Policy): PolicyEvent[] {
+  return sortEvents(p.events ?? []);
+}
+
 function openCoverageTab(route: Parameters<typeof router.push>[0]) {
   tabStore.pendingNewTab = true;
   router.push(route);
@@ -145,6 +162,60 @@ function onCoverage(p: Policy, event: MouseEvent) {
   }
   coverageMenuItems.value = items;
   coverageMenuRef.value?.show(event);
+}
+
+function openPolicyActions(p: Policy, event: MouseEvent) {
+  const renewable = p.policy_status === "active" && isRenewable(p.expiry_date);
+  const active = p.policy_status === "active";
+
+  const items: MenuItem[] = [
+    {
+      label: "Policy Change",
+      icon: "pi pi-pencil",
+      command: () => onPolicyChange(p),
+    },
+    {
+      label: "Renew Policy",
+      icon: "pi pi-calendar-plus",
+      disabled: !renewable,
+      command: () => onRenew(p),
+    },
+    {
+      label: "Short Rate Calculator",
+      icon: "pi pi-calculator",
+      command: () => onShortRateCalc(p),
+    },
+    { separator: true },
+    {
+      label: "Cancel Policy",
+      icon: "pi pi-times-circle",
+      disabled: !active,
+      command: () => onCancel(p),
+    },
+    {
+      label: "Mark Non-Renewed",
+      icon: "pi pi-ban",
+      disabled: !active,
+      command: () => onNonRenew(p),
+    },
+    {
+      label: "Mark Lapsed",
+      icon: "pi pi-clock",
+      disabled: !active,
+      command: () => onLapsed(p),
+    },
+  ];
+
+  if (p.policy_status !== "active" && p.policy_status !== "renewed") {
+    items.push({
+      label: "Reinstate Policy",
+      icon: "pi pi-undo",
+      command: () => onReinstate(p),
+    });
+  }
+
+  policyActionsMenuItems.value = items;
+  policyActionsMenuRef.value?.show(event);
 }
 
 function openAction(p: Policy, action: PolicyAction) {
@@ -283,232 +354,430 @@ defineExpose({ openNewPolicy, openShortRate });
 </script>
 
 <template>
-  <div>
-    <DataTable
-      :value="policies"
-      v-model:expandedRows="expandedPolicies"
-      data-key="id"
-      size="small"
-      striped-rows
-    >
-      <template #empty>
-        <div class="text-center py-8 text-surface-400 text-sm">No policies found.</div>
-      </template>
+  <div class="space-y-4">
+    <template v-if="policies.length === 0">
+      <div class="flex flex-col items-center gap-3 py-10 text-center">
+        <i class="pi pi-file-edit text-3xl text-surface-300" />
+        <div class="space-y-1">
+          <p class="text-sm font-semibold text-surface-900 m-0">No issued policies yet</p>
+          <p class="text-sm text-surface-500 m-0">
+            Create a policy quote to start tracking terms, transactions, and coverage.
+          </p>
+        </div>
+        <Button label="New Policy Quote" icon="pi pi-plus" size="small" @click="openNewPolicy" />
+      </div>
+    </template>
 
-      <Column expander style="width: 3rem" />
+    <div v-else class="space-y-4">
+      <div class="space-y-3 md:hidden">
+        <div
+          v-for="p in policies"
+          :key="p.id"
+          class="rounded-xl border border-surface-200 bg-surface-0 p-4"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <p class="text-sm font-semibold text-surface-900 m-0 break-words">
+                {{ p.policy_number || "Unassigned Policy" }}
+              </p>
+              <div class="flex flex-wrap items-center gap-2">
+                <Tag
+                  :value="p.policy_status"
+                  :severity="statusSeverity(p.policy_status)"
+                  class="capitalize text-xs"
+                />
+                <span class="text-sm text-surface-500">{{ policyLabel(p) }}</span>
+              </div>
+            </div>
+            <p class="text-sm font-semibold text-surface-900 m-0 shrink-0">
+              {{ formatCurrency(p.latest_premium ?? p.premium) }}
+            </p>
+          </div>
 
-      <Column field="policy_number" header="Policy #" style="min-width: 130px">
-        <template #body="{ data: p }">
-          <span class="text-sm font-semibold text-surface-900">{{ p.policy_number }}</span>
-        </template>
-      </Column>
-      <Column header="Type" style="width: 110px">
-        <template #body="{ data: p }">
-          <span class="text-sm text-surface-500">{{ policyLabel(p) }}</span>
-        </template>
-      </Column>
-      <Column field="line_of_business" header="LOB" style="min-width: 120px">
-        <template #body="{ data: p }">
-          <span class="text-sm text-surface-700">{{ p.line_of_business ?? "—" }}</span>
-        </template>
-      </Column>
-      <Column field="insurance_company" header="Insurer" style="min-width: 140px">
-        <template #body="{ data: p }">
-          <span class="text-sm text-surface-700">{{ p.insurance_company ?? "—" }}</span>
-        </template>
-      </Column>
-      <Column header="Status" style="width: 110px">
-        <template #body="{ data: p }">
-          <Tag
-            :value="p.policy_status"
-            :severity="statusSeverity(p.policy_status)"
-            class="capitalize text-xs"
-          />
-        </template>
-      </Column>
-      <Column header="Term" style="min-width: 210px">
-        <template #body="{ data: p }">
-          <span class="text-sm text-surface-700"
-            >{{ formatDate(p.start_date) }} &ndash; {{ formatDate(p.expiry_date) }}</span
-          >
-        </template>
-      </Column>
-      <Column header="Premium" style="width: 120px; text-align: right">
-        <template #body="{ data: p }">
-          <span class="text-sm font-semibold text-surface-900">{{
-            formatCurrency(p.latest_premium ?? p.premium)
-          }}</span>
-        </template>
-      </Column>
-      <Column header="Actions" style="width: 220px">
-        <template #body="{ data: p }">
-          <div class="flex items-center gap-0.5">
+          <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                LOB
+              </p>
+              <p class="mt-1 text-sm text-surface-700 m-0">{{ p.line_of_business ?? "—" }}</p>
+            </div>
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                Insurer
+              </p>
+              <p class="mt-1 text-sm text-surface-700 m-0">{{ p.insurance_company ?? "—" }}</p>
+            </div>
+            <div class="col-span-2">
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                Term
+              </p>
+              <p class="mt-1 text-sm text-surface-700 m-0">
+                {{ formatDate(p.start_date) }} &ndash; {{ formatDate(p.expiry_date) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-4 flex gap-2">
             <Button
+              label="Coverage"
               icon="pi pi-shield"
-              size="small"
-              text
               severity="secondary"
-              v-tooltip.top="'Coverage'"
-              @click.stop="onCoverage(p, $event)"
+              outlined
+              class="h-11 flex-1"
+              @click="onCoverage(p, $event)"
             />
             <Button
-              icon="pi pi-calendar-plus"
-              size="small"
-              text
+              icon="pi pi-ellipsis-v"
               severity="secondary"
-              v-tooltip.top="'Renew Policy'"
-              :disabled="p.policy_status !== 'active' || !isRenewable(p.expiry_date)"
-              @click.stop="onRenew(p)"
-            />
-            <Button
-              icon="pi pi-pencil"
-              size="small"
-              text
-              severity="secondary"
-              v-tooltip.top="'Policy Change'"
-              @click.stop="onPolicyChange(p)"
-            />
-            <Button
-              icon="pi pi-calculator"
-              size="small"
-              text
-              severity="secondary"
-              v-tooltip.top="'Short Rate Calculator'"
-              @click.stop="onShortRateCalc(p)"
-            />
-            <span class="inline-block w-px h-5 bg-surface-200 mx-1" />
-            <Button
-              icon="pi pi-times-circle"
-              size="small"
-              text
-              severity="danger"
-              v-tooltip.top="'Cancel'"
-              :disabled="p.policy_status !== 'active'"
-              @click.stop="onCancel(p)"
-            />
-            <Button
-              icon="pi pi-ban"
-              size="small"
-              text
-              severity="danger"
-              v-tooltip.top="'Non-Renew'"
-              :disabled="p.policy_status !== 'active'"
-              @click.stop="onNonRenew(p)"
-            />
-            <Button
-              icon="pi pi-clock"
-              size="small"
-              text
-              severity="warn"
-              v-tooltip.top="'Mark Lapsed'"
-              :disabled="p.policy_status !== 'active'"
-              @click.stop="onLapsed(p)"
-            />
-            <Button
-              v-if="p.policy_status !== 'active' && p.policy_status !== 'renewed'"
-              icon="pi pi-undo"
-              size="small"
-              text
-              severity="info"
-              v-tooltip.top="'Reinstate'"
-              @click.stop="onReinstate(p)"
+              outlined
+              rounded
+              class="h-11 w-11 shrink-0"
+              aria-label="Policy actions"
+              @click="openPolicyActions(p, $event)"
             />
           </div>
-        </template>
-      </Column>
 
-      <template #expansion="{ data: p }">
-        <div class="px-6 py-4 bg-surface-50">
-          <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-3 m-0">
-            Transactions
-          </p>
-          <DataTable :value="sortEvents((p as Policy).events ?? [])" size="small" class="text-xs">
-            <template #empty>
-              <div class="py-4 text-center text-surface-400 text-xs">No transactions recorded.</div>
-            </template>
-            <Column header="Type" style="width: 160px">
-              <template #body="{ data: ev }">
-                <span class="font-semibold text-surface-900">{{
-                  txLabel(ev.transaction_type)
-                }}</span>
-                <span v-if="ev.transaction_type" class="ml-1 text-surface-400"
-                  >({{ ev.transaction_type }})</span
+          <div class="mt-4 border-t border-surface-100 pt-4">
+            <Button
+              :label="
+                isPolicyExpanded(p.id)
+                  ? 'Hide Transactions'
+                  : `Show Transactions (${policyEvents(p).length})`
+              "
+              :icon="isPolicyExpanded(p.id) ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
+              severity="secondary"
+              text
+              class="-ml-3 h-10 px-3"
+              @click="togglePolicyExpanded(p.id)"
+            />
+
+            <div v-if="isPolicyExpanded(p.id)" class="mt-3 space-y-3">
+              <template v-if="policyEvents(p).length">
+                <div
+                  v-for="ev in policyEvents(p)"
+                  :key="ev.id"
+                  class="rounded-lg border border-surface-200 bg-surface-50 p-3"
                 >
-              </template>
-            </Column>
-            <Column header="Tx Date" style="width: 120px">
-              <template #body="{ data: ev }"
-                ><span class="text-surface-700">{{
-                  formatDate(ev.transaction_date ?? ev.start_date)
-                }}</span></template
-              >
-            </Column>
-            <Column header="Period" style="min-width: 200px">
-              <template #body="{ data: ev }"
-                ><span class="text-surface-700"
-                  >{{ formatDate(ev.start_date) }} &ndash; {{ formatDate(ev.expiry_date) }}</span
-                ></template
-              >
-            </Column>
-            <Column header="Premium" style="width: 120px; text-align: right">
-              <template #body="{ data: ev }"
-                ><span class="font-semibold text-surface-900">{{
-                  formatCurrency(ev.premium)
-                }}</span></template
-              >
-            </Column>
-            <Column header="Comm. Rate" style="width: 100px">
-              <template #body="{ data: ev }">
-                <span class="text-surface-700">{{
-                  ev.commission_rate ? (Number(ev.commission_rate) * 100).toFixed(2) + "%" : "—"
-                }}</span>
-              </template>
-            </Column>
-            <Column header="Commission" style="width: 120px">
-              <template #body="{ data: ev }"
-                ><span class="font-semibold text-surface-900">{{
-                  formatCurrency(ev.actual_commission)
-                }}</span></template
-              >
-            </Column>
-            <Column header="Statement" style="width: 110px">
-              <template #body="{ data: ev }"
-                ><span class="text-surface-700">{{ ev.statement_month ?? "—" }}</span></template
-              >
-            </Column>
-            <Column field="notes" header="Notes">
-              <template #body="{ data: ev }"
-                ><span class="text-surface-500">{{ ev.notes ?? "—" }}</span></template
-              >
-            </Column>
-            <Column header="" style="width: 80px">
-              <template #body="{ data: ev }">
-                <div class="flex items-center gap-0.5">
-                  <Button
-                    icon="pi pi-pencil"
-                    size="small"
-                    text
-                    severity="secondary"
-                    v-tooltip.top="'Edit Event'"
-                    @click.stop="onEditEvent(ev as PolicyEvent)"
-                  />
-                  <Button
-                    icon="pi pi-trash"
-                    size="small"
-                    text
-                    severity="danger"
-                    v-tooltip.top="'Delete Event'"
-                    @click.stop="onDeleteEvent(ev as PolicyEvent)"
-                  />
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-surface-900 m-0">
+                        {{ txLabel(ev.transaction_type) }}
+                        <span v-if="ev.transaction_type" class="text-surface-500">
+                          ({{ ev.transaction_type }})
+                        </span>
+                      </p>
+                      <p class="text-sm text-surface-500 m-0 mt-1">
+                        {{ formatDate(ev.transaction_date ?? ev.start_date) }}
+                      </p>
+                    </div>
+                    <p class="text-sm font-semibold text-primary m-0 shrink-0">
+                      {{ formatCurrency(ev.actual_commission) }}
+                    </p>
+                  </div>
+
+                  <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                    <div>
+                      <p
+                        class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                      >
+                        Period
+                      </p>
+                      <p class="mt-1 text-sm text-surface-700 m-0">
+                        {{ formatDate(ev.start_date) }} &ndash; {{ formatDate(ev.expiry_date) }}
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                      >
+                        Premium
+                      </p>
+                      <p class="mt-1 text-sm font-semibold text-surface-900 m-0">
+                        {{ formatCurrency(ev.premium) }}
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                      >
+                        Comm. Rate
+                      </p>
+                      <p class="mt-1 text-sm text-surface-700 m-0">
+                        {{
+                          ev.commission_rate
+                            ? (Number(ev.commission_rate) * 100).toFixed(2) + "%"
+                            : "—"
+                        }}
+                      </p>
+                    </div>
+                    <div>
+                      <p
+                        class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                      >
+                        Statement
+                      </p>
+                      <p class="mt-1 text-sm text-surface-700 m-0">
+                        {{ ev.statement_month ?? "—" }}
+                      </p>
+                    </div>
+                    <div class="col-span-2">
+                      <p
+                        class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                      >
+                        Notes
+                      </p>
+                      <p class="mt-1 text-sm text-surface-500 m-0">
+                        {{ ev.notes?.trim() ? ev.notes : "—" }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="mt-3 flex gap-2">
+                    <Button
+                      label="Edit"
+                      icon="pi pi-pencil"
+                      severity="secondary"
+                      outlined
+                      class="h-10 flex-1"
+                      @click="onEditEvent(ev)"
+                    />
+                    <Button
+                      icon="pi pi-trash"
+                      severity="danger"
+                      text
+                      rounded
+                      class="h-10 w-10 shrink-0"
+                      aria-label="Delete event"
+                      @click="onDeleteEvent(ev)"
+                    />
+                  </div>
                 </div>
               </template>
-            </Column>
-          </DataTable>
+              <div v-else class="py-1">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  No transactions yet
+                </p>
+                <p class="text-sm text-surface-500 m-0 mt-1">
+                  Policy activity will appear here as renewals, changes, and cancellations are
+                  recorded.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </template>
-    </DataTable>
+      </div>
+
+      <div class="hidden md:block">
+        <DataTable
+          :value="policies"
+          v-model:expandedRows="expandedPolicies"
+          data-key="id"
+          size="small"
+          striped-rows
+          row-hover
+        >
+          <template #empty>
+            <div class="flex flex-col items-center gap-3 py-10 text-center">
+              <i class="pi pi-file-edit text-3xl text-surface-300" />
+              <div class="space-y-1">
+                <p class="text-sm font-semibold text-surface-900 m-0">No issued policies yet</p>
+                <p class="text-sm text-surface-500 m-0">
+                  Create a policy quote to start tracking terms, transactions, and coverage.
+                </p>
+              </div>
+              <Button
+                label="New Policy Quote"
+                icon="pi pi-plus"
+                size="small"
+                @click="openNewPolicy"
+              />
+            </div>
+          </template>
+
+          <Column expander style="width: 3rem" />
+
+          <Column field="policy_number" header="Policy #" style="min-width: 130px">
+            <template #body="{ data: p }">
+              <span class="text-sm font-semibold text-surface-900">{{ p.policy_number }}</span>
+            </template>
+          </Column>
+          <Column header="Type" style="width: 110px">
+            <template #body="{ data: p }">
+              <span class="text-sm text-surface-500">{{ policyLabel(p) }}</span>
+            </template>
+          </Column>
+          <Column field="line_of_business" header="LOB" style="min-width: 120px">
+            <template #body="{ data: p }">
+              <span class="text-sm text-surface-700">{{ p.line_of_business ?? "—" }}</span>
+            </template>
+          </Column>
+          <Column field="insurance_company" header="Insurer" style="min-width: 140px">
+            <template #body="{ data: p }">
+              <span class="text-sm text-surface-700">{{ p.insurance_company ?? "—" }}</span>
+            </template>
+          </Column>
+          <Column header="Status" style="width: 110px">
+            <template #body="{ data: p }">
+              <Tag
+                :value="p.policy_status"
+                :severity="statusSeverity(p.policy_status)"
+                class="capitalize text-xs"
+              />
+            </template>
+          </Column>
+          <Column header="Term" style="min-width: 210px">
+            <template #body="{ data: p }">
+              <span class="text-sm text-surface-700"
+                >{{ formatDate(p.start_date) }} &ndash; {{ formatDate(p.expiry_date) }}</span
+              >
+            </template>
+          </Column>
+          <Column header="Premium" style="width: 120px; text-align: right">
+            <template #body="{ data: p }">
+              <span class="text-sm font-semibold text-surface-900">{{
+                formatCurrency(p.latest_premium ?? p.premium)
+              }}</span>
+            </template>
+          </Column>
+          <Column header="Actions" style="width: 130px">
+            <template #body="{ data: p }">
+              <div class="flex items-center justify-end gap-1">
+                <Button
+                  icon="pi pi-shield"
+                  text
+                  severity="secondary"
+                  rounded
+                  aria-label="Coverage"
+                  v-tooltip.top="'Coverage'"
+                  @click.stop="onCoverage(p, $event)"
+                />
+                <Button
+                  icon="pi pi-ellipsis-v"
+                  text
+                  severity="secondary"
+                  rounded
+                  aria-label="Policy actions"
+                  v-tooltip.top="'More Actions'"
+                  @click.stop="openPolicyActions(p, $event)"
+                />
+              </div>
+            </template>
+          </Column>
+
+          <template #expansion="{ data: p }">
+            <div class="px-6 py-4 bg-surface-50">
+              <p
+                class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 mb-3 m-0"
+              >
+                Transactions
+              </p>
+              <DataTable
+                :value="sortEvents((p as Policy).events ?? [])"
+                size="small"
+                class="text-xs"
+              >
+                <template #empty>
+                  <div class="py-5 text-center">
+                    <p
+                      class="text-xs font-semibold text-surface-500 uppercase tracking-[0.14em] m-0"
+                    >
+                      No transactions yet
+                    </p>
+                    <p class="text-sm text-surface-500 m-0 mt-1">
+                      Policy activity will appear here as renewals, changes, and cancellations are
+                      recorded.
+                    </p>
+                  </div>
+                </template>
+                <Column header="Type" style="width: 160px">
+                  <template #body="{ data: ev }">
+                    <span class="font-semibold text-surface-900">{{
+                      txLabel(ev.transaction_type)
+                    }}</span>
+                    <span v-if="ev.transaction_type" class="ml-1 text-surface-500"
+                      >({{ ev.transaction_type }})</span
+                    >
+                  </template>
+                </Column>
+                <Column header="Tx Date" style="width: 120px">
+                  <template #body="{ data: ev }"
+                    ><span class="text-surface-700">{{
+                      formatDate(ev.transaction_date ?? ev.start_date)
+                    }}</span></template
+                  >
+                </Column>
+                <Column header="Period" style="min-width: 200px">
+                  <template #body="{ data: ev }"
+                    ><span class="text-surface-700"
+                      >{{ formatDate(ev.start_date) }} &ndash;
+                      {{ formatDate(ev.expiry_date) }}</span
+                    ></template
+                  >
+                </Column>
+                <Column header="Premium" style="width: 120px; text-align: right">
+                  <template #body="{ data: ev }"
+                    ><span class="font-semibold text-surface-900">{{
+                      formatCurrency(ev.premium)
+                    }}</span></template
+                  >
+                </Column>
+                <Column header="Comm. Rate" style="width: 100px">
+                  <template #body="{ data: ev }">
+                    <span class="text-surface-700">{{
+                      ev.commission_rate ? (Number(ev.commission_rate) * 100).toFixed(2) + "%" : "—"
+                    }}</span>
+                  </template>
+                </Column>
+                <Column header="Commission" style="width: 120px">
+                  <template #body="{ data: ev }"
+                    ><span class="font-semibold text-primary">{{
+                      formatCurrency(ev.actual_commission)
+                    }}</span></template
+                  >
+                </Column>
+                <Column header="Statement" style="width: 110px">
+                  <template #body="{ data: ev }"
+                    ><span class="text-surface-700">{{ ev.statement_month ?? "—" }}</span></template
+                  >
+                </Column>
+                <Column field="notes" header="Notes">
+                  <template #body="{ data: ev }"
+                    ><span class="text-surface-500">{{
+                      ev.notes?.trim() ? ev.notes : "—"
+                    }}</span></template
+                  >
+                </Column>
+                <Column header="" style="width: 80px">
+                  <template #body="{ data: ev }">
+                    <div class="flex items-center gap-0.5">
+                      <Button
+                        icon="pi pi-pencil"
+                        size="small"
+                        text
+                        severity="secondary"
+                        v-tooltip.top="'Edit Event'"
+                        @click.stop="onEditEvent(ev as PolicyEvent)"
+                      />
+                      <Button
+                        icon="pi pi-trash"
+                        size="small"
+                        text
+                        severity="danger"
+                        v-tooltip.top="'Delete Event'"
+                        @click.stop="onDeleteEvent(ev as PolicyEvent)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+            </div>
+          </template>
+        </DataTable>
+      </div>
+    </div>
 
     <Menu ref="coverageMenuRef" :model="coverageMenuItems" popup />
+    <Menu ref="policyActionsMenuRef" :model="policyActionsMenuItems" popup />
 
     <NewPolicyDialog
       v-if="client"

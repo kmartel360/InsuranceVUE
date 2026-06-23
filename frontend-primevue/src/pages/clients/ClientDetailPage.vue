@@ -1,367 +1,413 @@
 <template>
-  <!-- Loading skeleton -->
-  <div v-if="loading" class="space-y-4">
-    <Skeleton height="2rem" width="16rem" />
-    <Skeleton height="12rem" />
-  </div>
-
-  <!-- Error state -->
-  <div
-    v-else-if="error"
-    class="flex flex-col items-center justify-center h-64 gap-3 text-surface-500"
-  >
-    <i class="pi pi-exclamation-circle text-4xl text-red-400" />
-    <p class="m-0 text-sm">{{ error }}</p>
-    <Button label="Retry" size="small" severity="secondary" @click="load" />
-  </div>
-
-  <!-- Content -->
-  <div v-else-if="client" class="space-y-5">
-    <!-- Page header -->
-    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-      <div class="flex-1 min-w-0">
-        <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">{{ client.name }}</h2>
-      </div>
-      <div class="flex gap-2 shrink-0">
-        <Button
-          label="Actions"
-          icon="pi pi-chevron-down"
-          icon-pos="right"
-          size="small"
-          @click="actionsMenu.toggle($event)"
-        />
-        <Menu ref="actionsMenu" :model="actionItems" popup />
-      </div>
-    </div>
-
-    <!-- Client identity card -->
-    <Card class="shadow-sm!">
-      <template #content>
-        <div
-          class="flex flex-wrap items-stretch divide-x divide-surface-200 -m-5 overflow-hidden rounded-lg"
-        >
-          <div class="flex flex-col gap-0.5 px-5 py-3">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
-              Status
-            </p>
-            <Tag
-              :value="client.active ? 'Active' : 'Inactive'"
-              :severity="client.active ? 'success' : 'danger'"
-              class="text-xs! self-start"
-            />
+  <div class="space-y-4 p-3 sm:p-4 md:space-y-5 md:p-5">
+    <PageLoadState :loading="loading" :error="error" :on-retry="load">
+      <template #loading>
+        <div class="space-y-5">
+          <div class="flex items-start justify-between gap-4 flex-wrap">
+            <div class="space-y-2">
+              <Skeleton height="2rem" width="18rem" />
+              <Skeleton height="1rem" width="24rem" />
+            </div>
+            <Skeleton height="2.25rem" width="8rem" />
           </div>
-          <div class="flex flex-col gap-0.5 px-5 py-3">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Type</p>
-            <Tag
-              :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
-              :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
-              class="text-xs! self-start"
-            />
+          <Skeleton height="6rem" />
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Skeleton class="lg:col-span-2" height="18rem" />
+            <div class="space-y-4">
+              <Skeleton height="10rem" />
+              <Skeleton height="10rem" />
+            </div>
           </div>
-          <div class="flex flex-col gap-0.5 px-5 py-3">
-            <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Code</p>
-            <p class="text-sm font-semibold text-surface-900 m-0">
-              {{ client.customer_code }}
-            </p>
-          </div>
+          <Skeleton height="26rem" />
         </div>
       </template>
-    </Card>
 
-    <!-- Info grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <!-- Members / Contacts card -->
-      <Card class="shadow-sm! lg:col-span-2">
-        <template #content>
-          <ClientMembersCard
-            ref="membersCardRef"
-            :key="customerCode"
-            :customer-code="customerCode"
-            :customer-type="client.customer_type"
-            @add-member="openAddMember"
-            @edit-member="openEditMember"
-            @client-changed="load"
-          />
-        </template>
-      </Card>
+      <div v-if="client" class="space-y-5">
+        <!-- Page header -->
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div class="flex min-w-0 items-start gap-2.5 sm:gap-3">
+            <Button
+              icon="pi pi-arrow-left"
+              text
+              rounded
+              severity="secondary"
+              class="h-11 w-11 shrink-0"
+              aria-label="Back to clients"
+              @click="router.push({ name: 'clients' })"
+            />
+            <div class="min-w-0">
+              <h2 class="text-2xl font-bold leading-tight text-balance text-surface-900 m-0">
+                {{ client.name }}
+              </h2>
+            </div>
+          </div>
+          <div class="flex w-full shrink-0 lg:w-auto">
+            <Button
+              label="Actions"
+              icon="pi pi-chevron-down"
+              icon-pos="right"
+              severity="secondary"
+              outlined
+              class="h-11 w-full justify-center lg:w-auto"
+              @click="actionsMenu.toggle($event)"
+            />
+            <Menu ref="actionsMenu" :model="actionItems" popup />
+          </div>
+        </div>
 
-      <!-- Address + meta sidebar -->
-      <div class="space-y-4">
-        <Card class="shadow-sm!">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Address</span
-            >
-          </template>
+        <Message v-if="supportingDataWarning" severity="warn" :closable="false">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span class="text-sm leading-6 text-surface-700">{{ supportingDataWarning }}</span>
+            <Button
+              label="Retry supporting data"
+              severity="secondary"
+              outlined
+              class="h-11 w-full sm:w-auto"
+              @click="loadSupportingData"
+            />
+          </div>
+        </Message>
+
+        <!-- Client identity card -->
+        <Card class="detail-card">
           <template #content>
-            <div class="space-y-3">
-              <InfoField label="Street" :value="addressStreet" />
-              <div class="grid grid-cols-2 gap-3">
-                <InfoField label="City" :value="clientAddress?.city ?? client.city" />
-                <InfoField label="Province" :value="clientAddress?.province ?? client.province" />
+            <div
+              class="-m-5 grid overflow-hidden rounded-lg divide-y divide-surface-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            >
+              <div class="flex flex-col gap-1 px-5 py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Status
+                </p>
+                <Tag
+                  :value="client.active ? 'Active' : 'Inactive'"
+                  :severity="client.active ? 'success' : 'danger'"
+                  class="text-xs! self-start"
+                />
               </div>
-              <InfoField
-                label="Postal Code"
-                :value="clientAddress?.postal_code ?? client.postal_code"
-              />
+              <div class="flex flex-col gap-1 px-5 py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Type
+                </p>
+                <Tag
+                  :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
+                  :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
+                  class="text-xs! self-start"
+                />
+              </div>
+              <div class="flex flex-col gap-1 px-5 py-4">
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                  Code
+                </p>
+                <p class="text-sm font-semibold tabular-nums text-surface-900 m-0">
+                  {{ client.customer_code }}
+                </p>
+              </div>
             </div>
           </template>
         </Card>
 
-        <Card class="shadow-sm!">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Financial</span
-            >
-          </template>
+        <!-- Info grid -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <!-- Members / Contacts card -->
+          <Card class="detail-card order-2 lg:order-1 lg:col-span-2">
+            <template #content>
+              <ClientMembersCard
+                ref="membersCardRef"
+                :key="customerCode"
+                :customer-code="customerCode"
+                :customer-type="client.customer_type"
+                @add-member="openAddMember"
+                @edit-member="openEditMember"
+                @client-changed="load"
+              />
+            </template>
+          </Card>
+
+          <!-- Address + meta sidebar -->
+          <div class="order-1 space-y-4 lg:order-2">
+            <Card class="detail-card">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Address</span
+                >
+              </template>
+              <template #content>
+                <div class="space-y-3">
+                  <InfoField label="Street" :value="addressStreet" />
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <InfoField label="City" :value="clientAddress?.city ?? client.city" />
+                    <InfoField
+                      label="Province"
+                      :value="clientAddress?.province ?? client.province"
+                    />
+                  </div>
+                  <InfoField
+                    label="Postal Code"
+                    :value="clientAddress?.postal_code ?? client.postal_code"
+                  />
+                </div>
+              </template>
+            </Card>
+
+            <Card class="detail-card">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Financial</span
+                >
+              </template>
+              <template #content>
+                <div class="space-y-3">
+                  <div>
+                    <p
+                      class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                    >
+                      Total Premium
+                    </p>
+                    <p
+                      class="mt-1 text-2xl font-bold leading-none tabular-nums text-surface-900 m-0"
+                    >
+                      {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
+                    </p>
+                  </div>
+                  <div>
+                    <p
+                      class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0"
+                    >
+                      Total Commission
+                    </p>
+                    <p class="mt-1 text-2xl font-bold leading-none tabular-nums text-primary m-0">
+                      {{
+                        client.total_commission_formatted ?? formatCurrency(client.total_commission)
+                      }}
+                    </p>
+                  </div>
+                  <p class="text-sm leading-6 text-surface-500 m-0">Active policies only</p>
+                </div>
+              </template>
+            </Card>
+
+            <Card v-if="clientNotes" class="detail-card">
+              <template #title>
+                <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                  >Notes</span
+                >
+              </template>
+              <template #content>
+                <p
+                  class="max-w-[68ch] text-sm leading-6 text-pretty text-surface-700 m-0 whitespace-pre-wrap"
+                >
+                  {{ clientNotes }}
+                </p>
+              </template>
+            </Card>
+          </div>
+        </div>
+
+        <!-- Tabbed content -->
+        <Card class="detail-card">
           <template #content>
-            <div class="space-y-3">
-              <div>
-                <p
-                  class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5"
-                >
-                  Total Premium
-                </p>
-                <p class="text-lg font-bold text-surface-900 m-0">
-                  {{ client.total_premium_formatted ?? formatCurrency(client.total_premium) }}
-                </p>
-              </div>
-              <div>
-                <p
-                  class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5"
-                >
-                  Total Commission
-                </p>
-                <p class="text-lg font-bold text-primary m-0">
-                  {{ client.total_commission_formatted ?? formatCurrency(client.total_commission) }}
-                </p>
-              </div>
-              <p class="text-xs text-surface-400 m-0 mt-1">Active policies only</p>
-            </div>
+            <Tabs v-model:value="activeTab" class="client-detail-tabs">
+              <TabList class="client-detail-tablist">
+                <Tab value="policies">
+                  <i class="pi pi-file-edit mr-1.5" />Policies
+                  <span
+                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
+                    >{{ issuedPolicies.length }}</span
+                  >
+                </Tab>
+                <Tab value="quotes">
+                  <i class="pi pi-clock mr-1.5" />Quotes
+                  <span
+                    v-if="quotePolicies.length"
+                    class="ml-1.5 rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-500"
+                    >{{ quotePolicies.length }}</span
+                  >
+                </Tab>
+                <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
+                <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
+                <Tab value="financials"><i class="pi pi-chart-bar mr-1.5" />Financials</Tab>
+                <Tab v-if="client.customer_type === 'commercial'" value="commercial-apps">
+                  <i class="pi pi-briefcase mr-1.5" />Commercial Applications
+                </Tab>
+              </TabList>
+
+              <TabPanels>
+                <TabPanel value="policies">
+                  <ClientPoliciesTab
+                    ref="policiesTabRef"
+                    :policies="issuedPolicies"
+                    :customer-code="customerCode"
+                    :account-members="accountMembers"
+                    :coverage-schemas="coverageSchemas"
+                    :client="client"
+                    @reload="load"
+                  />
+                </TabPanel>
+                <TabPanel value="quotes">
+                  <ClientQuotesTab
+                    :quotes="quotePolicies"
+                    :customer-code="customerCode"
+                    @reload="onQuotesReload"
+                  />
+                </TabPanel>
+                <TabPanel value="activities">
+                  <ClientActivitiesTab
+                    :key="customerCode"
+                    :customer-code="customerCode"
+                    :client-name="client.name"
+                  />
+                </TabPanel>
+                <TabPanel value="documents">
+                  <ClientDocumentsTab
+                    ref="documentsTabRef"
+                    :key="customerCode"
+                    :customer-code="customerCode"
+                    :policies="client.policies ?? []"
+                    @send-email="onDocumentSendEmail"
+                  />
+                </TabPanel>
+                <TabPanel value="financials">
+                  <ClientFinancialsTab :key="customerCode" :customer-code="customerCode" />
+                </TabPanel>
+                <TabPanel v-if="client.customer_type === 'commercial'" value="commercial-apps">
+                  <ClientCommercialAppsTab :key="customerCode" :customer-code="customerCode" />
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
           </template>
         </Card>
 
-        <Card v-if="clientNotes" class="shadow-sm!">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-              >Notes</span
-            >
-          </template>
-          <template #content>
-            <p class="text-sm text-surface-700 m-0 whitespace-pre-wrap">{{ clientNotes }}</p>
-          </template>
-        </Card>
-      </div>
-    </div>
-
-    <!-- Tabbed content -->
-    <Card class="shadow-sm!">
-      <template #content>
-        <Tabs v-model:value="activeTab">
-          <TabList>
-            <Tab value="policies">
-              <i class="pi pi-file-edit mr-1.5" />Policies
-              <span
-                class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5"
-                >{{ issuedPolicies.length }}</span
-              >
-            </Tab>
-            <Tab value="quotes">
-              <i class="pi pi-clock mr-1.5" />Quotes
-              <span
-                v-if="quotePolicies.length"
-                class="ml-1.5 text-xs bg-surface-100 text-surface-500 rounded-full px-2 py-0.5"
-                >{{ quotePolicies.length }}</span
-              >
-            </Tab>
-            <Tab value="activities"><i class="pi pi-list-check mr-1.5" />Activities</Tab>
-            <Tab value="documents"><i class="pi pi-folder mr-1.5" />Documents</Tab>
-            <Tab value="financials"><i class="pi pi-chart-bar mr-1.5" />Financials</Tab>
-            <Tab v-if="client.customer_type === 'commercial'" value="commercial-apps"
-              ><i class="pi pi-briefcase mr-1.5" />Commercial Applications</Tab
-            >
-          </TabList>
-
-          <TabPanels>
-            <TabPanel value="policies">
-              <ClientPoliciesTab
-                ref="policiesTabRef"
-                :policies="issuedPolicies"
-                :customer-code="customerCode"
-                :account-members="accountMembers"
-                :coverage-schemas="coverageSchemas"
-                :client="client"
-                @reload="load"
-              />
-            </TabPanel>
-            <TabPanel value="quotes">
-              <ClientQuotesTab
-                :quotes="quotePolicies"
-                :customer-code="customerCode"
-                @reload="onQuotesReload"
-              />
-            </TabPanel>
-            <TabPanel value="activities">
-              <ClientActivitiesTab
-                :key="customerCode"
-                :customer-code="customerCode"
-                :client-name="client.name"
-              />
-            </TabPanel>
-            <TabPanel value="documents">
-              <ClientDocumentsTab
-                ref="documentsTabRef"
-                :key="customerCode"
-                :customer-code="customerCode"
-                :policies="client.policies ?? []"
-                @send-email="onDocumentSendEmail"
-              />
-            </TabPanel>
-            <TabPanel value="financials">
-              <ClientFinancialsTab :key="customerCode" :customer-code="customerCode" />
-            </TabPanel>
-            <TabPanel v-if="client.customer_type === 'commercial'" value="commercial-apps">
-              <ClientCommercialAppsTab :key="customerCode" :customer-code="customerCode" />
-            </TabPanel>
-          </TabPanels>
-        </Tabs>
-      </template>
-    </Card>
-
-    <ClientEditDrawer
-      v-model="showClientDrawer"
-      :client="client"
-      @request-change-code="openChangeCodeDialog"
-      @request-merge="showMergeDialog = true"
-      @request-toggle-active="client?.active ? (showDeactivateDialog = true) : toggleClientActive()"
-      @saved="onClientSaved"
-    />
-
-    <MemberEditDrawer
-      v-model="showMemberDrawer"
-      :customer-code="customerCode"
-      :customer-type="client.customer_type"
-      :member="editingMember"
-      :all-members="accountMembers"
-      :relationship-types="relationshipTypes"
-      @saved="onMemberSaved"
-      @deleted="onMemberDeleted"
-    />
-
-    <!-- Send Email dialog -->
-    <SendEmailDialog
-      v-if="client"
-      v-model:visible="showEmailDialog"
-      :customer-code="customerCode"
-      :client-name="client.name"
-      :client-email="clientPrimaryEmail"
-      :document="emailDoc"
-      @hide="emailDoc = null"
-    />
-
-    <!-- Change Customer Code dialog -->
-    <Dialog
-      v-model:visible="showChangeCodeDialog"
-      header="Change Customer Code"
-      :style="{ width: '420px' }"
-      :modal="true"
-    >
-      <div class="space-y-4 pt-1">
-        <p class="text-sm text-surface-700 m-0">
-          This will update the customer code and all related records (policies, documents,
-          activities, etc.).
-        </p>
-        <div>
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
-            >Current Code</label
-          >
-          <p class="text-sm font-semibold text-surface-900 m-0">{{ client.customer_code }}</p>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-            New Code <span class="text-red-500">*</span>
-            <span class="ml-1 font-normal normal-case text-surface-400">(6 digits)</span>
-          </label>
-          <InputText
-            v-model="newCode"
-            placeholder="123456"
-            class="w-full"
-            size="small"
-            maxlength="6"
-            autofocus
-          />
-          <p v-if="changeCodeError" class="text-xs text-red-500 mt-1 m-0">{{ changeCodeError }}</p>
-        </div>
-      </div>
-      <template #footer>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          @click="showChangeCodeDialog = false"
+        <ClientEditDrawer
+          v-model="showClientDrawer"
+          :client="client"
+          @request-change-code="openChangeCodeDialog"
+          @request-merge="showMergeDialog = true"
+          @request-toggle-active="
+            client?.active ? (showDeactivateDialog = true) : toggleClientActive()
+          "
+          @saved="onClientSaved"
         />
-        <Button
-          label="Change Code"
-          icon="pi pi-check"
-          severity="warning"
-          size="small"
-          :loading="changeCodeLoading"
-          @click="submitChangeCode"
+
+        <MemberEditDrawer
+          v-model="showMemberDrawer"
+          :customer-code="customerCode"
+          :customer-type="client.customer_type"
+          :member="editingMember"
+          :all-members="accountMembers"
+          :relationship-types="relationshipTypes"
+          @saved="onMemberSaved"
+          @deleted="onMemberDeleted"
         />
-      </template>
-    </Dialog>
 
-    <!-- Merge Client dialog -->
-    <MergeClientDialog
-      v-if="client"
-      v-model:visible="showMergeDialog"
-      :target-code="customerCode"
-      :target-name="client.name"
-      @merged="onMerged"
-    />
+        <!-- Send Email dialog -->
+        <SendEmailDialog
+          v-if="client"
+          v-model:visible="showEmailDialog"
+          :customer-code="customerCode"
+          :client-name="client.name"
+          :client-email="clientPrimaryEmail"
+          :document="emailDoc"
+          @hide="emailDoc = null"
+        />
 
-    <!-- Deactivate Client confirmation -->
-    <Dialog
-      v-model:visible="showDeactivateDialog"
-      header="Deactivate Client"
-      :style="{ width: '420px' }"
-      :modal="true"
-    >
-      <div class="space-y-4 pt-1">
-        <p class="text-sm text-surface-700 m-0">
-          Are you sure you want to deactivate <strong>{{ client?.name }}</strong
-          >? They will no longer appear in active client lists.
-        </p>
-        <div
-          v-if="activePolicyCount > 0"
-          class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3"
+        <!-- Change Customer Code dialog -->
+        <Dialog
+          v-model:visible="showChangeCodeDialog"
+          header="Change Customer Code"
+          :style="{ width: dialogWidth }"
+          :modal="true"
         >
-          <p class="text-sm font-semibold text-amber-800 m-0">
-            <i class="pi pi-exclamation-triangle mr-1.5" />{{ activePolicyCount }} active
-            {{ activePolicyCount === 1 ? "policy" : "policies" }}
-          </p>
-          <p class="text-xs text-amber-700 m-0 mt-0.5">
-            This client has active policies. Deactivating will not cancel them.
-          </p>
-        </div>
+          <div class="space-y-4 pt-1">
+            <p class="text-sm text-surface-700 m-0">
+              This will update the customer code and all related records (policies, documents,
+              activities, etc.).
+            </p>
+            <div>
+              <label
+                class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+                >Current Code</label
+              >
+              <p class="text-sm font-semibold text-surface-900 m-0">{{ client.customer_code }}</p>
+            </div>
+            <div>
+              <label
+                class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+              >
+                New Code <span class="text-red-500">*</span>
+                <span class="ml-1 font-normal normal-case text-surface-500">(6 digits)</span>
+              </label>
+              <InputText
+                v-model="newCode"
+                placeholder="123456"
+                class="w-full"
+                size="small"
+                maxlength="6"
+                autofocus
+              />
+              <p v-if="changeCodeError" class="text-xs text-red-500 mt-1 m-0">
+                {{ changeCodeError }}
+              </p>
+            </div>
+          </div>
+          <template #footer>
+            <Button label="Cancel" severity="secondary" @click="showChangeCodeDialog = false" />
+            <Button
+              label="Change Code"
+              icon="pi pi-check"
+              severity="warning"
+              :loading="changeCodeLoading"
+              @click="submitChangeCode"
+            />
+          </template>
+        </Dialog>
+
+        <!-- Merge Client dialog -->
+        <MergeClientDialog
+          v-if="client"
+          v-model:visible="showMergeDialog"
+          :target-code="customerCode"
+          :target-name="client.name"
+          @merged="onMerged"
+        />
+
+        <!-- Deactivate Client confirmation -->
+        <Dialog
+          v-model:visible="showDeactivateDialog"
+          header="Deactivate Client"
+          :style="{ width: dialogWidth }"
+          :modal="true"
+        >
+          <div class="space-y-4 pt-1">
+            <p class="text-sm text-surface-700 m-0">
+              Are you sure you want to deactivate <strong>{{ client?.name }}</strong
+              >? They will no longer appear in active client lists.
+            </p>
+            <div
+              v-if="activePolicyCount > 0"
+              class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3"
+            >
+              <p class="text-sm font-semibold text-amber-800 m-0">
+                <i class="pi pi-exclamation-triangle mr-1.5" />{{ activePolicyCount }} active
+                {{ activePolicyCount === 1 ? "policy" : "policies" }}
+              </p>
+              <p class="text-sm leading-6 text-amber-700 m-0 mt-1">
+                This client has active policies. Deactivating will not cancel them.
+              </p>
+            </div>
+          </div>
+          <template #footer>
+            <Button label="Cancel" severity="secondary" @click="showDeactivateDialog = false" />
+            <Button
+              label="Deactivate"
+              icon="pi pi-user-minus"
+              severity="danger"
+              :loading="deactivateLoading"
+              @click="toggleClientActive"
+            />
+          </template>
+        </Dialog>
       </div>
-      <template #footer>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          @click="showDeactivateDialog = false"
-        />
-        <Button
-          label="Deactivate"
-          icon="pi pi-user-minus"
-          severity="danger"
-          size="small"
-          :loading="deactivateLoading"
-          @click="toggleClientActive"
-        />
-      </template>
-    </Dialog>
+    </PageLoadState>
   </div>
 </template>
 
@@ -370,7 +416,13 @@ import { ref, computed, onMounted, watch, defineComponent, h } from "vue";
 import { type PropType } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type Client, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
+import PageLoadState from "@/components/ui/PageLoadState.vue";
+import {
+  clientsApi,
+  type Client,
+  type AccountMember,
+  type MemberRelationshipType,
+} from "@/services/clientsApi";
 import { api } from "@/services/api";
 import { listCoverageSchemas, type CoverageSchemaRecord } from "@/services/coverageSchemaApi";
 import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
@@ -405,15 +457,19 @@ const InfoField = defineComponent({
       h("div", [
         h(
           "p",
-          { class: "text-xs font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5" },
+          { class: "text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0" },
           props.label,
         ),
         h(
           "p",
           {
             class: [
-              "text-sm m-0",
-              props.mono ? "font-semibold text-surface-900" : "text-surface-900",
+              "mt-1 text-sm leading-6 m-0",
+              props.value
+                ? props.mono
+                  ? "font-semibold tabular-nums text-surface-900"
+                  : "text-surface-700"
+                : "text-surface-300",
             ],
           },
           props.value ?? "—",
@@ -435,6 +491,7 @@ const activeTab = ref("policies");
 const coverageSchemas = ref<CoverageSchemaRecord[]>([]);
 
 const customerCode = computed(() => route.params["id"] as string);
+const dialogWidth = "min(420px, calc(100vw - 2rem))";
 
 // Template refs
 const actionsMenu = ref();
@@ -478,7 +535,6 @@ const emails = computed(() => {
 });
 
 const clientPrimaryEmail = computed<string | undefined>(() => emails.value[0]?.email ?? undefined);
-
 const clientNotes = computed(() => {
   if (client.value?.customer_type === "commercial" && entityMember.value?.notes) {
     return entityMember.value.notes;
@@ -511,6 +567,8 @@ const showClientDrawer = ref(false);
 const showMemberDrawer = ref(false);
 const editingMember = ref<AccountMember | null>(null);
 const relationshipTypes = ref<MemberRelationshipType[]>([]);
+const relationshipTypesError = ref<string | null>(null);
+const coverageSchemasError = ref<string | null>(null);
 const showEmailDialog = ref(false);
 const emailDoc = ref<{ id: number; filename: string } | null>(null);
 const showChangeCodeDialog = ref(false);
@@ -526,95 +584,108 @@ const deactivateLoading = ref(false);
 const activePolicyCount = computed(
   () => issuedPolicies.value.filter((p) => p.policy_status === "active").length,
 );
+const supportingDataWarning = computed(() => {
+  if (relationshipTypesError.value && coverageSchemasError.value) {
+    return "Some editing tools and coverage actions could not be loaded.";
+  }
+  return relationshipTypesError.value ?? coverageSchemasError.value;
+});
 
 // Actions menu
-const actionItems = computed(() => [
-  {
-    label: "Client",
-    items: [
-      {
-        label: "Edit Account",
-        icon: "pi pi-pencil",
-        command: () => {
-          showClientDrawer.value = true;
+const actionItems = computed(() => {
+  const documentItems = [
+    {
+      label: "Generate Document",
+      icon: "pi pi-file-export",
+      command: () => {
+        activeTab.value = "documents";
+        documentsTabRef.value?.openGenerate();
+      },
+    },
+    {
+      label: "Upload Document",
+      icon: "pi pi-upload",
+      command: () => {
+        activeTab.value = "documents";
+        documentsTabRef.value?.openUpload();
+      },
+    },
+  ];
+
+  if (client.value?.customer_type === "commercial") {
+    documentItems.unshift({
+      label: "Commercial Application",
+      icon: "pi pi-folder-open",
+      command: () =>
+        router.push({
+          name: "commercial-application-wizard",
+          params: { clientCode: customerCode.value, id: "new" },
+        }),
+    });
+  }
+
+  return [
+    {
+      label: "Client",
+      items: [
+        {
+          label: "Edit Account",
+          icon: "pi pi-pencil",
+          command: () => {
+            showClientDrawer.value = true;
+          },
         },
-      },
-      { label: "Send Email", icon: "pi pi-envelope", command: () => sendEmail() },
-    ],
-  },
-  {
-    label: "Policies",
-    items: [
-      {
-        label: "New Policy",
-        icon: "pi pi-file-plus",
-        command: () => {
-          activeTab.value = "policies";
-          policiesTabRef.value?.openNewPolicy();
+        { label: "Send Email", icon: "pi pi-envelope", command: () => sendEmail() },
+      ],
+    },
+    {
+      label: "Policies",
+      items: [
+        {
+          label: "New Policy",
+          icon: "pi pi-file-plus",
+          command: () => {
+            activeTab.value = "policies";
+            policiesTabRef.value?.openNewPolicy();
+          },
         },
-      },
-      {
-        label: "Calculate Short Rate",
-        icon: "pi pi-calculator",
-        command: () => policiesTabRef.value?.openShortRate(),
-      },
-    ],
-  },
-  {
-    label: "Documents",
-    items: [
-      {
-        label: "Commercial Application",
-        icon: "pi pi-folder-open",
-        command: () =>
-          router.push({
-            name: "commercial-application-wizard",
-            params: { clientCode: customerCode.value, id: "new" },
-          }),
-      },
-      {
-        label: "Generate Document",
-        icon: "pi pi-file-export",
-        command: () => {
-          activeTab.value = "documents";
-          documentsTabRef.value?.openGenerate();
+        {
+          label: "Calculate Short Rate",
+          icon: "pi pi-calculator",
+          command: () => policiesTabRef.value?.openShortRate(),
         },
-      },
-      {
-        label: "Upload Document",
-        icon: "pi pi-upload",
-        command: () => {
-          activeTab.value = "documents";
-          documentsTabRef.value?.openUpload();
+      ],
+    },
+    {
+      label: "Documents",
+      items: documentItems,
+    },
+    { separator: true },
+    {
+      label: "Advanced",
+      items: [
+        {
+          label: "Change Customer Code",
+          icon: "pi pi-hashtag",
+          command: () => openChangeCodeDialog(),
         },
-      },
-    ],
-  },
-  { separator: true },
-  {
-    label: "Advanced",
-    items: [
-      {
-        label: "Change Customer Code",
-        icon: "pi pi-hashtag",
-        command: () => openChangeCodeDialog(),
-      },
-      {
-        label: "Merge Client",
-        icon: "pi pi-sitemap",
-        command: () => {
-          showMergeDialog.value = true;
+        {
+          label: "Merge Client",
+          icon: "pi pi-sitemap",
+          command: () => {
+            showMergeDialog.value = true;
+          },
         },
-      },
-      {
-        label: client.value?.active ? "Deactivate Client" : "Activate Client",
-        icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
-        command: () =>
-          client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
-      },
-    ],
-  },
-]);
+        {
+          label: client.value?.active ? "Deactivate Client" : "Activate Client",
+          icon: client.value?.active ? "pi pi-user-minus" : "pi pi-user-plus",
+          command: () =>
+            client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
+        },
+      ],
+    },
+  ];
+});
 
 // Handlers
 async function refreshClientAndMembers() {
@@ -769,6 +840,30 @@ async function load() {
   }
 }
 
+async function loadSupportingData() {
+  relationshipTypesError.value = null;
+  coverageSchemasError.value = null;
+
+  const [relationshipTypesResult, coverageSchemasResult] = await Promise.allSettled([
+    clientsApi.listRelationshipTypes(),
+    listCoverageSchemas(true),
+  ]);
+
+  if (relationshipTypesResult.status === "fulfilled") {
+    relationshipTypes.value = relationshipTypesResult.value;
+  } else {
+    relationshipTypes.value = [];
+    relationshipTypesError.value = "Relationship types could not be loaded.";
+  }
+
+  if (coverageSchemasResult.status === "fulfilled") {
+    coverageSchemas.value = coverageSchemasResult.value;
+  } else {
+    coverageSchemas.value = [];
+    coverageSchemasError.value = "Coverage schemas could not be loaded.";
+  }
+}
+
 // Re-fetch when navigating between clients
 watch(customerCode, () => {
   void load();
@@ -777,17 +872,32 @@ watch(customerCode, () => {
 onMounted(() => {
   const tabParam = route.query.tab;
   if (typeof tabParam === "string" && tabParam) activeTab.value = tabParam;
-  load();
-  clientsApi
-    .listRelationshipTypes()
-    .then((types) => {
-      relationshipTypes.value = types;
-    })
-    .catch(() => {});
-  listCoverageSchemas(true)
-    .then((schemas) => {
-      coverageSchemas.value = schemas;
-    })
-    .catch(() => {});
+  void load();
+  void loadSupportingData();
 });
 </script>
+
+<style scoped>
+.detail-card :deep(.p-card) {
+  border: 1px solid var(--p-surface-200);
+  box-shadow: none;
+}
+
+.client-detail-tabs :deep(.p-tablist-content) {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.client-detail-tabs :deep(.p-tablist-content::-webkit-scrollbar) {
+  display: none;
+}
+
+.client-detail-tabs :deep(.p-tablist-tab-list) {
+  min-width: max-content;
+}
+
+.client-detail-tabs :deep(.p-tab) {
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+</style>
