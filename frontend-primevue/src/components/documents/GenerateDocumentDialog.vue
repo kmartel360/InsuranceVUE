@@ -402,6 +402,7 @@ import ContactSelector from "@/components/contacts/ContactSelector.vue";
 interface Props {
   clientCode: string;
   policies?: Policy[];
+  preselectedPolicyId?: number | null;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -560,7 +561,7 @@ async function goToStep2() {
   if (!selectedTemplate.value) return;
   step.value = 2;
   errorMessage.value = "";
-  selectedPolicyId.value = null;
+  selectedPolicyId.value = props.preselectedPolicyId ?? null;
   certHolder.value = null;
   namedInsured.value = null;
   customValues.value = {};
@@ -596,6 +597,10 @@ async function goToStep2() {
     if (selectedSlots.length > 0) {
       needsVehiclePicker.value = true;
       vehicleSlotCount.value = Math.max(...selectedSlots);
+      // If a policy was pre-selected, kick off vehicle load now
+      if (selectedPolicyId.value) {
+        loadPolicyVehicles(selectedPolicyId.value);
+      }
     }
   } catch {
     // Non-fatal: proceed without custom fields

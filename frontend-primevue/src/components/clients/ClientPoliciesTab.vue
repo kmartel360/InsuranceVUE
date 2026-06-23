@@ -12,6 +12,7 @@ import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
 import PolicyActionDialog from "@/components/policies/PolicyActionDialog.vue";
 import EditEventDialog from "@/components/policies/EditEventDialog.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 
 const props = defineProps<{
@@ -40,6 +41,15 @@ const showShortRateCalcDialog = ref(false);
 const shortRateCalcPolicy = ref<Policy | null>(null);
 const showEditEventDialog = ref(false);
 const editingEvent = ref<PolicyEvent | null>(null);
+
+// Generate document
+const showGenerateDialog = ref(false);
+const generateDocPolicyId = ref<number | null>(null);
+
+function onGenerateDoc(p: Policy) {
+  generateDocPolicyId.value = p.id;
+  showGenerateDialog.value = true;
+}
 
 const policyActionsMenuRef = ref<InstanceType<typeof Menu> | null>(null);
 const policyActionsMenuItems = ref<MenuItem[]>([]);
@@ -399,6 +409,16 @@ defineExpose({ openNewPolicy, openShortRate });
               @click="onCoverage(p)"
             />
             <Button
+              icon="pi pi-file-export"
+              severity="secondary"
+              outlined
+              rounded
+              class="h-11 w-11 shrink-0"
+              aria-label="Generate Document"
+              v-tooltip.top="'Generate Document'"
+              @click="onGenerateDoc(p)"
+            />
+            <Button
               icon="pi pi-ellipsis-v"
               severity="secondary"
               outlined
@@ -624,6 +644,15 @@ defineExpose({ openNewPolicy, openShortRate });
                   @click.stop="onCoverage(p)"
                 />
                 <Button
+                  icon="pi pi-file-export"
+                  text
+                  severity="secondary"
+                  rounded
+                  aria-label="Generate Document"
+                  v-tooltip.top="'Generate Document'"
+                  @click.stop="onGenerateDoc(p)"
+                />
+                <Button
                   icon="pi pi-ellipsis-v"
                   text
                   severity="secondary"
@@ -779,6 +808,12 @@ defineExpose({ openNewPolicy, openShortRate });
       :members="accountMembers"
       @success="onEditEventSuccess"
       @error="onEditEventError"
+    />
+    <GenerateDocumentDialog
+      v-model="showGenerateDialog"
+      :client-code="props.customerCode"
+      :policies="props.policies"
+      :preselected-policy-id="generateDocPolicyId"
     />
   </div>
 </template>

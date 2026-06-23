@@ -386,6 +386,25 @@
             >
           </div>
         </div>
+        <div class="mt-3">
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Policy Type Filter</label
+          >
+          <Select
+            v-model="editForm.policy_type"
+            :options="[
+              { label: 'Auto / Vehicle', value: 'auto' },
+              { label: 'Home / Property', value: 'home' },
+              { label: 'Commercial / Liability', value: 'commercial' },
+            ]"
+            option-label="label"
+            option-value="value"
+            placeholder="All policies (no filter)"
+            class="w-full"
+            size="small"
+            show-clear
+          />
+        </div>
       </div>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="showEditDialog = false" />
@@ -535,6 +554,7 @@ const editForm = ref({
   description: "",
   category: "",
   requires_policy: false,
+  policy_type: null as string | null,
   show_coverages: false,
   show_certificate_holder: false,
   show_named_insured: false,
@@ -733,6 +753,7 @@ function openEditTemplate(tpl: DocumentTemplate) {
     description: tpl.description ?? "",
     category: tpl.category ?? "",
     requires_policy: tpl.requires_policy,
+    policy_type: tpl.policy_type ?? null,
     show_coverages: tpl.show_coverages,
     show_certificate_holder: tpl.show_certificate_holder,
     show_named_insured: tpl.show_named_insured,
