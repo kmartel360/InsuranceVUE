@@ -79,7 +79,9 @@
         :key="driver.id"
         class="rounded-lg border border-surface-200 bg-surface-0 p-3 sm:rounded-xl sm:p-4"
       >
-        <div class="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
+        <div
+          class="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between"
+        >
           <div class="min-w-0 space-y-1">
             <p class="text-sm font-semibold text-surface-900 m-0 break-words">
               {{ fullName(driver) || "Unnamed Driver" }}
