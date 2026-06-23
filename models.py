@@ -1878,6 +1878,11 @@ class DocumentTemplate(db.Model):
     show_coverages = db.Column(db.Boolean, default=False, nullable=False)  # Show commercial coverage display
     show_certificate_holder = db.Column(db.Boolean, default=False, nullable=False)  # Show certificate holder search
     show_named_insured = db.Column(db.Boolean, default=False, nullable=False)  # Show named insured search
+
+    # Optional policy type filter — limits the policy dropdown during generation
+    # e.g. 'auto', 'home', 'commercial' (case-insensitive substring match against line_of_business)
+    # NULL = no filter, show all policies
+    policy_type = db.Column(db.String(50), nullable=True)
     
     # Metadata
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

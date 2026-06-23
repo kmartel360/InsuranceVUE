@@ -460,14 +460,28 @@ const filteredTemplates = computed(() => {
   return templates.value.filter((t) => (t.category ?? "Other") === selectedCategory.value);
 });
 
-const policyOptions = computed(() =>
-  props.policies.map((p) => ({
-    value: p.id,
-    label: `${p.policy_number}${p.insurance_company ? " — " + p.insurance_company : ""}${p.line_of_business ? " · " + p.line_of_business : ""}`,
-    start_date: p.start_date,
-    expiry_date: p.expiry_date,
-  })),
-);
+const policyOptions = computed(() => {
+  const keyword = selectedTemplate.value?.policy_type?.toLowerCase() ?? null;
+  return [...props.policies]
+    .filter((p) =>
+      !keyword || (p.line_of_business?.toLowerCase().includes(keyword) ?? false),
+    )
+    .sort((a, b) => {
+      // Newest first by start_date
+      if (!a.start_date && !b.start_date) return 0;
+      if (!a.start_date) return 1;
+      if (!b.start_date) return -1;
+      return a.start_date < b.start_date ? 1 : a.start_date > b.start_date ? -1 : 0;
+    })
+    .map((p) => ({
+      value: p.id,
+      label: `${p.policy_number}${p.insurance_company ? " — " + p.insurance_company : ""}${
+        p.line_of_business ? " · " + p.line_of_business : ""
+      }`,
+      start_date: p.start_date,
+      expiry_date: p.expiry_date,
+    }));
+});
 
 const canGenerate = computed(() => {
   if (!selectedTemplate.value) return false;

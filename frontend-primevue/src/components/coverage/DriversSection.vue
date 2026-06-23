@@ -49,7 +49,7 @@
     <!-- Empty state -->
     <div
       v-if="drivers.length === 0 && !showPane"
-      class="rounded-xl border border-dashed border-surface-300 bg-surface-50/70 px-6 py-10 text-center"
+      class="rounded-xl border border-dashed border-surface-300 bg-surface-50/70 px-4 py-8 text-center sm:px-6 sm:py-10"
     >
       <div
         class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-0 text-primary shadow-sm"
@@ -77,9 +77,9 @@
       <div
         v-for="(driver, index) in drivers"
         :key="driver.id"
-        class="rounded-xl border border-surface-200 bg-surface-0 p-4"
+        class="rounded-lg border border-surface-200 bg-surface-0 p-3 sm:rounded-xl sm:p-4"
       >
-        <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-start min-[380px]:justify-between">
           <div class="min-w-0 space-y-1">
             <p class="text-sm font-semibold text-surface-900 m-0 break-words">
               {{ fullName(driver) || "Unnamed Driver" }}
@@ -122,9 +122,10 @@
 
         <details class="mt-4 overflow-hidden rounded-lg border border-surface-200 bg-surface-50">
           <summary
-            class="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-surface-900"
+            class="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-semibold text-surface-900"
           >
-            More details
+            <span>More details</span>
+            <span class="text-xs font-medium text-surface-500">History & incidents</span>
           </summary>
           <div class="border-t border-surface-200 px-3 py-3">
             <div class="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -202,22 +203,21 @@
           </div>
         </details>
 
-        <div class="mt-4 flex gap-2">
+        <div class="mt-4 flex flex-col gap-2 min-[380px]:flex-row">
           <Button
             label="Edit"
             icon="pi pi-pencil"
             severity="secondary"
             outlined
-            class="h-11 flex-1"
+            class="h-11 w-full flex-1"
             @click="openEdit(index)"
           />
           <Button
+            label="Remove"
             icon="pi pi-trash"
             severity="danger"
-            text
-            rounded
-            class="h-11 w-11 shrink-0"
-            aria-label="Remove driver"
+            outlined
+            class="h-11 w-full min-[380px]:w-auto min-[380px]:shrink-0"
             @click="removeDriver(index)"
           />
         </div>
@@ -917,7 +917,7 @@
 
       <!-- Pane footer -->
       <div
-        class="flex flex-col-reverse gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3 sm:flex-row sm:justify-end"
+        class="flex flex-col-reverse gap-2 border-t border-surface-200 bg-surface-50 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end"
       >
         <Button label="Cancel" severity="secondary" class="w-full sm:w-auto" @click="closePane" />
         <Button

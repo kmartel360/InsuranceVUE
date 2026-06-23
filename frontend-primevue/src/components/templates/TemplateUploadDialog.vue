@@ -139,6 +139,26 @@
             >
           </div>
         </div>
+
+        <!-- Policy type filter -->
+        <div>
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+            Policy Type Filter
+          </label>
+          <Select
+            v-model="policyType"
+            :options="policyTypeOptions"
+            option-label="label"
+            option-value="value"
+            placeholder="All policies (no filter)"
+            class="w-full"
+            size="small"
+            show-clear
+          />
+          <p class="text-xs text-surface-400 mt-1 mb-0">
+            Limits which policies appear in the policy dropdown when generating this template.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -191,6 +211,14 @@ const requiresPolicy = ref(true);
 const showCoverages = ref(false);
 const showCertificateHolder = ref(false);
 const showNamedInsured = ref(false);
+const policyType = ref<string | null>(null);
+
+const policyTypeOptions = [
+  { label: 'Auto / Vehicle', value: 'auto' },
+  { label: 'Home / Property', value: 'home' },
+  { label: 'Commercial / Liability', value: 'commercial' },
+];
+
 const dragging = ref(false);
 const uploading = ref(false);
 const error = ref("");
@@ -275,6 +303,7 @@ async function handleUpload() {
       show_coverages: showCoverages.value,
       show_certificate_holder: showCertificateHolder.value,
       show_named_insured: showNamedInsured.value,
+      policy_type: policyType.value || undefined,
       ...(description.value ? { description: description.value } : {}),
     };
     const template = await templateApi.upload(selectedFile.value, meta);
@@ -296,6 +325,7 @@ function resetForm() {
   showCoverages.value = false;
   showCertificateHolder.value = false;
   showNamedInsured.value = false;
+  policyType.value = null;
   error.value = "";
 }
 </script>

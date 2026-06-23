@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-4 p-3 sm:space-y-5 sm:p-4 md:p-5">
+  <div class="space-y-3 p-2.5 sm:space-y-5 sm:p-4 md:p-5">
     <PageLoadState :loading="loading" :error="loadError" :on-retry="loadData">
       <template #loading>
-        <div class="space-y-5">
+        <div class="space-y-4 sm:space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="space-y-2">
               <Skeleton height="2rem" width="14rem" />
@@ -70,9 +70,9 @@
         <Card class="detail-card">
           <template #content>
             <div
-              class="-m-4 grid divide-y divide-surface-200 overflow-hidden rounded-lg sm:-m-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+              class="-m-3 grid divide-y divide-surface-200 overflow-hidden rounded-lg sm:-m-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
             >
-              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+              <div class="flex flex-col gap-1 px-3 py-3 sm:px-5 sm:py-4">
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
                   Policy
                 </p>
@@ -80,7 +80,7 @@
                   {{ policy?.policy_number ?? "Not linked yet" }}
                 </p>
               </div>
-              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+              <div class="flex flex-col gap-1 px-3 py-3 sm:px-5 sm:py-4">
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
                   Vehicles
                 </p>
@@ -88,7 +88,7 @@
                   {{ coverage.vehicles.length }}
                 </p>
               </div>
-              <div class="flex flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+              <div class="flex flex-col gap-1 px-3 py-3 sm:px-5 sm:py-4">
                 <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
                   Drivers
                 </p>
@@ -142,7 +142,7 @@
     <!-- Unsaved changes notice -->
     <div
       v-if="hasChanges && !loading"
-      class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
+      class="sticky bottom-3 z-20 mx-auto w-full max-w-3xl px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:bottom-4 sm:px-0 lg:fixed lg:bottom-6 lg:right-6 lg:mx-0 lg:max-w-none lg:w-auto"
     >
       <div
         class="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
@@ -231,7 +231,7 @@
           <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 mb-2">
             Drivers
           </p>
-          <div class="flex max-h-[26rem] flex-col gap-2 overflow-y-auto pr-1">
+          <div class="flex max-h-72 flex-col gap-2 overflow-y-auto pr-1 sm:max-h-[26rem]">
             <div
               v-for="d in importPreview.drivers"
               :key="d.id"

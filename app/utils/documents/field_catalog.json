@@ -152,6 +152,17 @@
     { "name": "opcf_43_display",                    "label": "Vehicle — OPCF 43 with months (blank if not selected)",         "type": "String" },
     { "name": "opcf_44_display",                    "label": "Vehicle — OPCF 44 (blank if not selected)",                     "type": "String" },
     { "name": "accident_waiver_display",            "label": "Vehicle — Accident Waiver (blank if not selected)",             "type": "String" },
-    { "name": "minor_conviction_protection_display","label": "Vehicle — Minor Conviction Protection (blank if not selected)", "type": "String" }
+    { "name": "minor_conviction_protection_display","label": "Vehicle — Minor Conviction Protection (blank if not selected)", "type": "String" },
+
+    { "name": "collision_display",               "label": "Vehicle — Collision/All Perils (formatted description)",          "type": "String" },
+    { "name": "comp_display",                    "label": "Vehicle — Comp/Specified Perils (formatted description)",         "type": "String" },    { "name": "loss_or_damage",                  "label": "Vehicle \u2014 Loss or Damage (newline-separated, all selected)",      "type": "String" },    { "name": "loss_damage_summary",             "label": "Vehicle — Loss & Damage Summary (one-line, both coverages)",      "type": "String" },
+    { "name": "collision_deductible_formatted",  "label": "Vehicle — Collision Deductible (formatted, e.g. $500)",           "type": "String" },
+    { "name": "comp_deductible_formatted",       "label": "Vehicle — Comp Deductible (formatted, or 'Included')",            "type": "String" },
+    { "name": "flag_all_perils",                 "label": "Vehicle — Flag: All Perils selected (use as chk_ var for ☒/☐)",  "type": "Boolean" },
+    { "name": "flag_collision",                  "label": "Vehicle — Flag: Collision selected (use as chk_ var for ☒/☐)",   "type": "Boolean" },
+    { "name": "flag_collision_declined",         "label": "Vehicle — Flag: Collision declined (use as chk_ var for ☒/☐)",   "type": "Boolean" },
+    { "name": "flag_comprehensive",              "label": "Vehicle — Flag: Comprehensive/incl. All Perils (chk_ for ☒/☐)", "type": "Boolean" },
+    { "name": "flag_specified_perils",           "label": "Vehicle — Flag: Specified Perils selected (chk_ var for ☒/☐)",  "type": "Boolean" },
+    { "name": "flag_comp_declined",              "label": "Vehicle — Flag: Comp/Specified declined (chk_ var for ☒/☐)",     "type": "Boolean" }
   ]
 }

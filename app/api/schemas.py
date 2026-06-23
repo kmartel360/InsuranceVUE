@@ -604,6 +604,7 @@ class DocumentTemplateSchema(ma.SQLAlchemySchema):
     custom_fields = fields.Raw()   # JSON field
     is_active = ma.auto_field()
     requires_policy = ma.auto_field()
+    policy_type = ma.auto_field()
     default_filename_pattern = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)

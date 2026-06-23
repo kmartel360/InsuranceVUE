@@ -459,8 +459,16 @@ class FieldResolver:
                 return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
             if field_path == 'endorsements_summary':
                 return FieldResolver._compute_endorsements_summary(v)
+            if field_path == 'loss_damage_summary':
+                return FieldResolver._compute_loss_damage_summary(v)
+            if field_path == 'loss_or_damage':
+                return FieldResolver._compute_loss_or_damage(v)
             if field_path.endswith('_display'):
                 return FieldResolver._compute_endorsement_display(v, field_path[:-8])
+            if field_path.endswith('_formatted'):
+                return FieldResolver._compute_vehicle_formatted(v, field_path)
+            if field_path.startswith('flag_'):
+                return FieldResolver._compute_vehicle_flag(v, field_path)
             return FieldResolver._resolve_from_dict(v, field_path)
 
         elif table_name.startswith('auto_vehicle_'):
@@ -477,8 +485,16 @@ class FieldResolver:
                 return ' '.join(str(x) for x in [v.get('year', ''), v.get('make', ''), v.get('model', '')] if x)
             if field_path == 'endorsements_summary':
                 return FieldResolver._compute_endorsements_summary(v)
+            if field_path == 'loss_damage_summary':
+                return FieldResolver._compute_loss_damage_summary(v)
+            if field_path == 'loss_or_damage':
+                return FieldResolver._compute_loss_or_damage(v)
             if field_path.endswith('_display'):
                 return FieldResolver._compute_endorsement_display(v, field_path[:-8])
+            if field_path.endswith('_formatted'):
+                return FieldResolver._compute_vehicle_formatted(v, field_path)
+            if field_path.startswith('flag_'):
+                return FieldResolver._compute_vehicle_flag(v, field_path)
             return FieldResolver._resolve_from_dict(v, field_path)
 
         # If no object found, return empty string
@@ -525,7 +541,7 @@ class FieldResolver:
             suffix = f' (${int(limit):,})' if limit else ''
             lines.append(f'OPCF 20 \u2013 Loss of Use{suffix}')
         if v.get('opcf_23a'):
-            lines.append('OPCF 23A \u2013 Legal Liability for Damage to Non-Owned Autos')
+            lines.append('OPCF 23A \u2013 Lienholder Protection')
         if v.get('opcf_43'):
             months = v.get('opcf_43_months')
             suffix = f' ({int(months)} months)' if months else ''
@@ -554,7 +570,7 @@ class FieldResolver:
             return (f'OPCF 20 \u2013 Loss of Use (${int(limit):,})'
                     if limit else 'OPCF 20 \u2013 Loss of Use')
         if key == 'opcf_23a':
-            return ('OPCF 23A \u2013 Legal Liability for Damage to Non-Owned Autos'
+            return ('OPCF 23A \u2013 Lienholder Protection'
                     if v.get('opcf_23a') else '')
         if key == 'opcf_43':
             if not v.get('opcf_43'):
@@ -568,7 +584,141 @@ class FieldResolver:
             return 'Accident Waiver / Forgiveness' if v.get('accident_waiver') else ''
         if key == 'minor_conviction_protection':
             return 'Minor Conviction Protection' if v.get('minor_conviction_protection') else ''
+        # Coverage display fields
+        if key == 'collision':
+            ctype = v.get('collision_all_perils_type')
+            ded = v.get('collision_all_perils_deductible')
+            if ctype == 'all_perils':
+                return f'All Perils \u2014 ${int(ded):,} deductible' if ded else 'All Perils'
+            if ctype == 'collision':
+                return f'Collision \u2014 ${int(ded):,} deductible' if ded else 'Collision'
+            if ctype == 'none':
+                return 'Declined'
+            return ''
+        if key == 'comp':
+            ctype = v.get('collision_all_perils_type')
+            stype = v.get('comp_specified_type')
+            sded = v.get('comp_specified_deductible')
+            if ctype == 'all_perils':
+                return 'Included with All Perils'
+            if stype == 'comprehensive':
+                return f'Comprehensive \u2014 ${int(sded):,} deductible' if sded else 'Comprehensive'
+            if stype == 'specified_perils':
+                return f'Specified Perils \u2014 ${int(sded):,} deductible' if sded else 'Specified Perils'
+            if stype == 'none':
+                return 'Declined'
+            return ''
         return ''
+
+    @staticmethod
+    def _compute_loss_or_damage(v: dict) -> str:
+        """Return a newline-separated Loss or Damage description for a template placeholder.
+
+        Examples::
+
+            All Perils \u2014 $1,000 Deductible
+
+            Collision \u2014 $500 Deductible
+            Comprehensive \u2014 $500 Deductible
+
+            Collision \u2014 $500 Deductible
+            Specified Perils \u2014 $1,000 Deductible
+        """
+        ctype = v.get('collision_all_perils_type')
+        ded = v.get('collision_all_perils_deductible')
+        stype = v.get('comp_specified_type')
+        sded = v.get('comp_specified_deductible')
+
+        if ctype == 'all_perils':
+            return f'All Perils \u2014 ${int(ded):,} Deductible' if ded else 'All Perils'
+
+        lines = []
+        if ctype == 'collision':
+            lines.append(f'Collision \u2014 ${int(ded):,} Deductible' if ded else 'Collision')
+        if stype == 'comprehensive':
+            lines.append(f'Comprehensive \u2014 ${int(sded):,} Deductible' if sded else 'Comprehensive')
+        elif stype == 'specified_perils':
+            lines.append(f'Specified Perils \u2014 ${int(sded):,} Deductible' if sded else 'Specified Perils')
+        return '\n'.join(lines)
+
+    @staticmethod
+    def _compute_loss_damage_summary(v: dict) -> str:
+        """Return a one-line Loss & Damage summary combining collision and comp/specified coverage.
+
+        Examples::
+
+            All Perils $500 \u00b7 Comprehensive included
+            Collision $1,000 \u00b7 Comprehensive $500
+            Collision $500 \u00b7 Specified Perils $1,000
+        """
+        ctype = v.get('collision_all_perils_type')
+        ded = v.get('collision_all_perils_deductible')
+        stype = v.get('comp_specified_type')
+        sded = v.get('comp_specified_deductible')
+        parts = []
+        if ctype == 'all_perils':
+            parts.append(f'All Perils ${int(ded):,}' if ded else 'All Perils')
+            parts.append('Comprehensive included')
+        else:
+            if ctype == 'collision':
+                parts.append(f'Collision ${int(ded):,}' if ded else 'Collision')
+            elif ctype == 'none':
+                parts.append('Collision declined')
+            if stype == 'comprehensive':
+                parts.append(f'Comprehensive ${int(sded):,}' if sded else 'Comprehensive')
+            elif stype == 'specified_perils':
+                parts.append(f'Specified Perils ${int(sded):,}' if sded else 'Specified Perils')
+            elif stype == 'none':
+                parts.append('Comp. declined')
+        return ' \u00b7 '.join(parts)
+
+    @staticmethod
+    def _compute_vehicle_formatted(v: dict, field_path: str) -> str:
+        """Return a formatted dollar amount for a deductible field, or '' if not applicable.
+
+        Recognised field paths: ``collision_deductible_formatted``, ``comp_deductible_formatted``.
+        """
+        key = field_path[:-10]  # strip '_formatted' (10 chars)
+        if key == 'collision_deductible':
+            if v.get('collision_all_perils_type') in ('all_perils', 'collision'):
+                ded = v.get('collision_all_perils_deductible')
+                return f'${int(ded):,}' if ded else ''
+            return ''
+        if key == 'comp_deductible':
+            if v.get('collision_all_perils_type') == 'all_perils':
+                return 'Included'
+            stype = v.get('comp_specified_type')
+            if stype in ('comprehensive', 'specified_perils'):
+                ded = v.get('comp_specified_deductible')
+                return f'${int(ded):,}' if ded else ''
+            return ''
+        return ''
+
+    @staticmethod
+    def _compute_vehicle_flag(v: dict, field_path: str) -> bool:
+        """Return a boolean flag for a coverage type.
+
+        When mapped to a template variable named ``chk_*`` in a docx template, the
+        template service will render the value as \u2612 (checked) or \u2610 (unchecked).
+
+        Recognised paths: ``flag_all_perils``, ``flag_collision``, ``flag_collision_declined``,
+        ``flag_comprehensive``, ``flag_specified_perils``, ``flag_comp_declined``.
+        """
+        ctype = v.get('collision_all_perils_type')
+        stype = v.get('comp_specified_type')
+        if field_path == 'flag_all_perils':
+            return ctype == 'all_perils'
+        if field_path == 'flag_collision':
+            return ctype == 'collision'
+        if field_path == 'flag_collision_declined':
+            return ctype == 'none'
+        if field_path == 'flag_comprehensive':
+            return ctype == 'all_perils' or stype == 'comprehensive'
+        if field_path == 'flag_specified_perils':
+            return stype == 'specified_perils'
+        if field_path == 'flag_comp_declined':
+            return ctype != 'all_perils' and stype == 'none'
+        return False
 
     @staticmethod
     def _get_nested_value(obj: Any, field_path: str) -> Any:

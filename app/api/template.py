@@ -129,6 +129,7 @@ def list_templates():
                 'uploaded_by': template.uploaded_by,
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
+                'policy_type': template.policy_type,
                 'show_coverages': template.show_coverages,
                 'show_certificate_holder': template.show_certificate_holder,
                 'show_named_insured': template.show_named_insured,
@@ -203,6 +204,7 @@ def upload_template():
             'description': request.form.get('description'),
             'category': request.form.get('category', 'general'),
             'requires_policy': request.form.get('requires_policy', 'false').lower() == 'true',
+            'policy_type': request.form.get('policy_type') or None,
             'show_coverages': request.form.get('show_coverages', 'false').lower() == 'true',
             'show_certificate_holder': request.form.get('show_certificate_holder', 'false').lower() == 'true',
             'show_named_insured': request.form.get('show_named_insured', 'false').lower() == 'true',
@@ -313,6 +315,7 @@ def get_template(template_id):
             'custom_fields': custom_fields,
             'is_active': template.is_active,
             'requires_policy': template.requires_policy,
+            'policy_type': template.policy_type,
             'default_filename_pattern': template.default_filename_pattern,
             'show_coverages': template.show_coverages,
             'show_certificate_holder': template.show_certificate_holder,
@@ -384,6 +387,9 @@ def update_template(template_id):
         
         if 'show_named_insured' in data:
             template.show_named_insured = data['show_named_insured']
+
+        if 'policy_type' in data:
+            template.policy_type = data['policy_type'] or None
         
         template.version += 1
         

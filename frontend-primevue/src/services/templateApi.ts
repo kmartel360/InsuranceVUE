@@ -39,6 +39,7 @@ export interface TemplateUploadMetadata {
   description?: string;
   category?: string;
   requires_policy?: boolean;
+  policy_type?: string | null;
   show_coverages?: boolean;
   show_certificate_holder?: boolean;
   show_named_insured?: boolean;
@@ -49,6 +50,7 @@ export interface TemplateUpdatePayload {
   description?: string;
   category?: string;
   requires_policy?: boolean;
+  policy_type?: string | null;
   show_coverages?: boolean;
   show_certificate_holder?: boolean;
   show_named_insured?: boolean;
@@ -66,6 +68,7 @@ export interface DocumentTemplate {
   uploaded_at: string | null;
   is_active: boolean;
   requires_policy: boolean;
+  policy_type: string | null;
   show_coverages: boolean;
   show_certificate_holder: boolean;
   show_named_insured: boolean;
@@ -161,6 +164,7 @@ export const templateApi = {
     form.append("show_coverages", String(metadata.show_coverages ?? false));
     form.append("show_certificate_holder", String(metadata.show_certificate_holder ?? false));
     form.append("show_named_insured", String(metadata.show_named_insured ?? false));
+    if (metadata.policy_type) form.append("policy_type", metadata.policy_type);
     const res = await api.post("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
