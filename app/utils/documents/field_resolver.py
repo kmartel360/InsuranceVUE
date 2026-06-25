@@ -536,10 +536,6 @@ class FieldResolver:
         lines = []
         if v.get('opcf_5a'):
             lines.append('OPCF 5A \u2013 Permission to Rent or Lease')
-        if v.get('opcf_20'):
-            limit = v.get('opcf_20_limit')
-            suffix = f' (${int(limit):,})' if limit else ''
-            lines.append(f'OPCF 20 \u2013 Loss of Use{suffix}')
         if v.get('opcf_23a'):
             lines.append('OPCF 23A \u2013 Lienholder Protection')
         if v.get('opcf_43'):
@@ -548,10 +544,6 @@ class FieldResolver:
             lines.append(f'OPCF 43 \u2013 Limited Waiver of Depreciation{suffix}')
         if v.get('opcf_44'):
             lines.append('OPCF 44 \u2013 Family Protection Coverage')
-        if v.get('accident_waiver'):
-            lines.append('Accident Waiver / Forgiveness')
-        if v.get('minor_conviction_protection'):
-            lines.append('Minor Conviction Protection')
         return '\n'.join(lines)
 
     @staticmethod
