@@ -320,12 +320,13 @@
     <!-- ── Footer ───────────────────────────────────────────────────── -->
     <template #footer>
       <!-- Post-generation: Done or Send Email -->
-      <div v-if="generatedDoc" class="flex items-center justify-between w-full">
-        <div class="flex items-center gap-2 text-sm text-surface-700">
-          <i class="pi pi-check-circle text-emerald-600" />
-          <span class="font-semibold">{{ generatedDoc.filename }}</span> is ready.
+      <div v-if="generatedDoc" class="flex items-center justify-between gap-3 w-full min-w-0">
+        <div class="flex items-center gap-2 text-sm text-surface-700 min-w-0">
+          <i class="pi pi-check-circle text-emerald-600 shrink-0" />
+          <span class="font-semibold truncate" :title="generatedDoc.filename">{{ generatedDoc.filename }}</span>
+          <span class="shrink-0">is ready.</span>
         </div>
-        <div class="flex gap-2">
+        <div class="flex gap-2 shrink-0">
           <Button label="Done" severity="secondary" size="small" text @click="visible = false" />
           <Button
             label="Send Email"
