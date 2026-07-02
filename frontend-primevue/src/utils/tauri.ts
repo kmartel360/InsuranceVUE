@@ -46,6 +46,19 @@ export async function openEmailCompose(options: EmailComposeOptions): Promise<st
   }) as Promise<string>;
 }
 
+/**
+ * Open a file blob with the OS default application (Tauri only).
+ * Downloads the blob, writes it to a temp file, and hands it to the OS.
+ */
+export async function openFile(fileName: string, blob: Blob): Promise<void> {
+  const fileData = await blobToBase64(blob);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tauri = (window as any).__TAURI__ as {
+    core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> };
+  };
+  await tauri.core.invoke("open_file", { fileName, fileData });
+}
+
 /** Convert a Blob to a Base64 string (without the data-URL prefix). */
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

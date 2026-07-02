@@ -9,6 +9,8 @@
   "permissions": [
     "core:event:default",
     "allow-open-email-compose",
+    "allow-open-file",
+    "opener:allow-open-path",
     "allow-save-server-url"
   ]
 }

@@ -3,6 +3,7 @@ import { ref, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import type { Policy } from "@/services/clientsApi";
+import { isTauri, openFile as tauriOpenFile } from "@/utils/tauri";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
@@ -57,12 +58,30 @@ function fileIcon(filename: string): string {
 async function viewDocument(d: ClientDocument) {
   try {
     const response = await api.get(`/documents/${d.id}/view`, { responseType: "blob" });
-    const url = URL.createObjectURL(response.data as Blob);
-    window.open(url, "_blank");
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const blob = response.data as Blob;
+    if (isTauri()) {
+      // In the Tauri desktop app window.open() doesn't trigger OS viewers.
+      // Write the file to a temp path and open it with the OS default app.
+      await tauriOpenFile(d.filename, blob);
+    } else {
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not open file", life: 3000 });
   }
+}
+
+/** Resolve a human-readable policy label from the document or the policies prop. */
+function policyLabel(doc: ClientDocument): string {
+  if (doc.policy?.policy_number) return doc.policy.policy_number;
+  if (doc.policy_id != null) {
+    const match = props.policies.find((p) => p.id === doc.policy_id);
+    if (match) return match.policy_number;
+    return String(doc.policy_id);
+  }
+  return "—";
 }
 
 async function downloadDocument(d: ClientDocument) {
@@ -172,9 +191,7 @@ const emit = defineEmits<{
       </Column>
       <Column header="Policy" style="width: 140px">
         <template #body="{ data: d }">
-          <span class="text-sm text-surface-700">{{
-            d.policy?.policy_number ?? (d.policy_id ? String(d.policy_id) : "—")
-          }}</span>
+          <span class="text-sm text-surface-700">{{ policyLabel(d) }}</span>
         </template>
       </Column>
       <Column header="Date" style="width: 120px">

@@ -252,6 +252,42 @@ try {
     }
 }
 
+/// Open a file with the OS default application.
+///
+/// Decodes the Base64 `file_data`, writes it to a temp file named `file_name`,
+/// then hands it to the OS via `tauri-plugin-opener`.
+#[tauri::command]
+fn open_file(
+    app: AppHandle,
+    file_name: String,
+    file_data: String, // Base64-encoded bytes
+) -> Result<(), String> {
+    use std::io::Write;
+    use base64::Engine;
+    use tauri_plugin_opener::OpenerExt;
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&file_data)
+        .map_err(|e| format!("Failed to decode file: {e}"))?;
+
+    let safe_name: String = file_name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let temp_path = std::env::temp_dir().join(&safe_name);
+
+    {
+        let mut f = std::fs::File::create(&temp_path)
+            .map_err(|e| format!("Could not create temp file: {e}"))?;
+        f.write_all(&bytes)
+            .map_err(|e| format!("Could not write temp file: {e}"))?;
+    }
+
+    app.opener()
+        .open_path(temp_path.to_string_lossy(), None::<&str>)
+        .map_err(|e| format!("Could not open file: {e}"))
+}
+
 // ── Entry point ──────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -346,7 +382,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose])
+        .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose, open_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
