@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
@@ -5,6 +7,27 @@ import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { PrimeVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig } from "vite-plus";
+
+// Resolve the VueUse function list directly from the local metadata file using
+// an absolute path. This avoids unplugin-auto-import's use of local-pkg's
+// resolveModule(), which relies on process.cwd() and breaks when the OXC
+// VS Code extension loads this config from the workspace root instead of
+// the frontend-primevue/ directory.
+const __dirname = dirname(fileURLToPath(import.meta.url));
+function vueuseFunctions(): string[] {
+  try {
+    const metaPath = join(__dirname, "node_modules/@vueuse/metadata/dist/index.json");
+    const meta = JSON.parse(readFileSync(metaPath, "utf-8")) as {
+      functions: { name: string; package: string; alias?: string[] }[];
+    };
+    return meta.functions
+      .filter((f) => ["core", "shared"].includes(f.package))
+      .flatMap((f) => [f.name, ...(f.alias ?? [])])
+      .filter((f) => f && f.length >= 4);
+  } catch {
+    return []; // metadata not available — auto-imports will be empty for VueUse
+  }
+}
 
 export default defineConfig(({ mode }) => {
   // "rust" mode: point to Axum backend on :5001, serve on :5175
@@ -23,7 +46,12 @@ export default defineConfig(({ mode }) => {
 
       // Auto-import Vue/Router/Pinia composables
       AutoImport({
-        imports: ["vue", "vue-router", "@vueuse/core", "pinia"],
+        imports: [
+          "vue",
+          "vue-router",
+          { "@vueuse/core": vueuseFunctions() },
+          "pinia",
+        ],
         vueTemplate: true,
         dts: "src/auto-imports.d.ts",
       }),
