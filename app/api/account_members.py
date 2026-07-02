@@ -89,23 +89,51 @@ def _sync_client_name(client: models.Client) -> str | None:
 
 
 def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_name: str | None) -> None:
-    """Rename the client document directory on disk after a name change (best-effort)."""
+    """Rename the client document directory on disk after a name change (best-effort).
+
+    Also updates Document.file_path records in the DB to reflect the new directory name
+    so that existing documents remain accessible after a rename.
+    """
     import logging
     if not old_name or not new_name or old_name == new_name:
         return
     try:
-        base = DocumentService.BASE_UPLOAD_DIR
+        # Use the runtime-configured upload directory (reads from SettingsService),
+        # NOT the class-level BASE_UPLOAD_DIR constant which may resolve to an
+        # incorrect path depending on where file_storage.py lives in the tree.
+        base = DocumentService._get_upload_dir()
         if not base.exists():
             return
         old_sanitized = DocumentService.sanitize_client_name(old_name)
         new_sanitized = DocumentService.sanitize_client_name(new_name)
-        old_dir = base / f"{customer_code}_{old_sanitized}"
-        new_dir = base / f"{customer_code}_{new_sanitized}"
+        old_dir_name = f"{customer_code}_{old_sanitized}"
+        new_dir_name = f"{customer_code}_{new_sanitized}"
+        old_dir = base / old_dir_name
+        new_dir = base / new_dir_name
         if old_dir.exists() and not new_dir.exists():
             old_dir.rename(new_dir)
             logging.getLogger(__name__).info(
                 '_rename_client_dir_if_changed: %s → %s', old_dir, new_dir
             )
+            # Update Document.file_path records so existing documents remain
+            # accessible — file_path stores the path as a string that includes
+            # the client directory name component.
+            affected = models.Document.query.filter_by(
+                client_customer_code=customer_code
+            ).all()
+            updated = 0
+            for doc in affected:
+                normalized = doc.file_path.replace('\\', '/')
+                if f'/{old_dir_name}/' in normalized:
+                    doc.file_path = normalized.replace(
+                        f'/{old_dir_name}/', f'/{new_dir_name}/', 1
+                    )
+                    updated += 1
+            if updated:
+                db.session.commit()
+                logging.getLogger(__name__).info(
+                    '_rename_client_dir_if_changed: updated %d Document.file_path record(s)', updated
+                )
     except Exception:
         logging.getLogger(__name__).exception(
             '_rename_client_dir_if_changed: failed for %s (non-fatal)', customer_code

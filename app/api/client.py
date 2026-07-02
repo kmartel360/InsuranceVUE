@@ -15,7 +15,6 @@ from .schemas import ClientSchema
 import models
 import json
 from datetime import date
-from pathlib import Path
 import sqlalchemy as sa
 from app.utils.document_service import DocumentService
 
@@ -489,14 +488,26 @@ def update_client(customer_code):
     # If the name changed, rename the client document directory on disk
     new_name = existing_client.name
     if 'name' in changes and old_name != new_name:
-        client_docs_base = Path(__file__).parent.parent.parent / 'docs' / 'clientdocuments'
+        client_docs_base = DocumentService._get_upload_dir()
         if client_docs_base.exists():
             old_sanitized = DocumentService.sanitize_client_name(old_name)
             new_sanitized = DocumentService.sanitize_client_name(new_name)
-            old_dir = client_docs_base / f"{customer_code}_{old_sanitized}"
-            new_dir = client_docs_base / f"{customer_code}_{new_sanitized}"
+            old_dir_name = f"{customer_code}_{old_sanitized}"
+            new_dir_name = f"{customer_code}_{new_sanitized}"
+            old_dir = client_docs_base / old_dir_name
+            new_dir = client_docs_base / new_dir_name
             if old_dir.exists() and not new_dir.exists():
                 old_dir.rename(new_dir)
+                # Update Document.file_path records so existing documents remain
+                # accessible after the directory rename.
+                from models import Document as _Doc
+                for doc in _Doc.query.filter_by(client_customer_code=customer_code).all():
+                    normalized = doc.file_path.replace('\\', '/')
+                    if f'/{old_dir_name}/' in normalized:
+                        doc.file_path = normalized.replace(
+                            f'/{old_dir_name}/', f'/{new_dir_name}/', 1
+                        )
+                db.session.commit()
 
     # Log the update
     if changes:
