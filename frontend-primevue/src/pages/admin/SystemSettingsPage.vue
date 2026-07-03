@@ -328,10 +328,10 @@ const unsavedOnCurrentTab = computed(() =>
                   <div
                     v-for="setting in currentSettings"
                     :key="setting.id"
-                    class="flex items-start gap-4 py-4 first:pt-1 last:pb-1"
+                    class="flex flex-wrap items-start gap-x-4 gap-y-2 py-4 first:pt-1 last:pb-1"
                   >
                     <!-- Left: label + description -->
-                    <div class="flex-1 min-w-0">
+                    <div class="flex-1 min-w-0 min-w-[180px]">
                       <div class="flex items-center gap-2 mb-0.5">
                         <span class="text-sm font-semibold text-surface-900">
                           {{ labelFromKey(setting.key) }}
@@ -358,7 +358,7 @@ const unsavedOnCurrentTab = computed(() =>
                     </div>
 
                     <!-- Right: input + save button -->
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex items-center gap-2 min-w-0 max-w-full">
                       <!-- bool -->
                       <template v-if="setting.value_type === 'bool'">
                         <ToggleSwitch
@@ -378,7 +378,7 @@ const unsavedOnCurrentTab = computed(() =>
                           :min-fraction-digits="setting.value_type === 'float' ? 0 : undefined"
                           :max-fraction-digits="setting.value_type === 'float' ? 4 : 0"
                           :use-grouping="false"
-                          class="w-36"
+                          class="w-36 max-w-full"
                           input-class="text-right"
                           @update:model-value="(v: number | null) => onNumericChange(setting, v)"
                         />
@@ -389,7 +389,7 @@ const unsavedOnCurrentTab = computed(() =>
                         <InputText
                           :model-value="bufferValue(setting)"
                           :disabled="!setting.is_editable"
-                          class="w-72"
+                          class="w-72 max-w-full min-w-0"
                           @update:model-value="(v: string | undefined) => onInput(setting, v ?? '')"
                         />
                       </template>

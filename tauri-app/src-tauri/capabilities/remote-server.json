@@ -10,6 +10,7 @@
     "core:event:default",
     "allow-open-email-compose",
     "allow-open-file",
+    "allow-download-file",
     "opener:allow-open-path",
     "allow-save-server-url"
   ]

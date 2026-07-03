@@ -3,7 +3,7 @@ import { ref, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import type { Policy } from "@/services/clientsApi";
-import { isTauri, openFile as tauriOpenFile } from "@/utils/tauri";
+import { viewNative, downloadNative } from "@/utils/native";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
 import ImportDocumentsDialog from "@/components/documents/ImportDocumentsDialog.vue";
@@ -58,16 +58,7 @@ function fileIcon(filename: string): string {
 async function viewDocument(d: ClientDocument) {
   try {
     const response = await api.get(`/documents/${d.id}/view`, { responseType: "blob" });
-    const blob = response.data as Blob;
-    if (isTauri()) {
-      // In the Tauri desktop app window.open() doesn't trigger OS viewers.
-      // Write the file to a temp path and open it with the OS default app.
-      await tauriOpenFile(d.filename, blob);
-    } else {
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank");
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    }
+    await viewNative(d.filename, response.data as Blob);
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not open file", life: 3000 });
   }
@@ -87,14 +78,10 @@ function policyLabel(doc: ClientDocument): string {
 async function downloadDocument(d: ClientDocument) {
   try {
     const response = await api.get(`/documents/${d.id}/download`, { responseType: "blob" });
-    const url = URL.createObjectURL(response.data as Blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = d.filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    const savedMsg = await downloadNative(d.filename, response.data as Blob);
+    if (savedMsg) {
+      toast.add({ severity: "success", summary: "Saved", detail: savedMsg, life: 4000 });
+    }
   } catch {
     toast.add({
       severity: "error",

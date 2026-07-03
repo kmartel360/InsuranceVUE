@@ -288,6 +288,43 @@ fn open_file(
         .map_err(|e| format!("Could not open file: {e}"))
 }
 
+/// Save a file to the user's Downloads folder (falls back to the system temp
+/// directory when the Downloads folder is unavailable).  Returns the absolute
+/// path of the saved file so the caller can show it in a toast.
+#[tauri::command]
+fn download_file(
+    app: AppHandle,
+    file_name: String,
+    file_data: String, // Base64-encoded bytes
+) -> Result<String, String> {
+    use std::io::Write;
+    use base64::Engine;
+
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&file_data)
+        .map_err(|e| format!("Failed to decode file: {e}"))?;
+
+    let safe_name: String = file_name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+
+    // Prefer the user's Downloads folder; fall back to the system temp dir.
+    let target_dir = app.path().download_dir()
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let target_path = target_dir.join(&safe_name);
+    let target_path_str = target_path.to_string_lossy().to_string();
+
+    {
+        let mut f = std::fs::File::create(&target_path)
+            .map_err(|e| format!("Could not create file at {target_path_str}: {e}"))?;
+        f.write_all(&bytes)
+            .map_err(|e| format!("Could not write file: {e}"))?;
+    }
+
+    Ok(target_path_str)
+}
+
 // ── Entry point ──────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -382,7 +419,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose, open_file])
+        .invoke_handler(tauri::generate_handler![save_server_url, open_email_compose, open_file, download_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
