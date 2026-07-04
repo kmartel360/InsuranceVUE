@@ -177,11 +177,12 @@ const toast = useToast();
 
 const records = ref<XDateRecord[]>([]);
 const loading = ref(false);
-const filterDays = ref(90);
+const filterDays = ref(45);
 const filterLob = ref<string | null>(null);
 
 const dayOptions = [
   { label: "Next 30 days", value: 30 },
+  { label: "Next 45 days", value: 45 },
   { label: "Next 60 days", value: 60 },
   { label: "Next 90 days", value: 90 },
   { label: "Next 180 days", value: 180 },

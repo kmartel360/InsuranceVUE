@@ -8,14 +8,16 @@
           CRM pipeline — track leads before converting to clients
         </p>
       </div>
-      <Button label="New Prospect" icon="pi pi-plus" @click="router.push('/prospects/new')" />
-      <Button
-        label="Import PDF"
-        icon="pi pi-file-import"
-        severity="secondary"
-        outlined
-        @click="showPdfImport = true"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          label="Import PDF"
+          icon="pi pi-file-import"
+          severity="secondary"
+          outlined
+          @click="showPdfImport = true"
+        />
+        <Button label="New Prospect" icon="pi pi-plus" @click="router.push('/prospects/new')" />
+      </div>
     </div>
 
     <!-- Pipeline KPI strip -->
@@ -135,16 +137,35 @@
         </template>
       </Column>
 
-      <!-- Est. Premium -->
-      <Column header="Est. Premium">
+      <!-- LOBs / Quotes -->
+      <Column header="Quotes" style="width: 130px">
         <template #body="{ data }: { data: Prospect }">
-          <span v-if="data.estimated_annual_premium" class="text-sm font-semibold text-primary">
-            ${{
-              Number(data.estimated_annual_premium).toLocaleString("en-CA", {
-                minimumFractionDigits: 0,
-              })
-            }}
-          </span>
+          <div v-if="data.quotes && data.quotes.length" class="flex flex-wrap gap-1">
+            <span
+              v-for="q in data.quotes"
+              :key="q.id"
+              class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded"
+              :class="quoteStatusClass(q.status)"
+            >{{ q.lob }}</span>
+          </div>
+          <span v-else class="text-surface-300">—</span>
+        </template>
+      </Column>
+
+      <!-- Earliest X-date -->
+      <Column header="X-Date" style="width: 120px">
+        <template #body="{ data }: { data: Prospect }">
+          <template v-if="earliestXDate(data)">
+            <span
+              class="text-sm"
+              :class="daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
+                ? 'text-orange-600 font-semibold'
+                : 'text-surface-700'"
+            >{{ earliestXDate(data) }}</span>
+            <div v-if="daysUntilXDate(data) !== null" class="text-[10px] text-surface-400">
+              {{ daysUntilXDate(data) }}d remaining
+            </div>
+          </template>
           <span v-else class="text-surface-300">—</span>
         </template>
       </Column>
@@ -207,13 +228,41 @@
     <Dialog
       v-model:visible="convertDialog.show"
       header="Convert to Client"
-      :style="{ width: '420px' }"
+      :style="{ width: '480px' }"
       modal
     >
-      <p class="text-sm text-surface-700 m-0">
-        Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a new client? A
-        unique client code will be generated automatically.
-      </p>
+      <div class="space-y-4">
+        <p class="text-sm text-surface-700 m-0">
+          Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a new client?
+        </p>
+
+        <!-- Quote selection -->
+        <div v-if="convertDialog.prospect?.quotes?.length">
+          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+            Carry forward as policy quotes:
+          </p>
+          <div class="space-y-2">
+            <label
+              v-for="q in convertDialog.prospect.quotes"
+              :key="q.id"
+              class="flex items-center gap-3 p-3 rounded-lg border border-surface-200 cursor-pointer hover:bg-surface-50"
+            >
+              <Checkbox v-model="convertDialog.selectedQuoteIds" :value="q.id" />
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  {{ q.lob.toUpperCase() }}
+                  <span v-if="q.current_insurer" class="font-normal text-surface-500"> · {{ q.current_insurer }}</span>
+                </p>
+                <p class="text-xs text-surface-500 m-0">
+                  <span v-if="q.x_date">X-date: {{ q.x_date }} · </span>
+                  <span v-if="q.quoted_premium">Quoted: ${{ Number(q.quoted_premium).toFixed(2) }}</span>
+                </p>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="convertDialog.show = false" />
         <Button
@@ -241,6 +290,7 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
+import Checkbox from "primevue/checkbox";
 import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
 import {
   prospectsApi,
@@ -264,10 +314,16 @@ const showPdfImport = ref(false);
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-const convertDialog = ref<{ show: boolean; prospect: Prospect | null; loading: boolean }>({
+const convertDialog = ref<{
+  show: boolean;
+  prospect: Prospect | null;
+  loading: boolean;
+  selectedQuoteIds: number[];
+}>({
   show: false,
   prospect: null,
   loading: false,
+  selectedQuoteIds: [],
 });
 
 // ─── Pipeline stages ─────────────────────────────────────────────────────────
@@ -374,23 +430,47 @@ function statusSeverity(
   return map[s] ?? "secondary";
 }
 
+/** Return the earliest upcoming x_date across all quotes, or null. */
+function earliestXDate(p: Prospect): string | null {
+  const today = new Date().toISOString().slice(0, 10);
+  const dates = (p.quotes ?? [])
+    .map((q) => q.x_date)
+    .filter((d): d is string => !!d && d >= today)
+    .sort();
+  return dates[0] ?? null;
+}
+
+function daysUntilXDate(p: Prospect): number | null {
+  const xd = earliestXDate(p);
+  if (!xd) return null;
+  const ms = new Date(xd).getTime() - new Date().setHours(0, 0, 0, 0);
+  return Math.round(ms / 86_400_000);
+}
+
+function quoteStatusClass(status: string): string {
+  if (status === "accepted") return "bg-emerald-100 text-emerald-700";
+  if (status === "presented") return "bg-amber-100 text-amber-700";
+  if (status === "declined" || status === "expired") return "bg-red-100 text-red-700";
+  return "bg-surface-100 text-surface-600";
+}
+
 // ─── Convert ──────────────────────────────────────────────────────────────────
 
 function confirmConvert(p: Prospect) {
-  convertDialog.value = { show: true, prospect: p, loading: false };
+  convertDialog.value = { show: true, prospect: p, loading: false, selectedQuoteIds: [] };
 }
 
 async function doConvert() {
   const p = convertDialog.value.prospect!;
   convertDialog.value.loading = true;
   try {
-    const res = await prospectsApi.convert(p.id);
-    toast.add({
-      severity: "success",
-      summary: "Converted!",
-      detail: `${p.display_name} converted → client ${res.customer_code}`,
-      life: 5000,
+    const res = await prospectsApi.convert(p.id, {
+      quote_ids: convertDialog.value.selectedQuoteIds,
     });
+    const detail = res.seeded_policies?.length
+      ? `${p.display_name} → client ${res.customer_code} (${res.seeded_policies.length} policy quote(s) created)`
+      : `${p.display_name} converted → client ${res.customer_code}`;
+    toast.add({ severity: "success", summary: "Converted!", detail, life: 5000 });
     convertDialog.value.show = false;
     router.push(`/clients/${res.customer_code}`);
   } catch {

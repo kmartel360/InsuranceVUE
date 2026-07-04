@@ -46,7 +46,13 @@
               ]"
             >
               <i :class="['pi', item.icon, 'text-base shrink-0']" />
-              <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
+              <span v-if="!collapsed" class="truncate flex-1">{{ item.label }}</span>
+              <!-- X-Dates badge -->
+              <span
+                v-if="!collapsed && item.to === '/prospects/x-dates' && xDateCount > 0"
+                class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
+                :class="xDateCount > 0 ? 'bg-orange-500 text-white' : 'bg-white/10 text-navy-300'"
+              >{{ xDateCount }}</span>
             </button>
           </RouterLink>
         </li>
@@ -120,8 +126,10 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { prospectsApi } from "@/services/prospectsApi";
 
 defineProps<{ collapsed: boolean; mobileOpen?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -129,10 +137,22 @@ const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
 const auth = useAuthStore();
 
+// Live count of X-dates due within 45 days (shown as a badge on the nav item)
+const xDateCount = ref(0);
+async function loadXDateCount() {
+  try {
+    const records = await prospectsApi.listXDates({ days: 45 });
+    xDateCount.value = records.length;
+  } catch { /* non-fatal */ }
+}
+onMounted(loadXDateCount);
+onMounted(loadXDateCount);
+
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
   { label: "Clients", to: "/clients", icon: "pi-users" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
+  { label: "X-Dates", to: "/prospects/x-dates", icon: "pi-calendar-clock" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
   { label: "Activities", to: "/activities", icon: "pi-list-check" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },

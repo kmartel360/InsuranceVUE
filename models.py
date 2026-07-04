@@ -3514,7 +3514,18 @@ class Prospect(db.Model):
             'converted_client_code': self.converted_client_code,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-            'quotes': [q.to_dict() for q in (self.quotes or [])],
+            'quotes': [
+                {
+                    'id': q.id,
+                    'lob': q.lob,
+                    'x_date': q.x_date.isoformat() if q.x_date else None,
+                    'current_insurer': q.current_insurer,
+                    'current_premium': float(q.current_premium) if q.current_premium else None,
+                    'quoted_premium': float(q.quoted_premium) if q.quoted_premium else None,
+                    'status': q.status,
+                }
+                for q in (self.quotes or [])
+            ],
         }
 
 

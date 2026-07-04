@@ -1718,6 +1718,7 @@ class ProspectSchema(ma.SQLAlchemySchema):
     converted_client_code = ma.auto_field(dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+    quotes = fields.Raw(dump_only=True)
 
 
 class ProspectQuoteSchema(ma.SQLAlchemySchema):

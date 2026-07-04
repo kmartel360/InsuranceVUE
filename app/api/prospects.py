@@ -342,14 +342,32 @@ def create_prospect_quote(prospect_id):
     models.Prospect.query.get_or_404(prospect_id)
     try:
         data = request.get_json() or {}
-        data['prospect_id'] = prospect_id
-        quote = _quote_schema.load(data)
-        quote.prospect_id = prospect_id
+
+        lob = (data.get('lob') or '').strip()
+        if lob not in ('home', 'auto', 'commercial', 'life', 'other'):
+            return jsonify({'success': False, 'error': 'Validation failed',
+                           'details': {'lob': ['Must be one of: home, auto, commercial, life, other']}}), 422
+
+        status = (data.get('status') or 'draft').strip()
+        if status not in ('draft', 'presented', 'accepted', 'declined', 'expired'):
+            status = 'draft'
+
+        quote = models.ProspectQuote(
+            prospect_id=prospect_id,
+            lob=lob,
+            x_date=_parse_date(data.get('x_date')),
+            current_insurer=data.get('current_insurer'),
+            current_premium=_to_decimal(data.get('current_premium')),
+            quoted_premium=_to_decimal(data.get('quoted_premium')),
+            quote_date=_parse_date(data.get('quote_date')),
+            quote_valid_until=_parse_date(data.get('quote_valid_until')),
+            status=status,
+            notes=data.get('notes'),
+            lob_data=data.get('lob_data') or {},
+        )
         db.session.add(quote)
         db.session.commit()
         return jsonify({'success': True, 'data': _quote_schema.dump(quote)}), 201
-    except ValidationError as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
     except Exception as exc:
         db.session.rollback()
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
@@ -362,12 +380,30 @@ def update_prospect_quote(prospect_id, quote_id):
     ).first_or_404()
     try:
         data = request.get_json() or {}
-        _quote_schema.load(data, instance=quote, partial=True)
+
+        if 'lob' in data:
+            lob = (data['lob'] or '').strip()
+            if lob not in ('home', 'auto', 'commercial', 'life', 'other'):
+                return jsonify({'success': False, 'error': 'Validation failed',
+                               'details': {'lob': ['Invalid value']}}), 422
+            quote.lob = lob
+
+        if 'x_date' in data:            quote.x_date = _parse_date(data['x_date'])
+        if 'current_insurer' in data:   quote.current_insurer = data['current_insurer']
+        if 'current_premium' in data:   quote.current_premium = _to_decimal(data['current_premium'])
+        if 'quoted_premium' in data:    quote.quoted_premium = _to_decimal(data['quoted_premium'])
+        if 'quote_date' in data:        quote.quote_date = _parse_date(data['quote_date'])
+        if 'quote_valid_until' in data: quote.quote_valid_until = _parse_date(data['quote_valid_until'])
+        if 'notes' in data:             quote.notes = data['notes']
+        if 'lob_data' in data:          quote.lob_data = data['lob_data'] or {}
+        if 'status' in data:
+            s = (data['status'] or '').strip()
+            if s in ('draft', 'presented', 'accepted', 'declined', 'expired'):
+                quote.status = s
+
         quote.updated_at = datetime.utcnow()
         db.session.commit()
         return jsonify({'success': True, 'data': _quote_schema.dump(quote)})
-    except ValidationError as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
     except Exception as exc:
         db.session.rollback()
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
@@ -457,5 +493,15 @@ def _parse_date(value):
         return None
     try:
         return date.fromisoformat(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def _to_decimal(value):
+    """Safely coerce a value to float or None."""
+    if value is None:
+        return None
+    try:
+        return float(value)
     except (ValueError, TypeError):
         return None
