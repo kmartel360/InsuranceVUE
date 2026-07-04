@@ -173,7 +173,9 @@ import { api } from "@/services/api";
 
 const props = defineProps<{
   modelValue: boolean;
-  prospectId: number;
+  /** Pass null when creating a new prospect — the dialog emits a local
+   *  (unsaved) quote object with a negative temp ID instead of calling the API. */
+  prospectId: number | null;
   quote?: ProspectQuote | null;
 }>();
 
@@ -333,6 +335,21 @@ async function save() {
     ...form.value,
     x_date: xDateObj.value ? xDateObj.value.toISOString().slice(0, 10) : null,
   };
+
+  // ── New-prospect mode: no prospectId yet — emit a local placeholder ───────
+  if (props.prospectId === null) {
+    const localQuote: ProspectQuote = {
+      ...payload,
+      // Negative temp ID signals "not yet saved to the DB"
+      id: -Date.now(),
+      prospect_id: -1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    emit("saved", localQuote);
+    visible.value = false;
+    return;
+  }
 
   saving.value = true;
   try {

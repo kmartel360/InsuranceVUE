@@ -300,7 +300,7 @@
         </Card>
 
         <!-- Quotes -->
-        <Card v-if="isEdit">
+        <Card>
           <template #title>
             <div class="flex items-center justify-between w-full">
               <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Quotes</span>
@@ -311,6 +311,9 @@
             <div v-if="quotes.length === 0" class="text-center py-6 text-surface-400">
               <i class="pi pi-file-edit text-2xl mb-2 block opacity-40" />
               <p class="text-sm m-0">No quotes yet — click Add Quote to start.</p>
+              <p v-if="!isEdit" class="text-xs text-surface-400 m-0 mt-1">
+                Quotes will be saved when you create the prospect.
+              </p>
             </div>
             <div v-else class="divide-y divide-surface-100">
               <div
@@ -325,6 +328,14 @@
                       :value="q.status"
                       :severity="quoteStatusSeverity(q.status)"
                       class="!text-[10px] !py-0 capitalize"
+                    />
+                    <!-- Negative ID = pending local quote, not yet saved -->
+                    <Tag
+                      v-if="q.id < 0"
+                      value="Pending"
+                      severity="warn"
+                      class="!text-[10px] !py-0"
+                      v-tooltip.top="'Will be saved when prospect is created'"
                     />
                     <span v-if="q.x_date" class="text-xs text-surface-500">
                       X-date:
@@ -398,9 +409,8 @@
 
   <!-- Quote Dialog -->
   <ProspectQuoteDialog
-    v-if="isEdit"
     v-model="showQuoteDialog"
-    :prospect-id="id!"
+    :prospect-id="isEdit ? id! : null"
     :quote="editingQuote"
     @saved="onQuoteSaved"
   />
@@ -654,6 +664,11 @@ function onQuoteSaved(q: ProspectQuote) {
 }
 
 function deleteQuote(q: ProspectQuote) {
+  // Negative ID = pending local quote — remove without API call
+  if (q.id < 0) {
+    quotes.value = quotes.value.filter((x) => x.id !== q.id);
+    return;
+  }
   confirm.require({
     message: `Delete the ${q.lob.toUpperCase()} quote?`,
     header: "Delete Quote",
@@ -746,10 +761,28 @@ async function save() {
       toast.add({ severity: "success", summary: "Saved", detail: "Prospect updated", life: 2000 });
     } else {
       const created = await prospectsApi.create(payload);
+      // Flush any quotes that were added before the prospect existed
+      const pending = quotes.value.filter((q) => q.id < 0);
+      for (const q of pending) {
+        await prospectsApi.createQuote(created.id, {
+          lob: q.lob,
+          x_date: q.x_date,
+          current_insurer: q.current_insurer,
+          current_premium: q.current_premium,
+          quoted_premium: q.quoted_premium,
+          quote_date: q.quote_date,
+          quote_valid_until: q.quote_valid_until,
+          status: q.status,
+          notes: q.notes,
+          lob_data: q.lob_data ?? {},
+        });
+      }
       toast.add({
         severity: "success",
         summary: "Created",
-        detail: "Prospect added to pipeline",
+        detail: pending.length
+          ? `Prospect added with ${pending.length} quote(s)`
+          : "Prospect added to pipeline",
         life: 2000,
       });
       router.replace(`/prospects/${created.id}/edit`);
