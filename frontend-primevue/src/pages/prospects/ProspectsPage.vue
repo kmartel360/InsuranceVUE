@@ -9,6 +9,13 @@
         </p>
       </div>
       <Button label="New Prospect" icon="pi pi-plus" @click="router.push('/prospects/new')" />
+      <Button
+        label="Import PDF"
+        icon="pi pi-file-import"
+        severity="secondary"
+        outlined
+        @click="showPdfImport = true"
+      />
     </div>
 
     <!-- Pipeline KPI strip -->
@@ -217,6 +224,8 @@
         />
       </template>
     </Dialog>
+
+    <ProspectPdfImportDialog v-model="showPdfImport" @hide="loadProspects" />
   </div>
 </template>
 
@@ -232,6 +241,7 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
+import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
 import {
   prospectsApi,
   type Prospect,
@@ -250,6 +260,7 @@ const prospects = ref<Prospect[]>([]);
 const search = ref("");
 const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
+const showPdfImport = ref(false);
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 

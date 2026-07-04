@@ -505,9 +505,14 @@ class AppliedSystemsExtractor:
                     if re.search(r"Driver\s+\d+\s+of\s+\d+", section, re.IGNORECASE):
                         drivers.append(_parse_driver_page(section))
 
+        prospect_info = _extract_prospect_info(pages)
+        quoted_premiums = _extract_quoted_premiums(pages)
+
         return {
             "vehicles": vehicles,
             "drivers": drivers,
+            "prospect_info": prospect_info,
+            "quoted_premiums": quoted_premiums,
             "metadata": {
                 "source": "applied_systems_auto",
                 "extracted_at": datetime.now().isoformat(),
@@ -515,3 +520,193 @@ class AppliedSystemsExtractor:
                 "pages_text": pages,
             },
         }
+
+
+# ─── Prospect contact info extractor ─────────────────────────────────────────
+
+def _extract_prospect_info(pages: List[str]) -> Dict:
+    """Extract the applicant's contact details from the summary page.
+
+    The first page of an Applied Systems printout has the layout::
+
+        Brokerage Name
+        Brokerage Address Line 1
+        Brokerage City, Prov PostalCode   ApplicantFullName
+        Phone: (brokerage) Fax: (brokerage)
+        Home: (applicant-phone)
+        APPLICANT ADDRESS LINE
+        CITY, PROVINCE POSTAL
+        applicant@email.com
+        Policy Information
+        ...
+        Applicant Information
+        Applicant Full Name
+        Salutation  First Name  Middle  Last Name  Suffix
+    """
+    info: Dict = {
+        "first_name": None,
+        "last_name": None,
+        "address": None,
+        "city": None,
+        "province": None,
+        "postal_code": None,
+        "phones": [],
+        "emails": [],
+    }
+
+    # Use the first page that contains "Applicant Information"
+    target_page = None
+    for page in pages:
+        if re.search(r"Applicant\s+Information", page, re.IGNORECASE):
+            target_page = page
+            break
+    if not target_page:
+        return info
+
+    lines = [l.strip() for l in target_page.split("\n") if l.strip()]
+
+    # ── Name: prefer the "Applicant Information" block ────────────────────────
+    for i, line in enumerate(lines):
+        if re.search(r"Applicant\s+Information", line, re.IGNORECASE):
+            for j in range(i + 1, min(i + 5, len(lines))):
+                candidate = lines[j]
+                # Skip label rows
+                if re.search(r"Salutation|First\s+Name|Middle|Last\s+Name|Suffix", candidate, re.IGNORECASE):
+                    continue
+                # Skip co-applicant header
+                if re.search(r"Co.Applicant", candidate, re.IGNORECASE):
+                    break
+                parts = candidate.split()
+                if len(parts) >= 1:
+                    info["first_name"] = parts[0].title()
+                    if len(parts) >= 2:
+                        info["last_name"] = " ".join(parts[1:]).title()
+                    break
+            break
+
+    # ── Phones: lines matching "Home/Cell/Mobile/Work: number" ───────────────
+    for line in lines:
+        # Brokerage "Phone:" lines have "Fax:" on the same line — skip them
+        if re.search(r"Fax\s*:", line, re.IGNORECASE):
+            continue
+        m = re.match(
+            r"^(Home|Cell|Mobile|Work|Business|Other)\s*:?\s*(.+)$",
+            line, re.IGNORECASE
+        )
+        if m:
+            phone_type = m.group(1).lower()
+            raw = m.group(2).strip()
+            # Extract just the phone digits
+            digits = re.sub(r"\D", "", raw)
+            if len(digits) >= 10:
+                # Format as (XXX)XXX-XXXX
+                if len(digits) == 11 and digits[0] == "1":
+                    digits = digits[1:]
+                if len(digits) == 10:
+                    formatted = f"({digits[:3]}){digits[3:6]}-{digits[6:]}"
+                else:
+                    formatted = raw
+                info["phones"].append({"type": phone_type, "number": formatted})
+
+    # ── Email ─────────────────────────────────────────────────────────────────
+    for line in lines:
+        m = re.search(r"\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b", line)
+        if m:
+            info["emails"].append({"type": "home", "email": m.group()})
+
+    # ── Address block: lines between phone and email ──────────────────────────
+    # Identify the index ranges of applicant phone and email lines
+    phone_idx = None
+    email_idx = None
+    for i, line in enumerate(lines):
+        if re.search(r"Fax\s*:", line, re.IGNORECASE):
+            continue
+        if re.match(r"^(Home|Cell|Mobile|Work|Business)\s*:?", line, re.IGNORECASE):
+            if phone_idx is None:
+                phone_idx = i
+        if re.search(r"@", line):
+            email_idx = i
+            break
+
+    if phone_idx is not None and email_idx is not None and phone_idx < email_idx:
+        addr_lines = lines[phone_idx + 1 : email_idx]
+        for addr_line in addr_lines:
+            # Street address: starts with digits
+            if re.match(r"^\d+\s+.{4,}", addr_line) and not info["address"]:
+                info["address"] = addr_line.strip()
+                continue
+            # City, Province Postal: e.g. "NORTH YORK, ON M3H 5T7"
+            city_m = re.match(
+                r"^([A-Za-z][A-Za-z '\-]+),\s*([A-Z]{2})\s+([A-Z]\d[A-Z]\s*\d[A-Z]\d)$",
+                addr_line.strip(), re.IGNORECASE
+            )
+            if city_m:
+                info["city"] = city_m.group(1).strip().title()
+                info["province"] = city_m.group(2).upper()
+                info["postal_code"] = city_m.group(3).upper()
+                # Ensure space in postal code
+                pc = re.sub(r"\s+", "", info["postal_code"])
+                if len(pc) == 6:
+                    info["postal_code"] = f"{pc[:3]} {pc[3:]}"
+
+    return info
+
+
+# ─── Quoted premium extractor ─────────────────────────────────────────────────
+
+def _extract_quoted_premiums(pages: List[str]) -> List[Dict]:
+    """Extract carrier name, total premium, and effective date from carrier
+    rate-breakdown pages (the pages that follow the vehicle/driver pages)."""
+    results = []
+
+    for page in pages:
+        # Carrier breakdown pages contain "Total Premium" and "Insurance Company"
+        if not (re.search(r"Total\s+Premium", page, re.IGNORECASE) and
+                re.search(r"Insurance\s+Compan", page, re.IGNORECASE)):
+            continue
+
+        quote: Dict = {
+            "carrier": None,
+            "total_premium": None,
+            "effective_date": None,
+        }
+
+        # Carrier name: line containing "Insurance Company/Co."
+        for line in (l.strip() for l in page.split("\n") if l.strip()):
+            if re.search(r"Insurance\s+Compan", line, re.IGNORECASE):
+                quote["carrier"] = line.strip()
+                break
+
+        # Effective date: "Effective Date: MM/DD/YYYY"
+        eff_m = re.search(r"Effective\s+Date\s*:?\s*(\d{2}/\d{2}/\d{4})", page, re.IGNORECASE)
+        if eff_m:
+            try:
+                from datetime import datetime as _dt
+                d = _dt.strptime(eff_m.group(1), "%m/%d/%Y")
+                quote["effective_date"] = d.strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+
+        # Total premium: single-value "Total Premium $3,747.00" summary line
+        # (the multi-column row "Total Premium $3,002.00 $745.00 $3,747.00" has
+        # extra dollar amounts after the first — exclude those by matching EOL)
+        prem_m = re.search(
+            r"Total\s+Premium\s+\$([\d,]+\.\d{2})\s*$",
+            page, re.IGNORECASE | re.MULTILINE
+        )
+        if not prem_m:
+            # fallback: "Annual Premium $3,747.00" single-value line
+            prem_m = re.search(
+                r"Annual\s+Premium\s+\$([\d,]+\.\d{2})\s*$",
+                page, re.IGNORECASE | re.MULTILINE
+            )
+        if prem_m:
+            try:
+                quote["total_premium"] = float(prem_m.group(1).replace(",", ""))
+            except ValueError:
+                pass
+
+        if quote["carrier"] or quote["total_premium"]:
+            results.append(quote)
+
+    return results
