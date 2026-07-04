@@ -171,8 +171,7 @@ import Select from "primevue/select";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
-import { isTauri, openEmailCompose, blobToBase64 } from "@/utils/tauri";
-import { api } from "@/services/api";
+import { openMailto } from "@/utils/tauri";
 
 const toast = useToast();
 
@@ -201,7 +200,7 @@ async function load() {
   try {
     records.value = await prospectsApi.listXDates({
       days: filterDays.value,
-      lob: filterLob.value ?? undefined,
+      ...(filterLob.value ? { lob: filterLob.value } : {}),
     });
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Failed to load X-dates", life: 3000 });
@@ -244,15 +243,6 @@ async function sendEmail(r: XDateRecord) {
       : "") +
     `Please don't hesitate to reach out if you have any questions.\n\nKind regards`;
 
-  if (isTauri()) {
-    try {
-      await openEmailCompose({ to: email, subject, body, fileName: "", fileData: "" });
-    } catch {
-      // Fall through to mailto
-      window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    }
-  } else {
-    window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  }
+  await openMailto(email, subject, body);
 }
 </script>

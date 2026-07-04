@@ -427,7 +427,7 @@
             :key="q.id"
             class="flex items-center gap-3 p-3 rounded-lg border border-surface-200 cursor-pointer hover:bg-surface-50"
           >
-            <Checkbox v-model="selectedQuoteIds" :value="q.id" binary="false" />
+            <Checkbox v-model="selectedQuoteIds" :value="q.id" :binary="false" />
             <div class="min-w-0">
               <p class="text-sm font-semibold text-surface-900 m-0">
                 {{ q.lob.toUpperCase() }}
@@ -465,10 +465,9 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
-import { useConfirm } from "primevue/useconfirmdialog";
+import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
-import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import RadioButton from "primevue/radiobutton";

@@ -59,6 +59,33 @@ export async function openFile(fileName: string, blob: Blob): Promise<void> {
   await tauri.core.invoke("open_file", { fileName, fileData });
 }
 
+/**
+ * Open the OS default email client with a pre-filled compose window.
+ *
+ * In Tauri uses `tauri-plugin-opener` to open the mailto: URL so Outlook (or
+ * whatever is set as default) receives it. In the browser falls back to
+ * `window.location.href` which triggers the same OS handler.
+ *
+ * No attachment — use `openEmailCompose` when a file attachment is needed.
+ */
+export async function openMailto(to: string, subject: string, body: string): Promise<void> {
+  const url =
+    `mailto:${encodeURIComponent(to)}` +
+    `?subject=${encodeURIComponent(subject)}` +
+    `&body=${encodeURIComponent(body)}`;
+
+  if (isTauri()) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const tauri = (window as any).__TAURI__ as {
+      core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> };
+    };
+    // tauri-plugin-opener exposes open_url for external protocol URLs
+    await tauri.core.invoke('plugin:opener|open_url', { url, withHint: null });
+  } else {
+    window.location.href = url;
+  }
+}
+
 /** Convert a Blob to a Base64 string (without the data-URL prefix). */
 export function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

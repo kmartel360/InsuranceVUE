@@ -12,6 +12,7 @@
     "allow-open-file",
     "allow-download-file",
     "opener:allow-open-path",
+    "opener:allow-open-url",
     "allow-save-server-url"
   ]
 }
