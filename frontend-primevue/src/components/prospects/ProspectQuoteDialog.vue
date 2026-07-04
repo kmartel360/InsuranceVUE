@@ -91,36 +91,40 @@
       <!-- PDF Import (auto / home) -->
       <div
         v-if="form.lob === 'auto' || form.lob === 'home'"
-        class="rounded-lg border border-dashed border-surface-300 bg-surface-50 p-3"
+        class="rounded-lg border-2 border-dashed transition-colors p-4 text-center"
+        :class="isDragging ? 'border-primary bg-primary/[0.04]' : 'border-surface-300 bg-surface-50'"
+        @dragover.prevent="isDragging = true"
+        @dragleave.prevent="isDragging = false"
+        @drop.prevent="onDrop"
       >
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-          Import from PDF
-          <span class="font-normal normal-case text-surface-400 ml-1">(optional)</span>
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept=".pdf"
+          class="hidden"
+          @change="onFileInputChange"
+        />
+        <i class="pi pi-upload text-xl text-surface-400 mb-2 block" />
+        <p class="text-sm text-surface-500 m-0 mb-2">
+          <span v-if="isDragging" class="font-semibold text-primary">Drop the PDF here</span>
+          <span v-else>Drag &amp; drop an Applied Systems PDF, or</span>
         </p>
-        <div class="flex items-center gap-2">
-          <input
-            ref="fileInputRef"
-            type="file"
-            accept=".pdf"
-            class="hidden"
-            @change="onPdfSelected"
-          />
-          <Button
-            label="Choose PDF"
-            icon="pi pi-upload"
-            severity="secondary"
-            size="small"
-            outlined
-            :loading="importing"
-            @click="fileInputRef?.click()"
-          />
-          <span v-if="importedFilename" class="text-xs text-emerald-600 font-semibold">
-            <i class="pi pi-check-circle mr-1" />{{ importedFilename }}
-          </span>
-          <span v-else class="text-xs text-surface-400">
-            Applied Systems PDF — fills vehicle/coverage details automatically
-          </span>
-        </div>
+        <Button
+          v-if="!isDragging"
+          label="Choose PDF"
+          icon="pi pi-folder-open"
+          severity="secondary"
+          size="small"
+          outlined
+          :loading="importing"
+          @click="fileInputRef?.click()"
+        />
+        <p v-if="importedFilename" class="text-xs text-emerald-600 font-semibold m-0 mt-2">
+          <i class="pi pi-check-circle mr-1" />{{ importedFilename }}
+        </p>
+        <p v-else class="text-xs text-surface-400 m-0 mt-1">
+          Fills vehicle/coverage details automatically
+        </p>
       </div>
 
       <!-- Notes -->
@@ -187,6 +191,7 @@ watch(visible, (v) => emit("update:modelValue", v));
 const isEdit = ref(false);
 const saving = ref(false);
 const importing = ref(false);
+const isDragging = ref(false);
 const importedFilename = ref<string | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const xDateObj = ref<Date | null>(null);
@@ -265,16 +270,30 @@ const statusOptions = [
 
 // ── PDF Import ────────────────────────────────────────────────────────────────
 
-async function onPdfSelected(event: Event) {
+function onFileInputChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+  if (file) importPdf(file);
+  if (fileInputRef.value) fileInputRef.value.value = "";
+}
 
+function onDrop(event: DragEvent) {
+  isDragging.value = false;
+  const file = event.dataTransfer?.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".pdf")) {
+    toast.add({ severity: "warn", summary: "Wrong file type", detail: "Please drop a PDF file", life: 3000 });
+    return;
+  }
+  importPdf(file);
+}
+
+async function importPdf(file: File) {
   importing.value = true;
   try {
     const fd = new FormData();
     fd.append("file", file);
 
-    const { data } = await api.post("/auto-coverage/extract", fd, {
+    const { data } = await api.post("/auto-coverage/extract-pdf", fd, {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
@@ -289,7 +308,6 @@ async function onPdfSelected(event: Event) {
           collision_deductible: extracted.collision_deductible,
           comp_deductible: extracted.comp_deductible,
         };
-        // Try to extract current insurer from PDF metadata
         if (extracted.insurer) form.value.current_insurer = extracted.insurer;
         if (extracted.expiry_date && !xDateObj.value) {
           const [y, m, d] = extracted.expiry_date.split("-").map(Number);
@@ -303,7 +321,6 @@ async function onPdfSelected(event: Event) {
     toast.add({ severity: "error", summary: "Import Failed", detail: "Could not parse the PDF", life: 4000 });
   } finally {
     importing.value = false;
-    if (fileInputRef.value) fileInputRef.value.value = "";
   }
 }
 
