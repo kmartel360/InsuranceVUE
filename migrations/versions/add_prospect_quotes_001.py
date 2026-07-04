@@ -8,7 +8,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = 'add_prospect_quotes_001'
-down_revision = 'seed_system_settings_001'
+down_revision = '20260623_002'
 branch_labels = None
 depends_on = None
 
