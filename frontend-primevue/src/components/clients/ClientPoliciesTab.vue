@@ -163,21 +163,9 @@ function onCoverage(p: Policy) {
 }
 
 function openPolicyActions(p: Policy, event: MouseEvent) {
-  const renewable = p.policy_status === "active" && isRenewable(p.expiry_date);
   const active = p.policy_status === "active";
 
   const items: MenuItem[] = [
-    {
-      label: "Policy Change",
-      icon: "pi pi-pencil",
-      command: () => onPolicyChange(p),
-    },
-    {
-      label: "Renew Policy",
-      icon: "pi pi-calendar-plus",
-      disabled: !renewable,
-      command: () => onRenew(p),
-    },
     {
       label: "Short Rate Calculator",
       icon: "pi pi-calculator",
@@ -425,6 +413,28 @@ defineExpose({ openNewPolicy, openShortRate });
               @click="onCoverage(p)"
             />
             <Button
+              icon="pi pi-pencil"
+              severity="secondary"
+              outlined
+              rounded
+              class="h-11 w-11 shrink-0"
+              :disabled="p.policy_status !== 'active'"
+              aria-label="Policy Change"
+              v-tooltip.top="'Policy Change'"
+              @click="onPolicyChange(p)"
+            />
+            <Button
+              icon="pi pi-calendar-plus"
+              :severity="isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'"
+              outlined
+              rounded
+              class="h-11 w-11 shrink-0"
+              :disabled="p.policy_status !== 'active'"
+              aria-label="Renew Policy"
+              v-tooltip.top="isRenewable(p.expiry_date) ? 'Renew Policy (due)' : 'Renew Policy'"
+              @click="onRenew(p)"
+            />
+            <Button
               icon="pi pi-file-export"
               severity="secondary"
               outlined
@@ -440,7 +450,7 @@ defineExpose({ openNewPolicy, openShortRate });
               outlined
               rounded
               class="h-11 w-11 shrink-0"
-              aria-label="Policy actions"
+              aria-label="More actions"
               @click="openPolicyActions(p, $event)"
             />
           </div>
@@ -647,23 +657,47 @@ defineExpose({ openNewPolicy, openShortRate });
               }}</span>
             </template>
           </Column>
-          <Column header="Actions" style="width: 130px">
+          <Column header="Actions" style="width: 210px">
             <template #body="{ data: p }">
-              <div class="flex items-center justify-end gap-1">
+              <div class="flex items-center justify-end gap-0.5">
                 <Button
                   icon="pi pi-shield"
                   text
                   severity="secondary"
                   rounded
+                  size="small"
                   aria-label="Coverage"
                   v-tooltip.top="'Coverage'"
                   @click.stop="onCoverage(p)"
+                />
+                <Button
+                  icon="pi pi-pencil"
+                  text
+                  rounded
+                  size="small"
+                  :severity="p.policy_status === 'active' ? 'secondary' : 'secondary'"
+                  :disabled="p.policy_status !== 'active'"
+                  aria-label="Policy Change"
+                  v-tooltip.top="'Policy Change'"
+                  @click.stop="onPolicyChange(p)"
+                />
+                <Button
+                  icon="pi pi-calendar-plus"
+                  text
+                  rounded
+                  size="small"
+                  :severity="isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'"
+                  :disabled="p.policy_status !== 'active'"
+                  aria-label="Renew Policy"
+                  v-tooltip.top="isRenewable(p.expiry_date) ? 'Renew Policy (due)' : 'Renew Policy'"
+                  @click.stop="onRenew(p)"
                 />
                 <Button
                   icon="pi pi-file-export"
                   text
                   severity="secondary"
                   rounded
+                  size="small"
                   aria-label="Generate Document"
                   v-tooltip.top="'Generate Document'"
                   @click.stop="onGenerateDoc(p)"
@@ -673,7 +707,8 @@ defineExpose({ openNewPolicy, openShortRate });
                   text
                   severity="secondary"
                   rounded
-                  aria-label="Policy actions"
+                  size="small"
+                  aria-label="More actions"
                   v-tooltip.top="'More Actions'"
                   @click.stop="openPolicyActions(p, $event)"
                 />
@@ -716,14 +751,14 @@ defineExpose({ openNewPolicy, openShortRate });
                     >
                   </template>
                 </Column>
-                <Column header="Tx Date" style="width: 120px">
+                <Column header="Tx Date" style="width: 110px">
                   <template #body="{ data: ev }"
                     ><span class="text-surface-700">{{
                       formatDate(ev.transaction_date ?? ev.start_date)
                     }}</span></template
                   >
                 </Column>
-                <Column header="Period" style="min-width: 200px">
+                <Column header="Period" style="min-width: 190px">
                   <template #body="{ data: ev }"
                     ><span class="text-surface-700"
                       >{{ formatDate(ev.start_date) }} &ndash;
@@ -731,28 +766,37 @@ defineExpose({ openNewPolicy, openShortRate });
                     ></template
                   >
                 </Column>
-                <Column header="Premium" style="width: 120px; text-align: right">
+                <Column style="width: 110px">
+                  <template #header>
+                    <span class="block w-full text-right">Premium</span>
+                  </template>
                   <template #body="{ data: ev }"
-                    ><span class="font-semibold text-surface-900">{{
+                    ><span class="font-semibold text-surface-900 block text-right">{{
                       formatCurrency(ev.premium)
                     }}</span></template
                   >
                 </Column>
-                <Column header="Comm. Rate" style="width: 100px">
+                <Column style="width: 95px">
+                  <template #header>
+                    <span class="block w-full text-right">Rate</span>
+                  </template>
                   <template #body="{ data: ev }">
-                    <span class="text-surface-700">{{
+                    <span class="text-surface-700 block text-right">{{
                       ev.commission_rate ? (Number(ev.commission_rate) * 100).toFixed(2) + "%" : "—"
                     }}</span>
                   </template>
                 </Column>
-                <Column header="Commission" style="width: 120px">
+                <Column style="width: 115px">
+                  <template #header>
+                    <span class="block w-full text-right">Commission</span>
+                  </template>
                   <template #body="{ data: ev }"
-                    ><span class="font-semibold text-primary">{{
+                    ><span class="font-semibold text-primary block text-right">{{
                       formatCurrency(ev.actual_commission)
                     }}</span></template
                   >
                 </Column>
-                <Column header="Statement" style="width: 110px">
+                <Column header="Statement" style="width: 100px">
                   <template #body="{ data: ev }"
                     ><span class="text-surface-700">{{ ev.statement_month ?? "—" }}</span></template
                   >
@@ -764,9 +808,12 @@ defineExpose({ openNewPolicy, openShortRate });
                     }}</span></template
                   >
                 </Column>
-                <Column header="" style="width: 80px">
+                <Column style="width: 72px">
+                  <template #header>
+                    <span class="block w-full text-right sr-only">Actions</span>
+                  </template>
                   <template #body="{ data: ev }">
-                    <div class="flex items-center gap-0.5">
+                    <div class="flex items-center justify-end gap-0.5">
                       <Button
                         icon="pi pi-pencil"
                         size="small"
