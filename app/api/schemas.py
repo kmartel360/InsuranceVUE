@@ -1718,7 +1718,24 @@ class ProspectSchema(ma.SQLAlchemySchema):
     converted_client_code = ma.auto_field(dump_only=True)
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
-    quotes = fields.Raw(dump_only=True)
+    # Lightweight quote summaries (no lob_data blob) serialised from the relationship
+    quotes = fields.Method('_dump_quotes', dump_only=True)
+
+    @staticmethod
+    def _dump_quotes(obj) -> list:
+        return [
+            {
+                'id': q.id,
+                'lob': q.lob,
+                'x_date': q.x_date.isoformat() if q.x_date else None,
+                'current_insurer': q.current_insurer,
+                'current_premium': float(q.current_premium) if q.current_premium else None,
+                'quoted_premium': float(q.quoted_premium) if q.quoted_premium else None,
+                'status': q.status,
+                'notes': q.notes,
+            }
+            for q in (obj.quotes or [])
+        ]
 
 
 class ProspectQuoteSchema(ma.SQLAlchemySchema):

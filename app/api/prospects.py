@@ -74,6 +74,9 @@ def list_prospects():
         # --- sorting ---
         q = q.order_by(models.Prospect.created_at.desc())
 
+        # Eager-load quotes in the same query to avoid N+1
+        q = q.options(db.joinedload(models.Prospect.quotes))
+
         # --- pagination ---
         page = request.args.get('page', type=int)
         per_page = min(request.args.get('per_page', 50, type=int), 500)
