@@ -5,6 +5,41 @@ import { api } from "@/services/api";
 export type ProspectStatus = "new" | "contacted" | "quoted" | "won" | "lost";
 export type ProspectSource = "referral" | "cold_call" | "web" | "walk_in" | "other";
 export type CustomerType = "personal" | "commercial";
+export type QuoteLob = "home" | "auto" | "commercial" | "life" | "other";
+export type QuoteStatus = "draft" | "presented" | "accepted" | "declined" | "expired";
+
+export interface ProspectQuote {
+  id: number;
+  prospect_id: number;
+  lob: QuoteLob;
+  x_date: string | null;
+  current_insurer: string | null;
+  current_premium: number | null;
+  quoted_premium: number | null;
+  quote_date: string | null;
+  quote_valid_until: string | null;
+  status: QuoteStatus;
+  notes: string | null;
+  /** LOB-specific rating fields (home/auto details) */
+  lob_data: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ProspectQuoteInput = Omit<ProspectQuote, "id" | "prospect_id" | "created_at" | "updated_at">;
+
+/** Flat record returned by GET /prospects/x-dates */
+export interface XDateRecord extends ProspectQuote {
+  days_remaining: number | null;
+  prospect: {
+    id: number;
+    display_name: string;
+    status: ProspectStatus;
+    do_not_solicit: boolean;
+    emails: Array<{ type: string; email: string }>;
+    phones: Array<{ type: string; number: string }>;
+  };
+}
 
 export interface Prospect {
   id: number;
@@ -27,12 +62,14 @@ export interface Prospect {
   status: ProspectStatus;
   lines_of_business_interest: number[];
   estimated_annual_premium: number | null;
+  do_not_solicit: boolean;
   notes: string | null;
   follow_up_date: string | null;
   converted_at: string | null;
   converted_client_code: string | null;
   created_at: string;
   updated_at: string;
+  quotes: ProspectQuote[];
 }
 
 export interface ProspectInput {
@@ -49,6 +86,7 @@ export interface ProspectInput {
   province?: string | null;
   postal_code?: string | null;
   estimated_annual_premium?: number | null;
+  do_not_solicit?: boolean;
   notes?: string | null;
   follow_up_date?: string | null;
   lines_of_business_interest?: number[];
@@ -109,10 +147,45 @@ export const prospectsApi = {
 
   convert(
     id: number,
-    options: { writing_user_id?: number } = {},
-  ): Promise<{ customer_code: string }> {
+    options: { writing_user_id?: number; quote_ids?: number[] } = {},
+  ): Promise<{ customer_code: string; seeded_policies: Array<{ policy_id: number; policy_number: string; lob: string }> }> {
     return api
-      .post<{ success: boolean; customer_code: string }>(`/prospects/${id}/convert`, options)
+      .post<{ success: boolean; customer_code: string; seeded_policies: Array<{ policy_id: number; policy_number: string; lob: string }> }>(
+        `/prospects/${id}/convert`,
+        options,
+      )
       .then((r) => r.data);
+  },
+
+  // ── Quotes ────────────────────────────────────────────────────────────────
+
+  listQuotes(prospectId: number): Promise<ProspectQuote[]> {
+    return api
+      .get<{ success: boolean; data: ProspectQuote[] }>(`/prospects/${prospectId}/quotes`)
+      .then((r) => r.data.data);
+  },
+
+  createQuote(prospectId: number, data: ProspectQuoteInput): Promise<ProspectQuote> {
+    return api
+      .post<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes`, data)
+      .then((r) => r.data.data);
+  },
+
+  updateQuote(prospectId: number, quoteId: number, data: Partial<ProspectQuoteInput>): Promise<ProspectQuote> {
+    return api
+      .put<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes/${quoteId}`, data)
+      .then((r) => r.data.data);
+  },
+
+  deleteQuote(prospectId: number, quoteId: number): Promise<void> {
+    return api.delete(`/prospects/${prospectId}/quotes/${quoteId}`).then(() => undefined);
+  },
+
+  // ── X-Dates ───────────────────────────────────────────────────────────────
+
+  listXDates(params: { days?: number; lob?: string; status?: string } = {}): Promise<XDateRecord[]> {
+    return api
+      .get<{ success: boolean; data: XDateRecord[] }>("/prospects/x-dates", { params })
+      .then((r) => r.data.data);
   },
 };

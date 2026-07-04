@@ -57,6 +57,7 @@ from models import (
     MarketingSegment,
     Policy,
     Prospect,
+    ProspectQuote,
 )
 
 logger = logging.getLogger(__name__)
@@ -775,6 +776,7 @@ def run_daily_automations():
                     .filter(
                         db.func.date(Prospect.created_at) == prospect_created_date,
                         Prospect.status != 'won',
+                        Prospect.do_not_solicit == False,  # noqa: E712
                     )
                     .all()
                 )
@@ -828,6 +830,90 @@ def run_daily_automations():
                         )
                         db.session.add(log)
                         db.session.commit()
+
+        elif auto.trigger_type == 'prospect_x_date':
+            # Fire N days before a ProspectQuote's X-date (policy renewal date).
+            # Config: {"days_before": 30, "lob": "home"}  (lob is optional)
+            days_before = int((auto.config or {}).get('days_before', 30))
+            lob_filter  = (auto.config or {}).get('lob')  # None = all LOBs
+
+            target_date = today + timedelta(days=days_before)
+
+            pq_query = (
+                ProspectQuote.query
+                .join(Prospect, ProspectQuote.prospect_id == Prospect.id)
+                .filter(
+                    ProspectQuote.x_date == target_date,
+                    Prospect.do_not_solicit == False,   # noqa: E712
+                    Prospect.status.notin_(['won', 'lost']),
+                )
+            )
+            if lob_filter:
+                pq_query = pq_query.filter(ProspectQuote.lob == lob_filter)
+
+            for pq in pq_query.all():
+                prospect = pq.prospect
+                emails = _get_prospect_emails(prospect)
+                if not emails:
+                    continue
+
+                already = MarketingAutomationLog.query.filter_by(
+                    automation_id = auto.id,
+                    prospect_id   = prospect.id,
+                    trigger_date  = target_date,
+                ).first()
+                if already:
+                    skipped += 1
+                    continue
+
+                # Build context with quote-specific variables
+                if not template or not template.body:
+                    continue
+
+                ctx_extra = {
+                    'x_date':           pq.x_date.isoformat() if pq.x_date else '',
+                    'lob':              pq.lob or '',
+                    'current_insurer':  pq.current_insurer or '',
+                    'current_premium':  str(pq.current_premium or ''),
+                    'quoted_premium':   str(pq.quoted_premium or ''),
+                    'days_before':      str(days_before),
+                }
+                rendered_body = _render_prospect_email(template.body, prospect)
+                rendered_subj = _render_prospect_email(subject, prospect)
+                for key, val in ctx_extra.items():
+                    rendered_body = rendered_body.replace('{' + key + '}', val)
+                    rendered_subj = rendered_subj.replace('{' + key + '}', val)
+
+                for email in emails:
+                    send_record = MarketingEmailSend(
+                        automation_id = auto.id,
+                        email_address = email,
+                        subject       = rendered_subj,
+                        status        = 'pending',
+                    )
+                    db.session.add(send_record)
+                    db.session.flush()
+
+                    try:
+                        _send_email(email, rendered_subj, rendered_body)
+                        send_record.status  = 'sent'
+                        send_record.sent_at = datetime.utcnow()
+                        fired += 1
+                    except Exception as exc:
+                        logger.error('Automation %d x-date send failed: %s', auto.id, exc)
+                        send_record.status        = 'failed'
+                        send_record.error_message = str(exc)
+                        failed_cnt += 1
+
+                    log = MarketingAutomationLog(
+                        automation_id = auto.id,
+                        prospect_id   = prospect.id,
+                        trigger_date  = target_date,
+                        email_send_id = send_record.id,
+                        status        = 'fired' if send_record.status == 'sent' else 'failed',
+                    )
+                    db.session.add(log)
+                    db.session.commit()
 
     return jsonify({
         'success': True,

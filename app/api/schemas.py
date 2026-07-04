@@ -1711,10 +1711,37 @@ class ProspectSchema(ma.SQLAlchemySchema):
     status = ma.auto_field(validate=validate.OneOf(['new', 'contacted', 'quoted', 'won', 'lost']))
     lines_of_business_interest = fields.Raw()
     estimated_annual_premium = ma.auto_field()
+    do_not_solicit = ma.auto_field()
     notes = ma.auto_field()
     follow_up_date = ma.auto_field()
     converted_at = ma.auto_field(dump_only=True)
     converted_client_code = ma.auto_field(dump_only=True)
+    created_at = ma.auto_field(dump_only=True)
+    updated_at = ma.auto_field(dump_only=True)
+
+
+class ProspectQuoteSchema(ma.SQLAlchemySchema):
+    """Schema for ProspectQuote model."""
+    class Meta:
+        model = models.ProspectQuote
+        load_instance = True
+
+    id             = ma.auto_field(dump_only=True)
+    prospect_id    = ma.auto_field(dump_only=True)
+    lob            = ma.auto_field(required=True, validate=validate.OneOf(
+        ['home', 'auto', 'commercial', 'life', 'other']
+    ))
+    x_date            = ma.auto_field()
+    current_insurer   = ma.auto_field(validate=validate.Length(max=128))
+    current_premium   = ma.auto_field()
+    quoted_premium    = ma.auto_field()
+    quote_date        = ma.auto_field()
+    quote_valid_until = ma.auto_field()
+    status = ma.auto_field(validate=validate.OneOf(
+        ['draft', 'presented', 'accepted', 'declined', 'expired']
+    ))
+    notes    = ma.auto_field()
+    lob_data = fields.Raw()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 

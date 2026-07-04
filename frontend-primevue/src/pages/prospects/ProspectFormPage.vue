@@ -86,19 +86,12 @@
                   class="w-full"
                 />
               </div>
-              <div>
-                <label
-                  class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-                  >Est. Annual Premium</label
-                >
-                <InputNumber
-                  v-model="form.estimated_annual_premium"
-                  :min-fraction-digits="2"
-                  :max-fraction-digits="2"
-                  prefix="$"
-                  placeholder="0.00"
-                  class="w-full"
-                />
+              <div class="col-span-2 flex items-center justify-between gap-3 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+                <div>
+                  <p class="text-sm font-semibold text-surface-900 m-0">Do Not Solicit</p>
+                  <p class="text-xs text-surface-500 m-0">Excluded from all automated marketing emails</p>
+                </div>
+                <ToggleSwitch v-model="form.do_not_solicit" />
               </div>
             </div>
           </template>
@@ -306,6 +299,56 @@
           </template>
         </Card>
 
+        <!-- Quotes -->
+        <Card v-if="isEdit">
+          <template #title>
+            <div class="flex items-center justify-between w-full">
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Quotes</span>
+              <Button label="Add Quote" icon="pi pi-plus" size="small" severity="secondary" outlined @click="openAddQuote" />
+            </div>
+          </template>
+          <template #content>
+            <div v-if="quotes.length === 0" class="text-center py-6 text-surface-400">
+              <i class="pi pi-file-edit text-2xl mb-2 block opacity-40" />
+              <p class="text-sm m-0">No quotes yet — click Add Quote to start.</p>
+            </div>
+            <div v-else class="divide-y divide-surface-100">
+              <div
+                v-for="q in quotes"
+                :key="q.id"
+                class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <Tag :value="q.lob.toUpperCase()" severity="secondary" class="!text-[10px] !py-0" />
+                    <Tag
+                      :value="q.status"
+                      :severity="quoteStatusSeverity(q.status)"
+                      class="!text-[10px] !py-0 capitalize"
+                    />
+                    <span v-if="q.x_date" class="text-xs text-surface-500">
+                      X-date:
+                      <span :class="daysUntil(q.x_date) !== null && daysUntil(q.x_date)! <= 30 ? 'text-orange-600 font-semibold' : 'text-surface-700'">
+                        {{ q.x_date }} <span v-if="daysUntil(q.x_date) !== null">({{ daysUntil(q.x_date) }}d)</span>
+                      </span>
+                    </span>
+                  </div>
+                  <p class="text-sm text-surface-700 m-0">
+                    <span v-if="q.current_insurer">{{ q.current_insurer }}</span>
+                    <span v-if="q.current_premium" class="ml-2 text-surface-500">Current: ${{ q.current_premium.toFixed(2) }}</span>
+                    <span v-if="q.quoted_premium" class="ml-2 font-semibold text-primary">Quoted: ${{ q.quoted_premium.toFixed(2) }}</span>
+                  </p>
+                  <p v-if="q.notes" class="text-xs text-surface-400 m-0 mt-0.5 line-clamp-1">{{ q.notes }}</p>
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" v-tooltip.top="'Edit'" @click="editQuote(q)" />
+                  <Button icon="pi pi-trash" text rounded size="small" severity="danger" v-tooltip.top="'Delete'" @click="deleteQuote(q)" />
+                </div>
+              </div>
+            </div>
+          </template>
+        </Card>
+
         <!-- Notes -->
         <Card>
           <template #title>
@@ -324,8 +367,24 @@
         </Card>
       </div>
 
-      <!-- Actions -->
-      <div class="flex items-center justify-end gap-3 mt-6">
+      <!-- Convert button (top right) -->
+      <div v-if="isEdit && !prospect?.converted_client_code" class="flex items-center justify-end gap-3 mt-6">
+        <Button label="Cancel" severity="secondary" @click="router.back()" />
+        <Button
+          label="Convert to Client"
+          icon="pi pi-user-check"
+          severity="success"
+          outlined
+          @click="showConvertDialog = true"
+        />
+        <Button
+          :label="isEdit ? 'Save Changes' : 'Create Prospect'"
+          icon="pi pi-check"
+          :loading="saving"
+          @click="save"
+        />
+      </div>
+      <div v-else class="flex items-center justify-end gap-3 mt-6">
         <Button label="Cancel" severity="secondary" @click="router.back()" />
         <Button
           :label="isEdit ? 'Save Changes' : 'Create Prospect'"
@@ -336,12 +395,77 @@
       </div>
     </template>
   </div>
+
+  <!-- Quote Dialog -->
+  <ProspectQuoteDialog
+    v-if="isEdit"
+    v-model="showQuoteDialog"
+    :prospect-id="id!"
+    :quote="editingQuote"
+    @saved="onQuoteSaved"
+  />
+
+  <!-- Convert to Client Dialog -->
+  <Dialog
+    v-model:visible="showConvertDialog"
+    header="Convert to Client"
+    :style="{ width: '500px' }"
+    modal
+  >
+    <div class="space-y-4">
+      <p class="text-sm text-surface-700 m-0">
+        This will create a new client account from this prospect's details.
+      </p>
+
+      <div v-if="quotes.length > 0">
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+          Select quotes to carry forward as policy quotes:
+        </p>
+        <div class="space-y-2">
+          <label
+            v-for="q in quotes"
+            :key="q.id"
+            class="flex items-center gap-3 p-3 rounded-lg border border-surface-200 cursor-pointer hover:bg-surface-50"
+          >
+            <Checkbox v-model="selectedQuoteIds" :value="q.id" binary="false" />
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-surface-900 m-0">
+                {{ q.lob.toUpperCase() }}
+                <span v-if="q.current_insurer" class="font-normal text-surface-500"> · {{ q.current_insurer }}</span>
+              </p>
+              <p class="text-xs text-surface-500 m-0">
+                <span v-if="q.x_date">X-date: {{ q.x_date }} · </span>
+                <span v-if="q.quoted_premium">Quoted: ${{ q.quoted_premium.toFixed(2) }}</span>
+              </p>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <Message v-if="selectedQuoteIds.length > 0" severity="info" :closable="false" class="text-sm">
+        {{ selectedQuoteIds.length }} quote(s) will be created as policy quotes on the new account.
+      </Message>
+    </div>
+
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <Button label="Cancel" severity="secondary" text @click="showConvertDialog = false" />
+        <Button
+          label="Convert"
+          icon="pi pi-user-check"
+          :loading="converting"
+          @click="doConvert"
+        />
+      </div>
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirmdialog";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
@@ -349,13 +473,20 @@ import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import RadioButton from "primevue/radiobutton";
 import Textarea from "primevue/textarea";
+import ToggleSwitch from "primevue/toggleswitch";
+import Checkbox from "primevue/checkbox";
 import Card from "primevue/card";
-import { prospectsApi, type Prospect, type ProspectInput } from "@/services/prospectsApi";
+import Dialog from "primevue/dialog";
+import Message from "primevue/message";
+import Tag from "primevue/tag";
+import { prospectsApi, type Prospect, type ProspectInput, type ProspectQuote } from "@/services/prospectsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
+import ProspectQuoteDialog from "@/components/prospects/ProspectQuoteDialog.vue";
 
 const router = useRouter();
 const route = useRoute();
 const toast = useToast();
+const confirm = useConfirm();
 
 const id = computed(() => (route.params.id ? Number(route.params.id) : null));
 const isEdit = computed(() => id.value !== null);
@@ -364,7 +495,13 @@ const isEdit = computed(() => id.value !== null);
 
 const pageLoading = ref(false);
 const saving = ref(false);
+const converting = ref(false);
 const prospect = ref<Prospect | null>(null);
+const quotes = ref<ProspectQuote[]>([]);
+const showQuoteDialog = ref(false);
+const editingQuote = ref<ProspectQuote | null>(null);
+const showConvertDialog = ref(false);
+const selectedQuoteIds = ref<number[]>([]);
 
 // DatePicker works with Date objects
 const followUpDate = ref<Date | null>(null);
@@ -383,6 +520,7 @@ const form = ref<ProspectInput>({
   province: null,
   postal_code: "",
   estimated_annual_premium: null,
+  do_not_solicit: false,
   notes: "",
   lines_of_business_interest: [],
   brokerage_id: null,
@@ -474,6 +612,7 @@ async function loadProspect() {
       province: p.province ?? null,
       postal_code: p.postal_code ?? "",
       estimated_annual_premium: p.estimated_annual_premium ?? null,
+      do_not_solicit: p.do_not_solicit ?? false,
       notes: p.notes ?? "",
       lines_of_business_interest: p.lines_of_business_interest ?? [],
       brokerage_id: p.brokerage_id,
@@ -484,6 +623,7 @@ async function loadProspect() {
       const [y, m, d] = p.follow_up_date.split("-").map(Number);
       followUpDate.value = new Date(y, m - 1, d);
     }
+    quotes.value = p.quotes ?? [];
   } catch {
     toast.add({
       severity: "error",
@@ -493,6 +633,78 @@ async function loadProspect() {
     });
   } finally {
     pageLoading.value = false;
+  }
+}
+
+// ─── Quote helpers ────────────────────────────────────────────────────────────
+
+function openAddQuote() {
+  editingQuote.value = null;
+  showQuoteDialog.value = true;
+}
+
+function editQuote(q: ProspectQuote) {
+  editingQuote.value = q;
+  showQuoteDialog.value = true;
+}
+
+function onQuoteSaved(q: ProspectQuote) {
+  const idx = quotes.value.findIndex((x) => x.id === q.id);
+  if (idx >= 0) quotes.value.splice(idx, 1, q);
+  else quotes.value.push(q);
+}
+
+function deleteQuote(q: ProspectQuote) {
+  confirm.require({
+    message: `Delete the ${q.lob.toUpperCase()} quote?`,
+    header: "Delete Quote",
+    icon: "pi pi-exclamation-triangle",
+    acceptProps: { severity: "danger" },
+    acceptLabel: "Delete",
+    rejectLabel: "Cancel",
+    accept: async () => {
+      await prospectsApi.deleteQuote(id.value!, q.id);
+      quotes.value = quotes.value.filter((x) => x.id !== q.id);
+      toast.add({ severity: "success", summary: "Deleted", life: 2000 });
+    },
+  });
+}
+
+function daysUntil(xDate: string | null): number | null {
+  if (!xDate) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const d = new Date(xDate);
+  return Math.round((d.getTime() - today.getTime()) / 86_400_000);
+}
+
+function quoteStatusSeverity(status: string): "success" | "warn" | "danger" | "secondary" {
+  if (status === "accepted") return "success";
+  if (status === "presented") return "warn";
+  if (status === "declined" || status === "expired") return "danger";
+  return "secondary";
+}
+
+// ─── Convert to Client ────────────────────────────────────────────────────────
+
+async function doConvert() {
+  converting.value = true;
+  try {
+    const result = await prospectsApi.convert(id.value!, {
+      quote_ids: selectedQuoteIds.value,
+    });
+    toast.add({
+      severity: "success",
+      summary: "Converted",
+      detail: `New client ${result.customer_code} created${result.seeded_policies.length ? ` with ${result.seeded_policies.length} policy quote(s)` : ""}.`,
+      life: 5000,
+    });
+    showConvertDialog.value = false;
+    router.push(`/clients/${result.customer_code}`);
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Conversion failed", life: 4000 });
+  } finally {
+    converting.value = false;
   }
 }
 

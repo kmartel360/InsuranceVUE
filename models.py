@@ -3452,6 +3452,9 @@ class Prospect(db.Model):
     converted_at          = db.Column(db.DateTime)
     converted_client_code = db.Column(db.String(6), db.ForeignKey('account.customer_code', ondelete='SET NULL'), nullable=True)
 
+    # Marketing opt-out — excluded from all automation and bulk sends
+    do_not_solicit = db.Column(db.Boolean, nullable=False, default=False)
+
     # Timestamps
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -3461,6 +3464,12 @@ class Prospect(db.Model):
     branch_rel          = db.relationship('Branch',    foreign_keys=[branch_id])
     assigned_user_rel   = db.relationship('User',      foreign_keys=[assigned_user_id])
     converted_client_rel = db.relationship('Client',   foreign_keys=[converted_client_code])
+    quotes              = db.relationship(
+        'ProspectQuote',
+        back_populates='prospect',
+        cascade='all, delete-orphan',
+        order_by='ProspectQuote.x_date',
+    )
 
     def __repr__(self):
         return f'<Prospect {self.id} {self.display_name} [{self.status}]>'
@@ -3500,10 +3509,88 @@ class Prospect(db.Model):
             'estimated_annual_premium': float(self.estimated_annual_premium) if self.estimated_annual_premium else None,
             'notes': self.notes,
             'follow_up_date': self.follow_up_date.isoformat() if self.follow_up_date else None,
+            'do_not_solicit': self.do_not_solicit,
             'converted_at': self.converted_at.isoformat() if self.converted_at else None,
             'converted_client_code': self.converted_client_code,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'quotes': [q.to_dict() for q in (self.quotes or [])],
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Prospect Quotes
+# ─────────────────────────────────────────────────────────────────────────────
+
+class ProspectQuote(db.Model):
+    """A line-of-business quote attached to a Prospect.
+
+    Stores the current carrier details (X-date, current insurer, current
+    premium) plus the quoted premium and any LOB-specific rating fields in
+    the ``lob_data`` JSON column.
+
+    lob_data schema per LOB
+    -----------------------
+    home:  { policy_type, location, dwelling_amount, contents_amount,
+              deductible, year_built, construction, sewer_backup_amount,
+              overland_water_amount, current_insurer_details }
+    auto:  { vehicles: [{year, make, model, vin, ...}],
+              drivers: [{name, dob, licence}],
+              liability_limit, collision_deductible, comp_deductible }
+    """
+    __tablename__ = 'prospect_quotes'
+
+    id              = db.Column(db.Integer, primary_key=True)
+    prospect_id     = db.Column(
+        db.Integer,
+        db.ForeignKey('prospects.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+
+    # Line of business
+    lob             = db.Column(db.String(32), nullable=False)  # home|auto|commercial|life|other
+
+    # X-date — expiry/renewal date of the prospect's CURRENT policy
+    x_date          = db.Column(db.Date, nullable=True, index=True)
+
+    # Current carrier info
+    current_insurer = db.Column(db.String(128), nullable=True)
+    current_premium = db.Column(db.Numeric(12, 2), nullable=True)
+
+    # Our quote
+    quoted_premium    = db.Column(db.Numeric(12, 2), nullable=True)
+    quote_date        = db.Column(db.Date, nullable=True)
+    quote_valid_until = db.Column(db.Date, nullable=True)
+
+    # Quote pipeline: draft | presented | accepted | declined | expired
+    status = db.Column(db.String(32), nullable=False, default='draft')
+
+    notes    = db.Column(db.Text, nullable=True)
+    lob_data = db.Column(db.JSON, nullable=True, default=dict)
+
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow,
+                           onupdate=datetime.utcnow)
+
+    prospect = db.relationship('Prospect', back_populates='quotes')
+
+    def to_dict(self):
+        return {
+            'id':               self.id,
+            'prospect_id':      self.prospect_id,
+            'lob':              self.lob,
+            'x_date':           self.x_date.isoformat() if self.x_date else None,
+            'current_insurer':  self.current_insurer,
+            'current_premium':  float(self.current_premium) if self.current_premium else None,
+            'quoted_premium':   float(self.quoted_premium) if self.quoted_premium else None,
+            'quote_date':       self.quote_date.isoformat() if self.quote_date else None,
+            'quote_valid_until': self.quote_valid_until.isoformat() if self.quote_valid_until else None,
+            'status':           self.status,
+            'notes':            self.notes,
+            'lob_data':         self.lob_data or {},
+            'created_at':       self.created_at.isoformat() if self.created_at else None,
+            'updated_at':       self.updated_at.isoformat() if self.updated_at else None,
         }
 
 
