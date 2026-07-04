@@ -441,7 +441,11 @@ def list_x_dates():
     lob_filter = request.args.get('lob')
     prospect_status = request.args.get('status')
 
-    cutoff = date.today() + timedelta(days=days)
+    today = date.today()
+    cutoff = today + timedelta(days=days)
+    # Also include x-dates up to 14 days in the past ("overdue") so they
+    # don't silently fall off the list just because the window was missed.
+    grace_start = today - timedelta(days=14)
 
     q = (
         db.session.query(models.ProspectQuote)
@@ -449,7 +453,7 @@ def list_x_dates():
         .filter(
             models.ProspectQuote.x_date.isnot(None),
             models.ProspectQuote.x_date <= cutoff,
-            models.ProspectQuote.x_date >= date.today(),
+            models.ProspectQuote.x_date >= grace_start,
         )
     )
 
@@ -475,6 +479,7 @@ def list_x_dates():
         result.append({
             **pq.to_dict(),
             'days_remaining': days_remaining,
+            'overdue': days_remaining is not None and days_remaining < 0,
             'prospect': {
                 'id': p.id,
                 'display_name': p.display_name,

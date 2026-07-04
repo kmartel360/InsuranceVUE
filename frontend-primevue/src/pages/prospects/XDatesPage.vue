@@ -5,7 +5,7 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">X-Dates</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Upcoming prospect policy renewals — sorted by expiry date
+          Current policy expiry dates — shows upcoming renewals + 14-day overdue window
         </p>
       </div>
     </div>
@@ -63,9 +63,10 @@
         <template #body="{ data: r }">
           <span
             class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
-            :class="urgencyClass(r.days_remaining)"
+            :class="urgencyClass(r.days_remaining, r.overdue)"
           >
-            {{ r.days_remaining }}d
+            <template v-if="r.overdue">Overdue {{ Math.abs(r.days_remaining) }}d</template>
+            <template v-else>{{ r.days_remaining }}d</template>
           </span>
         </template>
       </Column>
@@ -212,7 +213,8 @@ async function load() {
 
 onMounted(load);
 
-function urgencyClass(days: number | null): string {
+function urgencyClass(days: number | null, overdue?: boolean): string {
+  if (overdue) return "bg-red-100 text-red-700";
   if (days === null) return "bg-surface-100 text-surface-500";
   if (days <= 14) return "bg-red-100 text-red-700";
   if (days <= 30) return "bg-orange-100 text-orange-700";

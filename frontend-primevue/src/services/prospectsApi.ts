@@ -31,6 +31,8 @@ export type ProspectQuoteInput = Omit<ProspectQuote, "id" | "prospect_id" | "cre
 /** Flat record returned by GET /prospects/x-dates */
 export interface XDateRecord extends ProspectQuote {
   days_remaining: number | null;
+  /** True when x_date is in the past (within the 14-day grace window) */
+  overdue: boolean;
   prospect: {
     id: number;
     display_name: string;
