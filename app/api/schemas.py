@@ -1697,6 +1697,17 @@ class ProspectSchema(ma.SQLAlchemySchema):
     brokerage_id = ma.auto_field()
     branch_id = ma.auto_field()
     assigned_user_id = ma.auto_field()
+    # Computed display name (Python property, not a DB column)
+    display_name = fields.Function(lambda obj: obj.display_name, dump_only=True)
+    # assigned_user_name is built in Prospect.to_dict() — replicate here
+    assigned_user_name = fields.Function(
+        lambda obj: (
+            obj.assigned_user_rel.personal_info.first_name + ' ' + obj.assigned_user_rel.personal_info.last_name
+            if obj.assigned_user_rel and getattr(obj.assigned_user_rel, 'personal_info', None)
+            else obj.assigned_user_rel.email if obj.assigned_user_rel else None
+        ),
+        dump_only=True,
+    )
     customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial']))
     first_name = ma.auto_field(validate=validate.Length(max=64))
     last_name = ma.auto_field(validate=validate.Length(max=64))

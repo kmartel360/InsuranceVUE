@@ -432,65 +432,76 @@ def delete_prospect_quote(prospect_id, quote_id):
 def list_x_dates():
     """Return upcoming X-dates (prospect policy renewals) as a flat list.
 
+    X-dates are projected to their next annual occurrence so that a quote
+    captured with x_date=2025-07-25 automatically surfaces as 2026-07-25
+    the following year — no manual updates required.
+
     Query params:
       days     — look-ahead window in days (default 90)
       lob      — filter by line of business
       status   — filter by prospect status (excludes won/lost by default)
     """
-    days = min(request.args.get('days', 90, type=int), 365)
-    lob_filter = request.args.get('lob')
-    prospect_status = request.args.get('status')
+    try:
+        days = min(request.args.get('days', 90, type=int), 365)
+        lob_filter = request.args.get('lob')
+        prospect_status = request.args.get('status')
 
-    today = date.today()
-    cutoff = today + timedelta(days=days)
-    # Also include x-dates up to 14 days in the past ("overdue") so they
-    # don't silently fall off the list just because the window was missed.
-    grace_start = today - timedelta(days=14)
+        today = date.today()
+        cutoff = today + timedelta(days=days)
+        # Include a 14-day grace window for overdue x-dates
+        grace_start = today - timedelta(days=14)
 
-    q = (
-        db.session.query(models.ProspectQuote)
-        .join(models.Prospect, models.ProspectQuote.prospect_id == models.Prospect.id)
-        .filter(
-            models.ProspectQuote.x_date.isnot(None),
-            models.ProspectQuote.x_date <= cutoff,
-            models.ProspectQuote.x_date >= grace_start,
+        # Fetch all quotes with an x_date for active prospects — projection
+        # is done in Python so we don't need complex SQL date arithmetic.
+        q = (
+            db.session.query(models.ProspectQuote)
+            .join(models.Prospect, models.ProspectQuote.prospect_id == models.Prospect.id)
+            .filter(models.ProspectQuote.x_date.isnot(None))
         )
-    )
 
-    if lob_filter:
-        q = q.filter(models.ProspectQuote.lob == lob_filter)
+        if lob_filter:
+            q = q.filter(models.ProspectQuote.lob == lob_filter)
 
-    if prospect_status:
-        q = q.filter(models.Prospect.status == prospect_status)
-    else:
-        # Default: exclude won/lost prospects
-        q = q.filter(models.Prospect.status.notin_(['won', 'lost']))
+        if prospect_status:
+            q = q.filter(models.Prospect.status == prospect_status)
+        else:
+            q = q.filter(models.Prospect.status.notin_(['won', 'lost']))
 
-    # Exclude do-not-solicit prospects
-    q = q.filter(models.Prospect.do_not_solicit == False)  # noqa: E712
+        q = q.filter(models.Prospect.do_not_solicit == False)  # noqa: E712
 
-    quotes = q.order_by(models.ProspectQuote.x_date.asc()).all()
+        all_quotes = q.all()
 
-    result = []
-    for pq in quotes:
-        p = pq.prospect
-        xd = pq.x_date
-        days_remaining = (xd - date.today()).days if xd else None
-        result.append({
-            **pq.to_dict(),
-            'days_remaining': days_remaining,
-            'overdue': days_remaining is not None and days_remaining < 0,
-            'prospect': {
-                'id': p.id,
-                'display_name': p.display_name,
-                'status': p.status,
-                'do_not_solicit': p.do_not_solicit,
-                'emails': p.emails or [],
-                'phones': p.phones or [],
-            },
-        })
+        result = []
+        for pq in all_quotes:
+            projected = _project_x_date(pq.x_date, today)
+            if not (grace_start <= projected <= cutoff):
+                continue
 
-    return jsonify({'success': True, 'data': result})
+            days_remaining = (projected - today).days
+            p = pq.prospect
+            result.append({
+                **pq.to_dict(),
+                # Override x_date with the upcoming anniversary so the UI
+                # displays the correct date without confusing the user
+                'x_date': projected.isoformat(),
+                'original_x_date': pq.x_date.isoformat() if pq.x_date else None,
+                'days_remaining': days_remaining,
+                'overdue': days_remaining < 0,
+                'prospect': {
+                    'id': p.id,
+                    'display_name': p.display_name,
+                    'status': p.status,
+                    'do_not_solicit': p.do_not_solicit,
+                    'emails': p.emails or [],
+                    'phones': p.phones or [],
+                },
+            })
+
+        result.sort(key=lambda r: r['x_date'])
+        return jsonify({'success': True, 'data': result})
+
+    except Exception as exc:
+        return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
 
 
 # ─── Utilities ────────────────────────────────────────────────────────────────
@@ -513,3 +524,23 @@ def _to_decimal(value):
         return float(value)
     except (ValueError, TypeError):
         return None
+
+
+def _project_x_date(x_date: date, today: date) -> date:
+    """Return the next upcoming annual occurrence of x_date.
+
+    If 2025-07-25 is stored and today is 2026-07-04, this returns 2026-07-25.
+    Handles Feb 29 in non-leap years by clamping to Feb 28.
+    """
+    def try_replace(year: int) -> date:
+        try:
+            return x_date.replace(year=year)
+        except ValueError:
+            # Feb 29 → Feb 28 in non-leap year
+            return x_date.replace(year=year, day=28)
+
+    projected = try_replace(today.year)
+    # If this year's occurrence is already more than 14 days past, use next year
+    if projected < today - timedelta(days=14):
+        projected = try_replace(today.year + 1)
+    return projected

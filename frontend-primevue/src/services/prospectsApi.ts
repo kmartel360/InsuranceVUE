@@ -30,6 +30,10 @@ export type ProspectQuoteInput = Omit<ProspectQuote, "id" | "prospect_id" | "cre
 
 /** Flat record returned by GET /prospects/x-dates */
 export interface XDateRecord extends ProspectQuote {
+  /** Next upcoming annual occurrence of the stored x_date */
+  x_date: string;
+  /** The raw x_date as stored on the quote (may be a prior year) */
+  original_x_date: string | null;
   days_remaining: number | null;
   /** True when x_date is in the past (within the 14-day grace window) */
   overdue: boolean;
