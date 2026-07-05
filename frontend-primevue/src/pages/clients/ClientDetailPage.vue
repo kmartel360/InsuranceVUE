@@ -23,35 +23,64 @@
       </template>
 
       <div v-if="client" class="space-y-5">
-        <!-- Page header -->
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div class="flex min-w-0 items-start gap-2.5 sm:gap-3">
-            <Button
-              icon="pi pi-arrow-left"
-              text
-              rounded
-              severity="secondary"
-              class="h-11 w-11 shrink-0"
-              aria-label="Back to clients"
-              @click="router.push({ name: 'clients' })"
-            />
-            <div class="min-w-0">
-              <h2 class="text-2xl font-bold leading-tight text-balance text-surface-900 m-0">
-                {{ client.name }}
-              </h2>
+        <!-- Page header — name + inline identity + actions in one block -->
+        <div class="flex items-start gap-3">
+          <Button
+            icon="pi pi-arrow-left"
+            text
+            rounded
+            severity="secondary"
+            class="h-9 w-9 shrink-0 mt-0.5"
+            aria-label="Back to clients"
+            @click="router.push({ name: 'clients' })"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <div class="min-w-0">
+                <h2 class="text-2xl font-bold leading-tight text-balance text-surface-900 m-0">
+                  {{ client.name }}
+                </h2>
+                <!-- Inline identity chips -->
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
+                  <!-- Active / Inactive -->
+                  <span class="inline-flex items-center gap-1.5">
+                    <span
+                      class="h-2 w-2 rounded-full shrink-0"
+                      :class="client.active ? 'bg-emerald-500' : 'bg-red-400'"
+                    />
+                    <span
+                      class="text-xs font-semibold"
+                      :class="client.active ? 'text-emerald-700' : 'text-red-600'"
+                    >{{ client.active ? 'Active' : 'Inactive' }}</span>
+                  </span>
+                  <span class="text-surface-300 select-none">·</span>
+                  <!-- Type -->
+                  <span class="text-xs font-medium text-surface-500">
+                    {{ client.customer_type === 'commercial' ? 'Commercial' : 'Personal' }}
+                  </span>
+                  <span class="text-surface-300 select-none">·</span>
+                  <!-- Customer code -->
+                  <button
+                    class="text-xs font-mono text-surface-400 hover:text-surface-600 transition-colors cursor-pointer border-none bg-transparent p-0"
+                    v-tooltip.top="'Change customer code'"
+                    @click="showChangeCodeDialog = true"
+                  >{{ client.customer_code }}</button>
+                </div>
+              </div>
+              <!-- Actions -->
+              <div class="shrink-0">
+                <Button
+                  label="Actions"
+                  icon="pi pi-chevron-down"
+                  icon-pos="right"
+                  severity="secondary"
+                  outlined
+                  class="h-9"
+                  @click="actionsMenu.toggle($event)"
+                />
+                <Menu ref="actionsMenu" :model="actionItems" popup />
+              </div>
             </div>
-          </div>
-          <div class="flex w-full shrink-0 lg:w-auto">
-            <Button
-              label="Actions"
-              icon="pi pi-chevron-down"
-              icon-pos="right"
-              severity="secondary"
-              outlined
-              class="h-11 w-full justify-center lg:w-auto"
-              @click="actionsMenu.toggle($event)"
-            />
-            <Menu ref="actionsMenu" :model="actionItems" popup />
           </div>
         </div>
 
@@ -67,44 +96,6 @@
             />
           </div>
         </Message>
-
-        <!-- Client identity card -->
-        <Card class="detail-card">
-          <template #content>
-            <div
-              class="-m-5 grid overflow-hidden rounded-lg divide-y divide-surface-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-            >
-              <div class="flex flex-col gap-1 px-5 py-4">
-                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-                  Status
-                </p>
-                <Tag
-                  :value="client.active ? 'Active' : 'Inactive'"
-                  :severity="client.active ? 'success' : 'danger'"
-                  class="text-xs! self-start"
-                />
-              </div>
-              <div class="flex flex-col gap-1 px-5 py-4">
-                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-                  Type
-                </p>
-                <Tag
-                  :value="client.customer_type === 'commercial' ? 'Commercial' : 'Personal'"
-                  :severity="client.customer_type === 'commercial' ? 'warn' : 'info'"
-                  class="text-xs! self-start"
-                />
-              </div>
-              <div class="flex flex-col gap-1 px-5 py-4">
-                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-                  Code
-                </p>
-                <p class="text-sm font-semibold tabular-nums text-surface-900 m-0">
-                  {{ client.customer_code }}
-                </p>
-              </div>
-            </div>
-          </template>
-        </Card>
 
         <!-- Info grid -->
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
