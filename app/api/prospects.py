@@ -426,6 +426,48 @@ def delete_prospect_quote(prospect_id, quote_id):
         return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
 
 
+@api_bp.route('/prospects/<int:prospect_id>/log-email', methods=['POST'])
+def log_prospect_email(prospect_id):
+    """Append a timestamped note to the prospect and optionally advance the quote x_date.
+
+    Body JSON:
+      subject    str   — email subject line (included in the note)
+      quote_id   int?  — if provided and re_xdate is true, advances x_date to next year
+      re_xdate   bool? — when true, updates quote.x_date to the next annual occurrence
+    """
+    prospect = models.Prospect.query.get(prospect_id)
+    if not prospect:
+        return _prospect_not_found()
+    try:
+        body = request.get_json() or {}
+        subject  = (body.get('subject') or '').strip()
+        quote_id = body.get('quote_id')
+        re_xdate = bool(body.get('re_xdate', False))
+
+        today = date.today()
+        note_line = f"[{today.isoformat()}] Email sent: {subject}" if subject else f"[{today.isoformat()}] Email sent"
+
+        existing = (prospect.notes or '').rstrip()
+        prospect.notes = f"{existing}\n{note_line}" if existing else note_line
+        prospect.updated_at = datetime.utcnow()
+
+        if re_xdate and quote_id:
+            pq = models.ProspectQuote.query.filter_by(
+                id=quote_id, prospect_id=prospect_id
+            ).first()
+            if pq and pq.x_date:
+                # Advance x_date to the next annual occurrence
+                projected = _project_x_date(pq.x_date, today)
+                pq.x_date = projected
+                pq.updated_at = datetime.utcnow()
+
+        db.session.commit()
+        return jsonify({'success': True, 'notes': prospect.notes})
+    except Exception as exc:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': 'Server error', 'message': str(exc)}), 500
+
+
 # ─── X-Dates Dashboard ────────────────────────────────────────────────────────
 
 @api_bp.route('/prospects/x-dates', methods=['GET'])

@@ -71,6 +71,7 @@ declare module 'vue' {
     PhoneEmailEditor: typeof import('./components/ui/PhoneEmailEditor.vue')['default']
     PolicyActionDialog: typeof import('./components/policies/PolicyActionDialog.vue')['default']
     ProgressSpinner: typeof import('primevue/progressspinner')['default']
+    ProspectEmailDialog: typeof import('./components/prospects/ProspectEmailDialog.vue')['default']
     ProspectPdfImportDialog: typeof import('./components/prospects/ProspectPdfImportDialog.vue')['default']
     ProspectQuoteDialog: typeof import('./components/prospects/ProspectQuoteDialog.vue')['default']
     RadioButton: typeof import('primevue/radiobutton')['default']

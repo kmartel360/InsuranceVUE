@@ -194,4 +194,21 @@ export const prospectsApi = {
       .get<{ success: boolean; data: XDateRecord[] }>("/prospects/x-dates", { params })
       .then((r) => r.data.data);
   },
+
+  /**
+   * Append a "Email sent" note to the prospect and optionally advance the quote x_date.
+   * Call this after opening the mail client — it does NOT send the email itself.
+   */
+  logEmail(
+    prospectId: number,
+    opts: { subject?: string; quoteId?: number; reXDate?: boolean },
+  ): Promise<{ notes: string }> {
+    return api
+      .post<{ success: boolean; notes: string }>(`/prospects/${prospectId}/log-email`, {
+        subject: opts.subject,
+        quote_id: opts.quoteId,
+        re_xdate: opts.reXDate ?? false,
+      })
+      .then((r) => r.data);
+  },
 };

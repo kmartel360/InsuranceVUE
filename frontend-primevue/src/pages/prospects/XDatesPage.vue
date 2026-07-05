@@ -144,7 +144,7 @@
               severity="secondary"
               v-tooltip.top="'Send email'"
               :disabled="!firstEmail(r.prospect.emails)"
-              @click="sendEmail(r)"
+              @click="openEmailDialog(r)"
             />
             <Button
               icon="pi pi-arrow-right"
@@ -160,6 +160,14 @@
       </Column>
     </DataTable>
   </div>
+
+  <!-- Email compose dialog -->
+  <ProspectEmailDialog
+    v-if="emailRecord"
+    v-model="showEmailDialog"
+    :record="emailRecord"
+    @sent="load"
+  />
 </template>
 
 <script setup lang="ts">
@@ -172,7 +180,7 @@ import Select from "primevue/select";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import { prospectsApi, type XDateRecord } from "@/services/prospectsApi";
-import { openMailto } from "@/utils/tauri";
+import ProspectEmailDialog from "@/components/prospects/ProspectEmailDialog.vue";
 
 const toast = useToast();
 
@@ -180,6 +188,13 @@ const records = ref<XDateRecord[]>([]);
 const loading = ref(false);
 const filterDays = ref(45);
 const filterLob = ref<string | null>(null);
+const showEmailDialog = ref(false);
+const emailRecord = ref<XDateRecord | null>(null);
+
+function openEmailDialog(r: XDateRecord) {
+  emailRecord.value = r;
+  showEmailDialog.value = true;
+}
 
 const dayOptions = [
   { label: "Next 30 days", value: 30 },
@@ -230,22 +245,5 @@ function quoteStatusSeverity(status: string): "success" | "warn" | "danger" | "s
 
 function firstEmail(emails: Array<{ email: string }>): string | null {
   return emails?.[0]?.email ?? null;
-}
-
-async function sendEmail(r: XDateRecord) {
-  const email = firstEmail(r.prospect.emails);
-  if (!email) return;
-
-  const subject = `Your ${r.lob} insurance renewal — ${r.x_date}`;
-  const body =
-    `Hi ${r.prospect.display_name},\n\n` +
-    `Your ${r.lob} policy with ${r.current_insurer ?? "your current insurer"} ` +
-    `is due for renewal on ${r.x_date}.\n\n` +
-    (r.quoted_premium
-      ? `We have a competitive quote for you at $${Number(r.quoted_premium).toFixed(2)}.\n\n`
-      : "") +
-    `Please don't hesitate to reach out if you have any questions.\n\nKind regards`;
-
-  await openMailto(email, subject, body);
 }
 </script>
