@@ -105,12 +105,13 @@ api.interceptors.response.use(
     const originalRequest = error.config as RetryConfig;
     const url = originalRequest?.url ?? "";
 
-    // Don't attempt refresh for login/refresh endpoints or already-retried requests
+    // Don't attempt refresh for login/verify/refresh endpoints or already-retried requests
     const skipRefresh =
       !error.response ||
       error.response.status !== 401 ||
       originalRequest?._retry ||
       url.includes("/auth/login") ||
+      url.includes("/auth/verify") ||
       url.includes("/auth/refresh");
 
     if (skipRefresh) return Promise.reject(error);

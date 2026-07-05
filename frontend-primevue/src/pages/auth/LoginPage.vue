@@ -38,7 +38,7 @@
                 :invalid="!!errors.password"
                 input-class="w-full"
                 class="w-full"
-                :pt="{ input: { autocomplete: 'current-password' } }"
+                :input-props="{ autocomplete: 'current-password' }"
               />
               <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
             </div>
