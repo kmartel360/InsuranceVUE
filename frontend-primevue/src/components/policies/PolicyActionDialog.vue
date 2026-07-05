@@ -191,7 +191,13 @@
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
               Statement Month{{ action === "policy_change" ? " *" : "" }}
             </label>
-            <InputText v-model="form.statement_month" type="month" class="w-full" />
+            <InputText
+              v-model="form.statement_month"
+              placeholder="YYYY-MM"
+              maxlength="7"
+              class="w-full"
+              @blur="normalizeStatementMonth"
+            />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
@@ -604,6 +610,51 @@ function onHide() {
 
 function close() {
   emit("update:modelValue", false);
+}
+
+/** Normalise a loosely-typed statement month entry to YYYY-MM on blur.
+ *  Accepts: "06", "6", "06/2026", "2026-06", "Jun 2026", "June 2026", etc.
+ *  Leaves the value unchanged if it already matches YYYY-MM or is empty.
+ */
+function normalizeStatementMonth() {
+  const raw = (form.value.statement_month ?? "").trim();
+  if (!raw) return;
+
+  // Already correct format
+  if (/^\d{4}-\d{2}$/.test(raw)) return;
+
+  const now = new Date();
+
+  // Just a month number: "06" or "6"
+  const monthOnly = raw.match(/^(\d{1,2})$/);
+  if (monthOnly) {
+    const m = String(monthOnly[1]).padStart(2, "0");
+    form.value.statement_month = `${now.getFullYear()}-${m}`;
+    return;
+  }
+
+  // MM/YYYY or MM-YYYY
+  const mSlashY = raw.match(/^(\d{1,2})[\/\-](\d{4})$/);
+  if (mSlashY) {
+    form.value.statement_month = `${mSlashY[2]}-${String(mSlashY[1]).padStart(2, "0")}`;
+    return;
+  }
+
+  // Month name (Jan/January) + optional year
+  const MONTHS: Record<string, string> = {
+    jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+    jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+  };
+  const monthName = raw.match(/^([a-zA-Z]+)\s*(\d{4})?$/);
+  if (monthName) {
+    const key = monthName[1].slice(0, 3).toLowerCase();
+    const m = MONTHS[key];
+    if (m) {
+      const y = monthName[2] ?? String(now.getFullYear());
+      form.value.statement_month = `${y}-${m}`;
+      return;
+    }
+  }
 }
 
 async function submit() {

@@ -18,12 +18,13 @@
               <label for="email" class="text-sm font-medium text-surface-700">Email</label>
               <InputText
                 id="email"
+                name="email"
                 v-model="form.email"
                 type="email"
                 placeholder="you@example.com"
                 :invalid="!!errors.email"
                 class="w-full"
-                autocomplete="username"
+                autocomplete="email"
               />
               <small v-if="errors.email" class="text-red-500">{{ errors.email }}</small>
             </div>
@@ -38,7 +39,7 @@
                 :invalid="!!errors.password"
                 input-class="w-full"
                 class="w-full"
-                :input-props="{ autocomplete: 'current-password' }"
+                :input-props="{ name: 'password', autocomplete: 'current-password' }"
               />
               <small v-if="errors.password" class="text-red-500">{{ errors.password }}</small>
             </div>
