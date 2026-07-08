@@ -141,6 +141,31 @@ def create_app(config_object=Config):
         if not csrf_cookie or csrf_cookie != csrf_header:
             return _jsonify({'error': 'CSRF validation failed'}), 403
 
+    # ── One-time startup migrations ───────────────────────────────────────────
+    # Run after all blueprints are registered so DB models and services are ready.
+    @app.before_request
+    def _run_startup_migrations():
+        """Run idempotent one-time migrations on the first real request."""
+        # Use a module-level flag so this only fires once per process lifetime,
+        # not once per request.
+        if getattr(app, '_startup_migrations_done', False):
+            return
+        app._startup_migrations_done = True  # type: ignore[attr-defined]
+        try:
+            from app.utils.migrate_client_dirs import run as _migrate_dirs
+            result = _migrate_dirs()
+            if not result.get('already_done'):
+                import logging
+                logging.getLogger(__name__).info(
+                    'Client-dir migration: renamed=%d db_rows=%d errors=%d',
+                    result.get('renamed', 0),
+                    result.get('db_rows', 0),
+                    len(result.get('errors', [])),
+                )
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('Startup migration failed (non-fatal)')
+
     # CLI helper: create DB tables
     @app.cli.command('init-db')
     @click.option('--seed', is_flag=True, help='Seed reference data after creating tables')

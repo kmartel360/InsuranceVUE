@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
+import { api } from "@/services/api";
 
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -30,6 +31,7 @@ const toast = useToast();
 const loading = ref(true);
 const saving = ref<number | null>(null); // id of setting being saved
 const clearing = ref(false);
+const migratingDirs = ref(false);
 const activeTab = ref("documents");
 
 /** All settings grouped by category as returned by the API. */
@@ -230,6 +232,28 @@ async function clearCache() {
   }
 }
 
+async function migrateClientDirs(force = false) {
+  migratingDirs.value = true;
+  try {
+    const { data } = await api.post("/system-settings/migrate-client-dirs", { force });
+    const r = data.data;
+    if (r.already_done && !force) {
+      toast.add({ severity: "info", summary: "Already done", detail: "Directory migration was already completed.", life: 4000 });
+    } else {
+      toast.add({
+        severity: "success",
+        summary: "Migration complete",
+        detail: `Renamed ${r.renamed} director${r.renamed === 1 ? 'y' : 'ies'}, updated ${r.db_rows} DB record${r.db_rows === 1 ? '' : 's'}.`,
+        life: 5000,
+      });
+    }
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Migration failed", life: 4000 });
+  } finally {
+    migratingDirs.value = false;
+  }
+}
+
 // ─── Tab change resets unsaved dirty state warning ───────────────────────────
 const unsavedOnCurrentTab = computed(() =>
   currentSettings.value.some((s) => dirty.value.has(s.id)),
@@ -250,6 +274,15 @@ const unsavedOnCurrentTab = computed(() =>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <Button
+          label="Rename Client Dirs"
+          icon="pi pi-folder"
+          severity="secondary"
+          size="small"
+          :loading="migratingDirs"
+          v-tooltip.left="'Rename client doc directories from {code}_{name} to {name}_{code} format'"
+          @click="migrateClientDirs()"
+        />
         <Button
           label="Clear Cache"
           icon="pi pi-refresh"

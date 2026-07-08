@@ -267,4 +267,25 @@ def clear_settings_cache():
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
+@api_bp.route('/system-settings/migrate-client-dirs', methods=['POST'])
+def migrate_client_dirs():
+    """Re-run the client directory rename migration (admin only).
+
+    Renames directories from ``{code}_{name}/`` to ``{name}_{code}/`` and
+    updates all Document.file_path records.  Pass ``{"force": true}`` in the
+    body to re-run even if the migration flag is already set.
+    """
+    err = require_admin()
+    if err:
+        return err
+    try:
+        force = (request.get_json(silent=True) or {}).get('force', False)
+        from app.utils.migrate_client_dirs import run as _run
+        result = _run(force=bool(force))
+        return jsonify({'success': True, 'data': result})
+    except Exception as exc:
+        logger.exception('Client-dir migration failed')
+        return jsonify({'success': False, 'error': str(exc)}), 500
+
+
 
