@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy.sql import table, column
 from datetime import datetime
 
-revision = 'seed_prospect_email_templates_001'
+revision = 'seed_xdate_email_tpls_001'
 down_revision = 'add_prospect_quotes_001'
 branch_labels = None
 depends_on = None
