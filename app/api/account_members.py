@@ -106,8 +106,8 @@ def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_
             return
         old_sanitized = DocumentService.sanitize_client_name(old_name)
         new_sanitized = DocumentService.sanitize_client_name(new_name)
-        old_dir_name = f"{customer_code}_{old_sanitized}"
-        new_dir_name = f"{customer_code}_{new_sanitized}"
+        old_dir_name = old_sanitized
+        new_dir_name = new_sanitized
         old_dir = base / old_dir_name
         new_dir = base / new_dir_name
         if old_dir.exists() and not new_dir.exists():

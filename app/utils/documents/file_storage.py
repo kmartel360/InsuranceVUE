@@ -103,9 +103,9 @@ class FileStorageService:
         """
         if client_name:
             sanitized = cls.sanitize_client_name(client_name)
-            dir_name = f"{client_customer_code}_{sanitized}"
+            dir_name = sanitized          # name-only — no code prefix
         else:
-            dir_name = client_customer_code
+            dir_name = client_customer_code  # fallback when no name is available
 
         if policy_number:
             policy_folder = (
@@ -246,30 +246,13 @@ class FileStorageService:
         old_customer_code: str,
         new_customer_code: str,
     ) -> int:
-        """Rename client document directories after a customer-code change.
+        """Customer-code changes no longer require renaming the directory on disk
+        because the directory name is now based solely on the client's name.
 
-        Handles directories named ``{old_code}`` or ``{old_code}_{anything}``.
-
-        Returns:
-            Number of directories renamed.
+        This method is kept for API compatibility but always returns 0.
+        Call ``_rename_client_dir_if_changed`` instead when the *name* changes.
         """
-        upload_dir = cls._get_upload_dir()
-        if not upload_dir.exists():
-            return 0
-
-        dirs_renamed = 0
-        for entry in list(upload_dir.iterdir()):
-            if not entry.is_dir():
-                continue
-            name = entry.name
-            if name == old_customer_code or name.startswith(old_customer_code + '_'):
-                suffix = name[len(old_customer_code):]
-                new_path = upload_dir / (new_customer_code + suffix)
-                if not new_path.exists():
-                    entry.rename(new_path)
-                    dirs_renamed += 1
-                    logger.info("rename_client_directory: %s → %s", entry, new_path)
-        return dirs_renamed
+        return 0
 
     @classmethod
     def create_policy_directory(
