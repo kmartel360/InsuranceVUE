@@ -34,14 +34,18 @@ _CODE_PREFIX = re.compile(r'^(\d{6})_(.+)$')   # matches "158317_Martel_Kevin"
 _CODE_ONLY   = re.compile(r'^(\d{6})$')         # matches "073582"
 
 
-def _strip_prefix(dir_name: str) -> tuple[str, str] | None:
-    """Return (customer_code, new_name) with the code prefix removed.
+def _to_new_name(dir_name: str) -> tuple[str, str] | None:
+    """Return (old_name, new_name) converting from {code}_{name} to {name}_{code}.
 
-    Returns ``None`` if the name does not match the old format.
+    Returns ``None`` if the directory is already in the new format or is code-only.
     """
     m = _CODE_PREFIX.match(dir_name)
     if m:
-        return m.group(1), m.group(2)   # (code, name-without-prefix)
+        code, name = m.group(1), m.group(2)
+        # Skip if already in new format: name ends with _{code}
+        if name.endswith(f'_{code}'):
+            return None
+        return dir_name, f'{name}_{code}'
     return None
 
 
@@ -73,45 +77,19 @@ def run(dry_run: bool = False) -> None:
         dirs = sorted(upload_dir.iterdir())
         renamed = 0
         skipped = 0
-        conflicts = 0
         db_rows = 0
 
-        # First pass: collect all planned renames and detect conflicts
-        # { new_name: [old_name, ...] }
-        planned: dict[str, list[tuple[str, str]]] = {}  # new_name → [(old_name, code)]
         for entry in dirs:
             if not entry.is_dir():
                 continue
-            result = _strip_prefix(entry.name)
+
+            result = _to_new_name(entry.name)
             if result is None:
-                continue
-            code, base_name = result
-            planned.setdefault(base_name, []).append((entry.name, code))
-
-        # Where multiple old dirs map to the same new name, append _{code} suffix
-        # to all of them so every directory stays unique.
-        rename_map: dict[str, str] = {}   # old_name → new_name
-        for base_name, entries in planned.items():
-            if len(entries) == 1:
-                old_name, _code = entries[0]
-                rename_map[old_name] = base_name
-            else:
-                # Conflict: append _{code} suffix to each
-                for old_name, code in entries:
-                    rename_map[old_name] = f"{base_name}_{code}"
-                    print(f"  NOTE  '{old_name}' conflicts → using suffix: '{base_name}_{code}'")
-
-        # Second pass: execute renames
-        for entry in sorted(upload_dir.iterdir()):
-            if not entry.is_dir():
-                continue
-            old_name = entry.name
-            if old_name not in rename_map:
-                print(f"  SKIP  {old_name!r}  (already new format or code-only)")
+                print(f"  SKIP  {entry.name!r}  (already new format or code-only)")
                 skipped += 1
                 continue
 
-            new_name = rename_map[old_name]
+            old_name, new_name = result
             new_path = upload_dir / new_name
 
             if new_path.exists() and new_path != entry:

@@ -103,7 +103,7 @@ class FileStorageService:
         """
         if client_name:
             sanitized = cls.sanitize_client_name(client_name)
-            dir_name = sanitized          # name-only — no code prefix
+            dir_name = f"{sanitized}_{client_customer_code}"  # name first, code suffix
         else:
             dir_name = client_customer_code  # fallback when no name is available
 
