@@ -31,7 +31,7 @@ const toast = useToast();
 const confirm = useConfirm();
 const saving = ref(false);
 const loadingGoogle = ref(false);
-const syncGoogleOnSave = ref(false);
+const gcCreateLoading = ref(false);
 
 interface LinkedGoogleContact extends GoogleContact {
   linked_member_id: number | null;
@@ -46,6 +46,37 @@ const gcFindResults = ref<GoogleContact[]>([]);
 const gcFindSelected = ref<GoogleContact | null>(null);
 const gcFindSearched = ref(false);
 const gcLinkLoading = ref(false);
+
+// Editable mirror of Google's data (bidirectional sync)
+const googleEditForm = ref({
+  given_name: "",
+  family_name: "",
+  organization: "",
+  dob: "",
+  emails: [] as { type: string; value: string }[],
+  phones: [] as { type: string; value: string }[],
+  address1: "",
+  city: "",
+  province: "",
+  postal_code: "",
+});
+
+function initGoogleEditForm() {
+  const gc = linkedContact.value;
+  if (!gc) return;
+  googleEditForm.value = {
+    given_name: gc.given_name ?? "",
+    family_name: gc.family_name ?? "",
+    organization: gc.organization ?? "",
+    dob: gc.google_dob ?? "",
+    emails: gc.emails.map((e) => ({ type: e.type || "home", value: e.value })),
+    phones: gc.phone_numbers.map((p) => ({ type: p.type || "mobile", value: p.value })),
+    address1: gc.google_address1 ?? "",
+    city: gc.google_city ?? "",
+    province: gc.google_province ?? "",
+    postal_code: gc.google_postal_code ?? "",
+  };
+}
 
 const emptyForm = () => ({
   member_type: "insured" as "insured" | "contact" | "entity",
@@ -161,36 +192,55 @@ function ensurePrimaryAddress(): AddressEntry {
 
 function copyGoogleName(field: "first_name" | "last_name" | "dob") {
   if (!linkedContact.value) return;
-  if (field === "first_name") form.value.first_name = linkedContact.value.given_name ?? "";
-  if (field === "last_name") form.value.last_name = linkedContact.value.family_name ?? "";
+  if (field === "first_name") form.value.first_name = googleEditForm.value.given_name;
+  if (field === "last_name") form.value.last_name = googleEditForm.value.family_name;
   if (field === "dob") {
-    form.value.dob = linkedContact.value.google_dob ? new Date(linkedContact.value.google_dob) : null;
+    form.value.dob = googleEditForm.value.dob ? new Date(googleEditForm.value.dob) : null;
   }
+}
+
+function pushNameToGoogle(field: "first_name" | "last_name" | "dob") {
+  if (field === "first_name") googleEditForm.value.given_name = form.value.first_name;
+  if (field === "last_name") googleEditForm.value.family_name = form.value.last_name;
+  if (field === "dob") googleEditForm.value.dob = form.value.dob ? form.value.dob.toISOString().slice(0, 10) : "";
 }
 
 function copyGooglePhones() {
   if (!linkedContact.value) return;
-  formPhones.value = linkedContact.value.phone_numbers.map((phone) => ({
-    type: phone.type || "mobile",
-    number: phone.value,
-  }));
+  formPhones.value = googleEditForm.value.phones.map((p) => ({ type: p.type || "mobile", number: p.value }));
+}
+
+function pushPhonesToGoogle() {
+  googleEditForm.value.phones = formPhones.value
+    .filter((p) => p.number.trim())
+    .map((p) => ({ type: p.type || "mobile", value: p.number }));
 }
 
 function copyGoogleEmails() {
   if (!linkedContact.value) return;
-  formEmails.value = linkedContact.value.emails.map((email) => ({
-    type: email.type || "personal",
-    email: email.value,
-  }));
+  formEmails.value = googleEditForm.value.emails.map((e) => ({ type: e.type || "personal", email: e.value }));
+}
+
+function pushEmailsToGoogle() {
+  googleEditForm.value.emails = formEmails.value
+    .filter((e) => e.email.trim())
+    .map((e) => ({ type: e.type || "personal", value: e.email }));
 }
 
 function copyGoogleAddress() {
-  if (!linkedContact.value) return;
   const address = ensurePrimaryAddress();
-  address.address1 = linkedContact.value.google_address1 ?? "";
-  address.city = linkedContact.value.google_city ?? "";
-  address.province = linkedContact.value.google_province ?? "";
-  address.postal_code = linkedContact.value.google_postal_code ?? "";
+  address.address1 = googleEditForm.value.address1;
+  address.city = googleEditForm.value.city;
+  address.province = googleEditForm.value.province;
+  address.postal_code = googleEditForm.value.postal_code;
+}
+
+function pushAddressToGoogle() {
+  const address = formAddresses.value.find((a) => a.is_primary) ?? formAddresses.value[0];
+  googleEditForm.value.address1 = address?.address1 ?? "";
+  googleEditForm.value.city = address?.city ?? "";
+  googleEditForm.value.province = address?.province ?? "";
+  googleEditForm.value.postal_code = address?.postal_code ?? "";
 }
 
 async function loadLinkedContact() {
@@ -207,6 +257,7 @@ async function loadLinkedContact() {
       contacts.find((contact) => contact.linked_member_id === props.member?.id) ??
       contacts.find((contact) => contact.id === props.member?.google_contact_id) ??
       null;
+    initGoogleEditForm();
   } catch {
     linkedContact.value = null;
   } finally {
@@ -246,7 +297,6 @@ function populateForNew() {
   formAddresses.value = [];
   copyFromMember.value = (props.allMembers ?? []).find((member) => member.addresses?.length) ?? null;
   linkedContact.value = null;
-  syncGoogleOnSave.value = false;
 }
 
 const visible = ref(props.modelValue);
@@ -255,7 +305,6 @@ watch(
   (visibleNow) => {
     visible.value = visibleNow;
     if (visibleNow) {
-      syncGoogleOnSave.value = false;
       if (props.member) {
         populateFromMember(props.member);
         void loadLinkedContact();
@@ -339,20 +388,29 @@ async function unlinkGoogleContact() {
   try {
     await googleContactsApi.unlink(linkedContact.value.id);
     linkedContact.value = null;
-    syncGoogleOnSave.value = false;
-    toast.add({
-      severity: "success",
-      summary: "Unlinked",
-      detail: "Google contact unlinked",
-      life: 2500,
-    });
+    toast.add({ severity: "success", summary: "Unlinked", detail: "Google contact unlinked", life: 2500 });
   } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "Failed to unlink Google contact",
-      life: 3000,
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to unlink Google contact", life: 3000 });
+  }
+}
+
+async function createGoogleContact() {
+  if (!props.member) return;
+  gcCreateLoading.value = true;
+  try {
+    await googleContactsApi.createAndLink({
+      member_id: props.member.id,
+      given_name: form.value.first_name.trim() || null,
+      family_name: form.value.last_name.trim() || null,
+      phones: formPhones.value.filter((p) => p.number.trim()).map((p) => ({ value: p.number, type: p.type })),
+      emails: formEmails.value.filter((e) => e.email.trim()).map((e) => ({ value: e.email, type: e.type })),
     });
+    await loadLinkedContact();
+    toast.add({ severity: "success", summary: "Created", detail: "Google contact created and linked", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to create Google contact", life: 4000 });
+  } finally {
+    gcCreateLoading.value = false;
   }
 }
 
@@ -377,19 +435,15 @@ function buildSyncPayload() {
       postal_code: primaryAddress?.postal_code?.trim() || null,
     },
     google: {
-      given_name: form.value.first_name.trim() || null,
-      family_name: form.value.last_name.trim() || null,
-      organization: linkedContact.value?.organization ?? (entityCompanyName.value.trim() || null),
-      emails: formEmails.value
-        .filter((email) => email.email.trim())
-        .map((email) => ({ value: email.email.trim(), type: email.type || "other" })),
-      phones: formPhones.value
-        .filter((phone) => phone.number.trim())
-        .map((phone) => ({ value: phone.number.trim(), type: phone.type || "other" })),
-      address1: primaryAddress?.address1?.trim() || null,
-      city: primaryAddress?.city?.trim() || null,
-      province: primaryAddress?.province?.trim() || null,
-      postal_code: primaryAddress?.postal_code?.trim() || null,
+      given_name: googleEditForm.value.given_name.trim() || null,
+      family_name: googleEditForm.value.family_name.trim() || null,
+      organization: googleEditForm.value.organization.trim() || entityCompanyName.value.trim() || null,
+      emails: googleEditForm.value.emails.filter((e) => e.value.trim()).map((e) => ({ value: e.value.trim(), type: e.type || "other" })),
+      phones: googleEditForm.value.phones.filter((p) => p.value.trim()).map((p) => ({ value: p.value.trim(), type: p.type || "other" })),
+      address1: googleEditForm.value.address1.trim() || null,
+      city: googleEditForm.value.city.trim() || null,
+      province: googleEditForm.value.province.trim() || null,
+      postal_code: googleEditForm.value.postal_code.trim() || null,
     },
   };
 }
@@ -419,16 +473,11 @@ async function saveMember() {
       result = await clientsApi.createMember(props.customerCode, payload);
     }
 
-    if (syncGoogleOnSave.value && linkedContact.value) {
+    if (linkedContact.value) {
       try {
         await googleContactsApi.syncUpdate(linkedContact.value.id, buildSyncPayload());
       } catch {
-        toast.add({
-          severity: "warn",
-          summary: "Saved",
-          detail: "Member saved, but sync to Google failed.",
-          life: 4000,
-        });
+        toast.add({ severity: "warn", summary: "Saved", detail: "Member saved, but sync to Google failed.", life: 4000 });
       }
     }
 
@@ -490,7 +539,7 @@ function deleteMember() {
               <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5 truncate">
                 {{ linkedContact.display_name || "(no name)" }}
               </p>
-              <p class="text-xs text-surface-400 m-0">Linked and ready to sync</p>
+              <p class="text-xs text-surface-400 m-0">Linked — edits below sync to Google on Save</p>
             </template>
             <template v-else>
               <p class="text-sm text-surface-500 m-0 mt-0.5">No Google contact linked</p>
@@ -506,15 +555,24 @@ function deleteMember() {
               size="small"
               @click="unlinkGoogleContact"
             />
-            <Button
-              v-else-if="props.member"
-              label="Link to Google"
-              icon="pi pi-link"
-              size="small"
-              severity="secondary"
-              outlined
-              @click="primeGoogleSearch"
-            />
+            <template v-else-if="props.member">
+              <Button
+                label="Find & Link"
+                icon="pi pi-search"
+                size="small"
+                severity="secondary"
+                outlined
+                @click="primeGoogleSearch"
+              />
+              <Button
+                label="Create in Google"
+                icon="pi pi-google"
+                size="small"
+                severity="secondary"
+                :loading="gcCreateLoading"
+                @click="createGoogleContact"
+              />
+            </template>
           </div>
         </div>
 
@@ -661,86 +719,121 @@ function deleteMember() {
             </div>
           </div>
 
-          <div class="rounded-xl border border-surface-200 bg-surface-50/60 p-4 flex flex-col gap-4">
-            <div>
-              <p class="text-xs font-semibold text-primary uppercase tracking-wider m-0">Google Data</p>
-              <p class="text-sm text-surface-500 m-0 mt-0.5">Read-only reference with one-click copy.</p>
+          <div class="rounded-xl border border-blue-200 bg-blue-50/40 p-4 flex flex-col gap-4">
+            <!-- Header -->
+            <div class="flex items-center gap-2">
+              <i class="pi pi-google text-blue-500" />
+              <p class="text-xs font-semibold text-blue-700 uppercase tracking-wider m-0">Google Data</p>
+              <p class="text-xs text-blue-400 m-0 ml-auto">← copy to app &nbsp;→ push to Google</p>
             </div>
 
-            <div class="flex flex-col gap-3">
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">First Name</p>
-                    <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5">{{ linkedContact?.given_name || '—' }}</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGoogleName('first_name')" />
+            <!-- Name -->
+            <div class="flex flex-col gap-2">
+              <div class="grid grid-cols-[1fr_36px_1fr] items-end gap-1.5">
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 m-0">App First</p>
+                  <p class="text-sm text-surface-800 truncate m-0">{{ form.first_name || '—' }}</p>
+                </div>
+                <div class="flex flex-col gap-0.5 items-center pb-0.5">
+                  <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'← Copy from Google'" @click="copyGoogleName('first_name')" />
+                  <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'→ Push to Google'" @click="pushNameToGoogle('first_name')" />
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-1 m-0">Google Given</p>
+                  <InputText v-model="googleEditForm.given_name" class="w-full" size="small" placeholder="Given name" />
                 </div>
               </div>
 
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Last Name</p>
-                    <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5">{{ linkedContact?.family_name || '—' }}</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGoogleName('last_name')" />
+              <div class="grid grid-cols-[1fr_36px_1fr] items-end gap-1.5">
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 m-0">App Last</p>
+                  <p class="text-sm text-surface-800 truncate m-0">{{ form.last_name || '—' }}</p>
+                </div>
+                <div class="flex flex-col gap-0.5 items-center pb-0.5">
+                  <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'← Copy from Google'" @click="copyGoogleName('last_name')" />
+                  <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'→ Push to Google'" @click="pushNameToGoogle('last_name')" />
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-1 m-0">Google Family</p>
+                  <InputText v-model="googleEditForm.family_name" class="w-full" size="small" placeholder="Family name" />
                 </div>
               </div>
 
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Date of Birth</p>
-                    <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5">{{ linkedContact?.google_dob || '—' }}</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGoogleName('dob')" />
+              <!-- DOB -->
+              <div class="grid grid-cols-[1fr_36px_1fr] items-end gap-1.5">
+                <div>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 m-0">App DOB</p>
+                  <p class="text-sm text-surface-800 m-0">{{ form.dob ? form.dob.toISOString().slice(0,10) : '—' }}</p>
+                </div>
+                <div class="flex flex-col gap-0.5 items-center pb-0.5">
+                  <Button icon="pi pi-arrow-left" text rounded size="small" v-tooltip.top="'← Copy from Google'" @click="copyGoogleName('dob')" />
+                  <Button icon="pi pi-arrow-right" text rounded size="small" v-tooltip.top="'→ Push to Google'" @click="pushNameToGoogle('dob')" />
+                </div>
+                <div>
+                  <p class="text-xs font-semibold text-blue-500 uppercase tracking-wider mb-1 m-0">Google DOB</p>
+                  <InputText v-model="googleEditForm.dob" class="w-full" size="small" placeholder="YYYY-MM-DD" />
                 </div>
               </div>
+            </div>
 
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Phones</p>
-                    <p class="text-sm text-surface-500 m-0 mt-0.5">{{ linkedContact?.phone_numbers?.length || 0 }} Google phone(s)</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGooglePhones" />
+            <Divider class="my-0" />
+
+            <!-- Phones -->
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Phones</p>
+                <div class="flex gap-1">
+                  <Button label="← App" size="small" text severity="secondary" class="text-xs!" @click="copyGooglePhones" />
+                  <Button label="Push →" size="small" text severity="secondary" class="text-xs!" @click="pushPhonesToGoogle" />
                 </div>
-                <div v-if="linkedContact?.phone_numbers?.length" class="flex flex-col gap-1">
-                  <div v-for="phone in linkedContact.phone_numbers" :key="phone.type + phone.value" class="text-sm text-surface-700">
-                    {{ phone.value }}
-                    <span class="text-xs text-surface-400 uppercase ml-1">{{ phone.type }}</span>
-                  </div>
-                </div>
-                <p v-else class="text-sm text-surface-400 m-0">No phone numbers</p>
               </div>
-
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Emails</p>
-                    <p class="text-sm text-surface-500 m-0 mt-0.5">{{ linkedContact?.emails?.length || 0 }} Google email(s)</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGoogleEmails" />
+              <div class="flex flex-col gap-1.5">
+                <div v-for="(p, i) in googleEditForm.phones" :key="i" class="flex gap-1.5 items-center">
+                  <InputText v-model="p.type" class="w-20 shrink-0" size="small" placeholder="mobile" />
+                  <InputText v-model="p.value" class="flex-1" size="small" placeholder="number" />
+                  <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="googleEditForm.phones.splice(i,1)" />
                 </div>
-                <div v-if="linkedContact?.emails?.length" class="flex flex-col gap-1">
-                  <div v-for="email in linkedContact.emails" :key="email.type + email.value" class="text-sm text-surface-700 break-all">
-                    {{ email.value }}
-                    <span class="text-xs text-surface-400 uppercase ml-1">{{ email.type }}</span>
-                  </div>
-                </div>
-                <p v-else class="text-sm text-surface-400 m-0">No email addresses</p>
+                <Button label="Add" icon="pi pi-plus" text size="small" class="self-start text-xs!" @click="googleEditForm.phones.push({type:'mobile',value:''})" />
               </div>
+            </div>
 
-              <div class="rounded-lg bg-surface-0/80 border border-surface-200 p-3 flex flex-col gap-2">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Address</p>
-                    <p class="text-sm text-surface-700 m-0 mt-0.5">{{ linkedContact?.google_address1 || '—' }}</p>
-                    <p class="text-sm text-surface-700 m-0">{{ [linkedContact?.google_city, linkedContact?.google_province, linkedContact?.google_postal_code].filter(Boolean).join(', ') || '—' }}</p>
-                  </div>
-                  <Button icon="pi pi-arrow-left" text rounded size="small" @click="copyGoogleAddress" />
+            <Divider class="my-0" />
+
+            <!-- Emails -->
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Emails</p>
+                <div class="flex gap-1">
+                  <Button label="← App" size="small" text severity="secondary" class="text-xs!" @click="copyGoogleEmails" />
+                  <Button label="Push →" size="small" text severity="secondary" class="text-xs!" @click="pushEmailsToGoogle" />
                 </div>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div v-for="(e, i) in googleEditForm.emails" :key="i" class="flex gap-1.5 items-center">
+                  <InputText v-model="e.type" class="w-20 shrink-0" size="small" placeholder="home" />
+                  <InputText v-model="e.value" class="flex-1" size="small" placeholder="email" />
+                  <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="googleEditForm.emails.splice(i,1)" />
+                </div>
+                <Button label="Add" icon="pi pi-plus" text size="small" class="self-start text-xs!" @click="googleEditForm.emails.push({type:'home',value:''})" />
+              </div>
+            </div>
+
+            <Divider class="my-0" />
+
+            <!-- Address -->
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Address</p>
+                <div class="flex gap-1">
+                  <Button label="← App" size="small" text severity="secondary" class="text-xs!" @click="copyGoogleAddress" />
+                  <Button label="Push →" size="small" text severity="secondary" class="text-xs!" @click="pushAddressToGoogle" />
+                </div>
+              </div>
+              <InputText v-model="googleEditForm.address1" class="w-full" size="small" placeholder="Street address" />
+              <div class="grid grid-cols-3 gap-1.5">
+                <InputText v-model="googleEditForm.city" class="w-full" size="small" placeholder="City" />
+                <InputText v-model="googleEditForm.province" class="w-full" size="small" placeholder="Prov" />
+                <InputText v-model="googleEditForm.postal_code" class="w-full" size="small" placeholder="Postal" />
               </div>
             </div>
           </div>
@@ -868,10 +961,9 @@ function deleteMember() {
     <template #footer>
       <div class="flex items-center gap-2 w-full">
         <Button v-if="isEditing" label="Delete" icon="pi pi-trash" severity="danger" text @click="deleteMember" class="mr-auto" />
-        <div v-if="showGooglePanel" class="mr-auto flex items-center gap-2">
-          <Checkbox v-model="syncGoogleOnSave" binary inputId="syncGoogleOnSave" />
-          <label for="syncGoogleOnSave" class="text-sm text-surface-700 cursor-pointer">Sync saved changes to Google</label>
-        </div>
+        <span v-if="showGooglePanel" class="text-xs text-blue-500 mr-auto">
+          <i class="pi pi-google mr-1" />Google will be updated on Save
+        </span>
         <Button label="Cancel" severity="secondary" @click="visible = false" />
         <Button label="Save" icon="pi pi-check" :loading="saving" :disabled="isEntity ? !form.company_name?.trim() : !form.first_name.trim()" @click="saveMember" />
       </div>
