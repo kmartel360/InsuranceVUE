@@ -224,7 +224,7 @@ def _parse_driver_page(text: str) -> Dict:
         "occupation": None,
         "current_carrier": None,
         "continuously_insured_since": None, "current_company_since": None,
-        "claims": [], "convictions": [],
+        "claims": [], "convictions": [], "lapses": [],
     }
 
     lines = _non_empty(text)
@@ -368,6 +368,7 @@ def _parse_driver_page(text: str) -> Dict:
 
     driver["claims"] = _parse_claims_section(text)
     driver["convictions"] = _parse_convictions_section(text)
+    driver["lapses"] = _parse_lapses_section(text)
     return driver
 
 
@@ -469,9 +470,64 @@ def _parse_convictions_section(text: str) -> List[Dict]:
 
     return convictions
 
-class AppliedSystemsExtractor:
+
+def _parse_lapses_section(text: str) -> List[Dict]:
     """
-    Extracts OntarioVehicle and OntarioDriver records from an Applied Systems
+    Parse the Lapses section of an Applied Systems driver page.
+
+    Text-layer format (one data line then one label line):
+        Cancelled due to Defaulting Policy Payment  01/11/2026  4  07/13/2026
+        Description  Date  Duration months  Re-Instate Date
+    """
+    lapses = []
+
+    m = re.search(r"\bLapses\b", text, re.IGNORECASE)
+    if not m:
+        return lapses
+
+    lapse_lines = _non_empty(text[m.start():])
+
+    for i, line in enumerate(lapse_lines):
+        # Label row pattern: "Description  Date  Duration months  Re-Instate Date"
+        if re.search(r"Description\s+Date\s+Duration", line, re.IGNORECASE):
+            if i == 0:
+                continue
+            data_line = lapse_lines[i - 1]
+            if re.search(r"^Lapses$|Description\s+Date", data_line, re.IGNORECASE):
+                continue
+            # Parse: <description>  <MM/DD/YYYY>  <duration>  <MM/DD/YYYY>
+            dm = re.search(
+                r"^(.+?)\s+(\d{1,2}/\d{2}/\d{4})\s+(\d+)\s+(\d{1,2}/\d{2}/\d{4})\s*$",
+                data_line, re.IGNORECASE
+            )
+            if dm:
+                lapses.append({
+                    "id": _uid(),
+                    "description": dm.group(1).strip(),
+                    "date": _parse_date(dm.group(2)),
+                    "duration_months": int(dm.group(3)),
+                    "reinstate_date": _parse_date(dm.group(4)),
+                })
+            else:
+                # Fallback: no reinstate date (still active lapse)
+                dm2 = re.search(
+                    r"^(.+?)\s+(\d{1,2}/\d{2}/\d{4})\s+(\d+)\s*$",
+                    data_line, re.IGNORECASE
+                )
+                if dm2:
+                    lapses.append({
+                        "id": _uid(),
+                        "description": dm2.group(1).strip(),
+                        "date": _parse_date(dm2.group(2)),
+                        "duration_months": int(dm2.group(3)),
+                        "reinstate_date": None,
+                    })
+
+    return lapses
+
+
+class AppliedSystemsExtractor:
+    """Extracts OntarioVehicle and OntarioDriver records from an Applied Systems
     auto-coverage printout PDF (text-layer format, printed via Microsoft Print
     to PDF or equivalent).
     """
@@ -631,11 +687,9 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
     if phone_idx is not None and email_idx is not None and phone_idx < email_idx:
         addr_lines = lines[phone_idx + 1 : email_idx]
         for addr_line in addr_lines:
-            # Street address: starts with digits
             if re.match(r"^\d+\s+.{4,}", addr_line) and not info["address"]:
                 info["address"] = addr_line.strip()
                 continue
-            # City, Province Postal: e.g. "NORTH YORK, ON M3H 5T7"
             city_m = re.match(
                 r"^([A-Za-z][A-Za-z '\-]+),\s*([A-Z]{2})\s+([A-Z]\d[A-Z]\s*\d[A-Z]\d)$",
                 addr_line.strip(), re.IGNORECASE
@@ -644,10 +698,38 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
                 info["city"] = city_m.group(1).strip().title()
                 info["province"] = city_m.group(2).upper()
                 info["postal_code"] = city_m.group(3).upper()
-                # Ensure space in postal code
                 pc = re.sub(r"\s+", "", info["postal_code"])
                 if len(pc) == 6:
                     info["postal_code"] = f"{pc[:3]} {pc[3:]}"
+
+    # Fallback: use Fax: / Policy Information as boundaries when no personal phone/email
+    if not info["address"]:
+        fax_i = next(
+            (i for i, ln in enumerate(lines) if re.search(r"Fax\s*:", ln, re.IGNORECASE)),
+            None,
+        )
+        if fax_i is not None:
+            pi_i = next(
+                (i for i, ln in enumerate(lines[fax_i + 1 :], fax_i + 1)
+                 if re.search(r"Policy\s+Information", ln, re.IGNORECASE)),
+                None,
+            )
+            if pi_i is not None:
+                for al in lines[fax_i + 1 : pi_i]:
+                    if re.search(r"@", al):
+                        continue
+                    if re.match(r"^\d+\s+.{4,}", al) and not info["address"]:
+                        info["address"] = al.strip()
+                        continue
+                    cm = re.match(
+                        r"^([A-Za-z][A-Za-z '\-]+),\s*([A-Z]{2})\s+([A-Z]\d[A-Z]\s*\d[A-Z]\d)$",
+                        al.strip(), re.IGNORECASE,
+                    )
+                    if cm and not info["city"]:
+                        info["city"] = cm.group(1).strip().title()
+                        info["province"] = cm.group(2).upper()
+                        pc = re.sub(r"\s+", "", cm.group(3).upper())
+                        info["postal_code"] = f"{pc[:3]} {pc[3:]}" if len(pc) == 6 else pc
 
     return info
 
