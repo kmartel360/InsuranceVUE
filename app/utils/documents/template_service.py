@@ -630,7 +630,7 @@ class TemplateService:
             else:
                 # ── Word/Jinja2 path: docxtpl → LibreOffice PDF ────────────────────
                 doc = DocxTemplate(template.template_path)
-                doc.render(context)
+                doc.render(context, autoescape=True)
 
                 temp_docx_path = output_path.replace('.pdf', '.docx')
                 doc.save(temp_docx_path)
