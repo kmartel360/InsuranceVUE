@@ -198,6 +198,14 @@ export type AccountMemberPayload = Omit<
   "id" | "customer_code" | "google_contact_id" | "created_at" | "updated_at"
 >;
 
+export interface ImportedQuotePreview {
+  quote_type: "auto" | "home";
+  summary: Record<string, unknown>;
+  premium: number | null;
+  policy_number: string;
+  extracted: Record<string, unknown>;
+}
+
 export interface MemberRelationshipType {
   id: number;
   code: string;
@@ -324,4 +332,19 @@ export const clientsApi = {
       })
       .then((r) => r.data.data);
   },
-};
+  importQuotePreview(customerCode: string, file: File, quoteType: 'auto' | 'home') {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('quote_type', quoteType);
+    return api
+      .post<{ success: boolean; data: ImportedQuotePreview }>(`/clients/${customerCode}/quotes/import-pdf`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data.data);
+  },
+
+  createImportedQuote(customerCode: string, payload: { quote_type: 'auto' | 'home'; extracted: Record<string, unknown>; policy_number?: string; start_date?: string | null; expiry_date?: string | null }) {
+    return api
+      .post<{ success: boolean; data: { policy: Policy; quote_type: 'auto' | 'home'; premium: number | null } }>(`/clients/${customerCode}/quotes/import`, payload)
+      .then((r) => r.data.data);
+  },};

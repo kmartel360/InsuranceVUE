@@ -15,11 +15,180 @@ from marshmallow import ValidationError
 import models
 from datetime import datetime, date
 from decimal import Decimal
+import os
+import tempfile
+from app.services.quote_import_service import build_quote_policy_payload
 
 policy_schema = PolicySchema()
 policies_schema = PolicySchema(many=True)
 policy_action_schema = PolicyActionSchema()
 logger = logging.getLogger(__name__)
+
+
+def _resolve_policy_user_context():
+    current_user = get_current_user()
+    if not current_user:
+        return None, None
+
+    resolved_branch_id = current_user.branch_id
+    if not resolved_branch_id:
+        uca = UserCommissionAgreement.query.filter_by(
+            user_id=current_user.id, is_active=True
+        ).order_by(UserCommissionAgreement.id.desc()).first()
+        if uca:
+            resolved_branch_id = uca.branch_id
+
+    return resolved_branch_id, current_user.id
+
+
+def _build_policy_number(customer_code: str, quote_type: str) -> str:
+    base = f"QTE-{quote_type[:3].upper()}-{customer_code}"
+    timestamp = datetime.utcnow().strftime('%Y%m%d%H%M%S')
+    candidate = f"{base}-{timestamp}"
+    while models.Policy.query.filter_by(policy_number=candidate).first():
+        candidate = f"{base}-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{os.urandom(2).hex()}"
+    return candidate
+
+
+@api_bp.route('/clients/<customer_code>/quotes/import-pdf', methods=['POST'])
+def import_quote_preview(customer_code):
+    """Extract quote data from an uploaded PDF and return a preview payload without saving."""
+    client = models.Client.query.filter_by(customer_code=customer_code).first()
+    if not client:
+        return jsonify({'success': False, 'error': 'Client not found'}), 404
+
+    if 'file' not in request.files:
+        return jsonify({'success': False, 'error': 'No file provided'}), 400
+
+    quote_type = (request.form.get('quote_type') or 'auto').strip().lower()
+    if quote_type not in {'auto', 'home'}:
+        return jsonify({'success': False, 'error': 'Unsupported quote type'}), 400
+
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'success': False, 'error': 'No file selected'}), 400
+    if not file.filename.lower().endswith('.pdf'):
+        return jsonify({'success': False, 'error': 'File must be a PDF'}), 400
+
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='wb', suffix='.pdf', delete=False) as tmp:
+            temp_path = tmp.name
+            file.save(temp_path)
+
+        if quote_type == 'auto':
+            from app.services.applied_systems_auto_extractor import AppliedSystemsExtractor
+            extracted = AppliedSystemsExtractor(temp_path).extract_all()
+            summary = {
+                'vehicles': len(extracted.get('vehicles', []) or []),
+                'drivers': len(extracted.get('drivers', []) or []),
+                'carrier': (extracted.get('quoted_premiums') or [{}])[0].get('carrier') if extracted.get('quoted_premiums') else None,
+            }
+        else:
+            from app.services.applied_systems_home_extractor import AppliedSystemsHomeExtractor
+            extracted = AppliedSystemsHomeExtractor(temp_path).extract_all()
+            summary = {
+                'insured_name': extracted.get('insured_name'),
+                'location': extracted.get('location'),
+                'carrier': extracted.get('quoted_carrier'),
+            }
+
+        payload = build_quote_policy_payload(
+            extracted=extracted,
+            quote_type=quote_type,
+            customer_code=customer_code,
+            policy_number=_build_policy_number(customer_code, quote_type),
+        )
+
+        return jsonify({
+            'success': True,
+            'data': {
+                'quote_type': quote_type,
+                'summary': summary,
+                'premium': payload['premium'],
+                'policy_number': payload['policy_number'],
+                'extracted': extracted,
+            },
+        })
+    except Exception as exc:
+        logger.exception('Failed to extract quote PDF for %s', customer_code)
+        return jsonify({'success': False, 'error': 'Failed to extract quote data', 'message': str(exc)}), 500
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+@api_bp.route('/clients/<customer_code>/quotes/import', methods=['POST'])
+def import_quote(customer_code):
+    """Create an unissued quote policy from extracted quote data."""
+    client = models.Client.query.filter_by(customer_code=customer_code).first()
+    if not client:
+        return jsonify({'success': False, 'error': 'Client not found'}), 404
+
+    data = request.get_json() or {}
+    quote_type = (data.get('quote_type') or 'auto').strip().lower()
+    if quote_type not in {'auto', 'home'}:
+        return jsonify({'success': False, 'error': 'Unsupported quote type'}), 400
+
+    extracted = data.get('extracted') or {}
+    policy_number = (data.get('policy_number') or _build_policy_number(customer_code, quote_type)).strip()
+    payload = build_quote_policy_payload(
+        extracted=extracted,
+        quote_type=quote_type,
+        customer_code=customer_code,
+        policy_number=policy_number,
+        start_date=data.get('start_date'),
+        expiry_date=data.get('expiry_date'),
+    )
+
+    branch_id, writing_user_id = _resolve_policy_user_context()
+    policy = models.Policy(
+        client_customer_code=customer_code,
+        policy_number=policy_number,
+        premium=payload.get('premium'),
+        latest_premium=payload.get('premium'),
+        policy_status='pending',
+        issued_at=None,
+        branch_id=branch_id,
+        writing_user_id=writing_user_id,
+        start_date=date.today(),
+        expiry_date=date.today().replace(year=date.today().year + 1),
+    )
+
+    db.session.add(policy)
+    db.session.flush()
+
+    if quote_type == 'auto':
+        auto_coverage = models.AutoCoverage(policy_id=policy.id, vehicles=(extracted.get('vehicles') or []))
+        db.session.add(auto_coverage)
+    else:
+        home_coverage = models.HomeCoverage(policy_id=policy.id, coverage_data=extracted)
+        db.session.add(home_coverage)
+
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('Failed to create imported quote for %s', customer_code)
+        return jsonify({'success': False, 'error': 'Failed to create quote', 'message': str(exc)}), 500
+
+    try:
+        DocumentService.create_policy_directory(
+            client_customer_code=client.customer_code,
+            client_name=client.name or customer_code,
+            policy_number=policy.policy_number,
+        )
+    except Exception as exc:
+        logger.warning('Could not create policy directory for imported quote %s: %s', policy.id, exc)
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'policy': policy_schema.dump(policy),
+            'quote_type': quote_type,
+            'premium': payload.get('premium'),
+        },
+    })
 
 
 @api_bp.route('/policies', methods=['GET'])

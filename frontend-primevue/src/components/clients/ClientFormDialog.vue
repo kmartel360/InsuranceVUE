@@ -486,6 +486,7 @@ import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
 import { clientsApi, type Client, type AccountMember, type PhoneEntry, type EmailEntry } from "@/services/clientsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
+import { buildCommercialMemberPayload } from "./clientFormPayload";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -795,19 +796,21 @@ async function submit() {
 
     // 2. Create member(s)
     if (f.customer_type === "commercial") {
-      await clientsApi.createMember(saved.customer_code, {
-        member_type: "entity",
-        company_name: entityName.value.trim() || null,
-        relationship: null,
-        first_name: null,
-        last_name: null,
-        dob: null,
-        phones: [],
-        emails: [],
-        addresses: [],
-        is_primary: true,
-        notes: f.notes.trim() || null,
-      });
+      await clientsApi.createMember(
+        saved.customer_code,
+        buildCommercialMemberPayload({
+          companyName: entityName.value,
+          phones: newMember.value.phones,
+          emails: newMember.value.emails,
+          address1: newMember.value.address1,
+          address2: newMember.value.address2,
+          city: newMember.value.city,
+          province: newMember.value.province,
+          postal_code: newMember.value.postal_code,
+          isPrimary: true,
+          notes: f.notes,
+        }),
+      );
     } else if (memberMode.value === "search" && selectedExistingMember.value) {
       const src = selectedExistingMember.value;
       await clientsApi.createMember(saved.customer_code, {

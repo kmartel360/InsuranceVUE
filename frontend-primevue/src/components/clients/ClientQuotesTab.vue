@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
-import type { Policy } from "@/services/clientsApi";
+import { clientsApi, type ImportedQuotePreview, type Policy } from "@/services/clientsApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
@@ -18,6 +18,18 @@ const issuingQuote = ref<Policy | null>(null);
 const showDeleteConfirm = ref(false);
 const deletingQuote = ref<Policy | null>(null);
 const deleteLoading = ref(false);
+const quoteFileInput = ref<HTMLInputElement | null>(null);
+const quoteImportLoading = ref(false);
+const showImportDialog = ref(false);
+const quoteImportType = ref<'auto' | 'home'>('auto');
+const importPreview = ref<ImportedQuotePreview | null>(null);
+const importError = ref<string | null>(null);
+const creatingImportedQuote = ref(false);
+
+const quoteTypeOptions = computed(() => [
+  { label: 'Auto', value: 'auto' },
+  { label: 'Home', value: 'home' },
+]);
 
 function onEditQuote(q: Policy) {
   editingQuote.value = q;
@@ -85,10 +97,70 @@ async function onDeleteQuote() {
     deleteLoading.value = false;
   }
 }
+
+function onQuoteImportSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  void importQuoteFile(file);
+  if (quoteFileInput.value) quoteFileInput.value.value = "";
+}
+
+async function importQuoteFile(file: File) {
+  quoteImportLoading.value = true;
+  importError.value = null;
+  try {
+    const preview = await clientsApi.importQuotePreview(props.customerCode, file, quoteImportType.value);
+    importPreview.value = preview;
+    showImportDialog.value = true;
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    importError.value = resp?.error ?? resp?.message ?? "Unable to import this quote PDF.";
+  } finally {
+    quoteImportLoading.value = false;
+  }
+}
+
+async function confirmQuoteImport() {
+  if (!importPreview.value) return;
+  creatingImportedQuote.value = true;
+  try {
+    await clientsApi.createImportedQuote(props.customerCode, {
+      quote_type: importPreview.value.quote_type,
+      extracted: importPreview.value.extracted,
+      policy_number: importPreview.value.policy_number,
+    });
+    showImportDialog.value = false;
+    toast.add({ severity: "success", summary: "Quote Imported", detail: "The imported quote is now available in Quotes.", life: 4000 });
+    emit("reload");
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    toast.add({ severity: "error", summary: "Import Failed", detail: resp?.error ?? resp?.message ?? "Unable to create the imported quote.", life: 5000 });
+  } finally {
+    creatingImportedQuote.value = false;
+  }
+}
 </script>
 
 <template>
   <div>
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <div class="text-sm text-surface-500">Imported quotes appear here as pending policies.</div>
+      <div class="flex items-center gap-2">
+        <Select
+          v-model="quoteImportType"
+          :options="quoteTypeOptions"
+          option-label="label"
+          option-value="value"
+          class="w-32"
+          size="small"
+        />
+        <input ref="quoteFileInput" type="file" accept=".pdf" class="hidden" @change="onQuoteImportSelected" />
+        <Button label="Import Quote" icon="pi pi-upload" size="small" :loading="quoteImportLoading" @click="quoteFileInput?.click()" />
+      </div>
+    </div>
+
     <DataTable :value="quotes" data-key="id" size="small" striped-rows>
       <template #empty>
         <div class="text-center py-8 text-surface-400 text-sm">
@@ -171,6 +243,56 @@ async function onDeleteQuote() {
       @success="onIssueSuccess"
       @error="onIssueError"
     />
+    <Dialog
+      v-model:visible="showImportDialog"
+      header="Review Imported Quote"
+      :style="{ width: 'min(640px, calc(100vw - 2rem))' }"
+      modal
+      :closable="!creatingImportedQuote"
+    >
+      <div v-if="importPreview" class="space-y-4">
+        <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">Quote preview</p>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p class="text-xs text-surface-400 m-0">Type</p>
+              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.quote_type === 'home' ? 'Home' : 'Auto' }}</p>
+            </div>
+            <div>
+              <p class="text-xs text-surface-400 m-0">Premium</p>
+              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.premium != null ? formatCurrency(importPreview.premium) : '—' }}</p>
+            </div>
+            <div>
+              <p class="text-xs text-surface-400 m-0">Policy #</p>
+              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.policy_number }}</p>
+            </div>
+            <div>
+              <p class="text-xs text-surface-400 m-0">Summary</p>
+              <p class="text-sm text-surface-700 m-0">{{ importPreview.summary?.insured_name || importPreview.summary?.carrier || 'Imported quote data ready to save.' }}</p>
+            </div>
+          </div>
+        </div>
+        <div v-if="importPreview.quote_type === 'auto'" class="rounded-lg border border-surface-200 p-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">Auto import details</p>
+          <p class="text-sm text-surface-700 mt-2 m-0">
+            {{ importPreview.summary?.vehicles ?? 0 }} vehicle(s) and {{ importPreview.summary?.drivers ?? 0 }} driver(s) detected from the PDF.
+          </p>
+        </div>
+        <div v-else class="rounded-lg border border-surface-200 p-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">Home import details</p>
+          <p class="text-sm text-surface-700 mt-2 m-0">
+            {{ importPreview.summary?.insured_name || 'Home quote' }} at {{ importPreview.summary?.location || 'unknown location' }}.
+          </p>
+        </div>
+      </div>
+      <div v-else class="text-sm text-surface-500">Select a PDF to inspect an imported quote.</div>
+      <div v-if="importError" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ importError }}</div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" size="small" :disabled="creatingImportedQuote" @click="showImportDialog = false" />
+        <Button label="Import Quote" icon="pi pi-check" size="small" :loading="creatingImportedQuote" :disabled="!importPreview" @click="confirmQuoteImport" />
+      </template>
+    </Dialog>
+
     <Dialog
       v-model:visible="showDeleteConfirm"
       header="Delete Quote"
