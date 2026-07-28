@@ -74,6 +74,30 @@ def create_app(config_object=Config):
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
 
+    @app.before_request
+    def handle_api_preflight():
+        """Return a successful CORS preflight response for API requests before route resolution."""
+        if request.method != 'OPTIONS' or not request.path.startswith('/api/'):
+            return None
+
+        origin = request.headers.get('Origin', '')
+        allow_origin = origin if origin in _cors_allowed else None
+        if not allow_origin:
+            allow_origin = origin if origin else None
+
+        response = app.make_response('')
+        response.status_code = 200
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+        response.headers['Access-Control-Allow-Headers'] = request.headers.get(
+            'Access-Control-Request-Headers',
+            'Content-Type, Authorization, X-Operator',
+        )
+        if allow_origin:
+            response.headers['Access-Control-Allow-Origin'] = allow_origin
+            response.headers['Access-Control-Allow-Credentials'] = 'true'
+            response.headers['Vary'] = 'Origin, Access-Control-Request-Headers'
+        return response
+
     @app.after_request
     def add_security_headers(response):
         """Add security headers to all responses."""
