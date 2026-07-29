@@ -33,6 +33,50 @@ const importPreview = ref<ImportedQuotePreview | null>(null);
 const importError = ref<string | null>(null);
 const creatingImportedQuote = ref(false);
 
+interface LookupOption {
+  id: number;
+  name: string;
+}
+const insuranceCompanyOptions = ref<LookupOption[]>([]);
+const lineOfBusinessOptions = ref<LookupOption[]>([]);
+const loadingLookup = ref(false);
+
+interface ImportForm {
+  policy_number: string;
+  insurance_company_id: number | null;
+  line_of_business_id: number | null;
+  premium: number | null;
+  start_date: string;
+  expiry_date: string;
+}
+const importForm = ref<ImportForm>({
+  policy_number: "",
+  insurance_company_id: null,
+  line_of_business_id: null,
+  premium: null,
+  start_date: "",
+  expiry_date: "",
+});
+
+async function loadImportLookupData() {
+  if (insuranceCompanyOptions.value.length && lineOfBusinessOptions.value.length) return;
+  loadingLookup.value = true;
+  try {
+    const [companies, lobs] = await Promise.all([
+      api.get("/insurance-companies"),
+      api.get("/policy-types"),
+    ]);
+    const companiesRaw = companies.data;
+    insuranceCompanyOptions.value = Array.isArray(companiesRaw) ? companiesRaw : (companiesRaw?.data ?? []);
+    const lobRaw = lobs.data;
+    lineOfBusinessOptions.value = Array.isArray(lobRaw) ? lobRaw : (lobRaw?.data ?? []);
+  } catch {
+    // leave lookups empty; Selects just show no options
+  } finally {
+    loadingLookup.value = false;
+  }
+}
+
 const quoteTypeOptions = computed(() => [
   { label: 'Auto', value: 'auto' },
   { label: 'Home', value: 'home' },
@@ -150,6 +194,22 @@ async function importQuoteFile(file: File) {
   try {
     const preview = await clientsApi.importQuotePreview(props.customerCode, file, quoteImportType.value);
     importPreview.value = preview;
+    const today = new Date().toISOString().slice(0, 10);
+    const startDate = preview.suggested_start_date || today;
+    const expiryDate = new Date(
+      new Date(startDate).setFullYear(new Date(startDate).getFullYear() + 1),
+    )
+      .toISOString()
+      .slice(0, 10);
+    importForm.value = {
+      policy_number: preview.policy_number,
+      insurance_company_id: preview.suggested_insurance_company_id,
+      line_of_business_id: preview.suggested_line_of_business_id,
+      premium: preview.premium,
+      start_date: startDate,
+      expiry_date: expiryDate,
+    };
+    void loadImportLookupData();
     showImportDialog.value = true;
   } catch (err: unknown) {
     const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
@@ -166,7 +226,12 @@ async function confirmQuoteImport() {
     await clientsApi.createImportedQuote(props.customerCode, {
       quote_type: importPreview.value.quote_type,
       extracted: importPreview.value.extracted,
-      policy_number: importPreview.value.policy_number,
+      policy_number: importForm.value.policy_number,
+      premium: importForm.value.premium,
+      insurance_company_id: importForm.value.insurance_company_id,
+      line_of_business_id: importForm.value.line_of_business_id,
+      start_date: importForm.value.start_date || null,
+      expiry_date: importForm.value.expiry_date || null,
     });
     showImportDialog.value = false;
     toast.add({ severity: "success", summary: "Quote Imported", detail: "The imported quote is now available in Quotes.", life: 4000 });
@@ -311,23 +376,71 @@ async function confirmQuoteImport() {
     >
       <div v-if="importPreview" class="space-y-4">
         <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">Quote preview</p>
-          <div class="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <p class="text-xs text-surface-400 m-0">Type</p>
-              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.quote_type === 'home' ? 'Home' : 'Auto' }}</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">Quote details</p>
+          <p class="text-xs text-surface-400 mt-1 mb-3">
+            Pulled from the PDF — review and adjust before saving.
+          </p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
+              <p class="text-sm font-semibold text-surface-900 m-0 py-1.5">{{ importPreview.quote_type === 'home' ? 'Home' : 'Auto' }}</p>
             </div>
-            <div>
-              <p class="text-xs text-surface-400 m-0">Premium</p>
-              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.premium != null ? formatCurrency(importPreview.premium) : '—' }}</p>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Policy / Quote Number</label>
+              <InputText v-model="importForm.policy_number" class="w-full" size="small" />
             </div>
-            <div>
-              <p class="text-xs text-surface-400 m-0">Policy #</p>
-              <p class="text-sm font-semibold text-surface-900 m-0">{{ importPreview.policy_number }}</p>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurance Company</label>
+              <Select
+                v-model="importForm.insurance_company_id"
+                :options="insuranceCompanyOptions"
+                option-label="name"
+                option-value="id"
+                placeholder="Select company..."
+                class="w-full"
+                size="small"
+                :loading="loadingLookup"
+                filter
+                show-clear
+              />
             </div>
-            <div>
-              <p class="text-xs text-surface-400 m-0">Summary</p>
-              <p class="text-sm text-surface-700 m-0">{{ importPreview.summary?.insured_name || importPreview.summary?.carrier || 'Imported quote data ready to save.' }}</p>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Line of Business</label>
+              <Select
+                v-model="importForm.line_of_business_id"
+                :options="lineOfBusinessOptions"
+                option-label="name"
+                option-value="id"
+                placeholder="Select LOB..."
+                class="w-full"
+                size="small"
+                :loading="loadingLookup"
+                filter
+                show-clear
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Premium</label>
+              <InputNumber
+                v-model="importForm.premium"
+                :min="0"
+                :min-fraction-digits="2"
+                :max-fraction-digits="2"
+                prefix="$"
+                placeholder="0.00"
+                class="w-full"
+                size="small"
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Start Date</label>
+                <InputText v-model="importForm.start_date" type="date" class="w-full" size="small" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expiry Date</label>
+                <InputText v-model="importForm.expiry_date" type="date" class="w-full" size="small" />
+              </div>
             </div>
           </div>
         </div>

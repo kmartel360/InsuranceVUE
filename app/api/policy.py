@@ -92,6 +92,27 @@ def _resolve_quote_insurance_company(carrier_name):
     return None
 
 
+def _extract_quote_carrier_name(extracted: dict, quote_type: str):
+    """Pull the parsed carrier name out of extracted PDF data, regardless of
+    quote_type shape (auto uses quoted_premiums[0].carrier, home uses a
+    top-level quoted_carrier field)."""
+    if quote_type == 'auto':
+        quoted_premiums = extracted.get('quoted_premiums') or []
+        if quoted_premiums and isinstance(quoted_premiums[0], dict):
+            return quoted_premiums[0].get('carrier')
+        return None
+    return extracted.get('quoted_carrier')
+
+
+def _parse_iso_date(value):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, '%Y-%m-%d').date()
+    except (ValueError, TypeError):
+        return None
+
+
 @api_bp.route('/clients/<customer_code>/quotes/import-pdf', methods=['POST'])
 def import_quote_preview(customer_code):
     """Extract quote data from an uploaded PDF and return a preview payload without saving."""
@@ -142,6 +163,15 @@ def import_quote_preview(customer_code):
             policy_number=_build_policy_number(customer_code, quote_type),
         )
 
+        carrier_name = _extract_quote_carrier_name(extracted, quote_type)
+        line_of_business = _resolve_quote_line_of_business(quote_type)
+        insurance_company = _resolve_quote_insurance_company(carrier_name)
+        effective_date = None
+        if quote_type == 'auto':
+            quoted_premiums = extracted.get('quoted_premiums') or []
+            if quoted_premiums and isinstance(quoted_premiums[0], dict):
+                effective_date = quoted_premiums[0].get('effective_date')
+
         return jsonify({
             'success': True,
             'data': {
@@ -150,6 +180,11 @@ def import_quote_preview(customer_code):
                 'premium': payload['premium'],
                 'policy_number': payload['policy_number'],
                 'extracted': extracted,
+                'suggested_insurance_company_id': insurance_company.id if insurance_company else None,
+                'suggested_insurance_company_name': insurance_company.name if insurance_company else carrier_name,
+                'suggested_line_of_business_id': line_of_business.id if line_of_business else None,
+                'suggested_line_of_business_name': line_of_business.name if line_of_business else None,
+                'suggested_start_date': effective_date,
             },
         })
     except Exception as exc:
@@ -185,30 +220,36 @@ def import_quote(customer_code):
 
     branch_id, writing_user_id = _resolve_policy_user_context()
 
-    carrier_name = None
-    if quote_type == 'auto':
-        quoted_premiums = extracted.get('quoted_premiums') or []
-        if quoted_premiums and isinstance(quoted_premiums[0], dict):
-            carrier_name = quoted_premiums[0].get('carrier')
+    # Resolve LOB/insurer from an explicit user override (edited in the review
+    # dialog) first, falling back to best-effort auto-resolution from the PDF.
+    if data.get('insurance_company_id') is not None:
+        insurance_company = models.InsuranceCompany.query.get(data['insurance_company_id'])
     else:
-        carrier_name = extracted.get('quoted_carrier')
+        carrier_name = _extract_quote_carrier_name(extracted, quote_type)
+        insurance_company = _resolve_quote_insurance_company(carrier_name)
 
-    line_of_business = _resolve_quote_line_of_business(quote_type)
-    insurance_company = _resolve_quote_insurance_company(carrier_name)
+    if data.get('line_of_business_id') is not None:
+        line_of_business = models.LineOfBusiness.query.get(data['line_of_business_id'])
+    else:
+        line_of_business = _resolve_quote_line_of_business(quote_type)
+
+    premium = data.get('premium') if data.get('premium') is not None else payload.get('premium')
+    start_date = _parse_iso_date(data.get('start_date')) or date.today()
+    expiry_date = _parse_iso_date(data.get('expiry_date')) or date.today().replace(year=date.today().year + 1)
 
     policy = models.Policy(
         client_customer_code=customer_code,
         policy_number=policy_number,
-        premium=payload.get('premium'),
-        latest_premium=payload.get('premium'),
+        premium=premium,
+        latest_premium=premium,
         policy_status='pending',
         issued_at=None,
         branch_id=branch_id,
         writing_user_id=writing_user_id,
         line_of_business_id=line_of_business.id if line_of_business else None,
         insurance_company_id=insurance_company.id if insurance_company else None,
-        start_date=date.today(),
-        expiry_date=date.today().replace(year=date.today().year + 1),
+        start_date=start_date,
+        expiry_date=expiry_date,
     )
 
     db.session.add(policy)

@@ -213,6 +213,11 @@ export interface ImportedQuotePreview {
   premium: number | null;
   policy_number: string;
   extracted: Record<string, unknown>;
+  suggested_insurance_company_id: number | null;
+  suggested_insurance_company_name: string | null;
+  suggested_line_of_business_id: number | null;
+  suggested_line_of_business_name: string | null;
+  suggested_start_date: string | null;
 }
 
 export interface MemberRelationshipType {
@@ -352,7 +357,16 @@ export const clientsApi = {
       .then((r) => r.data.data);
   },
 
-  createImportedQuote(customerCode: string, payload: { quote_type: 'auto' | 'home'; extracted: Record<string, unknown>; policy_number?: string; start_date?: string | null; expiry_date?: string | null }) {
+  createImportedQuote(customerCode: string, payload: {
+    quote_type: 'auto' | 'home';
+    extracted: Record<string, unknown>;
+    policy_number?: string;
+    start_date?: string | null;
+    expiry_date?: string | null;
+    premium?: number | null;
+    insurance_company_id?: number | null;
+    line_of_business_id?: number | null;
+  }) {
     return api
       .post<{ success: boolean; data: { policy: Policy; quote_type: 'auto' | 'home'; premium: number | null } }>(`/clients/${customerCode}/quotes/import`, payload)
       .then((r) => r.data.data);
