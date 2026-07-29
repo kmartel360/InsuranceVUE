@@ -438,6 +438,75 @@ def sync_contacts():
         return jsonify({'success': False, 'error': err_str}), 500
 
 
+@google_contacts_bp.route('/by-member/<int:member_id>', methods=['GET'])
+def get_contact_for_member(member_id: int):
+    """Return the GoogleContact linked to this specific Member (global — not
+    scoped to any one account), or null if none. Used by the standalone
+    Member Detail page."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(
+        user_id=user.id, matched_member_id=member_id
+    ).first()
+    return jsonify({'success': True, 'data': _contact_to_dict(contact) if contact else None})
+
+
+@google_contacts_bp.route('/<int:contact_id>/link-member', methods=['POST'])
+def link_member(contact_id: int):
+    """
+    Link a Google contact directly to a Member, independent of any single
+    account (used by the global Member Detail page). Body: { member_id }.
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    body = request.get_json() or {}
+    member_id = body.get('member_id')
+    if not member_id:
+        return jsonify({'error': 'member_id is required'}), 422
+
+    member = models.AccountMember.query.get(member_id)
+    if not member:
+        return jsonify({'error': 'Member not found'}), 404
+
+    # Clear any previous Google link on that member, and any previous member
+    # link on this contact, before establishing the new one.
+    models.AccountMember.query.filter(
+        models.AccountMember.google_contact_id == contact.id,
+        models.AccountMember.id != member.id,
+    ).update({'google_contact_id': None})
+    member.google_contact_id = contact.id
+    contact.matched_member_id = member.id
+    contact.match_status = 'approved'
+
+    # Best-effort: keep the legacy matched_client_id display field populated
+    # with one of the member's currently-active accounts, if any.
+    active_link = (
+        models.AccountMemberLink.query
+        .filter_by(member_id=member.id)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .first()
+    )
+    if active_link:
+        contact.matched_client_id = active_link.customer_code
+
+    contact.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    logger.info(
+        'User %s linked Google contact %s directly to member %s',
+        user.id, contact.google_resource_name, member.id,
+    )
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
 @google_contacts_bp.route('/by-client/<string:customer_code>', methods=['GET'])
 def get_contacts_for_client(customer_code: str):
     """

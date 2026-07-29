@@ -64,45 +64,159 @@
           </template>
         </Card>
 
-        <!-- Accounts -->
-        <Card class="detail-card">
-          <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-              Accounts
-              <span class="text-xs text-surface-400 font-normal ml-1">({{ member.accounts.length }})</span>
-            </span>
-          </template>
-          <template #content>
-            <div v-if="!member.accounts.length" class="text-sm text-surface-400 py-2">
-              Not linked to any account.
-            </div>
-            <div v-else class="flex flex-col gap-2">
-              <RouterLink
-                v-for="a in member.accounts"
-                :key="a.link_id"
-                :to="`/clients/${a.customer_code}`"
-                class="rounded-lg border border-surface-200 hover:border-surface-300 px-3 py-2 no-underline transition-colors"
-                :class="a.end_date ? 'opacity-60' : ''"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-sm font-semibold text-surface-900 truncate">{{ a.name }}</span>
-                  <Tag
-                    :value="a.member_type === 'entity' ? 'Entity' : a.member_type === 'insured' ? 'Insured' : 'Contact'"
-                    :severity="a.member_type === 'entity' ? 'warn' : a.member_type === 'insured' ? 'info' : 'secondary'"
-                    class="text-xs!"
+        <div class="flex flex-col gap-4">
+          <!-- Accounts -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+                Accounts
+                <span class="text-xs text-surface-400 font-normal ml-1">({{ member.accounts.length }})</span>
+              </span>
+            </template>
+            <template #content>
+              <div v-if="!member.accounts.length" class="text-sm text-surface-400 py-2">
+                Not linked to any account.
+              </div>
+              <div v-else class="flex flex-col gap-2">
+                <RouterLink
+                  v-for="a in member.accounts"
+                  :key="a.link_id"
+                  :to="`/clients/${a.customer_code}`"
+                  class="rounded-lg border border-surface-200 hover:border-surface-300 px-3 py-2 no-underline transition-colors"
+                  :class="a.end_date ? 'opacity-60' : ''"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-surface-900 truncate">{{ a.name }}</span>
+                    <Tag
+                      :value="a.member_type === 'entity' ? 'Entity' : a.member_type === 'insured' ? 'Insured' : 'Contact'"
+                      :severity="a.member_type === 'entity' ? 'warn' : a.member_type === 'insured' ? 'info' : 'secondary'"
+                      class="text-xs!"
+                    />
+                  </div>
+                  <p class="text-xs text-surface-400 m-0 mt-0.5">
+                    {{ a.customer_type === "commercial" ? "Commercial" : "Personal" }}
+                    <span v-if="a.is_primary" class="ml-1">· Primary</span>
+                    <span v-if="a.end_date" class="ml-1 text-orange-500">· ended {{ a.end_date }}</span>
+                    <span v-else-if="!a.active" class="ml-1 text-orange-500">· inactive account</span>
+                  </p>
+                </RouterLink>
+              </div>
+            </template>
+          </Card>
+
+          <!-- Google Contact -->
+          <Card class="detail-card">
+            <template #title>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Google Contact</span>
+            </template>
+            <template #content>
+              <div v-if="loadingGoogle" class="flex justify-center py-4">
+                <ProgressSpinner style="width: 28px; height: 28px" />
+              </div>
+              <div v-else-if="!gcalConnected" class="text-sm">
+                <p class="text-surface-500 m-0 mb-2">Connect your Google account to sync contacts.</p>
+                <Button
+                  label="Connect Google Account"
+                  icon="pi pi-google"
+                  size="small"
+                  severity="secondary"
+                  @click="router.push('/activities')"
+                />
+              </div>
+              <div v-else-if="linkedContact" class="flex flex-col gap-3">
+                <div class="flex items-center gap-2.5">
+                  <Avatar
+                    :image="linkedContact.photo_url || undefined"
+                    :label="linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)"
+                    shape="circle"
+                    class="bg-primary/10! text-primary! font-bold shrink-0"
+                  />
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-surface-900 truncate">
+                      {{ linkedContact.display_name || "(no name)" }}
+                    </div>
+                    <div v-if="linkedContact.organization" class="text-xs text-surface-500 truncate">
+                      {{ linkedContact.organization }}
+                    </div>
+                  </div>
+                </div>
+                <div v-if="linkedContact.emails.length" class="text-sm text-surface-700 truncate">
+                  {{ linkedContact.emails[0]!.value }}
+                </div>
+                <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
+                  {{ linkedContact.phone_numbers[0]!.value }}
+                </div>
+                <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+              </div>
+              <div v-else class="flex flex-col gap-2">
+                <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
+                <div v-if="member.member_type !== 'entity'" class="flex gap-2 flex-wrap">
+                  <Button label="Find & Link" icon="pi pi-search" size="small" outlined @click="primeGoogleSearch" />
+                  <Button
+                    label="Create in Google"
+                    icon="pi pi-plus"
+                    size="small"
+                    :loading="gcCreateLoading"
+                    @click="createGoogleContact"
                   />
                 </div>
-                <p class="text-xs text-surface-400 m-0 mt-0.5">
-                  {{ a.customer_type === "commercial" ? "Commercial" : "Personal" }}
-                  <span v-if="a.is_primary" class="ml-1">· Primary</span>
-                  <span v-if="a.end_date" class="ml-1 text-orange-500">· ended {{ a.end_date }}</span>
-                  <span v-else-if="!a.active" class="ml-1 text-orange-500">· inactive account</span>
-                </p>
-              </RouterLink>
-            </div>
-          </template>
-        </Card>
+              </div>
+            </template>
+          </Card>
+        </div>
       </div>
+
+      <!-- Find & Link Google Contact dialog -->
+      <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
+        <div class="flex flex-col gap-3">
+          <div class="flex gap-2">
+            <InputText
+              v-model="gcFindQuery"
+              placeholder="Search Google contacts…"
+              class="flex-1"
+              @keyup.enter="searchGoogleContacts"
+            />
+            <Button icon="pi pi-search" :loading="gcFindLoading" @click="searchGoogleContacts" />
+          </div>
+          <div v-if="gcFindLoading" class="flex justify-center py-6">
+            <ProgressSpinner style="width: 28px; height: 28px" />
+          </div>
+          <div v-else-if="gcFindSearched && !gcFindResults.length" class="text-sm text-surface-400 text-center py-4">
+            No matches found
+          </div>
+          <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
+            <button
+              v-for="c in gcFindResults"
+              :key="c.id"
+              type="button"
+              class="flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors"
+              :class="
+                gcFindSelected?.id === c.id
+                  ? 'border-primary bg-primary/5'
+                  : 'border-surface-200 hover:border-surface-300'
+              "
+              @click="gcFindSelected = c"
+            >
+              <Avatar
+                :image="c.photo_url || undefined"
+                :label="c.photo_url ? undefined : gcAvatarInitials(c)"
+                shape="circle"
+                class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
+              />
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-surface-900 truncate">{{ c.display_name || "(no name)" }}</div>
+                <div class="text-xs text-surface-500 truncate">
+                  {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+        <template #footer>
+          <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
+          <Button label="Link" :disabled="!gcFindSelected" :loading="gcLinkLoading" @click="confirmGoogleLink" />
+        </template>
+      </Dialog>
 
       <!-- Policy roles -->
       <Card class="detail-card mt-4">
@@ -163,16 +277,24 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import Dialog from "primevue/dialog";
+import Avatar from "primevue/avatar";
+import InputText from "primevue/inputtext";
+import ProgressSpinner from "primevue/progressspinner";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
 import { clientsApi, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
+import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
+import { googleCalendarApi } from "@/services/googleCalendarApi";
 
 const route = useRoute();
 const router = useRouter();
+const toast = useToast();
 
 const member = ref<MemberDetail | null>(null);
 const loading = ref(false);
@@ -187,6 +309,134 @@ const displayName = computed(() => {
   return parts.join(" ") || "(unnamed)";
 });
 
+// ── Google Contact sync ────────────────────────────────────────────────────
+const gcalConnected = ref(false);
+const linkedContact = ref<GoogleContact | null>(null);
+const loadingGoogle = ref(false);
+const gcFindVisible = ref(false);
+const gcFindQuery = ref("");
+const gcFindLoading = ref(false);
+const gcFindResults = ref<GoogleContact[]>([]);
+const gcFindSelected = ref<GoogleContact | null>(null);
+const gcFindSearched = ref(false);
+const gcLinkLoading = ref(false);
+const gcCreateLoading = ref(false);
+
+function gcAvatarInitials(c: GoogleContact | null): string {
+  const name = (c?.display_name || `${c?.given_name ?? ""} ${c?.family_name ?? ""}`).trim();
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
+  );
+}
+
+async function checkGcalStatus() {
+  try {
+    const cached = localStorage.getItem("gcal_state");
+    if (cached) {
+      const { connected } = JSON.parse(cached);
+      gcalConnected.value = !!connected;
+    }
+    const r = await googleCalendarApi.getStatus();
+    gcalConnected.value = r.data.data.connected;
+  } catch {
+    /* non-critical */
+  }
+}
+
+async function loadLinkedContact() {
+  if (!gcalConnected.value) {
+    linkedContact.value = null;
+    return;
+  }
+  loadingGoogle.value = true;
+  try {
+    const r = await googleContactsApi.byMember(memberId.value);
+    linkedContact.value = r.data.data;
+  } catch {
+    linkedContact.value = null;
+  } finally {
+    loadingGoogle.value = false;
+  }
+}
+
+function primeGoogleSearch() {
+  gcFindQuery.value = displayName.value;
+  gcFindResults.value = [];
+  gcFindSelected.value = null;
+  gcFindSearched.value = false;
+  gcFindVisible.value = true;
+  if (gcFindQuery.value) void searchGoogleContacts();
+}
+
+async function searchGoogleContacts() {
+  gcFindLoading.value = true;
+  gcFindSearched.value = false;
+  try {
+    const r = await googleContactsApi.list({ search: gcFindQuery.value, per_page: 20 });
+    gcFindResults.value = r.data?.data?.contacts ?? [];
+    gcFindSearched.value = true;
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to search Google Contacts", life: 3000 });
+  } finally {
+    gcFindLoading.value = false;
+  }
+}
+
+async function confirmGoogleLink() {
+  if (!gcFindSelected.value || !member.value) return;
+  gcLinkLoading.value = true;
+  try {
+    await googleContactsApi.linkMember(gcFindSelected.value.id, member.value.id);
+    gcFindVisible.value = false;
+    await loadLinkedContact();
+    toast.add({ severity: "success", summary: "Linked", detail: "Google contact linked", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to link Google contact", life: 3000 });
+  } finally {
+    gcLinkLoading.value = false;
+  }
+}
+
+async function unlinkGoogleContact() {
+  if (!linkedContact.value) return;
+  try {
+    await googleContactsApi.unlink(linkedContact.value.id);
+    linkedContact.value = null;
+    toast.add({ severity: "success", summary: "Unlinked", detail: "Google contact unlinked", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to unlink Google contact", life: 3000 });
+  }
+}
+
+async function createGoogleContact() {
+  if (!member.value) return;
+  gcCreateLoading.value = true;
+  try {
+    await googleContactsApi.createAndLink({
+      member_id: member.value.id,
+      given_name: member.value.first_name ?? null,
+      family_name: member.value.last_name ?? null,
+      phones: (member.value.phones ?? [])
+        .filter((p) => p.number.trim())
+        .map((p) => ({ value: p.number, type: p.type })),
+      emails: (member.value.emails ?? [])
+        .filter((e) => e.email.trim())
+        .map((e) => ({ value: e.email, type: e.type })),
+    });
+    await loadLinkedContact();
+    toast.add({ severity: "success", summary: "Created", detail: "Google contact created and linked", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to create Google contact", life: 4000 });
+  } finally {
+    gcCreateLoading.value = false;
+  }
+}
+
 async function load() {
   loading.value = true;
   loadError.value = null;
@@ -199,5 +449,8 @@ async function load() {
   }
 }
 
-onMounted(load);
+onMounted(async () => {
+  await Promise.all([load(), checkGcalStatus()]);
+  await loadLinkedContact();
+});
 </script>

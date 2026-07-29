@@ -156,6 +156,21 @@ export const googleContactsApi = {
     }>(`/google-contacts/by-client/${customerCode}`);
   },
 
+  /** Fetch the Google contact linked to a specific Member (global, not account-scoped). */
+  byMember(memberId: number) {
+    return api.get<{ success: boolean; data: GoogleContact | null }>(
+      `/google-contacts/by-member/${memberId}`,
+    );
+  },
+
+  /** Link a Google contact directly to a Member, independent of any single account. */
+  linkMember(contactId: number, memberId: number) {
+    return api.post<{ success: boolean; data: GoogleContact }>(
+      `/google-contacts/${contactId}/link-member`,
+      { member_id: memberId },
+    );
+  },
+
   /** Unlink a Google contact from its matched AccountMember; resets to pending. */
   unlink(contactId: number) {
     return api.post<{ success: boolean; data: GoogleContact }>(

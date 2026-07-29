@@ -63,6 +63,11 @@
             <Column header="Name" style="min-width: 200px">
               <template #body="{ data }: { data: MemberSearchResult }">
                 <span class="text-sm font-semibold text-surface-900">{{ displayName(data) }}</span>
+                <i
+                  v-if="data.google_contact_id"
+                  class="pi pi-google text-blue-500 text-xs ml-1.5"
+                  v-tooltip.top="'Linked to Google Contact'"
+                />
               </template>
             </Column>
 
