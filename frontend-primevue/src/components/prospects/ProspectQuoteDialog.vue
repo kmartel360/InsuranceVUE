@@ -175,7 +175,7 @@ const props = defineProps<{
   modelValue: boolean;
   /** Pass null when creating a new prospect — the dialog emits a local
    *  (unsaved) quote object with a negative temp ID instead of calling the API. */
-  prospectId: number | null;
+  prospectId: string | null;
   quote?: ProspectQuote | null;
 }>();
 
@@ -342,7 +342,7 @@ async function save() {
       ...payload,
       // Negative temp ID signals "not yet saved to the DB"
       id: -Date.now(),
-      prospect_id: -1,
+      prospect_id: "",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };

@@ -168,7 +168,8 @@ def get_clients():
         'customer_code', 'name', 'customer_type', 'contact',
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
-        'active', 'created_at', 'updated_at', 'version'
+        'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
+        'created_at', 'updated_at', 'version'
     ]
     
     if include_policies:
@@ -349,12 +350,13 @@ def get_client(customer_code):
     Get a client by customer code with optional includes.
     
     Query Parameters:
-    - include: Comma-separated includes (policies, events)
+    - include: Comma-separated includes (policies, events, quotes)
     
     Examples:
     - /clients/123456
     - /clients/123456?include=policies
     - /clients/123456?include=policies,events
+    - /clients/123456?include=quotes
     """
     from sqlalchemy.orm import joinedload
     
@@ -362,6 +364,7 @@ def get_client(customer_code):
     include_param = (request.args.get('include') or '').lower()
     include_policies = 'policies' in include_param or 'policy' in include_param
     include_events = 'events' in include_param or 'event' in include_param
+    include_quotes = 'quotes' in include_param or 'quote' in include_param
     
     # Build query with eager loading for requested includes
     query = models.Client.query
@@ -385,7 +388,8 @@ def get_client(customer_code):
         'customer_code', 'name', 'customer_type', 'contact',
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
-        'active', 'created_at', 'updated_at', 'version'
+        'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
+        'created_at', 'updated_at', 'version'
     ]
     
     if include_policies:
@@ -397,6 +401,9 @@ def get_client(customer_code):
         if include_events:
             # Events will be included in policies automatically
             pass
+    
+    if include_quotes:
+        fields_to_include.append('quotes')
     
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
     schema_instance = ClientSchema(only=fields_to_include)

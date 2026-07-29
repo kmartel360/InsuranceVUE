@@ -233,34 +233,9 @@
     >
       <div class="space-y-4">
         <p class="text-sm text-surface-700 m-0">
-          Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a new client?
+          Convert <strong>{{ convertDialog.prospect?.display_name }}</strong> to a client? This
+          simply flips the record's status — no data is copied and existing quotes stay attached.
         </p>
-
-        <!-- Quote selection -->
-        <div v-if="convertDialog.prospect?.quotes?.length">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-            Carry forward as policy quotes:
-          </p>
-          <div class="space-y-2">
-            <label
-              v-for="q in convertDialog.prospect.quotes"
-              :key="q.id"
-              class="flex items-center gap-3 p-3 rounded-lg border border-surface-200 cursor-pointer hover:bg-surface-50"
-            >
-              <Checkbox v-model="convertDialog.selectedQuoteIds" :value="q.id" />
-              <div class="min-w-0">
-                <p class="text-sm font-semibold text-surface-900 m-0">
-                  {{ q.lob.toUpperCase() }}
-                  <span v-if="q.current_insurer" class="font-normal text-surface-500"> · {{ q.current_insurer }}</span>
-                </p>
-                <p class="text-xs text-surface-500 m-0">
-                  <span v-if="q.x_date">X-date: {{ q.x_date }} · </span>
-                  <span v-if="q.quoted_premium">Quoted: ${{ Number(q.quoted_premium).toFixed(2) }}</span>
-                </p>
-              </div>
-            </label>
-          </div>
-        </div>
       </div>
 
       <template #footer>
@@ -290,7 +265,6 @@ import InputText from "primevue/inputtext";
 import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
-import Checkbox from "primevue/checkbox";
 import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
 import {
   prospectsApi,
@@ -318,12 +292,10 @@ const convertDialog = ref<{
   show: boolean;
   prospect: Prospect | null;
   loading: boolean;
-  selectedQuoteIds: number[];
 }>({
   show: false,
   prospect: null,
   loading: false,
-  selectedQuoteIds: [],
 });
 
 // ─── Pipeline stages ─────────────────────────────────────────────────────────
@@ -457,20 +429,20 @@ function quoteStatusClass(status: string): string {
 // ─── Convert ──────────────────────────────────────────────────────────────────
 
 function confirmConvert(p: Prospect) {
-  convertDialog.value = { show: true, prospect: p, loading: false, selectedQuoteIds: [] };
+  convertDialog.value = { show: true, prospect: p, loading: false };
 }
 
 async function doConvert() {
   const p = convertDialog.value.prospect!;
   convertDialog.value.loading = true;
   try {
-    const res = await prospectsApi.convert(p.id, {
-      quote_ids: convertDialog.value.selectedQuoteIds,
+    const res = await prospectsApi.convert(p.id);
+    toast.add({
+      severity: "success",
+      summary: "Converted!",
+      detail: `${p.display_name} converted to client ${res.customer_code}`,
+      life: 5000,
     });
-    const detail = res.seeded_policies?.length
-      ? `${p.display_name} → client ${res.customer_code} (${res.seeded_policies.length} policy quote(s) created)`
-      : `${p.display_name} converted → client ${res.customer_code}`;
-    toast.add({ severity: "success", summary: "Converted!", detail, life: 5000 });
     convertDialog.value.show = false;
     router.push(`/clients/${res.customer_code}`);
   } catch {

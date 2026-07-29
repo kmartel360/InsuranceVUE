@@ -48,6 +48,7 @@ from app.extensions import db
 from app.utils.email_renderer import render_email_template
 from models import (
     Client,
+    ClientQuote,
     DocumentTemplate,
     EmailTemplate,
     MarketingAutomation,
@@ -56,8 +57,6 @@ from models import (
     MarketingEmailSend,
     MarketingSegment,
     Policy,
-    Prospect,
-    ProspectQuote,
 )
 
 logger = logging.getLogger(__name__)
@@ -180,38 +179,9 @@ def _get_client_emails(client: Client) -> List[str]:
     """Return all non-empty email addresses for a client."""
     emails = client.emails or []
     if isinstance(emails, list):
-        return [e.get('address', e) if isinstance(e, dict) else str(e) for e in emails if e]
+        addrs = [e.get('email', '') if isinstance(e, dict) else str(e) for e in emails]
+        return [a for a in addrs if a]
     return []
-
-
-def _get_prospect_emails(prospect: Prospect) -> List[str]:
-    """Return all non-empty email addresses for a prospect."""
-    emails = prospect.emails or []
-    if isinstance(emails, list):
-        return [e.get('address', e) if isinstance(e, dict) else str(e) for e in emails if e]
-    return []
-
-
-def _render_prospect_email(template_text: str, prospect: Prospect) -> str:
-    """Substitute {variable} placeholders in email templates with prospect fields."""
-    if not template_text:
-        return ''
-    name = prospect.display_name or ''
-    first = prospect.first_name or ''
-    last  = prospect.last_name  or ''
-    ctx   = {
-        'name':         name,
-        'first_name':   first,
-        'last_name':    last,
-        'company_name': prospect.company_name or '',
-        'email':        (_get_prospect_emails(prospect) or [''])[0],
-        'city':         prospect.city or '',
-        'province':     prospect.province or '',
-    }
-    result = template_text
-    for key, value in ctx.items():
-        result = result.replace('{' + key + '}', str(value))
-    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -759,7 +729,7 @@ def run_daily_automations():
                         db.session.commit()
 
         elif auto.trigger_type == 'welcome':
-            # Lead-nurture sequence for Prospects.
+            # Lead-nurture sequence for prospects (Client rows with is_prospect=True).
             # Config: {sequence_days: [1, 3, 7, 14]}  (default)
             sequence_days = (auto.config or {}).get('sequence_days', [1, 3, 7, 14])
             if not isinstance(sequence_days, list):
@@ -772,40 +742,41 @@ def run_daily_automations():
                 trigger_date = today  # == created_date + step_day
 
                 prospects = (
-                    Prospect.query
+                    Client.query
                     .filter(
-                        db.func.date(Prospect.created_at) == prospect_created_date,
-                        Prospect.status != 'won',
-                        Prospect.do_not_solicit == False,  # noqa: E712
+                        db.func.date(Client.created_at) == prospect_created_date,
+                        Client.is_prospect == True,  # noqa: E712
+                        Client.lifecycle_status.notin_(['won', 'lost']),
+                        Client.do_not_solicit == False,  # noqa: E712
                     )
                     .all()
                 )
 
                 for prospect in prospects:
-                    emails = _get_prospect_emails(prospect)
+                    emails = _get_client_emails(prospect)
                     if not emails:
                         continue
 
-                    # Dedup by (automation_id, prospect_id, trigger_date)
+                    # Dedup by (automation_id, client_customer_code, trigger_date)
                     already = MarketingAutomationLog.query.filter_by(
-                        automation_id = auto.id,
-                        prospect_id   = prospect.id,
-                        trigger_date  = trigger_date,
+                        automation_id        = auto.id,
+                        client_customer_code = prospect.customer_code,
+                        trigger_date         = trigger_date,
                     ).first()
                     if already:
                         skipped += 1
                         continue
 
-                    # Build a minimal context for the email renderer
-                    rendered_body = _render_prospect_email(template.body, prospect)
-                    rendered_subj = _render_prospect_email(subject, prospect)
+                    rendered_body = render_email_template(template.body, client=prospect)
+                    rendered_subj = render_email_template(subject, client=prospect)
 
                     for email in emails:
                         send_record = MarketingEmailSend(
-                            automation_id = auto.id,
-                            email_address = email,
-                            subject       = rendered_subj,
-                            status        = 'pending',
+                            automation_id         = auto.id,
+                            client_customer_code  = prospect.customer_code,
+                            email_address         = email,
+                            subject               = rendered_subj,
+                            status                = 'pending',
                         )
                         db.session.add(send_record)
                         db.session.flush()
@@ -822,45 +793,48 @@ def run_daily_automations():
                             failed_cnt += 1
 
                         log = MarketingAutomationLog(
-                            automation_id = auto.id,
-                            prospect_id   = prospect.id,
-                            trigger_date  = trigger_date,
-                            email_send_id = send_record.id,
-                            status        = 'fired' if send_record.status == 'sent' else 'failed',
+                            automation_id         = auto.id,
+                            client_customer_code  = prospect.customer_code,
+                            trigger_date          = trigger_date,
+                            email_send_id         = send_record.id,
+                            status                = 'fired' if send_record.status == 'sent' else 'failed',
                         )
                         db.session.add(log)
                         db.session.commit()
 
         elif auto.trigger_type == 'prospect_x_date':
-            # Fire N days before a ProspectQuote's X-date (policy renewal date).
+            # Fire N days before a ClientQuote's X-date (policy renewal date) for prospects.
             # Config: {"days_before": 30, "lob": "home"}  (lob is optional)
             days_before = int((auto.config or {}).get('days_before', 30))
             lob_filter  = (auto.config or {}).get('lob')  # None = all LOBs
 
             target_date = today + timedelta(days=days_before)
 
-            pq_query = (
-                ProspectQuote.query
-                .join(Prospect, ProspectQuote.prospect_id == Prospect.id)
+            cq_query = (
+                ClientQuote.query
+                .join(Client, ClientQuote.client_customer_code == Client.customer_code)
                 .filter(
-                    ProspectQuote.x_date == target_date,
-                    Prospect.do_not_solicit == False,   # noqa: E712
-                    Prospect.status.notin_(['won', 'lost']),
+                    ClientQuote.x_date == target_date,
+                    Client.is_prospect == True,   # noqa: E712
+                    Client.do_not_solicit == False,   # noqa: E712
+                    Client.lifecycle_status.notin_(['won', 'lost']),
                 )
             )
             if lob_filter:
-                pq_query = pq_query.filter(ProspectQuote.lob == lob_filter)
+                cq_query = cq_query.filter(ClientQuote.lob == lob_filter)
 
-            for pq in pq_query.all():
-                prospect = pq.prospect
-                emails = _get_prospect_emails(prospect)
+            for cq in cq_query.all():
+                prospect = cq.client
+                if not prospect:
+                    continue
+                emails = _get_client_emails(prospect)
                 if not emails:
                     continue
 
                 already = MarketingAutomationLog.query.filter_by(
-                    automation_id = auto.id,
-                    prospect_id   = prospect.id,
-                    trigger_date  = target_date,
+                    automation_id        = auto.id,
+                    client_customer_code = prospect.customer_code,
+                    trigger_date         = target_date,
                 ).first()
                 if already:
                     skipped += 1
@@ -871,25 +845,26 @@ def run_daily_automations():
                     continue
 
                 ctx_extra = {
-                    'x_date':           pq.x_date.isoformat() if pq.x_date else '',
-                    'lob':              pq.lob or '',
-                    'current_insurer':  pq.current_insurer or '',
-                    'current_premium':  str(pq.current_premium or ''),
-                    'quoted_premium':   str(pq.quoted_premium or ''),
+                    'x_date':           cq.x_date.isoformat() if cq.x_date else '',
+                    'lob':              cq.lob or '',
+                    'current_insurer':  cq.current_insurer or '',
+                    'current_premium':  str(cq.current_premium or ''),
+                    'quoted_premium':   str(cq.quoted_premium or ''),
                     'days_before':      str(days_before),
                 }
-                rendered_body = _render_prospect_email(template.body, prospect)
-                rendered_subj = _render_prospect_email(subject, prospect)
+                rendered_body = render_email_template(template.body, client=prospect)
+                rendered_subj = render_email_template(subject, client=prospect)
                 for key, val in ctx_extra.items():
                     rendered_body = rendered_body.replace('{' + key + '}', val)
                     rendered_subj = rendered_subj.replace('{' + key + '}', val)
 
                 for email in emails:
                     send_record = MarketingEmailSend(
-                        automation_id = auto.id,
-                        email_address = email,
-                        subject       = rendered_subj,
-                        status        = 'pending',
+                        automation_id        = auto.id,
+                        client_customer_code = prospect.customer_code,
+                        email_address        = email,
+                        subject              = rendered_subj,
+                        status               = 'pending',
                     )
                     db.session.add(send_record)
                     db.session.flush()
@@ -906,11 +881,11 @@ def run_daily_automations():
                         failed_cnt += 1
 
                     log = MarketingAutomationLog(
-                        automation_id = auto.id,
-                        prospect_id   = prospect.id,
-                        trigger_date  = target_date,
-                        email_send_id = send_record.id,
-                        status        = 'fired' if send_record.status == 'sent' else 'failed',
+                        automation_id        = auto.id,
+                        client_customer_code = prospect.customer_code,
+                        trigger_date         = target_date,
+                        email_send_id        = send_record.id,
+                        status               = 'fired' if send_record.status == 'sent' else 'failed',
                     )
                     db.session.add(log)
                     db.session.commit()

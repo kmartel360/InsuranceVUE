@@ -18,23 +18,6 @@
     </div>
 
     <template v-else>
-      <!-- Won badge -->
-      <div
-        v-if="prospect?.converted_client_code"
-        class="mb-5 p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-3"
-      >
-        <i class="pi pi-check-circle text-emerald-600 text-xl" />
-        <div>
-          <p class="text-sm font-semibold text-emerald-800 m-0">Converted to client</p>
-          <RouterLink
-            :to="`/clients/${prospect.converted_client_code}`"
-            class="text-sm text-emerald-700 hover:underline"
-          >
-            View client {{ prospect.converted_client_code }}
-          </RouterLink>
-        </div>
-      </div>
-
       <!-- Form -->
       <div class="space-y-5">
         <!-- Pipeline -->
@@ -378,25 +361,17 @@
         </Card>
       </div>
 
-      <!-- Convert button (top right) -->
-      <div v-if="isEdit && !prospect?.converted_client_code" class="flex items-center justify-end gap-3 mt-6">
+      <!-- Actions -->
+      <div class="flex items-center justify-end gap-3 mt-6">
         <Button label="Cancel" severity="secondary" @click="router.back()" />
         <Button
+          v-if="isEdit"
           label="Convert to Client"
           icon="pi pi-user-check"
           severity="success"
           outlined
           @click="showConvertDialog = true"
         />
-        <Button
-          :label="isEdit ? 'Save Changes' : 'Create Prospect'"
-          icon="pi pi-check"
-          :loading="saving"
-          @click="save"
-        />
-      </div>
-      <div v-else class="flex items-center justify-end gap-3 mt-6">
-        <Button label="Cancel" severity="secondary" @click="router.back()" />
         <Button
           :label="isEdit ? 'Save Changes' : 'Create Prospect'"
           icon="pi pi-check"
@@ -419,42 +394,14 @@
   <Dialog
     v-model:visible="showConvertDialog"
     header="Convert to Client"
-    :style="{ width: '500px' }"
+    :style="{ width: '480px' }"
     modal
   >
     <div class="space-y-4">
       <p class="text-sm text-surface-700 m-0">
-        This will create a new client account from this prospect's details.
+        Convert this prospect to a client? This simply flips the record's status — no data is
+        copied and any existing quotes stay attached.
       </p>
-
-      <div v-if="quotes.length > 0">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-          Select quotes to carry forward as policy quotes:
-        </p>
-        <div class="space-y-2">
-          <label
-            v-for="q in quotes"
-            :key="q.id"
-            class="flex items-center gap-3 p-3 rounded-lg border border-surface-200 cursor-pointer hover:bg-surface-50"
-          >
-            <Checkbox v-model="selectedQuoteIds" :value="q.id" :binary="false" />
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0">
-                {{ q.lob.toUpperCase() }}
-                <span v-if="q.current_insurer" class="font-normal text-surface-500"> · {{ q.current_insurer }}</span>
-              </p>
-              <p class="text-xs text-surface-500 m-0">
-                <span v-if="q.x_date">X-date: {{ q.x_date }} · </span>
-                <span v-if="q.quoted_premium">Quoted: ${{ q.quoted_premium.toFixed(2) }}</span>
-              </p>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <Message v-if="selectedQuoteIds.length > 0" severity="info" :closable="false" class="text-sm">
-        {{ selectedQuoteIds.length }} quote(s) will be created as policy quotes on the new account.
-      </Message>
     </div>
 
     <template #footer>
@@ -483,10 +430,8 @@ import DatePicker from "primevue/datepicker";
 import RadioButton from "primevue/radiobutton";
 import Textarea from "primevue/textarea";
 import ToggleSwitch from "primevue/toggleswitch";
-import Checkbox from "primevue/checkbox";
 import Card from "primevue/card";
 import Dialog from "primevue/dialog";
-import Message from "primevue/message";
 import Tag from "primevue/tag";
 import { prospectsApi, type Prospect, type ProspectInput, type ProspectQuote } from "@/services/prospectsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
@@ -497,7 +442,7 @@ const route = useRoute();
 const toast = useToast();
 const confirm = useConfirm();
 
-const id = computed(() => (route.params.id ? Number(route.params.id) : null));
+const id = computed(() => (typeof route.params.id === "string" ? route.params.id : null));
 const isEdit = computed(() => id.value !== null);
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -510,7 +455,6 @@ const quotes = ref<ProspectQuote[]>([]);
 const showQuoteDialog = ref(false);
 const editingQuote = ref<ProspectQuote | null>(null);
 const showConvertDialog = ref(false);
-const selectedQuoteIds = ref<number[]>([]);
 
 // DatePicker works with Date objects
 const followUpDate = ref<Date | null>(null);
@@ -531,7 +475,6 @@ const form = ref<ProspectInput>({
   estimated_annual_premium: null,
   do_not_solicit: false,
   notes: "",
-  lines_of_business_interest: [],
   brokerage_id: null,
   branch_id: null,
   assigned_user_id: null,
@@ -623,7 +566,6 @@ async function loadProspect() {
       estimated_annual_premium: p.estimated_annual_premium ?? null,
       do_not_solicit: p.do_not_solicit ?? false,
       notes: p.notes ?? "",
-      lines_of_business_interest: p.lines_of_business_interest ?? [],
       brokerage_id: p.brokerage_id,
       branch_id: p.branch_id,
       assigned_user_id: p.assigned_user_id,
@@ -704,13 +646,11 @@ function quoteStatusSeverity(status: string): "success" | "warn" | "danger" | "s
 async function doConvert() {
   converting.value = true;
   try {
-    const result = await prospectsApi.convert(id.value!, {
-      quote_ids: selectedQuoteIds.value,
-    });
+    const result = await prospectsApi.convert(id.value!);
     toast.add({
       severity: "success",
       summary: "Converted",
-      detail: `New client ${result.customer_code} created${result.seeded_policies.length ? ` with ${result.seeded_policies.length} policy quote(s)` : ""}.`,
+      detail: `Converted to client ${result.customer_code}.`,
       life: 5000,
     });
     showConvertDialog.value = false;

@@ -10,7 +10,7 @@ export type QuoteStatus = "draft" | "presented" | "accepted" | "declined" | "exp
 
 export interface ProspectQuote {
   id: number;
-  prospect_id: number;
+  prospect_id: string;
   lob: QuoteLob;
   x_date: string | null;
   current_insurer: string | null;
@@ -38,7 +38,7 @@ export interface XDateRecord extends ProspectQuote {
   /** True when x_date is in the past (within the 14-day grace window) */
   overdue: boolean;
   prospect: {
-    id: number;
+    id: string;
     display_name: string;
     status: ProspectStatus;
     do_not_solicit: boolean;
@@ -48,7 +48,9 @@ export interface XDateRecord extends ProspectQuote {
 }
 
 export interface Prospect {
-  id: number;
+  /** 6-digit customer_code — a prospect IS a Client row flagged is_prospect=true. */
+  id: string;
+  customer_code: string;
   brokerage_id: number | null;
   branch_id: number | null;
   assigned_user_id: number | null;
@@ -66,13 +68,15 @@ export interface Prospect {
   postal_code: string | null;
   source: ProspectSource | null;
   status: ProspectStatus;
-  lines_of_business_interest: number[];
+  lifecycle_status: string | null;
+  prospect_stage: string | null;
+  is_prospect: boolean;
+  /** Derived from this prospect's quotes' LOBs — not independently editable. */
+  lines_of_business_interest: string[];
   estimated_annual_premium: number | null;
   do_not_solicit: boolean;
   notes: string | null;
   follow_up_date: string | null;
-  converted_at: string | null;
-  converted_client_code: string | null;
   created_at: string;
   updated_at: string;
   quotes: ProspectQuote[];
@@ -95,7 +99,6 @@ export interface ProspectInput {
   do_not_solicit?: boolean;
   notes?: string | null;
   follow_up_date?: string | null;
-  lines_of_business_interest?: number[];
   brokerage_id?: number | null;
   branch_id?: number | null;
   assigned_user_id?: number | null;
@@ -118,6 +121,7 @@ export const prospectsApi = {
   list(
     params: {
       status?: ProspectStatus;
+      source?: ProspectSource;
       assigned_user_id?: number;
       brokerage_id?: number;
       branch_id?: number;
@@ -129,7 +133,7 @@ export const prospectsApi = {
     return api.get<ProspectsListResponse>("/prospects", { params }).then((r) => r.data);
   },
 
-  get(id: number): Promise<Prospect> {
+  get(id: string): Promise<Prospect> {
     return api
       .get<{ success: boolean; data: Prospect }>(`/prospects/${id}`)
       .then((r) => r.data.data);
@@ -141,49 +145,48 @@ export const prospectsApi = {
       .then((r) => r.data.data);
   },
 
-  update(id: number, data: ProspectInput): Promise<Prospect> {
+  update(id: string, data: ProspectInput): Promise<Prospect> {
     return api
       .put<{ success: boolean; data: Prospect }>(`/prospects/${id}`, data)
       .then((r) => r.data.data);
   },
 
-  delete(id: number): Promise<void> {
+  delete(id: string): Promise<void> {
     return api.delete(`/prospects/${id}`).then(() => undefined);
   },
 
-  convert(
-    id: number,
-    options: { writing_user_id?: number; quote_ids?: number[] } = {},
-  ): Promise<{ customer_code: string; seeded_policies: Array<{ policy_id: number; policy_number: string; lob: string }> }> {
+  /**
+   * Convert a prospect to a client — a pure state change (is_prospect flips to false
+   * on the same Client record). No new client is created and quotes are not copied;
+   * they already belong to this customer_code and remain as-is after conversion.
+   */
+  convert(id: string): Promise<{ customer_code: string }> {
     return api
-      .post<{ success: boolean; customer_code: string; seeded_policies: Array<{ policy_id: number; policy_number: string; lob: string }> }>(
-        `/prospects/${id}/convert`,
-        options,
-      )
+      .post<{ success: boolean; customer_code: string }>(`/prospects/${id}/convert`, {})
       .then((r) => r.data);
   },
 
   // ── Quotes ────────────────────────────────────────────────────────────────
 
-  listQuotes(prospectId: number): Promise<ProspectQuote[]> {
+  listQuotes(prospectId: string): Promise<ProspectQuote[]> {
     return api
       .get<{ success: boolean; data: ProspectQuote[] }>(`/prospects/${prospectId}/quotes`)
       .then((r) => r.data.data);
   },
 
-  createQuote(prospectId: number, data: ProspectQuoteInput): Promise<ProspectQuote> {
+  createQuote(prospectId: string, data: ProspectQuoteInput): Promise<ProspectQuote> {
     return api
       .post<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes`, data)
       .then((r) => r.data.data);
   },
 
-  updateQuote(prospectId: number, quoteId: number, data: Partial<ProspectQuoteInput>): Promise<ProspectQuote> {
+  updateQuote(prospectId: string, quoteId: number, data: Partial<ProspectQuoteInput>): Promise<ProspectQuote> {
     return api
       .put<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes/${quoteId}`, data)
       .then((r) => r.data.data);
   },
 
-  deleteQuote(prospectId: number, quoteId: number): Promise<void> {
+  deleteQuote(prospectId: string, quoteId: number): Promise<void> {
     return api.delete(`/prospects/${prospectId}/quotes/${quoteId}`).then(() => undefined);
   },
 
@@ -200,7 +203,7 @@ export const prospectsApi = {
    * Call this after opening the mail client — it does NOT send the email itself.
    */
   logEmail(
-    prospectId: number,
+    prospectId: string,
     opts: { subject?: string; quoteId?: number; reXDate?: boolean },
   ): Promise<{ notes: string }> {
     return api

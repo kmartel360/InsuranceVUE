@@ -87,6 +87,14 @@ class ClientSchema(ma.SQLAlchemySchema):
     postal_code = ma.auto_field()
     notes = ma.auto_field()
     active = ma.auto_field()
+    is_prospect = ma.auto_field()
+    lifecycle_status = ma.auto_field()
+    source = ma.auto_field()
+    prospect_stage = ma.auto_field()
+    converted_from_prospect_id = ma.auto_field()
+    do_not_solicit = ma.auto_field()
+    follow_up_date = ma.auto_field()
+    estimated_annual_premium = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 
@@ -98,6 +106,7 @@ class ClientSchema(ma.SQLAlchemySchema):
     # Optional nested relationships - only included when explicitly requested via 'only' parameter
     policies = fields.Nested('PolicySchema', many=True, dump_only=True)
     account_members = fields.Nested('AccountMemberSchema', many=True, dump_only=True)
+    quotes = fields.Nested('ClientQuoteSchema', many=True, dump_only=True)
     
     # Calculated fields - only computed when requested
     total_premium = fields.Method('calculate_total_premium', dump_only=True)
@@ -1684,92 +1693,26 @@ class InsurerStatementSchema(ma.SQLAlchemySchema):
 
 
 # ============================================================================
-# PROSPECT SCHEMA
+# CLIENT QUOTE / PROSPECT SCHEMA
 # ============================================================================
 
-class ProspectSchema(ma.SQLAlchemySchema):
-    """Schema for Prospect model - prospective clients in the sales pipeline"""
+class ClientQuoteSchema(ma.SQLAlchemySchema):
+    """Schema for ClientQuote model."""
     class Meta:
-        model = models.Prospect
+        model = models.ClientQuote
         load_instance = True
 
     id = ma.auto_field(dump_only=True)
-    brokerage_id = ma.auto_field()
-    branch_id = ma.auto_field()
-    assigned_user_id = ma.auto_field()
-    # Computed display name (Python property, not a DB column)
-    display_name = fields.Function(lambda obj: obj.display_name, dump_only=True)
-    # assigned_user_name is built in Prospect.to_dict() — replicate here
-    assigned_user_name = fields.Function(
-        lambda obj: (
-            obj.assigned_user_rel.personal_info.first_name + ' ' + obj.assigned_user_rel.personal_info.last_name
-            if obj.assigned_user_rel and getattr(obj.assigned_user_rel, 'personal_info', None)
-            else obj.assigned_user_rel.email if obj.assigned_user_rel else None
-        ),
-        dump_only=True,
-    )
-    customer_type = ma.auto_field(validate=validate.OneOf(['personal', 'commercial']))
-    first_name = ma.auto_field(validate=validate.Length(max=64))
-    last_name = ma.auto_field(validate=validate.Length(max=64))
-    company_name = ma.auto_field(validate=validate.Length(max=128))
-    phones = fields.Raw()
-    emails = fields.Raw()
-    address = ma.auto_field(validate=validate.Length(max=512))
-    city = ma.auto_field(validate=validate.Length(max=128))
-    province = ma.auto_field(validate=validate.Length(max=64))
-    postal_code = ma.auto_field(validate=validate.Length(max=32))
-    source = ma.auto_field(validate=validate.OneOf(['referral', 'cold_call', 'web', 'walk_in', 'other']))
-    status = ma.auto_field(validate=validate.OneOf(['new', 'contacted', 'quoted', 'won', 'lost']))
-    lines_of_business_interest = fields.Raw()
-    estimated_annual_premium = ma.auto_field()
-    do_not_solicit = ma.auto_field()
-    notes = ma.auto_field()
-    follow_up_date = ma.auto_field()
-    converted_at = ma.auto_field(dump_only=True)
-    converted_client_code = ma.auto_field(dump_only=True)
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    # Lightweight quote summaries (no lob_data blob) serialised from the relationship
-    quotes = fields.Method('_dump_quotes', dump_only=True)
-
-    @staticmethod
-    def _dump_quotes(obj) -> list:
-        return [
-            {
-                'id': q.id,
-                'lob': q.lob,
-                'x_date': q.x_date.isoformat() if q.x_date else None,
-                'current_insurer': q.current_insurer,
-                'current_premium': float(q.current_premium) if q.current_premium else None,
-                'quoted_premium': float(q.quoted_premium) if q.quoted_premium else None,
-                'status': q.status,
-                'notes': q.notes,
-            }
-            for q in (obj.quotes or [])
-        ]
-
-
-class ProspectQuoteSchema(ma.SQLAlchemySchema):
-    """Schema for ProspectQuote model."""
-    class Meta:
-        model = models.ProspectQuote
-        load_instance = True
-
-    id             = ma.auto_field(dump_only=True)
-    prospect_id    = ma.auto_field(dump_only=True)
-    lob            = ma.auto_field(required=True, validate=validate.OneOf(
-        ['home', 'auto', 'commercial', 'life', 'other']
-    ))
-    x_date            = ma.auto_field()
-    current_insurer   = ma.auto_field(validate=validate.Length(max=128))
-    current_premium   = ma.auto_field()
-    quoted_premium    = ma.auto_field()
-    quote_date        = ma.auto_field()
+    client_customer_code = ma.auto_field(required=True, validate=validate.Length(equal=6))
+    lob = ma.auto_field(required=True, validate=validate.OneOf(['home', 'auto', 'commercial', 'life', 'other']))
+    x_date = ma.auto_field()
+    current_insurer = ma.auto_field(validate=validate.Length(max=128))
+    current_premium = ma.auto_field()
+    quoted_premium = ma.auto_field()
+    quote_date = ma.auto_field()
     quote_valid_until = ma.auto_field()
-    status = ma.auto_field(validate=validate.OneOf(
-        ['draft', 'presented', 'accepted', 'declined', 'expired']
-    ))
-    notes    = ma.auto_field()
+    status = ma.auto_field(validate=validate.OneOf(['draft', 'presented', 'accepted', 'declined', 'expired']))
+    notes = ma.auto_field()
     lob_data = fields.Raw()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
