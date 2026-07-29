@@ -182,11 +182,19 @@ export interface ClientFinancials {
 }
 
 // ─── Account Member ───────────────────────────────────────────────────────────
+// A Member is a GLOBAL identity (person/entity) that can be linked to MULTIPLE
+// accounts, each with its own role (member_type/relationship/is_primary) via
+// AccountMemberLink. `id` is always the global Member id. The account-scoped
+// fields below are populated from the ACTIVE link for whichever account this
+// record was fetched/searched under (see `link_id`).
 
 export interface AccountMember {
   id: number;
+  /** @deprecated legacy 1:1 column, no longer authoritative — see `accounts[]` on search results */
   customer_code: string;
+  /** Account-scoped role for the account this record was fetched under (from AccountMemberLink) */
   member_type: "insured" | "contact" | "entity";
+  /** Account-scoped relationship for the account this record was fetched under (from AccountMemberLink) */
   relationship: string | null;
   company_name: string | null; // entity members only
   first_name: string | null; // null for entity members
@@ -195,17 +203,91 @@ export interface AccountMember {
   phones: PhoneEntry[];
   emails: EmailEntry[];
   addresses: AddressEntry[];
+  /** Account-scoped primary flag for the account this record was fetched under (from AccountMemberLink) */
   is_primary: boolean;
+  /** @deprecated obsolete — no longer set by the backend (always false) */
+  is_driver_only: boolean;
   notes: string | null;
   google_contact_id: number | null;
   created_at: string;
   updated_at: string;
+  /** The AccountMemberLink.id backing the account-scoped fields above (when fetched in an account context) */
+  link_id?: number;
 }
 
-export type AccountMemberPayload = Omit<
-  AccountMember,
-  "id" | "customer_code" | "google_contact_id" | "created_at" | "updated_at"
+/** Global profile fields only — shared identity data, not account-scoped. */
+export type AccountMemberProfilePayload = Partial<
+  Pick<
+    AccountMember,
+    "company_name" | "first_name" | "last_name" | "dob" | "phones" | "emails" | "addresses" | "notes"
+  >
 >;
+
+/** Account-scoped link fields only — this account's role for the member. */
+export type AccountMemberLinkPayload = {
+  member_type: "insured" | "contact" | "entity";
+  relationship?: string | null;
+  is_primary?: boolean;
+};
+
+/**
+ * Payload for creating a Member on an account. Either:
+ *  - link an EXISTING global member: `{ member_id, ...linkFields }`
+ *  - create a brand-new member: `{ ...profileFields, ...linkFields }`
+ */
+export type CreateMemberPayload =
+  | ({ member_id: number } & AccountMemberLinkPayload)
+  | (AccountMemberProfilePayload & AccountMemberLinkPayload);
+
+export type UpdateMemberPayload = AccountMemberProfilePayload & Partial<AccountMemberLinkPayload>;
+
+/** @deprecated use CreateMemberPayload / UpdateMemberPayload */
+export type AccountMemberPayload = AccountMemberProfilePayload & AccountMemberLinkPayload;
+
+/** One account a global Member is actively linked to (from `/members/search`). */
+export interface MemberSearchResultAccount {
+  customer_code: string;
+  name: string;
+  customer_type: string | null;
+  active: boolean;
+  member_type: "insured" | "contact" | "entity";
+  relationship: string | null;
+  is_primary: boolean;
+}
+
+/** A global Member with all of the accounts they're currently linked to.
+ * NOTE: the top-level `member_type`/`relationship`/`is_primary`/`customer_code`
+ * fields are still present in the response (dumped from the deprecated
+ * AccountMember columns) but are NOT reliable for multi-account members —
+ * always use `accounts[]` for the current, per-account role. */
+export type MemberSearchResult = AccountMember & {
+  accounts: MemberSearchResultAccount[];
+};
+
+/** One account entry on a Member's full profile (`/members/<id>`) — includes
+ * ended (historical) links, not just active ones. */
+export interface MemberDetailAccount extends MemberSearchResultAccount {
+  link_id: number;
+  end_date: string | null;
+}
+
+/** One policy a Member is a named insured on and/or a driver on. */
+export interface MemberPolicyRole {
+  policy_id: number;
+  policy_number: string;
+  customer_code: string;
+  client_name: string | null;
+  line_of_business: string | null;
+  role_type: "insured" | "driver";
+  role: string;
+  is_active: boolean;
+}
+
+/** Full profile for the standalone Members page — accounts (incl. history) + policy roles. */
+export type MemberDetail = AccountMember & {
+  accounts: MemberDetailAccount[];
+  policy_roles: MemberPolicyRole[];
+};
 
 export interface ImportedQuotePreview {
   quote_type: "auto" | "home";
@@ -288,17 +370,19 @@ export const clientsApi = {
   },
 
   // ─── Account Members ───────────────────────────────────────────
-  /** Search AccountMember records globally (across all accounts). */
+  /**
+   * Search Member records GLOBALLY (across all accounts) by name/email/phone.
+   * Each result includes `accounts[]` — one entry per account this member is
+   * ACTIVELY linked to (a member can be linked to multiple accounts, each
+   * with its own role/relationship/is_primary).
+   */
   searchMembers(params: {
     q: string;
     type?: "insured" | "contact" | "entity";
     limit?: number;
-  }): Promise<(AccountMember & { client: { customer_code: string; name: string; customer_type: string | null; active: boolean } | null })[]> {
+  }): Promise<MemberSearchResult[]> {
     return api
-      .get<{ success: boolean; data: (AccountMember & { client: { customer_code: string; name: string; customer_type: string | null; active: boolean } | null })[] }>(
-        "/members/search",
-        { params },
-      )
+      .get<{ success: boolean; data: MemberSearchResult[] }>("/members/search", { params })
       .then((r) => r.data.data);
   },
 
@@ -308,7 +392,15 @@ export const clientsApi = {
       .then((r) => r.data.data);
   },
 
-  createMember(customerCode: string, payload: AccountMemberPayload): Promise<AccountMember> {
+  /** Full global profile for a member (all accounts incl. history + policy roles). */
+  getMemberDetail(memberId: number): Promise<MemberDetail> {
+    return api
+      .get<{ success: boolean; data: MemberDetail }>(`/members/${memberId}`)
+      .then((r) => r.data.data);
+  },
+
+  /** Link an existing member (`member_id`) or create a brand-new one on this account. */
+  createMember(customerCode: string, payload: CreateMemberPayload): Promise<AccountMember> {
     return api
       .post<{ success: boolean; data: AccountMember }>(`/clients/${customerCode}/members`, payload)
       .then((r) => r.data.data);
@@ -317,7 +409,7 @@ export const clientsApi = {
   updateMember(
     customerCode: string,
     memberId: number,
-    payload: Partial<AccountMemberPayload>,
+    payload: UpdateMemberPayload,
   ): Promise<AccountMember> {
     return api
       .put<{ success: boolean; data: AccountMember }>(

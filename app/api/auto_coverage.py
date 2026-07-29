@@ -18,6 +18,17 @@ auto_coverage_schema = AutoCoverageSchema()
 auto_coverages_schema = AutoCoverageSchema(many=True)
 
 
+def _parse_date_safe(s):
+    """Parse a 'YYYY-MM-DD' string into a date, returning None on any failure."""
+    if not s:
+        return None
+    from datetime import datetime as dt
+    try:
+        return dt.strptime(s, '%Y-%m-%d').date()
+    except (ValueError, TypeError):
+        return None
+
+
 @api_bp.route('/auto-coverages/<int:id>', methods=['GET'])
 @other_responses({404: 'Auto coverage not found'})
 def get_auto_coverage(id):
@@ -146,6 +157,9 @@ def _build_drivers_payload(policy_id: int) -> list:
         .all()
     )
 
+    policy = models.Policy.query.get(policy_id)
+    customer_code = policy.client_customer_code if policy else None
+
     result = []
     for pd in pds:
         m = pd.member
@@ -153,6 +167,14 @@ def _build_drivers_payload(policy_id: int) -> list:
 
         def _date(d):
             return d.isoformat() if d and isinstance(d, date_type) else d
+
+        # relationship is account-scoped now (AccountMemberLink) — only present
+        # if this driver also happens to be a linked contact of the policy's account
+        link = None
+        if m and customer_code:
+            link = models.AccountMemberLink.query.filter_by(
+                customer_code=customer_code, member_id=m.id
+            ).filter(models.AccountMemberLink.end_date.is_(None)).first()
 
         result.append({
             # Policy-driver identity (these are stable UUIDs for the frontend)
@@ -165,7 +187,7 @@ def _build_drivers_payload(policy_id: int) -> list:
             'first_name': m.first_name if m else None,
             'last_name': m.last_name if m else None,
             'date_of_birth': _date(m.dob) if m else None,
-            'relationship': m.relationship if m else None,
+            'relationship': link.relationship if link else None,
             # Auto profile (from MemberAutoProfile — None if not yet created)
             'license_number': profile.license_number if profile else None,
             'license_province': profile.license_province if profile else 'ON',
@@ -188,13 +210,52 @@ def _build_drivers_payload(policy_id: int) -> list:
     return result
 
 
+def _find_existing_member(first_name: str | None, last_name: str | None, dob=None):
+    """
+    Search for an existing Member GLOBALLY (across all accounts) that matches
+    on name (+ DOB when available), to avoid creating a duplicate Member
+    record for the same real person (e.g. an employee/driver who already
+    exists elsewhere in the system). Exact case-insensitive match only —
+    intentionally conservative to avoid mis-linking two different people.
+
+    Returns the matching AccountMember, or None.
+    """
+    first = (first_name or '').strip()
+    last = (last_name or '').strip()
+    if not first or not last:
+        return None
+
+    candidates = (
+        models.AccountMember.query
+        .filter(
+            db.func.lower(models.AccountMember.first_name) == first.lower(),
+            db.func.lower(models.AccountMember.last_name) == last.lower(),
+        )
+        .all()
+    )
+    if not candidates:
+        return None
+    if dob:
+        dob_matches = [m for m in candidates if m.dob == dob]
+        if dob_matches:
+            return dob_matches[0]
+        # Name matches but DOB conflicts with every candidate — treat as a
+        # different person rather than risk merging two distinct records.
+        if any(m.dob for m in candidates):
+            return None
+    return candidates[0]
+
+
 def _save_drivers_payload(policy_id: int, customer_code: str, drivers: list):
     """
     Persist driver changes from the frontend payload.
 
     For each driver dict:
       - If member_id is set: find/update PolicyDriver and MemberAutoProfile.
-      - If member_id is None: create AccountMember + MemberAutoProfile + PolicyDriver.
+      - If member_id is None: search for an existing Member globally by
+        name+DOB and reuse it; otherwise create a new bare Member (no account
+        link — a driver is not automatically a contact of the account) +
+        MemberAutoProfile + PolicyDriver.
 
     Drivers present in DB but absent from payload are removed (PolicyDriver deleted).
     MemberAutoProfile and AccountMember are never deleted here — they outlive the policy.
@@ -216,21 +277,31 @@ def _save_drivers_payload(policy_id: int, customer_code: str, drivers: list):
 
         # ── ensure AccountMember exists ───────────────────────────────────
         if not member_id:
-            # New drivers are created as dependents/contacts, not named insureds —
-            # a driver (e.g. an employee or occasional driver) is not necessarily
-            # a named insured on the account. Promote via the Edit Member dialog.
-            member = models.AccountMember(
-                customer_code=customer_code,
-                member_type='contact',
-                first_name=(d.get('first_name') or '').strip() or None,
-                last_name=(d.get('last_name') or '').strip() or None,
-                dob=_parse_date(d.get('date_of_birth')),
-                relationship=d.get('relationship'),
-                is_primary=False,
+            # Search for an existing Member (globally, across all accounts)
+            # before creating a new one — avoids duplicate Member records for
+            # the same real person (e.g. an employee who's already a Member
+            # elsewhere, or a driver re-imported from a later quote PDF).
+            existing = _find_existing_member(
+                d.get('first_name'), d.get('last_name'), _parse_date(d.get('date_of_birth'))
             )
-            db.session.add(member)
-            db.session.flush()
-            member_id = member.id
+            if existing:
+                member = existing
+                member_id = member.id
+            else:
+                # A driver is not automatically a contact/named-insured of the
+                # account — created as a bare global Member with no account
+                # link at all (they only show up via this policy's PolicyDriver
+                # row, not in the account's Contacts list). Promote them to a
+                # contact later via "Add Contact" if that's ever needed.
+                member = models.AccountMember(
+                    member_type='contact',
+                    first_name=(d.get('first_name') or '').strip() or None,
+                    last_name=(d.get('last_name') or '').strip() or None,
+                    dob=_parse_date(d.get('date_of_birth')),
+                )
+                db.session.add(member)
+                db.session.flush()
+                member_id = member.id
         else:
             member = models.AccountMember.query.get(member_id)
             if member:
@@ -335,43 +406,56 @@ def confirm_import_members():
 
     for item in new_members:
         driver_id = item.get('driver_id')
+        dob = _parse_date(item.get('dob'))
 
-        # New drivers are created as dependents/contacts, not named insureds —
-        # a driver (e.g. an employee or occasional driver) is not necessarily
-        # a named insured on the account. Promote via the Edit Member dialog.
-        member = models.AccountMember(
-            customer_code=customer_code,
-            member_type='contact',
-            first_name=(item.get('first_name') or '').strip() or None,
-            last_name=(item.get('last_name') or '').strip() or None,
-            dob=_parse_date(item.get('dob')),
-            relationship=_relationship_to_code(item.get('relationship')),
-            is_primary=False,
-        )
-        db.session.add(member)
-        db.session.flush()
+        # Search globally for an existing Member before creating a duplicate
+        # (e.g. this driver may already exist as a Member on another account).
+        existing = _find_existing_member(item.get('first_name'), item.get('last_name'), dob)
+        if existing:
+            member = existing
+            current_app.logger.info(
+                f"[Import Members] Reused existing member id={member.id} "
+                f"{member.first_name} {member.last_name} for {customer_code}"
+            )
+        else:
+            # A driver is not automatically a contact/named-insured of the
+            # account — created as a bare global Member with no account link
+            # at all. Promote them to a contact later via "Add Contact" if
+            # that's ever needed.
+            member = models.AccountMember(
+                member_type='contact',
+                first_name=(item.get('first_name') or '').strip() or None,
+                last_name=(item.get('last_name') or '').strip() or None,
+                dob=dob,
+            )
+            db.session.add(member)
+            db.session.flush()
+            current_app.logger.info(
+                f"[Import Members] Created member id={member.id} "
+                f"{member.first_name} {member.last_name} for {customer_code}"
+            )
 
-        profile = models.MemberAutoProfile(
-            member_id=member.id,
-            license_number=item.get('license_number'),
-            license_province=item.get('license_province') or 'ON',
-            license_class=item.get('license_class'),
-            g1_date=_parse_date(item.get('g1_date')),
-            g2_date=_parse_date(item.get('g2_date')),
-            g_date=_parse_date(item.get('g_date')),
-            drivers_training=bool(item.get('drivers_training', False)),
-            drivers_training_date=_parse_date(item.get('drivers_training_date')),
-            gender=item.get('gender'),
-            marital_status=item.get('marital_status'),
-            occupation=item.get('occupation'),
-            retired=bool(item.get('retired', False)),
-            continuously_insured_since=_parse_date(item.get('continuously_insured_since')),
-            current_carrier=item.get('current_carrier'),
-            current_company_since=_parse_date(item.get('current_company_since')),
-            claims=item.get('claims') or [],
-            convictions=item.get('convictions') or [],
-        )
-        db.session.add(profile)
+        profile = models.MemberAutoProfile.query.filter_by(member_id=member.id).first()
+        if not profile:
+            profile = models.MemberAutoProfile(member_id=member.id)
+            db.session.add(profile)
+        profile.license_number = item.get('license_number')
+        profile.license_province = item.get('license_province') or 'ON'
+        profile.license_class = item.get('license_class')
+        profile.g1_date=_parse_date(item.get('g1_date'))
+        profile.g2_date=_parse_date(item.get('g2_date'))
+        profile.g_date=_parse_date(item.get('g_date'))
+        profile.drivers_training=bool(item.get('drivers_training', False))
+        profile.drivers_training_date=_parse_date(item.get('drivers_training_date'))
+        profile.gender=item.get('gender')
+        profile.marital_status=item.get('marital_status')
+        profile.occupation=item.get('occupation')
+        profile.retired=bool(item.get('retired', False))
+        profile.continuously_insured_since=_parse_date(item.get('continuously_insured_since'))
+        profile.current_carrier=item.get('current_carrier')
+        profile.current_company_since=_parse_date(item.get('current_company_since'))
+        profile.claims=item.get('claims') or []
+        profile.convictions=item.get('convictions') or []
 
         if driver_id:
             member_map[driver_id] = member.id
@@ -380,12 +464,8 @@ def confirm_import_members():
             'member_id': member.id,
             'full_name': f"{member.first_name or ''} {member.last_name or ''}".strip(),
             'dob': item.get('dob'),
-            'relationship': member.relationship,
+            'relationship': _relationship_to_code(item.get('relationship')),
         })
-        current_app.logger.info(
-            f"[Import Members] Created member id={member.id} "
-            f"{member.first_name} {member.last_name} for {customer_code}"
-        )
 
     # ── Update existing members with PDF data (user opted in per-driver) ──────
     updated = []
@@ -394,8 +474,21 @@ def confirm_import_members():
         if not member_id:
             continue
         member = models.AccountMember.query.get(member_id)
-        # Security: only allow updating members that belong to this client
-        if not member or member.customer_code != customer_code:
+        # Security: only allow updating members that are actively linked to
+        # this client's account (via AccountMemberLink), OR are driver-only
+        # members with no account link at all that are already a driver on
+        # one of this client's policies (i.e. genuinely "belong" to this
+        # import context even though they aren't a contact of the account).
+        has_active_link = member and models.AccountMemberLink.query.filter_by(
+            customer_code=customer_code, member_id=member_id
+        ).filter(models.AccountMemberLink.end_date.is_(None)).first() is not None
+        is_policy_driver_here = member and db.session.query(
+            models.PolicyDriver.id
+        ).join(models.Policy, models.Policy.id == models.PolicyDriver.policy_id).filter(
+            models.PolicyDriver.member_id == member_id,
+            models.Policy.client_customer_code == customer_code,
+        ).first() is not None
+        if not member or not (has_active_link or is_policy_driver_here):
             current_app.logger.warning(
                 f"[Import Members] Update rejected: member_id={member_id} "
                 f"does not belong to {customer_code}"
@@ -485,15 +578,32 @@ def extract_auto_coverage_from_pdf():
         member_summary = []
 
         if customer_code:
+            # Primary matching pool: this account's own active insured Members
+            # (via AccountMemberLink, not the deprecated AccountMember.customer_code).
             existing_members = (
                 models.AccountMember.query
-                .filter_by(customer_code=customer_code, member_type='insured')
+                .join(models.AccountMemberLink, models.AccountMemberLink.member_id == models.AccountMember.id)
+                .filter(
+                    models.AccountMemberLink.customer_code == customer_code,
+                    models.AccountMemberLink.member_type == 'insured',
+                    models.AccountMemberLink.end_date.is_(None),
+                )
                 .all()
             )
 
             for driver in drivers:
                 driver['member_id'] = None
                 outcome = _match_or_stage_member(driver, existing_members)
+                if outcome['status'] != 'linked':
+                    # Fallback: search globally (any account) for the same
+                    # real person before staging as a brand-new Member.
+                    global_match = _find_existing_member(
+                        driver.get('first_name'), driver.get('last_name'),
+                        _parse_date_safe(driver.get('date_of_birth')),
+                    )
+                    if global_match:
+                        full_name = f"{driver.get('first_name', '')} {driver.get('last_name', '')}".strip()
+                        outcome = {'driver_id': driver['id'], 'full_name': full_name, 'status': 'linked', 'member_id': global_match.id}
                 member_summary.append(outcome)
                 if outcome['status'] == 'linked':
                     driver['member_id'] = outcome['member_id']

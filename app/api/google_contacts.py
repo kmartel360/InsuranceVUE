@@ -135,18 +135,27 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     if not clients:
         return []
 
-    # Load all members for those accounts in one query — members are the contact source of truth
-    all_members = models.AccountMember.query.filter(
-        models.AccountMember.customer_code.in_([c.customer_code for c in clients])
-    ).all()
+    # Load all active links (+ their global Members) for those accounts in one
+    # query — links are the source of truth for account/member association now
+    # (a Member can be linked to multiple accounts; AccountMember.customer_code
+    # is deprecated and no longer authoritative).
+    links = (
+        db.session.query(models.AccountMemberLink, models.AccountMember)
+        .join(models.AccountMember, models.AccountMember.id == models.AccountMemberLink.member_id)
+        .filter(
+            models.AccountMemberLink.customer_code.in_([c.customer_code for c in clients]),
+            models.AccountMemberLink.end_date.is_(None),
+        )
+        .all()
+    )
 
     # Build per-account member indexes
     member_emails: dict[str, set[str]] = {}   # customer_code → set of lowercase emails
     member_phones: dict[str, set[str]] = {}   # customer_code → set of normalised phones
     member_names:  dict[str, list[str]] = {}  # customer_code → list of searchable name strings
 
-    for m in all_members:
-        code = m.customer_code
+    for link, m in links:
+        code = link.customer_code
         for e in (m.emails or []):
             if isinstance(e, dict) and e.get('email'):
                 member_emails.setdefault(code, set()).add(e['email'].lower())
@@ -156,7 +165,7 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
                 if normalised:
                     member_phones.setdefault(code, set()).add(normalised)
         # Build searchable name strings
-        if m.member_type == 'entity' and m.company_name:
+        if link.member_type == 'entity' and m.company_name:
             member_names.setdefault(code, []).append(m.company_name.lower())
         elif m.first_name or m.last_name:
             full = f"{m.first_name or ''} {m.last_name or ''}".strip().lower()
@@ -438,15 +447,19 @@ def get_contacts_for_client(customer_code: str):
     if err:
         return err
 
-    # All members of this client that have a google_contact link
-    members = (
-        models.AccountMember.query
+    # All members actively linked to this client that have a google_contact link
+    links = (
+        db.session.query(models.AccountMemberLink, models.AccountMember)
+        .join(models.AccountMember, models.AccountMember.id == models.AccountMemberLink.member_id)
         .filter(
-            models.AccountMember.customer_code == customer_code,
+            models.AccountMemberLink.customer_code == customer_code,
+            models.AccountMemberLink.end_date.is_(None),
             models.AccountMember.google_contact_id.isnot(None),
         )
         .all()
     )
+    members = [m for _link, m in links]
+    link_type_by_gc_id = {m.google_contact_id: link.member_type for link, m in links}
     gc_ids = [m.google_contact_id for m in members]
     contacts = (
         models.GoogleContact.query
@@ -463,7 +476,7 @@ def get_contacts_for_client(customer_code: str):
         m = member_map.get(c.id)
         d['linked_member_id']   = m.id if m else None
         if m:
-            if m.member_type == 'entity':
+            if link_type_by_gc_id.get(c.id) == 'entity':
                 d['linked_member_name'] = m.company_name or ''
             else:
                 first = (m.first_name or '').strip()
@@ -588,22 +601,30 @@ def approve_match(contact_id: int):
     body2 = request.get_json() or {}
     member_id = body2.get('member_id')  # optional: link to specific member
 
-    # Find or fall back to primary insured member of the client
+    # Find or fall back to primary insured member of the client (via the
+    # active AccountMemberLink — AccountMember.customer_code/is_primary are
+    # deprecated and no longer authoritative).
     member: models.AccountMember | None = None
     if member_id:
-        member = models.AccountMember.query.filter_by(
-            id=member_id, customer_code=customer_code
-        ).first()
+        active_link = models.AccountMemberLink.query.filter_by(
+            customer_code=customer_code, member_id=member_id
+        ).filter(models.AccountMemberLink.end_date.is_(None)).first()
+        if active_link:
+            member = models.AccountMember.query.get(member_id)
     if not member:
-        member = (
-            models.AccountMember.query
+        primary_link = (
+            models.AccountMemberLink.query
             .filter_by(customer_code=customer_code, is_primary=True)
+            .filter(models.AccountMemberLink.end_date.is_(None))
             .first()
-            or models.AccountMember.query
+            or models.AccountMemberLink.query
             .filter_by(customer_code=customer_code)
-            .order_by(models.AccountMember.id)
+            .filter(models.AccountMemberLink.end_date.is_(None))
+            .order_by(models.AccountMemberLink.id)
             .first()
         )
+        if primary_link:
+            member = models.AccountMember.query.get(primary_link.member_id)
 
     if member:
         # Clear any previous Google link on that member
@@ -751,11 +772,14 @@ def sync_update(contact_id: int):
 
     # For personal clients without an explicitly linked member, fall back to primary insured
     if not member and client.customer_type == 'personal':
-        member = (
-            models.AccountMember.query
+        primary_link = (
+            models.AccountMemberLink.query
             .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
+            .filter(models.AccountMemberLink.end_date.is_(None))
             .first()
         )
+        if primary_link:
+            member = models.AccountMember.query.get(primary_link.member_id)
 
     body = request.get_json() or {}
     update_app    = body.get('update_app', True)
@@ -1005,8 +1029,18 @@ def create_and_link():
     if not member:
         return jsonify({'error': 'Member not found'}), 404
 
-    # Auth check: the member must belong to an active client; any authenticated user may create
-    client = models.Client.query.get(member.customer_code)
+    # Auth check: the member must have an active account link; any authenticated user may create.
+    # A Member can be linked to multiple accounts now — prefer the primary link.
+    active_link = (
+        models.AccountMemberLink.query
+        .filter_by(member_id=member_id)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.created_at)
+        .first()
+    )
+    if not active_link:
+        return jsonify({'error': 'Member is not linked to any account'}), 404
+    client = models.Client.query.get(active_link.customer_code)
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 
@@ -1092,9 +1126,9 @@ def create_and_link():
         gc.synced_at      = now
         gc.match_status   = 'approved'
         gc.match_score    = 1.0
-        gc.matched_client_id = member.customer_code
+        gc.matched_client_id = client.customer_code
         gc.matched_member_id = member.id
-        gc.best_candidate_id = member.customer_code
+        gc.best_candidate_id = client.customer_code
 
         db.session.flush()
 
@@ -1105,7 +1139,7 @@ def create_and_link():
 
         logger.info(
             'create_and_link: created Google contact %s and linked to member %s (client %s) by user %s',
-            resource_name, member.id, member.customer_code, user.id,
+            resource_name, member.id, client.customer_code, user.id,
         )
 
         return jsonify({'success': True, 'data': _contact_to_dict(gc)})

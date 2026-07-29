@@ -289,8 +289,17 @@
           :member="editingMember"
           :all-members="accountMembers"
           :relationship-types="relationshipTypes"
+          :create-seed="memberCreateSeed"
           @saved="onMemberSaved"
           @deleted="onMemberDeleted"
+        />
+
+        <MemberFinderDialog
+          v-model="showMemberFinder"
+          :title="client.customer_type === 'commercial' ? 'Find Contact' : 'Find Member'"
+          :exclude-member-ids="accountMembers.map((m) => m.id)"
+          @select="onMemberFinderSelect"
+          @create-new="onMemberFinderCreateNew"
         />
 
         <!-- Send Email dialog -->
@@ -416,11 +425,13 @@ import {
   type Client,
   type AccountMember,
   type MemberRelationshipType,
+  type MemberSearchResult,
 } from "@/services/clientsApi";
 import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
 import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
 import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
+import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/clients/ClientMembersCard.vue";
 import ClientPoliciesTab from "@/components/clients/ClientPoliciesTab.vue";
@@ -558,6 +569,8 @@ const addressStreet = computed(() => {
 // Dialogs
 const showClientDrawer = ref(false);
 const showMemberDrawer = ref(false);
+const showMemberFinder = ref(false);
+const memberCreateSeed = ref<{ first_name: string; last_name: string; dob: string | null } | null>(null);
 const editingMember = ref<AccountMember | null>(null);
 const relationshipTypes = ref<MemberRelationshipType[]>([]);
 const relationshipTypesError = ref<string | null>(null);
@@ -689,11 +702,43 @@ async function refreshClientAndMembers() {
 
 function openAddMember() {
   editingMember.value = null;
-  showMemberDrawer.value = true;
+  memberCreateSeed.value = null;
+  showMemberFinder.value = true;
 }
 
 function openEditMember(member: AccountMember) {
   editingMember.value = member;
+  showMemberDrawer.value = true;
+}
+
+async function onMemberFinderSelect(m: MemberSearchResult) {
+  showMemberFinder.value = false;
+  const isCommercial = client.value?.customer_type === "commercial";
+  try {
+    const linked = await clientsApi.createMember(customerCode.value, {
+      member_id: m.id,
+      member_type: isCommercial ? "contact" : "insured",
+      is_primary: false,
+    });
+    await refreshClientAndMembers();
+    // Open the drawer on the freshly-linked member so the user can adjust
+    // its role (member_type/relationship/is_primary) for this account.
+    editingMember.value = linked;
+    showMemberDrawer.value = true;
+  } catch (err: any) {
+    toast.add({
+      severity: "error",
+      summary: "Could not link member",
+      detail: err?.response?.data?.message ?? "This member may already be linked to this account.",
+      life: 4000,
+    });
+  }
+}
+
+function onMemberFinderCreateNew(seed: { first_name: string; last_name: string; dob: string | null }) {
+  showMemberFinder.value = false;
+  memberCreateSeed.value = seed;
+  editingMember.value = null;
   showMemberDrawer.value = true;
 }
 

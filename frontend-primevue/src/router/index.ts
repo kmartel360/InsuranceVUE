@@ -85,6 +85,18 @@ const router = createRouter({
           meta: { title: "Additional Interests", icon: "pi-address-book" },
         },
         {
+          path: "members",
+          name: "members",
+          component: () => import("@/pages/members/MembersPage.vue"),
+          meta: { title: "Members", icon: "pi-id-card" },
+        },
+        {
+          path: "members/:id",
+          name: "member-detail",
+          component: () => import("@/pages/members/MemberDetailPage.vue"),
+          meta: { title: "Member Detail", icon: "pi-id-card" },
+        },
+        {
           path: "google-contacts",
           name: "google-contacts",
           component: () => import("@/pages/google-contacts/GoogleContactsPage.vue"),

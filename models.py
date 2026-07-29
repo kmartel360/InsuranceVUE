@@ -642,11 +642,15 @@ class Client(db.Model):
     def __repr__(self):
         return f"<Client {self.name} ({self.customer_code})>"
 
-    # Members relationship (personal insureds + commercial contacts)
+    # DEPRECATED — legacy 1:1 members relationship via the deprecated
+    # AccountMember.customer_code column. No longer authoritative; use
+    # AccountMemberLink (customer_code -> member_id) for current account/member
+    # associations, since a Member can now be linked to multiple accounts.
+    # No delete-orphan cascade — a Member row must survive account deletion
+    # since it may still be linked elsewhere (FK is ondelete='SET NULL').
     account_members = db.relationship(
         'AccountMember',
         backref='client',
-        cascade='all, delete-orphan',
         order_by='AccountMember.is_primary.desc(), AccountMember.created_at',
         lazy='dynamic',
     )
@@ -681,13 +685,20 @@ class AccountMember(db.Model):
     __tablename__ = 'account_members'
 
     id            = db.Column(db.Integer, primary_key=True)
+    # DEPRECATED — kept temporarily for data-safety during the Member/Account
+    # link transition. No longer authoritative or written by new code; a
+    # Member's account associations now live in AccountMemberLink, since the
+    # same Member can be linked to multiple accounts. ondelete='SET NULL'
+    # (not CASCADE) so deleting an account never destroys a Member that may
+    # still be linked to OTHER accounts or referenced by PolicyDriver/
+    # PolicyInsured elsewhere.
     customer_code = db.Column(
         db.String(6),
-        db.ForeignKey('account.customer_code', ondelete='CASCADE'),
-        nullable=False,
+        db.ForeignKey('account.customer_code', ondelete='SET NULL'),
+        nullable=True,
         index=True,
     )
-    member_type   = db.Column(db.String(16),  nullable=False)    # 'insured' | 'contact' | 'entity'
+    member_type   = db.Column(db.String(16),  nullable=False)    # DEPRECATED — see AccountMemberLink.member_type
     relationship  = db.Column(db.String(64),  nullable=True)     # FK code from member_relationship_types
     company_name  = db.Column(db.String(128), nullable=True)     # entity members only
     first_name    = db.Column(db.String(64),  nullable=True)     # null for entity members
@@ -697,6 +708,12 @@ class AccountMember(db.Model):
     emails        = db.Column(db.JSON,         default=list)     # [{"type":"personal","email":"..."}]
     addresses     = db.Column(db.JSON,         default=list)     # [{"type":"mailing","is_primary":true,"address1":"","address2":null,"city":"","province":"","postal_code":""}]
     is_primary    = db.Column(db.Boolean,      default=False, nullable=False)
+    # True for members that exist purely to back a PolicyDriver link (e.g. an
+    # employee/occasional driver picked up from a quote PDF import) — everyone
+    # linked to a policy needs an AccountMember row, but not everyone should
+    # clutter the client's Contacts list. Hidden from ClientMembersCard by
+    # default; promote via the Edit Member dialog to surface as a real contact.
+    is_driver_only = db.Column(db.Boolean,     default=False, nullable=False, server_default='false')
     notes         = db.Column(db.Text,         nullable=True)
     # Optional link to a synced Google contact
     google_contact_id = db.Column(
@@ -712,10 +729,77 @@ class AccountMember(db.Model):
     auto_profile       = db.relationship('MemberAutoProfile', back_populates='member',
                                          uselist=False, cascade='all, delete-orphan')
     policy_drivers     = db.relationship('PolicyDriver', back_populates='member', cascade='all, delete-orphan')
+    account_links      = db.relationship('AccountMemberLink', back_populates='member', cascade='all, delete-orphan')
 
     def __repr__(self):
         label = self.company_name or f"{self.first_name or ''} {self.last_name or ''}".strip()
         return f"<AccountMember {label} ({self.customer_code}/{self.member_type})>"
+
+
+class AccountMemberLink(db.Model):
+    """
+    Join table linking a global Member (AccountMember) to an Account (Client).
+    A Member is a global entity — the same person can be linked to multiple
+    accounts (e.g. a son who is a driver on his parents' policy but also has
+    his own account), and can independently be a PolicyDriver/PolicyInsured on
+    any policy regardless of which account(s) they're linked to.
+
+    An active link (end_date IS NULL) IS what makes a member show up in an
+    account's "Contacts" list — there is no separate is_contact flag. Removing
+    a member from an account's contacts soft-deletes this row (sets end_date)
+    rather than touching the member or any of their policy driver/insured
+    roles, so history is preserved and the member can be re-linked later
+    (e.g. re-adding a son who moved back in, or an employee who returns).
+
+    member_type ('insured' | 'contact' | 'entity') is scoped PER LINK, not on
+    the global Member — the same person can be 'insured' (a named account
+    holder) on their own account while being a 'contact' (dependent) on a
+    different account (e.g. a son is insured on his own auto policy/account,
+    but a mere contact/dependent on his parents' account). This drives
+    Client._auto_name() and the Contacts list "Insured"/"Dependent" tagging.
+
+    This is distinct from PolicyInsured, which is the per-POLICY named-insured
+    designation (can differ from the account-level role — e.g. someone could
+    be an account 'insured' but not listed as a named insured on every one of
+    the account's policies).
+    """
+    __tablename__ = 'account_member_links'
+
+    id            = db.Column(db.Integer, primary_key=True)
+    customer_code = db.Column(
+        db.String(6),
+        db.ForeignKey('account.customer_code', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    member_id     = db.Column(
+        db.Integer,
+        db.ForeignKey('account_members.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    member_type   = db.Column(db.String(16),  nullable=False, default='contact', server_default='contact')  # 'insured' | 'contact' | 'entity'
+    relationship  = db.Column(db.String(64),  nullable=True)  # FK code from member_relationship_types
+    is_primary    = db.Column(db.Boolean,     default=False, nullable=False)
+    end_date      = db.Column(db.Date,        nullable=True)  # NULL = active link
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at    = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        db.Index(
+            'ux_account_member_links_active',
+            'customer_code', 'member_id',
+            unique=True,
+            postgresql_where=(end_date.is_(None)),
+        ),
+    )
+
+    client = db.relationship('Client', foreign_keys=[customer_code])
+    member = db.relationship('AccountMember', back_populates='account_links')
+
+    def __repr__(self):
+        status = 'active' if self.end_date is None else f'ended {self.end_date}'
+        return f"<AccountMemberLink {self.customer_code}/member={self.member_id} ({status})>"
 
 
 class Policy(db.Model):

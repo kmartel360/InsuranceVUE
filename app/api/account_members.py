@@ -1,11 +1,30 @@
 """
-Account Members API — CRUD for AccountMember records.
+Account Members API — CRUD for account-scoped Member links.
+
+A Member (AccountMember) is a GLOBAL identity — the same person/entity can be
+linked to multiple accounts (e.g. a son who is a driver on his parents'
+policy but also has his own account) via AccountMemberLink, and can
+independently be a PolicyDriver/PolicyInsured on any policy regardless of
+which account(s) they're linked to.
+
+An active AccountMemberLink (end_date IS NULL) is what makes a member show up
+in an account's "Contacts" list — there is no separate is_contact flag.
+member_type ('insured' | 'contact' | 'entity') and relationship/is_primary are
+scoped PER LINK (per account), not on the global Member — the same person can
+be 'insured' on their own account while being a 'contact'/dependent on a
+different account.
+
+Removing a member from an account's contacts soft-deletes the link (sets
+end_date) — it never touches the global Member record or that member's
+policy driver/insured roles, so history is preserved and the member can be
+re-linked later (e.g. a son who moves back in, or an employee who returns).
 
 Routes (registered under api_bp):
-  GET    /clients/<code>/members             — list members
-  POST   /clients/<code>/members             — create member
-  PUT    /clients/<code>/members/<id>        — update member
-  DELETE /clients/<code>/members/<id>        — delete member
+  GET    /members/search                     — global member search (cross-account)
+  GET    /clients/<code>/members             — list members linked (active) to this account
+  POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
+  PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
+  DELETE /clients/<code>/members/<id>        — soft-delete the link (remove from this account's contacts)
 
   GET    /member-relationship-types          — list all active types
   POST   /member-relationship-types          — create (admin)
@@ -13,31 +32,63 @@ Routes (registered under api_bp):
   DELETE /member-relationship-types/<id>     — delete (admin)
 """
 
+from datetime import date
 from flask import Blueprint, jsonify, request
 from marshmallow import ValidationError
-from pathlib import Path
 from app.extensions import db
 from app.utils.document_service import DocumentService
 import models
-from .schemas import AccountMemberSchema, MemberRelationshipTypeSchema
+from .schemas import AccountMemberSchema, AccountMemberLinkSchema, MemberRelationshipTypeSchema
 
 member_bp = Blueprint('account_members', __name__)
 
 _member_schema  = AccountMemberSchema()
 _members_schema = AccountMemberSchema(many=True)
+_link_schema    = AccountMemberLinkSchema()
 _mrt_schema     = MemberRelationshipTypeSchema()
 _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 
+# Which incoming payload keys belong to the global Member profile vs. this
+# account's link (role/relationship/primary status).
+_PROFILE_FIELDS = ('company_name', 'first_name', 'last_name', 'dob', 'phones', 'emails', 'addresses', 'notes')
+_LINK_FIELDS    = ('member_type', 'relationship', 'is_primary')
+
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
+
+def _active_links_with_members(customer_code: str):
+    """Active links for this account joined to their Member, ordered for display."""
+    return (
+        db.session.query(models.AccountMemberLink, models.AccountMember)
+        .join(models.AccountMember, models.AccountMemberLink.member_id == models.AccountMember.id)
+        .filter(models.AccountMemberLink.customer_code == customer_code)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.created_at)
+        .all()
+    )
+
+
+def _serialize_member(member: models.AccountMember, link: models.AccountMemberLink) -> dict:
+    """Merge global Member profile fields with this account's link-scoped role
+    fields. `id` stays the Member id (used by the frontend for edit/delete
+    URLs); `link_id` is exposed alongside for callers that need it."""
+    data = _member_schema.dump(member)
+    data['customer_code']  = link.customer_code
+    data['member_type']    = link.member_type
+    data['relationship']   = link.relationship
+    data['is_primary']     = link.is_primary
+    data['is_driver_only'] = False  # obsolete — kept for frontend backward-compat during transition
+    data['link_id']        = link.id
+    return data
+
 
 def _auto_name(client: models.Client) -> str:
     """Generate display name from members that *define* this account's identity.
 
     Personal / farm accounts
     ------------------------
-    Name = all member_type='insured' members joined with ' & ', primary first.
-    member_type='contact' are dependents (kids, other household members) and do
+    Name = all active links with member_type='insured' joined with ' & ', primary first.
+    member_type='contact' links are dependents (kids, other household members) and do
     NOT contribute to the account name — they have their own accounts if needed.
 
     Commercial accounts
@@ -45,28 +96,39 @@ def _auto_name(client: models.Client) -> str:
     Name = entity member's company_name (the incorporated/registered name).
     """
     if client.customer_type == 'commercial':
-        entity = (
-            models.AccountMember.query
+        entity_link = (
+            models.AccountMemberLink.query
             .filter_by(customer_code=client.customer_code, member_type='entity')
-            .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
+            .filter(models.AccountMemberLink.end_date.is_(None))
+            .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
             .first()
         )
+        entity = models.AccountMember.query.get(entity_link.member_id) if entity_link else None
         if entity and entity.company_name:
             return entity.company_name.strip()
         return (client.name or '').strip()
 
-    # Personal / farm: insured members only (contacts are dependents, not account identifiers)
-    members = (
-        models.AccountMember.query
+    # Personal / farm: insured links only (contacts are dependents, not account identifiers)
+    links = (
+        models.AccountMemberLink.query
         .filter_by(customer_code=client.customer_code, member_type='insured')
-        .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.id)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .order_by(models.AccountMemberLink.is_primary.desc(), models.AccountMemberLink.id)
         .all()
     )
-    if not members:
+    if not links:
         return (client.name or '').strip()
 
+    members_by_id = {
+        m.id: m for m in models.AccountMember.query.filter(
+            models.AccountMember.id.in_([l.member_id for l in links])
+        ).all()
+    }
     parts = []
-    for m in members:
+    for l in links:
+        m = members_by_id.get(l.member_id)
+        if not m:
+            continue
         fn = (m.first_name or '').strip()
         ln = (m.last_name or '').strip()
         full = f"{fn} {ln}".strip() if ln else fn
@@ -143,17 +205,22 @@ def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_
 def _sync_client_address(client: models.Client) -> None:
     """Mirror the primary member's primary address back to Client flat address fields."""
     if client.customer_type == 'commercial':
-        source = (
-            models.AccountMember.query
+        link = (
+            models.AccountMemberLink.query
             .filter_by(customer_code=client.customer_code, member_type='entity')
+            .filter(models.AccountMemberLink.end_date.is_(None))
             .first()
         )
     else:
-        source = (
-            models.AccountMember.query
+        link = (
+            models.AccountMemberLink.query
             .filter_by(customer_code=client.customer_code, member_type='insured', is_primary=True)
+            .filter(models.AccountMemberLink.end_date.is_(None))
             .first()
         )
+    if not link:
+        return
+    source = models.AccountMember.query.get(link.member_id)
     if not source:
         return
     addrs = source.addresses or []
@@ -176,15 +243,19 @@ def _sync_client_address(client: models.Client) -> None:
 
 @member_bp.route('/members/search', methods=['GET'])
 def search_members():
-    """Global member search across all accounts.
+    """Global member search across all accounts (cross-account) — used to find
+    an existing person/entity to link to a new account or policy instead of
+    creating a duplicate Member record.
 
     Query params:
-      q        — search string (min 2 chars); matched against first_name, last_name,
-                 company_name, phones JSON text, emails JSON text
-      type     — optional filter: 'insured' | 'contact' | 'entity'
-      limit    — max results (default 20, max 50)
+      q     — search string (min 2 chars); matched against first_name, last_name,
+              company_name, phones JSON text, emails JSON text
+      type  — optional filter: only return members with an ACTIVE link of this
+              member_type on at least one account ('insured' | 'contact' | 'entity')
+      limit — max results (default 20, max 50)
 
-    Response items include a `client` sub-object with customer_code, name, customer_type.
+    Response items include an `accounts` list — every active account this
+    member is currently linked to (a member can now be linked to more than one).
     """
     import sqlalchemy as sa
 
@@ -197,50 +268,128 @@ def search_members():
 
     term = f'%{q}%'
 
-    query = (
-        models.AccountMember.query
-        .join(models.Client, models.AccountMember.customer_code == models.Client.customer_code)
-        .filter(
-            sa.or_(
-                models.AccountMember.first_name.ilike(term),
-                models.AccountMember.last_name.ilike(term),
-                models.AccountMember.company_name.ilike(term),
-                sa.cast(models.AccountMember.phones, sa.Text).ilike(term),
-                sa.cast(models.AccountMember.emails, sa.Text).ilike(term),
-                # Combined first+last name search
-                sa.func.concat(
-                    sa.func.coalesce(models.AccountMember.first_name, ''),
-                    ' ',
-                    sa.func.coalesce(models.AccountMember.last_name, '')
-                ).ilike(term),
-            )
-        )
-        .order_by(
-            models.AccountMember.is_primary.desc(),
-            models.AccountMember.last_name,
-            models.AccountMember.first_name,
+    query = models.AccountMember.query.filter(
+        sa.or_(
+            models.AccountMember.first_name.ilike(term),
+            models.AccountMember.last_name.ilike(term),
+            models.AccountMember.company_name.ilike(term),
+            sa.cast(models.AccountMember.phones, sa.Text).ilike(term),
+            sa.cast(models.AccountMember.emails, sa.Text).ilike(term),
+            # Combined first+last name search
+            sa.func.concat(
+                sa.func.coalesce(models.AccountMember.first_name, ''),
+                ' ',
+                sa.func.coalesce(models.AccountMember.last_name, '')
+            ).ilike(term),
         )
     )
 
     if member_type_filter in ('insured', 'contact', 'entity'):
-        query = query.filter(models.AccountMember.member_type == member_type_filter)
+        query = query.filter(
+            models.AccountMember.account_links.any(
+                sa.and_(
+                    models.AccountMemberLink.member_type == member_type_filter,
+                    models.AccountMemberLink.end_date.is_(None),
+                )
+            )
+        )
 
-    members = query.limit(limit).all()
+    members = (
+        query.order_by(models.AccountMember.last_name, models.AccountMember.first_name)
+        .limit(limit)
+        .all()
+    )
 
     results = []
     for m in members:
         d = _member_schema.dump(m)
-        # Attach a lightweight client summary so the UI can show which account they belong to
-        c = m.client
-        d['client'] = {
+        accounts = []
+        for l in m.account_links:
+            if l.end_date is not None:
+                continue
+            c = l.client
+            if not c:
+                continue
+            accounts.append({
+                'customer_code': c.customer_code,
+                'name': c.name,
+                'customer_type': c.customer_type,
+                'active': c.active,
+                'member_type': l.member_type,
+                'relationship': l.relationship,
+                'is_primary': l.is_primary,
+            })
+        d['accounts'] = accounts
+        results.append(d)
+
+    return jsonify({'success': True, 'data': results})
+
+
+@member_bp.route('/members/<int:member_id>', methods=['GET'])
+def get_member_detail(member_id: int):
+    """Global Member profile — used by the standalone Members page.
+
+    Returns the member's profile fields plus:
+      - `accounts`      — every account this member has ever been linked to
+                          (active AND ended links, most recent first), so the
+                          full history is visible, not just current contacts.
+      - `policy_roles`  — every policy this member is a named insured on
+                          and/or a driver on, regardless of which account(s)
+                          they're linked to.
+    """
+    member = models.AccountMember.query.get_or_404(member_id)
+    data = _member_schema.dump(member)
+
+    accounts = []
+    for link in sorted(member.account_links, key=lambda l: l.created_at, reverse=True):
+        c = link.client
+        if not c:
+            continue
+        accounts.append({
+            'link_id': link.id,
             'customer_code': c.customer_code,
             'name': c.name,
             'customer_type': c.customer_type,
             'active': c.active,
-        } if c else None
-        results.append(d)
+            'member_type': link.member_type,
+            'relationship': link.relationship,
+            'is_primary': link.is_primary,
+            'end_date': link.end_date.isoformat() if link.end_date else None,
+        })
+    data['accounts'] = accounts
 
-    return jsonify({'success': True, 'data': results})
+    policy_roles = []
+    for pi in member.policy_insureds:
+        p = pi.policy
+        if not p:
+            continue
+        policy_roles.append({
+            'policy_id': p.id,
+            'policy_number': p.policy_number,
+            'customer_code': p.client_customer_code,
+            'client_name': p.client_rel.name if p.client_rel else None,
+            'line_of_business': p.line_of_business_rel.name if p.line_of_business_rel else None,
+            'role_type': 'insured',
+            'role': pi.role,
+            'is_active': p.is_active,
+        })
+    for pd_row in member.policy_drivers:
+        p = pd_row.policy
+        if not p:
+            continue
+        policy_roles.append({
+            'policy_id': p.id,
+            'policy_number': p.policy_number,
+            'customer_code': p.client_customer_code,
+            'client_name': p.client_rel.name if p.client_rel else None,
+            'line_of_business': p.line_of_business_rel.name if p.line_of_business_rel else None,
+            'role_type': 'driver',
+            'role': pd_row.role,
+            'is_active': p.is_active,
+        })
+    data['policy_roles'] = policy_roles
+
+    return jsonify({'success': True, 'data': data})
 
 
 # ── Member CRUD ───────────────────────────────────────────────────────────────
@@ -248,81 +397,143 @@ def search_members():
 @member_bp.route('/clients/<string:customer_code>/members', methods=['GET'])
 def list_members(customer_code: str):
     models.Client.query.get_or_404(customer_code)
-    members = (
-        models.AccountMember.query
-        .filter_by(customer_code=customer_code)
-        .order_by(models.AccountMember.is_primary.desc(), models.AccountMember.created_at)
-        .all()
-    )
-    return jsonify({'success': True, 'data': _members_schema.dump(members)})
+    rows = _active_links_with_members(customer_code)
+    return jsonify({'success': True, 'data': [_serialize_member(m, l) for l, m in rows]})
 
 
 @member_bp.route('/clients/<string:customer_code>/members', methods=['POST'])
 def create_member(customer_code: str):
+    """Link an existing member (pass `member_id`) or create a brand new one
+    and link it to this account. Reactivates a previously soft-deleted link
+    for the same member/account pair instead of duplicating it."""
     client = models.Client.query.get_or_404(customer_code)
-    try:
-        member = _member_schema.load(request.get_json() or {})
-    except ValidationError as err:
-        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-
-    member.customer_code = customer_code
-
-    # If marking primary, demote all others of same member_type
-    if member.is_primary:
-        models.AccountMember.query.filter_by(
-            customer_code=customer_code,
-            member_type=member.member_type,
-            is_primary=True,
-        ).update({'is_primary': False})
-
-    db.session.add(member)
-    db.session.flush()  # get id before name sync
-
-    old_name = _sync_client_name(client)
-    _sync_client_address(client)
-    db.session.commit()
-    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
-    return jsonify({'success': True, 'data': _member_schema.dump(member)}), 201
-
-
-@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['PUT'])
-def update_member(customer_code: str, member_id: int):
-    client = models.Client.query.get_or_404(customer_code)
-    member = models.AccountMember.query.filter_by(
-        id=member_id, customer_code=customer_code
-    ).first_or_404()
+    body = request.get_json() or {}
 
     try:
-        updated = _member_schema.load(
-            request.get_json() or {}, instance=member, partial=True
+        link_data = _link_schema.load(
+            {k: body[k] for k in _LINK_FIELDS if k in body}
         )
     except ValidationError as err:
         return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-    if updated.is_primary:
-        models.AccountMember.query.filter(
-            models.AccountMember.customer_code == customer_code,
-            models.AccountMember.member_type   == updated.member_type,
-            models.AccountMember.id            != member_id,
-            models.AccountMember.is_primary    == True,  # noqa: E712
+    existing_member_id = body.get('member_id')
+    if existing_member_id:
+        member = models.AccountMember.query.get_or_404(existing_member_id)
+        active_link = (
+            models.AccountMemberLink.query
+            .filter_by(customer_code=customer_code, member_id=member.id)
+            .filter(models.AccountMemberLink.end_date.is_(None))
+            .first()
+        )
+        if active_link:
+            return jsonify({
+                'success': False,
+                'error': 'Already linked',
+                'message': 'This member is already linked to this account.',
+            }), 409
+        # Reuse the most recent ended link if one exists, to preserve history
+        link = (
+            models.AccountMemberLink.query
+            .filter_by(customer_code=customer_code, member_id=member.id)
+            .filter(models.AccountMemberLink.end_date.isnot(None))
+            .order_by(models.AccountMemberLink.end_date.desc())
+            .first()
+        )
+        if link:
+            link.end_date = None
+        else:
+            link = models.AccountMemberLink(customer_code=customer_code, member_id=member.id)
+            db.session.add(link)
+    else:
+        try:
+            member = _member_schema.load(
+                {k: body[k] for k in _PROFILE_FIELDS if k in body}
+            )
+        except ValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+        member.member_type = link_data.member_type  # keep deprecated column populated for compat
+        db.session.add(member)
+        db.session.flush()  # need member.id for the link
+        link = models.AccountMemberLink(customer_code=customer_code, member_id=member.id)
+        db.session.add(link)
+
+    link.member_type  = link_data.member_type
+    link.relationship = link_data.relationship
+    link.is_primary   = bool(link_data.is_primary)
+    db.session.flush()  # ensure link.id/end_date are visible for the demotion query below
+
+    if link.is_primary:
+        models.AccountMemberLink.query.filter(
+            models.AccountMemberLink.customer_code == customer_code,
+            models.AccountMemberLink.member_type   == link.member_type,
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.id            != link.id,
         ).update({'is_primary': False})
 
     old_name = _sync_client_name(client)
     _sync_client_address(client)
     db.session.commit()
     _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
-    return jsonify({'success': True, 'data': _member_schema.dump(updated)})
+    return jsonify({'success': True, 'data': _serialize_member(member, link)}), 201
+
+
+@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['PUT'])
+def update_member(customer_code: str, member_id: int):
+    """Updates global Member profile fields and/or this account's link fields
+    (member_type/relationship/is_primary), depending on which keys are present
+    in the request body."""
+    client = models.Client.query.get_or_404(customer_code)
+    link = (
+        models.AccountMemberLink.query
+        .filter_by(customer_code=customer_code, member_id=member_id)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .first_or_404()
+    )
+    member = models.AccountMember.query.get_or_404(member_id)
+
+    body = request.get_json() or {}
+    profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
+    link_payload    = {k: body[k] for k in _LINK_FIELDS if k in body}
+
+    try:
+        if profile_payload:
+            _member_schema.load(profile_payload, instance=member, partial=True)
+        if link_payload:
+            _link_schema.load(link_payload, instance=link, partial=True)
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    if link.is_primary:
+        models.AccountMemberLink.query.filter(
+            models.AccountMemberLink.customer_code == customer_code,
+            models.AccountMemberLink.member_type   == link.member_type,
+            models.AccountMemberLink.end_date.is_(None),
+            models.AccountMemberLink.id            != link.id,
+        ).update({'is_primary': False})
+
+    old_name = _sync_client_name(client)
+    _sync_client_address(client)
+    db.session.commit()
+    _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+    return jsonify({'success': True, 'data': _serialize_member(member, link)})
 
 
 @member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['DELETE'])
 def delete_member(customer_code: str, member_id: int):
+    """Removes a member from this account's Contacts list — soft-deletes the
+    AccountMemberLink (sets end_date). Never touches the global Member record
+    or any of their PolicyDriver/PolicyInsured roles (which are independent of
+    account links), so the member can be re-linked to this or any other
+    account later without losing history."""
     client = models.Client.query.get_or_404(customer_code)
-    member = models.AccountMember.query.filter_by(
-        id=member_id, customer_code=customer_code
-    ).first_or_404()
+    link = (
+        models.AccountMemberLink.query
+        .filter_by(customer_code=customer_code, member_id=member_id)
+        .filter(models.AccountMemberLink.end_date.is_(None))
+        .first_or_404()
+    )
 
-    db.session.delete(member)
-    db.session.flush()
+    link.end_date = date.today()
 
     old_name = _sync_client_name(client)
     _sync_client_address(client)

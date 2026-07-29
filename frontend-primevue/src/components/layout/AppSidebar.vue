@@ -154,6 +154,7 @@ const navItems = [
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
   { label: "X-Dates", to: "/prospects/x-dates", icon: "pi-calendar-clock" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
+  { label: "Members", to: "/members", icon: "pi-id-card" },
   { label: "Activities", to: "/activities", icon: "pi-list-check" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },
   { label: "Renewals", to: "/renewals", icon: "pi-refresh" },

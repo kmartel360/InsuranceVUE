@@ -18,14 +18,22 @@ class MemberRelationshipTypeSchema(ma.SQLAlchemySchema):
 
 
 class AccountMemberSchema(ma.SQLAlchemySchema):
+    """Global Member identity fields (shared across every account/policy this
+    member is linked to). Role/relationship/primary-status are now scoped
+    per-account on AccountMemberLink — see AccountMemberLinkSchema below.
+    The legacy customer_code/member_type/relationship/is_primary/is_driver_only
+    columns still exist on the model for data-safety during the transition,
+    but are dump_only here since they no longer reflect authoritative state
+    for members linked to more than one account.
+    """
     class Meta:
         model = models.AccountMember
         load_instance = True
 
     id            = ma.auto_field(dump_only=True)
-    customer_code = ma.auto_field(dump_only=True)
-    member_type   = ma.auto_field(required=True, validate=validate.OneOf(['insured', 'contact', 'entity']))
-    relationship  = ma.auto_field(validate=validate.Length(max=64))
+    customer_code = ma.auto_field(dump_only=True)   # deprecated legacy column
+    member_type   = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.member_type
+    relationship  = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.relationship
     company_name  = ma.auto_field(validate=validate.Length(max=128))
     first_name    = ma.auto_field(validate=validate.Length(max=64))
     last_name     = ma.auto_field(validate=validate.Length(max=64))
@@ -33,9 +41,31 @@ class AccountMemberSchema(ma.SQLAlchemySchema):
     phones        = fields.Raw(load_default=list)
     emails        = fields.Raw(load_default=list)
     addresses     = fields.Raw(load_default=list)
-    is_primary    = ma.auto_field(load_default=False)
+    is_primary    = ma.auto_field(dump_only=True)    # deprecated — see AccountMemberLink.is_primary
+    is_driver_only = ma.auto_field(dump_only=True)   # deprecated — obsolete under the link model
     notes         = ma.auto_field()
     google_contact_id = ma.auto_field(dump_only=True)
+    created_at    = ma.auto_field(dump_only=True)
+    updated_at    = ma.auto_field(dump_only=True)
+
+
+class AccountMemberLinkSchema(ma.SQLAlchemySchema):
+    """Per-account association of a global Member to a Client (account).
+    member_type ('insured' | 'contact' | 'entity') and relationship/is_primary
+    are scoped to THIS account — the same member can have a different
+    member_type on a different account (e.g. insured on their own account,
+    contact/dependent on their parents')."""
+    class Meta:
+        model = models.AccountMemberLink
+        load_instance = True
+
+    id            = ma.auto_field(dump_only=True)
+    customer_code = ma.auto_field(dump_only=True)
+    member_id     = ma.auto_field(dump_only=True)
+    member_type   = ma.auto_field(required=True, validate=validate.OneOf(['insured', 'contact', 'entity']))
+    relationship  = ma.auto_field(validate=validate.Length(max=64))
+    is_primary    = ma.auto_field(load_default=False)
+    end_date      = ma.auto_field(dump_only=True)
     created_at    = ma.auto_field(dump_only=True)
     updated_at    = ma.auto_field(dump_only=True)
 
@@ -204,7 +234,7 @@ class PolicySchema(ma.SQLAlchemySchema):
             m = pi.member
             if not m:
                 continue
-            if m.member_type == 'entity':
+            if m.company_name:
                 name = (m.company_name or '').strip()
             else:
                 first = (m.first_name or '').strip()

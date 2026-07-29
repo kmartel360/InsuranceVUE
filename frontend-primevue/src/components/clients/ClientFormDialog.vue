@@ -142,9 +142,9 @@
                 {{ memberDisplayName(m) }}
               </p>
               <p class="text-xs text-surface-400 m-0 mt-0.5">
-                {{ m.client?.name ?? '' }}
-                <span class="ml-1 capitalize">({{ m.client?.customer_type ?? '' }})</span>
-                <span v-if="!m.client?.active" class="ml-1 text-orange-500">inactive account</span>
+                {{ repAccount(m)?.name ?? '' }}
+                <span class="ml-1 capitalize">({{ repAccount(m)?.customer_type ?? '' }})</span>
+                <span v-if="repAccount(m) && !repAccount(m)?.active" class="ml-1 text-orange-500">inactive account</span>
               </p>
             </div>
             <div class="flex items-center gap-2 ml-3 shrink-0">
@@ -165,10 +165,10 @@
           <p class="text-xs font-semibold text-primary uppercase tracking-wider m-0">Selected</p>
           <p class="text-sm text-surface-900 m-0 mt-0.5">
             {{ memberDisplayName(selectedExistingMember) }}
-            <span class="text-xs text-surface-400 ml-1">· from {{ selectedExistingMember.client?.name }}</span>
+            <span v-if="repAccount(selectedExistingMember)" class="text-xs text-surface-400 ml-1">· already on {{ repAccount(selectedExistingMember)?.name }}</span>
           </p>
           <p class="text-xs text-surface-400 m-0 mt-1">
-            A new member record will be created on this account using their existing data.
+            This existing member will be linked to the new account (not duplicated).
           </p>
         </div>
       </div>
@@ -259,7 +259,7 @@
                 </p>
                 <p class="text-xs text-surface-400 m-0">
                   {{ am.relationship || 'additional member' }}
-                  <span v-if="am.mode === 'search' && am.selected" class="ml-1">· from {{ am.selected.client?.name }}</span>
+                  <span v-if="am.mode === 'search' && am.selected" class="ml-1">· already on {{ repAccount(am.selected)?.name }}</span>
                 </p>
               </div>
               <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="additionalMembers.splice(idx, 1)" />
@@ -313,7 +313,7 @@
                 >
                   <div class="min-w-0">
                     <span class="font-semibold text-surface-900">{{ memberDisplayName(r) }}</span>
-                    <span class="text-xs text-surface-400 ml-1.5">· {{ r.client?.name }}</span>
+                    <span v-if="repAccount(r)" class="text-xs text-surface-400 ml-1.5">· {{ repAccount(r)?.name }}</span>
                   </div>
                   <i v-if="addMemberSelected?.id === r.id" class="pi pi-check-circle text-primary shrink-0" />
                 </div>
@@ -507,7 +507,7 @@ import DatePicker from "primevue/datepicker";
 import ToggleSwitch from "primevue/toggleswitch";
 import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type Client, type AccountMember, type PhoneEntry, type EmailEntry } from "@/services/clientsApi";
+import { clientsApi, type Client, type AccountMember, type MemberSearchResult, type PhoneEntry, type EmailEntry } from "@/services/clientsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 import { buildCommercialMemberPayload } from "./clientFormPayload";
 
@@ -563,15 +563,16 @@ const sourceOptions = [
 type MemberMode = "search" | "new";
 const memberMode = ref<MemberMode>("search");
 
-type MemberWithClient = AccountMember & {
-  client: { customer_code: string; name: string; customer_type: string | null; active: boolean } | null;
-};
+/** A search result's representative account (primary link, or first active one) for display purposes. */
+function repAccount(m: MemberSearchResult) {
+  return m.accounts.find((a) => a.is_primary) ?? m.accounts[0] ?? null;
+}
 
 const searchQuery = ref("");
 const searchLoading = ref(false);
-const searchResults = ref<MemberWithClient[]>([]);
+const searchResults = ref<MemberSearchResult[]>([]);
 const searchDone = ref(false);
-const selectedExistingMember = ref<MemberWithClient | null>(null);
+const selectedExistingMember = ref<MemberSearchResult | null>(null);
 
 interface MemberDraft {
   first_name: string;
@@ -606,7 +607,7 @@ const newMember = ref<MemberDraft>(blankDraft());
 // Additional members (repeatable search-or-create)
 interface AdditionalMemberDraft {
   mode: "search" | "new";
-  selected: MemberWithClient | null;  // search mode
+  selected: MemberSearchResult | null;  // search mode
   first_name: string;                 // new mode
   last_name: string;
   dob: Date | null;
@@ -627,9 +628,9 @@ const showAddMember = ref(false);
 const addMemberMode = ref<"search" | "new">("search");
 const addMemberSearchQuery = ref("");
 const addMemberSearchLoading = ref(false);
-const addMemberSearchResults = ref<MemberWithClient[]>([]);
+const addMemberSearchResults = ref<MemberSearchResult[]>([]);
 const addMemberSearchDone = ref(false);
-const addMemberSelected = ref<MemberWithClient | null>(null);
+const addMemberSelected = ref<MemberSearchResult | null>(null);
 
 function blankAddDraft(): Omit<AdditionalMemberDraft, "mode" | "selected"> {
   return {
@@ -741,7 +742,7 @@ async function runSearch() {
   }
 }
 
-function selectExistingMember(m: MemberWithClient) {
+function selectExistingMember(m: MemberSearchResult) {
   selectedExistingMember.value = selectedExistingMember.value?.id === m.id ? null : m;
 }
 
@@ -855,17 +856,10 @@ async function submit() {
     } else if (memberMode.value === "search" && selectedExistingMember.value) {
       const src = selectedExistingMember.value;
       await clientsApi.createMember(saved.customer_code, {
+        member_id: src.id,
         member_type: "insured",
-        company_name: null,
-        relationship: src.relationship ?? null,
-        first_name: src.first_name ?? null,
-        last_name: src.last_name ?? null,
-        dob: src.dob ? String(src.dob) : null,
-        phones: src.phones ?? [],
-        emails: src.emails ?? [],
-        addresses: src.addresses ?? [],
+        relationship: repAccount(src)?.relationship ?? null,
         is_primary: true,
-        notes: src.notes ?? null,
       });
     } else {
       // New primary insured — use contact data from step 2 member form
@@ -898,17 +892,10 @@ async function submit() {
         if (am.mode === "search" && am.selected) {
           const src = am.selected;
           await clientsApi.createMember(saved.customer_code, {
+            member_id: src.id,
             member_type: "insured",
-            company_name: null,
-            relationship: src.relationship ?? "spouse",
-            first_name: src.first_name ?? null,
-            last_name: src.last_name ?? null,
-            dob: src.dob ? String(src.dob) : null,
-            phones: src.phones ?? [],
-            emails: src.emails ?? [],
-            addresses: src.addresses ?? [],
+            relationship: am.relationship ?? "spouse",
             is_primary: false,
-            notes: src.notes ?? null,
           });
         } else if (am.mode === "new" && am.first_name.trim()) {
           const amAddr = am.address1.trim() ? [{

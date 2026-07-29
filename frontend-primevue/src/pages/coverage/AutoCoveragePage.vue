@@ -296,18 +296,27 @@
                       >
                         Link to existing account member
                       </label>
-                      <Select
-                        v-if="memberAction[d.id] === 'link'"
-                        v-model="memberLinkOverride[d.id]"
-                        :options="linkableMembers"
-                        option-label="fullName"
-                        option-value="id"
-                        placeholder="Search account members…"
-                        show-clear
-                        filter
-                        class="w-full"
-                        size="small"
-                      />
+                      <div v-if="memberAction[d.id] === 'link'" class="flex gap-1.5">
+                        <Select
+                          v-model="memberLinkOverride[d.id]"
+                          :options="linkableMembers"
+                          option-label="fullName"
+                          option-value="id"
+                          placeholder="Search account members…"
+                          show-clear
+                          filter
+                          class="w-full"
+                          size="small"
+                        />
+                        <Button
+                          icon="pi pi-search"
+                          text
+                          size="small"
+                          severity="secondary"
+                          v-tooltip.top="'Search all accounts, not just this one'"
+                          @click="openGlobalMemberFinder(d.id)"
+                        />
+                      </div>
                       <!-- Diff panel: appears once a member is chosen from the dropdown -->
                       <div
                         v-if="memberAction[d.id] === 'link' && getOverrideMember(d.id)"
@@ -396,6 +405,13 @@
         />
       </template>
     </Dialog>
+
+    <MemberFinderDialog
+      v-model="showMemberFinder"
+      title="Find Member (any account)"
+      :allow-create="false"
+      @select="onGlobalMemberSelect"
+    />
   </div>
 </template>
 
@@ -411,7 +427,8 @@ import {
   type OntarioDriver,
 } from "@/services/coverageApi";
 import { api } from "@/services/api";
-import { clientsApi, type AccountMember } from "@/services/clientsApi";
+import { clientsApi, type AccountMember, type MemberSearchResult } from "@/services/clientsApi";
+import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 
 interface MemberSummaryItem {
   driver_id: string;
@@ -473,6 +490,27 @@ const linkableMembers = computed(() =>
     })),
 );
 
+// Members found via the global "search all accounts" dialog (cross-account matches
+// that aren't in this account's own member list) — cached so getOverrideMember()
+// and getFieldDiffs() can still resolve them by id.
+const foundGlobalMembers = ref<Record<number, MemberSearchResult>>({});
+const showMemberFinder = ref(false);
+const memberFinderDriverId = ref<string | null>(null);
+
+function openGlobalMemberFinder(driverId: string) {
+  memberFinderDriverId.value = driverId;
+  showMemberFinder.value = true;
+}
+
+function onGlobalMemberSelect(m: MemberSearchResult) {
+  const driverId = memberFinderDriverId.value;
+  showMemberFinder.value = false;
+  if (!driverId) return;
+  foundGlobalMembers.value[m.id] = m;
+  memberAction.value[driverId] = "link";
+  memberLinkOverride.value[driverId] = m.id;
+}
+
 /** Return the AccountMember that the backend auto-matched this driver to. */
 function getAutoLinkedMember(driverId: string): AccountMember | null {
   const s = memberSummary.value.find((m) => m.driver_id === driverId && m.status === "linked");
@@ -480,11 +518,13 @@ function getAutoLinkedMember(driverId: string): AccountMember | null {
   return accountMembers.value.find((m) => m.id === s.member_id) ?? null;
 }
 
-/** Return the AccountMember manually chosen via the link-override dropdown. */
+/** Return the AccountMember manually chosen via the link-override dropdown or global finder. */
 function getOverrideMember(driverId: string): AccountMember | null {
   const memberId = memberLinkOverride.value[driverId];
   if (!memberId) return null;
-  return accountMembers.value.find((m) => m.id === memberId) ?? null;
+  return (
+    accountMembers.value.find((m) => m.id === memberId) ?? foundGlobalMembers.value[memberId] ?? null
+  );
 }
 
 function getFieldDiffs(driver: OntarioDriver, member: AccountMember) {

@@ -860,12 +860,20 @@ def change_customer_code(old_customer_code):
             commercial_app.client_customer_code = new_customer_code
             affected_records['commercial_applications'] += 1
 
-        # Update AccountMember foreign keys
-        # AccountMember.customer_code has ondelete='CASCADE' — if not re-pointed,
-        # all members (and their policy_insureds) are wiped when the old client row is deleted.
+        # Update AccountMember foreign keys (deprecated legacy column, kept for
+        # data-safety during the Member/Account link transition — no longer
+        # authoritative, but re-pointed here so it doesn't dangle).
         account_members = models.AccountMember.query.filter_by(customer_code=old_customer_code).all()
         for member in account_members:
             member.customer_code = new_customer_code
+
+        # Update AccountMemberLink foreign keys — this IS the authoritative
+        # account/member association now. AccountMemberLink.customer_code has
+        # ondelete='CASCADE' — if not re-pointed, all links (and the Contacts
+        # list built from them) are wiped when the old client row is deleted.
+        account_member_links = models.AccountMemberLink.query.filter_by(customer_code=old_customer_code).all()
+        for link in account_member_links:
+            link.customer_code = new_customer_code
 
         # Step 3: Flush all FK updates to DB, then delete the old client via raw SQL.
         # We must NOT use db.session.delete(client) here because SQLAlchemy's ORM

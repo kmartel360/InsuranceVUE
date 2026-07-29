@@ -6,7 +6,6 @@ import Drawer from "primevue/drawer";
 import {
   clientsApi,
   type AccountMember,
-  type AccountMemberPayload,
   type AddressEntry,
   type MemberRelationshipType,
 } from "@/services/clientsApi";
@@ -19,6 +18,8 @@ const props = defineProps<{
   member: AccountMember | null;
   allMembers?: AccountMember[];
   relationshipTypes: MemberRelationshipType[];
+  /** Pre-fill the new-member form (from MemberFinderDialog's "create new" step). */
+  createSeed?: { first_name: string; last_name: string; dob: string | null } | null;
 }>();
 
 const emit = defineEmits<{
@@ -292,6 +293,11 @@ function populateForNew() {
     : "insured";
 
   form.value = { ...emptyForm(), member_type: defaultType };
+  if (!isCommercial && props.createSeed) {
+    form.value.first_name = props.createSeed.first_name;
+    form.value.last_name = props.createSeed.last_name;
+    form.value.dob = props.createSeed.dob ? new Date(props.createSeed.dob) : null;
+  }
   formPhones.value = [];
   formEmails.value = [];
   formAddresses.value = [];
@@ -452,7 +458,7 @@ async function saveMember() {
   if (isEntity.value ? !form.value.company_name.trim() : !form.value.first_name.trim()) return;
   saving.value = true;
   try {
-    const payload: AccountMemberPayload = {
+    const payload = {
       member_type: form.value.member_type,
       relationship: isEntity.value ? null : form.value.relationship || null,
       company_name: isEntity.value ? form.value.company_name.trim() || null : null,
@@ -510,8 +516,15 @@ function deleteMember() {
         visible.value = false;
         toast.add({ severity: "success", summary: "Deleted", detail: "Member removed", life: 2500 });
         emit("deleted", member.id);
-      } catch {
-        toast.add({ severity: "error", summary: "Error", detail: "Failed to delete member", life: 3000 });
+      } catch (err: unknown) {
+        const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+          ?.data;
+        toast.add({
+          severity: "error",
+          summary: resp?.error ?? "Error",
+          detail: resp?.message ?? "Failed to delete member",
+          life: resp?.message ? 6000 : 3000,
+        });
       }
     },
   });

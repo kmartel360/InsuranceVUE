@@ -264,7 +264,7 @@ defineExpose({ accountMembers, loadMembers });
     </div>
 
     <!-- Members list -->
-    <div v-else-if="accountMembers.length" class="flex flex-col gap-2 mt-1">
+    <div v-else-if="sortedMembers.length" class="flex flex-col gap-2 mt-1">
       <div
         v-for="m in sortedMembers"
         :key="m.id"

@@ -15,7 +15,7 @@ from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     CommercialCoverage, LineOfBusiness, User,
-    AutoCoverage, HomeCoverage, AccountMember,
+    AutoCoverage, HomeCoverage, AccountMember, AccountMemberLink,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -306,7 +306,7 @@ class FieldResolver:
                 m = pi.member
                 if not m:
                     continue
-                if m.member_type == 'entity':
+                if m.company_name:
                     name = (m.company_name or '').strip()
                 else:
                     first = (m.first_name or '').strip()
@@ -324,12 +324,21 @@ class FieldResolver:
             member = AccountMember.query.get(named_insured_id) if named_insured_id else None
             if not member and client_code:
                 # No explicit member — use primary member for personal, entity for commercial
-                client = Client.query.filter_by(customer_code=client_code).first()
-                if client:
-                    members = list(client.account_members)
-                    member = next((m for m in members if m.member_type == 'entity'), None) \
-                             or next((m for m in members if m.is_primary), None) \
-                             or (members[0] if members else None)
+                # (account/member associations now live in AccountMemberLink; a
+                # member is an "entity" based on having a company_name, which is
+                # a member-identity fact, not an account-scoped role).
+                links = (
+                    AccountMemberLink.query
+                    .filter_by(customer_code=client_code)
+                    .filter(AccountMemberLink.end_date.is_(None))
+                    .order_by(AccountMemberLink.is_primary.desc(), AccountMemberLink.created_at)
+                    .all()
+                )
+                members = [AccountMember.query.get(l.member_id) for l in links]
+                members = [m for m in members if m]
+                member = next((m for m in members if m.company_name), None) \
+                         or next((m for m, l in zip(members, links) if l.is_primary), None) \
+                         or (members[0] if members else None)
             if not member:
                 return ''
 
@@ -342,9 +351,13 @@ class FieldResolver:
 
             # For commercial accounts: if member has no address, fall back to entity member
             if not addr and client_code:
-                entity = AccountMember.query.filter_by(
-                    customer_code=client_code, member_type='entity'
-                ).first()
+                entity_link = (
+                    AccountMemberLink.query
+                    .filter_by(customer_code=client_code, member_type='entity')
+                    .filter(AccountMemberLink.end_date.is_(None))
+                    .first()
+                )
+                entity = AccountMember.query.get(entity_link.member_id) if entity_link else None
                 if entity and entity.id != member.id:
                     addr = _primary_addr(entity)
 
@@ -353,7 +366,7 @@ class FieldResolver:
 
             # Computed convenience fields for address
             if field_path == 'full_name':
-                if member.member_type == 'entity':
+                if member.company_name:
                     return (member.company_name or '').strip()
                 fn = (member.first_name or '').strip()
                 ln = (member.last_name or '').strip()

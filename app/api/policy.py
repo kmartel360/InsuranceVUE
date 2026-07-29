@@ -618,9 +618,11 @@ def update_policy_insureds(id):
 
     added = 0
     for mid in member_ids:
-        member = models.AccountMember.query.filter_by(
-            id=mid, customer_code=policy.client_customer_code
-        ).first()
+        # Members are global identities now — a person can be a named insured
+        # on a policy without being a linked Contact of the owning account
+        # (e.g. a driver/insured who isn't otherwise associated with this
+        # account). Just verify the member exists.
+        member = models.AccountMember.query.get(mid)
         if member:
             db.session.add(models.PolicyInsured(
                 policy_id=policy.id,
