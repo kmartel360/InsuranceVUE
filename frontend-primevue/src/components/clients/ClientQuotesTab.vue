@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { clientsApi, type ImportedQuotePreview, type Policy } from "@/services/clientsApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
+import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 
 const props = defineProps<{ quotes: Policy[]; customerCode: string }>();
 const emit = defineEmits<{ reload: [switchTo?: string] }>();
 const toast = useToast();
+const router = useRouter();
+const tabStore = useTabStore();
 
 const showEditQuoteDialog = ref(false);
 const editingQuote = ref<Policy | null>(null);
@@ -30,6 +34,31 @@ const quoteTypeOptions = computed(() => [
   { label: 'Auto', value: 'auto' },
   { label: 'Home', value: 'home' },
 ]);
+
+function openCoverageTab(route: Parameters<typeof router.push>[0]) {
+  tabStore.pendingNewTab = true;
+  router.push(route);
+}
+
+function onCoverage(q: Policy) {
+  const lob = (q.line_of_business ?? "").toLowerCase();
+  const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
+  if (isAuto) {
+    openCoverageTab({ name: "auto-coverage", params: { policyId: q.id } });
+    return;
+  }
+  const isHome =
+    lob.includes("home") ||
+    lob.includes("tenant") ||
+    lob.includes("condo") ||
+    lob.includes("dwelling") ||
+    lob.includes("property");
+  if (isHome) {
+    openCoverageTab({ name: "home-coverage", params: { policyId: q.id } });
+    return;
+  }
+  openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });
+}
 
 function onEditQuote(q: Policy) {
   editingQuote.value = q;
@@ -196,9 +225,17 @@ async function confirmQuoteImport() {
           }}</span>
         </template>
       </Column>
-      <Column header="Actions" style="width: 160px">
+      <Column header="Actions" style="width: 200px">
         <template #body="{ data: q }">
           <div class="flex items-center gap-0.5">
+            <Button
+              icon="pi pi-shield"
+              size="small"
+              text
+              severity="secondary"
+              v-tooltip.top="'Coverage'"
+              @click.stop="onCoverage(q)"
+            />
             <Button
               icon="pi pi-pencil"
               size="small"
