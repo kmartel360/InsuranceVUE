@@ -63,6 +63,29 @@
           </p>
         </div>
       </div>
+
+      <!-- Prospect vs client -->
+      <div class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+        <div>
+          <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
+          <p class="text-xs text-surface-500 m-0">
+            Not yet a client — track them in the sales pipeline. Convert to a client anytime.
+          </p>
+        </div>
+        <ToggleSwitch v-model="form.is_prospect" input-id="client-form-is-prospect" />
+      </div>
+      <div v-if="form.is_prospect" class="space-y-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Source</label>
+        <Select
+          v-model="form.source"
+          :options="sourceOptions"
+          option-label="label"
+          option-value="value"
+          placeholder="Select source"
+          show-clear
+          class="w-full"
+        />
+      </div>
     </div>
 
     <!-- STEP 2 - Member -->
@@ -491,6 +514,8 @@ import { buildCommercialMemberPayload } from "./clientFormPayload";
 const props = defineProps<{
   modelValue: boolean;
   initialData?: Client | null;
+  /** Pre-set the Prospect toggle when the dialog opens (e.g. from the Prospects page). */
+  defaultIsProspect?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -510,6 +535,8 @@ interface FormData {
   customer_type: "personal" | "commercial";
   active: boolean;
   notes: string;
+  is_prospect: boolean;
+  source: "referral" | "cold_call" | "web" | "walk_in" | "other" | null;
 }
 function blankForm(): FormData {
   return {
@@ -517,10 +544,20 @@ function blankForm(): FormData {
     customer_type: "personal",
     active: true,
     notes: "",
+    is_prospect: props.defaultIsProspect ?? false,
+    source: null,
   };
 }
 const form = ref<FormData>(blankForm());
 const entityName = ref("");
+
+const sourceOptions = [
+  { label: "Referral", value: "referral" },
+  { label: "Cold call", value: "cold_call" },
+  { label: "Web", value: "web" },
+  { label: "Walk-in", value: "walk_in" },
+  { label: "Other", value: "other" },
+];
 
 // Step 2 - member
 type MemberMode = "search" | "new";
@@ -746,6 +783,7 @@ watch(() => props.modelValue, (open) => {
     step.value = 1;
     codeError.value = "";
     form.value = blankForm();
+    form.value.is_prospect = props.defaultIsProspect ?? false;
     entityName.value = "";
     memberMode.value = "search";
     searchQuery.value = "";
@@ -792,6 +830,9 @@ async function submit() {
       name: displayName || f.customer_code,
       notes: f.notes || null,
       active: f.active,
+      is_prospect: f.is_prospect,
+      lifecycle_status: f.is_prospect ? "new" : "client",
+      source: f.is_prospect ? f.source : null,
     } as Parameters<typeof clientsApi.create>[0]);
 
     // 2. Create member(s)
@@ -897,7 +938,12 @@ async function submit() {
     }
 
     visible.value = false;
-    toast.add({ severity: "success", summary: "Account Created", detail: `${saved.customer_code} - ${saved.name}`, life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: f.is_prospect ? "Prospect Created" : "Account Created",
+      detail: `${saved.customer_code} - ${saved.name}`,
+      life: 3000,
+    });
     emit("saved", saved);
   } catch (err: unknown) {
     const detail = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;

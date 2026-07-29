@@ -80,7 +80,7 @@
       <Column header="Prospect" style="min-width: 160px">
         <template #body="{ data: r }">
           <RouterLink
-            :to="`/prospects/${r.prospect.id}/edit`"
+            :to="`/clients/${r.prospect.id}`"
             class="text-sm font-semibold text-primary hover:underline"
           >
             {{ r.prospect.display_name }}
@@ -153,7 +153,7 @@
               size="small"
               severity="secondary"
               v-tooltip.top="'View prospect'"
-              @click="$router.push(`/prospects/${r.prospect.id}/edit`)"
+              @click="$router.push(`/clients/${r.prospect.id}`)"
             />
           </div>
         </template>

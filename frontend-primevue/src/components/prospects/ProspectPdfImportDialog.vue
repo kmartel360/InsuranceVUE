@@ -370,7 +370,7 @@ async function create() {
     });
 
     visible.value = false;
-    router.push(`/prospects/${prospect.id}/edit`);
+    router.push(`/clients/${prospect.id}`);
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Failed to create prospect", life: 4000 });
   } finally {

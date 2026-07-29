@@ -200,6 +200,7 @@
 
     <!-- ── Quick Action Dialogs ─────────────────────────────────────────────── -->
     <ClientFormDialog v-model="showAddClientDialog" :initial-data="null" />
+    <ClientFormDialog v-model="showAddProspectDialog" :initial-data="null" :default-is-prospect="true" />
     <ContactFormDialog
       :visible="showAddContactDialog"
       @update:visible="showAddContactDialog = $event"
@@ -427,6 +428,7 @@ const editMode = ref(false);
 const showCardPicker = ref(false);
 // ─── Quick action dialogs ─────────────────────────────────────────
 const showAddClientDialog = ref(false);
+const showAddProspectDialog = ref(false);
 const showAddContactDialog = ref(false);
 const showAddActivityDialog = ref(false);
 // ─── Close Activity dialog (used by open/overdue cards) ─────────────────────
@@ -906,6 +908,7 @@ provide(
     loadingRenewalPipeline,
     loadingCommissionTrend,
     showAddClientDialog,
+    showAddProspectDialog,
     showAddContactDialog,
     showAddActivityDialog,
     openCloseActivityDialog,

@@ -16,7 +16,7 @@
           outlined
           @click="showPdfImport = true"
         />
-        <Button label="New Prospect" icon="pi pi-plus" @click="router.push('/prospects/new')" />
+        <Button label="New Prospect" icon="pi pi-plus" @click="showNewProspectDialog = true" />
       </div>
     </div>
 
@@ -96,7 +96,7 @@
       <Column header="Name">
         <template #body="{ data }: { data: Prospect }">
           <RouterLink
-            :to="`/prospects/${data.id}/edit`"
+            :to="`/clients/${data.customer_code}`"
             class="text-sm font-semibold text-primary hover:underline"
           >
             {{ data.display_name }}
@@ -197,8 +197,8 @@
               text
               rounded
               size="small"
-              v-tooltip.top="'Edit'"
-              @click="router.push(`/prospects/${data.id}/edit`)"
+              v-tooltip.top="'View / Edit'"
+              @click="router.push(`/clients/${data.customer_code}`)"
             />
             <Button
               v-if="data.status !== 'won' && data.status !== 'lost'"
@@ -250,6 +250,13 @@
     </Dialog>
 
     <ProspectPdfImportDialog v-model="showPdfImport" @hide="loadProspects" />
+
+    <ClientFormDialog
+      v-model="showNewProspectDialog"
+      :initial-data="null"
+      :default-is-prospect="true"
+      @saved="onProspectCreated"
+    />
   </div>
 </template>
 
@@ -266,6 +273,8 @@ import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
 import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
+import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
+import type { Client } from "@/services/clientsApi";
 import {
   prospectsApi,
   type Prospect,
@@ -285,6 +294,11 @@ const search = ref("");
 const filterSource = ref<ProspectSource | null>(null);
 const activeStatus = ref<ProspectStatus | null>(null);
 const showPdfImport = ref(false);
+const showNewProspectDialog = ref(false);
+
+function onProspectCreated(newClient: Client) {
+  router.push(`/clients/${newClient.customer_code}`);
+}
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 

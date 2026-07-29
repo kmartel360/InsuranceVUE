@@ -3,6 +3,7 @@ import { ref, watch, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
 import Drawer from "primevue/drawer";
 import { clientsApi, type Client } from "@/services/clientsApi";
+import { prospectsApi } from "@/services/prospectsApi";
 import { brokeragesApi, branchesApi, type Brokerage, type Branch } from "@/services/organizationsApi";
 import userManagementApi, { type User } from "@/services/userManagementApi";
 
@@ -29,6 +30,11 @@ interface FormData {
   brokerage_id: number | null;
   branch_id: number | null;
   writing_user_id: number | null;
+  is_prospect: boolean;
+  source: "referral" | "cold_call" | "web" | "walk_in" | "other" | null;
+  follow_up_date: Date | null;
+  do_not_solicit: boolean;
+  estimated_annual_premium: number | null;
 }
 
 function blankForm(): FormData {
@@ -38,10 +44,23 @@ function blankForm(): FormData {
     brokerage_id: null,
     branch_id: null,
     writing_user_id: null,
+    is_prospect: false,
+    source: null,
+    follow_up_date: null,
+    do_not_solicit: false,
+    estimated_annual_premium: null,
   };
 }
 
 const form = ref<FormData>(blankForm());
+
+const sourceOptions = [
+  { label: "Referral", value: "referral" },
+  { label: "Cold call", value: "cold_call" },
+  { label: "Web", value: "web" },
+  { label: "Walk-in", value: "walk_in" },
+  { label: "Other", value: "other" },
+];
 
 function fromClient(c: Client): FormData {
   return {
@@ -50,6 +69,11 @@ function fromClient(c: Client): FormData {
     brokerage_id: c.brokerage_id ?? null,
     branch_id: c.branch_id ?? null,
     writing_user_id: c.writing_user_id ?? null,
+    is_prospect: c.is_prospect ?? false,
+    source: c.source ?? null,
+    follow_up_date: c.follow_up_date ? new Date(c.follow_up_date) : null,
+    do_not_solicit: c.do_not_solicit ?? false,
+    estimated_annual_premium: c.estimated_annual_premium ?? null,
   };
 }
 
@@ -130,12 +154,29 @@ async function save() {
   const c = props.client;
   saving.value = true;
   try {
+    // Converting a prospect to a client goes through the dedicated convert endpoint
+    // (keeps parity with the Prospects page conversion flow); everything else is a
+    // plain client update, including flipping a client to prospect.
+    if (c.is_prospect && !form.value.is_prospect) {
+      await prospectsApi.convert(c.customer_code);
+    }
+
     const payload: Partial<Client> = {
       active: form.value.active,
       notes: form.value.notes.trim() || null,
       brokerage_id: form.value.brokerage_id,
       branch_id: form.value.branch_id,
       writing_user_id: form.value.writing_user_id,
+      is_prospect: form.value.is_prospect,
+      lifecycle_status: form.value.is_prospect
+        ? (c.is_prospect ? (c.lifecycle_status ?? "new") : "new")
+        : "client",
+      source: form.value.is_prospect ? form.value.source : null,
+      follow_up_date: form.value.is_prospect
+        ? (form.value.follow_up_date ? form.value.follow_up_date.toISOString().slice(0, 10) : null)
+        : null,
+      do_not_solicit: form.value.is_prospect ? form.value.do_not_solicit : false,
+      estimated_annual_premium: form.value.is_prospect ? form.value.estimated_annual_premium : null,
     };
     const saved = await clientsApi.update(c.customer_code, payload);
     visible.value = false;
@@ -249,6 +290,55 @@ onMounted(loadBrokerData);
               filter
             />
           </div>
+        </div>
+
+        <!-- ── Pipeline ─────────────────────────────────────────────────── -->
+        <div class="flex flex-col gap-3">
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Pipeline</span>
+
+          <div class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3">
+            <div>
+              <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
+              <p class="text-xs text-surface-400 m-0 mt-0.5">Not yet converted to a client</p>
+            </div>
+            <ToggleSwitch v-model="form.is_prospect" inputId="drawer-client-prospect" />
+          </div>
+
+          <template v-if="form.is_prospect">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Source</label>
+              <Select
+                v-model="form.source"
+                :options="sourceOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Select source"
+                showClear
+                class="w-full"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Follow-up Date</label>
+              <DatePicker v-model="form.follow_up_date" dateFormat="yy-mm-dd" showButtonBar class="w-full" />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Estimated Annual Premium</label>
+              <InputNumber
+                v-model="form.estimated_annual_premium"
+                mode="currency"
+                currency="CAD"
+                locale="en-CA"
+                class="w-full"
+              />
+            </div>
+            <div class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3">
+              <div>
+                <p class="text-sm font-semibold text-surface-900 m-0">Do Not Solicit</p>
+                <p class="text-xs text-surface-400 m-0 mt-0.5">Excluded from marketing automations</p>
+              </div>
+              <ToggleSwitch v-model="form.do_not_solicit" inputId="drawer-client-dns" />
+            </div>
+          </template>
         </div>
 
         <div class="flex flex-col gap-3">

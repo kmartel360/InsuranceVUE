@@ -775,7 +775,7 @@
               icon="pi pi-star"
               class="w-full justify-start"
               outlined
-              @click="router.push('/prospects/new')"
+              @click="ctx.showAddProspectDialog = true"
             />
           </div>
         </template>
@@ -786,7 +786,6 @@
 
 <script setup lang="ts">
 import { inject } from "vue";
-import { useRouter } from "vue-router";
 import Card from "primevue/card";
 import Button from "primevue/button";
 import Skeleton from "primevue/skeleton";
@@ -870,6 +869,7 @@ interface DashboardContext {
   loadingRenewalPipeline: boolean;
   loadingCommissionTrend: boolean;
   showAddClientDialog: boolean;
+  showAddProspectDialog: boolean;
   showAddContactDialog: boolean;
   showAddActivityDialog: boolean;
   openCloseActivityDialog: (activity: {
@@ -904,8 +904,6 @@ const ctx = inject<DashboardContext>("dashCtx");
 if (!ctx) {
   throw new Error("Dashboard context was not provided.");
 }
-
-const router = useRouter();
 </script>
 
 <style scoped>

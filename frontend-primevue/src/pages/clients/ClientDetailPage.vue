@@ -58,6 +58,10 @@
                   <span class="text-xs font-medium text-surface-500">
                     {{ client.customer_type === 'commercial' ? 'Commercial' : 'Personal' }}
                   </span>
+                  <template v-if="client.is_prospect">
+                    <span class="text-surface-300 select-none">·</span>
+                    <Tag value="Prospect" severity="warn" class="!text-[10px] !py-0.5" />
+                  </template>
                   <span class="text-surface-300 select-none">·</span>
                   <!-- Customer code -->
                   <button
@@ -414,6 +418,7 @@ import {
   type MemberRelationshipType,
 } from "@/services/clientsApi";
 import { api } from "@/services/api";
+import { prospectsApi } from "@/services/prospectsApi";
 import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
 import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
@@ -619,6 +624,11 @@ const actionItems = computed(() => {
             showClientDrawer.value = true;
           },
         },
+        {
+          label: client.value?.is_prospect ? "Convert to Client" : "Mark as Prospect",
+          icon: client.value?.is_prospect ? "pi pi-arrow-right-arrow-left" : "pi pi-user-plus",
+          command: () => toggleProspectStatus(),
+        },
         { label: "Send Email", icon: "pi pi-envelope", command: () => sendEmail() },
       ],
     },
@@ -720,6 +730,39 @@ function openChangeCodeDialog() {
   newCode.value = "";
   changeCodeError.value = "";
   showChangeCodeDialog.value = true;
+}
+
+async function toggleProspectStatus() {
+  if (!client.value) return;
+  const wasProspect = client.value.is_prospect;
+  try {
+    if (wasProspect) {
+      // Converting a prospect to a client is a pure state flip on the same record.
+      await prospectsApi.convert(client.value.customer_code);
+    } else {
+      await clientsApi.update(client.value.customer_code, {
+        is_prospect: true,
+        lifecycle_status: "new",
+        prospect_stage: null,
+        version: client.value.version,
+      });
+    }
+    await load();
+    toast.add({
+      severity: "success",
+      summary: wasProspect ? "Converted to Client" : "Marked as Prospect",
+      detail: `${client.value.name} is now ${wasProspect ? "a client" : "a prospect"}.`,
+      life: 3000,
+    });
+  } catch (err) {
+    const e = err as { response?: { data?: { message?: string } }; message?: string };
+    toast.add({
+      severity: "error",
+      summary: "Update failed",
+      detail: e.response?.data?.message ?? e.message ?? "Unknown error",
+      life: 5000,
+    });
+  }
 }
 
 async function toggleClientActive() {
