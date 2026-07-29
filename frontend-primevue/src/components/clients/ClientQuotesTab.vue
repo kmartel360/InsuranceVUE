@@ -6,6 +6,7 @@ import { api } from "@/services/api";
 import { clientsApi, type ImportedQuotePreview, type Policy } from "@/services/clientsApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 
@@ -22,6 +23,8 @@ const issuingQuote = ref<Policy | null>(null);
 const showDeleteConfirm = ref(false);
 const deletingQuote = ref<Policy | null>(null);
 const deleteLoading = ref(false);
+const showGenerateDialog = ref(false);
+const generateDocPolicyId = ref<number | null>(null);
 const quoteFileInput = ref<HTMLInputElement | null>(null);
 const quoteImportLoading = ref(false);
 const showImportDialog = ref(false);
@@ -63,6 +66,11 @@ function onCoverage(q: Policy) {
 function onEditQuote(q: Policy) {
   editingQuote.value = q;
   showEditQuoteDialog.value = true;
+}
+
+function onGenerateDoc(q: Policy) {
+  generateDocPolicyId.value = q.id;
+  showGenerateDialog.value = true;
 }
 
 function onEditQuoteSuccess() {
@@ -225,7 +233,7 @@ async function confirmQuoteImport() {
           }}</span>
         </template>
       </Column>
-      <Column header="Actions" style="width: 200px">
+      <Column header="Actions" style="width: 240px">
         <template #body="{ data: q }">
           <div class="flex items-center gap-0.5">
             <Button
@@ -243,6 +251,14 @@ async function confirmQuoteImport() {
               severity="secondary"
               v-tooltip.top="'Edit Quote'"
               @click.stop="onEditQuote(q)"
+            />
+            <Button
+              icon="pi pi-file-export"
+              size="small"
+              text
+              severity="secondary"
+              v-tooltip.top="'Generate Document'"
+              @click.stop="onGenerateDoc(q)"
             />
             <Button
               icon="pi pi-check-circle"
@@ -279,6 +295,12 @@ async function confirmQuoteImport() {
       :client-customer-code="customerCode"
       @success="onIssueSuccess"
       @error="onIssueError"
+    />
+    <GenerateDocumentDialog
+      v-model="showGenerateDialog"
+      :client-code="customerCode"
+      :policies="quotes"
+      :preselected-policy-id="generateDocPolicyId"
     />
     <Dialog
       v-model:visible="showImportDialog"

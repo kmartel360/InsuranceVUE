@@ -736,15 +736,32 @@ def _extract_prospect_info(pages: List[str]) -> Dict:
 
 # ─── Quoted premium extractor ─────────────────────────────────────────────────
 
+# Matches a carrier rate-breakdown page header, e.g.:
+#   Echelon
+#   0854-031 | New Business | Effective Date: 07/29/2026
+# The carrier name doesn't always contain the literal words "Insurance Company"
+# (e.g. "Echelon"), so this pattern is used as a fallback carrier detector.
+_CARRIER_HEADER_RE = re.compile(
+    r"^([A-Za-z][\w '&\-\.]*)\s*\n\s*[\w\-]+\s*\|\s*"
+    r"(?:New Business|Renewal|Renewal Business|Policy Change|Endorsement)\s*\|\s*Effective\s+Date",
+    re.IGNORECASE | re.MULTILINE
+)
+
+
 def _extract_quoted_premiums(pages: List[str]) -> List[Dict]:
     """Extract carrier name, total premium, and effective date from carrier
     rate-breakdown pages (the pages that follow the vehicle/driver pages)."""
     results = []
 
     for page in pages:
-        # Carrier breakdown pages contain "Total Premium" and "Insurance Company"
+        has_insurance_co = re.search(r"Insurance\s+Compan", page, re.IGNORECASE)
+        header_match = _CARRIER_HEADER_RE.search(page)
+
+        # Carrier breakdown pages contain "Total Premium" plus either a literal
+        # "Insurance Company" label or a carrier-name/"New Business|Renewal"
+        # header block (real-world layout variant, e.g. "Echelon").
         if not (re.search(r"Total\s+Premium", page, re.IGNORECASE) and
-                re.search(r"Insurance\s+Compan", page, re.IGNORECASE)):
+                (has_insurance_co or header_match)):
             continue
 
         quote: Dict = {
@@ -758,6 +775,9 @@ def _extract_quoted_premiums(pages: List[str]) -> List[Dict]:
             if re.search(r"Insurance\s+Compan", line, re.IGNORECASE):
                 quote["carrier"] = line.strip()
                 break
+
+        if quote["carrier"] is None and header_match:
+            quote["carrier"] = header_match.group(1).strip()
 
         # Effective date: "Effective Date: MM/DD/YYYY"
         eff_m = re.search(r"Effective\s+Date\s*:?\s*(\d{2}/\d{2}/\d{4})", page, re.IGNORECASE)

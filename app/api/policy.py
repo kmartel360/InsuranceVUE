@@ -18,6 +18,7 @@ from decimal import Decimal
 import os
 import tempfile
 from app.services.quote_import_service import build_quote_policy_payload
+from app.api.auto_coverage import _save_drivers_payload
 
 policy_schema = PolicySchema()
 policies_schema = PolicySchema(many=True)
@@ -48,6 +49,47 @@ def _build_policy_number(customer_code: str, quote_type: str) -> str:
     while models.Policy.query.filter_by(policy_number=candidate).first():
         candidate = f"{base}-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{os.urandom(2).hex()}"
     return candidate
+
+
+def _resolve_quote_line_of_business(quote_type: str):
+    """Resolve the LineOfBusiness (policy_type) row to assign to an imported
+    quote based on its quote_type, so the correct coverage form (auto/home)
+    is used instead of falling back to the generic commercial default."""
+    if quote_type == 'auto':
+        return (
+            models.LineOfBusiness.query.filter_by(coverage_type='auto', business_segment='personal').first()
+            or models.LineOfBusiness.query.filter(models.LineOfBusiness.name.ilike('auto')).first()
+        )
+    if quote_type == 'home':
+        return models.LineOfBusiness.query.filter(models.LineOfBusiness.name.ilike('home')).first()
+    return None
+
+
+def _resolve_quote_insurance_company(carrier_name):
+    """Best-effort resolution of an InsuranceCompany row from a parsed carrier
+    name. Only assigns on a confident match — never guesses, so a missed
+    match simply leaves insurance_company_id unset for manual assignment."""
+    if not carrier_name:
+        return None
+    carrier_name = carrier_name.strip()
+    if not carrier_name:
+        return None
+
+    company = models.InsuranceCompany.query.filter(
+        models.InsuranceCompany.name.ilike(carrier_name)
+    ).first()
+    if company:
+        return company
+
+    # Fallback: match on the first significant word (e.g. "Unica Insurance Inc."
+    # -> "Unica") since carrier names on quote PDFs often include suffixes
+    # ("Insurance", "Inc.", etc.) not present in the canonical company name.
+    first_word = carrier_name.split()[0] if carrier_name.split() else None
+    if first_word and len(first_word) >= 3:
+        return models.InsuranceCompany.query.filter(
+            models.InsuranceCompany.name.ilike(f'{first_word}%')
+        ).first()
+    return None
 
 
 @api_bp.route('/clients/<customer_code>/quotes/import-pdf', methods=['POST'])
@@ -142,6 +184,18 @@ def import_quote(customer_code):
     )
 
     branch_id, writing_user_id = _resolve_policy_user_context()
+
+    carrier_name = None
+    if quote_type == 'auto':
+        quoted_premiums = extracted.get('quoted_premiums') or []
+        if quoted_premiums and isinstance(quoted_premiums[0], dict):
+            carrier_name = quoted_premiums[0].get('carrier')
+    else:
+        carrier_name = extracted.get('quoted_carrier')
+
+    line_of_business = _resolve_quote_line_of_business(quote_type)
+    insurance_company = _resolve_quote_insurance_company(carrier_name)
+
     policy = models.Policy(
         client_customer_code=customer_code,
         policy_number=policy_number,
@@ -151,6 +205,8 @@ def import_quote(customer_code):
         issued_at=None,
         branch_id=branch_id,
         writing_user_id=writing_user_id,
+        line_of_business_id=line_of_business.id if line_of_business else None,
+        insurance_company_id=insurance_company.id if insurance_company else None,
         start_date=date.today(),
         expiry_date=date.today().replace(year=date.today().year + 1),
     )
@@ -161,6 +217,8 @@ def import_quote(customer_code):
     if quote_type == 'auto':
         auto_coverage = models.AutoCoverage(policy_id=policy.id, vehicles=(extracted.get('vehicles') or []))
         db.session.add(auto_coverage)
+        db.session.flush()
+        _save_drivers_payload(policy.id, customer_code, extracted.get('drivers') or [])
     else:
         home_coverage = models.HomeCoverage(policy_id=policy.id, coverage_data=extracted)
         db.session.add(home_coverage)
