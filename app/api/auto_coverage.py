@@ -216,9 +216,12 @@ def _save_drivers_payload(policy_id: int, customer_code: str, drivers: list):
 
         # ── ensure AccountMember exists ───────────────────────────────────
         if not member_id:
+            # New drivers are created as dependents/contacts, not named insureds —
+            # a driver (e.g. an employee or occasional driver) is not necessarily
+            # a named insured on the account. Promote via the Edit Member dialog.
             member = models.AccountMember(
                 customer_code=customer_code,
-                member_type='insured',
+                member_type='contact',
                 first_name=(d.get('first_name') or '').strip() or None,
                 last_name=(d.get('last_name') or '').strip() or None,
                 dob=_parse_date(d.get('date_of_birth')),
@@ -333,9 +336,12 @@ def confirm_import_members():
     for item in new_members:
         driver_id = item.get('driver_id')
 
+        # New drivers are created as dependents/contacts, not named insureds —
+        # a driver (e.g. an employee or occasional driver) is not necessarily
+        # a named insured on the account. Promote via the Edit Member dialog.
         member = models.AccountMember(
             customer_code=customer_code,
-            member_type='insured',
+            member_type='contact',
             first_name=(item.get('first_name') or '').strip() or None,
             last_name=(item.get('last_name') or '').strip() or None,
             dob=_parse_date(item.get('dob')),
