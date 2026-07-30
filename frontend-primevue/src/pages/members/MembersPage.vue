@@ -129,8 +129,17 @@
               </template>
             </Column>
 
-            <Column header="" style="width: 90px" body-class="text-right">
+            <Column header="" style="width: 130px" body-class="text-right">
               <template #body="{ data }: { data: MemberSearchResult }">
+                <Button
+                  icon="pi pi-pencil"
+                  text
+                  rounded
+                  severity="secondary"
+                  size="small"
+                  v-tooltip="'Edit member'"
+                  @click.stop="openEditDialog(data)"
+                />
                 <Button
                   icon="pi pi-trash"
                   text
@@ -168,6 +177,8 @@
       :member-b="selected[1]"
       @merged="onMerged"
     />
+
+    <MemberProfileEditDialog v-model:visible="editDialogVisible" :member="editingMember" @saved="onMemberEdited" />
   </div>
 </template>
 
@@ -187,7 +198,8 @@ import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
-import { clientsApi, type MemberSearchResult } from "@/services/clientsApi";
+import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
+import { clientsApi, type AccountMember, type MemberSearchResult } from "@/services/clientsApi";
 
 const router = useRouter();
 const toast = useToast();
@@ -199,6 +211,8 @@ const results = ref<MemberSearchResult[]>([]);
 const loading = ref(false);
 const selected = ref<MemberSearchResult[]>([]);
 const mergeDialogVisible = ref(false);
+const editDialogVisible = ref(false);
+const editingMember = ref<MemberSearchResult | null>(null);
 
 watch(selected, (val) => {
   if (val.length > 2) {
@@ -244,6 +258,16 @@ const onSearch = useDebounceFn(doSearch, 300);
 async function onMerged() {
   selected.value = [];
   await doSearch();
+}
+
+function openEditDialog(m: MemberSearchResult) {
+  editingMember.value = m;
+  editDialogVisible.value = true;
+}
+
+function onMemberEdited(updated: AccountMember) {
+  const idx = results.value.findIndex((r) => r.id === updated.id);
+  if (idx !== -1) Object.assign(results.value[idx]!, updated);
 }
 
 function confirmDeleteMember(m: MemberSearchResult) {

@@ -425,6 +425,17 @@ export const clientsApi = {
       .then((r) => r.data.data);
   },
 
+  /**
+   * Update a global Member's profile fields (name/dob/phones/emails/addresses/
+   * notes) — not scoped to any account. Use this from the standalone Members
+   * pages instead of `updateMember()`, which requires a customerCode.
+   */
+  updateMemberGlobal(memberId: number, payload: AccountMemberProfilePayload): Promise<AccountMember> {
+    return api
+      .put<{ success: boolean; data: AccountMember }>(`/members/${memberId}`, payload)
+      .then((r) => r.data.data);
+  },
+
   /** Preview a merge (diffs, account overlaps, counts) without writing anything. */
   mergePreview(survivorId: number, duplicateId: number): Promise<MergePreview> {
     return api

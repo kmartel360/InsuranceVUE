@@ -18,14 +18,17 @@
             <p class="text-sm text-surface-500 m-0 mt-0.5">Global member profile — independent of any single account</p>
           </div>
         </div>
-        <Button
-          label="Delete Member"
-          icon="pi pi-trash"
-          severity="danger"
-          text
-          :loading="deleting"
-          @click="confirmDeleteMember"
-        />
+        <div class="flex items-center gap-2">
+          <Button label="Edit" icon="pi pi-pencil" severity="secondary" text @click="editVisible = true" />
+          <Button
+            label="Delete Member"
+            icon="pi pi-trash"
+            severity="danger"
+            text
+            :loading="deleting"
+            @click="confirmDeleteMember"
+          />
+        </div>
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -174,6 +177,8 @@
         </div>
       </div>
 
+      <MemberProfileEditDialog v-model:visible="editVisible" :member="member" @saved="onMemberSaved" />
+
       <!-- Find & Link Google Contact dialog -->
       <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
         <div class="flex flex-col gap-3">
@@ -297,7 +302,8 @@ import Avatar from "primevue/avatar";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
-import { clientsApi, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
+import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
+import { clientsApi, type AccountMember, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 
@@ -310,6 +316,12 @@ const member = ref<MemberDetail | null>(null);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
 const deleting = ref(false);
+const editVisible = ref(false);
+
+function onMemberSaved(updated: AccountMember) {
+  if (!member.value) return;
+  Object.assign(member.value, updated);
+}
 
 const memberId = computed(() => Number(route.params.id));
 

@@ -218,6 +218,48 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     return candidates[:limit]
 
 
+def _contact_search_score(contact: models.GoogleContact, query: str) -> float:
+    """Fuzzy relevance score (0-1) of a contact against a free-text search query.
+
+    Used by list_contacts' `search` param (the "Find & Link Google Contact"
+    picker on the Member pages) so a query that's a letter or two off from
+    the contact's actual name still surfaces it, instead of requiring an
+    exact substring match.
+    """
+    from rapidfuzz import fuzz
+
+    name = (contact.display_name or
+            f"{contact.given_name or ''} {contact.family_name or ''}".strip()).lower()
+    org = (contact.organization or '').lower()
+    emails = ' '.join(e.get('value', '') for e in (contact.emails or []) if e.get('value')).lower()
+    phones_digits = ''.join(
+        c for c in ' '.join(p.get('value', '') for p in (contact.phone_numbers or []))
+        if c.isdigit()
+    )
+    query_digits = ''.join(c for c in query if c.isdigit())
+
+    score = 0.0
+
+    # Exact substring matches are always a strong signal.
+    if query in name or query in org or query in emails:
+        score = max(score, 0.95)
+
+    # Fuzzy name matching — tolerates typos/letter transpositions.
+    if name:
+        score = max(score, fuzz.partial_ratio(query, name) / 100.0)
+        score = max(score, fuzz.token_sort_ratio(query, name) / 100.0)
+
+    # Fuzzy organization matching, weighted slightly lower than name.
+    if org:
+        score = max(score, (fuzz.partial_ratio(query, org) / 100.0) * 0.9)
+
+    # Phone digit substring match (e.g. searching a partial phone number).
+    if query_digits and len(query_digits) >= 3 and query_digits in phones_digits:
+        score = max(score, 0.9)
+
+    return score
+
+
 def _contact_to_dict(c: models.GoogleContact) -> dict:
     # Resolve display name for matched client via matched_member (avoid removed FK relationships)
     matched_client_name: str | None = None
@@ -584,25 +626,22 @@ def list_contacts():
     if status != 'all':
         q = q.filter_by(match_status=status)
 
-    if sort == 'match_score':
-        score_col = models.GoogleContact.match_score
-        q = q.order_by(
-            score_col.desc().nullslast() if order == 'desc' else score_col.asc().nullsfirst()
-        )
-    else:
-        q = q.order_by(models.GoogleContact.display_name)
-
-    if search:
-        search_pat = f'%{search}%'
-        q = q.filter(
-            db.or_(
-                models.GoogleContact.display_name.ilike(search_pat),
-                models.GoogleContact.organization.ilike(search_pat),
-                db.cast(models.GoogleContact.emails, db.Text).ilike(search_pat),
+    if not search:
+        if sort == 'match_score':
+            score_col = models.GoogleContact.match_score
+            q = q.order_by(
+                score_col.desc().nullslast() if order == 'desc' else score_col.asc().nullsfirst()
             )
-        )
+        else:
+            q = q.order_by(models.GoogleContact.display_name)
 
     contacts = q.all()
+
+    if search:
+        # Fuzzy relevance search (tolerant of typos/one-letter-off queries)
+        # instead of a strict ILIKE substring filter — see _contact_search_score.
+        scored = [(c, _contact_search_score(c, search)) for c in contacts]
+        contacts = [c for c, score in sorted(scored, key=lambda x: x[1], reverse=True) if score >= 0.55]
 
     total = len(contacts)
     start = (page - 1) * per_page

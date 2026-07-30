@@ -25,6 +25,8 @@ Routes (registered under api_bp):
   POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
   PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
   DELETE /clients/<code>/members/<id>        — soft-delete the link (remove from this account's contacts)
+  GET    /members/<id>                       — global member profile (standalone Members page)
+  PUT    /members/<id>                       — update global Member profile fields only (no account context)
   GET    /members/<survivor_id>/merge-preview/<duplicate_id> — diff two members before merging
   POST   /members/<survivor_id>/merge        — merge a duplicate member into the survivor
   DELETE /members/<id>                       — permanently delete a global Member record
@@ -398,6 +400,46 @@ def get_member_detail(member_id: int):
     data['policy_roles'] = policy_roles
 
     return jsonify({'success': True, 'data': data})
+
+
+@member_bp.route('/members/<int:member_id>', methods=['PUT'])
+def update_member_global(member_id: int):
+    """Update a global Member's profile fields (company_name/first_name/
+    last_name/dob/phones/emails/addresses/notes) — used by the standalone
+    Members page, which is not scoped to any single account. Unlike
+    PUT /clients/<code>/members/<id>, this never touches per-account link
+    fields (member_type/relationship/is_primary), since those are scoped to
+    a specific account and this route has none.
+
+    Re-syncs Client.name/address for every account this member is currently
+    (actively) linked to, since a name/address change here may affect the
+    derived name/address on account(s) where this member is primary/entity.
+    """
+    member = models.AccountMember.query.get_or_404(member_id)
+    body = request.get_json() or {}
+    profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
+
+    try:
+        if profile_payload:
+            _member_schema.load(profile_payload, instance=member, partial=True)
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
+    touched_clients = []
+    for code in affected_codes:
+        client = models.Client.query.get(code)
+        if client:
+            old_name = _sync_client_name(client)
+            _sync_client_address(client)
+            touched_clients.append((client, old_name))
+
+    db.session.commit()
+
+    for client, old_name in touched_clients:
+        _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+
+    return jsonify({'success': True, 'data': _member_schema.dump(member)})
 
 
 # ── Merge duplicate members ──────────────────────────────────────────────────
