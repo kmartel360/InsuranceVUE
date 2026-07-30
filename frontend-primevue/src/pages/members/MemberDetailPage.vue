@@ -18,6 +18,14 @@
             <p class="text-sm text-surface-500 m-0 mt-0.5">Global member profile — independent of any single account</p>
           </div>
         </div>
+        <Button
+          label="Delete Member"
+          icon="pi pi-trash"
+          severity="danger"
+          text
+          :loading="deleting"
+          @click="confirmDeleteMember"
+        />
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -278,6 +286,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
@@ -295,10 +304,12 @@ import { googleCalendarApi } from "@/services/googleCalendarApi";
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 
 const member = ref<MemberDetail | null>(null);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
+const deleting = ref(false);
 
 const memberId = computed(() => Number(route.params.id));
 
@@ -308,6 +319,42 @@ const displayName = computed(() => {
   const parts = [member.value.first_name, member.value.last_name].filter(Boolean);
   return parts.join(" ") || "(unnamed)";
 });
+
+function confirmDeleteMember() {
+  if (!member.value) return;
+  const accountCount = member.value.accounts.filter((a) => !a.end_date).length;
+  const roleCount = member.value.policy_roles.length;
+  const details = [
+    accountCount ? `${accountCount} active account link${accountCount !== 1 ? "s" : ""}` : null,
+    roleCount ? `${roleCount} policy role${roleCount !== 1 ? "s" : ""}` : null,
+  ].filter(Boolean);
+  confirm.require({
+    header: "Delete Member",
+    message:
+      `Permanently delete "${displayName.value}"? This cannot be undone.` +
+      (details.length ? ` This will also remove: ${details.join(", ")}.` : ""),
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Delete",
+    acceptProps: { severity: "danger" },
+    rejectLabel: "Cancel",
+    rejectProps: { severity: "secondary", text: true },
+    accept: deleteMember,
+  });
+}
+
+async function deleteMember() {
+  if (!member.value) return;
+  deleting.value = true;
+  try {
+    await clientsApi.deleteMemberGlobal(member.value.id);
+    toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
+    router.push("/members");
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to delete member", life: 4000 });
+  } finally {
+    deleting.value = false;
+  }
+}
 
 // ── Google Contact sync ────────────────────────────────────────────────────
 const gcalConnected = ref(false);

@@ -25,6 +25,9 @@ Routes (registered under api_bp):
   POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
   PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
   DELETE /clients/<code>/members/<id>        — soft-delete the link (remove from this account's contacts)
+  GET    /members/<survivor_id>/merge-preview/<duplicate_id> — diff two members before merging
+  POST   /members/<survivor_id>/merge        — merge a duplicate member into the survivor
+  DELETE /members/<id>                       — permanently delete a global Member record
 
   GET    /member-relationship-types          — list all active types
   POST   /member-relationship-types          — create (admin)
@@ -52,6 +55,11 @@ _mrts_schema    = MemberRelationshipTypeSchema(many=True)
 # account's link (role/relationship/primary status).
 _PROFILE_FIELDS = ('company_name', 'first_name', 'last_name', 'dob', 'phones', 'emails', 'addresses', 'notes')
 _LINK_FIELDS    = ('member_type', 'relationship', 'is_primary')
+
+# Scalar profile fields eligible for the merge-preview diff / override
+# mechanism. Array fields (phones/emails/addresses) are intentionally
+# excluded — on merge the survivor's arrays are always kept as-is.
+_MERGE_SCALAR_FIELDS = ('company_name', 'first_name', 'last_name', 'dob', 'notes')
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -390,6 +398,206 @@ def get_member_detail(member_id: int):
     data['policy_roles'] = policy_roles
 
     return jsonify({'success': True, 'data': data})
+
+
+# ── Merge duplicate members ──────────────────────────────────────────────────
+
+def _active_accounts_for(member: models.AccountMember) -> list[dict]:
+    out = []
+    for l in member.account_links:
+        if l.end_date is not None:
+            continue
+        c = l.client
+        if not c:
+            continue
+        out.append({
+            'customer_code': c.customer_code,
+            'name': c.name,
+            'member_type': l.member_type,
+        })
+    return out
+
+
+@member_bp.route('/members/<int:survivor_id>/merge-preview/<int:duplicate_id>', methods=['GET'])
+def merge_preview(survivor_id: int, duplicate_id: int):
+    """Preview what a merge would do — used to render a confirmation/diff
+    dialog before the destructive POST /merge is called. Never writes."""
+    if survivor_id == duplicate_id:
+        return jsonify({
+            'success': False, 'error': 'Invalid merge',
+            'message': 'Cannot merge a member with itself.',
+        }), 400
+
+    survivor  = models.AccountMember.query.get_or_404(survivor_id)
+    duplicate = models.AccountMember.query.get_or_404(duplicate_id)
+
+    field_diffs = []
+    for f in _MERGE_SCALAR_FIELDS:
+        sv, dv = getattr(survivor, f), getattr(duplicate, f)
+        sv_s = sv.isoformat() if hasattr(sv, 'isoformat') else sv
+        dv_s = dv.isoformat() if hasattr(dv, 'isoformat') else dv
+        if sv_s != dv_s and (sv_s or dv_s):
+            field_diffs.append({'field': f, 'survivor_value': sv_s, 'duplicate_value': dv_s})
+
+    survivor_accounts  = _active_accounts_for(survivor)
+    duplicate_accounts = _active_accounts_for(duplicate)
+    overlapping = sorted(
+        {a['customer_code'] for a in survivor_accounts} & {a['customer_code'] for a in duplicate_accounts}
+    )
+
+    return jsonify({'success': True, 'data': {
+        'survivor':  _member_schema.dump(survivor),
+        'duplicate': _member_schema.dump(duplicate),
+        'field_diffs': field_diffs,
+        'duplicate_accounts': duplicate_accounts,
+        'overlapping_account_codes': overlapping,
+        'duplicate_policy_insured_count': len(duplicate.policy_insureds),
+        'duplicate_policy_driver_count': len(duplicate.policy_drivers),
+        'duplicate_has_auto_profile': duplicate.auto_profile is not None,
+        'survivor_has_auto_profile': survivor.auto_profile is not None,
+        'duplicate_has_google_contact': duplicate.google_contact_id is not None,
+        'survivor_has_google_contact': survivor.google_contact_id is not None,
+    }})
+
+
+@member_bp.route('/members/<int:survivor_id>/merge', methods=['POST'])
+def merge_member(survivor_id: int):
+    """Merge a duplicate Member into the survivor:
+      - profile scalar fields: survivor's values are kept unless overridden
+        via `overrides` in the payload (from the preview diff dialog)
+      - phones/emails/addresses: survivor's arrays are kept as-is
+      - account links: repointed to the survivor; if the survivor already has
+        an ACTIVE link to the same account, the duplicate's link is
+        end-dated first (history preserved, no active-link collision)
+      - policy insured/driver roles: repointed to the survivor; dropped if
+        the survivor already holds the same role on that policy
+      - auto profile: survivor's is kept if both exist; otherwise the
+        duplicate's is moved over
+      - Google Contact link: survivor's is kept if both exist; otherwise the
+        duplicate's is moved over
+      - the duplicate AccountMember row is hard-deleted once empty
+    """
+    body = request.get_json() or {}
+    duplicate_id = body.get('duplicate_id')
+    if not duplicate_id:
+        return jsonify({
+            'success': False, 'error': 'Validation failed',
+            'message': 'duplicate_id is required.',
+        }), 422
+    if int(duplicate_id) == survivor_id:
+        return jsonify({
+            'success': False, 'error': 'Invalid merge',
+            'message': 'Cannot merge a member with itself.',
+        }), 400
+
+    survivor  = models.AccountMember.query.get_or_404(survivor_id)
+    duplicate = models.AccountMember.query.get_or_404(duplicate_id)
+
+    overrides = {
+        k: v for k, v in (body.get('overrides') or {}).items() if k in _MERGE_SCALAR_FIELDS
+    }
+    if overrides:
+        try:
+            _member_schema.load(overrides, instance=survivor, partial=True)
+        except ValidationError as err:
+            return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    affected_codes: set[str] = set()
+
+    # Account links — reparent via the relationship (not the raw FK column)
+    # so SQLAlchemy's delete-orphan cascade on AccountMember.account_links
+    # correctly treats this as a reassignment rather than an orphan removal.
+    for link in list(duplicate.account_links):
+        if link.end_date is None:
+            conflict = (
+                models.AccountMemberLink.query
+                .filter_by(customer_code=link.customer_code, member_id=survivor.id)
+                .filter(models.AccountMemberLink.end_date.is_(None))
+                .first()
+            )
+            if conflict:
+                link.end_date = date.today()
+        link.member = survivor
+        affected_codes.add(link.customer_code)
+
+    # Policy roles — drop the duplicate's row if the survivor already holds
+    # the same role on that policy (unique constraint on policy_id+member_id).
+    for pi in list(duplicate.policy_insureds):
+        exists = models.PolicyInsured.query.filter_by(policy_id=pi.policy_id, member_id=survivor.id).first()
+        if exists:
+            db.session.delete(pi)
+        else:
+            pi.member = survivor
+
+    for pd_row in list(duplicate.policy_drivers):
+        exists = models.PolicyDriver.query.filter_by(policy_id=pd_row.policy_id, member_id=survivor.id).first()
+        if exists:
+            db.session.delete(pd_row)
+        else:
+            pd_row.member = survivor
+
+    # Auto profile — survivor's wins if both exist (duplicate's cascades away
+    # with the member delete below); otherwise move the duplicate's over.
+    if duplicate.auto_profile is not None and survivor.auto_profile is None:
+        duplicate.auto_profile.member = survivor
+
+    # Google Contact link — survivor's wins if both exist.
+    if duplicate.google_contact_id is not None and survivor.google_contact_id is None:
+        survivor.google_contact_id = duplicate.google_contact_id
+        gc = models.GoogleContact.query.get(duplicate.google_contact_id)
+        if gc:
+            gc.matched_member_id = survivor.id
+    duplicate.google_contact_id = None
+
+    # Recompute name/address for every account whose active link changed,
+    # then hard-delete the now-empty duplicate.
+    touched_clients = []
+    for code in affected_codes:
+        client = models.Client.query.get(code)
+        if client:
+            old_name = _sync_client_name(client)
+            _sync_client_address(client)
+            touched_clients.append((client, old_name))
+
+    db.session.delete(duplicate)
+    db.session.commit()
+
+    for client, old_name in touched_clients:
+        _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+
+    return jsonify({'success': True, 'data': _member_schema.dump(survivor)})
+
+
+@member_bp.route('/members/<int:member_id>', methods=['DELETE'])
+def delete_member_global(member_id: int):
+    """Permanently delete a global Member record — removes every account
+    link, policy insured/driver role, and auto profile (all cascade via
+    ondelete='CASCADE'/delete-orphan), and clears the `matched_member_id`
+    on any linked Google Contact (ondelete='SET NULL'). This is destructive
+    and irreversible; the frontend must confirm with the user before
+    calling it (unlike DELETE /clients/<code>/members/<id>, which only
+    soft-deletes the per-account link)."""
+    member = models.AccountMember.query.get_or_404(member_id)
+
+    affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
+
+    db.session.delete(member)
+    db.session.flush()
+
+    touched_clients = []
+    for code in affected_codes:
+        client = models.Client.query.get(code)
+        if client:
+            old_name = _sync_client_name(client)
+            _sync_client_address(client)
+            touched_clients.append((client, old_name))
+
+    db.session.commit()
+
+    for client, old_name in touched_clients:
+        _rename_client_dir_if_changed(client.customer_code, old_name, client.name)
+
+    return '', 204
 
 
 # ── Member CRUD ───────────────────────────────────────────────────────────────

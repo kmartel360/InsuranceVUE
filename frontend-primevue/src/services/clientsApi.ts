@@ -289,6 +289,32 @@ export type MemberDetail = AccountMember & {
   policy_roles: MemberPolicyRole[];
 };
 
+// ─── Merge duplicate members ──────────────────────────────────────────────────
+
+export interface MergeFieldDiff {
+  field: "company_name" | "first_name" | "last_name" | "dob" | "notes";
+  survivor_value: string | null;
+  duplicate_value: string | null;
+}
+
+export interface MergePreview {
+  survivor: AccountMember;
+  duplicate: AccountMember;
+  field_diffs: MergeFieldDiff[];
+  duplicate_accounts: { customer_code: string; name: string; member_type: string }[];
+  overlapping_account_codes: string[];
+  duplicate_policy_insured_count: number;
+  duplicate_policy_driver_count: number;
+  duplicate_has_auto_profile: boolean;
+  survivor_has_auto_profile: boolean;
+  duplicate_has_google_contact: boolean;
+  survivor_has_google_contact: boolean;
+}
+
+export type MergeOverrides = Partial<
+  Record<"company_name" | "first_name" | "last_name" | "dob" | "notes", string | null>
+>;
+
 export interface ImportedQuotePreview {
   quote_type: "auto" | "home";
   summary: Record<string, unknown>;
@@ -397,6 +423,39 @@ export const clientsApi = {
     return api
       .get<{ success: boolean; data: MemberDetail }>(`/members/${memberId}`)
       .then((r) => r.data.data);
+  },
+
+  /** Preview a merge (diffs, account overlaps, counts) without writing anything. */
+  mergePreview(survivorId: number, duplicateId: number): Promise<MergePreview> {
+    return api
+      .get<{ success: boolean; data: MergePreview }>(
+        `/members/${survivorId}/merge-preview/${duplicateId}`,
+      )
+      .then((r) => r.data.data);
+  },
+
+  /** Merge a duplicate member into the survivor. Destructive — the duplicate row is deleted. */
+  mergeMembers(
+    survivorId: number,
+    duplicateId: number,
+    overrides?: MergeOverrides,
+  ): Promise<AccountMember> {
+    return api
+      .post<{ success: boolean; data: AccountMember }>(`/members/${survivorId}/merge`, {
+        duplicate_id: duplicateId,
+        overrides,
+      })
+      .then((r) => r.data.data);
+  },
+
+  /**
+   * Permanently delete a global Member record — removes every account
+   * link, policy insured/driver role, and auto profile. Destructive and
+   * irreversible; callers must confirm with the user first. NOT the same
+   * as `deleteMember()`, which only soft-deletes the per-account link.
+   */
+  deleteMemberGlobal(memberId: number): Promise<void> {
+    return api.delete(`/members/${memberId}`).then(() => undefined);
   },
 
   /** Link an existing member (`member_id`) or create a brand-new one on this account. */

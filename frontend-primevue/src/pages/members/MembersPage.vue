@@ -56,9 +56,33 @@
         </div>
 
         <template v-else>
-          <DataTable :value="results" :loading="loading" size="small" striped-rows>
+          <div v-if="selected.length > 0" class="flex items-center justify-between mb-3 px-1">
+            <p class="text-sm text-surface-600 m-0">
+              {{ selected.length }} member{{ selected.length !== 1 ? "s" : "" }} selected
+              <span v-if="selected.length === 1" class="text-surface-400"> — select one more to merge</span>
+            </p>
+            <Button
+              label="Merge Selected"
+              icon="pi pi-code-merge"
+              size="small"
+              :disabled="selected.length !== 2"
+              @click="mergeDialogVisible = true"
+            />
+          </div>
+
+          <DataTable
+            v-model:selection="selected"
+            :value="results"
+            :loading="loading"
+            size="small"
+            striped-rows
+            data-key="id"
+            selection-mode="multiple"
+          >
             <template #empty>No members found for "{{ search }}"</template>
             <template #loading>Searching…</template>
+
+            <Column selection-mode="multiple" style="width: 44px" />
 
             <Column header="Name" style="min-width: 200px">
               <template #body="{ data }: { data: MemberSearchResult }">
@@ -105,8 +129,17 @@
               </template>
             </Column>
 
-            <Column header="" style="width: 60px" body-class="text-right">
+            <Column header="" style="width: 90px" body-class="text-right">
               <template #body="{ data }: { data: MemberSearchResult }">
+                <Button
+                  icon="pi pi-trash"
+                  text
+                  rounded
+                  severity="danger"
+                  size="small"
+                  v-tooltip="'Delete member'"
+                  @click.stop="confirmDeleteMember(data)"
+                />
                 <Button
                   icon="pi pi-arrow-right"
                   text
@@ -127,11 +160,19 @@
         </template>
       </template>
     </Card>
+
+    <MergeMemberDialog
+      v-if="selected.length === 2"
+      v-model:visible="mergeDialogVisible"
+      :member-a="selected[0]"
+      :member-b="selected[1]"
+      @merged="onMerged"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
 import Card from "primevue/card";
@@ -143,14 +184,27 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
+import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
+import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
 import { clientsApi, type MemberSearchResult } from "@/services/clientsApi";
 
 const router = useRouter();
+const toast = useToast();
+const confirm = useConfirm();
 
 const search = ref("");
 const typeFilter = ref<"insured" | "contact" | "entity" | null>(null);
 const results = ref<MemberSearchResult[]>([]);
 const loading = ref(false);
+const selected = ref<MemberSearchResult[]>([]);
+const mergeDialogVisible = ref(false);
+
+watch(selected, (val) => {
+  if (val.length > 2) {
+    selected.value = val.slice(-2);
+  }
+});
 
 const typeOptions = [
   { label: "Insured", value: "insured" },
@@ -171,6 +225,7 @@ async function doSearch() {
     return;
   }
   loading.value = true;
+  selected.value = [];
   try {
     results.value = await clientsApi.searchMembers({
       q,
@@ -185,4 +240,38 @@ async function doSearch() {
 }
 
 const onSearch = useDebounceFn(doSearch, 300);
+
+async function onMerged() {
+  selected.value = [];
+  await doSearch();
+}
+
+function confirmDeleteMember(m: MemberSearchResult) {
+  const accountCount = m.accounts.length;
+  confirm.require({
+    header: "Delete Member",
+    message:
+      `Permanently delete "${displayName(m)}"? This cannot be undone.` +
+      (accountCount
+        ? ` This will also remove ${accountCount} active account link${accountCount !== 1 ? "s" : ""} and any policy roles.`
+        : ""),
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Delete",
+    acceptProps: { severity: "danger" },
+    rejectLabel: "Cancel",
+    rejectProps: { severity: "secondary", text: true },
+    accept: () => deleteMember(m),
+  });
+}
+
+async function deleteMember(m: MemberSearchResult) {
+  try {
+    await clientsApi.deleteMemberGlobal(m.id);
+    results.value = results.value.filter((r) => r.id !== m.id);
+    selected.value = selected.value.filter((r) => r.id !== m.id);
+    toast.add({ severity: "success", summary: "Member deleted", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to delete member", life: 4000 });
+  }
+}
 </script>
