@@ -153,6 +153,7 @@ export const dashboardApi = {
       .get("/policies", {
         params: {
           "filter[is_active_eq]": true,
+          include: "client",
           sort: "expiry_date",
           order: "asc",
           per_page: 100,

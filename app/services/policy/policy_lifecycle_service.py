@@ -387,10 +387,19 @@ class PolicyLifecycleService:
         if old_auto:
             db.session.add(models.AutoCoverage(
                 policy_id=new_policy.id,
-                drivers=old_auto.drivers,
                 vehicles=old_auto.vehicles,
                 coverages=old_auto.coverages,
                 endorsements=old_auto.endorsements,
+            ))
+
+        # Copy driver assignments to the new term
+        old_drivers = models.PolicyDriver.query.filter_by(policy_id=policy.id).all()
+        for pd in old_drivers:
+            db.session.add(models.PolicyDriver(
+                policy_id=new_policy.id,
+                member_id=pd.member_id,
+                role=pd.role,
+                principal_vehicle_id=pd.principal_vehicle_id,
             ))
 
         # Mark old term as renewed

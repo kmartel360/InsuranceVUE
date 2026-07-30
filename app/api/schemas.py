@@ -223,6 +223,12 @@ class PolicySchema(ma.SQLAlchemySchema):
     # Named insureds on this policy
     policy_insureds         = fields.Nested('PolicyInsuredSchema', many=True, dump_only=True)
     named_insureds_display  = fields.Method('get_named_insureds_display', dump_only=True)
+    client_name             = fields.Method('get_client_name', dump_only=True)
+
+    def get_client_name(self, obj):
+        """Client name — only populated when the query eager-loads client_rel
+        (include=client), otherwise this triggers a per-row lazy load."""
+        return obj.client_rel.name if obj.client_rel else None
 
     def get_named_insureds_display(self, obj):
         """Single formatted string of all named insureds for document generation.
