@@ -41,7 +41,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div v-if="member.member_type !== 'entity'">
                 <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Date of Birth</p>
-                <p class="text-sm text-surface-900 m-0 mt-0.5">{{ member.dob ?? "—" }}</p>
+                <p class="text-sm text-surface-900 m-0 mt-0.5">{{ formatDate(member.dob) }}</p>
               </div>
               <div>
                 <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Phones</p>
@@ -106,6 +106,7 @@
                   </div>
                   <p class="text-xs text-surface-400 m-0 mt-0.5">
                     {{ a.customer_type === "commercial" ? "Commercial" : "Personal" }}
+                    <span v-if="a.relationship" class="ml-1">· {{ a.relationship }}</span>
                     <span v-if="a.is_primary" class="ml-1">· Primary</span>
                     <span v-if="a.end_date" class="ml-1 text-orange-500">· ended {{ a.end_date }}</span>
                     <span v-else-if="!a.active" class="ml-1 text-orange-500">· inactive account</span>
@@ -302,6 +303,7 @@ import Avatar from "primevue/avatar";
 import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
+import { formatDate } from "@/utils/formatters";
 import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
 import { clientsApi, type AccountMember, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";

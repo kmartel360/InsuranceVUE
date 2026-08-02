@@ -89,6 +89,7 @@ def _serialize_member(member: models.AccountMember, link: models.AccountMemberLi
     data['is_primary']     = link.is_primary
     data['is_driver_only'] = False  # obsolete — kept for frontend backward-compat during transition
     data['link_id']        = link.id
+    data['account_count']  = sum(1 for l in member.account_links if l.end_date is None)
     return data
 
 
@@ -268,6 +269,7 @@ def search_members():
     member is currently linked to (a member can now be linked to more than one).
     """
     import sqlalchemy as sa
+    from sqlalchemy.orm import selectinload
 
     q = (request.args.get('q') or '').strip()
     member_type_filter = request.args.get('type')
@@ -306,6 +308,7 @@ def search_members():
 
     members = (
         query.order_by(models.AccountMember.last_name, models.AccountMember.first_name)
+        .options(selectinload(models.AccountMember.account_links).selectinload(models.AccountMemberLink.client))
         .limit(limit)
         .all()
     )
@@ -535,6 +538,12 @@ def merge_member(survivor_id: int):
     survivor  = models.AccountMember.query.get_or_404(survivor_id)
     duplicate = models.AccountMember.query.get_or_404(duplicate_id)
 
+    if duplicate.auto_profile is not None and survivor.auto_profile is not None:
+        return jsonify({
+            'success': False, 'error': 'Cannot merge',
+            'message': 'Both members have driving profiles. Manually copy any data from the duplicate to the survivor before merging.',
+        }), 400
+
     overrides = {
         k: v for k, v in (body.get('overrides') or {}).items() if k in _MERGE_SCALAR_FIELDS
     }
@@ -667,6 +676,14 @@ def create_member(customer_code: str):
         return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     existing_member_id = body.get('member_id')
+    profile_payload = {k: body[k] for k in _PROFILE_FIELDS if k in body}
+    if existing_member_id and profile_payload:
+        return jsonify({
+            'success': False,
+            'error': 'Conflicting fields',
+            'message': 'Cannot specify both member_id and profile fields (first_name, last_name, etc.). Choose one: link an existing member OR create a new one.',
+        }), 400
+
     if existing_member_id:
         member = models.AccountMember.query.get_or_404(existing_member_id)
         active_link = (
@@ -696,9 +713,7 @@ def create_member(customer_code: str):
             db.session.add(link)
     else:
         try:
-            member = _member_schema.load(
-                {k: body[k] for k in _PROFILE_FIELDS if k in body}
-            )
+            member = _member_schema.load(profile_payload)
         except ValidationError as err:
             return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
         member.member_type = link_data.member_type  # keep deprecated column populated for compat

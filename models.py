@@ -972,14 +972,16 @@ class PolicyInsured(db.Model):
     """
     Junction table: which AccountMember(s) are named on a specific Policy.
     role='named_insured' — the primary policy owner(s)
-    role='additional_insured' — e.g. a lienholder or secondary driver
+    role='secondary_insured' — e.g. a co-owner or additional named insured
+    (unrelated to the standalone AdditionalInterest table — mortgagees/
+    lienholders/loss payees are not AccountMembers).
     """
     __tablename__ = 'policy_insureds'
 
     id        = db.Column(db.Integer, primary_key=True)
     policy_id = db.Column(db.Integer, db.ForeignKey('policy.id',          ondelete='CASCADE'), nullable=False, index=True)
     member_id = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='CASCADE'), nullable=False, index=True)
-    role      = db.Column(db.String(32), nullable=False, default='named_insured')  # 'named_insured' | 'additional_insured'
+    role      = db.Column(db.String(32), nullable=False, default='named_insured')  # 'named_insured' | 'secondary_insured'
 
     __table_args__ = (
         db.UniqueConstraint('policy_id', 'member_id', name='uq_policy_insured'),

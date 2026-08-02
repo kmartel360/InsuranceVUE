@@ -7,6 +7,7 @@ import {
   type AccountMember,
 } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
+import { formatDate } from "@/utils/formatters";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 
 const props = defineProps<{ customerCode: string; customerType: string | null }>();
@@ -281,6 +282,11 @@ defineExpose({ accountMembers, loadMembers });
                 >{{ m.first_name ?? "" }}{{ m.last_name ? " " + m.last_name : "" }}</template
               >
             </p>
+            <p v-if="(m.account_count ?? 0) > 1" class="text-xs text-surface-400 m-0">
+              Also linked to {{ (m.account_count ?? 1) - 1 }} other account{{
+                (m.account_count ?? 1) - 1 === 1 ? "" : "s"
+              }}
+            </p>
           </div>
           <!-- Role -->
           <div class="flex flex-col gap-0.5 px-3 py-2 shrink-0">
@@ -422,7 +428,7 @@ defineExpose({ accountMembers, loadMembers });
           <!-- DOB -->
           <div v-if="m.dob" class="flex items-center gap-1.5">
             <i class="pi pi-calendar text-xs text-surface-400 shrink-0" />
-            <span class="text-sm text-surface-700">DOB: {{ m.dob }}</span>
+            <span class="text-sm text-surface-700">DOB: {{ formatDate(m.dob) }}</span>
           </div>
           <!-- Google Contact row -->
           <div

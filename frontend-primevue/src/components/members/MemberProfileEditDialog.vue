@@ -1,11 +1,16 @@
 <template>
   <Dialog
     v-model:visible="visibleModel"
-    :header="member?.member_type === 'entity' ? 'Edit Entity' : 'Edit Member'"
     :style="{ width: 'min(96vw, 560px)' }"
     modal
     @hide="onHide"
   >
+    <template #header>
+      <div class="flex items-center gap-2">
+        <span class="text-xl font-semibold">{{ member?.member_type === "entity" ? "Edit Entity" : "Edit Member" }}</span>
+        <Tag value="Global profile — affects all accounts" severity="warn" class="text-xs!" />
+      </div>
+    </template>
     <div v-if="member" class="flex flex-col gap-4">
       <div v-if="member.member_type === 'entity'" class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">

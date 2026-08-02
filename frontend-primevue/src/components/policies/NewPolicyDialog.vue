@@ -43,11 +43,7 @@
                     : `${m.first_name ?? ""} ${m.last_name ?? ""}`.trim()
                 }}
               </span>
-              <span
-                v-if="m.is_primary"
-                class="ml-2 text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5"
-                >Primary</span
-              >
+              <Tag v-if="m.is_primary" value="Primary" severity="info" class="ml-2 text-xs!" />
               <span v-if="m.relationship" class="ml-1.5 text-xs text-surface-400">{{
                 m.relationship
               }}</span>
@@ -221,6 +217,7 @@ import Select from "primevue/select";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Button from "primevue/button";
+import Tag from "primevue/tag";
 
 interface AgreementOption {
   label: string;
@@ -262,6 +259,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   success: [];
   error: [message: string];
+  "insured-warning": [message: string];
 }>();
 
 // Direct Bill = insurer collects premium from client and remits commission to broker
@@ -480,7 +478,13 @@ async function submit() {
     const resp = await api.post(`/policies`, payload);
     const policyId: number | undefined = resp.data?.id;
     if (policyId !== undefined && selectedMemberIds.value.length > 0) {
-      await api.put(`/policies/${policyId}/insureds`, { member_ids: selectedMemberIds.value });
+      const insuredsResp = await api.put(`/policies/${policyId}/insureds`, {
+        member_ids: selectedMemberIds.value,
+      });
+      const failed: unknown[] = insuredsResp.data?.failed ?? [];
+      if (failed.length > 0) {
+        emit("insured-warning", `${failed.length} named insured(s) could not be added.`);
+      }
     }
     emit("success");
     close();

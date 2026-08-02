@@ -74,20 +74,22 @@ function addTab() {
 
 function navigateTo(tab: AppTab) {
   tabStore.activeKey = tab.key;
-  router.push(tab.path);
+  // Switching to an already-open tab must not grow browser history — otherwise
+  // native/back-button navigation drifts through stale tab-switch entries.
+  router.replace(tab.path);
 }
 
 function tryClose(tab: AppTab) {
   if (!tab.closable) return;
   const navigatePath = tabStore.close(tab.key);
   if (navigatePath !== null) {
-    router.push(navigatePath);
+    router.replace(navigatePath);
   }
 }
 
 function closeAll() {
   tabStore.closeAll();
-  router.push("/dashboard");
+  router.replace("/dashboard");
 }
 
 // Scroll the active tab into view whenever it changes

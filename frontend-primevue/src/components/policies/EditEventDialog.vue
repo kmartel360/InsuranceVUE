@@ -36,11 +36,12 @@
             <i class="pi pi-user text-xs" v-else />
             <span v-if="m.member_type === 'entity'">{{ m.company_name ?? "—" }}</span>
             <span v-else>{{ m.first_name }} {{ m.last_name ?? "" }}</span>
-            <span
+            <Tag
               v-if="m.is_primary && m.member_type !== 'entity'"
-              class="text-xs bg-blue-100 text-blue-700 rounded px-1 ml-0.5"
-              >Primary</span
-            >
+              value="Primary"
+              severity="info"
+              class="text-xs! ml-0.5"
+            />
             <i
               v-if="m.google_contact_id"
               class="pi pi-google text-xs opacity-60"
@@ -154,6 +155,7 @@ import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Textarea from "primevue/textarea";
 import Message from "primevue/message";
+import Tag from "primevue/tag";
 import { api } from "@/services/api";
 import type { PolicyEvent, AccountMember } from "@/services/clientsApi";
 
@@ -167,6 +169,7 @@ interface Emits {
   (e: "update:modelValue", value: boolean): void;
   (e: "success"): void;
   (e: "error", message: string): void;
+  (e: "insured-warning", message: string): void;
 }
 
 interface EventForm {
@@ -292,9 +295,13 @@ async function submit() {
     await api.put(`/policy-events/${props.event.id}`, payload);
     // Update policy insureds for root events
     if (isRootEvent.value) {
-      await api.put(`/policies/${props.event.policy_id}/insureds`, {
+      const insuredsResp = await api.put(`/policies/${props.event.policy_id}/insureds`, {
         member_ids: selectedMemberIds.value,
       });
+      const failed: unknown[] = insuredsResp.data?.failed ?? [];
+      if (failed.length > 0) {
+        emit("insured-warning", `${failed.length} named insured(s) could not be added.`);
+      }
     }
     emit("success");
     visible.value = false;

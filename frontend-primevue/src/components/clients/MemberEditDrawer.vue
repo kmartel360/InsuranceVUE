@@ -3,6 +3,7 @@ import { ref, computed, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import Drawer from "primevue/drawer";
+import Tag from "primevue/tag";
 import {
   clientsApi,
   type AccountMember,
@@ -505,9 +506,9 @@ function deleteMember() {
       member.member_type === "entity"
         ? `Remove company entity "${member.company_name ?? "this entity"}" from this account?`
         : `Remove ${member.first_name ?? "this member"}${member.last_name ? " " + member.last_name : ""} from this account?`,
-    header: member.member_type === "entity" ? "Delete Entity" : "Delete Member",
+    header: member.member_type === "entity" ? "Remove Entity from Account" : "Remove Member from Account",
     icon: "pi pi-exclamation-triangle",
-    acceptLabel: "Delete",
+    acceptLabel: "Remove",
     rejectLabel: "Cancel",
     acceptClass: "p-button-danger",
     accept: async () => {
@@ -534,11 +535,16 @@ function deleteMember() {
 <template>
   <Drawer
     v-model:visible="visible"
-    :header="drawerHeader"
     position="right"
     :style="{ width: drawerWidth }"
     :modal="true"
   >
+    <template #header>
+      <div class="flex items-center gap-2">
+        <span class="text-xl font-semibold">{{ drawerHeader }}</span>
+        <Tag value="This account only" severity="secondary" class="text-xs!" />
+      </div>
+    </template>
     <template #default>
       <div class="flex flex-col gap-5 py-1">
         <div

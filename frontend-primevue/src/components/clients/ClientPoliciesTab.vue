@@ -137,9 +137,10 @@ function policyEvents(p: Policy): PolicyEvent[] {
   return sortEvents(p.events ?? []);
 }
 
-function openCoverageTab(route: Parameters<typeof router.push>[0]) {
+function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   tabStore.pendingNewTab = true;
-  router.push(route);
+  const returnTo = router.currentRoute.value.fullPath;
+  router.push({ ...loc, query: { returnTo } });
 }
 
 function onCoverage(p: Policy) {
@@ -250,6 +251,10 @@ function onNewPolicySuccess() {
 
 function onNewPolicyError(msg: string) {
   toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
+}
+
+function onInsuredWarning(msg: string) {
+  toast.add({ severity: "warn", summary: "Named Insureds", detail: msg, life: 6000 });
 }
 
 function onActionSuccess() {
@@ -870,6 +875,7 @@ defineExpose({ openNewPolicy, openShortRate });
       :members="accountMembers"
       @success="onNewPolicySuccess"
       @error="onNewPolicyError"
+      @insured-warning="onInsuredWarning"
     />
     <PolicyActionDialog
       v-model="showActionDialog"
@@ -892,6 +898,7 @@ defineExpose({ openNewPolicy, openShortRate });
       :members="accountMembers"
       @success="onEditEventSuccess"
       @error="onEditEventError"
+      @insured-warning="onInsuredWarning"
     />
     <GenerateDocumentDialog
       v-model="showGenerateDialog"

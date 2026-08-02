@@ -649,7 +649,9 @@ async function save() {
 }
 
 function goBack() {
-  router.back();
+  const returnTo = route.query.returnTo as string | undefined;
+  if (returnTo) router.push(returnTo);
+  else router.back();
 }
 
 function triggerPdfUpload() {

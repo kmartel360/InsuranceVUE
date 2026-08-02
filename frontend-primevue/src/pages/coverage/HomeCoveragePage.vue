@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
       <div class="flex items-center gap-3">
-        <Button icon="pi pi-arrow-left" text severity="secondary" @click="router.back()" />
+        <Button icon="pi pi-arrow-left" text severity="secondary" @click="goBack" />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
             <i class="pi pi-home text-xl mr-2 text-primary" />Home Coverage
@@ -600,6 +600,12 @@ const router = useRouter();
 const toast = useToast();
 
 const policyId = computed(() => Number(route.params.policyId));
+
+function goBack() {
+  const returnTo = route.query.returnTo as string | undefined;
+  if (returnTo) router.push(returnTo);
+  else router.back();
+}
 
 const policy = ref<PolicyMeta | null>(null);
 const loading = ref(true);

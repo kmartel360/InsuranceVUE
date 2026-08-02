@@ -617,22 +617,28 @@ def update_policy_insureds(id):
     models.PolicyInsured.query.filter_by(policy_id=policy.id).delete()
 
     added = 0
+    failed = []
     for mid in member_ids:
+        if not isinstance(mid, int):
+            failed.append({'member_id': mid, 'error': 'Not a valid member id'})
+            continue
         # Members are global identities now — a person can be a named insured
         # on a policy without being a linked Contact of the owning account
         # (e.g. a driver/insured who isn't otherwise associated with this
         # account). Just verify the member exists.
         member = models.AccountMember.query.get(mid)
-        if member:
-            db.session.add(models.PolicyInsured(
-                policy_id=policy.id,
-                member_id=member.id,
-                role='named_insured',
-            ))
-            added += 1
+        if not member:
+            failed.append({'member_id': mid, 'error': 'Member not found'})
+            continue
+        db.session.add(models.PolicyInsured(
+            policy_id=policy.id,
+            member_id=member.id,
+            role='named_insured',
+        ))
+        added += 1
 
     db.session.commit()
-    return jsonify({'success': True, 'count': added})
+    return jsonify({'success': True, 'count': added, 'failed': failed})
 
 
 @api_bp.route('/policies/<int:id>/actions', methods=['POST'])

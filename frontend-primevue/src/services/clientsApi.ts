@@ -213,6 +213,8 @@ export interface AccountMember {
   updated_at: string;
   /** The AccountMemberLink.id backing the account-scoped fields above (when fetched in an account context) */
   link_id?: number;
+  /** Count of accounts this member is currently (actively) linked to */
+  account_count?: number;
 }
 
 /** Global profile fields only — shared identity data, not account-scoped. */
@@ -343,7 +345,7 @@ export interface PolicyInsured {
   id: number;
   policy_id: number;
   member_id: number;
-  role: "named_insured" | "additional_insured";
+  role: "named_insured" | "secondary_insured";
   member?: AccountMember;
 }
 

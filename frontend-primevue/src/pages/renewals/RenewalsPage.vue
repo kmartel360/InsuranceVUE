@@ -346,6 +346,7 @@ const filteredTerms = computed(() => {
 // ─── Filter helpers ───────────────────────────────────────────────────────────
 
 function onFilterChange() {
+  clearFilters();
   if (activeFilter.value !== "month") loadRenewals();
 }
 
@@ -370,7 +371,6 @@ function clearFilters() {
 
 async function loadRenewals() {
   loading.value = true;
-  clearFilters();
   try {
     const params: Record<string, string> =
       activeFilter.value === "month"

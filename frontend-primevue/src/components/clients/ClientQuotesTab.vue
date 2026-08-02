@@ -82,9 +82,10 @@ const quoteTypeOptions = computed(() => [
   { label: 'Home', value: 'home' },
 ]);
 
-function openCoverageTab(route: Parameters<typeof router.push>[0]) {
+function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   tabStore.pendingNewTab = true;
-  router.push(route);
+  const returnTo = router.currentRoute.value.fullPath;
+  router.push({ ...loc, query: { returnTo } });
 }
 
 function onCoverage(q: Policy) {

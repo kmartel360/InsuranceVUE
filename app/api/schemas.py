@@ -79,7 +79,7 @@ class PolicyInsuredSchema(ma.SQLAlchemySchema):
     policy_id = ma.auto_field(dump_only=True)
     member_id = ma.auto_field(required=True)
     role      = ma.auto_field(load_default='named_insured',
-                              validate=validate.OneOf(['named_insured', 'additional_insured']))
+                              validate=validate.OneOf(['named_insured', 'secondary_insured']))
     # Nested member summary for read responses
     member    = fields.Nested(AccountMemberSchema, dump_only=True)
 
