@@ -443,7 +443,8 @@ export const clientsApi = {
   /**
    * Admin audit: flexible Member data-quality filter. All params are
    * optional and combine with AND (e.g. link_status=linked +
-   * missing_address=true + missing_dob=true).
+   * missing_address=true + missing_dob=true). link_status refers to the
+   * member's Google contact link, not their account link.
    */
   auditMembers(params: {
     link_status?: "any" | "linked" | "unlinked";
@@ -451,7 +452,7 @@ export const clientsApi = {
     missing_email?: boolean;
     missing_address?: boolean;
     missing_dob?: boolean;
-    missing_google?: boolean;
+    missing_account?: boolean;
     page?: number;
     per_page?: number;
   }): Promise<AuditMembersPage> {

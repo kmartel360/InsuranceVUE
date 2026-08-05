@@ -12,7 +12,7 @@
     <div class="border border-surface-200 rounded-lg p-4 flex flex-wrap items-end gap-4">
       <div>
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
-          >Account Link Status</label
+          >Google Contact Link Status</label
         >
         <Select
           v-model="linkStatus"
@@ -142,7 +142,7 @@ import Button from "primevue/button";
 import { clientsApi, type AuditMemberRow } from "@/services/clientsApi";
 
 type LinkStatus = "any" | "linked" | "unlinked";
-type MissingFlagKey = "missing_phone" | "missing_email" | "missing_address" | "missing_dob" | "missing_google";
+type MissingFlagKey = "missing_phone" | "missing_email" | "missing_address" | "missing_dob" | "missing_account";
 
 const linkStatusOptions = [
   { label: "Any", value: "any" },
@@ -155,7 +155,7 @@ const missingFlags: { key: MissingFlagKey; label: string }[] = [
   { key: "missing_email", label: "Missing Email" },
   { key: "missing_address", label: "Missing Address" },
   { key: "missing_dob", label: "Missing Date of Birth" },
-  { key: "missing_google", label: "Missing Google Contact" },
+  { key: "missing_account", label: "Missing Account Link" },
 ];
 
 const linkStatus = ref<LinkStatus>("any");
@@ -164,7 +164,7 @@ const flags = reactive<Record<MissingFlagKey, boolean>>({
   missing_email: false,
   missing_address: false,
   missing_dob: false,
-  missing_google: false,
+  missing_account: false,
 });
 
 const rows = ref<AuditMemberRow[]>([]);

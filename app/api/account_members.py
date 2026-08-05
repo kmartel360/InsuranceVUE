@@ -344,15 +344,15 @@ def audit_members():
     """
     Admin audit dashboard — flexible Member data-quality filter. All filters
     are optional and combine with AND (e.g. link_status=linked +
-    missing_address=true + missing_dob=true → linked members missing both).
+    missing_address=true + missing_dob=true → Google-linked members missing both).
 
     Query params:
-      link_status      — 'any' (default) | 'linked' | 'unlinked'
+      link_status      — 'any' (default) | 'linked' | 'unlinked'  (Google contact link status)
       missing_phone    — 'true' to require no phone on file
       missing_email    — 'true' to require no email on file
       missing_address  — 'true' to require no mailing address on file
       missing_dob      — 'true' to require no date of birth on file
-      missing_google   — 'true' to require no linked Google contact
+      missing_account  — 'true' to require no active account link
       page     — 1-based page number  (default 1)
       per_page — page size            (default 50, max 200)
     """
@@ -372,7 +372,7 @@ def audit_members():
     missing_email = _flag('missing_email')
     missing_address = _flag('missing_address')
     missing_dob = _flag('missing_dob')
-    missing_google = _flag('missing_google')
+    missing_account = _flag('missing_account')
 
     page = max(1, int(request.args.get('page', 1)))
     per_page = min(200, max(1, int(request.args.get('per_page', 50))))
@@ -389,14 +389,14 @@ def audit_members():
     )
 
     if link_status == 'linked':
-        query = query.filter(active_link_exists)
+        query = query.filter(models.AccountMember.google_contact_id.isnot(None))
     elif link_status == 'unlinked':
-        query = query.filter(~active_link_exists)
+        query = query.filter(models.AccountMember.google_contact_id.is_(None))
 
     if missing_dob:
         query = query.filter(models.AccountMember.dob.is_(None))
-    if missing_google:
-        query = query.filter(models.AccountMember.google_contact_id.is_(None))
+    if missing_account:
+        query = query.filter(~active_link_exists)
 
     query = query.order_by(
         models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
