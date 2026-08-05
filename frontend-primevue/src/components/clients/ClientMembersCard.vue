@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useConfirm } from "primevue/useconfirm";
+import { useToast } from "primevue/usetoast";
 import {
   clientsApi,
   type AccountMember,
@@ -14,6 +16,9 @@ const emit = defineEmits<{
   (e: "edit-link", member: AccountMember): void;
   (e: "add-member"): void;
 }>();
+
+const confirm = useConfirm();
+const toast = useToast();
 
 // ── Account Members ─────────────────────────────────────────────────────────
 
@@ -36,6 +41,35 @@ async function loadMembers() {
     accountMembers.value = [];
   } finally {
     membersLoading.value = false;
+  }
+}
+
+function memberDisplayName(m: AccountMember): string {
+  if (m.member_type === "entity") return m.company_name ?? "(entity)";
+  return [m.first_name, m.last_name].filter(Boolean).join(" ") || "(unnamed)";
+}
+
+function confirmRemoveMember(m: AccountMember) {
+  confirm.require({
+    header: "Remove from Account",
+    message: `Remove "${memberDisplayName(m)}" from this account? Their profile and any other account links or policy roles are kept \u2014 only this account's link is removed.`,
+    icon: "pi pi-exclamation-triangle",
+    acceptLabel: "Remove",
+    acceptProps: { severity: "danger" },
+    rejectLabel: "Cancel",
+    rejectProps: { severity: "secondary", text: true },
+    accept: () => removeMember(m),
+  });
+}
+
+async function removeMember(m: AccountMember) {
+  try {
+    await clientsApi.deleteMember(props.customerCode, m.id);
+    await loadMembers();
+    emit("client-changed");
+    toast.add({ severity: "success", summary: "Removed from account", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to remove member", life: 4000 });
   }
 }
 
@@ -193,6 +227,15 @@ defineExpose({ accountMembers, loadMembers });
               size="small"
               v-tooltip.top="'Edit'"
               @click="emit('edit-member', m)"
+            />
+            <Button
+              icon="pi pi-user-minus"
+              text
+              rounded
+              size="small"
+              severity="danger"
+              v-tooltip.top="'Remove from this account'"
+              @click="confirmRemoveMember(m)"
             />
           </div>
         </div>
