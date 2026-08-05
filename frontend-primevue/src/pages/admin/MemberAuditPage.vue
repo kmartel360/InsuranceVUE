@@ -28,6 +28,27 @@
           <Checkbox v-model="flags[f.key]" :input-id="f.key" binary />
           <label :for="f.key" class="text-sm text-surface-700 cursor-pointer">{{ f.label }}</label>
         </div>
+        <div
+          class="flex items-center gap-2 pl-3 border-l border-surface-200"
+          v-tooltip.top="
+            flags.missing_account
+              ? 'Members who only exist as a driver on someone else\'s policy are expected to have no account of their own — hidden by default'
+              : 'Only applies when \'Missing Account Link\' is checked'
+          "
+        >
+          <Checkbox
+            v-model="includeDriverOnly"
+            input-id="include_driver_only"
+            binary
+            :disabled="!flags.missing_account"
+          />
+          <label
+            for="include_driver_only"
+            class="text-sm cursor-pointer"
+            :class="flags.missing_account ? 'text-surface-700' : 'text-surface-400'"
+            >Include driver-only members</label
+          >
+        </div>
       </div>
 
       <Button
@@ -43,17 +64,32 @@
 
     <!-- Results -->
     <div>
-      <p class="text-sm text-surface-500 m-0 mb-3">
-        <span class="font-semibold text-surface-700">{{ total ?? 0 }}</span> matching member{{
-          total === 1 ? "" : "s"
-        }}
-      </p>
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-sm text-surface-500 m-0">
+          <span class="font-semibold text-surface-700">{{ total ?? 0 }}</span> matching member{{
+            total === 1 ? "" : "s"
+          }}
+          <span v-if="selected.length > 0" class="text-surface-400">
+            — {{ selected.length }} selected<span v-if="selected.length === 1">, select one more to merge</span>
+          </span>
+        </p>
+        <Button
+          label="Merge Selected"
+          icon="pi pi-code-merge"
+          size="small"
+          :disabled="selected.length !== 2"
+          @click="mergeDialogVisible = true"
+        />
+      </div>
       <DataTable
+        v-model:selection="selected"
         :value="rows"
         :loading="loading"
         size="small"
         row-hover
         striped-rows
+        data-key="id"
+        selection-mode="multiple"
         paginator
         :rows="perPage"
         :total-records="total ?? 0"
@@ -61,11 +97,14 @@
         :first="(page - 1) * perPage"
         @page="onPage"
       >
+        <Column selection-mode="multiple" style="width: 44px" />
+
         <Column header="Name">
           <template #body="{ data }: { data: AuditMemberRow }">
             <RouterLink
               :to="`/members/${data.id}`"
               class="text-sm font-semibold text-primary hover:underline"
+              @click.stop
               >{{ data.name }}</RouterLink
             >
             <Tag v-if="data.is_entity" value="Entity" severity="warn" class="text-xs! ml-2" />
@@ -111,9 +150,16 @@
             />
           </template>
         </Column>
-        <Column header="Accounts" style="width: 100px">
+        <Column header="Accounts" style="width: 130px">
           <template #body="{ data }: { data: AuditMemberRow }">
             <span class="text-sm text-surface-700">{{ data.account_count }}</span>
+            <Tag
+              v-if="data.is_driver_only"
+              value="Driver only"
+              severity="secondary"
+              class="text-xs! ml-1.5"
+              v-tooltip.top="'No account link — exists only as a driver on a policy'"
+            />
           </template>
         </Column>
         <Column header="Created" style="width: 120px">
@@ -128,6 +174,14 @@
         </template>
       </DataTable>
     </div>
+
+    <MergeMemberDialog
+      v-if="selected.length === 2"
+      v-model:visible="mergeDialogVisible"
+      :member-a="toMergeCandidate(selected[0])"
+      :member-b="toMergeCandidate(selected[1])"
+      @merged="onMerged"
+    />
   </div>
 </template>
 
@@ -139,7 +193,8 @@ import Tag from "primevue/tag";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
-import { clientsApi, type AuditMemberRow } from "@/services/clientsApi";
+import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
+import { clientsApi, type AuditMemberRow, type MergeCandidate } from "@/services/clientsApi";
 
 type LinkStatus = "any" | "linked" | "unlinked";
 type MissingFlagKey = "missing_phone" | "missing_email" | "missing_address" | "missing_dob" | "missing_account";
@@ -166,21 +221,52 @@ const flags = reactive<Record<MissingFlagKey, boolean>>({
   missing_dob: false,
   missing_account: false,
 });
+const includeDriverOnly = ref(false);
 
 const rows = ref<AuditMemberRow[]>([]);
 const loading = ref(false);
 const page = ref(1);
 const perPage = 25;
 const total = ref<number | null>(null);
+const selected = ref<AuditMemberRow[]>([]);
+const mergeDialogVisible = ref(false);
+
+watch(selected, (val) => {
+  if (val.length > 2) {
+    selected.value = val.slice(-2);
+  }
+});
 
 function resetFilters() {
   linkStatus.value = "any";
   for (const f of missingFlags) flags[f.key] = false;
+  includeDriverOnly.value = false;
 }
 
 function formatDate(date: string | null): string {
   if (!date) return "—";
   return new Date(date).toLocaleDateString("en-CA");
+}
+
+/** Adapts an audit row (which has no per-account role) into the minimal shape MergeMemberDialog needs. */
+function toMergeCandidate(m: AuditMemberRow): MergeCandidate {
+  return {
+    id: m.id,
+    member_type: m.is_entity ? "entity" : "insured",
+    company_name: m.is_entity ? m.name : null,
+    first_name: m.is_entity ? null : m.name,
+    last_name: null,
+    accounts: Array.from({ length: m.account_count }, () => ({
+      customer_code: "",
+      name: "",
+      member_type: "",
+    })),
+  };
+}
+
+function onMerged() {
+  selected.value = [];
+  void load();
 }
 
 async function load() {
@@ -189,6 +275,7 @@ async function load() {
     const result = await clientsApi.auditMembers({
       link_status: linkStatus.value,
       ...flags,
+      include_driver_only: includeDriverOnly.value,
       page: page.value,
       per_page: perPage,
     });
@@ -206,7 +293,7 @@ function onPage(event: { page: number }) {
   void load();
 }
 
-watch([linkStatus, flags], () => {
+watch([linkStatus, flags, includeDriverOnly], () => {
   page.value = 1;
   void load();
 });

@@ -355,6 +355,18 @@ export interface AuditMemberRow {
   has_email: boolean;
   has_address: boolean;
   has_dob: boolean;
+  /** Exists only as a policy driver — no account link of their own (expected, not a data issue) */
+  is_driver_only: boolean;
+}
+
+/** Minimal shape MergeMemberDialog needs — MemberSearchResult satisfies this structurally. */
+export interface MergeCandidate {
+  id: number;
+  member_type: "insured" | "contact" | "entity";
+  company_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  accounts: { customer_code: string; name: string; member_type: string }[];
 }
 
 export interface AuditMembersPage {
@@ -453,6 +465,7 @@ export const clientsApi = {
     missing_address?: boolean;
     missing_dob?: boolean;
     missing_account?: boolean;
+    include_driver_only?: boolean;
     page?: number;
     per_page?: number;
   }): Promise<AuditMembersPage> {

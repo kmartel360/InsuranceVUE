@@ -263,6 +263,36 @@ def _contact_search_score(contact: models.GoogleContact, query: str) -> float:
     return score
 
 
+def _backfill_member_from_google(member: models.AccountMember, gc: models.GoogleContact) -> None:
+    """Fill in the member's own phone/email/address/dob fields from a linked
+    Google contact, but only where the member doesn't already have a value —
+    never overwrites data already on file."""
+    if not (member.phones or []) and gc.phone_numbers:
+        member.phones = [
+            {'type': p.get('type') or 'mobile', 'number': p['value']}
+            for p in gc.phone_numbers if p.get('value')
+        ]
+    if not (member.emails or []) and gc.emails:
+        member.emails = [
+            {'type': e.get('type') or 'personal', 'email': e['value']}
+            for e in gc.emails if e.get('value')
+        ]
+    if not (member.addresses or []) and any(
+        (gc.google_address1, gc.google_city, gc.google_province, gc.google_postal_code)
+    ):
+        member.addresses = [{
+            'type': 'mailing',
+            'is_primary': True,
+            'address1': gc.google_address1,
+            'address2': None,
+            'city': gc.google_city,
+            'province': gc.google_province,
+            'postal_code': gc.google_postal_code,
+        }]
+    if not member.dob and gc.google_dob:
+        member.dob = gc.google_dob
+
+
 def _contact_to_dict(c: models.GoogleContact) -> dict:
     # Resolve display name for matched client via matched_member (avoid removed FK relationships)
     matched_client_name: str | None = None
@@ -434,6 +464,10 @@ def sync_contacts():
                     existing.synced_at         = now
                     existing.updated_at        = now
                     updated += 1
+                    if existing.matched_member_id:
+                        linked_member = models.AccountMember.query.get(existing.matched_member_id)
+                        if linked_member:
+                            _backfill_member_from_google(linked_member, existing)
                 else:
                     contact = models.GoogleContact(
                         user_id=user.id,
@@ -567,6 +601,7 @@ def link_member(contact_id: int):
     member.google_contact_id = contact.id
     contact.matched_member_id = member.id
     contact.match_status = 'approved'
+    _backfill_member_from_google(member, contact)
 
     # Best-effort: keep the legacy matched_client_id display field populated
     # with one of the member's currently-active accounts, if any.
@@ -836,6 +871,7 @@ def approve_match(contact_id: int):
         ).update({'google_contact_id': None})
         member.google_contact_id = contact.id
         contact.matched_member_id = member.id
+        _backfill_member_from_google(member, contact)
 
     contact.matched_client_id = customer_code  # keep for backward-compat display
     contact.match_status      = 'approved'
@@ -1338,6 +1374,7 @@ def create_and_link():
 
         # Link member back to this contact
         member.google_contact_id = gc.id
+        _backfill_member_from_google(member, gc)
 
         db.session.commit()
 

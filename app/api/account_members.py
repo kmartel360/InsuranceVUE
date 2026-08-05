@@ -347,12 +347,15 @@ def audit_members():
     missing_address=true + missing_dob=true → Google-linked members missing both).
 
     Query params:
-      link_status      — 'any' (default) | 'linked' | 'unlinked'  (Google contact link status)
-      missing_phone    — 'true' to require no phone on file
-      missing_email    — 'true' to require no email on file
-      missing_address  — 'true' to require no mailing address on file
-      missing_dob      — 'true' to require no date of birth on file
-      missing_account  — 'true' to require no active account link
+      link_status         — 'any' (default) | 'linked' | 'unlinked'  (Google contact link status)
+      missing_phone       — 'true' to require no phone on file (own profile AND linked Google contact)
+      missing_email       — 'true' to require no email on file (own profile AND linked Google contact)
+      missing_address     — 'true' to require no mailing address on file (own profile AND linked Google contact)
+      missing_dob         — 'true' to require no date of birth on file
+      missing_account     — 'true' to require no active account link
+      include_driver_only — 'true' to include members who exist only as a policy
+                            driver (no account link, no other role) in missing_account
+                            results — excluded by default since there can be thousands
       page     — 1-based page number  (default 1)
       per_page — page size            (default 50, max 200)
     """
@@ -373,6 +376,7 @@ def audit_members():
     missing_address = _flag('missing_address')
     missing_dob = _flag('missing_dob')
     missing_account = _flag('missing_account')
+    include_driver_only = _flag('include_driver_only')
 
     page = max(1, int(request.args.get('page', 1)))
     per_page = min(200, max(1, int(request.args.get('per_page', 50))))
@@ -387,6 +391,11 @@ def audit_members():
         )
         .exists()
     )
+    driver_role_exists = (
+        db.session.query(models.PolicyDriver.id)
+        .filter(models.PolicyDriver.member_id == models.AccountMember.id)
+        .exists()
+    )
 
     if link_status == 'linked':
         query = query.filter(models.AccountMember.google_contact_id.isnot(None))
@@ -397,27 +406,64 @@ def audit_members():
         query = query.filter(models.AccountMember.dob.is_(None))
     if missing_account:
         query = query.filter(~active_link_exists)
+        # Members who exist only to be named as a driver on someone else's
+        # policy have no account of their own by design — there can be
+        # thousands of these, so hide them by default rather than drowning
+        # out members who are missing an account link as a real data issue.
+        if not include_driver_only:
+            query = query.filter(~driver_role_exists)
 
     query = query.order_by(
         models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
     )
 
-    def has_phone(m):
-        return any((p.get('number') or '').strip() for p in (m.phones or []))
-
-    def has_email(m):
-        return any((e.get('email') or '').strip() for e in (m.emails or []))
-
-    def has_address(m):
-        return any(
-            any((v or '').strip() for k, v in (a or {}).items() if k not in ('type', 'is_primary'))
-            for a in (m.addresses or [])
-        )
-
     # phone/email/address live in JSON columns, so these checks can't be
     # pushed down to SQL — filter in Python once the SQL-side predicates
-    # (link status, dob, google) have narrowed the candidate set.
-    if missing_phone or missing_email or missing_address:
+    # above have narrowed the candidate set.
+    needs_python_filter = missing_phone or missing_email or missing_address
+    pool = query.all() if needs_python_filter else query.offset((page - 1) * per_page).limit(per_page).all()
+
+    # Bulk-load linked Google contacts once so phone/email/address checks can
+    # fall back to Google's copy of the data when the member's own profile
+    # fields are blank (e.g. a contact synced from Google but never manually
+    # filled in on the Member record itself).
+    gc_ids = {m.google_contact_id for m in pool if m.google_contact_id}
+    gc_map = (
+        {gc.id: gc for gc in models.GoogleContact.query.filter(models.GoogleContact.id.in_(gc_ids)).all()}
+        if gc_ids else {}
+    )
+
+    def _gc(m):
+        return gc_map.get(m.google_contact_id) if m.google_contact_id else None
+
+    def has_phone(m):
+        if any((p.get('number') or '').strip() for p in (m.phones or [])):
+            return True
+        gc = _gc(m)
+        return bool(gc and any((p.get('value') or '').strip() for p in (gc.phone_numbers or [])))
+
+    def has_email(m):
+        if any((e.get('email') or '').strip() for e in (m.emails or [])):
+            return True
+        gc = _gc(m)
+        return bool(gc and any((e.get('value') or '').strip() for e in (gc.emails or [])))
+
+    def has_address(m):
+        if any(
+            any((v or '').strip() for k, v in (a or {}).items() if k not in ('type', 'is_primary'))
+            for a in (m.addresses or [])
+        ):
+            return True
+        gc = _gc(m)
+        return bool(gc and any(
+            (getattr(gc, f) or '').strip()
+            for f in ('google_address1', 'google_city', 'google_province', 'google_postal_code')
+        ))
+
+    def is_driver_only(m):
+        return bool(m.policy_drivers) and not any(l.end_date is None for l in m.account_links)
+
+    if needs_python_filter:
         def matches(m):
             if missing_phone and has_phone(m):
                 return False
@@ -427,12 +473,12 @@ def audit_members():
                 return False
             return True
 
-        matched = [m for m in query.all() if matches(m)]
+        matched = [m for m in pool if matches(m)]
         total = len(matched)
         members = matched[(page - 1) * per_page: (page - 1) * per_page + per_page]
     else:
         total = query.count()
-        members = query.offset((page - 1) * per_page).limit(per_page).all()
+        members = pool
 
     results = []
     for m in members:
@@ -451,6 +497,7 @@ def audit_members():
             'has_email': has_email(m),
             'has_address': has_address(m),
             'has_dob': m.dob is not None,
+            'is_driver_only': is_driver_only(m),
         })
 
     return jsonify({

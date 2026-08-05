@@ -164,12 +164,12 @@ import RadioButton from "primevue/radiobutton";
 import Message from "primevue/message";
 import ProgressSpinner from "primevue/progressspinner";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type MemberSearchResult, type MergePreview } from "@/services/clientsApi";
+import { clientsApi, type MergeCandidate, type MergePreview } from "@/services/clientsApi";
 
 const props = defineProps<{
   visible: boolean;
-  memberA: MemberSearchResult;
-  memberB: MemberSearchResult;
+  memberA: MergeCandidate;
+  memberB: MergeCandidate;
 }>();
 
 const emit = defineEmits<{
@@ -198,7 +198,7 @@ const loadingPreview = ref(false);
 const merging = ref(false);
 const overrides = ref<Record<string, string | null>>({});
 
-function displayName(m: MemberSearchResult): string {
+function displayName(m: MergeCandidate): string {
   if (m.member_type === "entity") return m.company_name ?? "(entity)";
   const parts = [m.first_name, m.last_name].filter(Boolean);
   return parts.join(" ") || "(unnamed)";
