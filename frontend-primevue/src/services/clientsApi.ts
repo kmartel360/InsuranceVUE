@@ -347,9 +347,13 @@ export interface AuditMemberRow {
   is_entity: boolean;
   phones: PhoneEntry[];
   emails: EmailEntry[];
+  addresses: Record<string, unknown>[];
   created_at: string | null;
   account_count: number;
   has_google_contact: boolean;
+  has_phone: boolean;
+  has_email: boolean;
+  has_address: boolean;
 }
 
 export interface AuditMembersPage {
@@ -435,9 +439,12 @@ export const clientsApi = {
       .then((r) => r.data.data);
   },
 
-  /** Admin audit: members missing an active account link, or missing a Google contact link. */
+  /**
+   * Admin audit: members missing an active account link or a Google contact
+   * link, or (for actively-linked members) missing a phone, email, or address.
+   */
   auditMembers(params: {
-    filter: "no_account" | "no_google";
+    filter: "no_account" | "no_google" | "no_phone" | "no_email" | "no_address";
     page?: number;
     per_page?: number;
   }): Promise<AuditMembersPage> {

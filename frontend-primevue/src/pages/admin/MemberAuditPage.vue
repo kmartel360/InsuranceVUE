@@ -4,37 +4,26 @@
     <div>
       <h2 class="text-xl font-semibold text-surface-900 m-0">Member Audit</h2>
       <p class="text-sm text-surface-500 m-0 mt-0.5">
-        Data-quality checks — members missing an account link or a Google contact link.
+        Data-quality checks — account/Google links and missing contact info.
       </p>
     </div>
 
     <Tabs v-model:value="activeTab">
       <TabList>
-        <Tab value="no_account">
-          Missing Account Link
+        <Tab v-for="f in filters" :key="f.key" :value="f.key">
+          {{ f.label }}
           <span
-            v-if="counts.no_account !== null"
+            v-if="counts[f.key] !== null"
             class="ml-2 px-1.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700"
-            >{{ counts.no_account }}</span
-          >
-        </Tab>
-        <Tab value="no_google">
-          Missing Google Contact
-          <span
-            v-if="counts.no_google !== null"
-            class="ml-2 px-1.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700"
-            >{{ counts.no_google }}</span
+            >{{ counts[f.key] }}</span
           >
         </Tab>
       </TabList>
 
       <TabPanels>
-        <TabPanel value="no_account">
+        <TabPanel v-for="f in filters" :key="f.key" :value="f.key">
           <div class="mt-4">
-            <p class="text-sm text-surface-500 m-0 mb-3">
-              Global Member records with no currently-active link to any account. These may be
-              leftover records from a merge, an unlinked import, or an accidental removal.
-            </p>
+            <p class="text-sm text-surface-500 m-0 mb-3">{{ f.description }}</p>
             <DataTable
               :value="rows"
               :loading="loading"
@@ -43,7 +32,7 @@
               striped-rows
               paginator
               :rows="perPage"
-              :total-records="counts.no_account ?? 0"
+              :total-records="counts[f.key] ?? 0"
               :lazy="true"
               :first="(page - 1) * perPage"
               @page="onPage"
@@ -55,22 +44,31 @@
                     class="text-sm font-semibold text-primary hover:underline"
                     >{{ data.name }}</RouterLink
                   >
+                  <Tag v-if="data.is_entity" value="Entity" severity="warn" class="text-xs! ml-2" />
+                </template>
+              </Column>
+              <Column header="Phone" style="width: 150px">
+                <template #body="{ data }: { data: AuditMemberRow }">
+                  <span v-if="data.has_phone" class="text-sm text-surface-700">{{
+                    data.phones[0]?.number
+                  }}</span>
+                  <Tag v-else value="Missing" severity="secondary" />
+                </template>
+              </Column>
+              <Column header="Email" style="width: 200px">
+                <template #body="{ data }: { data: AuditMemberRow }">
+                  <span v-if="data.has_email" class="text-sm text-surface-700">{{
+                    data.emails[0]?.email
+                  }}</span>
+                  <Tag v-else value="Missing" severity="secondary" />
+                </template>
+              </Column>
+              <Column header="Address" style="width: 120px">
+                <template #body="{ data }: { data: AuditMemberRow }">
                   <Tag
-                    v-if="data.is_entity"
-                    value="Entity"
-                    severity="warn"
-                    class="text-xs! ml-2"
+                    :value="data.has_address ? 'On file' : 'Missing'"
+                    :severity="data.has_address ? 'success' : 'secondary'"
                   />
-                </template>
-              </Column>
-              <Column header="Phone" style="width: 180px">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <span class="text-sm text-surface-700">{{ data.phones[0]?.number || "—" }}</span>
-                </template>
-              </Column>
-              <Column header="Email" style="width: 220px">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <span class="text-sm text-surface-700">{{ data.emails[0]?.email || "—" }}</span>
                 </template>
               </Column>
               <Column header="Google Contact" style="width: 140px">
@@ -81,65 +79,7 @@
                   />
                 </template>
               </Column>
-              <Column header="Created" style="width: 120px">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <span class="text-sm text-surface-500">{{ formatDate(data.created_at) }}</span>
-                </template>
-              </Column>
-              <template #empty>
-                <div class="text-center py-10 text-sm text-surface-400">
-                  {{ loading ? "Loading…" : "No members found — everything is linked." }}
-                </div>
-              </template>
-            </DataTable>
-          </div>
-        </TabPanel>
-
-        <TabPanel value="no_google">
-          <div class="mt-4">
-            <p class="text-sm text-surface-500 m-0 mb-3">
-              Global Member records not yet linked to a synced Google contact. Link them from the
-              Member Detail page to keep contact info in sync.
-            </p>
-            <DataTable
-              :value="rows"
-              :loading="loading"
-              size="small"
-              row-hover
-              striped-rows
-              paginator
-              :rows="perPage"
-              :total-records="counts.no_google ?? 0"
-              :lazy="true"
-              :first="(page - 1) * perPage"
-              @page="onPage"
-            >
-              <Column header="Name">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <RouterLink
-                    :to="`/members/${data.id}`"
-                    class="text-sm font-semibold text-primary hover:underline"
-                    >{{ data.name }}</RouterLink
-                  >
-                  <Tag
-                    v-if="data.is_entity"
-                    value="Entity"
-                    severity="warn"
-                    class="text-xs! ml-2"
-                  />
-                </template>
-              </Column>
-              <Column header="Phone" style="width: 180px">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <span class="text-sm text-surface-700">{{ data.phones[0]?.number || "—" }}</span>
-                </template>
-              </Column>
-              <Column header="Email" style="width: 220px">
-                <template #body="{ data }: { data: AuditMemberRow }">
-                  <span class="text-sm text-surface-700">{{ data.emails[0]?.email || "—" }}</span>
-                </template>
-              </Column>
-              <Column header="Accounts" style="width: 110px">
+              <Column header="Accounts" style="width: 100px">
                 <template #body="{ data }: { data: AuditMemberRow }">
                   <span class="text-sm text-surface-700">{{ data.account_count }}</span>
                 </template>
@@ -174,14 +114,49 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import { clientsApi, type AuditMemberRow } from "@/services/clientsApi";
 
-const activeTab = ref<"no_account" | "no_google">("no_account");
+type FilterKey = "no_account" | "no_google" | "no_phone" | "no_email" | "no_address";
+
+const filters: { key: FilterKey; label: string; description: string }[] = [
+  {
+    key: "no_account",
+    label: "Missing Account Link",
+    description:
+      "Global Member records with no currently-active link to any account. These may be leftover records from a merge, an unlinked import, or an accidental removal.",
+  },
+  {
+    key: "no_google",
+    label: "Missing Google Contact",
+    description:
+      "Global Member records not yet linked to a synced Google contact. Link them from the Member Detail page to keep contact info in sync.",
+  },
+  {
+    key: "no_phone",
+    label: "Missing Phone",
+    description: "Actively-linked members with no phone number on file.",
+  },
+  {
+    key: "no_email",
+    label: "Missing Email",
+    description: "Actively-linked members with no email address on file.",
+  },
+  {
+    key: "no_address",
+    label: "Missing Address",
+    description: "Actively-linked members with no mailing address on file.",
+  },
+];
+
+const activeTab = ref<FilterKey>("no_account");
 const rows = ref<AuditMemberRow[]>([]);
 const loading = ref(false);
 const page = ref(1);
 const perPage = 25;
-const counts = ref<{ no_account: number | null; no_google: number | null }>({
+const counts = ref<Record<FilterKey, number | null>>({
   no_account: null,
   no_google: null,
+  no_phone: null,
+  no_email: null,
+  no_address: null,
 });
 
 function formatDate(date: string | null): string {

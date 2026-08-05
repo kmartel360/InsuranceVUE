@@ -21,7 +21,7 @@ re-linked later (e.g. a son who moves back in, or an employee who returns).
 
 Routes (registered under api_bp):
   GET    /members/search                     — global member search (cross-account)
-  GET    /members/audit                      — admin audit: members missing account/google links
+  GET    /members/audit                      — admin audit: members missing account/google links, or (linked) missing phone/email/address
   GET    /clients/<code>/members             — list members linked (active) to this account
   POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
   PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
@@ -342,11 +342,14 @@ def search_members():
 @member_bp.route('/members/audit', methods=['GET'])
 def audit_members():
     """
-    Admin audit dashboard — find global Members missing an account link or a
-    Google contact link (data-quality cleanup candidates).
+    Admin audit dashboard — find global Members missing an account link, a
+    Google contact link, or (for linked members) missing contact info
+    (data-quality cleanup candidates).
 
     Query params:
-      filter   — 'no_account' | 'no_google'  (required)
+      filter   — 'no_account' | 'no_google' | 'no_phone' | 'no_email' | 'no_address'  (required)
+                 The 'no_phone'/'no_email'/'no_address' filters are scoped to
+                 members that ARE actively linked to at least one account.
       page     — 1-based page number  (default 1)
       per_page — page size            (default 50, max 200)
     """
@@ -356,33 +359,57 @@ def audit_members():
         return err
 
     filter_type = request.args.get('filter')
-    if filter_type not in ('no_account', 'no_google'):
-        return jsonify({'error': "filter must be 'no_account' or 'no_google'"}), 422
+    valid_filters = ('no_account', 'no_google', 'no_phone', 'no_email', 'no_address')
+    if filter_type not in valid_filters:
+        return jsonify({'error': f"filter must be one of {', '.join(valid_filters)}"}), 422
 
     page = max(1, int(request.args.get('page', 1)))
     per_page = min(200, max(1, int(request.args.get('per_page', 50))))
 
     query = models.AccountMember.query
 
-    if filter_type == 'no_account':
-        active_link_exists = (
-            db.session.query(models.AccountMemberLink.id)
-            .filter(
-                models.AccountMemberLink.member_id == models.AccountMember.id,
-                models.AccountMemberLink.end_date.is_(None),
-            )
-            .exists()
+    active_link_exists = (
+        db.session.query(models.AccountMemberLink.id)
+        .filter(
+            models.AccountMemberLink.member_id == models.AccountMember.id,
+            models.AccountMemberLink.end_date.is_(None),
         )
+        .exists()
+    )
+
+    if filter_type == 'no_account':
         query = query.filter(~active_link_exists)
-    else:  # no_google
+    elif filter_type == 'no_google':
         query = query.filter(models.AccountMember.google_contact_id.is_(None))
+    else:
+        # no_phone / no_email / no_address — scoped to linked members only
+        query = query.filter(active_link_exists)
 
     query = query.order_by(
         models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
     )
 
-    total = query.count()
-    members = query.offset((page - 1) * per_page).limit(per_page).all()
+    def has_phone(m):
+        return any((p.get('number') or '').strip() for p in (m.phones or []))
+
+    def has_email(m):
+        return any((e.get('email') or '').strip() for e in (m.emails or []))
+
+    def has_address(m):
+        return any(
+            any((v or '').strip() for k, v in (a or {}).items() if k not in ('type', 'is_primary'))
+            for a in (m.addresses or [])
+        )
+
+    if filter_type in ('no_phone', 'no_email', 'no_address'):
+        check = {'no_phone': has_phone, 'no_email': has_email, 'no_address': has_address}[filter_type]
+        all_members = query.all()
+        matches = [m for m in all_members if not check(m)]
+        total = len(matches)
+        members = matches[(page - 1) * per_page: (page - 1) * per_page + per_page]
+    else:
+        total = query.count()
+        members = query.offset((page - 1) * per_page).limit(per_page).all()
 
     results = []
     for m in members:
@@ -393,9 +420,13 @@ def audit_members():
             'is_entity': bool(m.company_name),
             'phones': m.phones or [],
             'emails': m.emails or [],
+            'addresses': m.addresses or [],
             'created_at': m.created_at.isoformat() if m.created_at else None,
             'account_count': sum(1 for l in m.account_links if l.end_date is None),
             'has_google_contact': m.google_contact_id is not None,
+            'has_phone': has_phone(m),
+            'has_email': has_email(m),
+            'has_address': has_address(m),
         })
 
     return jsonify({
