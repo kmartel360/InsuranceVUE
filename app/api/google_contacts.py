@@ -340,6 +340,7 @@ def sync_contacts():
         service = build('people', 'v1', credentials=creds)
         created = 0
         updated = 0
+        seen_resource_names: set[str] = set()
 
         while True:
             kwargs = {
@@ -357,6 +358,7 @@ def sync_contacts():
                 resource_name = person.get('resourceName', '')
                 if not resource_name:
                     continue
+                seen_resource_names.add(resource_name)
 
                 # Extract fields
                 names        = person.get('names', [])
@@ -449,12 +451,36 @@ def sync_contacts():
             if not page_token:
                 break
 
+        # This call fetches the full current contact list (no syncToken), so any
+        # locally-synced contact not seen this pass has been deleted on Google's side.
+        stale = models.GoogleContact.query.filter(
+            models.GoogleContact.user_id == user.id,
+            ~models.GoogleContact.google_resource_name.in_(seen_resource_names),
+        ).all()
+        deleted = len(stale)
+        unlinked_members = 0
+        for contact in stale:
+            # Clear google_contact_id on any linked members (matches reject/unlink/delete_contact pattern)
+            unlinked_members += models.AccountMember.query.filter_by(
+                google_contact_id=contact.id
+            ).update({'google_contact_id': None})
+            db.session.delete(contact)
+
         db.session.commit()
-        logger.info('Google contacts sync for user %s: %d created, %d updated', user.id, created, updated)
+        logger.info(
+            'Google contacts sync for user %s: %d created, %d updated, %d deleted, %d members unlinked',
+            user.id, created, updated, deleted, unlinked_members,
+        )
 
         return jsonify({
             'success': True,
-            'data': {'created': created, 'updated': updated, 'total': created + updated},
+            'data': {
+                'created': created,
+                'updated': updated,
+                'deleted': deleted,
+                'unlinked_members': unlinked_members,
+                'total': created + updated,
+            },
         })
 
     except Exception as exc:

@@ -544,12 +544,19 @@ async function syncContacts() {
   syncing.value = true;
   try {
     const r = await googleContactsApi.sync();
-    const { created, updated } = r.data.data;
+    const { created, updated, deleted, unlinked_members } = r.data.data;
+    const parts = [`${created} new contact${created !== 1 ? "s" : ""}`, `${updated} updated`];
+    if (deleted > 0) parts.push(`${deleted} removed (deleted on Google)`);
+    if (unlinked_members > 0) {
+      parts.push(
+        `${unlinked_members} member${unlinked_members !== 1 ? "s" : ""} unlinked`,
+      );
+    }
     toast.add({
-      severity: "success",
+      severity: unlinked_members > 0 ? "warn" : "success",
       summary: "Synced",
-      detail: `${created} new contact${created !== 1 ? "s" : ""}, ${updated} updated`,
-      life: 4000,
+      detail: parts.join(", "),
+      life: unlinked_members > 0 ? 7000 : 4000,
     });
     await Promise.all([loadContacts(1), loadCounts()]);
   } catch (err: unknown) {

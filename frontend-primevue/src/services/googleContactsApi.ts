@@ -49,6 +49,8 @@ export interface ContactMatchCandidate {
 export interface SyncResult {
   created: number;
   updated: number;
+  deleted: number;
+  unlinked_members: number;
   total: number;
 }
 
