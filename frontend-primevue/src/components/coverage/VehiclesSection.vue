@@ -733,20 +733,19 @@
                           >(Additional Interest)</span
                         >
                       </label>
-                      <AutoComplete
-                        v-model="lienholderSearch"
-                        :suggestions="lienholderSuggestions"
-                        option-label="name"
+                      <ContactSelector
+                        v-model="lienholderContact"
                         :placeholder="`Search ${form.ownership === 'leased' ? 'lessor' : 'lienholder'}…`"
-                        class="w-full"
-                        @complete="searchLienholders"
-                        @option-select="onLienholderSelect"
                       />
-                      <span v-if="form.lienholder_name" class="text-xs text-surface-500 mt-0.5">
+                      <p
+                        v-if="form.lienholder_name"
+                        class="text-xs text-surface-500 mt-1 mb-0 leading-snug"
+                      >
                         <i class="pi pi-check-circle text-emerald-500 mr-1" />{{
                           form.lienholder_name
                         }}
-                      </span>
+                        <template v-if="lienholderAddressLine">— {{ lienholderAddressLine }}</template>
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1062,7 +1061,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from "vue";
 import { useToast } from "primevue/usetoast";
-import { api } from "@/services/api";
+import ContactSelector from "@/components/contacts/ContactSelector.vue";
 import type { OntarioVehicle } from "@/services/coverageApi";
 import type { AdditionalInterest } from "@/services/contactsApi";
 
@@ -1149,7 +1148,6 @@ const paneSubtitle = computed(() => {
 
 function openAdd() {
   Object.assign(form, emptyVehicle());
-  lienholderSearch.value = null;
   editingIndex.value = null;
   detailTab.value = "details";
   showPane.value = true;
@@ -1161,7 +1159,6 @@ function openEdit(index: number) {
   // Enforce auto-endorsements based on ownership
   if (form.ownership === "leased") form.opcf_5a = true;
   if (form.ownership === "financed") form.opcf_23a = true;
-  lienholderSearch.value = v.lienholder_name ?? null;
   editingIndex.value = index;
   detailTab.value = "details";
   expandedRows.value = {};
@@ -1202,30 +1199,39 @@ function removeVehicle(index: number) {
   emit("update:modelValue", list);
 }
 
-// Lienholder autocomplete
-const lienholderSearch = ref<AdditionalInterest | string | null>(null);
-const lienholderSuggestions = ref<AdditionalInterest[]>([]);
+// Lienholder / lessor selection — bridges the flat form fields to the
+// ContactSelector's AdditionalInterest object (which may have multiple
+// addresses per name, e.g. a bank with several servicing addresses).
+const lienholderContact = computed<AdditionalInterest | null>({
+  get: () =>
+    form.lienholder_id
+      ? {
+          id: form.lienholder_id,
+          name: form.lienholder_name ?? "",
+          address1: form.lienholder_address1,
+          address2: form.lienholder_address2,
+          city: form.lienholder_city,
+          province: form.lienholder_province,
+          postal_code: form.lienholder_postal_code,
+          created_at: null,
+        }
+      : null,
+  set: (val) => {
+    form.lienholder_id = val?.id ?? null;
+    form.lienholder_name = val?.name ?? null;
+    form.lienholder_address1 = val?.address1 ?? null;
+    form.lienholder_address2 = val?.address2 ?? null;
+    form.lienholder_city = val?.city ?? null;
+    form.lienholder_province = val?.province ?? null;
+    form.lienholder_postal_code = val?.postal_code ?? null;
+  },
+});
 
-async function searchLienholders(event: { query: string }) {
-  try {
-    const res = await api.get("/additional-interests", { params: { per_page: 50, page: 1 } });
-    const all: AdditionalInterest[] = res.data?.data ?? [];
-    const q = event.query.toLowerCase();
-    lienholderSuggestions.value = all.filter((a) => a.name.toLowerCase().includes(q));
-  } catch {
-    lienholderSuggestions.value = [];
-  }
-}
-
-function onLienholderSelect(event: { value: AdditionalInterest }) {
-  form.lienholder_id = event.value.id;
-  form.lienholder_name = event.value.name;
-  form.lienholder_address1 = event.value.address1;
-  form.lienholder_address2 = event.value.address2;
-  form.lienholder_city = event.value.city;
-  form.lienholder_province = event.value.province;
-  form.lienholder_postal_code = event.value.postal_code;
-}
+const lienholderAddressLine = computed(() =>
+  [form.lienholder_address1, form.lienholder_city, form.lienholder_province]
+    .filter(Boolean)
+    .join(", "),
+);
 
 // Option constants
 const LIABILITY_OPTIONS = [
