@@ -259,6 +259,12 @@ const router = createRouter({
           meta: { title: "Insurance Company Detail", requiresAdmin: true },
         },
         {
+          path: "admin/member-audit",
+          name: "admin-member-audit",
+          component: () => import("@/pages/admin/MemberAuditPage.vue"),
+          meta: { title: "Member Audit", requiresAdmin: true },
+        },
+        {
           path: "admin/lob",
           name: "admin-lob",
           component: () => import("@/pages/admin/LineOfBusinessPage.vue"),

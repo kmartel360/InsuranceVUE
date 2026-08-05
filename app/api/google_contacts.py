@@ -8,6 +8,9 @@ Routes (all under /api/google-contacts via api_bp sub-blueprint):
   POST   /<id>/approve      — approve a match: link contact → client
   POST   /<id>/reject       — reject (ignore) a contact
   DELETE /<id>              — remove a contact record entirely
+  GET    /by-company/<id>       — get the contact linked to an InsuranceCompany
+  POST   /<id>/link-company     — link a contact directly to an InsuranceCompany
+  POST   /create-and-link-company — create a Google contact for an InsuranceCompany and link it
 """
 
 from __future__ import annotations
@@ -277,6 +280,12 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
     if c.matched_member:
         matched_member_id = c.matched_member.id
 
+    matched_insurance_company_id: int | None = None
+    matched_insurance_company_name: str | None = None
+    if c.matched_insurance_company:
+        matched_insurance_company_id = c.matched_insurance_company.id
+        matched_insurance_company_name = c.matched_insurance_company.name
+
     return {
         'id':                   c.id,
         'google_resource_name': c.google_resource_name,
@@ -300,6 +309,8 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
         'matched_member_id':    matched_member_id,
         'best_candidate_id':    c.best_candidate_id,
         'best_candidate_name':  best_candidate_name,
+        'matched_insurance_company_id':   matched_insurance_company_id,
+        'matched_insurance_company_name': matched_insurance_company_name,
     }
 
 
@@ -464,6 +475,9 @@ def sync_contacts():
             unlinked_members += models.AccountMember.query.filter_by(
                 google_contact_id=contact.id
             ).update({'google_contact_id': None})
+            models.InsuranceCompany.query.filter_by(
+                google_contact_id=contact.id
+            ).update({'google_contact_id': None})
             db.session.delete(contact)
 
         db.session.commit()
@@ -571,6 +585,60 @@ def link_member(contact_id: int):
     logger.info(
         'User %s linked Google contact %s directly to member %s',
         user.id, contact.google_resource_name, member.id,
+    )
+    return jsonify({'success': True, 'data': _contact_to_dict(contact)})
+
+
+@google_contacts_bp.route('/by-company/<int:company_id>', methods=['GET'])
+def get_contact_for_company(company_id: int):
+    """Return the GoogleContact linked to this InsuranceCompany, or null."""
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(
+        user_id=user.id, matched_insurance_company_id=company_id
+    ).first()
+    return jsonify({'success': True, 'data': _contact_to_dict(contact) if contact else None})
+
+
+@google_contacts_bp.route('/<int:contact_id>/link-company', methods=['POST'])
+def link_company(contact_id: int):
+    """
+    Link a Google contact directly to an InsuranceCompany. Body: { company_id }.
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    contact = models.GoogleContact.query.filter_by(id=contact_id, user_id=user.id).first()
+    if not contact:
+        return jsonify({'error': 'Contact not found'}), 404
+
+    body = request.get_json() or {}
+    company_id = body.get('company_id')
+    if not company_id:
+        return jsonify({'error': 'company_id is required'}), 422
+
+    company = models.InsuranceCompany.query.get(company_id)
+    if not company:
+        return jsonify({'error': 'Insurance company not found'}), 404
+
+    # Clear any previous Google link on that company, and any previous company
+    # link on this contact, before establishing the new one.
+    models.InsuranceCompany.query.filter(
+        models.InsuranceCompany.google_contact_id == contact.id,
+        models.InsuranceCompany.id != company.id,
+    ).update({'google_contact_id': None})
+    company.google_contact_id = contact.id
+    contact.matched_insurance_company_id = company.id
+    contact.match_status = 'approved'
+    contact.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    logger.info(
+        'User %s linked Google contact %s directly to insurance company %s',
+        user.id, contact.google_resource_name, company.id,
     )
     return jsonify({'success': True, 'data': _contact_to_dict(contact)})
 
@@ -830,7 +898,7 @@ def reset_match(contact_id: int):
 @google_contacts_bp.route('/<int:contact_id>/unlink', methods=['POST'])
 def unlink_member(contact_id: int):
     """
-    Unlink a Google contact from its matched AccountMember.
+    Unlink a Google contact from its matched AccountMember or InsuranceCompany.
     Resets match_status to pending.
     """
     user, err = _require_auth()
@@ -841,11 +909,13 @@ def unlink_member(contact_id: int):
     if not contact:
         return jsonify({'error': 'Contact not found'}), 404
 
-    # Clear google_contact_id on all linked members
+    # Clear google_contact_id on all linked members / insurance companies
     models.AccountMember.query.filter_by(google_contact_id=contact.id).update({'google_contact_id': None})
+    models.InsuranceCompany.query.filter_by(google_contact_id=contact.id).update({'google_contact_id': None})
 
     contact.matched_client_id = None
     contact.matched_member_id = None
+    contact.matched_insurance_company_id = None
     contact.match_status      = 'pending'
     contact.updated_at        = datetime.utcnow()
     db.session.commit()
@@ -1299,3 +1369,129 @@ def create_and_link():
                 ),
             }), 403
         return jsonify({'success': False, 'error': str(exc)}), 500
+
+
+@google_contacts_bp.route('/create-and-link-company', methods=['POST'])
+def create_and_link_company():
+    """
+    Create a new Google Contact via the People API for an InsuranceCompany and
+    immediately link it.
+
+    Body: {
+      company_id: int,               // required — InsuranceCompany to link
+      phones:     [{value, type}],   // optional
+      emails:     [{value, type}],   // optional
+    }
+
+    Returns the created GoogleContact record (same shape as _contact_to_dict).
+    """
+    user, err = _require_auth()
+    if err:
+        return err
+
+    body = request.get_json() or {}
+    company_id = body.get('company_id')
+    if not company_id:
+        return jsonify({'error': 'company_id is required'}), 400
+
+    company = models.InsuranceCompany.query.get(company_id)
+    if not company:
+        return jsonify({'error': 'Insurance company not found'}), 404
+
+    try:
+        creds = _get_google_credentials(user)
+    except _ReauthRequired as exc:
+        return jsonify({'success': False, 'error': 'REAUTH_REQUIRED', 'message': str(exc)}), 403
+
+    if not creds:
+        return jsonify({'success': False, 'error': 'Google account not connected or token expired'}), 401
+
+    phones_raw = body.get('phones') or []
+    emails_raw = body.get('emails') or []
+
+    try:
+        from googleapiclient.discovery import build
+
+        service = build('people', 'v1', credentials=creds)
+
+        person_body: dict = {'organizations': [{'name': company.name}]}
+
+        if phones_raw:
+            person_body['phoneNumbers'] = [
+                {'value': p.get('value', ''), 'type': p.get('type', 'work')}
+                for p in phones_raw if p.get('value')
+            ]
+
+        if emails_raw:
+            person_body['emailAddresses'] = [
+                {'value': e.get('value', ''), 'type': e.get('type', 'work')}
+                for e in emails_raw if e.get('value')
+            ]
+
+        created_person = service.people().createContact(body=person_body).execute()
+        resource_name = created_person.get('resourceName', '')
+
+        stored_phones = [
+            {'value': p.get('value', ''), 'type': p.get('type', '')}
+            for p in phones_raw if p.get('value')
+        ]
+        stored_emails = [
+            {'value': e.get('value', ''), 'type': e.get('type', '')}
+            for e in emails_raw if e.get('value')
+        ]
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        gc = models.GoogleContact(
+            google_resource_name=resource_name,
+            user_id=user.id,
+            display_name=company.name,
+            organization=company.name,
+            phone_numbers=stored_phones,
+            emails=stored_emails,
+            synced_at=now,
+            match_status='approved',
+            match_score=1.0,
+        )
+        db.session.add(gc)
+        db.session.flush()
+
+        # Clear any previous Google link on this company before establishing the new one
+        models.InsuranceCompany.query.filter(
+            models.InsuranceCompany.google_contact_id.isnot(None),
+            models.InsuranceCompany.id == company.id,
+        ).update({'google_contact_id': None})
+        company.google_contact_id = gc.id
+        gc.matched_insurance_company_id = company.id
+
+        db.session.commit()
+
+        logger.info(
+            'create_and_link_company: created Google contact %s and linked to company %s by user %s',
+            resource_name, company.id, user.id,
+        )
+
+        return jsonify({'success': True, 'data': _contact_to_dict(gc)})
+
+    except Exception as exc:
+        db.session.rollback()
+        logger.exception('create_and_link_company: People API error for user %s', user.id)
+        err_str = str(exc)
+        if 'invalid_grant' in err_str or 'Token has been expired or revoked' in err_str:
+            user.google_calendar_access_token  = None
+            user.google_calendar_refresh_token = None
+            user.google_calendar_token_expiry  = None
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+            return jsonify({
+                'success': False,
+                'error': 'REAUTH_REQUIRED',
+                'message': (
+                    'Your Google account connection has expired. '
+                    'Please disconnect and reconnect your Google account.'
+                ),
+            }), 403
+        return jsonify({'success': False, 'error': str(exc)}), 500
+

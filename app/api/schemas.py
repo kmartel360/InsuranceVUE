@@ -321,6 +321,7 @@ class InsuranceCompanySchema(ma.SQLAlchemySchema):
     phones = fields.Raw()  # JSON array: [{"type":"office","number":"555-1234"}]
     emails = fields.Raw()  # JSON array: [{"type":"general","email":"info@company.com"}]
     created_at = ma.auto_field(dump_only=True)
+    google_contact_id = ma.auto_field(dump_only=True)
 
 
 class LineOfBusinessSchema(ma.SQLAlchemySchema):

@@ -130,6 +130,66 @@
                   />
                 </div>
 
+                <!-- Google Contact ------------------------------------------>
+                <div class="border border-surface-200 rounded-lg p-4">
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+                    Google Contact
+                  </p>
+                  <div v-if="loadingGoogle" class="flex justify-center py-4">
+                    <ProgressSpinner style="width: 28px; height: 28px" />
+                  </div>
+                  <div v-else-if="!gcalConnected" class="text-sm">
+                    <p class="text-surface-500 m-0 mb-2">Connect your Google account to sync contacts.</p>
+                    <Button
+                      label="Connect Google Account"
+                      icon="pi pi-google"
+                      size="small"
+                      severity="secondary"
+                      @click="router.push('/activities')"
+                    />
+                  </div>
+                  <div v-else-if="linkedContact" class="flex flex-col gap-3">
+                    <div class="flex items-center gap-2.5">
+                      <Avatar
+                        :image="linkedContact.photo_url || undefined"
+                        :label="linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)"
+                        shape="circle"
+                        class="bg-primary/10! text-primary! font-bold shrink-0"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold text-surface-900 truncate">
+                          {{ linkedContact.display_name || "(no name)" }}
+                        </div>
+                        <div v-if="linkedContact.organization" class="text-xs text-surface-500 truncate">
+                          {{ linkedContact.organization }}
+                        </div>
+                      </div>
+                    </div>
+                    <div v-if="linkedContact.emails.length" class="text-sm text-surface-700 truncate">
+                      {{ linkedContact.emails[0]!.value }}
+                    </div>
+                    <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
+                      {{ linkedContact.phone_numbers[0]!.value }}
+                    </div>
+                    <div>
+                      <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+                    </div>
+                  </div>
+                  <div v-else class="flex flex-col gap-2">
+                    <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
+                    <div class="flex gap-2 flex-wrap">
+                      <Button label="Find & Link" icon="pi pi-search" size="small" outlined @click="primeGoogleSearch" />
+                      <Button
+                        label="Create in Google"
+                        icon="pi pi-plus"
+                        size="small"
+                        :loading="gcCreateLoading"
+                        @click="createGoogleContact"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Created date ------------------------------------------->
                 <p class="text-xs text-surface-400 m-0">
                   <i class="pi pi-calendar mr-1" />Created: {{ company.created_at || "—" }}
@@ -287,6 +347,58 @@
 
     <!-- ─── Company Delete Confirm ─────────────────────────────────────────── -->
     <ConfirmDialog group="company-delete" />
+
+    <!-- ─── Find & Link Google Contact dialog ──────────────────────────────── -->
+    <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
+      <div class="flex flex-col gap-3">
+        <div class="flex gap-2">
+          <InputText
+            v-model="gcFindQuery"
+            placeholder="Search Google contacts…"
+            class="flex-1"
+            @keyup.enter="searchGoogleContacts"
+          />
+          <Button icon="pi pi-search" :loading="gcFindLoading" @click="searchGoogleContacts" />
+        </div>
+        <div v-if="gcFindLoading" class="flex justify-center py-6">
+          <ProgressSpinner style="width: 28px; height: 28px" />
+        </div>
+        <div v-else-if="gcFindSearched && !gcFindResults.length" class="text-sm text-surface-400 text-center py-4">
+          No matches found
+        </div>
+        <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
+          <button
+            v-for="c in gcFindResults"
+            :key="c.id"
+            type="button"
+            class="flex items-center gap-2.5 p-2 rounded-lg border text-left transition-colors"
+            :class="
+              gcFindSelected?.id === c.id
+                ? 'border-primary bg-primary/5'
+                : 'border-surface-200 hover:border-surface-300'
+            "
+            @click="gcFindSelected = c"
+          >
+            <Avatar
+              :image="c.photo_url || undefined"
+              :label="c.photo_url ? undefined : gcAvatarInitials(c)"
+              shape="circle"
+              class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
+            />
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-surface-900 truncate">{{ c.display_name || "(no name)" }}</div>
+              <div class="text-xs text-surface-500 truncate">
+                {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
+        <Button label="Link" :disabled="!gcFindSelected" :loading="gcLinkLoading" @click="confirmGoogleLink" />
+      </template>
+    </Dialog>
 
     <!-- ─── Agreement Create / Edit Dialog ─────────────────────────────────── -->
     <Dialog
@@ -485,6 +597,8 @@ import Tab from "primevue/tab";
 import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import ConfirmDialog from "primevue/confirmdialog";
+import Avatar from "primevue/avatar";
+import ProgressSpinner from "primevue/progressspinner";
 
 import {
   insuranceCompaniesApi,
@@ -500,6 +614,8 @@ import {
 import PhoneEmailEditor from "@/components/ui/PhoneEmailEditor.vue";
 import { useAuthStore } from "@/stores/auth";
 import ShortRateTablesPanel from "@/components/insurance/ShortRateTablesPanel.vue";
+import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
+import { googleCalendarApi } from "@/services/googleCalendarApi";
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
@@ -642,8 +758,135 @@ onMounted(async () => {
     commissionsApi.getLinesOfBusiness().then((v) => {
       linesOfBusiness.value = v;
     }),
+    checkGcalStatus().then(loadLinkedContact),
   ]);
 });
+
+// ─── Google Contact sync ──────────────────────────────────────────────────────
+const gcalConnected = ref(false);
+const linkedContact = ref<GoogleContact | null>(null);
+const loadingGoogle = ref(false);
+const gcFindVisible = ref(false);
+const gcFindQuery = ref("");
+const gcFindLoading = ref(false);
+const gcFindResults = ref<GoogleContact[]>([]);
+const gcFindSelected = ref<GoogleContact | null>(null);
+const gcFindSearched = ref(false);
+const gcLinkLoading = ref(false);
+const gcCreateLoading = ref(false);
+
+function gcAvatarInitials(c: GoogleContact | null): string {
+  const name = (c?.display_name || `${c?.given_name ?? ""} ${c?.family_name ?? ""}`).trim();
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join("") || "?"
+  );
+}
+
+async function checkGcalStatus() {
+  try {
+    const cached = localStorage.getItem("gcal_state");
+    if (cached) {
+      const { connected } = JSON.parse(cached);
+      gcalConnected.value = !!connected;
+    }
+    const r = await googleCalendarApi.getStatus();
+    gcalConnected.value = r.data.data.connected;
+  } catch {
+    /* non-critical */
+  }
+}
+
+async function loadLinkedContact() {
+  if (!gcalConnected.value) {
+    linkedContact.value = null;
+    return;
+  }
+  loadingGoogle.value = true;
+  try {
+    const r = await googleContactsApi.byCompany(companyId.value);
+    linkedContact.value = r.data.data;
+  } catch {
+    linkedContact.value = null;
+  } finally {
+    loadingGoogle.value = false;
+  }
+}
+
+function primeGoogleSearch() {
+  gcFindQuery.value = company.value?.name ?? "";
+  gcFindResults.value = [];
+  gcFindSelected.value = null;
+  gcFindSearched.value = false;
+  gcFindVisible.value = true;
+  if (gcFindQuery.value) void searchGoogleContacts();
+}
+
+async function searchGoogleContacts() {
+  gcFindLoading.value = true;
+  gcFindSearched.value = false;
+  try {
+    const r = await googleContactsApi.list({ search: gcFindQuery.value, per_page: 20 });
+    gcFindResults.value = r.data?.data?.contacts ?? [];
+    gcFindSearched.value = true;
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to search Google Contacts", life: 3000 });
+  } finally {
+    gcFindLoading.value = false;
+  }
+}
+
+async function confirmGoogleLink() {
+  if (!gcFindSelected.value) return;
+  gcLinkLoading.value = true;
+  try {
+    await googleContactsApi.linkCompany(gcFindSelected.value.id, companyId.value);
+    gcFindVisible.value = false;
+    await loadLinkedContact();
+    toast.add({ severity: "success", summary: "Linked", detail: "Google contact linked", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to link Google contact", life: 3000 });
+  } finally {
+    gcLinkLoading.value = false;
+  }
+}
+
+async function unlinkGoogleContact() {
+  if (!linkedContact.value) return;
+  try {
+    await googleContactsApi.unlink(linkedContact.value.id);
+    linkedContact.value = null;
+    toast.add({ severity: "success", summary: "Unlinked", detail: "Google contact unlinked", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to unlink Google contact", life: 3000 });
+  }
+}
+
+async function createGoogleContact() {
+  if (!company.value) return;
+  gcCreateLoading.value = true;
+  try {
+    await googleContactsApi.createAndLinkCompany({
+      company_id: company.value.id,
+      phones: (company.value.phones ?? [])
+        .filter((p) => p.number.trim())
+        .map((p) => ({ value: p.number, type: p.type })),
+      emails: (company.value.emails ?? [])
+        .filter((e) => e.email.trim())
+        .map((e) => ({ value: e.email, type: e.type })),
+    });
+    await loadLinkedContact();
+    toast.add({ severity: "success", summary: "Created", detail: "Google contact created and linked", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Failed to create Google contact", life: 4000 });
+  } finally {
+    gcCreateLoading.value = false;
+  }
+}
 
 // ─── Company save / delete ────────────────────────────────────────────────────
 

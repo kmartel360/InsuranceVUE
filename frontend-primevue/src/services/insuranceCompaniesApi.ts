@@ -24,6 +24,7 @@ export interface InsuranceCompany {
   phones: PhoneEntry[];
   emails: EmailEntry[];
   created_at: string | null;
+  google_contact_id: number | null;
 }
 
 export interface InsuranceCompanyForm {

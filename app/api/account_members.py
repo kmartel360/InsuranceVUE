@@ -21,6 +21,7 @@ re-linked later (e.g. a son who moves back in, or an employee who returns).
 
 Routes (registered under api_bp):
   GET    /members/search                     — global member search (cross-account)
+  GET    /members/audit                      — admin audit: members missing account/google links
   GET    /clients/<code>/members             — list members linked (active) to this account
   POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
   PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
@@ -336,6 +337,76 @@ def search_members():
         results.append(d)
 
     return jsonify({'success': True, 'data': results})
+
+
+@member_bp.route('/members/audit', methods=['GET'])
+def audit_members():
+    """
+    Admin audit dashboard — find global Members missing an account link or a
+    Google contact link (data-quality cleanup candidates).
+
+    Query params:
+      filter   — 'no_account' | 'no_google'  (required)
+      page     — 1-based page number  (default 1)
+      per_page — page size            (default 50, max 200)
+    """
+    from .utils import require_admin
+    err = require_admin()
+    if err:
+        return err
+
+    filter_type = request.args.get('filter')
+    if filter_type not in ('no_account', 'no_google'):
+        return jsonify({'error': "filter must be 'no_account' or 'no_google'"}), 422
+
+    page = max(1, int(request.args.get('page', 1)))
+    per_page = min(200, max(1, int(request.args.get('per_page', 50))))
+
+    query = models.AccountMember.query
+
+    if filter_type == 'no_account':
+        active_link_exists = (
+            db.session.query(models.AccountMemberLink.id)
+            .filter(
+                models.AccountMemberLink.member_id == models.AccountMember.id,
+                models.AccountMemberLink.end_date.is_(None),
+            )
+            .exists()
+        )
+        query = query.filter(~active_link_exists)
+    else:  # no_google
+        query = query.filter(models.AccountMember.google_contact_id.is_(None))
+
+    query = query.order_by(
+        models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
+    )
+
+    total = query.count()
+    members = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    results = []
+    for m in members:
+        label = m.company_name or f"{m.first_name or ''} {m.last_name or ''}".strip() or "(unnamed)"
+        results.append({
+            'id': m.id,
+            'name': label,
+            'is_entity': bool(m.company_name),
+            'phones': m.phones or [],
+            'emails': m.emails or [],
+            'created_at': m.created_at.isoformat() if m.created_at else None,
+            'account_count': sum(1 for l in m.account_links if l.end_date is None),
+            'has_google_contact': m.google_contact_id is not None,
+        })
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'members': results,
+            'total': total,
+            'page': page,
+            'per_page': per_page,
+        },
+    })
 
 
 @member_bp.route('/members/<int:member_id>', methods=['GET'])

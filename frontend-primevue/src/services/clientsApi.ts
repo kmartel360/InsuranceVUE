@@ -339,6 +339,27 @@ export interface MemberRelationshipType {
   sort_order: number;
 }
 
+// ─── Member Audit (admin) ─────────────────────────────────────────────────────
+
+export interface AuditMemberRow {
+  id: number;
+  name: string;
+  is_entity: boolean;
+  phones: PhoneEntry[];
+  emails: EmailEntry[];
+  created_at: string | null;
+  account_count: number;
+  has_google_contact: boolean;
+}
+
+export interface AuditMembersPage {
+  members: AuditMemberRow[];
+  total: number;
+  page: number;
+  per_page: number;
+}
+
+
 // ─── Policy Insured ───────────────────────────────────────────────────────────
 
 export interface PolicyInsured {
@@ -411,6 +432,17 @@ export const clientsApi = {
   }): Promise<MemberSearchResult[]> {
     return api
       .get<{ success: boolean; data: MemberSearchResult[] }>("/members/search", { params })
+      .then((r) => r.data.data);
+  },
+
+  /** Admin audit: members missing an active account link, or missing a Google contact link. */
+  auditMembers(params: {
+    filter: "no_account" | "no_google";
+    page?: number;
+    per_page?: number;
+  }): Promise<AuditMembersPage> {
+    return api
+      .get<{ success: boolean; data: AuditMembersPage }>("/members/audit", { params })
       .then((r) => r.data.data);
   },
 

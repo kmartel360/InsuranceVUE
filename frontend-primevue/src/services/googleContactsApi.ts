@@ -33,6 +33,8 @@ export interface GoogleContact {
   matched_member_id: number | null;
   best_candidate_id: string | null;
   best_candidate_name: string | null;
+  matched_insurance_company_id: number | null;
+  matched_insurance_company_name: string | null;
 }
 
 export interface ContactMatchCandidate {
@@ -173,6 +175,21 @@ export const googleContactsApi = {
     );
   },
 
+  /** Fetch the Google contact linked to a specific InsuranceCompany. */
+  byCompany(companyId: number) {
+    return api.get<{ success: boolean; data: GoogleContact | null }>(
+      `/google-contacts/by-company/${companyId}`,
+    );
+  },
+
+  /** Link a Google contact directly to an InsuranceCompany. */
+  linkCompany(contactId: number, companyId: number) {
+    return api.post<{ success: boolean; data: GoogleContact }>(
+      `/google-contacts/${contactId}/link-company`,
+      { company_id: companyId },
+    );
+  },
+
   /** Unlink a Google contact from its matched AccountMember; resets to pending. */
   unlink(contactId: number) {
     return api.post<{ success: boolean; data: GoogleContact }>(
@@ -193,6 +210,22 @@ export const googleContactsApi = {
   }): Promise<GoogleContact> {
     const res = await api.post<{ success: boolean; data: GoogleContact }>(
       "/google-contacts/create-and-link",
+      payload,
+    );
+    return res.data.data;
+  },
+
+  /**
+   * Create a new Google Contact via the People API for an InsuranceCompany and
+   * immediately link it. Throws on failure — caller should handle errors gracefully.
+   */
+  async createAndLinkCompany(payload: {
+    company_id: number;
+    phones: { value: string; type: string }[];
+    emails: { value: string; type: string }[];
+  }): Promise<GoogleContact> {
+    const res = await api.post<{ success: boolean; data: GoogleContact }>(
+      "/google-contacts/create-and-link-company",
       payload,
     );
     return res.data.data;

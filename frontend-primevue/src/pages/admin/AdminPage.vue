@@ -110,6 +110,7 @@ const sections: AdminSection[] = [
       { label: "Brokerages", to: "/admin/brokerages", icon: "pi-building" },
       { label: "Branches", to: "/admin/branches", icon: "pi-sitemap" },
       { label: "Lines of Business", to: "/admin/lob", icon: "pi-tags" },
+      { label: "Member Audit", to: "/admin/member-audit", icon: "pi-search" },
     ],
   },
   {

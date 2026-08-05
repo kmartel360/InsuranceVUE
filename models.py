@@ -1147,6 +1147,14 @@ class InsuranceCompany(db.Model):
     phones = db.Column(db.JSON, default=list)  # e.g. [{"type":"office","number":"555-1234"}, ...]
     emails = db.Column(db.JSON, default=list)  # e.g. [{"type":"billing","email":"billing@co"}, ...]
     created_at = db.Column(db.Date, default=date.today)
+    # Optional link to a synced Google contact (mirrors AccountMember.google_contact_id)
+    google_contact_id = db.Column(
+        db.Integer,
+        db.ForeignKey('google_contact.id', ondelete='SET NULL'),
+        nullable=True,
+    )
+
+    google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
 
     def __repr__(self):
         return f"<InsuranceCompany {self.name} ({self.id})>"
@@ -3276,6 +3284,13 @@ class GoogleContact(db.Model):
         nullable=True,
         index=True,
     )
+    # Canonical link for insurer contacts: the specific InsuranceCompany this Google contact maps to
+    matched_insurance_company_id = db.Column(
+        db.Integer,
+        db.ForeignKey('insurance_company.id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -3286,6 +3301,9 @@ class GoogleContact(db.Model):
     # account_members migration drops their FK constraints.  The canonical link direction
     # is now AccountMember.google_contact_id (many Google contacts → one member).
     matched_member   = db.relationship('AccountMember', foreign_keys=[matched_member_id], backref='google_contact_link')
+    matched_insurance_company = db.relationship(
+        'InsuranceCompany', foreign_keys=[matched_insurance_company_id], backref='google_contact_link'
+    )
 
     __table_args__ = (
         db.UniqueConstraint('user_id', 'google_resource_name', name='uq_google_contact_user_resource'),
