@@ -113,6 +113,7 @@
                 :customer-type="client.customer_type"
                 @add-member="openAddMember"
                 @edit-member="openEditMember"
+                @edit-link="openLinkEdit"
                 @client-changed="load"
               />
             </template>
@@ -286,12 +287,19 @@
           v-model="showMemberDrawer"
           :customer-code="customerCode"
           :customer-type="client.customer_type"
-          :member="editingMember"
           :all-members="accountMembers"
           :relationship-types="relationshipTypes"
           :create-seed="memberCreateSeed"
-          @saved="onMemberSaved"
-          @deleted="onMemberDeleted"
+          @saved="onMemberCreated"
+        />
+
+        <MemberLinkEditDialog
+          v-model:visible="showLinkEditDialog"
+          :member="linkEditMember"
+          :customer-code="customerCode"
+          :customer-type="client.customer_type"
+          :relationship-types="relationshipTypes"
+          @saved="onMemberLinkSaved"
         />
 
         <MemberFinderDialog
@@ -431,6 +439,7 @@ import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
 import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
 import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
+import MemberLinkEditDialog from "@/components/clients/MemberLinkEditDialog.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
 import ClientMembersCard from "@/components/clients/ClientMembersCard.vue";
@@ -571,7 +580,8 @@ const showClientDrawer = ref(false);
 const showMemberDrawer = ref(false);
 const showMemberFinder = ref(false);
 const memberCreateSeed = ref<{ first_name: string; last_name: string; dob: string | null } | null>(null);
-const editingMember = ref<AccountMember | null>(null);
+const showLinkEditDialog = ref(false);
+const linkEditMember = ref<AccountMember | null>(null);
 const relationshipTypes = ref<MemberRelationshipType[]>([]);
 const relationshipTypesError = ref<string | null>(null);
 const showEmailDialog = ref(false);
@@ -697,18 +707,23 @@ const actionItems = computed(() => {
 // Handlers
 async function refreshClientAndMembers() {
   await Promise.all([load(), membersCardRef.value?.loadMembers?.()]);
-  editingMember.value = null;
 }
 
 function openAddMember() {
-  editingMember.value = null;
   memberCreateSeed.value = null;
   showMemberFinder.value = true;
 }
 
 function openEditMember(member: AccountMember) {
-  editingMember.value = member;
-  showMemberDrawer.value = true;
+  // Editing a member's own details now happens on their global Profile Page.
+  router.push(`/members/${member.id}`);
+}
+
+function openLinkEdit(member: AccountMember) {
+  // Only this account's role fields (member_type/relationship/is_primary)
+  // are editable here — everything else lives on the Profile Page.
+  linkEditMember.value = member;
+  showLinkEditDialog.value = true;
 }
 
 async function onMemberFinderSelect(m: MemberSearchResult) {
@@ -721,10 +736,11 @@ async function onMemberFinderSelect(m: MemberSearchResult) {
       is_primary: false,
     });
     await refreshClientAndMembers();
-    // Open the drawer on the freshly-linked member so the user can adjust
-    // its role (member_type/relationship/is_primary) for this account.
-    editingMember.value = linked;
-    showMemberDrawer.value = true;
+    // Open the small role-edit dialog on the freshly-linked member so the
+    // user can adjust its role (member_type/relationship/is_primary) for
+    // this account.
+    linkEditMember.value = linked;
+    showLinkEditDialog.value = true;
   } catch (err: any) {
     toast.add({
       severity: "error",
@@ -738,7 +754,6 @@ async function onMemberFinderSelect(m: MemberSearchResult) {
 function onMemberFinderCreateNew(seed: { first_name: string; last_name: string; dob: string | null }) {
   showMemberFinder.value = false;
   memberCreateSeed.value = seed;
-  editingMember.value = null;
   showMemberDrawer.value = true;
 }
 
@@ -746,13 +761,15 @@ async function onClientSaved(_updated: Client) {
   await refreshClientAndMembers();
 }
 
-async function onMemberSaved(_member: AccountMember) {
+async function onMemberCreated(member: AccountMember) {
   showMemberDrawer.value = false;
   await refreshClientAndMembers();
+  // Contact info, addresses, and Google sync are filled in on the Profile Page.
+  router.push(`/members/${member.id}`);
 }
 
-async function onMemberDeleted(_memberId: number) {
-  showMemberDrawer.value = false;
+async function onMemberLinkSaved(_member: AccountMember) {
+  showLinkEditDialog.value = false;
   await refreshClientAndMembers();
 }
 

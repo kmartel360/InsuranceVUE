@@ -61,6 +61,7 @@ declare module 'vue' {
     IssueQuoteDialog: typeof import('./components/policies/IssueQuoteDialog.vue')['default']
     MemberEditDrawer: typeof import('./components/clients/MemberEditDrawer.vue')['default']
     MemberFinderDialog: typeof import('./components/members/MemberFinderDialog.vue')['default']
+    MemberLinkEditDialog: typeof import('./components/clients/MemberLinkEditDialog.vue')['default']
     MemberProfileEditDialog: typeof import('./components/members/MemberProfileEditDialog.vue')['default']
     Menu: typeof import('primevue/menu')['default']
     MergeClientDialog: typeof import('./components/clients/MergeClientDialog.vue')['default']

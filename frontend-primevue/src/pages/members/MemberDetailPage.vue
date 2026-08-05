@@ -158,7 +158,10 @@
                 <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
                   {{ linkedContact.phone_numbers[0]!.value }}
                 </div>
-                <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+                <div class="flex gap-2">
+                  <Button label="Sync" icon="pi pi-sync" size="small" outlined @click="gcSyncVisible = true" />
+                  <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+                </div>
               </div>
               <div v-else class="flex flex-col gap-2">
                 <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
@@ -179,6 +182,9 @@
       </div>
 
       <MemberProfileEditDialog v-model:visible="editVisible" :member="member" @saved="onMemberSaved" />
+
+      <!-- Google Contact sync (canonical bidirectional field-by-field tool) -->
+      <GoogleContactSyncDialog v-model="gcSyncVisible" :contact="linkedContact" @synced="onGcSynced" />
 
       <!-- Find & Link Google Contact dialog -->
       <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
@@ -305,6 +311,7 @@ import ProgressSpinner from "primevue/progressspinner";
 import PageLoadState from "@/components/ui/PageLoadState.vue";
 import { formatDate } from "@/utils/formatters";
 import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
+import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
 import { clientsApi, type AccountMember, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
@@ -382,6 +389,11 @@ const gcFindSelected = ref<GoogleContact | null>(null);
 const gcFindSearched = ref(false);
 const gcLinkLoading = ref(false);
 const gcCreateLoading = ref(false);
+const gcSyncVisible = ref(false);
+
+function onGcSynced(updated: GoogleContact) {
+  linkedContact.value = updated;
+}
 
 function gcAvatarInitials(c: GoogleContact | null): string {
   const name = (c?.display_name || `${c?.given_name ?? ""} ${c?.family_name ?? ""}`).trim();
