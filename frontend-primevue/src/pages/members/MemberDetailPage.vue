@@ -6,7 +6,7 @@
       <!-- Header -->
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center gap-3">
-          <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.push('/members')" />
+          <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
           <div>
             <div class="flex items-center gap-2">
               <h2 class="text-2xl font-bold text-surface-900 m-0">{{ displayName }}</h2>
