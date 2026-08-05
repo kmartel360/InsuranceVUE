@@ -142,12 +142,14 @@
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
             Statement Month <span class="text-red-500">*</span>
-            <span class="font-normal normal-case text-surface-400 ml-1">(YYYY-MM)</span>
           </label>
-          <InputText
-            v-model="form.statement_month"
-            placeholder="2026-03"
-            maxlength="7"
+          <DatePicker
+            v-model="statementMonthDate"
+            view="month"
+            date-format="yy-mm"
+            placeholder="Select month"
+            show-icon
+            icon-display="input"
             class="w-full"
           />
         </div>
@@ -244,6 +246,7 @@ import Textarea from "primevue/textarea";
 import Button from "primevue/button";
 import Checkbox from "primevue/checkbox";
 import DatePicker from "primevue/datepicker";
+import { statementMonthToDate, dateToStatementMonth } from "@/utils/statementMonth";
 
 interface InsuranceCompany {
   id: number;
@@ -324,6 +327,13 @@ const form = ref<FormData>({
   transaction_date: "",
   statement_month: "",
   notes: "",
+});
+
+const statementMonthDate = computed<Date | null>({
+  get: () => statementMonthToDate(form.value.statement_month),
+  set: (val) => {
+    form.value.statement_month = dateToStatementMonth(val);
+  },
 });
 
 const visible = computed({

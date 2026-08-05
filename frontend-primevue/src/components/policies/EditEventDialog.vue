@@ -101,9 +101,13 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >Statement Month</label
           >
-          <InputText
-            v-model="form.statement_month"
-            type="month"
+          <DatePicker
+            v-model="statementMonthDate"
+            view="month"
+            date-format="yy-mm"
+            placeholder="Select month"
+            show-icon
+            icon-display="input"
             class="w-full"
             :disabled="loading"
           />
@@ -153,11 +157,13 @@ import Dialog from "primevue/dialog";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
+import DatePicker from "primevue/datepicker";
 import Textarea from "primevue/textarea";
 import Message from "primevue/message";
 import Tag from "primevue/tag";
 import { api } from "@/services/api";
 import type { PolicyEvent, AccountMember } from "@/services/clientsApi";
+import { statementMonthToDate, dateToStatementMonth } from "@/utils/statementMonth";
 
 interface Props {
   modelValue: boolean;
@@ -217,6 +223,13 @@ const form = ref<EventForm>({
   statement_month: "",
   transaction_date: "",
   notes: "",
+});
+
+const statementMonthDate = computed<Date | null>({
+  get: () => statementMonthToDate(form.value.statement_month),
+  set: (val) => {
+    form.value.statement_month = dateToStatementMonth(val);
+  },
 });
 
 const visible = ref(props.modelValue);
