@@ -30,50 +30,6 @@
     </div>
 
     <template v-else-if="data">
-      <!-- ── Summary cards ───────────────────────────────────────── -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <template #content>
-            <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Total Earnings</p>
-            <p class="text-2xl font-bold text-primary m-0">{{ fmt(data.summary.total) }}</p>
-            <p class="text-xs text-surface-400 m-0 mt-1">
-              {{ data.summary.policy_count }} transactions
-            </p>
-          </template>
-        </Card>
-        <Card>
-          <template #content>
-            <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">New Business</p>
-            <p class="text-2xl font-bold text-emerald-600 m-0">
-              {{ fmt(data.summary.new_business) }}
-            </p>
-            <p class="text-xs text-surface-400 m-0 mt-1">
-              {{ pct(data.summary.new_business, data.summary.total) }} of total
-            </p>
-          </template>
-        </Card>
-        <Card>
-          <template #content>
-            <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Renewals</p>
-            <p class="text-2xl font-bold text-sky-700 m-0">{{ fmt(data.summary.renewal) }}</p>
-            <p class="text-xs text-surface-400 m-0 mt-1">
-              {{ pct(data.summary.renewal, data.summary.total) }} of total
-            </p>
-          </template>
-        </Card>
-        <Card>
-          <template #content>
-            <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">
-              Avg / Transaction
-            </p>
-            <p class="text-2xl font-bold text-surface-700 m-0">
-              {{ fmt(data.summary.avg_per_policy) }}
-            </p>
-            <p class="text-xs text-surface-400 m-0 mt-1">per policy event</p>
-          </template>
-        </Card>
-      </div>
-
       <!-- ── YTD Comparison ──────────────────────────────────────────── -->
       <Card v-if="ytdComparison">
         <template #title>
@@ -88,7 +44,7 @@
           </span>
         </template>
         <template #content>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <!-- New Business -->
             <div class="bg-surface-50 rounded-lg p-3">
               <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">New Business</p>
@@ -137,24 +93,6 @@
               </p>
               <p class="text-xs text-surface-400 m-0 mt-0.5">
                 prior: {{ fmt(ytdComparison.prev.total) }}
-              </p>
-            </div>
-            <!-- Transactions -->
-            <div class="bg-surface-50 rounded-lg p-3">
-              <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
-              <p class="text-2xl font-bold text-surface-700 m-0">{{ ytdComparison.curr.count }}</p>
-              <p
-                class="text-xs m-0 mt-1"
-                :class="deltaClass(ytdComparison.curr.count, ytdComparison.prev.count)"
-              >
-                <template v-if="ytdComparison.prev.count">
-                  {{ ytdComparison.curr.count >= ytdComparison.prev.count ? "+" : ""
-                  }}{{ ytdComparison.curr.count - ytdComparison.prev.count }} vs prior
-                </template>
-                <template v-else>—</template>
-              </p>
-              <p class="text-xs text-surface-400 m-0 mt-0.5">
-                prior: {{ ytdComparison.prev.count }}
               </p>
             </div>
           </div>
