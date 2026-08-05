@@ -354,6 +354,7 @@ export interface AuditMemberRow {
   has_phone: boolean;
   has_email: boolean;
   has_address: boolean;
+  has_dob: boolean;
 }
 
 export interface AuditMembersPage {
@@ -440,11 +441,17 @@ export const clientsApi = {
   },
 
   /**
-   * Admin audit: members missing an active account link or a Google contact
-   * link, or (for actively-linked members) missing a phone, email, or address.
+   * Admin audit: flexible Member data-quality filter. All params are
+   * optional and combine with AND (e.g. link_status=linked +
+   * missing_address=true + missing_dob=true).
    */
   auditMembers(params: {
-    filter: "no_account" | "no_google" | "no_phone" | "no_email" | "no_address";
+    link_status?: "any" | "linked" | "unlinked";
+    missing_phone?: boolean;
+    missing_email?: boolean;
+    missing_address?: boolean;
+    missing_dob?: boolean;
+    missing_google?: boolean;
     page?: number;
     per_page?: number;
   }): Promise<AuditMembersPage> {

@@ -21,7 +21,7 @@ re-linked later (e.g. a son who moves back in, or an employee who returns).
 
 Routes (registered under api_bp):
   GET    /members/search                     — global member search (cross-account)
-  GET    /members/audit                      — admin audit: members missing account/google links, or (linked) missing phone/email/address
+  GET    /members/audit                      — admin audit: flexible link-status + missing-field filters (combinable)
   GET    /clients/<code>/members             — list members linked (active) to this account
   POST   /clients/<code>/members             — link an existing member (member_id) or create+link a new one
   PUT    /clients/<code>/members/<id>        — update member profile fields and/or this account's link fields
@@ -342,14 +342,17 @@ def search_members():
 @member_bp.route('/members/audit', methods=['GET'])
 def audit_members():
     """
-    Admin audit dashboard — find global Members missing an account link, a
-    Google contact link, or (for linked members) missing contact info
-    (data-quality cleanup candidates).
+    Admin audit dashboard — flexible Member data-quality filter. All filters
+    are optional and combine with AND (e.g. link_status=linked +
+    missing_address=true + missing_dob=true → linked members missing both).
 
     Query params:
-      filter   — 'no_account' | 'no_google' | 'no_phone' | 'no_email' | 'no_address'  (required)
-                 The 'no_phone'/'no_email'/'no_address' filters are scoped to
-                 members that ARE actively linked to at least one account.
+      link_status      — 'any' (default) | 'linked' | 'unlinked'
+      missing_phone    — 'true' to require no phone on file
+      missing_email    — 'true' to require no email on file
+      missing_address  — 'true' to require no mailing address on file
+      missing_dob      — 'true' to require no date of birth on file
+      missing_google   — 'true' to require no linked Google contact
       page     — 1-based page number  (default 1)
       per_page — page size            (default 50, max 200)
     """
@@ -358,10 +361,18 @@ def audit_members():
     if err:
         return err
 
-    filter_type = request.args.get('filter')
-    valid_filters = ('no_account', 'no_google', 'no_phone', 'no_email', 'no_address')
-    if filter_type not in valid_filters:
-        return jsonify({'error': f"filter must be one of {', '.join(valid_filters)}"}), 422
+    def _flag(name):
+        return request.args.get(name, '').lower() in ('1', 'true', 'yes')
+
+    link_status = request.args.get('link_status', 'any')
+    if link_status not in ('any', 'linked', 'unlinked'):
+        return jsonify({'error': "link_status must be 'any', 'linked', or 'unlinked'"}), 422
+
+    missing_phone = _flag('missing_phone')
+    missing_email = _flag('missing_email')
+    missing_address = _flag('missing_address')
+    missing_dob = _flag('missing_dob')
+    missing_google = _flag('missing_google')
 
     page = max(1, int(request.args.get('page', 1)))
     per_page = min(200, max(1, int(request.args.get('per_page', 50))))
@@ -377,13 +388,15 @@ def audit_members():
         .exists()
     )
 
-    if filter_type == 'no_account':
-        query = query.filter(~active_link_exists)
-    elif filter_type == 'no_google':
-        query = query.filter(models.AccountMember.google_contact_id.is_(None))
-    else:
-        # no_phone / no_email / no_address — scoped to linked members only
+    if link_status == 'linked':
         query = query.filter(active_link_exists)
+    elif link_status == 'unlinked':
+        query = query.filter(~active_link_exists)
+
+    if missing_dob:
+        query = query.filter(models.AccountMember.dob.is_(None))
+    if missing_google:
+        query = query.filter(models.AccountMember.google_contact_id.is_(None))
 
     query = query.order_by(
         models.AccountMember.last_name, models.AccountMember.first_name, models.AccountMember.company_name
@@ -401,12 +414,22 @@ def audit_members():
             for a in (m.addresses or [])
         )
 
-    if filter_type in ('no_phone', 'no_email', 'no_address'):
-        check = {'no_phone': has_phone, 'no_email': has_email, 'no_address': has_address}[filter_type]
-        all_members = query.all()
-        matches = [m for m in all_members if not check(m)]
-        total = len(matches)
-        members = matches[(page - 1) * per_page: (page - 1) * per_page + per_page]
+    # phone/email/address live in JSON columns, so these checks can't be
+    # pushed down to SQL — filter in Python once the SQL-side predicates
+    # (link status, dob, google) have narrowed the candidate set.
+    if missing_phone or missing_email or missing_address:
+        def matches(m):
+            if missing_phone and has_phone(m):
+                return False
+            if missing_email and has_email(m):
+                return False
+            if missing_address and has_address(m):
+                return False
+            return True
+
+        matched = [m for m in query.all() if matches(m)]
+        total = len(matched)
+        members = matched[(page - 1) * per_page: (page - 1) * per_page + per_page]
     else:
         total = query.count()
         members = query.offset((page - 1) * per_page).limit(per_page).all()
@@ -427,6 +450,7 @@ def audit_members():
             'has_phone': has_phone(m),
             'has_email': has_email(m),
             'has_address': has_address(m),
+            'has_dob': m.dob is not None,
         })
 
     return jsonify({
