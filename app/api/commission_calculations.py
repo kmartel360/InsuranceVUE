@@ -4,11 +4,16 @@ Calculate, recalculate, and report on CommissionCalculation records.
 """
 from flask import Blueprint, request, jsonify
 from datetime import datetime, date
+from marshmallow import ValidationError
 
 from app.extensions import db
 from models import CommissionCalculation, PolicyEvent, Policy, User, Branch
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+from .schemas import CalculationRequestSchema, RecalculationRequestSchema
 from .utils import register_error_handlers
+
+_calc_schema   = CalculationRequestSchema()
+_recalc_schema = RecalculationRequestSchema()
 
 commission_calculations_bp = Blueprint('commission_calculations', __name__)
 register_error_handlers(commission_calculations_bp)
@@ -23,27 +28,25 @@ def calculate_commission():
     Required: policy_event_id
     """
     try:
-        data = request.get_json()
+        data = _calc_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        if not data.get('policy_event_id'):
-            return jsonify({'success': False, 'error': 'policy_event_id is required'}), 400
-
+    try:
         event = PolicyEvent.query.get(data['policy_event_id'])
         if not event:
             return jsonify({'success': False, 'error': 'Policy event not found'}), 404
 
         calculation = CommissionCalculator.calculate_for_policy_event(
             event=event,
-            user_id=data.get('user_id'),
+            user_id=data['user_id'],
             commit=True
         )
-
         return jsonify({
             'success': True,
             'calculation': calculation.to_dict(),
             'message': 'Commission calculated successfully'
         })
-
     except CommissionCalculationError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
@@ -60,19 +63,18 @@ def recalculate_commissions():
     Required: start_date, end_date
     """
     try:
-        data = request.get_json()
+        data = _recalc_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        if not data.get('start_date') or not data.get('end_date'):
-            return jsonify({'success': False, 'error': 'start_date and end_date are required'}), 400
-
+    try:
         results = CommissionCalculator.recalculate_for_date_range(
-            start_date=date.fromisoformat(data['start_date']),
-            end_date=date.fromisoformat(data['end_date']),
-            user_id=data.get('user_id'),
-            branch_id=data.get('branch_id'),
-            force=data.get('force', False)
+            start_date=data['start_date'],
+            end_date=data['end_date'],
+            user_id=data['user_id'],
+            branch_id=data['branch_id'],
+            force=data['force']
         )
-
         return jsonify({
             'success': True,
             'results': results,
@@ -81,7 +83,6 @@ def recalculate_commissions():
                 f"{results['failed']} failed, {results['skipped']} skipped"
             )
         })
-
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 

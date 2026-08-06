@@ -1,4 +1,4 @@
-from marshmallow import Schema, fields, validate, pre_load, EXCLUDE
+from marshmallow import Schema, fields, validate, validates_schema, ValidationError as MarshmallowValidationError, pre_load, EXCLUDE
 from app.extensions import ma
 import models
 
@@ -1789,4 +1789,154 @@ class TaxBracketSchema(ma.SQLAlchemySchema):
     lowest_rate = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
+
+
+# ---------------------------------------------------------------------------
+# Commission input schemas (plain Schema — not model-bound)
+# ---------------------------------------------------------------------------
+
+_VALID_TX_TYPES = {'NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', 'END', 'CNC', 'CHG'}
+
+
+class CommissionAgreementInputSchema(Schema):
+    insurance_company_id = fields.Int(required=True)
+    line_of_business_id  = fields.Int(required=True)
+    commission_rate      = fields.Decimal(required=True, validate=validate.Range(min=0, max=1))
+    effective_date       = fields.Date(required=True)
+    label                = fields.Str(load_default=None, validate=validate.Length(max=100))
+    transaction_types    = fields.Str(load_default=None, validate=validate.Length(max=100))
+    end_date             = fields.Date(load_default=None)
+    priority             = fields.Int(load_default=1, validate=validate.Range(min=0))
+    notes                = fields.Str(load_default=None)
+    check_conflicts      = fields.Bool(load_default=False)
+
+    @validates_schema
+    def validate_dates(self, data, **kwargs):
+        if data.get('end_date') and data.get('effective_date'):
+            if data['end_date'] < data['effective_date']:
+                raise MarshmallowValidationError({'end_date': ['end_date must be on or after effective_date.']})
+
+    @validates_schema
+    def validate_tx_types(self, data, **kwargs):
+        raw = data.get('transaction_types')
+        if raw:
+            types = {t.strip().upper() for t in raw.split(',')}
+            invalid = types - _VALID_TX_TYPES
+            if invalid:
+                raise MarshmallowValidationError(
+                    {'transaction_types': [f"Unknown transaction type(s): {', '.join(sorted(invalid))}"]}
+                )
+
+
+class CommissionAgreementUpdateSchema(Schema):
+    """All fields optional — only provided fields are updated."""
+    commission_rate   = fields.Decimal(validate=validate.Range(min=0, max=1))
+    line_of_business_id = fields.Int()
+    effective_date    = fields.Date()
+    end_date          = fields.Date(allow_none=True)
+    transaction_types = fields.Str(allow_none=True, validate=validate.Length(max=100))
+    priority          = fields.Int(validate=validate.Range(min=0))
+    label             = fields.Str(allow_none=True, validate=validate.Length(max=100))
+    notes             = fields.Str(allow_none=True)
+    check_conflicts   = fields.Bool(load_default=True)
+
+    @validates_schema
+    def validate_tx_types(self, data, **kwargs):
+        raw = data.get('transaction_types')
+        if raw:
+            types = {t.strip().upper() for t in raw.split(',')}
+            invalid = types - _VALID_TX_TYPES
+            if invalid:
+                raise MarshmallowValidationError(
+                    {'transaction_types': [f"Unknown transaction type(s): {', '.join(sorted(invalid))}"]}
+                )
+
+
+class EndAgreementSchema(Schema):
+    end_date = fields.Date(required=True)
+    notes    = fields.Str(load_default=None)
+
+
+class ConflictCheckSchema(Schema):
+    insurance_company_id = fields.Int(required=True)
+    line_of_business_id  = fields.Int(required=True)
+    effective_date        = fields.Date(required=True)
+    end_date              = fields.Date(load_default=None)
+    transaction_types     = fields.Str(load_default=None)
+    exclude_agreement_id  = fields.Int(load_default=None)
+
+
+class CommissionStructureInputSchema(Schema):
+    code                 = fields.Str(required=True, validate=validate.Length(min=1, max=50))
+    name                 = fields.Str(required=True, validate=validate.Length(min=1, max=255))
+    description          = fields.Str(load_default=None)
+    brokerage_percentage = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
+    branch_percentage    = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
+    user_percentage      = fields.Decimal(required=True, validate=validate.Range(min=0, max=100))
+    transaction_types    = fields.Str(load_default=None, validate=validate.Length(max=100))
+    effective_date       = fields.Date(load_default=None)
+    end_date             = fields.Date(load_default=None)
+    user_id              = fields.Int(load_default=None)
+    branch_id            = fields.Int(load_default=None)
+    is_active            = fields.Bool(load_default=True)
+    is_default           = fields.Bool(load_default=False)
+    notes                = fields.Str(load_default=None)
+
+    @validates_schema
+    def validate_percentages(self, data, **kwargs):
+        total = (
+            data.get('brokerage_percentage', 0)
+            + data.get('branch_percentage', 0)
+            + data.get('user_percentage', 0)
+        )
+        if abs(total - 100) > 0.01:
+            raise MarshmallowValidationError(
+                {'_schema': [f'brokerage + branch + user percentages must sum to 100 (got {total}).']})
+
+    @validates_schema
+    def validate_dates(self, data, **kwargs):
+        if data.get('end_date') and data.get('effective_date'):
+            if data['end_date'] < data['effective_date']:
+                raise MarshmallowValidationError({'end_date': ['end_date must be on or after effective_date.']})
+
+
+class CommissionStructureUpdateSchema(Schema):
+    """All fields optional — only provided fields are updated."""
+    name                 = fields.Str(validate=validate.Length(min=1, max=255))
+    description          = fields.Str(allow_none=True)
+    brokerage_percentage = fields.Decimal(validate=validate.Range(min=0, max=100))
+    branch_percentage    = fields.Decimal(validate=validate.Range(min=0, max=100))
+    user_percentage      = fields.Decimal(validate=validate.Range(min=0, max=100))
+    transaction_types    = fields.Str(allow_none=True, validate=validate.Length(max=100))
+    effective_date       = fields.Date(allow_none=True)
+    end_date             = fields.Date(allow_none=True)
+    is_active            = fields.Bool()
+    is_default           = fields.Bool()
+    notes                = fields.Str(allow_none=True)
+
+
+class PreviewCalculationSchema(Schema):
+    structure_id    = fields.Int(required=True)
+    premium         = fields.Decimal(required=True, validate=validate.Range(min=0))
+    commission_rate = fields.Decimal(required=True, validate=validate.Range(min=0, max=1))
+
+
+class CalculationRequestSchema(Schema):
+    policy_event_id = fields.Int(required=True)
+    user_id         = fields.Int(load_default=None)
+
+
+class RecalculationRequestSchema(Schema):
+    start_date = fields.Date(required=True)
+    end_date   = fields.Date(required=True)
+    user_id    = fields.Int(load_default=None)
+    branch_id  = fields.Int(load_default=None)
+    force      = fields.Bool(load_default=False)
+
+    @validates_schema
+    def validate_date_range(self, data, **kwargs):
+        if data.get('end_date') and data.get('start_date'):
+            if data['end_date'] < data['start_date']:
+                raise MarshmallowValidationError({'end_date': ['end_date must be on or after start_date.']})
+
 

@@ -5,12 +5,21 @@ CRUD, conflict checking, and end-dating for CommissionCompanyAgreement records.
 from flask import Blueprint, request, jsonify
 from sqlalchemy import or_
 from datetime import date
-from decimal import Decimal
+from marshmallow import ValidationError
 
 from app.extensions import db
 from models import CommissionCompanyAgreement
 from app.services.company_agreement_service import CompanyAgreementService, CompanyAgreementError
+from .schemas import (
+    CommissionAgreementInputSchema, CommissionAgreementUpdateSchema,
+    EndAgreementSchema, ConflictCheckSchema,
+)
 from .utils import register_error_handlers
+
+_create_schema   = CommissionAgreementInputSchema()
+_update_schema   = CommissionAgreementUpdateSchema()
+_end_schema      = EndAgreementSchema()
+_conflict_schema = ConflictCheckSchema()
 
 commission_agreements_bp = Blueprint('commission_agreements', __name__)
 register_error_handlers(commission_agreements_bp)
@@ -41,33 +50,29 @@ def create_agreement():
     Required fields: insurance_company_id, line_of_business_id, commission_rate, effective_date
     """
     try:
-        data = request.get_json()
+        data = _create_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        required = ['insurance_company_id', 'line_of_business_id', 'commission_rate', 'effective_date']
-        for field in required:
-            if not data.get(field):
-                return jsonify({'success': False, 'error': f'{field} is required'}), 400
-
+    try:
         agreement = CompanyAgreementService.create_agreement(
             insurance_company_id=data['insurance_company_id'],
             line_of_business_id=data['line_of_business_id'],
-            commission_rate=Decimal(str(data['commission_rate'])),
-            effective_date=date.fromisoformat(data['effective_date']),
-            label=data.get('label'),
-            transaction_types=data.get('transaction_types'),
-            end_date=date.fromisoformat(data['end_date']) if data.get('end_date') else None,
-            priority=data.get('priority', 1),
-            notes=data.get('notes'),
-            check_conflicts=data.get('check_conflicts', False),
+            commission_rate=data['commission_rate'],
+            effective_date=data['effective_date'],
+            label=data['label'],
+            transaction_types=data['transaction_types'],
+            end_date=data['end_date'],
+            priority=data['priority'],
+            notes=data['notes'],
+            check_conflicts=data['check_conflicts'],
             commit=True
         )
-
         return jsonify({
             'success': True,
             'agreement': agreement.to_dict() if hasattr(agreement, 'to_dict') else _agreement_dict(agreement),
             'message': 'Agreement created successfully'
         }), 201
-
     except CompanyAgreementError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
@@ -143,37 +148,18 @@ def get_agreement(agreement_id):
 def update_agreement(agreement_id):
     """Update company agreement."""
     try:
-        data = request.get_json()
+        data = _update_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        update_params = {'agreement_id': agreement_id, 'commit': True}
-
-        if 'commission_rate' in data:
-            update_params['commission_rate'] = Decimal(str(data['commission_rate']))
-        if 'line_of_business_id' in data:
-            update_params['line_of_business_id'] = data['line_of_business_id']
-        if 'effective_date' in data:
-            update_params['effective_date'] = date.fromisoformat(data['effective_date'])
-        if 'end_date' in data:
-            update_params['end_date'] = date.fromisoformat(data['end_date']) if data['end_date'] else None
-        if 'transaction_types' in data:
-            update_params['transaction_types'] = data['transaction_types']
-        if 'priority' in data:
-            update_params['priority'] = data['priority']
-        if 'notes' in data:
-            update_params['notes'] = data['notes']
-        if 'label' in data:
-            update_params['label'] = data['label']
-
-        update_params['check_conflicts'] = data.get('check_conflicts', True)
-
+    try:
+        update_params = {'agreement_id': agreement_id, 'commit': True, **data}
         agreement = CompanyAgreementService.update_agreement(**update_params)
-
         return jsonify({
             'success': True,
             'agreement': _agreement_dict(agreement),
             'message': 'Agreement updated successfully'
         })
-
     except CompanyAgreementError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
@@ -198,24 +184,22 @@ def delete_agreement(agreement_id):
 def end_agreement(agreement_id):
     """End a company agreement by setting an end_date."""
     try:
-        data = request.get_json()
+        data = _end_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        if not data.get('end_date'):
-            return jsonify({'success': False, 'error': 'end_date is required'}), 400
-
+    try:
         agreement = CompanyAgreementService.end_agreement(
             agreement_id=agreement_id,
-            end_date=date.fromisoformat(data['end_date']),
-            notes=data.get('notes'),
+            end_date=data['end_date'],
+            notes=data['notes'],
             commit=True
         )
-
         return jsonify({
             'success': True,
             'agreement': {'id': agreement.id, 'end_date': agreement.end_date.isoformat()},
             'message': 'Agreement ended successfully'
         })
-
     except CompanyAgreementError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     except Exception as e:
@@ -227,27 +211,23 @@ def end_agreement(agreement_id):
 def check_conflicts():
     """Check for conflicting agreements."""
     try:
-        data = request.get_json()
+        data = _conflict_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
-        required = ['insurance_company_id', 'line_of_business_id', 'effective_date']
-        for field in required:
-            if not data.get(field):
-                return jsonify({'success': False, 'error': f'{field} is required'}), 400
-
+    try:
         conflicts = CompanyAgreementService.find_conflicts(
             insurance_company_id=data['insurance_company_id'],
             line_of_business_id=data['line_of_business_id'],
-            effective_date=date.fromisoformat(data['effective_date']),
-            end_date=date.fromisoformat(data['end_date']) if data.get('end_date') else None,
-            transaction_types=data.get('transaction_types'),
-            exclude_id=data.get('exclude_agreement_id')
+            effective_date=data['effective_date'],
+            end_date=data['end_date'],
+            transaction_types=data['transaction_types'],
+            exclude_id=data['exclude_agreement_id']
         )
-
         return jsonify({
             'success': True,
             'has_conflicts': len(conflicts) > 0,
             'conflicts': [_agreement_dict(c) for c in conflicts]
         })
-
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
