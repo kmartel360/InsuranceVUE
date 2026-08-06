@@ -2,8 +2,9 @@ from flask import jsonify, request, g, current_app
 from apifairy import authenticate, body, response, other_responses
 from app.utils.password import hash_password, verify_password
 from app.extensions import db, limiter
+from marshmallow import ValidationError
 from . import api_bp
-from .schemas import UserSchema, PersonalInfoSchema
+from .schemas import UserSchema, PersonalInfoSchema, ChangePasswordSchema
 import models
 
 user_schema = UserSchema()
@@ -216,40 +217,17 @@ def change_password():
         return jsonify({"error": "Not authenticated"}), 401
     
     user = models.User.query.get_or_404(user_id)
-    data = request.get_json()
-    
-    if not data:
-        return jsonify({"error": "No data provided"}), 400
-    
-    current_password = data.get('current_password', '')
-    new_password = data.get('new_password', '')
-    confirm_password = data.get('confirm_password', '')
-    
-    # Validate required fields
-    if not current_password:
-        return jsonify({"error": "Current password is required"}), 400
-    
-    if not new_password:
-        return jsonify({"error": "New password is required"}), 400
-    
-    if not confirm_password:
-        return jsonify({"error": "Please confirm your new password"}), 400
-    
-    # Verify current password
-    if not verify_password(current_password, user.password):
-        return jsonify({"error": "Current password is incorrect"}), 400
-    
-    # Check if new passwords match
-    if new_password != confirm_password:
-        return jsonify({"error": "New passwords do not match"}), 400
-    
-    # Validate new password strength
-    if len(new_password) < 8:
-        return jsonify({"error": "Password must be at least 8 characters long"}), 400
-    
-    # Hash and save new password
+
     try:
-        user.password = hash_password(new_password)
+        data = ChangePasswordSchema().load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({"error": "Validation failed", "details": err.messages}), 422
+
+    if not verify_password(data['current_password'], user.password):
+        return jsonify({"error": "Current password is incorrect"}), 400
+
+    try:
+        user.password = hash_password(data['new_password'])
         db.session.commit()
         return jsonify({"message": "Password changed successfully"}), 200
     except Exception as e:

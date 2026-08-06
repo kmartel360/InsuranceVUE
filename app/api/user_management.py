@@ -6,13 +6,17 @@ from flask import Blueprint, request, jsonify
 from werkzeug.security import generate_password_hash
 from sqlalchemy import or_
 from datetime import datetime
+from marshmallow import ValidationError
 
 from models import db, User, Role
 from app.auth import get_current_user
 from app.utils.audit import create_audit_log
 from app.api.utils import require_admin
-from app.api.schemas import UserSchema
+from app.api.schemas import UserSchema, CreateUserSchema, AdminResetPasswordSchema
 from app.extensions import limiter
+
+_create_schema        = CreateUserSchema()
+_admin_reset_schema   = AdminResetPasswordSchema()
 
 bp = Blueprint('user_management', __name__, url_prefix='/users')
 
@@ -114,50 +118,48 @@ def create_user():
     if err:
         return err
 
-    data = request.get_json() or {}
+    try:
+        data = _create_schema.load(request.get_json() or {})
+    except ValidationError as ve:
+        return jsonify({'error': 'Validation failed', 'details': ve.messages}), 422
 
-    if not data.get('email'):
-        return jsonify({'error': 'Email is required'}), 400
-    if not data.get('password'):
-        return jsonify({'error': 'Password is required'}), 400
     if User.query.filter_by(email=data['email']).first():
         return jsonify({'error': 'Email already exists'}), 409
-    if data.get('username') and User.query.filter_by(username=data['username']).first():
+    if data['username'] and User.query.filter_by(username=data['username']).first():
         return jsonify({'error': 'Username already exists'}), 409
 
     user = User(
         email=data['email'],
-        username=data.get('username'),
+        username=data['username'],
         password=generate_password_hash(data['password']),
-        active=data.get('active', True),
-        is_admin=data.get('is_admin', False),
-        confirmed_at=datetime.utcnow() if data.get('confirmed', True) else None,
-        brokerage_id=data.get('brokerage_id'),
-        branch_id=data.get('branch_id'),
-        user_level=data.get('user_level'),
-        department=data.get('department'),
-        employment_type=data.get('employment_type'),
-        employee_number=data.get('employee_number'),
-        hire_date=data.get('hire_date'),
-        license_number=data.get('license_number'),
-        license_expiry=data.get('license_expiry'),
-        license_province=data.get('license_province'),
+        active=data['active'],
+        is_admin=data['is_admin'],
+        confirmed_at=datetime.utcnow() if data['confirmed'] else None,
+        brokerage_id=data['brokerage_id'],
+        branch_id=data['branch_id'],
+        user_level=data['user_level'],
+        department=data['department'],
+        employment_type=data['employment_type'],
+        employee_number=data['employee_number'],
+        hire_date=data['hire_date'],
+        license_number=data['license_number'],
+        license_expiry=data['license_expiry'],
+        license_province=data['license_province'],
     )
 
-    role_ids = data.get('role_ids', [])
-    if role_ids:
-        user.roles = Role.query.filter(Role.id.in_(role_ids)).all()
+    if data['role_ids']:
+        user.roles = Role.query.filter(Role.id.in_(data['role_ids'])).all()
 
     db.session.add(user)
 
-    if data.get('first_name') or data.get('last_name'):
+    if data['first_name'] or data['last_name']:
         from models import PersonalInfo
-        db.session.flush()  # materialise user.id
+        db.session.flush()
         db.session.add(PersonalInfo(
             user_id=user.id,
-            first_name=data.get('first_name', ''),
-            middle_name=data.get('middle_name', ''),
-            last_name=data.get('last_name', ''),
+            first_name=data['first_name'] or '',
+            middle_name=data['middle_name'] or '',
+            last_name=data['last_name'] or '',
         ))
 
     db.session.commit()
@@ -290,9 +292,10 @@ def reset_password(user_id):
     if not user:
         return jsonify({'error': 'User not found'}), 404
 
-    data = request.get_json() or {}
-    if not data.get('new_password'):
-        return jsonify({'error': 'New password is required'}), 400
+    try:
+        data = _admin_reset_schema.load(request.get_json() or {})
+    except ValidationError as ve:
+        return jsonify({'error': 'Validation failed', 'details': ve.messages}), 422
 
     user.password = generate_password_hash(data['new_password'])
     db.session.commit()

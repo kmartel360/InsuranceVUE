@@ -1940,3 +1940,95 @@ class RecalculationRequestSchema(Schema):
                 raise MarshmallowValidationError({'end_date': ['end_date must be on or after start_date.']})
 
 
+# ---------------------------------------------------------------------------
+# Auth / User input schemas
+# ---------------------------------------------------------------------------
+
+def _check_password_strength(password: str, field_name: str = 'password') -> None:
+    """Raise MarshmallowValidationError if password does not meet strength rules."""
+    import re as _re
+    errors = []
+    if len(password) < 12:
+        errors.append('Must be at least 12 characters.')
+    if not _re.search(r'[A-Z]', password):
+        errors.append('Must contain at least one uppercase letter.')
+    if not _re.search(r'[a-z]', password):
+        errors.append('Must contain at least one lowercase letter.')
+    if not _re.search(r'[0-9]', password):
+        errors.append('Must contain at least one number.')
+    if errors:
+        raise MarshmallowValidationError({field_name: errors})
+
+
+class LoginSchema(Schema):
+    email       = fields.Email(required=True)
+    password    = fields.Str(required=True, validate=validate.Length(min=1))
+    remember_me = fields.Bool(load_default=True)
+
+
+class ForgotPasswordSchema(Schema):
+    email = fields.Email(required=True)
+
+
+class ResetPasswordSchema(Schema):
+    reset_token  = fields.Str(required=True, validate=validate.Length(min=1))
+    new_password = fields.Str(required=True, validate=validate.Length(min=1))
+
+    @validates_schema
+    def validate_strength(self, data, **kwargs):
+        if data.get('new_password'):
+            _check_password_strength(data['new_password'], 'new_password')
+
+
+class ChangePasswordSchema(Schema):
+    current_password = fields.Str(required=True, validate=validate.Length(min=1))
+    new_password     = fields.Str(required=True, validate=validate.Length(min=1))
+    confirm_password = fields.Str(required=True, validate=validate.Length(min=1))
+
+    @validates_schema
+    def validate_match_and_strength(self, data, **kwargs):
+        new     = data.get('new_password', '')
+        confirm = data.get('confirm_password', '')
+        if new and confirm and new != confirm:
+            raise MarshmallowValidationError({'confirm_password': ['Passwords do not match.']})
+        if new:
+            _check_password_strength(new, 'new_password')
+
+
+class CreateUserSchema(Schema):
+    email            = fields.Email(required=True)
+    password         = fields.Str(required=True, validate=validate.Length(min=1))
+    username         = fields.Str(load_default=None, validate=validate.Length(max=100))
+    active           = fields.Bool(load_default=True)
+    is_admin         = fields.Bool(load_default=False)
+    confirmed        = fields.Bool(load_default=True)
+    role_ids         = fields.List(fields.Int(), load_default=list)
+    brokerage_id     = fields.Int(load_default=None)
+    branch_id        = fields.Int(load_default=None)
+    user_level       = fields.Str(load_default=None)
+    department       = fields.Str(load_default=None)
+    employment_type  = fields.Str(load_default=None)
+    employee_number  = fields.Str(load_default=None)
+    hire_date        = fields.Date(load_default=None)
+    license_number   = fields.Str(load_default=None)
+    license_expiry   = fields.Date(load_default=None)
+    license_province = fields.Str(load_default=None, validate=validate.Length(max=2))
+    first_name       = fields.Str(load_default=None)
+    middle_name      = fields.Str(load_default=None)
+    last_name        = fields.Str(load_default=None)
+
+    @validates_schema
+    def validate_password_strength(self, data, **kwargs):
+        if data.get('password'):
+            _check_password_strength(data['password'], 'password')
+
+
+class AdminResetPasswordSchema(Schema):
+    new_password = fields.Str(required=True, validate=validate.Length(min=1))
+
+    @validates_schema
+    def validate_strength(self, data, **kwargs):
+        if data.get('new_password'):
+            _check_password_strength(data['new_password'], 'new_password')
+
+

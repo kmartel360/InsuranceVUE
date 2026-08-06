@@ -3,6 +3,7 @@ from flask_httpauth import HTTPTokenAuth
 from app.utils.password import hash_password, verify_password
 from datetime import datetime, timedelta
 from app.extensions import db, limiter
+from marshmallow import ValidationError as MarshmallowValidationError
 import models
 import jwt
 import os
@@ -307,17 +308,15 @@ def register():
 @limiter.limit('20 per minute; 100 per hour')
 def login():
     """Login user and return JWT token"""
-    data = request.get_json()
-    
-    if not data:
-        return jsonify({'error': 'No data provided'}), 400
-    
-    email = data.get('email', '').strip()
-    password = data.get('password', '')
-    remember_me = bool(data.get('remember_me', True))
-    
-    if not email or not password:
-        return jsonify({'error': 'Email and password are required'}), 400
+    from app.api.schemas import LoginSchema
+    try:
+        data = LoginSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    email       = data['email'].strip()
+    password    = data['password']
+    remember_me = data['remember_me']
     
     # Find user by email
     user = models.User.query.filter_by(email=email).first()
@@ -511,15 +510,13 @@ def refresh():
 @limiter.limit('5 per minute; 20 per hour')
 def forgot_password():
     """Generate password reset token for user"""
-    data = request.get_json()
-    
-    if not data:
-        return jsonify({'error': 'No data provided'}), 400
-    
-    email = data.get('email', '').strip()
-    
-    if not email:
-        return jsonify({'error': 'Email is required'}), 400
+    from app.api.schemas import ForgotPasswordSchema
+    try:
+        data = ForgotPasswordSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    email = data['email'].strip()
     
     # Find user
     user = models.User.query.filter_by(email=email).first()
@@ -560,25 +557,15 @@ def forgot_password():
 @limiter.limit('10 per minute')
 def reset_password():
     """Reset password using reset token"""
-    data = request.get_json()
-    
-    if not data:
-        return jsonify({'error': 'No data provided'}), 400
-    
-    reset_token = data.get('reset_token', '').strip()
-    new_password = data.get('new_password', '')
-    
-    if not reset_token:
-        return jsonify({'error': 'Reset token is required'}), 400
-    
-    if not new_password:
-        return jsonify({'error': 'New password is required'}), 400
-    
-    # Validate password strength
-    pwd_error = _validate_password_strength(new_password)
-    if pwd_error:
-        return jsonify({'error': pwd_error}), 400
-    
+    from app.api.schemas import ResetPasswordSchema
+    try:
+        data = ResetPasswordSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    reset_token  = data['reset_token']
+    new_password = data['new_password']
+
     # Verify token and get user
     payload = verify_token(reset_token, expected_type='password_reset')
 

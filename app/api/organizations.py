@@ -320,44 +320,35 @@ def create_branch():
     """
     try:
         data = request.get_json() or {}
-        
-        # Domain validation before schema load
-        if not data.get('brokerage_id'):
-            return jsonify({'success': False, 'error': 'Brokerage ID is required'}), 400
-        
-        if not data.get('office_code'):
-            return jsonify({'success': False, 'error': 'Office code is required'}), 400
-        
-        # Validate office code format
-        try:
-            validate_office_code(data['office_code'])
-        except ValidationError as e:
-            return jsonify({'success': False, 'error': str(e)}), 400
-        
-        # Check for duplicate office code
-        existing = Branch.query.filter_by(office_code=data['office_code']).first()
-        if existing:
-            return jsonify({'success': False, 'error': f"Branch with office code '{data['office_code']}' already exists"}), 400
-        
-        # Verify brokerage exists
-        brokerage = Brokerage.query.get(data['brokerage_id'])
-        if not brokerage:
-            return jsonify({'success': False, 'error': 'Brokerage not found'}), 404
-        
+
         try:
             branch = _branch_schema.load(data)
         except MarshmallowValidationError as err:
             return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
-        
+
+        # Format validation for office_code (beyond length check in schema)
+        try:
+            validate_office_code(branch.office_code)
+        except ValidationError as e:
+            return jsonify({'success': False, 'error': str(e)}), 400
+
+        # Check for duplicate office code
+        if Branch.query.filter_by(office_code=branch.office_code).first():
+            return jsonify({'success': False, 'error': f"Branch with office code '{branch.office_code}' already exists"}), 409
+
+        # Verify brokerage exists
+        if not Brokerage.query.get(branch.brokerage_id):
+            return jsonify({'success': False, 'error': 'Brokerage not found'}), 404
+
         db.session.add(branch)
         db.session.commit()
-        
+
         return jsonify({
             'success': True,
             'branch': _branch_schema.dump(branch),
             'message': 'Branch created successfully'
         }), 201
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'error': str(e)}), 500
