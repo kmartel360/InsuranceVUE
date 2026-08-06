@@ -106,13 +106,24 @@ tauri-app/src-tauri/gen/
 # Tauri signing keys — never commit private keys
 tauri-app/src-tauri/tauri-signing.key
 tauri-app/src-tauri/tauri-signing.key.pub
-# Scripts directory (development and maintenance scripts)
+
+# Production env file — contains real domain names and placeholder secrets.
+# Template only; real values must be supplied at deploy time via secrets manager.
+.env.production
+# Scripts / dev utilities — may contain hardcoded dev credentials
 scripts/
+test scripts/
+
+# Local handoff / migration docs — may contain credentials or machine-specific info
+WSL_MIGRATION_STATUS.md
+temp_plan.txt
 
 
 # Backup files
 *.backup
 *.bak
+*.dump
+*.sql.gz
 *~
 data_backup_20260112_150332.json
 data_backup_20260112_150419.json
@@ -128,5 +139,4 @@ data_backup_20260112_151902.json
 data_backup.json
 instance/data.db
 
-tauri-app/src-tauri/tauri-signing.key
-tauri-app/src-tauri/tauri-signing.key.pub
+# (duplicates of entries above — kept for clarity, no action needed)

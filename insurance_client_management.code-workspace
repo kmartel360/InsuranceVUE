@@ -20,7 +20,7 @@
         "name": "dev sql",
         "database": "insurance_db",
         "username": "insurance_user",
-        "password": "adminadmin",
+        "password": "",
       },
     ],
     "java.configuration.updateBuildConfiguration": "interactive",

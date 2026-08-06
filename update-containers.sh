@@ -11,9 +11,10 @@ echo ""
 DOCKER_USERNAME="kmartel41"
 BACKEND_IMAGE="${DOCKER_USERNAME}/insurance-backend:latest"
 FRONTEND_IMAGE="${DOCKER_USERNAME}/insurance-frontend:latest"
-DATABASE_URL="postgresql://insurance_user:adminadmin@192.168.0.19:6332/insurance_db"
-SECRET_KEY="your-secret-key-change-in-production"
-JWT_SECRET_KEY="your-jwt-secret-change-in-production"
+# Load these from environment or a local .env file — never hardcode credentials here
+: "${DATABASE_URL:?DATABASE_URL must be set}"
+: "${SECRET_KEY:?SECRET_KEY must be set}"
+: "${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}"
 
 # Stop and remove existing containers
 echo "Stopping existing containers..."
