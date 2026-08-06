@@ -13,7 +13,7 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-latest
-    if: github.repository == 'kmartel360/InsuranceVue' || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch'
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend_primevue: ${{ steps.filter.outputs.frontend_primevue }}
@@ -40,7 +40,7 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     if: |
-      (github.repository == 'kmartel360/InsuranceVue' || github.event_name == 'workflow_dispatch') &&
+      (github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch') &&
       (needs.changes.outputs.backend == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
@@ -89,7 +89,7 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     if: |
-      (github.repository == 'kmartel360/InsuranceVue' || github.event_name == 'workflow_dispatch') &&
+      (github.repository == 'kmartel360/InsuranceVUE' || github.event_name == 'workflow_dispatch') &&
       (needs.changes.outputs.frontend_primevue == 'true' || github.event_name == 'release' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
