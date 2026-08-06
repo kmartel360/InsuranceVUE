@@ -6,7 +6,7 @@ HTTP-referrer restrictions, and ensures the feature works regardless of the
 origin the client is loaded from (browser, Tauri WebView, etc.).
 """
 import requests
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify, current_app, g
 
 places_bp = Blueprint('places', __name__, url_prefix='/places')
 
@@ -16,6 +16,9 @@ _DETAILS_URL      = 'https://maps.googleapis.com/maps/api/place/details/json'
 
 @places_bp.get('/autocomplete')
 def autocomplete():
+    if not getattr(g, 'current_user', None):
+        return jsonify({'success': False, 'error': 'Authentication required'}), 401
+
     input_text = (request.args.get('input') or '').strip()
     if len(input_text) < 3:
         return jsonify({'success': True, 'data': []})
@@ -55,6 +58,9 @@ def autocomplete():
 
 @places_bp.get('/details')
 def details():
+    if not getattr(g, 'current_user', None):
+        return jsonify({'success': False, 'error': 'Authentication required'}), 401
+
     place_id = (request.args.get('place_id') or '').strip()
     if not place_id:
         return jsonify({'success': False, 'error': 'place_id is required'}), 400

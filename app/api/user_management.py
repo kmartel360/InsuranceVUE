@@ -12,6 +12,7 @@ from app.auth import get_current_user
 from app.utils.audit import create_audit_log
 from app.api.utils import require_admin
 from app.api.schemas import UserSchema
+from app.extensions import limiter
 
 bp = Blueprint('user_management', __name__, url_prefix='/users')
 
@@ -278,6 +279,7 @@ def delete_user(user_id):
 
 
 @bp.route('/<int:user_id>/reset-password', methods=['POST'])
+@limiter.limit('10 per minute; 30 per hour')
 def reset_password(user_id):
     """Reset a user's password. Required field: new_password."""
     err = require_admin()

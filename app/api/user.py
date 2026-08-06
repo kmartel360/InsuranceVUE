@@ -1,7 +1,7 @@
 from flask import jsonify, request, g, current_app
 from apifairy import authenticate, body, response, other_responses
 from app.utils.password import hash_password, verify_password
-from app.extensions import db
+from app.extensions import db, limiter
 from . import api_bp
 from .schemas import UserSchema, PersonalInfoSchema
 import models
@@ -207,6 +207,7 @@ def delete_user(id):
 
 
 @api_bp.route('/users/me/change-password', methods=['POST'])
+@limiter.limit('10 per minute; 30 per hour')
 @other_responses({400: 'Invalid password', 401: 'Not authenticated', 404: 'User not found', 500: 'Internal server error'})
 def change_password():
     """Change password for current logged-in user"""
