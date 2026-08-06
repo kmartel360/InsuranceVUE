@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from app import create_app
+from app import create_app  # noqa: E402
 
 # Load environment variables from .env file
 env_path = Path(__file__).parent / '.env'
