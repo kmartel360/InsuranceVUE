@@ -96,6 +96,29 @@ def _parse_vehicle_page(text: str) -> Dict:
         "opcf_5a": False, "opcf_20": False, "opcf_20_limit": None,
         "opcf_23a": False, "opcf_43": False, "opcf_43_months": None,
         "opcf_44": False, "accident_waiver": False, "minor_conviction_protection": False,
+        "accident_benefits": {
+            "medical_rehab_optional_tier": None,
+            "catastrophic_impairment_benefit": False,
+            "income_replacement_benefit": False,
+            "income_replacement_weekly_amount": None,
+            "non_earner_benefit": False,
+            "non_earner_benefit_weekly_amount": None,
+            "caregiver_benefit": False,
+            "caregiver_benefit_weekly_amount": None,
+            "dependant_care_benefit": False,
+            "dependant_care_benefit_weekly_amount": None,
+            "death_benefit": False,
+            "death_benefit_amount": None,
+            "funeral_benefit": False,
+            "funeral_benefit_amount": None,
+            "lost_educational_expenses_benefit": False,
+            "lost_educational_expenses_amount": None,
+            "visitor_expenses_benefit": False,
+            "housekeeping_home_maintenance_benefit": False,
+            "housekeeping_home_maintenance_weekly_amount": None,
+            "damage_to_clothing_benefit": False,
+            "indexation_benefit": False,
+        },
     }
 
     lines = _non_empty(text)
@@ -201,6 +224,75 @@ def _parse_vehicle_page(text: str) -> Dict:
 
     if re.search(r"Minor Conviction Protection|Conviction Free", cov_text, re.IGNORECASE):
         vehicle["minor_conviction_protection"] = True
+
+    # ── Optional Accident Benefits (SABS, O.Reg 34/10 as amended) ──────────
+    # Applied Systems prints these as "- Label (amount)" or "- Label" lines
+    # under an "Optional Accident Benefits" heading. Standard Medical/Rehab/
+    # Attendant Care ($65,000) is mandatory and not tracked as an option here.
+    ab = vehicle["accident_benefits"]
+
+    mrac_m = re.search(
+        r"Medical,\s*Rehabilitation and Attendant Care\s*\(?([\d,]+)\)?",
+        cov_text, re.IGNORECASE,
+    )
+    if mrac_m:
+        amount = _parse_int(mrac_m.group(1))
+        ab["medical_rehab_optional_tier"] = "1m_2m" if amount and amount >= 500_000 else "130k"
+
+    if re.search(r"Catastrophic Impairment", cov_text, re.IGNORECASE):
+        ab["catastrophic_impairment_benefit"] = True
+
+    ir_m = re.search(r"Income Replacement\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if ir_m:
+        ab["income_replacement_benefit"] = True
+        ab["income_replacement_weekly_amount"] = _parse_int(ir_m.group(1))
+
+    ne_m = re.search(r"Non-Earner\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if ne_m:
+        ab["non_earner_benefit"] = True
+        ab["non_earner_benefit_weekly_amount"] = _parse_int(ne_m.group(1))
+
+    cg_m = re.search(r"Caregiver.*?\(?([\d,]+)\)?\s*$", cov_text, re.IGNORECASE | re.MULTILINE)
+    if cg_m:
+        ab["caregiver_benefit"] = True
+        ab["caregiver_benefit_weekly_amount"] = _parse_int(cg_m.group(1))
+
+    dc_m = re.search(r"Dependant Care\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if dc_m:
+        ab["dependant_care_benefit"] = True
+        ab["dependant_care_benefit_weekly_amount"] = _parse_int(dc_m.group(1))
+
+    death_m = re.search(r"[-\u2022]\s*Death\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if death_m:
+        ab["death_benefit"] = True
+        ab["death_benefit_amount"] = _parse_int(death_m.group(1))
+
+    funeral_m = re.search(r"Funeral\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if funeral_m:
+        ab["funeral_benefit"] = True
+        ab["funeral_benefit_amount"] = _parse_int(funeral_m.group(1))
+
+    lee_m = re.search(r"Lost Education(?:al)? Expenses\s*\(?([\d,]+)\)?", cov_text, re.IGNORECASE)
+    if lee_m:
+        ab["lost_educational_expenses_benefit"] = True
+        ab["lost_educational_expenses_amount"] = _parse_int(lee_m.group(1))
+
+    if re.search(r"Expenses of Visitors", cov_text, re.IGNORECASE):
+        ab["visitor_expenses_benefit"] = True
+
+    hk_m = re.search(
+        r"Housekeeping\s*&?\s*Home Maintenance\s*Expense.*?\(?([\d,]+)\)?",
+        cov_text, re.IGNORECASE,
+    )
+    if hk_m:
+        ab["housekeeping_home_maintenance_benefit"] = True
+        ab["housekeeping_home_maintenance_weekly_amount"] = _parse_int(hk_m.group(1))
+
+    if re.search(r"Damage to Personal Items|Damage to Clothing", cov_text, re.IGNORECASE):
+        ab["damage_to_clothing_benefit"] = True
+
+    if re.search(r"Indexation", cov_text, re.IGNORECASE):
+        ab["indexation_benefit"] = True
 
     # Enforce mandatory endorsements
     if vehicle["ownership"] == "leased":
@@ -539,15 +631,24 @@ class AppliedSystemsExtractor:
         pages = _extract_pages(self.pdf_path)
         vehicles: List[Dict] = []
         drivers: List[Dict] = []
+        pending_vehicle_text: Optional[str] = None
+
+        def flush_pending_vehicle():
+            nonlocal pending_vehicle_text
+            if pending_vehicle_text is not None:
+                vehicles.append(_parse_vehicle_page(pending_vehicle_text))
+                pending_vehicle_text = None
 
         for page_text in pages:
             if not page_text:
                 continue
 
             if re.search(r"Vehicle\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
-                vehicles.append(_parse_vehicle_page(page_text))
+                flush_pending_vehicle()
+                pending_vehicle_text = page_text
 
             elif re.search(r"Driver\s+\d+\s+of\s+\d+", page_text, re.IGNORECASE):
+                flush_pending_vehicle()
                 # A single PDF page may contain multiple driver sections.
                 # Split on each "Driver N of N |" header so each section is
                 # parsed independently.
@@ -560,6 +661,14 @@ class AppliedSystemsExtractor:
                     section = section.strip()
                     if re.search(r"Driver\s+\d+\s+of\s+\d+", section, re.IGNORECASE):
                         drivers.append(_parse_driver_page(section))
+
+            elif pending_vehicle_text is not None:
+                # Continuation page: a vehicle's coverage list (e.g. optional
+                # accident benefits) spilled onto the next PDF page with no
+                # "Vehicle N of N" header of its own.
+                pending_vehicle_text += "\n" + page_text
+
+        flush_pending_vehicle()
 
         prospect_info = _extract_prospect_info(pages)
         quoted_premiums = _extract_quoted_premiums(pages)

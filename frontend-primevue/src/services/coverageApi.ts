@@ -40,6 +40,42 @@ export interface OntarioVehicle {
   opcf_44: boolean;
   accident_waiver: boolean;
   minor_conviction_protection: boolean;
+  // Accident Benefits (SABS, O.Reg 34/10 as amended by O.Reg 383/24, effective Jul 1 2026)
+  accident_benefits: OntarioAccidentBenefits;
+}
+
+/**
+ * Statutory Accident Benefits Schedule optional-benefit selections.
+ * As of Jul 1 2026 only Medical/Rehab/Attendant Care (standard $65,000) remains
+ * mandatory — every field below is an optional benefit the insured may purchase.
+ */
+export interface OntarioAccidentBenefits {
+  // Medical, Rehabilitation & Attendant Care top-up (s.28(1) paras 3-4)
+  medical_rehab_optional_tier: "none" | "130k" | "1m_2m" | null;
+  catastrophic_impairment_benefit: boolean; // +$1,000,000, s.28(1) para 5
+  // Income Replacement, Non-Earner & Caregiver (Part II)
+  income_replacement_benefit: boolean;
+  income_replacement_weekly_amount: number | null;
+  non_earner_benefit: boolean;
+  non_earner_benefit_weekly_amount: number | null;
+  caregiver_benefit: boolean;
+  caregiver_benefit_weekly_amount: number | null;
+  dependant_care_benefit: boolean;
+  dependant_care_benefit_weekly_amount: number | null;
+  // Death & Funeral (Part V)
+  death_benefit: boolean;
+  death_benefit_amount: number | null;
+  funeral_benefit: boolean;
+  funeral_benefit_amount: number | null;
+  // Other Expenses (Part IV)
+  lost_educational_expenses_benefit: boolean;
+  lost_educational_expenses_amount: number | null;
+  visitor_expenses_benefit: boolean;
+  housekeeping_home_maintenance_benefit: boolean;
+  housekeeping_home_maintenance_weekly_amount: number | null;
+  damage_to_clothing_benefit: boolean;
+  // Indexation (Part VI)
+  indexation_benefit: boolean;
 }
 
 /** Ontario-specific driver record — stored as JSON array in AutoCoverage.drivers */

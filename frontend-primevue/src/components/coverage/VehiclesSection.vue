@@ -163,6 +163,15 @@
                 {{ mobileEndorsementSummary(vehicle) }}
               </p>
             </div>
+
+            <div class="mt-4">
+              <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
+                Accident Benefits
+              </p>
+              <p class="mt-1 text-sm text-surface-700 m-0">
+                {{ mobileAccidentBenefitsSummary(vehicle) }}
+              </p>
+            </div>
           </div>
         </details>
 
@@ -563,6 +572,34 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Accident Benefits -->
+              <div>
+                <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
+                  Accident Benefits
+                  <span class="text-surface-400 font-normal normal-case tracking-normal ml-1"
+                    >(Standard Medical/Rehab &amp; Attendant Care always applies)</span
+                  >
+                </p>
+                <div
+                  v-if="accidentBenefitsSummaryRows(data.accident_benefits).length"
+                  class="divide-y divide-surface-100 rounded-lg border border-surface-200 overflow-hidden"
+                >
+                  <div
+                    v-for="row in accidentBenefitsSummaryRows(data.accident_benefits)"
+                    :key="row.label"
+                    class="flex items-center justify-between px-4 py-2.5 bg-white"
+                  >
+                    <span class="text-sm text-surface-700">{{ row.label }}</span>
+                    <span class="text-sm font-semibold text-surface-900">{{ row.value }}</span>
+                  </div>
+                </div>
+                <div v-else class="rounded-lg border border-dashed border-surface-200 px-4 py-3">
+                  <span class="text-xs text-surface-300 italic"
+                    >No optional accident benefits selected</span
+                  >
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -601,6 +638,7 @@
             <Tab value="details">Vehicle Details</Tab>
             <Tab value="coverages">Coverages</Tab>
             <Tab value="endorsements">Endorsements</Tab>
+            <Tab value="accident_benefits">Accident Benefits</Tab>
           </TabList>
           <TabPanels>
             <!-- ── Vehicle Details ──────────────────────────────────────── -->
@@ -1038,6 +1076,359 @@
                 </div>
               </div>
             </TabPanel>
+
+            <!-- ── Accident Benefits ────────────────────────────────────── -->
+            <TabPanel value="accident_benefits">
+              <div class="flex flex-col gap-4 pt-3">
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1"
+                  >
+                    Medical, Rehabilitation &amp; Attendant Care
+                  </legend>
+                  <p class="text-xs text-surface-500 mt-1 mb-3">
+                    The standard $65,000 benefit always applies. Select an optional top-up tier if
+                    purchased.
+                  </p>
+                  <div class="grid gap-4 md:grid-cols-2">
+                    <div class="flex flex-col gap-1">
+                      <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                        >Optional Top-Up</label
+                      >
+                      <Select
+                        v-model="form.accident_benefits.medical_rehab_optional_tier"
+                        :options="MEDICAL_REHAB_TIER_OPTIONS"
+                        option-label="label"
+                        option-value="value"
+                        placeholder="Standard only"
+                        show-clear
+                        class="w-full"
+                      />
+                    </div>
+                    <div class="flex items-end">
+                      <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg w-full">
+                        <Checkbox
+                          v-model="form.accident_benefits.catastrophic_impairment_benefit"
+                          :binary="true"
+                          input-id="catastrophic_impairment"
+                        />
+                        <label
+                          for="catastrophic_impairment"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Catastrophic Impairment Benefit (+$1,000,000)</label
+                        >
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1"
+                  >
+                    Income Replacement, Non-Earner &amp; Caregiver
+                  </legend>
+                  <div class="flex flex-col gap-3 mt-1">
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.income_replacement_benefit"
+                          :binary="true"
+                          input-id="income_replacement"
+                        />
+                        <label
+                          for="income_replacement"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Income Replacement Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.income_replacement_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Weekly Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.income_replacement_weekly_amount"
+                          :options="INCOME_REPLACEMENT_WEEKLY_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.non_earner_benefit"
+                          :binary="true"
+                          input-id="non_earner"
+                        />
+                        <label
+                          for="non_earner"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Non-Earner Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.non_earner_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Weekly Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.non_earner_benefit_weekly_amount"
+                          :options="NON_EARNER_WEEKLY_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.caregiver_benefit"
+                          :binary="true"
+                          input-id="caregiver"
+                        />
+                        <label
+                          for="caregiver"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Caregiver Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.caregiver_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Weekly Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.caregiver_benefit_weekly_amount"
+                          :options="CAREGIVER_WEEKLY_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.dependant_care_benefit"
+                          :binary="true"
+                          input-id="dependant_care"
+                        />
+                        <label
+                          for="dependant_care"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Dependant Care Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.dependant_care_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Weekly Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.dependant_care_benefit_weekly_amount"
+                          :options="DEPENDANT_CARE_WEEKLY_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1"
+                  >
+                    Death &amp; Funeral Benefits
+                  </legend>
+                  <div class="flex flex-col gap-3 mt-1">
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.death_benefit"
+                          :binary="true"
+                          input-id="death_benefit"
+                        />
+                        <label
+                          for="death_benefit"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Death Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.death_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.death_benefit_amount"
+                          :options="DEATH_BENEFIT_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.funeral_benefit"
+                          :binary="true"
+                          input-id="funeral_benefit"
+                        />
+                        <label
+                          for="funeral_benefit"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Funeral Benefit</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.funeral_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.funeral_benefit_amount"
+                          :options="FUNERAL_BENEFIT_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="border border-surface-200 rounded-lg p-4">
+                  <legend
+                    class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1"
+                  >
+                    Other Optional Benefits
+                  </legend>
+                  <div class="flex flex-col gap-3 mt-1">
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.lost_educational_expenses_benefit"
+                          :binary="true"
+                          input-id="lost_educational_expenses"
+                        />
+                        <label
+                          for="lost_educational_expenses"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Lost Educational Expenses</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.lost_educational_expenses_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.lost_educational_expenses_amount"
+                          :options="LOST_EDUCATIONAL_EXPENSES_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                      <Checkbox
+                        v-model="form.accident_benefits.visitor_expenses_benefit"
+                        :binary="true"
+                        input-id="visitor_expenses"
+                      />
+                      <label
+                        for="visitor_expenses"
+                        class="text-sm font-semibold text-surface-900 cursor-pointer"
+                        >Expenses of Visitors</label
+                      >
+                    </div>
+                    <div class="p-3 border border-surface-200 rounded-lg">
+                      <div class="flex items-center gap-3">
+                        <Checkbox
+                          v-model="form.accident_benefits.housekeeping_home_maintenance_benefit"
+                          :binary="true"
+                          input-id="housekeeping"
+                        />
+                        <label
+                          for="housekeeping"
+                          class="text-sm font-semibold text-surface-900 cursor-pointer"
+                          >Housekeeping &amp; Home Maintenance</label
+                        >
+                      </div>
+                      <div
+                        v-if="form.accident_benefits.housekeeping_home_maintenance_benefit"
+                        class="pl-7 mt-2 max-w-[220px]"
+                      >
+                        <label
+                          class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+                          >Weekly Amount</label
+                        >
+                        <Select
+                          v-model="form.accident_benefits.housekeeping_home_maintenance_weekly_amount"
+                          :options="HOUSEKEEPING_WEEKLY_OPTIONS"
+                          option-label="label"
+                          option-value="value"
+                          class="w-full"
+                        />
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                      <Checkbox
+                        v-model="form.accident_benefits.damage_to_clothing_benefit"
+                        :binary="true"
+                        input-id="damage_to_clothing"
+                      />
+                      <label
+                        for="damage_to_clothing"
+                        class="text-sm font-semibold text-surface-900 cursor-pointer"
+                        >Damage to Clothing, Glasses &amp; Hearing Aids</label
+                      >
+                    </div>
+                    <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg">
+                      <Checkbox
+                        v-model="form.accident_benefits.indexation_benefit"
+                        :binary="true"
+                        input-id="indexation"
+                      />
+                      <label
+                        for="indexation"
+                        class="text-sm font-semibold text-surface-900 cursor-pointer"
+                        >Indexation Benefit</label
+                      >
+                    </div>
+                  </div>
+                </fieldset>
+              </div>
+            </TabPanel>
           </TabPanels>
         </Tabs>
       </div>
@@ -1062,7 +1453,7 @@
 import { ref, reactive, computed, watch } from "vue";
 import { useToast } from "primevue/usetoast";
 import ContactSelector from "@/components/contacts/ContactSelector.vue";
-import type { OntarioVehicle } from "@/services/coverageApi";
+import type { OntarioVehicle, OntarioAccidentBenefits } from "@/services/coverageApi";
 import type { AdditionalInterest } from "@/services/contactsApi";
 
 const props = defineProps<{ modelValue: OntarioVehicle[] }>();
@@ -1075,7 +1466,7 @@ const vehiclesWithAdditionalInterest = computed(
 );
 
 const showPane = ref(false);
-const detailTab = ref<"details" | "coverages" | "endorsements">("details");
+const detailTab = ref<"details" | "coverages" | "endorsements" | "accident_benefits">("details");
 const editingIndex = ref<number | null>(null);
 const expandedRows = ref<Record<string, boolean>>({});
 
@@ -1112,6 +1503,33 @@ function emptyVehicle(): OntarioVehicle {
     opcf_44: false,
     accident_waiver: false,
     minor_conviction_protection: false,
+    accident_benefits: emptyAccidentBenefits(),
+  };
+}
+
+function emptyAccidentBenefits(): OntarioAccidentBenefits {
+  return {
+    medical_rehab_optional_tier: null,
+    catastrophic_impairment_benefit: false,
+    income_replacement_benefit: false,
+    income_replacement_weekly_amount: null,
+    non_earner_benefit: false,
+    non_earner_benefit_weekly_amount: null,
+    caregiver_benefit: false,
+    caregiver_benefit_weekly_amount: null,
+    dependant_care_benefit: false,
+    dependant_care_benefit_weekly_amount: null,
+    death_benefit: false,
+    death_benefit_amount: null,
+    funeral_benefit: false,
+    funeral_benefit_amount: null,
+    lost_educational_expenses_benefit: false,
+    lost_educational_expenses_amount: null,
+    visitor_expenses_benefit: false,
+    housekeeping_home_maintenance_benefit: false,
+    housekeeping_home_maintenance_weekly_amount: null,
+    damage_to_clothing_benefit: false,
+    indexation_benefit: false,
   };
 }
 
@@ -1156,6 +1574,7 @@ function openAdd() {
 function openEdit(index: number) {
   const v = vehicles.value[index];
   Object.assign(form, JSON.parse(JSON.stringify(v)));
+  if (!form.accident_benefits) form.accident_benefits = emptyAccidentBenefits();
   // Enforce auto-endorsements based on ownership
   if (form.ownership === "leased") form.opcf_5a = true;
   if (form.ownership === "financed") form.opcf_23a = true;
@@ -1271,6 +1690,41 @@ const OPCF43_OPTIONS = [
   { label: "48 months", value: 48 },
   { label: "60 months", value: 60 },
 ];
+const MEDICAL_REHAB_TIER_OPTIONS = [
+  { label: "$130,000 (Option 1)", value: "130k" },
+  { label: "$1,000,000 / $2,000,000 if catastrophic, unlimited duration (Option 2)", value: "1m_2m" },
+];
+const INCOME_REPLACEMENT_WEEKLY_OPTIONS = [185, 300, 400, 500, 600, 800, 1000, 1500, 2000].map(
+  (v) => ({ label: `$${v.toLocaleString()}/week`, value: v }),
+);
+const CAREGIVER_WEEKLY_OPTIONS = [185, 250, 300, 400, 500].map((v) => ({
+  label: `$${v.toLocaleString()}/week`,
+  value: v,
+}));
+const NON_EARNER_WEEKLY_OPTIONS = [185, 250, 300, 400].map((v) => ({
+  label: `$${v.toLocaleString()}/week`,
+  value: v,
+}));
+const LOST_EDUCATIONAL_EXPENSES_OPTIONS = [15_000, 20_000, 25_000].map((v) => ({
+  label: `$${v.toLocaleString()}`,
+  value: v,
+}));
+const DEPENDANT_CARE_WEEKLY_OPTIONS = [50, 75, 100, 150, 200].map((v) => ({
+  label: `$${v.toLocaleString()}/week`,
+  value: v,
+}));
+const DEATH_BENEFIT_OPTIONS = [25_000, 50_000, 100_000, 150_000, 200_000].map((v) => ({
+  label: `$${v.toLocaleString()}`,
+  value: v,
+}));
+const FUNERAL_BENEFIT_OPTIONS = [6_000, 8_000, 10_000, 15_000].map((v) => ({
+  label: `$${v.toLocaleString()}`,
+  value: v,
+}));
+const HOUSEKEEPING_WEEKLY_OPTIONS = [100, 150, 200, 300].map((v) => ({
+  label: `$${v.toLocaleString()}/week`,
+  value: v,
+}));
 
 function vehicleTitle(v: Partial<OntarioVehicle>): string {
   return [v.year, v.make, v.model].filter(Boolean).join(" ");
@@ -1318,6 +1772,83 @@ function mobileEndorsementSummary(vehicle: Partial<OntarioVehicle>): string {
   if (vehicle.accident_waiver) items.push("Accident Waiver");
   if (vehicle.minor_conviction_protection) items.push("Minor Conviction Protection");
   return items.length ? items.join(" · ") : "No endorsements selected";
+}
+function mobileAccidentBenefitsSummary(vehicle: Partial<OntarioVehicle>): string {
+  const rows = accidentBenefitsSummaryRows(vehicle.accident_benefits);
+  return rows.length
+    ? rows.map((r) => r.label).join(" · ")
+    : "No optional accident benefits selected";
+}
+function accidentBenefitsSummaryRows(
+  ab: OntarioAccidentBenefits | null | undefined,
+): { label: string; value: string }[] {
+  if (!ab) return [];
+  const rows: { label: string; value: string }[] = [];
+  const tierLabel = MEDICAL_REHAB_TIER_OPTIONS.find(
+    (o) => o.value === ab.medical_rehab_optional_tier,
+  )?.label;
+  if (tierLabel) rows.push({ label: "Medical/Rehab Top-Up", value: tierLabel });
+  if (ab.catastrophic_impairment_benefit)
+    rows.push({ label: "Catastrophic Impairment Benefit", value: "+$1,000,000" });
+  if (ab.income_replacement_benefit)
+    rows.push({
+      label: "Income Replacement Benefit",
+      value: ab.income_replacement_weekly_amount
+        ? `$${ab.income_replacement_weekly_amount.toLocaleString()}/week`
+        : "Included",
+    });
+  if (ab.non_earner_benefit)
+    rows.push({
+      label: "Non-Earner Benefit",
+      value: ab.non_earner_benefit_weekly_amount
+        ? `$${ab.non_earner_benefit_weekly_amount.toLocaleString()}/week`
+        : "Included",
+    });
+  if (ab.caregiver_benefit)
+    rows.push({
+      label: "Caregiver Benefit",
+      value: ab.caregiver_benefit_weekly_amount
+        ? `$${ab.caregiver_benefit_weekly_amount.toLocaleString()}/week`
+        : "Included",
+    });
+  if (ab.dependant_care_benefit)
+    rows.push({
+      label: "Dependant Care Benefit",
+      value: ab.dependant_care_benefit_weekly_amount
+        ? `$${ab.dependant_care_benefit_weekly_amount.toLocaleString()}/week`
+        : "Included",
+    });
+  if (ab.death_benefit)
+    rows.push({
+      label: "Death Benefit",
+      value: ab.death_benefit_amount ? `$${ab.death_benefit_amount.toLocaleString()}` : "Included",
+    });
+  if (ab.funeral_benefit)
+    rows.push({
+      label: "Funeral Benefit",
+      value: ab.funeral_benefit_amount
+        ? `$${ab.funeral_benefit_amount.toLocaleString()}`
+        : "Included",
+    });
+  if (ab.lost_educational_expenses_benefit)
+    rows.push({
+      label: "Lost Educational Expenses",
+      value: ab.lost_educational_expenses_amount
+        ? `$${ab.lost_educational_expenses_amount.toLocaleString()}`
+        : "Included",
+    });
+  if (ab.visitor_expenses_benefit) rows.push({ label: "Expenses of Visitors", value: "Included" });
+  if (ab.housekeeping_home_maintenance_benefit)
+    rows.push({
+      label: "Housekeeping & Home Maintenance",
+      value: ab.housekeeping_home_maintenance_weekly_amount
+        ? `$${ab.housekeeping_home_maintenance_weekly_amount.toLocaleString()}/week`
+        : "Included",
+    });
+  if (ab.damage_to_clothing_benefit)
+    rows.push({ label: "Damage to Clothing/Glasses/Hearing Aids", value: "Included" });
+  if (ab.indexation_benefit) rows.push({ label: "Indexation Benefit", value: "Included" });
+  return rows;
 }
 </script>
 
