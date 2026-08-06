@@ -2,24 +2,23 @@
 Commission Calculator Service
 
 Core commission calculation engine that:
-1. Finds applicable commission structure (priority: user > branch > default)
-2. Looks up company-specific commission rate (or uses policy type default)
+1. Resolves the writing user and branch for the policy event
+2. Looks up the insurer commission rate via CommissionCompanyAgreement (required — no fallback)
 3. Calculates total commission from premium × rate
-4. Applies three-way split (brokerage/branch/user percentages)
-5. Creates audit record (CommissionCalculation)
-6. Updates PolicyEvent with user amount
+4. Resolves the three-way split via BrokerageBranchAgreement + UserCommissionAgreement (required — no fallback)
+5. Creates an immutable CommissionCalculation audit record
+6. Updates PolicyEvent.actual_commission with the agent's share
 
-Priority System for Commission Structures:
-    1. User-specific structure (user_id not NULL, highest priority)
-    2. Branch-specific structure (branch_id not NULL)
-    3. Default structure (is_default = True, fallback)
+All three agreements (CompanyAgreement, BrokerageBranchAgreement, UserCommissionAgreement)
+must exist and be active for a calculation to succeed. Missing any one raises
+CommissionCalculationError with a specific message identifying what needs to be configured.
 
 Example:
     Premium: $2,000
-    Rate: 12.5% (from company agreement or policy type)
+    Rate: 12.5% (from CommissionCompanyAgreement)
     Total commission: $250
-    
-    Structure: 10%/25%/65% split
+
+    Split (from BrokerageBranchAgreement + UserCommissionAgreement):
     - Brokerage: $25.00 (10%)
     - Branch: $62.50 (25%)
     - Agent: $162.50 (65%)
@@ -223,10 +222,14 @@ class CommissionCalculator:
             
             return calculation
             
+        except CommissionCalculationError:
+            if commit:
+                db.session.rollback()
+            raise
         except Exception as e:
             if commit:
                 db.session.rollback()
-            raise CommissionCalculationError(f"Failed to calculate commission: {str(e)}")
+            raise CommissionCalculationError(f"Unexpected error during commission calculation: {str(e)}")
     
     @staticmethod
     def _get_commission_rate(
@@ -301,181 +304,119 @@ class CommissionCalculator:
         effective_date: date
     ) -> CommissionStructure:
         """
-        Find applicable commission structure with priority system
-        
-        Priority:
-        1. User-specific structure (user_id not NULL, highest priority)
-        2. Branch-specific structure (branch_id not NULL)
-        3. Default structure (is_default = True, fallback)
-        
-        Also filters by:
-        - transaction_types (if specified in structure)
-        - effective_date and end_date range
-        - is_active = True
-        
+        Resolve the commission split from BrokerageBranchAgreement + UserCommissionAgreement.
+
+        Both agreements are required — there is no legacy CommissionStructure fallback.
+        Raises CommissionCalculationError with a specific message if any of the following
+        are missing: branch assignment, brokerage assignment, BrokerageBranchAgreement,
+        writing user, or UserCommissionAgreement.
+
         Args:
-            user_id: User ID for user-specific lookup
-            branch_id: Branch ID for branch-specific lookup
-            transaction_type: Transaction type (NBS, RWL, etc.)
-            effective_date: Date to check against effective/end dates
-            
+            user_id: Writing user (agent) — required
+            branch_id: Branch the policy belongs to — required
+            transaction_type: Origin transaction type (NBS or RWL)
+            effective_date: Date to check agreement validity against
+
         Returns:
-            CommissionStructure instance
-            
+            _SyntheticStructure with brokerage/branch/user percentages
+
         Raises:
-            CommissionCalculationError: If no applicable structure found
+            CommissionCalculationError: If any required agreement is missing
         """
-        # Priority 0: New-style BrokerageBranchAgreement + UserCommissionAgreement
-        # These tables are populated by the current UI. When they exist they take
-        # precedence over the legacy CommissionStructure monolith.
-        #
-        # If branch_id is still NULL here but user_id is known, try to resolve
-        # branch from UCA (handles legacy policies created before auto-fill fix).
+        # Resolve branch — required for all split lookups.
         resolved_branch_id = branch_id
         if not resolved_branch_id and user_id:
+            # Back-fill from UCA for policies created before the auto-fill fix.
             uca_for_branch = UserCommissionAgreement.query.filter_by(
                 user_id=user_id, is_active=True
             ).order_by(UserCommissionAgreement.id.desc()).first()
             if uca_for_branch:
                 resolved_branch_id = uca_for_branch.branch_id
 
-        if resolved_branch_id:
-            branch_obj = Branch.query.get(resolved_branch_id)
-            if branch_obj and branch_obj.brokerage_id:
-                # The caller passes the origin transaction type (NBS/RWL) already resolved
-                # from policy.is_renewal for derived types (PCH/XLC/REI/RII etc.).
-                # Keep a secondary fallback in case the BBA row is still missing.
-                _bba_type_candidates = list(dict.fromkeys([transaction_type, 'NBS', 'RWL']))
-                bba = None
-                bba_type_used = transaction_type
-                for _tt in _bba_type_candidates:
-                    bba = BrokerageBranchAgreement.query.filter(
-                        BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
-                        BrokerageBranchAgreement.branch_id == resolved_branch_id,
-                        BrokerageBranchAgreement.transaction_type == _tt,
-                        BrokerageBranchAgreement.is_active == True,
-                        or_(
-                            BrokerageBranchAgreement.effective_date.is_(None),
-                            BrokerageBranchAgreement.effective_date <= effective_date,
-                        ),
-                        or_(
-                            BrokerageBranchAgreement.end_date.is_(None),
-                            BrokerageBranchAgreement.end_date >= effective_date,
-                        ),
-                    ).order_by(BrokerageBranchAgreement.effective_date.desc()).first()
-                    if bba:
-                        bba_type_used = _tt
-                        break
-
-                if bba:
-                    user_pct = Decimal('0')
-                    if user_id:
-                        _uca_type_candidates = list(dict.fromkeys([transaction_type, bba_type_used, 'NBS', 'RWL']))
-                        for _utt in _uca_type_candidates:
-                            uca = UserCommissionAgreement.query.filter(
-                                UserCommissionAgreement.user_id == user_id,
-                                UserCommissionAgreement.branch_id == resolved_branch_id,
-                                UserCommissionAgreement.transaction_type == _utt,
-                                UserCommissionAgreement.is_active == True,
-                                or_(
-                                    UserCommissionAgreement.effective_date.is_(None),
-                                    UserCommissionAgreement.effective_date <= effective_date,
-                                ),
-                                or_(
-                                    UserCommissionAgreement.end_date.is_(None),
-                                    UserCommissionAgreement.end_date >= effective_date,
-                                ),
-                            ).order_by(UserCommissionAgreement.effective_date.desc()).first()
-                            if uca:
-                                user_pct = uca.user_percentage
-                                break
-
-                    brokerage_pct = bba.brokerage_percentage
-                    branch_pct = Decimal('100') - brokerage_pct - user_pct
-                    return _SyntheticStructure(brokerage_pct, branch_pct, user_pct)
-
-        # Priority 1: User-specific structure
-        if user_id:
-            structure = CommissionStructure.query.filter(
-                CommissionStructure.user_id == user_id,
-                CommissionStructure.is_active == True,
-                or_(
-                    CommissionStructure.effective_date.is_(None),
-                    CommissionStructure.effective_date <= effective_date
-                ),
-                or_(
-                    CommissionStructure.end_date.is_(None),
-                    CommissionStructure.end_date >= effective_date
-                )
-            ).filter(
-                # Check transaction type if specified
-                or_(
-                    CommissionStructure.transaction_types.is_(None),
-                    CommissionStructure.transaction_types == '',
-                    CommissionStructure.transaction_types.like(f'%{transaction_type}%')
-                )
-            ).order_by(
-                CommissionStructure.effective_date.desc()
-            ).first()
-            
-            if structure:
-                return structure
-        
-        # Priority 2: Branch-specific structure
-        if resolved_branch_id:
-            # First check if branch has a linked commission_structure_id
-            branch = Branch.query.get(resolved_branch_id)
-            if branch and branch.commission_structure_id:
-                structure = CommissionStructure.query.filter(
-                    CommissionStructure.id == branch.commission_structure_id,
-                    CommissionStructure.is_active == True
-                ).first()
-                
-                if structure:
-                    # Verify it's applicable for this transaction type and date
-                    if structure.is_applicable(transaction_type, effective_date):
-                        return structure
-            
-            # Fallback: Look for branch-specific structures
-            structure = CommissionStructure.query.filter(
-                CommissionStructure.branch_id == resolved_branch_id,
-                CommissionStructure.is_active == True,
-                or_(
-                    CommissionStructure.effective_date.is_(None),
-                    CommissionStructure.effective_date <= effective_date
-                ),
-                or_(
-                    CommissionStructure.end_date.is_(None),
-                    CommissionStructure.end_date >= effective_date
-                )
-            ).filter(
-                or_(
-                    CommissionStructure.transaction_types.is_(None),
-                    CommissionStructure.transaction_types == '',
-                    CommissionStructure.transaction_types.like(f'%{transaction_type}%')
-                )
-            ).order_by(
-                CommissionStructure.effective_date.desc()
-            ).first()
-            
-            if structure:
-                return structure
-        
-        # Priority 3: Default structure
-        structure = CommissionStructure.query.filter(
-            CommissionStructure.is_default == True,
-            CommissionStructure.is_active == True
-        ).order_by(
-            CommissionStructure.effective_date.desc()
-        ).first()
-        
-        if not structure:
+        if not resolved_branch_id:
             raise CommissionCalculationError(
-                "No applicable commission structure found. "
-                "Please create a default structure or ensure existing structures are active."
+                "Policy has no branch assigned. A branch is required to determine the "
+                "commission split. Assign the policy to a branch and try again."
             )
-        
-        return structure
+
+        branch_obj = Branch.query.get(resolved_branch_id)
+        if not branch_obj or not branch_obj.brokerage_id:
+            raise CommissionCalculationError(
+                f"Branch (id={resolved_branch_id}) has no brokerage assigned. "
+                "Configure the branch's brokerage before calculating commissions."
+            )
+
+        # Find BrokerageBranchAgreement — required, no fallback.
+        # BBA rows use NBS/RWL; try the resolved origin type then the canonical types.
+        _bba_type_candidates = list(dict.fromkeys([transaction_type, 'NBS', 'RWL']))
+        bba = None
+        bba_type_used = transaction_type
+        for _tt in _bba_type_candidates:
+            bba = BrokerageBranchAgreement.query.filter(
+                BrokerageBranchAgreement.brokerage_id == branch_obj.brokerage_id,
+                BrokerageBranchAgreement.branch_id == resolved_branch_id,
+                BrokerageBranchAgreement.transaction_type == _tt,
+                BrokerageBranchAgreement.is_active == True,
+                or_(
+                    BrokerageBranchAgreement.effective_date.is_(None),
+                    BrokerageBranchAgreement.effective_date <= effective_date,
+                ),
+                or_(
+                    BrokerageBranchAgreement.end_date.is_(None),
+                    BrokerageBranchAgreement.end_date >= effective_date,
+                ),
+            ).order_by(BrokerageBranchAgreement.effective_date.desc()).first()
+            if bba:
+                bba_type_used = _tt
+                break
+
+        if not bba:
+            raise CommissionCalculationError(
+                f"No active BrokerageBranchAgreement found for "
+                f"brokerage_id={branch_obj.brokerage_id}, branch_id={resolved_branch_id}, "
+                f"transaction_type={transaction_type}, date={effective_date}. "
+                "Configure a brokerage/branch agreement before calculating commissions."
+            )
+
+        # Find UserCommissionAgreement — required, no fallback to zero.
+        if not user_id:
+            raise CommissionCalculationError(
+                "No writing user assigned to this policy. "
+                "A user (producer/agent) must be assigned to calculate commissions."
+            )
+
+        uca = None
+        _uca_type_candidates = list(dict.fromkeys([transaction_type, bba_type_used, 'NBS', 'RWL']))
+        for _utt in _uca_type_candidates:
+            uca = UserCommissionAgreement.query.filter(
+                UserCommissionAgreement.user_id == user_id,
+                UserCommissionAgreement.branch_id == resolved_branch_id,
+                UserCommissionAgreement.transaction_type == _utt,
+                UserCommissionAgreement.is_active == True,
+                or_(
+                    UserCommissionAgreement.effective_date.is_(None),
+                    UserCommissionAgreement.effective_date <= effective_date,
+                ),
+                or_(
+                    UserCommissionAgreement.end_date.is_(None),
+                    UserCommissionAgreement.end_date >= effective_date,
+                ),
+            ).order_by(UserCommissionAgreement.effective_date.desc()).first()
+            if uca:
+                break
+
+        if not uca:
+            raise CommissionCalculationError(
+                f"No active UserCommissionAgreement found for "
+                f"user_id={user_id}, branch_id={resolved_branch_id}, "
+                f"transaction_type={transaction_type}, date={effective_date}. "
+                "Configure a user commission agreement before calculating commissions."
+            )
+
+        brokerage_pct = bba.brokerage_percentage
+        user_pct = uca.user_percentage
+        branch_pct = Decimal('100') - brokerage_pct - user_pct
+        return _SyntheticStructure(brokerage_pct, branch_pct, user_pct)
     
     @staticmethod
     def preview_calculation(
