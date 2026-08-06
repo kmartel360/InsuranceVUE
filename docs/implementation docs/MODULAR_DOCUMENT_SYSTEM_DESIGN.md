@@ -9,6 +9,7 @@
 ## Executive Summary
 
 Replace the current hardcoded template approach with a **pick-and-choose component system** where:
+
 - ✅ Templates can be uploaded dynamically
 - ✅ Components/sections are reusable across application types
 - ✅ Coverage sections are optional and configurable
@@ -21,6 +22,7 @@ Replace the current hardcoded template approach with a **pick-and-choose compone
 ## Current System Analysis
 
 ### Current Architecture
+
 ```
 Hardcoded Approach:
 ┌─────────────────────────────────────────────────────┐
@@ -46,6 +48,7 @@ Hardcoded Approach:
 ```
 
 ### Problems with Current Approach
+
 1. **Rigid**: Each application type needs custom code (477 lines per type)
 2. **Not Reusable**: "Operations" section duplicated across types
 3. **Template Locked**: Can't swap templates without code changes
@@ -57,6 +60,7 @@ Hardcoded Approach:
 ## New System Design
 
 ### Conceptual Architecture (Hierarchical Structure)
+
 ```
 Application Type (Top Level)
 │
@@ -105,6 +109,7 @@ Application Type → Components (Steps) → Sections → Fields → Template Pla
 ### New Tables
 
 #### 1. `document_templates`
+
 Stores uploadable Word templates.
 
 ```sql
@@ -118,16 +123,16 @@ CREATE TABLE document_templates (
     mime_type VARCHAR(100),
     version INTEGER DEFAULT 1,
     is_active BOOLEAN DEFAULT TRUE,
-    
+
     -- Template metadata
     placeholder_count INTEGER,  -- Auto-detected placeholder count
     placeholders JSON,  -- List of all {{placeholders}} found in template
-    
+
     -- Audit
     uploaded_by VARCHAR(100),
     uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    
+
     -- For versioning templates
     parent_template_id INTEGER,
     FOREIGN KEY (parent_template_id) REFERENCES document_templates(id)
@@ -138,6 +143,7 @@ CREATE INDEX idx_doc_templates_active ON document_templates(is_active);
 ```
 
 #### 2. `application_types`
+
 Defines each commercial application type configuration.
 
 ```sql
@@ -146,24 +152,24 @@ CREATE TABLE application_types (
     code VARCHAR(100) UNIQUE NOT NULL,  -- 'contractor_with_location'
     name VARCHAR(200) NOT NULL,  -- 'Contractors (With Business Location)'
     description TEXT,
-    
+
     -- Template reference
     template_id INTEGER,
     FOREIGN KEY (template_id) REFERENCES document_templates(id),
-    
+
     -- Component configuration (JSON array of component codes)
     enabled_components JSON NOT NULL,  -- ["business_info", "operations", "location"]
     required_components JSON,  -- ["business_info"] - must be completed
     optional_components JSON,  -- ["high_hazard", "xcu"] - can skip
-    
+
     -- Coverage configuration
     available_coverages JSON,  -- ["property", "liability", "crime", "cyber"]
     default_coverages JSON,  -- ["property", "liability"] - pre-selected
-    
+
     -- UI configuration
     step_order JSON,  -- Custom step ordering if needed
     wizard_config JSON,  -- Custom wizard settings
-    
+
     -- Status
     is_active BOOLEAN DEFAULT TRUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -175,6 +181,7 @@ CREATE INDEX idx_app_types_active ON application_types(is_active);
 ```
 
 #### 3. `application_components`
+
 Master library of wizard step components (high-level containers).
 
 ```sql
@@ -184,21 +191,21 @@ CREATE TABLE application_components (
     name VARCHAR(200) NOT NULL,  -- 'Operations & Revenue'
     description TEXT,
     category VARCHAR(100),  -- 'core', 'coverage', 'exposure'
-    
+
     -- Section composition (this component is made up of which sections?)
     section_ids JSON,  -- [1, 2, 3] - references section_library.id
     section_order JSON,  -- Custom ordering if needed
-    
+
     -- Template placeholder mapping (aggregate of all sections)
     placeholder_map JSON,
-    
+
     -- Dependencies
     depends_on_components JSON,
-    
+
     -- UI
     icon VARCHAR(50),
     order_priority INTEGER DEFAULT 100,
-    
+
     is_active BOOLEAN DEFAULT TRUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -209,6 +216,7 @@ CREATE INDEX idx_app_components_category ON application_components(category);
 ```
 
 #### 4. `section_library`
+
 **Granular, reusable form sections** (the building blocks).
 
 ```sql
@@ -218,24 +226,24 @@ CREATE TABLE section_library (
     name VARCHAR(200) NOT NULL,  -- 'Revenue Breakdown Table'
     description TEXT,
     section_type VARCHAR(50),  -- 'form', 'table', 'repeater', 'conditional'
-    
+
     -- Vue component reference
     vue_component_name VARCHAR(200),  -- 'RevenueBreakdownTable' or 'GenericForm'
-    
+
     -- Field schema (defines the data structure)
     field_schema JSON NOT NULL,  -- Fields, validation, props
-    
+
     -- Template placeholder mapping
     placeholder_map JSON,  -- Maps section fields to {{template_tags}}
-    
+
     -- Reusability tracking
     usage_count INTEGER DEFAULT 0,  -- How many components use this?
     used_in_components JSON,  -- ["operations", "financial_summary"]
-    
+
     -- UI config
     icon VARCHAR(50),
     default_props JSON,  -- Default section props
-    
+
     -- Status
     is_active BOOLEAN DEFAULT TRUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -247,6 +255,7 @@ CREATE INDEX idx_sections_type ON section_library(section_type);
 ```
 
 #### 5. `coverage_types`
+
 Defines available coverage sections (composed of components).
 
 ```sql
@@ -256,23 +265,23 @@ CREATE TABLE coverage_types (
     name VARCHAR(200) NOT NULL,  -- 'Property Coverage'
     description TEXT,
     category VARCHAR(100),  -- 'property', 'liability', 'crime'
-    
+
     -- Section composition
     section_ids JSON,  -- [15, 16, 17] - property limit, deductible, perils
     section_order JSON,
-    
+
     -- Template placeholder mapping
     placeholder_map JSON,
-    
+
     -- Business rules
     is_standalone BOOLEAN DEFAULT FALSE,
     requires_coverages JSON,
     conflicts_with JSON,
-    
+
     -- UI
     icon VARCHAR(50),
     order_priority INTEGER DEFAULT 100,
-    
+
     is_active BOOLEAN DEFAULT TRUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -282,6 +291,7 @@ CREATE INDEX idx_coverage_types_category ON coverage_types(category);
 ```
 
 #### 6. `component_sections` (Junction Table)
+
 Links components to their section building blocks.
 
 ```sql
@@ -292,7 +302,7 @@ CREATE TABLE component_sections (
     order_position INTEGER DEFAULT 0,
     is_required BOOLEAN DEFAULT FALSE,
     conditional_logic JSON,  -- Show section if condition met
-    
+
     FOREIGN KEY (component_id) REFERENCES application_components(id) ON DELETE CASCADE,
     FOREIGN KEY (section_id) REFERENCES section_library(id),
     UNIQUE(component_id, section_id)
@@ -305,25 +315,26 @@ CREATE INDEX idx_comp_section_section ON component_sections(section_id);
 ### Modified Tables
 
 #### Update `commercial_applications`
+
 ```sql
 -- Add new columns
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD COLUMN application_type_id INTEGER;
 
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD COLUMN template_id INTEGER;
 
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD COLUMN enabled_components JSON;  -- Components user actually filled
 
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD COLUMN enabled_coverages JSON;  -- Coverages user selected
 
 -- Foreign keys
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD FOREIGN KEY (application_type_id) REFERENCES application_types(id);
 
-ALTER TABLE commercial_applications 
+ALTER TABLE commercial_applications
 ADD FOREIGN KEY (template_id) REFERENCES document_templates(id);
 
 -- Keep legacy application_type VARCHAR for backward compatibility
@@ -370,6 +381,7 @@ ADD FOREIGN KEY (template_id) REFERENCES document_templates(id);
 ### Frontend Components
 
 #### 1. **DynamicWizard.vue** (New)
+
 Master wizard that dynamically builds steps based on application type config.
 
 ```vue
@@ -388,10 +400,7 @@ Master wizard that dynamically builds steps based on application type config.
 
       <!-- Dynamic Step Content -->
       <v-window v-model="currentStep">
-        <v-window-item
-          v-for="component in enabledComponents"
-          :key="component.code"
-        >
+        <v-window-item v-for="component in enabledComponents" :key="component.code">
           <!-- Render component with all its sections -->
           <ComponentRenderer
             :component="component"
@@ -411,30 +420,28 @@ Master wizard that dynamically builds steps based on application type config.
     />
 
     <!-- Coverage Selector -->
-    <CoverageSelector
-      :available-coverages="availableCoverages"
-      v-model="selectedCoverages"
-    />
+    <CoverageSelector :available-coverages="availableCoverages" v-model="selectedCoverages" />
   </v-container>
 </template>
 
 <script setup>
 const getSectionComponents = async (sectionId) => {
   // Fetch components for this section
-  const response = await api.get(`/application-sections/${sectionId}/components`)
-  return response.data
-}
+  const response = await api.get(`/application-sections/${sectionId}/components`);
+  return response.data;
+};
 </script>
 ```
 
 #### 2. **SectionRenderer.vue** (New)
+
 Container that renders a section's components.
 
 ```vue
 <template>
   <div class="section-renderer">
     <h2 class="text-h5 mb-6">{{ section.name }}</h2>
-    
+
     <!-- Render each component in this section -->
     <div
       v-for="(compConfig, index) in sectionComponents"
@@ -454,36 +461,37 @@ Container that renders a section's components.
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed } from "vue";
 // Import actual component library
-import RevenueBreakdownTable from './components/RevenueBreakdownTable.vue'
-import SubcontractingDetails from './components/SubcontractingDetails.vue'
-import AddressForm from './components/AddressForm.vue'
-import PropertyCoverageForm from './components/PropertyCoverageForm.vue'
+import RevenueBreakdownTable from "./components/RevenueBreakdownTable.vue";
+import SubcontractingDetails from "./components/SubcontractingDetails.vue";
+import AddressForm from "./components/AddressForm.vue";
+import PropertyCoverageForm from "./components/PropertyCoverageForm.vue";
 
 const componentMap = {
-  'revenue_breakdown_table': RevenueBreakdownTable,
-  'subcontracting_details': SubcontractingDetails,
-  'address_form': AddressForm,
-  'property_coverage_form': PropertyCoverageForm,
+  revenue_breakdown_table: RevenueBreakdownTable,
+  subcontracting_details: SubcontractingDetails,
+  address_form: AddressForm,
+  property_coverage_form: PropertyCoverageForm,
   // ... all other components
-}
+};
 
 const getComponentName = (code) => {
-  return componentMap[code] || 'GenericForm'
-}
+  return componentMap[code] || "GenericForm";
+};
 
 const shouldShowComponent = (compConfig) => {
-  if (!compConfig.conditional_logic) return true
+  if (!compConfig.conditional_logic) return true;
   // Evaluate conditional logic
-  return evaluateCondition(compConfig.conditional_logic, localData.value)
-}
+  return evaluateCondition(compConfig.conditional_logic, localData.value);
+};
 </script>
 ```
 
 #### 3. **Component Library Examples**
 
 ##### RevenueBreakdownTable.vue
+
 ```vue
 <template>
   <v-card>
@@ -495,43 +503,50 @@ const shouldShowComponent = (compConfig) => {
             <th>Operation</th>
             <th>Gross Annual Revenue</th>
             <th>% of Total</th>
-## Example: Component Reusability
-
-### "Limit Selector" Component Usage
-
+            ## Example: Component Reusability ### "Limit Selector" Component Usage
+          </tr>
+        </thead></v-table
+      ></v-card-text
+    ></v-card
+  >
+</template>
 ```
+
 Component: LimitSelector.vue
 ├─ Used in Property Coverage
-│   ├─ Building Limit
-│   ├─ Equipment Limit
-│   └─ Stock Limit
+│ ├─ Building Limit
+│ ├─ Equipment Limit
+│ └─ Stock Limit
 ├─ Used in Liability Coverage
-│   ├─ CGL Limit
-│   ├─ Products/Completed Ops Aggregate
-│   └─ Umbrella Limit
+│ ├─ CGL Limit
+│ ├─ Products/Completed Ops Aggregate
+│ └─ Umbrella Limit
 ├─ Used in Crime Coverage
-│   ├─ Comprehensive 3D Limit
-│   └─ Social Engineering Limit
+│ ├─ Comprehensive 3D Limit
+│ └─ Social Engineering Limit
 └─ Used in Cyber Coverage
-    └─ Cyber Limit
+└─ Cyber Limit
 
 Props passed differently:
-  <LimitSelector label="Building Limit" :min="0" :max="10000000" />
-  <LimitSelector label="CGL Limit" :min="1000000" :max="5000000" />
-  <LimitSelector label="Cyber Limit" :min="50000" :max="2000000" />
+<LimitSelector label="Building Limit" :min="0" :max="10000000" />
+<LimitSelector label="CGL Limit" :min="1000000" :max="5000000" />
+<LimitSelector label="Cyber Limit" :min="50000" :max="2000000" />
+
 ```
 
 ### "Revenue Breakdown Table" Component Usage
 
 ```
+
 Component: RevenueBreakdownTable.vue
 ├─ Used in Operations Section (10 rows)
 ├─ Used in Financial Summary Section (5 rows, totals shown)
 └─ Used in Business Analysis Section (with percentage bars)
 
 Props customization:
-  <RevenueBreakdownTable :rows="10" :show-totals="false" />
-  <RevenueBreakdownTable :rows="5" :show-totals="true" :calculate-percentage="true" />
+<RevenueBreakdownTable :rows="10" :show-totals="false" />
+<RevenueBreakdownTable :rows="5" :show-totals="true" :calculate-percentage="true" />
+
 ```
 
 ---
@@ -570,6 +585,7 @@ Props customization:
 ```
 
 ##### PropertyCoverageForm.vue
+
 ```vue
 <template>
   <v-card>
@@ -582,23 +598,17 @@ Props customization:
         :min="0"
         :max="10000000"
       />
-      
+
       <LimitSelector
         v-model="localData.equipment_limit"
         label="Equipment Limit"
         :min="0"
         :max="5000000"
       />
-      
-      <DeductibleSelector
-        v-model="localData.deductible"
-        :options="[1000, 2500, 5000, 10000]"
-      />
-      
-      <PerilsChecklist
-        v-model="localData.perils"
-        :available="['Fire', 'Wind', 'Water', 'Theft']"
-      />
+
+      <DeductibleSelector v-model="localData.deductible" :options="[1000, 2500, 5000, 10000]" />
+
+      <PerilsChecklist v-model="localData.perils" :available="['Fire', 'Wind', 'Water', 'Theft']" />
     </v-card-text>
   </v-card>
 </template>
@@ -610,6 +620,7 @@ Props customization:
 ```
 
 ##### LimitSelector.vue (Atomic Component)
+
 ```vue
 <template>
   <CurrencyField
@@ -618,8 +629,8 @@ Props customization:
     :min="min"
     :max="max"
     :rules="[
-      v => v >= min || `Minimum is ${formatCurrency(min)}`,
-      v => v <= max || `Maximum is ${formatCurrency(max)}`
+      (v) => v >= min || `Minimum is ${formatCurrency(min)}`,
+      (v) => v <= max || `Maximum is ${formatCurrency(max)}`,
     ]"
   />
 </template>
@@ -632,6 +643,7 @@ Props customization:
 ```
 
 ##### SubcontractingDetails.vue
+
 ```vue
 <template>
   <v-card>
@@ -647,21 +659,15 @@ Props customization:
             :rules="[rules.range(0, 100)]"
           />
         </v-col>
-        
+
         <v-col cols="12" md="6">
-          <v-switch
-            v-model="localData.certificates_required"
-            label="Certificates Required?"
-          />
+          <v-switch v-model="localData.certificates_required" label="Certificates Required?" />
         </v-col>
-        
+
         <v-col cols="12" v-if="localData.certificates_required">
-          <v-switch
-            v-model="localData.policy_limits_verified"
-            label="Policy Limits Verified?"
-          />
+          <v-switch v-model="localData.policy_limits_verified" label="Policy Limits Verified?" />
         </v-col>
-        
+
         <v-col cols="12">
           <v-textarea
             v-model="localData.trades_subcontracted"
@@ -681,6 +687,7 @@ Props customization:
 ```
 
 #### 3. **ComponentPicker.vue** (New)
+
 UI for adding/removing optional components.
 
 ```vue
@@ -708,6 +715,7 @@ UI for adding/removing optional components.
 ```
 
 #### 4. **CoverageSelector.vue** (New)
+
 UI for selecting coverage types.
 
 ```vue
@@ -716,10 +724,7 @@ UI for selecting coverage types.
     <v-card-title>Coverage Selection</v-card-title>
     <v-card-text>
       <v-expansion-panels multiple v-model="expandedPanels">
-        <v-expansion-panel
-          v-for="coverage in availableCoverages"
-          :key="coverage.code"
-        >
+        <v-expansion-panel v-for="coverage in availableCoverages" :key="coverage.code">
           <v-expansion-panel-title>
             <v-checkbox
               v-model="selectedCoverages"
@@ -751,6 +756,7 @@ UI for selecting coverage types.
 ### New Python Modules
 
 #### 1. **app/services/template_engine.py** (New)
+
 Core template processing engine.
 
 ```python
@@ -762,30 +768,30 @@ class TemplateEngine:
     3. Maps form data to placeholders
     4. Generates final document
     """
-    
+
     def __init__(self, template_id: int):
         self.template = DocumentTemplate.query.get(template_id)
         self.placeholders = self.template.placeholders or []
-    
+
     def extract_placeholders(self, doc_path: str) -> list:
         """Scan Word doc and find all {{placeholder}} tags."""
         doc = Document(doc_path)
         placeholders = set()
-        
+
         # Scan paragraphs
         for para in doc.paragraphs:
             matches = re.findall(r'\{\{([a-zA-Z0-9_\.]+)\}\}', para.text)
             placeholders.update(matches)
-        
+
         # Scan tables
         for table in doc.tables:
             for row in table.rows:
                 for cell in row.cells:
                     matches = re.findall(r'\{\{([a-zA-Z0-9_\.]+)\}\}', cell.text)
                     placeholders.update(matches)
-        
+
         return sorted(placeholders)
-    
+
     def map_data_to_placeholders(self, form_data: dict) -> dict:
         """
         Map form data to template placeholders.
@@ -796,7 +802,7 @@ class TemplateEngine:
             value = self._get_nested_value(form_data, placeholder)
             mapped[placeholder] = value or '[Not Provided]'
         return mapped
-    
+
     def _get_nested_value(self, data: dict, path: str):
         """Get value from nested dict using dot notation."""
         keys = path.split('.')
@@ -807,12 +813,12 @@ class TemplateEngine:
             else:
                 return None
         return value
-    
+
     def fill_template(self, form_data: dict, output_path: str):
         """Generate document by filling template with data."""
         doc = Document(self.template.file_path)
         mapping = self.map_data_to_placeholders(form_data)
-        
+
         # Replace in paragraphs
         for para in doc.paragraphs:
             for placeholder, value in mapping.items():
@@ -821,7 +827,7 @@ class TemplateEngine:
                         f'{{{{{placeholder}}}}}',
                         str(value)
                     )
-        
+
         # Replace in tables
         for table in doc.tables:
             for row in table.rows:
@@ -832,12 +838,13 @@ class TemplateEngine:
                                 f'{{{{{placeholder}}}}}',
                                 str(value)
                             )
-        
+
         doc.save(output_path)
         return output_path
 ```
 
 #### 2. **app/services/section_processor.py** (New)
+
 Processes section data and validates against schema.
 
 ```python
@@ -845,17 +852,17 @@ class SectionProcessor:
     """
     Validates and processes section form data.
     """
-    
+
     def __init__(self, section_code: str):
         self.section = ApplicationSection.query.filter_by(code=section_code).first()
         if not self.section:
             raise ValueError(f"Section '{section_code}' not found")
-    
+
     def validate_data(self, data: dict) -> tuple[bool, list]:
         """Validate form data against section schema."""
         schema = self.section.field_schema
         errors = []
-        
+
         # Check required fields
         for field in schema.get('fields', []):
             if field.get('required') and field['name'] not in data:
@@ -864,12 +871,12 @@ class SectionProcessor:
 def get_section_components(section_id):
     """Get all components for a section with their configuration."""
     section = ApplicationSection.query.get_or_404(section_id)
-    
+
     # Get components linked to this section
     component_links = SectionComponent.query.filter_by(
         section_id=section_id
     ).order_by(SectionComponent.order_position).all()
-    
+
     result = []
     for link in component_links:
         component = ComponentLibrary.query.get(link.component_id)
@@ -884,18 +891,18 @@ def get_section_components(section_id):
             'is_required': link.is_required,
             'conditional_logic': link.conditional_logic
         })
-    
+
     return jsonify(result)
 
 @api_bp.route('/component-library', methods=['GET'])
 def list_components():
     """List all available components in the library."""
     component_type = request.args.get('type')
-    
+
     query = ComponentLibrary.query.filter_by(is_active=True)
     if component_type:
         query = query.filter_by(component_type=component_type)
-    
+
     components = query.all()
     return jsonify([c.to_dict() for c in components])
 
@@ -903,126 +910,129 @@ def list_components():
 def get_component_usage(id):
     """Get where a component is used across sections."""
     component = ComponentLibrary.query.get_or_404(id)
-    
+
     # Find all sections using this component
     links = SectionComponent.query.filter_by(component_id=id).all()
     sections = [ApplicationSection.query.get(link.section_id) for link in links]
      (With Granular Components)
 
 ```
+
 Step 1: User selects application type
 → GET /application-types/contractor_with_location
-← Returns: { 
-    code: "contractor_with_location",
-    template_id: 42,
-    enabled_sections: [
-      { id: 1, code: "operations", name: "Operations & Revenue" },
-      { id: 2, code: "coverage", name: "Coverage Schedule" }
-    ]
-  }
+← Returns: {
+code: "contractor_with_location",
+template_id: 42,
+enabled_sections: [
+{ id: 1, code: "operations", name: "Operations & Revenue" },
+{ id: 2, code: "coverage", name: "Coverage Schedule" }
+]
+}
 
 Step 2: Frontend fetches components for each section
 → GET /application-sections/1/components (Operations)
 ← Returns: [
-    {
-      component_id: 5,
-      component_code: "revenue_breakdown_table",
-      vue_component_name: "RevenueBreakdownTable",
-      field_schema: { rows: 10, ... },
-      order_position: 1
-    },
-    {
-      component_id: 6,
-      component_code: "subcontracting_details",
-      vue_component_name: "SubcontractingDetails",
-      field_schema: { ... },
-      order_position: 2
-    }
-  ]
+{
+component_id: 5,
+component_code: "revenue_breakdown_table",
+vue_component_name: "RevenueBreakdownTable",
+field_schema: { rows: 10, ... },
+order_position: 1
+},
+{
+component_id: 6,
+component_code: "subcontracting_details",
+vue_component_name: "SubcontractingDetails",
+field_schema: { ... },
+order_position: 2
+}
+]
 
 → GET /application-sections/2/components (Coverage)
 ← Returns: [
-    {
-      component_id: 15,
-      component_code: "property_coverage_form",
-      vue_component_name: "PropertyCoverageForm",
-      field_schema: { ... },
-      order_position: 1
-    },
-    {
-      component_id: 16,
-      component_code: "liability_coverage_form",
-      vue_component_name: "LiabilityCoverageForm",
-      field_schema: { ... },
-      order_position: 2
-    }
-  ]
+{
+component_id: 15,
+component_code: "property_coverage_form",
+vue_component_name: "PropertyCoverageForm",
+field_schema: { ... },
+order_position: 1
+},
+{
+component_id: 16,
+component_code: "liability_coverage_form",
+vue_component_name: "LiabilityCoverageForm",
+field_schema: { ... },
+order_position: 2
+}
+]
 
 Step 3: Frontend renders DynamicWizard
+
 - Step 1: Operations
   └─ SectionRenderer
-      ├─ RevenueBreakdownTable (component)
-      │   ├─ 10 rows of operation/revenue inputs
-      │   └─ Percentage calculations
-      └─ SubcontractingDetails (component)
-          ├─ Percentage field
-          ├─ Certificate switches
-          └─ Trades textarea
+  ├─ RevenueBreakdownTable (component)
+  │ ├─ 10 rows of operation/revenue inputs
+  │ └─ Percentage calculations
+  └─ SubcontractingDetails (component)
+  ├─ Percentage field
+  ├─ Certificate switches
+  └─ Trades textarea
 
 - Step 2: Coverage  
   └─ SectionRenderer
-      ├─ PropertyCoverageForm (component)
-      │   ├─ LimitSelector (building) (atomic)
-      │   ├─ LimitSelector (equipment) (atomic)
-      │   └─ DeductibleSelector (atomic)
-      └─ LiabilityCoverageForm (component)
-          ├─ LimitSelector (CGL) (atomic)
-          └─ EndorsementChecklist (atomic)
+  ├─ PropertyCoverageForm (component)
+  │ ├─ LimitSelector (building) (atomic)
+  │ ├─ LimitSelector (equipment) (atomic)
+  │ └─ DeductibleSelector (atomic)
+  └─ LiabilityCoverageForm (component)
+  ├─ LimitSelector (CGL) (atomic)
+  └─ EndorsementChecklist (atomic)
 
 Step 4: User fills form and clicks "Generate"
 → POST /commercial-applications/:id/generate
 
 Step 5: Backend processes
+
 - Loads application with form_data structure:
   {
-    operations: {
-      revenue_breakdown_table: { rows: [...] },
-      subcontracting_details: { percentage: 25, ... }
-    },
-    coverage: {
-      property_coverage_form: {
-        building_limit: 500000,
-        equipment_limit: 100000,
-        deductible: 5000
-      },
-      liability_coverage_form: { ... }
-    }
+  operations: {
+  revenue_breakdown_table: { rows: [...] },
+  subcontracting_details: { percentage: 25, ... }
+  },
+  coverage: {
+  property_coverage_form: {
+  building_limit: 500000,
+  equipment_limit: 100000,
+  deductible: 5000
+  },
+  liability_coverage_form: { ... }
+  }
   }
 - Maps nested data to template placeholders
 - Generates documenttTemplate.query.filter_by(is_active=True).all()
-    return jsonify([t.to_dict() for t in templates])
+  return jsonify([t.to_dict() for t in templates])
 
 @api_bp.route('/document-templates', methods=['POST'])
 def upload_template():
-    """
-    Upload new Word template.
-    Auto-extracts placeholders.
-    """
-    if 'file' not in request.files:
-        return jsonify({'error': 'No file provided'}), 400
-    
+"""
+Upload new Word template.
+Auto-extracts placeholders.
+"""
+if 'file' not in request.files:
+return jsonify({'error': 'No file provided'}), 400
+
     file = request.files['file']
     data = request.form
-    
+
     # Save file
     filename = secure_filename(file.filename)
     file_path = os.path.join(app.config['TEMPLATE_UPLOAD_FOLDER'], filename)
     file.save(file_path)
-    
+
     # Extract placeholders
     engine = TemplateEngine(None)
     placeholders = engine.extract_placeholders(file_path)
-    
+
     # Create record
     template = DocumentTemplate(
         name=data.get('name', filename),
@@ -1035,23 +1045,24 @@ def upload_template():
         placeholders=placeholders,
         uploaded_by=data.get('uploaded_by')
     )
-    
+
     db.session.add(template)
     db.session.commit()
-    
+
     return jsonify(template.to_dict()), 201
 
 @api_bp.route('/application-types', methods=['GET'])
 def list_application_types():
-    """List all application type configurations."""
-    types = ApplicationType.query.filter_by(is_active=True).all()
-    return jsonify([t.to_dict(include_sections=True) for t in types])
+"""List all application type configurations."""
+types = ApplicationType.query.filter_by(is_active=True).all()
+return jsonify([t.to_dict(include_sections=True) for t in types])
 
 @api_bp.route('/application-sections', methods=['GET'])
 def list_sections():
-    """List all available sections."""
-    sections = ApplicationSection.query.filter_by(is_active=True).all()
-    return jsonify([s.to_dict() for s in sections])
+"""List all available sections."""
+sections = ApplicationSection.query.filter_by(is_active=True).all()
+return jsonify([s.to_dict() for s in sections])
+
 ```
 
 ---
@@ -1061,14 +1072,15 @@ def list_sections():
 ### Creating a New Application
 
 ```
+
 Step 1: User selects application type
 → GET /application-types
-← Returns: { 
-    code: "contractor_with_location",
-    template_id: 42,
-    enabled_sections: ["business_info", "operations", "location"],
-    available_coverages: ["property", "liability", "crime"]
-  }
+← Returns: {
+code: "contractor_with_location",
+template_id: 42,
+enabled_sections: ["business_info", "operations", "location"],
+available_coverages: ["property", "liability", "crime"]
+}
 
 Admin UI → Application Types → New
 
@@ -1083,31 +1095,31 @@ Admin UI → Application Types → New
 
 3. Configure Sections (Drag to reorder):
    ☑ Business Information
-       ├─ Broker Info Form
-       ├─ Insured Details Form
-       └─ Policy Info Form
-   
+   ├─ Broker Info Form
+   ├─ Insured Details Form
+   └─ Policy Info Form
+
    ☑ Operations & Revenue
-       ├─ Revenue Breakdown Table (10 rows)
-       ├─ Subcontracting Details
-       ├─ Experience Fields
-       └─ Employee Information
-   
+   ├─ Revenue Breakdown Table (10 rows)
+   ├─ Subcontracting Details
+   ├─ Experience Fields
+   └─ Employee Information
+
    ☐ Location & Premises (UNCHECKED - This is skipped!)
-       ├─ Address Form
-       ├─ Building Details
-       └─ Protection Systems
-   
+   ├─ Address Form
+   ├─ Building Details
+   └─ Protection Systems
+
    ☑ Insurance History
-       ├─ Current Policies Table
-       ├─ Claims History Table
-       └─ Declination Questions
-   
+   ├─ Current Policies Table
+   ├─ Claims History Table
+   └─ Declination Questions
+
    ☑ Coverage Schedule
-       ├─ Property Coverage Form
-       ├─ Liability Coverage Form
-       ├─ Crime Coverage Form (optional)
-       └─ Cyber Coverage Form (optional)
+   ├─ Property Coverage Form
+   ├─ Liability Coverage Form
+   ├─ Crime Coverage Form (optional)
+   └─ Cyber Coverage Form (optional)
 
 4. Available Coverages:
    ☑ Property (default)
@@ -1118,11 +1130,13 @@ Admin UI → Application Types → New
 5. Save → Done!
 
 Result:
+
 - New application type immediately available
 - Wizard renders with only selected sections
 - Each section shows its configured components
 - Template engine maps to correct placeholders
 - ZERO code changes needed!
+
 ```
 
 ---
@@ -1132,79 +1146,83 @@ Result:
 ### Example 1: "Operations & Revenue" Section
 
 ```
+
 Section Configuration:
 {
-  "code": "operations",
-  "name": "Operations & Revenue",
-  "components": [
-    {
-      "component_id": 5,
-      "code": "revenue_breakdown_table",
-      "order": 1,
-      "required": true
-    },
-    {
-      "component_id": 6,
-      "code": "subcontracting_details",
-      "order": 2,
-      "required": false
-    },
-    {
-      "component_id": 7,
-      "code": "experience_fields",
-      "order": 3,
-      "required": true
-    },
-    {
-      "component_id": 8,
-      "code": "employee_information",
-      "order": 4,
-      "required": true,
-      "conditional_logic": {
-        "show_if": "operations.has_employees === true"
-      }
-    }
-  ]
+"code": "operations",
+"name": "Operations & Revenue",
+"components": [
+{
+"component_id": 5,
+"code": "revenue_breakdown_table",
+"order": 1,
+"required": true
+},
+{
+"component_id": 6,
+"code": "subcontracting_details",
+"order": 2,
+"required": false
+},
+{
+"component_id": 7,
+"code": "experience_fields",
+"order": 3,
+"required": true
+},
+{
+"component_id": 8,
+"code": "employee_information",
+"order": 4,
+"required": true,
+"conditional_logic": {
+"show_if": "operations.has_employees === true"
 }
+}
+]
+}
+
 ```
 
 ### Example 2: "Property Coverage" Component
 
 ```
+
 Component Configuration:
 {
-  "code": "property_coverage_form",
-  "name": "Property Coverage",
-  "component_type": "form",
-  "vue_component_name": "PropertyCoverageForm",
-  "composed_of": [
-    {
-      "component_id": 25,
-      "code": "limit_selector",
-      "props": { "label": "Building Limit", "min": 0, "max": 10000000 }
-    },
-    {
-      "component_id": 25,  // Same component, different props!
-      "code": "limit_selector",
-      "props": { "label": "Equipment Limit", "min": 0, "max": 5000000 }
-    },
-    {
-      "component_id": 26,
-      "code": "deductible_selector",
-      "props": { "options": [1000, 2500, 5000, 10000] }
-    },
-    {
-      "component_id": 27,
-      "code": "perils_checklist",
-      "props": { "available": ["Fire", "Wind", "Water", "Theft"] }
-    }
-  ]
+"code": "property_coverage_form",
+"name": "Property Coverage",
+"component_type": "form",
+"vue_component_name": "PropertyCoverageForm",
+"composed_of": [
+{
+"component_id": 25,
+"code": "limit_selector",
+"props": { "label": "Building Limit", "min": 0, "max": 10000000 }
+},
+{
+"component_id": 25, // Same component, different props!
+"code": "limit_selector",
+"props": { "label": "Equipment Limit", "min": 0, "max": 5000000 }
+},
+{
+"component_id": 26,
+"code": "deductible_selector",
+"props": { "options": [1000, 2500, 5000, 10000] }
+},
+{
+"component_id": 27,
+"code": "perils_checklist",
+"props": { "available": ["Fire", "Wind", "Water", "Theft"] }
+}
+]
 }
 Step 5: User fills form and clicks "Generate"
 → POST /commercial-applications/:id/generate
-  Body: { uploaded_by: "user@example.com" }
+Body: { uploaded_by: "user@example.com" }
 
 Step 6: Backend processes
+
 - Loads application (with form_data)
 - Loads template (from application.template_id)
 - TemplateEngine extracts placeholders
@@ -1212,6 +1230,7 @@ Step 6: Backend processes
 - Fills template
 - Saves document
 - Returns download link
+
 ```
 
 ---
@@ -1288,15 +1307,18 @@ Step 6: Backend processes
 
 ### Old Way (Current System)
 ```
+
 1. Create Step5Premises.vue with v-if="applicationType !== 'contractor_no_location'"
 2. Add 477 lines to document_generator.py: _build_contractor_no_location_doc()
 3. Update ApplicationWizard.vue to handle new type
 4. Test all edge cases
 5. Deploy code changes
+
 ```
 
 ### New Way (Modular System)
 ```
+
 1. Admin UI → Application Types → New
 2. Name: "Contractors (No Business Location)"
 3. Code: "contractor_no_location"
@@ -1310,6 +1332,7 @@ Step 6: Backend processes
 6. Available Coverages: (same as "With Location")
 7. Save
 8. Done! No code deployment needed.
+
 ```
 
 ---
@@ -1341,18 +1364,20 @@ Step 6: Backend processes
 
 ### Template Placeholder Conventions
 ```
+
 Standard format: {{section.field}}
 Examples:
-  {{broker_info.name}}
-  {{insured_info.address}}
-  {{coverage.property.building_limit}}
-  {{operations.revenue_breakdown.0.operation}}  # Array index
+{{broker_info.name}}
+{{insured_info.address}}
+{{coverage.property.building_limit}}
+{{operations.revenue_breakdown.0.operation}} # Array index
 
 Special placeholders:
-  {{_today}}  → Current date
-  {{_app_id}} → Application ID
-  {{_client_name}} → Client name
-```
+{{_today}} → Current date
+{{_app_id}} → Application ID
+{{_client_name}} → Client name
+
+````
 
 ### Field Schema Format (JSON)
 ```json
@@ -1385,9 +1410,10 @@ Special placeholders:
     }
   ]
 }
-```
+````
 
 ### Backward Compatibility
+
 - Keep `application_type` VARCHAR field (legacy support)
 - Add `application_type_id` INTEGER (new system)
 - Old applications work with old generator
@@ -1399,18 +1425,22 @@ Special placeholders:
 ## Success Metrics
 
 ### Development Efficiency
+
 - **Before**: 2-3 weeks to add new application type (coding + testing)
 - **After**: 30 minutes (admin UI configuration only)
 
 ### Code Maintainability
+
 - **Before**: 477 lines × N application types
 - **After**: 0 lines per type (all in data)
 
 ### Template Flexibility
+
 - **Before**: Developer must update code to change template
 - **After**: Admin uploads new template, done
 
 ### Section Reusability
+
 - **Before**: "Operations" section duplicated 5 times
 - **After**: 1 "Operations" section, used everywhere
 

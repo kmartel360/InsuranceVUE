@@ -32,19 +32,17 @@ const confirm = useConfirm();
 const expandedPolicies = ref<Record<string, boolean>>({});
 
 // Historical policy toggle
-const ACTIVE_STATUSES = new Set(['active']);
+const ACTIVE_STATUSES = new Set(["active"]);
 const activePolicies = computed(() =>
-  props.policies.filter(p => ACTIVE_STATUSES.has(p.policy_status))
+  props.policies.filter((p) => ACTIVE_STATUSES.has(p.policy_status)),
 );
 const historicalPolicies = computed(() =>
-  props.policies.filter(p => !ACTIVE_STATUSES.has(p.policy_status))
+  props.policies.filter((p) => !ACTIVE_STATUSES.has(p.policy_status)),
 );
 // Default open when the client has no active policies (e.g. all cancelled)
 const showHistorical = ref(false);
 const displayedPolicies = computed(() =>
-  showHistorical.value || activePolicies.value.length === 0
-    ? props.policies
-    : activePolicies.value
+  showHistorical.value || activePolicies.value.length === 0 ? props.policies : activePolicies.value,
 );
 
 // Policy dialogs
@@ -430,7 +428,9 @@ defineExpose({ openNewPolicy, openShortRate });
             />
             <Button
               icon="pi pi-calendar-plus"
-              :severity="isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'"
+              :severity="
+                isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'
+              "
               outlined
               rounded
               class="h-11 w-11 shrink-0"
@@ -691,7 +691,11 @@ defineExpose({ openNewPolicy, openShortRate });
                   text
                   rounded
                   size="small"
-                  :severity="isRenewable(p.expiry_date) && p.policy_status === 'active' ? 'warn' : 'secondary'"
+                  :severity="
+                    isRenewable(p.expiry_date) && p.policy_status === 'active'
+                      ? 'warn'
+                      : 'secondary'
+                  "
                   :disabled="p.policy_status !== 'active'"
                   aria-label="Renew Policy"
                   v-tooltip.top="isRenewable(p.expiry_date) ? 'Renew Policy (due)' : 'Renew Policy'"

@@ -10,6 +10,7 @@
 The current commercial insurance application system uses a hardcoded 8-step wizard implemented in Vue.js components. Each step contains multiple logical sections that group related form fields. The wizard collects approximately 200+ data points across various business, operational, insurance, and property-related categories.
 
 This document analyzes the existing structure to identify:
+
 - **8 Application Components** (wizard steps)
 - **35+ Reusable Sections** (form field groupings within steps)
 - **200+ Individual Fields** with their data types and validation rules
@@ -42,12 +43,14 @@ This document analyzes the existing structure to identify:
 ## Application Components (Wizard Steps)
 
 ### Component 1: Business Information
+
 **Component Code:** `business_information`  
 **Order:** 1  
 **Description:** Captures broker details, insured party information, and policy term requirements  
 **File:** `Step1Business.vue` (512 lines)
 
 **Sections Within Component:**
+
 1. **Brokerage Information** (section: `broker_info_basic`)
 2. **Broker Declaration** (section: `broker_declaration`)
 3. **Customer Information** (section: `customer_info`)
@@ -62,12 +65,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 2: Operations & Revenue
+
 **Component Code:** `operations_revenue`  
 **Order:** 2  
 **Description:** Captures business operations, revenue breakdown, subcontracting details, and experience  
 **File:** `Step2Operations.vue`
 
 **Sections Within Component:**
+
 1. **Operations Description** (section: `operations_description`)
 2. **Revenue Breakdown** (section: `revenue_breakdown_table`)
 3. **Work Distribution** (section: `work_distribution`)
@@ -80,12 +85,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 3: Insurance History
+
 **Component Code:** `insurance_history`  
 **Order:** 3  
 **Description:** Captures current policy details, other insurance, claims history, and insurance status  
 **File:** `Step3InsuranceHistory.vue`
 
 **Sections Within Component:**
+
 1. **Current/Expiring Policy** (section: `current_policy`)
 2. **Other Insurance Policies** (section: `other_policies_list`)
 3. **Claims History** (section: `claims_history`)
@@ -96,12 +103,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 4: Other Exposures
+
 **Component Code:** `other_exposures`  
 **Order:** 4  
 **Description:** Captures high-hazard operations, cross-border work, design exposure, and XCU work  
 **File:** `Step4OtherExposures.vue`
 
 **Sections Within Component:**
+
 1. **High-Hazard Operations Checklist** (section: `high_hazard_operations`)
 2. **Cross-Border Work** (section: `cross_border_work`)
 3. **Design & Professional Services** (section: `design_exposure`)
@@ -112,12 +121,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 5: Location & Premises
+
 **Component Code:** `location_premises`  
 **Order:** 5  
 **Description:** Captures property location, construction details, fire/crime protection, occupancy, and renovations  
 **File:** `Step5Premises.vue`
 
 **Sections Within Component:**
+
 1. **Physical Address** (section: `physical_address_form`)
 2. **Construction Details** (section: `construction_details`)
 3. **Building Updates** (section: `building_updates`)
@@ -133,12 +144,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 6: Additional Parties
+
 **Component Code:** `additional_parties`  
 **Order:** 6  
 **Description:** Captures mortgagees, loss payees, additional insureds, and tenancy information  
 **File:** `Step6AdditionalParties.vue`
 
 **Sections Within Component:**
+
 1. **Mortgagees** (section: `mortgagees_list`)
 2. **Loss Payees** (section: `loss_payees_list`)
 3. **Additional Insureds** (section: `additional_insureds_list`)
@@ -149,12 +162,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 7: Coverage Schedule
+
 **Component Code:** `coverage_schedule`  
 **Order:** 7  
 **Description:** Captures detailed coverage selections across property, liability, crime, and specialty coverages  
 **File:** `Step7Coverage.vue`
 
 **Sections Within Component:**
+
 1. **Property Coverage** (section: `property_coverage`)
 2. **Multi-Peril Coverage** (section: `multi_peril_coverage`)
 3. **Business Interruption** (section: `business_interruption`)
@@ -167,12 +182,14 @@ This document analyzes the existing structure to identify:
 ---
 
 ### Component 8: Review & Declarations
+
 **Component Code:** `review_declarations`  
 **Order:** 8  
 **Description:** Final review of all entered data and applicant signature/declarations  
 **File:** `Step8Review.vue`
 
 **Sections Within Component:**
+
 1. **Application Review** (section: `application_review`)
 2. **Declarations** (section: `applicant_declarations`)
 3. **Risk Recommendation** (section: `broker_recommendation`)
@@ -188,12 +205,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ### High Reusability Sections (Used in Multiple Application Types)
 
 #### Section: Mailing Address Form
+
 **Section Code:** `mailing_address_form`  
 **Section Type:** `form_group`  
 **Description:** Standard mailing address capture with Canadian address validation  
 **Used In Components:** `business_information`, potentially other application types
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -203,7 +222,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Address",
       "required": true,
       "placeholder": "Street address",
-      "validation": {"min_length": 5}
+      "validation": { "min_length": 5 }
     },
     {
       "name": "city",
@@ -224,7 +243,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Postal Code",
       "required": true,
       "placeholder": "A1A 1A1",
-      "validation": {"pattern": "^[A-Z]\\d[A-Z] \\d[A-Z]\\d$"}
+      "validation": { "pattern": "^[A-Z]\\d[A-Z] \\d[A-Z]\\d$" }
     },
     {
       "name": "country",
@@ -238,6 +257,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ```
 
 **Placeholder Map:**
+
 ```json
 {
   "mailing_address": "{{mailing_address}}",
@@ -251,12 +271,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Physical Address Form
+
 **Section Code:** `physical_address_form`  
 **Section Type:** `form_group`  
 **Description:** Physical location address (similar to mailing but for premises)  
 **Used In Components:** `location_premises`
 
 **Field Schema:** (Similar structure to `mailing_address_form` but with different field name prefix)
+
 ```json
 {
   "fields": [
@@ -265,7 +287,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "text",
       "label": "Physical Address",
       "required": true
-    },
+    }
     // ... same structure as mailing_address_form
   ]
 }
@@ -274,12 +296,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Contact Information
+
 **Section Code:** `contact_info`  
 **Section Type:** `form_group`  
 **Description:** Phone, fax, email, website  
 **Used In Components:** `business_information`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -289,7 +313,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Phone",
       "required": true,
       "placeholder": "(555) 555-5555",
-      "validation": {"pattern": "^\\(\\d{3}\\) \\d{3}-\\d{4}$"}
+      "validation": { "pattern": "^\\(\\d{3}\\) \\d{3}-\\d{4}$" }
     },
     {
       "name": "fax",
@@ -302,7 +326,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "email",
       "label": "Email",
       "required": false,
-      "validation": {"format": "email"}
+      "validation": { "format": "email" }
     },
     {
       "name": "website",
@@ -317,12 +341,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Revenue Breakdown Table
+
 **Section Code:** `revenue_breakdown_table`  
 **Section Type:** `repeater`  
 **Description:** Table for entering operation types and corresponding revenue amounts  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "type": "repeater",
@@ -341,13 +367,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "currency",
       "label": "Annual Revenue",
       "required": true,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     }
   ]
 }
 ```
 
 **Placeholder Map:**
+
 ```json
 {
   "revenue_breakdown[0].operation": "{{revenue_line_1_operation}}",
@@ -361,12 +388,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Claims History
+
 **Section Code:** `claims_history`  
 **Section Type:** `repeater`  
 **Description:** List of previous insurance claims with date, type, amount  
 **Used In Components:** `insurance_history`
 
 **Field Schema:**
+
 ```json
 {
   "type": "repeater",
@@ -413,12 +442,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ### Medium Reusability Sections (Contractor-Specific but Common)
 
 #### Section: Brokerage Information Basic
+
 **Section Code:** `broker_info_basic`  
 **Section Type:** `form_group`  
 **Description:** Broker details for application header  
 **Used In Components:** `business_information`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -452,6 +483,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ```
 
 **Placeholder Map:**
+
 ```json
 {
   "date": "{{broker_date}}",
@@ -464,12 +496,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Broker Declaration
+
 **Section Code:** `broker_declaration`  
 **Section Type:** `form_group`  
 **Description:** Broker attestation about knowing the applicant  
 **Used In Components:** `business_information`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -478,7 +512,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "Known Applicant Since (Month)",
       "required": false,
-      "validation": {"min": 1, "max": 12},
+      "validation": { "min": 1, "max": 12 },
       "placeholder": "MM"
     },
     {
@@ -508,12 +542,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Business Details
+
 **Section Code:** `business_details`  
 **Section Type:** `form_group`  
 **Description:** Business name, type, establishment year, tax numbers  
 **Used In Components:** `business_information`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -528,19 +564,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "select",
       "label": "Business Type",
       "required": true,
-      "options": [
-        "Sole Proprietorship",
-        "Partnership",
-        "Corporation",
-        "Limited Liability Company"
-      ]
+      "options": ["Sole Proprietorship", "Partnership", "Corporation", "Limited Liability Company"]
     },
     {
       "name": "year_established",
       "type": "number",
       "label": "Year Established",
       "required": true,
-      "validation": {"min": 1800, "max": 2030}
+      "validation": { "min": 1800, "max": 2030 }
     },
     {
       "name": "cra_business_number",
@@ -556,12 +587,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Operations Description
+
 **Section Code:** `operations_description`  
 **Section Type:** `textarea`  
 **Description:** Narrative description of business operations  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -578,6 +611,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ```
 
 **Placeholder Map:**
+
 ```json
 {
   "description": "{{operations_description}}"
@@ -587,12 +621,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Work Distribution
+
 **Section Code:** `work_distribution`  
 **Section Type:** `form_group`  
 **Description:** Percentage breakdown of new vs repair work, subcontracting  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -601,7 +637,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "% New Work",
       "required": true,
-      "validation": {"min": 0, "max": 100},
+      "validation": { "min": 0, "max": 100 },
       "suffix": "%"
     },
     {
@@ -609,7 +645,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "% Repair/Renovation Work",
       "required": true,
-      "validation": {"min": 0, "max": 100},
+      "validation": { "min": 0, "max": 100 },
       "suffix": "%"
     },
     {
@@ -617,7 +653,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "% Work Subcontracted",
       "required": true,
-      "validation": {"min": 0, "max": 100},
+      "validation": { "min": 0, "max": 100 },
       "suffix": "%"
     }
   ]
@@ -627,12 +663,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Subcontracting Details
+
 **Section Code:** `subcontracting_details`  
 **Section Type:** `form_group`  
 **Description:** Subcontractor requirements and management  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -667,12 +705,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Business Experience
+
 **Section Code:** `business_experience`  
 **Section Type:** `form_group`  
 **Description:** Years in business, experience in operations  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -681,14 +721,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "Years in Business Under Current Name",
       "required": true,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     },
     {
       "name": "years_experience_in_operations",
       "type": "number",
       "label": "Principal's Years of Experience in These Operations",
       "required": true,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     },
     {
       "name": "operated_under_different_name",
@@ -704,12 +744,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Employee Information
+
 **Section Code:** `employee_info`  
 **Section Type:** `form_group`  
 **Description:** Number of employees and WSIB account  
 **Used In Components:** `operations_revenue`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -718,21 +760,21 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "Full-Time Employees",
       "required": true,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     },
     {
       "name": "part_time",
       "type": "number",
       "label": "Part-Time Employees",
       "required": false,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     },
     {
       "name": "seasonal",
       "type": "number",
       "label": "Seasonal Employees",
       "required": false,
-      "validation": {"min": 0}
+      "validation": { "min": 0 }
     },
     {
       "name": "wsib_account_number",
@@ -747,12 +789,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Current Policy
+
 **Section Code:** `current_policy`  
 **Section Type:** `form_group`  
 **Description:** Details of existing/expiring insurance policy  
 **Used In Components:** `insurance_history`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -807,12 +851,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Insurance Status
+
 **Section Code:** `insurance_status`  
 **Section Type:** `form_group`  
 **Description:** New venture, without insurance, cancellation status  
 **Used In Components:** `insurance_history`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -854,50 +900,53 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ### Low Reusability / Specialized Sections
 
 #### Section: High-Hazard Operations Checklist
+
 **Section Code:** `high_hazard_operations`  
 **Section Type:** `checkbox_group`  
 **Description:** 25+ specialized operation types requiring additional underwriting  
 **Used In Components:** `other_exposures`
 
 **Field Schema:**
+
 ```json
 {
   "type": "checkbox_group",
   "fields": [
-    {"name": "airport", "label": "Airport work"},
-    {"name": "alarm_system", "label": "Alarm System installation"},
-    {"name": "asbestos", "label": "Asbestos abatement"},
-    {"name": "blasting", "label": "Blasting operations"},
-    {"name": "bridge_dam", "label": "Bridge or dam construction"},
-    {"name": "caisson", "label": "Caisson work"},
-    {"name": "cranes", "label": "Cranes over 5 tons"},
-    {"name": "demolition", "label": "Demolition work"},
-    {"name": "dock", "label": "Dock/marine work"},
-    {"name": "excavation", "label": "Excavation over 15 feet"},
-    {"name": "explosives", "label": "Explosives handling"},
-    {"name": "fire_restoration", "label": "Fire/smoke restoration"},
-    {"name": "gas_oil", "label": "Gas/Oil facilities"},
-    {"name": "hot_tarring", "label": "Hot tar roofing"},
-    {"name": "land_clearing", "label": "Land clearing"},
-    {"name": "mould", "label": "Mould remediation"},
-    {"name": "pesticides", "label": "Pesticide application"},
-    {"name": "pile_driving", "label": "Pile driving"},
-    {"name": "raising_moving", "label": "Raising/moving buildings"},
-    {"name": "shoring", "label": "Shoring/underpinning"},
-    {"name": "snow_removal", "label": "Snow removal (commercial)"},
-    {"name": "sprinkler_system", "label": "Sprinkler system installation"},
-    {"name": "tunneling", "label": "Tunneling work"},
-    {"name": "underpinning", "label": "Underpinning"},
-    {"name": "welding", "label": "Welding/cutting"}
+    { "name": "airport", "label": "Airport work" },
+    { "name": "alarm_system", "label": "Alarm System installation" },
+    { "name": "asbestos", "label": "Asbestos abatement" },
+    { "name": "blasting", "label": "Blasting operations" },
+    { "name": "bridge_dam", "label": "Bridge or dam construction" },
+    { "name": "caisson", "label": "Caisson work" },
+    { "name": "cranes", "label": "Cranes over 5 tons" },
+    { "name": "demolition", "label": "Demolition work" },
+    { "name": "dock", "label": "Dock/marine work" },
+    { "name": "excavation", "label": "Excavation over 15 feet" },
+    { "name": "explosives", "label": "Explosives handling" },
+    { "name": "fire_restoration", "label": "Fire/smoke restoration" },
+    { "name": "gas_oil", "label": "Gas/Oil facilities" },
+    { "name": "hot_tarring", "label": "Hot tar roofing" },
+    { "name": "land_clearing", "label": "Land clearing" },
+    { "name": "mould", "label": "Mould remediation" },
+    { "name": "pesticides", "label": "Pesticide application" },
+    { "name": "pile_driving", "label": "Pile driving" },
+    { "name": "raising_moving", "label": "Raising/moving buildings" },
+    { "name": "shoring", "label": "Shoring/underpinning" },
+    { "name": "snow_removal", "label": "Snow removal (commercial)" },
+    { "name": "sprinkler_system", "label": "Sprinkler system installation" },
+    { "name": "tunneling", "label": "Tunneling work" },
+    { "name": "underpinning", "label": "Underpinning" },
+    { "name": "welding", "label": "Welding/cutting" }
   ]
 }
 ```
 
 **Placeholder Map:** Each checkbox maps to a checkbox symbol in template
+
 ```json
 {
   "airport": "{{high_hazard_airport_checkbox}}",
-  "alarm_system": "{{high_hazard_alarm_checkbox}}",
+  "alarm_system": "{{high_hazard_alarm_checkbox}}"
   // ... etc
 }
 ```
@@ -905,12 +954,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Cross-Border Work
+
 **Section Code:** `cross_border_work`  
 **Section Type:** `form_group`  
 **Description:** USA and foreign work exposure questions  
 **Used In Components:** `other_exposures`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -926,7 +977,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "% of Revenue from USA Work",
       "required": false,
       "suffix": "%",
-      "conditional": {"field": "has_usa_work", "value": true}
+      "conditional": { "field": "has_usa_work", "value": true }
     },
     {
       "name": "has_foreign_work",
@@ -939,7 +990,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "text",
       "label": "Which countries?",
       "required": false,
-      "conditional": {"field": "has_foreign_work", "value": true}
+      "conditional": { "field": "has_foreign_work", "value": true }
     }
   ]
 }
@@ -948,12 +999,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Design Exposure
+
 **Section Code:** `design_exposure`  
 **Section Type:** `form_group`  
 **Description:** Professional/engineering services questions  
 **Used In Components:** `other_exposures`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -982,12 +1035,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: XCU Exposure
+
 **Section Code:** `xcu_exposure`  
 **Section Type:** `form_group`  
 **Description:** Explosion, collapse, underground damage exposure  
 **Used In Components:** `other_exposures`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -1006,12 +1061,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Construction Details
+
 **Section Code:** `construction_details`  
 **Section Type:** `nested_group`  
 **Description:** Building construction characteristics  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1021,7 +1078,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "Year Built",
       "required": true,
-      "validation": {"min": 1800, "max": 2030}
+      "validation": { "min": 1800, "max": 2030 }
     },
     {
       "name": "sq_ft",
@@ -1035,7 +1092,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "number",
       "label": "Number of Stories",
       "required": true,
-      "validation": {"min": 1, "max": 100}
+      "validation": { "min": 1, "max": 100 }
     },
     {
       "name": "exterior_walls",
@@ -1129,12 +1186,13 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ```
 
 **Placeholder Map:**
+
 ```json
 {
   "year_built": "{{construction_year_built}}",
   "sq_ft": "{{construction_sq_ft}}",
   "stories": "{{construction_stories}}",
-  "exterior_walls": "{{construction_exterior_walls}}",
+  "exterior_walls": "{{construction_exterior_walls}}"
   // ... etc
 }
 ```
@@ -1142,12 +1200,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Building Updates
+
 **Section Code:** `building_updates`  
 **Section Type:** `nested_group`  
 **Description:** Tracking updates to electrical, plumbing, heating, roof  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1212,12 +1272,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Fire Protection
+
 **Section Code:** `fire_protection`  
 **Section Type:** `nested_group`  
 **Description:** Fire hydrants, sprinklers, alarms, extinguishers  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1261,7 +1323,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "% of Building Sprinklered",
       "required": false,
       "suffix": "%",
-      "conditional": {"field": "has_sprinkler", "value": true}
+      "conditional": { "field": "has_sprinkler", "value": true }
     },
     {
       "name": "sprinkler_design_occupancy",
@@ -1269,7 +1331,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Sprinkler Design Occupancy",
       "required": false,
       "options": ["Light Hazard", "Ordinary Hazard Group 1", "Ordinary Hazard Group 2"],
-      "conditional": {"field": "has_sprinkler", "value": true}
+      "conditional": { "field": "has_sprinkler", "value": true }
     },
     {
       "name": "standpipe_and_hose",
@@ -1291,12 +1353,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Crime Protection
+
 **Section Code:** `crime_protection`  
 **Section Type:** `nested_group`  
 **Description:** Burglar alarms, safes, security measures  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1321,7 +1385,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Safe Class",
       "required": false,
       "options": ["C", "E", "ER", "TL-15", "TL-30", "TRTL-30"],
-      "conditional": {"field": "safe_type", "value": ["Burglary-Resistant", "Both"]}
+      "conditional": { "field": "safe_type", "value": ["Burglary-Resistant", "Both"] }
     },
     {
       "name": "other_protection",
@@ -1337,12 +1401,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Occupancy Details
+
 **Section Code:** `occupancy_details`  
 **Section Type:** `nested_group`  
 **Description:** How the property is occupied, tenants, vacancy  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1374,9 +1440,9 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Other Occupants",
       "required": false,
       "fields": [
-        {"name": "tenant_name", "type": "text", "label": "Tenant Name"},
-        {"name": "occupancy_type", "type": "text", "label": "Type of Occupancy"},
-        {"name": "sq_ft", "type": "number", "label": "Sq Ft", "suffix": "sq ft"}
+        { "name": "tenant_name", "type": "text", "label": "Tenant Name" },
+        { "name": "occupancy_type", "type": "text", "label": "Type of Occupancy" },
+        { "name": "sq_ft", "type": "number", "label": "Sq Ft", "suffix": "sq ft" }
       ]
     },
     {
@@ -1391,14 +1457,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Vacant Sq Ft",
       "required": false,
       "suffix": "sq ft",
-      "conditional": {"field": "portion_vacant", "value": true}
+      "conditional": { "field": "portion_vacant", "value": true }
     },
     {
       "name": "vacancy_reason",
       "type": "text",
       "label": "Reason for Vacancy",
       "required": false,
-      "conditional": {"field": "portion_vacant", "value": true}
+      "conditional": { "field": "portion_vacant", "value": true }
     },
     {
       "name": "vacancy_duration",
@@ -1406,7 +1472,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Expected Duration of Vacancy",
       "required": false,
       "options": ["< 30 days", "30-60 days", "60-90 days", "> 90 days"],
-      "conditional": {"field": "portion_vacant", "value": true}
+      "conditional": { "field": "portion_vacant", "value": true }
     }
   ]
 }
@@ -1415,12 +1481,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Adjacent Exposures
+
 **Section Code:** `adjacent_exposures`  
 **Section Type:** `nested_group`  
 **Description:** Details of buildings/operations adjacent to insured property  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1496,12 +1564,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Renovation Details
+
 **Section Code:** `renovation_details`  
 **Section Type:** `nested_group`  
 **Description:** Planned or ongoing renovation information  
 **Used In Components:** `location_premises`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1517,14 +1587,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "date",
       "label": "Start Date",
       "required": false,
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "completion_date",
       "type": "date",
       "label": "Expected Completion Date",
       "required": false,
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "description",
@@ -1532,14 +1602,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Description of Work",
       "required": false,
       "rows": 3,
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "structural_work",
       "type": "switch",
       "label": "Involves structural work?",
       "required": false,
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "structural_details",
@@ -1547,14 +1617,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Structural Work Details",
       "required": false,
       "rows": 2,
-      "conditional": {"field": "structural_work", "value": true}
+      "conditional": { "field": "structural_work", "value": true }
     },
     {
       "name": "renovation_value",
       "type": "currency",
       "label": "Value of Renovations",
       "required": false,
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "occupied_during",
@@ -1562,7 +1632,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Building occupied during renovations?",
       "required": false,
       "options": ["Yes", "No", "Partial"],
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "performed_by",
@@ -1570,14 +1640,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "label": "Work Performed By",
       "required": false,
       "options": ["Insured", "Licensed Contractors", "Mix of Both"],
-      "conditional": {"field": "will_renovate", "value": true}
+      "conditional": { "field": "will_renovate", "value": true }
     },
     {
       "name": "contractors_have_cgl",
       "type": "switch",
       "label": "Contractors have CGL insurance?",
       "required": false,
-      "conditional": {"field": "performed_by", "value": ["Licensed Contractors", "Mix of Both"]}
+      "conditional": { "field": "performed_by", "value": ["Licensed Contractors", "Mix of Both"] }
     }
   ]
 }
@@ -1586,12 +1656,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Mortgagees List
+
 **Section Code:** `mortgagees_list`  
 **Section Type:** `repeater`  
 **Description:** List of mortgage holders with interest in property  
 **Used In Components:** `additional_parties`
 
 **Field Schema:**
+
 ```json
 {
   "type": "repeater",
@@ -1622,6 +1694,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Loss Payees List
+
 **Section Code:** `loss_payees_list`  
 **Section Type:** `repeater`  
 **Description:** List of parties to be paid in event of loss  
@@ -1632,6 +1705,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Additional Insureds List
+
 **Section Code:** `additional_insureds_list`  
 **Section Type:** `repeater`  
 **Description:** Parties to be added as additional insureds on liability policy  
@@ -1642,12 +1716,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Tenancy Information
+
 **Section Code:** `tenancy_info`  
 **Section Type:** `form_group`  
 **Description:** Details if insured is a tenant  
 **Used In Components:** `additional_parties`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -1662,14 +1738,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "switch",
       "label": "Has lease been reviewed for hold harmless/indemnity clauses?",
       "required": false,
-      "conditional": {"field": "is_tenant", "value": true}
+      "conditional": { "field": "is_tenant", "value": true }
     },
     {
       "name": "landlord_name",
       "type": "text",
       "label": "Landlord Name",
       "required": false,
-      "conditional": {"field": "is_tenant", "value": true}
+      "conditional": { "field": "is_tenant", "value": true }
     }
   ]
 }
@@ -1678,12 +1754,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Property Coverage
+
 **Section Code:** `property_coverage`  
 **Section Type:** `nested_group`  
 **Description:** Building and contents coverage limits and options  
 **Used In Components:** `coverage_schedule`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1739,12 +1817,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Liability Coverage
+
 **Section Code:** `liability_coverage`  
 **Section Type:** `nested_group`  
 **Description:** Commercial general liability coverage options  
 **Used In Components:** `coverage_schedule`
 
 **Field Schema:**
+
 ```json
 {
   "type": "nested_group",
@@ -1754,25 +1834,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "select",
       "label": "CGL General Aggregate Limit",
       "required": false,
-      "options": [
-        "$1,000,000",
-        "$2,000,000",
-        "$3,000,000",
-        "$5,000,000",
-        "$10,000,000"
-      ]
+      "options": ["$1,000,000", "$2,000,000", "$3,000,000", "$5,000,000", "$10,000,000"]
     },
     {
       "name": "occurrence_limit",
       "type": "select",
       "label": "Per Occurrence Limit",
       "required": false,
-      "options": [
-        "$1,000,000",
-        "$2,000,000",
-        "$3,000,000",
-        "$5,000,000"
-      ]
+      "options": ["$1,000,000", "$2,000,000", "$3,000,000", "$5,000,000"]
     },
     {
       "name": "tenants_legal",
@@ -1828,13 +1897,7 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
       "type": "select",
       "label": "Umbrella Liability Limit",
       "required": false,
-      "options": [
-        "None",
-        "$1,000,000",
-        "$2,000,000",
-        "$5,000,000",
-        "$10,000,000"
-      ]
+      "options": ["None", "$1,000,000", "$2,000,000", "$5,000,000", "$10,000,000"]
     }
   ]
 }
@@ -1843,12 +1906,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Applicant Declarations
+
 **Section Code:** `applicant_declarations`  
 **Section Type:** `form_group`  
 **Description:** Signature and attestation fields  
 **Used In Components:** `review_declarations`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -1873,12 +1938,14 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ---
 
 #### Section: Broker Recommendation
+
 **Section Code:** `broker_recommendation`  
 **Section Type:** `form_group`  
 **Description:** Broker's recommendation to bind or decline risk  
 **Used In Components:** `review_declarations`
 
 **Field Schema:**
+
 ```json
 {
   "fields": [
@@ -1905,11 +1972,13 @@ Below is a detailed breakdown of each reusable section identified in the wizard,
 ## Template Placeholder Mapping Summary
 
 ### Mapping Pattern
+
 The document generator maps form field names to Word template placeholders using this pattern:
 
 **Pattern:** `{{section_prefix_field_name}}`
 
 **Examples:**
+
 - `broker_info.name` → `{{broker_name}}`
 - `insured_info.mailing_address` → `{{mailing_address}}`
 - `operations.description` → `{{operations_description}}`
@@ -1917,26 +1986,31 @@ The document generator maps form field names to Word template placeholders using
 - `coverage.liability.cgl_limit` → `{{liability_cgl_limit}}`
 
 ### Array/Repeater Mapping
+
 Arrays use indexed placeholders:
 
 **Pattern:** `{{section_field_index_property}}`
 
 **Examples:**
+
 - `revenue_breakdown[0].operation` → `{{revenue_line_1_operation}}`
 - `revenue_breakdown[0].revenue` → `{{revenue_line_1_amount}}`
 - `claims[0].claim_date` → `{{claim_1_date}}`
 - `mortgagees[0].name` → `{{mortgagee_1_name}}`
 
 ### Checkbox/Boolean Mapping
+
 Checkboxes render as Unicode symbols:
 
 **Pattern:** `{{field_name_checkbox}}`
 
 **Rendering:**
+
 - `true` → `☒` (checked box U+2612)
 - `false` → `☐` (empty box U+2610)
 
 **Examples:**
+
 - `high_hazard.operations.airport` → `{{high_hazard_airport_checkbox}}`
 - `coverage.liability.xcu_coverage` → `{{liability_xcu_checkbox}}`
 
@@ -1949,18 +2023,21 @@ Checkboxes render as Unicode symbols:
 **Recommended Strategy:** Hybrid approach combining database-driven configuration with existing hardcoded components for stability
 
 #### Phase 1: Catalog Existing (Current Task)
+
 - ✅ Create section records in `section_library` table for all 35+ sections
 - ✅ Create component records in `application_components` table for all 8 steps
 - ✅ Create junction records in `component_sections` linking sections to components
 - ⏳ Keep existing Vue components functional (Step1Business.vue, etc.)
 
 #### Phase 2: Gradual Migration
+
 - Build new dynamic form renderer component
 - Test with one wizard step at a time
 - Compare output between hardcoded and dynamic versions
 - Migrate when confidence is high
 
 #### Phase 3: Full Dynamic System
+
 - Replace hardcoded Step components with dynamic renderer
 - Load component/section configuration from database
 - Generate forms based on field_schema JSON
@@ -2005,6 +2082,7 @@ Checkboxes render as Unicode symbols:
 ```
 
 **For repeater sections:**
+
 ```json
 {
   "version": "1.0",
@@ -2030,6 +2108,7 @@ Checkboxes render as Unicode symbols:
 ```
 
 **For nested groups:**
+
 ```json
 {
   "version": "1.0",
@@ -2069,6 +2148,7 @@ Each section knows its own placeholder mappings, components inherit them.
 ### 4. Handling Arrays and Nested Objects
 
 **Challenge:** `form_data` has nested structures like:
+
 ```json
 {
   "location": {
@@ -2078,8 +2158,8 @@ Each section knows its own placeholder mappings, components inherit them.
     }
   },
   "revenue_breakdown": [
-    {"operation": "General Contracting", "revenue": 500000},
-    {"operation": "Renovations", "revenue": 200000}
+    { "operation": "General Contracting", "revenue": 500000 },
+    { "operation": "Renovations", "revenue": 200000 }
   ]
 }
 ```
@@ -2087,6 +2167,7 @@ Each section knows its own placeholder mappings, components inherit them.
 **Recommendation:**
 
 1. **Nested Objects:** Use dot notation in placeholder_map
+
    ```json
    {
      "location.construction.year_built": "{{construction_year_built}}",
@@ -2095,6 +2176,7 @@ Each section knows its own placeholder mappings, components inherit them.
    ```
 
 2. **Arrays:** Use templated placeholder names with index substitution
+
    ```json
    {
      "revenue_breakdown[{index}].operation": "{{revenue_line_{index}_operation}}",
@@ -2121,6 +2203,7 @@ Each section knows its own placeholder mappings, components inherit them.
 ```
 
 **Use for:**
+
 - Disabling steps until prerequisites are met
 - Validation before allowing progression
 - Dynamic step visibility
@@ -2128,6 +2211,7 @@ Each section knows its own placeholder mappings, components inherit them.
 ### 6. Section Reusability Tiers
 
 **Tier 1 - Universal (Use across all application types):**
+
 - `mailing_address_form`
 - `physical_address_form`
 - `contact_info`
@@ -2136,12 +2220,14 @@ Each section knows its own placeholder mappings, components inherit them.
 - `claims_history`
 
 **Tier 2 - Category-Specific (Contractors, Professional Services, etc.):**
+
 - `operations_description`
 - `revenue_breakdown_table`
 - `subcontracting_details`
 - `high_hazard_operations`
 
 **Tier 3 - Application-Specific (Single application type):**
+
 - `xcu_exposure` (Contractors only)
 - `renovation_details` (Property/Contractors)
 
@@ -2203,6 +2289,7 @@ src/components/forms/
 ```
 
 **DynamicFormField.vue props:**
+
 ```javascript
 props: {
   fieldConfig: Object,    // Field schema from database
@@ -2212,6 +2299,7 @@ props: {
 ```
 
 **Field type mapping:**
+
 - `text` → `v-text-field`
 - `number` → `v-text-field type="number"`
 - `currency` → `v-text-field` with currency formatting
@@ -2230,6 +2318,7 @@ props: {
 ## Data Structure Examples
 
 ### Example 1: Simple Text Field
+
 ```json
 {
   "section_code": "operations_description",
@@ -2257,6 +2346,7 @@ props: {
 ```
 
 ### Example 2: Revenue Breakdown Repeater
+
 ```json
 {
   "section_code": "revenue_breakdown_table",
@@ -2283,7 +2373,7 @@ props: {
         "type": "currency",
         "label": "Annual Revenue",
         "required": true,
-        "validation": {"min": 0},
+        "validation": { "min": 0 },
         "prefix": "$"
       }
     ]
@@ -2297,6 +2387,7 @@ props: {
 ```
 
 ### Example 3: Construction Details Nested Group
+
 ```json
 {
   "section_code": "construction_details",
@@ -2314,7 +2405,7 @@ props: {
         "type": "number",
         "label": "Year Built",
         "required": true,
-        "validation": {"min": 1800, "max": 2030}
+        "validation": { "min": 1800, "max": 2030 }
       },
       {
         "name": "sq_ft",
@@ -2328,7 +2419,7 @@ props: {
         "type": "number",
         "label": "Number of Stories",
         "required": true,
-        "validation": {"min": 1, "max": 100}
+        "validation": { "min": 1, "max": 100 }
       },
       {
         "name": "exterior_walls",
@@ -2365,6 +2456,7 @@ props: {
 ```
 
 ### Example 4: Conditional Fields
+
 ```json
 {
   "section_code": "subcontracting_details",
@@ -2415,30 +2507,35 @@ props: {
 ## Testing and Validation Strategy
 
 ### 1. Field Schema Validation
+
 - JSON schema validator for field_schema structure
 - Ensure all required properties present
 - Validate field types against allowed values
 - Check conditional logic references valid fields
 
 ### 2. Placeholder Mapping Validation
+
 - Verify all placeholders in template have corresponding form fields
 - Ensure all form fields have placeholder mappings
 - Check for orphaned placeholders (in template but not in forms)
 - Validate array index patterns
 
 ### 3. Rendering Tests
+
 - Unit tests for DynamicFormField component with all field types
 - Integration tests for DynamicFormSection with multiple fields
 - Test conditional logic show/hide behavior
 - Test validation rules enforcement
 
 ### 4. Data Integrity Tests
+
 - Compare form_data output from hardcoded vs dynamic forms
 - Validate nested object structure preservation
 - Ensure array ordering maintained
 - Check data type conversions (string to number, etc.)
 
 ### 5. Document Generation Tests
+
 - Generate documents with both systems
 - Compare placeholder replacement accuracy
 - Verify checkbox rendering (☒/☐)

@@ -1,4 +1,5 @@
 # Phase 2 Implementation Documentation
+
 ## Modular Commercial Document System - Backend Services
 
 **Status**: ✅ Complete  
@@ -108,6 +109,7 @@ scripts/
 ### Layer Responsibilities
 
 **API Layer**:
+
 - HTTP request handling
 - Input validation (Marshmallow schemas)
 - Response formatting
@@ -115,6 +117,7 @@ scripts/
 - File upload management
 
 **Services Layer**:
+
 - Business logic
 - Document processing
 - Data validation
@@ -122,6 +125,7 @@ scripts/
 - Template management
 
 **Database Layer**:
+
 - Data persistence
 - Relationships
 - Constraints
@@ -167,6 +171,7 @@ placeholders = engine.extract_placeholders()
 ```
 
 **Features**:
+
 - Searches paragraphs, tables, headers, footers
 - Uses regex pattern: `r'\{\{([a-zA-Z0-9_\.]+)\}\}'`
 - Handles nested placeholders (e.g., `{{broker_info.name}}`)
@@ -213,12 +218,14 @@ mapping = engine.map_data_to_placeholders(form_data, strict=False)
 ```
 
 **Supports**:
+
 - Nested dictionaries: `broker_info.name`
 - Array indexes: `operations.revenue.0.value`
 - Boolean formatting: `True` → `"Yes"`, `False` → `"No"`
 - None handling: `None` → `""`
 
 **Parameters**:
+
 - `strict=True`: Only map placeholders that exist in template
 - `strict=False`: Map all form data
 
@@ -239,12 +246,14 @@ output = engine.fill_template(
 ```
 
 **Process**:
+
 1. Open template document
 2. Map form data to placeholders
 3. Replace placeholders in all paragraphs, tables, headers, footers
 4. Save to output path
 
 **Features**:
+
 - Preserves Word formatting (bold, italic, fonts, colors)
 - Handles tables and headers/footers
 - Case-sensitive placeholder matching
@@ -339,6 +348,7 @@ if not is_valid:
 ```
 
 **Validation Rules**:
+
 - **Required**: Field must be present
 - **Type**: number, email, tel, date, switch, select
 - **Min/Max**: Numeric range validation
@@ -368,6 +378,7 @@ processed = processor.process_data(raw_data)
 ```
 
 **Transformations**:
+
 - **Currency**: `1000000` → `"$1,000,000.00"`
 - **Boolean**: `True` → `"Yes"`, `False` → `"No"`
 - **Date**: `"2026-02-03"` → `"02/03/2026"`
@@ -421,6 +432,7 @@ schema = processor.get_section_schema()
 Components can be shown/hidden based on form data.
 
 **Condition Types**:
+
 - `equals`: Field equals value
 - `not_equals`: Field not equals value
 - `greater_than`: Numeric comparison
@@ -429,6 +441,7 @@ Components can be shown/hidden based on form data.
 - `not_in`: Value not in list
 
 **Example**:
+
 ```python
 conditional_logic = {
     'field': 'has_employees',
@@ -484,6 +497,7 @@ is_valid, errors = processor.validate_application(form_data)
 ```
 
 **Checks**:
+
 - All required sections present
 - Each section validates individually
 - Cross-section dependencies (if configured)
@@ -505,6 +519,7 @@ processed = processor.process_application(form_data)
 ```
 
 **Process**:
+
 1. Process each section individually
 2. Merge all section data
 3. Return flat dictionary ready for template engine
@@ -526,12 +541,14 @@ GET /api/template-management/templates
 ```
 
 **Query Parameters**:
+
 - `category` (string): Filter by category (commercial_application, binder, certificate)
 - `is_active` (boolean): Filter by active status
 - `page` (int): Page number (default: 1)
 - `per_page` (int): Items per page (default: 20)
 
 **Response**:
+
 ```json
 {
   "templates": [
@@ -566,6 +583,7 @@ GET /api/template-management/templates/{id}
 ```
 
 **Response**:
+
 ```json
 {
   "id": 1,
@@ -598,18 +616,21 @@ Content-Type: multipart/form-data
 ```
 
 **Form Data**:
+
 - `file` (file): Word document (.docx)
 - `name` (string): Template name
 - `description` (string, optional): Description
 - `category` (string): commercial_application, binder, certificate
 
 **Process**:
+
 1. Validate file (must be .docx)
 2. Save to configured TEMPLATE_FOLDER
 3. Auto-extract placeholders using TemplateEngine
 4. Save to database with placeholder metadata
 
 **Response**:
+
 ```json
 {
   "id": 1,
@@ -631,6 +652,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "name": "Updated Template Name",
@@ -640,6 +662,7 @@ Content-Type: application/json
 ```
 
 **Response**:
+
 ```json
 {
   "id": 1,
@@ -657,6 +680,7 @@ POST /api/template-management/templates/{id}/placeholders
 ```
 
 **Process**:
+
 1. Load template from file_path
 2. Extract placeholders using TemplateEngine
 3. Update database
@@ -664,6 +688,7 @@ POST /api/template-management/templates/{id}/placeholders
 **Use Case**: After manually editing template file
 
 **Response**:
+
 ```json
 {
   "placeholder_count": 45,
@@ -683,6 +708,7 @@ DELETE /api/template-management/templates/{id}
 **Process**: Soft delete (sets `is_active=False`)
 
 **Response**:
+
 ```json
 {
   "message": "Template deleted successfully"
@@ -700,12 +726,14 @@ GET /api/template-management/components
 ```
 
 **Query Parameters**:
+
 - `component_type` (string): form, coverage, table, repeater
 - `is_active` (boolean)
 - `page` (int)
 - `per_page` (int)
 
 **Response**:
+
 ```json
 {
   "components": [
@@ -751,6 +779,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "code": "broker_info",
@@ -783,6 +812,7 @@ Content-Type: application/json
 ```
 
 **Response**:
+
 ```json
 {
   "id": 1,
@@ -820,6 +850,7 @@ GET /api/template-management/components/{id}/usage
 ```
 
 **Response**:
+
 ```json
 {
   "component_id": 1,
@@ -848,12 +879,14 @@ GET /api/template-management/sections
 ```
 
 **Query Parameters**:
+
 - `category` (string): basic_info, coverage_details, claims_history
 - `is_active` (boolean)
 - `page` (int)
 - `per_page` (int)
 
 **Response**:
+
 ```json
 {
   "sections": [
@@ -889,6 +922,7 @@ GET /api/template-management/sections/{id}/components
 ```
 
 **Response**:
+
 ```json
 {
   "section_id": 1,
@@ -920,6 +954,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "code": "broker_information",
@@ -960,6 +995,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "order_position": 1,
@@ -976,6 +1012,7 @@ Content-Type: application/json
 ```
 
 **Response**:
+
 ```json
 {
   "message": "Component linked to section successfully",
@@ -1020,6 +1057,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "code": "general_liability",
@@ -1067,6 +1105,7 @@ GET /api/template-management/application-types
 ```
 
 **Response**:
+
 ```json
 {
   "application_types": [
@@ -1115,6 +1154,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "code": "commercial_general",
@@ -1160,6 +1200,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "name": "John Smith",
@@ -1169,6 +1210,7 @@ Content-Type: application/json
 ```
 
 **Response (Success)**:
+
 ```json
 {
   "valid": true,
@@ -1177,13 +1219,11 @@ Content-Type: application/json
 ```
 
 **Response (Failure)**:
+
 ```json
 {
   "valid": false,
-  "errors": [
-    "Email is required",
-    "Phone must match pattern [0-9]{3}-[0-9]{4}"
-  ]
+  "errors": ["Email is required", "Phone must match pattern [0-9]{3}-[0-9]{4}"]
 }
 ```
 
@@ -1197,6 +1237,7 @@ Content-Type: application/json
 ```
 
 **Body**:
+
 ```json
 {
   "broker_information": {
@@ -1210,6 +1251,7 @@ Content-Type: application/json
 ```
 
 **Response**:
+
 ```json
 {
   "valid": false,
@@ -1229,6 +1271,7 @@ GET /api/template-management/section-schema/{section_code}
 ```
 
 **Response**:
+
 ```json
 {
   "code": "broker_information",
@@ -1275,13 +1318,13 @@ with open('template.docx', 'rb') as f:
         'description': 'Standard commercial insurance application',
         'category': 'commercial_application'
     }
-    
+
     response = requests.post(
         'http://localhost:5000/api/template-management/templates',
         files=files,
         data=data
     )
-    
+
     template = response.json()
     print(f"Uploaded template: {template['name']}")
     print(f"Found {template['placeholder_count']} placeholders")
@@ -1449,43 +1492,43 @@ class CommercialApplicationGenerator:
         """Legacy method - keep for backward compatibility."""
         # Existing 477 lines
         pass
-    
+
     def generate_commercial_application_modular(self, application_id):
         """New modular generation method."""
         # 1. Load application data
         application = self._load_application(application_id)
-        
+
         # 2. Get application type
         app_type = ApplicationType.query.filter_by(
             code='commercial_general'
         ).first()
-        
+
         # 3. Prepare form data
         form_data = self._prepare_form_data(application)
-        
+
         # 4. Validate with ApplicationProcessor
         processor = ApplicationProcessor(app_type.id)
         is_valid, errors = processor.validate_application(form_data)
-        
+
         if not is_valid:
             raise ValidationError(errors)
-        
+
         # 5. Process data
         processed_data = processor.process_application(form_data)
-        
+
         # 6. Generate document with TemplateEngine
         engine = TemplateEngine(template_id=app_type.template_id)
         output_path = self._get_output_path(application_id)
-        
+
         document_path = engine.fill_template(
             form_data=processed_data,
             output_path=output_path,
             strict=False,
             preserve_formatting=True
         )
-        
+
         return document_path
-    
+
     def _prepare_form_data(self, application):
         """Convert application model to form_data dict."""
         return {
@@ -1511,12 +1554,12 @@ from app.config import Config
 @app.route('/generate-document/<int:application_id>')
 def generate_document(application_id):
     generator = CommercialApplicationGenerator()
-    
+
     if Config.USE_MODULAR_DOCUMENT_SYSTEM:
         path = generator.generate_commercial_application_modular(application_id)
     else:
         path = generator.generate_commercial_application(application_id)
-    
+
     return send_file(path)
 ```
 
@@ -1529,13 +1572,13 @@ def generate_document(application_id):
 def test_backward_compatibility():
     application_id = 1
     generator = CommercialApplicationGenerator()
-    
+
     # Generate with old system
     old_output = generator.generate_commercial_application(application_id)
-    
+
     # Generate with new system
     new_output = generator.generate_commercial_application_modular(application_id)
-    
+
     # Compare documents (manual inspection)
     print(f"Old: {old_output}")
     print(f"New: {new_output}")
@@ -1553,6 +1596,7 @@ python scripts/test_phase2_services.py
 ```
 
 **Tests**:
+
 - TemplateEngine initialization
 - Placeholder extraction
 - Data mapping
@@ -1699,22 +1743,26 @@ flask shell
 ### Deployment Steps
 
 1. **Backup Database**
+
    ```bash
    cp instance/data.db instance/data.db.backup
    ```
 
 2. **Deploy Code**
+
    ```bash
    git pull origin main
    ```
 
 3. **Install Dependencies**
+
    ```bash
    pip install -r requirements.txt
    # python-docx should already be installed
    ```
 
 4. **Restart Application**
+
    ```bash
    # Docker
    docker-compose restart
@@ -1724,6 +1772,7 @@ flask shell
    ```
 
 5. **Verify Services**
+
    ```bash
    python scripts/test_phase2_services.py
    ```
@@ -1740,11 +1789,13 @@ flask shell
 If issues occur:
 
 1. **Disable Feature Flag**
+
    ```bash
    export USE_MODULAR_DOCUMENT_SYSTEM=false
    ```
 
 2. **Restore Database** (if needed)
+
    ```bash
    cp instance/data.db.backup instance/data.db
    ```
@@ -1767,6 +1818,7 @@ Phase 3 will implement the frontend:
 - **Preview**: Show processed data before generation
 
 **Preparation**:
+
 1. Test Phase 2 thoroughly
 2. Document any API changes
 3. Create sample templates for testing
@@ -1780,7 +1832,8 @@ Phase 3 will implement the frontend:
 
 **Issue**: Placeholders not extracted from template
 
-**Solution**: 
+**Solution**:
+
 - Verify file is .docx format
 - Check file path is correct
 - Ensure placeholders use `{{placeholder}}` format
@@ -1791,6 +1844,7 @@ Phase 3 will implement the frontend:
 **Issue**: Validation fails with correct data
 
 **Solution**:
+
 - Check component field_schema
 - Verify required fields are present
 - Check data types match schema
@@ -1801,6 +1855,7 @@ Phase 3 will implement the frontend:
 **Issue**: Document generation fails
 
 **Solution**:
+
 - Verify template file exists
 - Check all required placeholders have data
 - Use `strict=False` to allow missing data
@@ -1811,6 +1866,7 @@ Phase 3 will implement the frontend:
 ### Contact
 
 For questions or issues:
+
 - Review design document: `docs/MODULAR_DOCUMENT_SYSTEM_DESIGN.md`
 - Run tests: `python scripts/test_phase2_services.py`
 - Check API documentation above
@@ -1852,6 +1908,7 @@ instance/
 ### Dependencies
 
 **Python Packages**:
+
 - `python-docx==0.8.11`: Word document manipulation
 - `Flask>=2.3.0`: Web framework
 - `SQLAlchemy>=2.0.0`: ORM

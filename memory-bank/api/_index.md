@@ -5,6 +5,7 @@ Entry point for API contract pages.
 Start here: [overview.md](overview.md)
 
 ## Pages
+
 - [auth.md](auth.md)
 - [clients.md](clients.md)
 - [policies.md](policies.md)

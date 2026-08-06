@@ -25,6 +25,7 @@ For proper file permissions in Docker containers, especially on Unraid:
 - `UMASK` - File creation mask (default: `000` for full permissions)
 
 **Unraid Defaults:**
+
 ```env
 PUID=99
 PGID=100
@@ -32,6 +33,7 @@ UMASK=000
 ```
 
 **How it works:**
+
 - The container runs as root for compatibility
 - All files and directories are created with 777/666 permissions (based on umask)
 - Ownership is set to PUID:PGID (99:100 on Unraid = nobody:users)
@@ -42,11 +44,13 @@ UMASK=000
 ## Quick Start with Docker Compose
 
 1. Copy `.env.production` to `.env` and fill in your values:
+
    ```bash
    cp .env.production .env
    ```
 
 2. Generate secure keys:
+
    ```bash
    python -c "import secrets; print(secrets.token_hex(32))"
    ```
@@ -58,6 +62,7 @@ UMASK=000
    - `DOCKERHUB_USERNAME` (your Docker Hub username)
 
 4. Start the services:
+
    ```bash
    docker-compose up -d
    ```
@@ -72,11 +77,13 @@ UMASK=000
 If you need to build your own images instead of using pre-built ones:
 
 1. Build backend:
+
    ```bash
    docker build -t your-username/insurance_backend:latest .
    ```
 
 2. Build frontend:
+
    ```bash
    cd frontend-new
    docker build -t your-username/insurance_frontend:latest .
@@ -126,6 +133,7 @@ If you encounter permission errors:
 If the backend can't connect to the database:
 
 1. Check that the database is healthy:
+
    ```bash
    docker-compose ps
    ```

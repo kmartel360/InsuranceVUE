@@ -782,7 +782,9 @@
                         <i class="pi pi-check-circle text-emerald-500 mr-1" />{{
                           form.lienholder_name
                         }}
-                        <template v-if="lienholderAddressLine">— {{ lienholderAddressLine }}</template>
+                        <template v-if="lienholderAddressLine"
+                          >— {{ lienholderAddressLine }}</template
+                        >
                       </p>
                     </div>
                   </div>
@@ -1106,7 +1108,9 @@
                       />
                     </div>
                     <div class="flex items-end">
-                      <div class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg w-full">
+                      <div
+                        class="flex items-center gap-3 p-3 border border-surface-200 rounded-lg w-full"
+                      >
                         <Checkbox
                           v-model="form.accident_benefits.catastrophic_impairment_benefit"
                           :binary="true"
@@ -1393,7 +1397,9 @@
                           >Weekly Amount</label
                         >
                         <Select
-                          v-model="form.accident_benefits.housekeeping_home_maintenance_weekly_amount"
+                          v-model="
+                            form.accident_benefits.housekeeping_home_maintenance_weekly_amount
+                          "
                           :options="HOUSEKEEPING_WEEKLY_OPTIONS"
                           option-label="label"
                           option-value="value"
@@ -1692,7 +1698,10 @@ const OPCF43_OPTIONS = [
 ];
 const MEDICAL_REHAB_TIER_OPTIONS = [
   { label: "$130,000 (Option 1)", value: "130k" },
-  { label: "$1,000,000 / $2,000,000 if catastrophic, unlimited duration (Option 2)", value: "1m_2m" },
+  {
+    label: "$1,000,000 / $2,000,000 if catastrophic, unlimited duration (Option 2)",
+    value: "1m_2m",
+  },
 ];
 const INCOME_REPLACEMENT_WEEKLY_OPTIONS = [185, 300, 400, 500, 600, 800, 1000, 1500, 2000].map(
   (v) => ({ label: `$${v.toLocaleString()}/week`, value: v }),

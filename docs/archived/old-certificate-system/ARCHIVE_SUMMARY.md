@@ -6,6 +6,7 @@
 ## What Was Archived
 
 ### Backend Files (app/)
+
 - **documents.py** (1,095 lines)
   - 9 routes for old certificate generation:
     - `/terms/<term_id>/export/commercial`
@@ -13,24 +14,26 @@
     - `/terms/<term_id>/export/home_binder`
     - `/clients/<customer_code>/documents`
     - And 5 more endpoints
-  
+
 - **export_utils.py**
   - Old utility functions for certificate generation
   - Replaced by `app/utils/template_service.py`
 
 ### Frontend Files (frontend-new/src/)
+
 - **views/pages/certificates.vue** (1,512 lines)
   - Old wizard-based certificate generation UI
   - Replaced by GenerateDocumentDialog component
-  
+
 - **views/pages/certificates - Copy.vue**
   - Backup copy of old certificate page
-  
+
 - **services/api.js** - Modified
   - Commented out `certificateApi.generate()` function
   - Kept `getClientDocuments()` and `downloadDocument()` (still used)
 
 ### Template Files (docs/)
+
 - **certifcateofliability.docx**
 - **auto_binder.docx**
 - **home_binder.docx**
@@ -40,7 +43,8 @@ All templates have been uploaded to the new document_templates system.
 
 ## Changes to Active Code
 
-### app/__init__.py
+### app/**init**.py
+
 ```python
 # Line 48: Commented out import
 # from .documents import documents_bp  # ARCHIVED: Old certificate system
@@ -50,6 +54,7 @@ All templates have been uploaded to the new document_templates system.
 ```
 
 ### frontend-new/src/services/api.js
+
 ```javascript
 // Lines 292-302: Commented out generate() function
 // Use documentTemplateApi.generate() instead

@@ -5,7 +5,7 @@
 **Version**: 1.0  
 **Date**: January 16, 2026  
 **Estimated Duration**: 10 weeks  
-**Estimated Effort**: 200-250 developer hours  
+**Estimated Effort**: 200-250 developer hours
 
 ---
 
@@ -14,6 +14,7 @@
 This migration plan transforms the hardcoded certificate generation system into a flexible, user-configurable document template platform. The new system will allow users to upload custom Word templates, define field mappings through a UI, and generate documents without requiring code changes.
 
 ### Current System
+
 - **Technology**: docxtpl (Jinja2-based Word templates)
 - **Templates**: 4 hardcoded certificate types
 - **Field Mapping**: Hardcoded in Python functions (70+ fields per certificate)
@@ -21,6 +22,7 @@ This migration plan transforms the hardcoded certificate generation system into 
 - **Code Location**: `app/documents.py` (1095 lines)
 
 ### Target System
+
 - **Zero-code document creation**: Upload templates via UI
 - **Visual field mapping**: Configure through admin interface
 - **Custom fields**: Define user-input fields at generation time
@@ -61,6 +63,7 @@ Phase 7: Rollout & Deprecation         [Week 8-10] ⏳
 ## Phase 1: Database Foundation (Week 1)
 
 ### Objectives
+
 - Create new database tables for template management
 - Add models to SQLAlchemy
 - Establish relationships with existing documents table
@@ -69,40 +72,42 @@ Phase 7: Rollout & Deprecation         [Week 8-10] ⏳
 ### Database Changes
 
 #### New Table: `document_templates`
+
 ```sql
 CREATE TABLE document_templates (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name VARCHAR(200) NOT NULL UNIQUE,
     description TEXT,
     category VARCHAR(100),
-    
+
     -- Storage
     template_filename VARCHAR(255) NOT NULL,
     template_path TEXT NOT NULL,
     file_size INTEGER,
     uploaded_at DATETIME NOT NULL,
     uploaded_by VARCHAR(128),
-    
+
     -- Configuration
     field_mappings JSON NOT NULL,
     custom_fields JSON,
-    
+
     -- Settings
     is_active BOOLEAN DEFAULT TRUE,
     requires_policy BOOLEAN DEFAULT FALSE,
     default_filename_pattern VARCHAR(255),
-    
+
     -- Metadata
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     version INTEGER DEFAULT 1,
-    
+
     INDEX idx_template_active (is_active),
     INDEX idx_template_category (category)
 );
 ```
 
 #### New Table: `document_generation_log`
+
 ```sql
 CREATE TABLE document_generation_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,19 +120,20 @@ CREATE TABLE document_generation_log (
     field_values_snapshot JSON,
     success BOOLEAN NOT NULL,
     error_message TEXT,
-    
+
     FOREIGN KEY (template_id) REFERENCES document_templates(id),
     FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
-    
+
     INDEX idx_generation_log_template (template_id),
     INDEX idx_generation_log_date (generated_at)
 );
 ```
 
 #### Update Existing Table: `documents`
+
 ```sql
 ALTER TABLE documents ADD COLUMN template_id INTEGER;
-ALTER TABLE documents ADD CONSTRAINT fk_documents_template 
+ALTER TABLE documents ADD CONSTRAINT fk_documents_template
     FOREIGN KEY (template_id) REFERENCES document_templates(id) ON DELETE SET NULL;
 ```
 
@@ -139,7 +145,7 @@ class DocumentTemplate(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), unique=True, nullable=False)
     # ... additional fields
-    
+
     # Relationships
     documents = db.relationship('Document', backref='template')
     generation_logs = db.relationship('DocumentGenerationLog', backref='template')
@@ -167,6 +173,7 @@ class DocumentGenerationLog(db.Model):
 - [ ] Models import successfully in Flask shell
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 1: Database Schema"
 - Document tables with field descriptions
@@ -177,6 +184,7 @@ class DocumentGenerationLog(db.Model):
 ## Phase 2: Backend Services (Week 2)
 
 ### Objectives
+
 - Implement core template processing services
 - Create API endpoints for template management
 - Build field resolution system
@@ -185,23 +193,24 @@ class DocumentGenerationLog(db.Model):
 ### Files to Create
 
 #### `app/utils/template_service.py`
+
 ```python
 class TemplateService:
     @staticmethod
     def extract_variables(docx_path: str) -> List[str]:
         """Extract Jinja2 variables from .docx"""
-        
+
     @staticmethod
     def save_template(file: FileStorage, metadata: dict) -> DocumentTemplate:
         """Save uploaded template to disk and database"""
-        
+
     @staticmethod
-    def build_context(template: DocumentTemplate, 
-                     client_code: str, 
+    def build_context(template: DocumentTemplate,
+                     client_code: str,
                      policy_id: Optional[int],
                      custom_values: dict) -> dict:
         """Build rendering context from field mappings"""
-        
+
     @staticmethod
     def generate_document(template_id: int,
                          client_code: str,
@@ -211,6 +220,7 @@ class TemplateService:
 ```
 
 #### `app/utils/field_resolver.py`
+
 ```python
 class FieldResolver:
     TABLE_MODEL_MAP = {
@@ -219,23 +229,25 @@ class FieldResolver:
         'commercial_coverage': CommercialCoverage,
         # ...
     }
-    
+
     @staticmethod
-    def resolve(table_name: str, field_path: str, 
+    def resolve(table_name: str, field_path: str,
                client_code: str, policy_id: int) -> Any:
         """Resolve database field value"""
-        
+
     @staticmethod
     def get_available_tables() -> List[dict]:
         """List all tables for field mapping"""
-        
+
     @staticmethod
     def get_table_fields(table_name: str) -> List[dict]:
         """Get fields for a specific table"""
 ```
 
 #### `app/api/template.py`
+
 New blueprint with endpoints:
+
 - `GET /api/document-templates` - List templates
 - `POST /api/document-templates/upload` - Upload new template
 - `GET /api/document-templates/{id}` - Get template details
@@ -247,6 +259,7 @@ New blueprint with endpoints:
 - `GET /api/template-fields/table/{name}/fields` - List table fields
 
 ### Directory Structure
+
 ```
 instance/
 └── document_templates/
@@ -255,7 +268,9 @@ instance/
 ```
 
 ### API Blueprint Registration
+
 Add to `app/__init__.py`:
+
 ```python
 from app.api.template import template_bp
 app.register_blueprint(template_bp, url_prefix='/api')
@@ -272,6 +287,7 @@ app.register_blueprint(template_bp, url_prefix='/api')
 - [ ] Invalid file types rejected
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 2: Backend Services"
 - Document all API endpoints with request/response examples
@@ -283,6 +299,7 @@ app.register_blueprint(template_bp, url_prefix='/api')
 ## Phase 3: Template Migration (Week 3)
 
 ### Objectives
+
 - Migrate all 4 existing certificate templates to new system
 - Verify output matches old system byte-for-byte
 - Document field mappings for each template
@@ -291,22 +308,35 @@ app.register_blueprint(template_bp, url_prefix='/api')
 ### Templates to Migrate
 
 #### 1. Commercial Certificate (`certifcateofliability.docx`)
+
 - **Variables**: 70+ fields
 - **Source Function**: `export_commercial_certificate()` (lines 134-266)
 - **Database Tables**: Client, Policy, CommercialCoverage, Contact
 - **Complex Fields**: liability_data JSON parsing, date formatting
 
 **Migration Steps**:
+
 1. Upload template via API: `POST /api/document-templates/upload`
 2. Extract variables: Should find 70+ variables
 3. Map database fields:
    ```json
    {
      "database_fields": [
-       {"variable_name": "client_name", "source_table": "client", "source_field": "customer_code"},
-       {"variable_name": "policy_number", "source_table": "policy", "source_field": "policy_number"},
-       {"variable_name": "general_aggregate", "source_table": "commercial_coverage", 
-        "source_field": "liability_data.general_aggregate"},
+       {
+         "variable_name": "client_name",
+         "source_table": "client",
+         "source_field": "customer_code"
+       },
+       {
+         "variable_name": "policy_number",
+         "source_table": "policy",
+         "source_field": "policy_number"
+       },
+       {
+         "variable_name": "general_aggregate",
+         "source_table": "commercial_coverage",
+         "source_field": "liability_data.general_aggregate"
+       }
        // ... 67 more fields
      ]
    }
@@ -315,16 +345,19 @@ app.register_blueprint(template_bp, url_prefix='/api')
 5. Compare outputs: `diff old_cert.docx new_cert.docx` (after extracting XML)
 
 #### 2. Auto Binder (`auto_binder.docx`)
+
 - **Variables**: ~30 fields
 - **Source Function**: `export_auto_binder()`
 - **Database Tables**: Client, Policy, Contact
 
 #### 3. Home Binder (`home_binder.docx`)
+
 - **Variables**: ~25 fields
 - **Source Function**: `export_home_binder()`
 - **Database Tables**: Client, Policy, Contact
 
 #### 4. Liability Slip (`liability_slip.docx`)
+
 - **Variables**: ~30 fields
 - **Source Function**: `export_liability_slip()`
 - **Database Tables**: Client, Policy, CommercialCoverage
@@ -332,6 +365,7 @@ app.register_blueprint(template_bp, url_prefix='/api')
 ### Comparison Testing
 
 For each template:
+
 1. Generate document using OLD system
 2. Generate document using NEW system with same data
 3. Extract .docx XML: `unzip -p document.docx word/document.xml`
@@ -350,6 +384,7 @@ For each template:
 - [ ] Performance: Generation time < 2 seconds per document
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 3: Template Migration Results"
 - Document each template with:
@@ -363,6 +398,7 @@ For each template:
 ## Phase 4: Frontend Development (Week 4-5)
 
 ### Objectives
+
 - Build admin UI for template management
 - Create visual field mapping configurator
 - Update certificate generation page
@@ -371,7 +407,9 @@ For each template:
 ### Components to Create
 
 #### 1. `frontend-new/src/services/templateApi.js`
+
 API service with methods:
+
 - `getTemplates(filters)` - List templates
 - `uploadTemplate(file, metadata)` - Upload new
 - `getTemplate(id)` - Get details
@@ -383,7 +421,9 @@ API service with methods:
 - `getPreviewData(templateId, clientCode, policyId)` - Sample data
 
 #### 2. `frontend-new/src/components/TemplateUploadDialog.vue`
+
 Features:
+
 - Drag-and-drop file upload
 - File validation (10MB, .docx only)
 - Upload progress bar
@@ -392,7 +432,9 @@ Features:
 - Redirect to field mapping on success
 
 #### 3. `frontend-new/src/components/FieldMappingDialog.vue`
+
 Features:
+
 - Display extracted variables (unmapped list)
 - Database field mapper:
   - Table dropdown (Client, Policy, etc.)
@@ -404,7 +446,9 @@ Features:
 - Validation before save
 
 #### 4. `frontend-new/src/views/pages/admin/templates.vue`
+
 Features:
+
 - VDataTable with templates
 - Columns: Name, Category, # Fields, # Generations, Last Used, Active
 - Search and filter
@@ -412,7 +456,9 @@ Features:
 - Upload button (opens TemplateUploadDialog)
 
 #### 5. Update `frontend-new/src/views/pages/certificates.vue`
+
 Features:
+
 - Add template selection dropdown (new system)
 - Keep legacy certificate type buttons (old system)
 - Dynamic custom field form based on template
@@ -422,6 +468,7 @@ Features:
 ### Routing Changes
 
 Add to `frontend-new/src/plugins/router/routes.js`:
+
 ```javascript
 {
   path: '/admin/templates',
@@ -432,6 +479,7 @@ Add to `frontend-new/src/plugins/router/routes.js`:
 ```
 
 Update navigation menu:
+
 ```javascript
 {
   title: 'Templates',
@@ -455,6 +503,7 @@ Update navigation menu:
 - [ ] Navigation: Templates link appears in admin menu
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 4: Frontend UI"
 - Document all components with props/emits
@@ -466,6 +515,7 @@ Update navigation menu:
 ## Phase 5: Configuration & Testing (Week 6)
 
 ### Objectives
+
 - Add system configuration
 - Write comprehensive tests
 - Performance testing
@@ -474,46 +524,49 @@ Update navigation menu:
 ### System Settings
 
 Add via SQL or admin UI:
+
 ```sql
 INSERT INTO system_settings (key, value, value_type, category, description, is_editable)
-VALUES 
-('template_storage_path', 'instance/document_templates', 'string', 'documents', 
+VALUES
+('template_storage_path', 'instance/document_templates', 'string', 'documents',
  'Directory for uploaded document templates', true),
-('feature_template_system_enabled', 'false', 'bool', 'system', 
+('feature_template_system_enabled', 'false', 'bool', 'system',
  'Enable new document template system', true);
 ```
 
 ### Unit Tests
 
 #### `tests/test_template_service.py`
+
 ```python
 def test_extract_variables():
     """Test variable extraction from .docx"""
-    
+
 def test_save_template():
     """Test template upload and storage"""
-    
+
 def test_build_context():
     """Test context building with field mappings"""
-    
+
 def test_generate_document():
     """Test end-to-end document generation"""
-    
+
 def test_invalid_template():
     """Test error handling for corrupt .docx"""
 ```
 
 #### `tests/test_field_resolver.py`
+
 ```python
 def test_resolve_simple_field():
     """Test basic field resolution"""
-    
+
 def test_resolve_nested_json():
     """Test JSON path resolution"""
-    
+
 def test_resolve_missing_object():
     """Test handling of missing database objects"""
-    
+
 def test_get_available_tables():
     """Test table listing"""
 ```
@@ -521,13 +574,14 @@ def test_get_available_tables():
 ### Integration Tests
 
 #### `tests/test_template_integration.py`
+
 ```python
 def test_full_workflow():
     """Upload → Configure → Generate → Download"""
-    
+
 def test_commercial_certificate():
     """Test migrated commercial certificate"""
-    
+
 def test_concurrent_generation():
     """Test 100 simultaneous generations"""
 ```
@@ -535,6 +589,7 @@ def test_concurrent_generation():
 ### Performance Benchmarks
 
 Target metrics:
+
 - Template upload: < 3 seconds for 5MB file
 - Variable extraction: < 1 second
 - Document generation: < 2 seconds
@@ -551,6 +606,7 @@ Target metrics:
 - [ ] System settings correctly configured
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 5: Testing Results"
 - Document test coverage metrics
@@ -562,6 +618,7 @@ Target metrics:
 ## Phase 6: Documentation (Week 7)
 
 ### Objectives
+
 - Complete technical documentation
 - Create user guides
 - Update memory bank comprehensively
@@ -569,9 +626,11 @@ Target metrics:
 ### Documentation to Create
 
 #### 1. Memory Bank Update
+
 **File**: `memory-bank/features/document-management-system.md`
 
 Add sections:
+
 - **Template System Overview**: Architecture diagram, key concepts
 - **Database Schema**: Full table definitions with relationships
 - **API Reference**: All endpoints with request/response examples
@@ -581,9 +640,11 @@ Add sections:
 - **Troubleshooting**: Common issues and solutions
 
 #### 2. Admin User Guide
+
 **File**: `docs/TEMPLATE_ADMIN_GUIDE.md`
 
 Contents:
+
 - **Getting Started**: Overview of template system
 - **Uploading Templates**: Step-by-step with screenshots
 - **Field Mapping**: How to map database fields
@@ -594,9 +655,11 @@ Contents:
 - **Best Practices**: Tips for maintaining templates
 
 #### 3. API Documentation
+
 **File**: `docs/TEMPLATE_API.md`
 
 Contents:
+
 - **Authentication**: How to authenticate API requests
 - **Endpoints**: Complete API reference
 - **Field Mappings Format**: JSON schema specification
@@ -613,6 +676,7 @@ Contents:
 - [ ] Reviewed by another developer
 
 ### Memory Bank Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 6: Documentation Complete"
 - Link to all created documentation
@@ -623,6 +687,7 @@ Contents:
 ## Phase 7: Rollout & Deprecation (Week 8-10)
 
 ### Objectives
+
 - Deploy to production
 - Run both systems in parallel
 - Gradually deprecate old system
@@ -631,6 +696,7 @@ Contents:
 ### Week 8: Staging Deployment
 
 #### Steps
+
 1. Deploy to staging environment
 2. Set `feature_template_system_enabled = true`
 3. Upload all 4 migrated templates
@@ -643,6 +709,7 @@ Contents:
 6. Fix any bugs found
 
 #### Testing Checklist
+
 - [ ] All 4 certificate types generate correctly
 - [ ] New template upload works
 - [ ] Field mapping configuration intuitive
@@ -652,6 +719,7 @@ Contents:
 ### Week 9: Production Deployment (Parallel Operation)
 
 #### Steps
+
 1. **Day 1-2**: Deploy with feature flag OFF
    - Monitor system stability
    - Watch error logs
@@ -670,6 +738,7 @@ Contents:
    - Compare usage statistics
 
 #### Monitoring Checklist
+
 - [ ] Error rate < 0.1%
 - [ ] Response time < 2 seconds
 - [ ] No database deadlocks
@@ -699,6 +768,7 @@ Contents:
    - Test with 10 clients
 
 #### Success Stories
+
 - Document time saved: "New document type in 15 minutes vs 2 hours"
 - User testimonials
 - Usage statistics
@@ -708,6 +778,7 @@ Contents:
 #### Deprecation Steps
 
 1. **Mark old endpoints as deprecated** (after 2 weeks stable):
+
    ```python
    @api_bp.route('/certificates/commercial', methods=['POST'])
    @deprecated(version='2.0', reason='Use /api/document-templates/{id}/generate instead')
@@ -735,6 +806,7 @@ Contents:
    - Archive old code for reference
 
 #### Deprecation Checklist
+
 - [ ] All users migrated to new system (usage > 95%)
 - [ ] No errors related to template system in 2 weeks
 - [ ] Old endpoints usage < 5%
@@ -743,6 +815,7 @@ Contents:
 - [ ] Documentation updated
 
 ### Memory Bank Final Update
+
 - Update `memory-bank/features/document-management-system.md`
 - Add section: "Phase 7: Migration Complete"
 - Mark old certificate system as DEPRECATED
@@ -760,12 +833,14 @@ Contents:
 If critical issues arise during migration:
 
 ### Immediate Rollback (< 1 hour)
+
 1. Set `feature_template_system_enabled = false`
 2. Verify old certificate endpoints still work
 3. Monitor for stabilization
 4. Investigate issue in non-production environment
 
 ### Database Rollback (if needed)
+
 1. Stop application
 2. Backup current database
 3. Run: `flask db downgrade` to previous migration
@@ -774,6 +849,7 @@ If critical issues arise during migration:
 6. Document what went wrong
 
 ### Partial Rollback
+
 - Disable specific features via feature flags
 - Keep database changes but hide UI
 - Allow time to fix issues
@@ -783,6 +859,7 @@ If critical issues arise during migration:
 ## Communication Plan
 
 ### Stakeholders to Notify
+
 - System administrators
 - Power users (frequent certificate generators)
 - Management team
@@ -791,28 +868,34 @@ If critical issues arise during migration:
 ### Communication Timeline
 
 **Week 0 (Pre-Migration)**:
+
 - Email announcement of upcoming changes
 - Highlight benefits: faster, more flexible, more document types
 
 **Week 1-6 (Development)**:
+
 - Weekly progress updates
 - Screenshots of new UI (as available)
 
 **Week 7 (Pre-Deployment)**:
+
 - Training sessions for admins
 - User guide published
 - FAQ available
 
 **Week 8 (Staging)**:
+
 - Request volunteer testers
 - Collect feedback
 
 **Week 9 (Production)**:
+
 - Announcement of go-live
 - Support hotline published
 - Daily status updates
 
 **Week 10+ (Post-Migration)**:
+
 - Success metrics shared
 - Thank volunteers
 - Document lessons learned
@@ -822,6 +905,7 @@ If critical issues arise during migration:
 ## Success Metrics
 
 ### Technical Metrics
+
 - ✅ 100% of existing certificates migrate successfully
 - ✅ Document generation time < 2 seconds (avg)
 - ✅ System uptime > 99.9%
@@ -829,6 +913,7 @@ If critical issues arise during migration:
 - ✅ Zero security vulnerabilities
 
 ### Business Metrics
+
 - ✅ 3+ new document types created in first month
 - ✅ Time to create new document type: < 30 minutes
 - ✅ User satisfaction score: > 4/5
@@ -836,6 +921,7 @@ If critical issues arise during migration:
 - ✅ Developer hours for document maintenance: -75%
 
 ### Adoption Metrics
+
 - ✅ > 95% of users using new system after 2 weeks
 - ✅ < 5% of document generations using old endpoints
 - ✅ 10+ total document templates in production
@@ -846,22 +932,23 @@ If critical issues arise during migration:
 
 ### High Risks
 
-| Risk | Probability | Impact | Mitigation |
-|------|------------|--------|------------|
-| Migrated certificates don't match old output | Medium | High | Extensive testing, byte-by-byte comparison |
-| Performance degradation under load | Medium | High | Load testing, query optimization, caching |
-| User confusion with new UI | High | Medium | Training, user guides, intuitive design |
-| Database migration fails | Low | Critical | Test in staging, backup before migration, rollback plan |
+| Risk                                         | Probability | Impact   | Mitigation                                              |
+| -------------------------------------------- | ----------- | -------- | ------------------------------------------------------- |
+| Migrated certificates don't match old output | Medium      | High     | Extensive testing, byte-by-byte comparison              |
+| Performance degradation under load           | Medium      | High     | Load testing, query optimization, caching               |
+| User confusion with new UI                   | High        | Medium   | Training, user guides, intuitive design                 |
+| Database migration fails                     | Low         | Critical | Test in staging, backup before migration, rollback plan |
 
 ### Medium Risks
 
-| Risk | Probability | Impact | Mitigation |
-|------|------------|--------|------------|
-| Field mapping complexity overwhelming | Medium | Medium | Auto-suggestions, guided wizard |
-| Old code accidentally removed too early | Low | Medium | Feature flags, parallel operation |
-| Template upload validation bypassed | Low | High | Server-side validation, security scan |
+| Risk                                    | Probability | Impact | Mitigation                            |
+| --------------------------------------- | ----------- | ------ | ------------------------------------- |
+| Field mapping complexity overwhelming   | Medium      | Medium | Auto-suggestions, guided wizard       |
+| Old code accidentally removed too early | Low         | Medium | Feature flags, parallel operation     |
+| Template upload validation bypassed     | Low         | High   | Server-side validation, security scan |
 
 ### Monitoring Plan
+
 - Daily error log review during Week 9
 - Weekly metrics review for Weeks 8-10
 - Monthly review for 6 months post-migration
@@ -873,6 +960,7 @@ If critical issues arise during migration:
 ### Review Meeting (Week 12)
 
 Agenda:
+
 1. Review success metrics
 2. User feedback summary
 3. Technical lessons learned
@@ -880,6 +968,7 @@ Agenda:
 5. Next steps (potential Phase 8 features)
 
 ### Documentation Updates
+
 - Final update to memory bank with complete migration history
 - Archive old system documentation
 - Update system architecture diagrams
@@ -891,6 +980,7 @@ Agenda:
 This migration plan provides a structured approach to transforming the certificate system into a flexible document template platform. The phased approach allows for testing at each stage, minimizes risk through parallel operation, and ensures comprehensive documentation.
 
 **Key Success Factors**:
+
 - Thorough testing at each phase
 - Memory bank updates after every phase
 - User training and support

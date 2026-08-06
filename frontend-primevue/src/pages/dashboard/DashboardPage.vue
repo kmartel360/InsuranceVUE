@@ -200,7 +200,11 @@
 
     <!-- ── Quick Action Dialogs ─────────────────────────────────────────────── -->
     <ClientFormDialog v-model="showAddClientDialog" :initial-data="null" />
-    <ClientFormDialog v-model="showAddProspectDialog" :initial-data="null" :default-is-prospect="true" />
+    <ClientFormDialog
+      v-model="showAddProspectDialog"
+      :initial-data="null"
+      :default-is-prospect="true"
+    />
     <ContactFormDialog
       :visible="showAddContactDialog"
       @update:visible="showAddContactDialog = $event"

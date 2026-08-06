@@ -30,6 +30,7 @@
 The Commercial Applications feature is a **database-driven, multi-step wizard** that allows insurance brokers to fill out commercial insurance application forms and generate a pre-filled Word document (`.docx`) ready for submission to insurers.
 
 ### Key capabilities
+
 - Brokers select an **application type** (e.g. "Contractor – No Business Location")
 - The wizard presents **configurable steps** defined in the database (not hardcoded)
 - Each step contains **dynamic form sections** (text fields, checkboxes, switches, radio buttons, tables, repeaters)
@@ -38,7 +39,9 @@ The Commercial Applications feature is a **database-driven, multi-step wizard** 
 - Generated documents appear in the client's **Document Management** section automatically
 
 ### Application types (seeded in DB)
+
 The system ships with at least one pre-configured type:
+
 - **Contractor – No Business Location** — template: `docs/commercialapplication/APPLICATION - Contractors (No Business Location).docx`
 
 New types can be added through the admin **Application Builder** page without any code changes.
@@ -89,24 +92,25 @@ All models defined in [`models.py`](../models.py).
 
 The primary record for each application a broker fills out.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | Auto-increment |
-| `client_customer_code` | String(6) FK → `client.customer_code` | Required, indexed |
-| `application_type` | String(50) | **Legacy** string code. Values: `contractor_no_location`, `contractor_with_location`, `business_services`. Kept for backward compatibility. |
-| `application_type_id` | Integer FK → `commapp_application_types.id` | **Primary reference** for new records |
-| `template_id` | Integer FK → `commapp_document_templates.id` | Optional direct template override |
-| `enabled_components` | JSON | List of component codes the user actually completed |
-| `enabled_coverages` | JSON | List of coverage codes the user selected |
-| `status` | String(20) | `draft` (default) → `submitted` → `completed` / `bound` |
-| `form_data` | JSON | **All form field values**, nested by section code. 150–200 fields typical. |
-| `generated_document_id` | Integer FK → `documents.id` | Set after document generation |
-| `created_by` | String(100) | Username of the broker |
-| `created_at` | DateTime | Auto-set |
-| `updated_at` | DateTime | Auto-updated on every save |
-| `submitted_at` | DateTime | Set when status transitions to `submitted` |
+| Column                  | Type                                         | Notes                                                                                                                                       |
+| ----------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | Integer PK                                   | Auto-increment                                                                                                                              |
+| `client_customer_code`  | String(6) FK → `client.customer_code`        | Required, indexed                                                                                                                           |
+| `application_type`      | String(50)                                   | **Legacy** string code. Values: `contractor_no_location`, `contractor_with_location`, `business_services`. Kept for backward compatibility. |
+| `application_type_id`   | Integer FK → `commapp_application_types.id`  | **Primary reference** for new records                                                                                                       |
+| `template_id`           | Integer FK → `commapp_document_templates.id` | Optional direct template override                                                                                                           |
+| `enabled_components`    | JSON                                         | List of component codes the user actually completed                                                                                         |
+| `enabled_coverages`     | JSON                                         | List of coverage codes the user selected                                                                                                    |
+| `status`                | String(20)                                   | `draft` (default) → `submitted` → `completed` / `bound`                                                                                     |
+| `form_data`             | JSON                                         | **All form field values**, nested by section code. 150–200 fields typical.                                                                  |
+| `generated_document_id` | Integer FK → `documents.id`                  | Set after document generation                                                                                                               |
+| `created_by`            | String(100)                                  | Username of the broker                                                                                                                      |
+| `created_at`            | DateTime                                     | Auto-set                                                                                                                                    |
+| `updated_at`            | DateTime                                     | Auto-updated on every save                                                                                                                  |
+| `submitted_at`          | DateTime                                     | Set when status transitions to `submitted`                                                                                                  |
 
 **Relationships**:
+
 - `client` → `Client` (backref: `commercial_applications`)
 - `document` → `Document` (via `generated_document_id`)
 - `app_type` → `ApplicationType` (via `application_type_id`)
@@ -120,24 +124,25 @@ The primary record for each application a broker fills out.
 
 Defines a named wizard configuration (the "template" for what steps/fields a given application type shows).
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | |
-| `code` | String(100) UNIQUE | Machine-readable identifier, e.g. `contractor_no_location` |
-| `name` | String(200) | Display name, e.g. `"Contractor – No Business Location"` |
-| `description` | Text | Shown in type selection grid |
-| `template_id` | Integer FK → `commapp_document_templates.id` | The `.docx` template used for generation |
-| `enabled_components` | JSON | Ordered list of `WizardStep.id` values to include |
-| `required_components` | JSON | Which step IDs must be completed |
-| `optional_components` | JSON | Step IDs that can be skipped |
-| `available_coverages` | JSON | List of coverage codes visible in this type |
-| `default_coverages` | JSON | Pre-selected coverage codes |
-| `step_order` | JSON | Custom ordering override for step IDs |
-| `wizard_config` | JSON | **Primary config used by frontend.** Structure: `{ "steps": [ { "step_id": 1, "name": "Step Name", "description": "...", "components": [4, 7, 12] } ] }` |
-| `is_active` | Boolean default=True | Inactive types don't appear in wizard |
-| `created_at` / `updated_at` | DateTime | Audit |
+| Column                      | Type                                         | Notes                                                                                                                                                    |
+| --------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | Integer PK                                   |                                                                                                                                                          |
+| `code`                      | String(100) UNIQUE                           | Machine-readable identifier, e.g. `contractor_no_location`                                                                                               |
+| `name`                      | String(200)                                  | Display name, e.g. `"Contractor – No Business Location"`                                                                                                 |
+| `description`               | Text                                         | Shown in type selection grid                                                                                                                             |
+| `template_id`               | Integer FK → `commapp_document_templates.id` | The `.docx` template used for generation                                                                                                                 |
+| `enabled_components`        | JSON                                         | Ordered list of `WizardStep.id` values to include                                                                                                        |
+| `required_components`       | JSON                                         | Which step IDs must be completed                                                                                                                         |
+| `optional_components`       | JSON                                         | Step IDs that can be skipped                                                                                                                             |
+| `available_coverages`       | JSON                                         | List of coverage codes visible in this type                                                                                                              |
+| `default_coverages`         | JSON                                         | Pre-selected coverage codes                                                                                                                              |
+| `step_order`                | JSON                                         | Custom ordering override for step IDs                                                                                                                    |
+| `wizard_config`             | JSON                                         | **Primary config used by frontend.** Structure: `{ "steps": [ { "step_id": 1, "name": "Step Name", "description": "...", "components": [4, 7, 12] } ] }` |
+| `is_active`                 | Boolean default=True                         | Inactive types don't appear in wizard                                                                                                                    |
+| `created_at` / `updated_at` | DateTime                                     | Audit                                                                                                                                                    |
 
 **Relationships**:
+
 - `template` → `CommAppDocumentTemplate`
 - backref `applications` → list of `CommercialApplication`
 
@@ -149,24 +154,25 @@ Defines a named wizard configuration (the "template" for what steps/fields a giv
 
 Stores metadata for uploaded `.docx` template files.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | |
-| `name` | String(200) | Human name, e.g. `"Contractor Template v2"` |
-| `description` | Text | |
-| `category` | String(100) | e.g. `commercial_application` |
-| `file_path` | String(500) | **Filesystem path** to the `.docx` file |
-| `file_size` | Integer | Bytes |
-| `mime_type` | String(100) | Always `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
-| `version` | Integer default=1 | Version counter |
-| `is_active` | Boolean | |
-| `parent_template_id` | FK self | For versioning: links to previous version |
-| `placeholder_count` | Integer | Auto-detected count of `{{...}}` placeholders in the template |
-| `placeholders` | JSON | List of all placeholder strings found in the template |
-| `uploaded_by` | String(100) | |
-| `uploaded_at` / `updated_at` | DateTime | |
+| Column                       | Type              | Notes                                                                            |
+| ---------------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| `id`                         | Integer PK        |                                                                                  |
+| `name`                       | String(200)       | Human name, e.g. `"Contractor Template v2"`                                      |
+| `description`                | Text              |                                                                                  |
+| `category`                   | String(100)       | e.g. `commercial_application`                                                    |
+| `file_path`                  | String(500)       | **Filesystem path** to the `.docx` file                                          |
+| `file_size`                  | Integer           | Bytes                                                                            |
+| `mime_type`                  | String(100)       | Always `application/vnd.openxmlformats-officedocument.wordprocessingml.document` |
+| `version`                    | Integer default=1 | Version counter                                                                  |
+| `is_active`                  | Boolean           |                                                                                  |
+| `parent_template_id`         | FK self           | For versioning: links to previous version                                        |
+| `placeholder_count`          | Integer           | Auto-detected count of `{{...}}` placeholders in the template                    |
+| `placeholders`               | JSON              | List of all placeholder strings found in the template                            |
+| `uploaded_by`                | String(100)       |                                                                                  |
+| `uploaded_at` / `updated_at` | DateTime          |                                                                                  |
 
 **Relationships**:
+
 - `parent` → self (for versioning chain)
 - `versions` → list of child template versions (backref)
 - `application_types` → list of `ApplicationType` records (backref from `ApplicationType.template`)
@@ -177,26 +183,27 @@ Stores metadata for uploaded `.docx` template files.
 
 A reusable form section with a JSON field schema. This is the atomic unit of the wizard — each step is composed of one or more `FormComponent` records.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | |
-| `code` | String(100) UNIQUE | Machine-readable key used as the `section_code` in `form_data` |
-| `name` | String(200) | Display name in the UI |
-| `description` | Text | Shown as a subtitle under the section heading |
-| `section_type` | String(50) | `form`, `form_group`, `textarea`, `checkbox_group`, `repeater`, `table`, `hardcoded_coverage` |
-| `vue_component_name` | String(200) | Optional override Vue component name |
-| `field_schema` | JSON | **Defines all fields in this section.** Two valid formats (see below) |
-| `placeholder_map` | JSON | Optional explicit `{field_name: template_placeholder}` mappings |
-| `usage_count` | Integer | Tracks how many wizard steps use this component |
-| `used_in_components` | JSON | List of component codes using this |
-| `icon` | String(50) | PrimeIcons class name |
-| `default_props` | JSON | Default prop values |
-| `is_active` | Boolean | |
-| `created_at` / `updated_at` | DateTime | |
+| Column                      | Type               | Notes                                                                                         |
+| --------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| `id`                        | Integer PK         |                                                                                               |
+| `code`                      | String(100) UNIQUE | Machine-readable key used as the `section_code` in `form_data`                                |
+| `name`                      | String(200)        | Display name in the UI                                                                        |
+| `description`               | Text               | Shown as a subtitle under the section heading                                                 |
+| `section_type`              | String(50)         | `form`, `form_group`, `textarea`, `checkbox_group`, `repeater`, `table`, `hardcoded_coverage` |
+| `vue_component_name`        | String(200)        | Optional override Vue component name                                                          |
+| `field_schema`              | JSON               | **Defines all fields in this section.** Two valid formats (see below)                         |
+| `placeholder_map`           | JSON               | Optional explicit `{field_name: template_placeholder}` mappings                               |
+| `usage_count`               | Integer            | Tracks how many wizard steps use this component                                               |
+| `used_in_components`        | JSON               | List of component codes using this                                                            |
+| `icon`                      | String(50)         | PrimeIcons class name                                                                         |
+| `default_props`             | JSON               | Default prop values                                                                           |
+| `is_active`                 | Boolean            |                                                                                               |
+| `created_at` / `updated_at` | DateTime           |                                                                                               |
 
 **`field_schema` formats**:
 
 Format A — Dict with `fields` key (preferred):
+
 ```json
 {
   "type": "form_group",
@@ -209,13 +216,13 @@ Format A — Dict with `fields` key (preferred):
 ```
 
 Format B — List directly (legacy):
+
 ```json
-[
-  { "name": "broker_name", "type": "text", "label": "Broker Name" }
-]
+[{ "name": "broker_name", "type": "text", "label": "Broker Name" }]
 ```
 
 **Repeater format** (`section_type = 'repeater'`):
+
 ```json
 {
   "type": "repeater",
@@ -228,19 +235,19 @@ Format B — List directly (legacy):
 
 **Field descriptor keys**:
 
-| Key | Values | Notes |
-|-----|--------|-------|
-| `name` | string | The key used in `form_data` and Word placeholder |
-| `type` | `text`, `email`, `tel`, `number`, `currency`, `textarea`, `select`, `radio`, `checkbox`, `checkbox_group`, `switch`, `label`, `date` | |
-| `label` | string | Displayed to the user |
-| `required` | boolean | Shows red asterisk |
-| `cols` | 1–12 | Grid columns (12-column grid) |
-| `options` | `string[]` or `{label, value}[]` | For `select`, `radio`, `checkbox_group` |
-| `placeholder` | string | Input placeholder text |
-| `hint` | string | Helper text below the field |
-| `prefix` | string | For `currency` fields (default `$`) |
-| `suffix` | string | Text after the input |
-| `conditional` | `{field: string, value: any}` | Show this field only when `field` equals `value` |
+| Key           | Values                                                                                                                               | Notes                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| `name`        | string                                                                                                                               | The key used in `form_data` and Word placeholder |
+| `type`        | `text`, `email`, `tel`, `number`, `currency`, `textarea`, `select`, `radio`, `checkbox`, `checkbox_group`, `switch`, `label`, `date` |                                                  |
+| `label`       | string                                                                                                                               | Displayed to the user                            |
+| `required`    | boolean                                                                                                                              | Shows red asterisk                               |
+| `cols`        | 1–12                                                                                                                                 | Grid columns (12-column grid)                    |
+| `options`     | `string[]` or `{label, value}[]`                                                                                                     | For `select`, `radio`, `checkbox_group`          |
+| `placeholder` | string                                                                                                                               | Input placeholder text                           |
+| `hint`        | string                                                                                                                               | Helper text below the field                      |
+| `prefix`      | string                                                                                                                               | For `currency` fields (default `$`)              |
+| `suffix`      | string                                                                                                                               | Text after the input                             |
+| `conditional` | `{field: string, value: any}`                                                                                                        | Show this field only when `field` equals `value` |
 
 ---
 
@@ -248,20 +255,21 @@ Format B — List directly (legacy):
 
 High-level step container. Groups multiple `FormComponent` records into a single wizard screen.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | |
-| `code` | String(100) UNIQUE | |
-| `name` | String(200) | Shown in the stepper tab |
-| `description` | Text | |
-| `category` | String(100) | `core`, `coverage`, `exposure` |
-| `placeholder_map` | JSON | Aggregate of all sections' placeholders |
-| `depends_on_components` | JSON | Component codes that must precede this step |
-| `icon` | String(50) | |
-| `order_priority` | Integer default=100 | Lower = show earlier |
-| `is_active` | Boolean | |
+| Column                  | Type                | Notes                                       |
+| ----------------------- | ------------------- | ------------------------------------------- |
+| `id`                    | Integer PK          |                                             |
+| `code`                  | String(100) UNIQUE  |                                             |
+| `name`                  | String(200)         | Shown in the stepper tab                    |
+| `description`           | Text                |                                             |
+| `category`              | String(100)         | `core`, `coverage`, `exposure`              |
+| `placeholder_map`       | JSON                | Aggregate of all sections' placeholders     |
+| `depends_on_components` | JSON                | Component codes that must precede this step |
+| `icon`                  | String(50)          |                                             |
+| `order_priority`        | Integer default=100 | Lower = show earlier                        |
+| `is_active`             | Boolean             |                                             |
 
 **Relationships**:
+
 - `form_components` → many-to-many `FormComponent` via `commapp_step_components`
 - `step_links` → one-to-many `StepComponents` (with ordering and required flags)
 
@@ -271,14 +279,14 @@ High-level step container. Groups multiple `FormComponent` records into a single
 
 Junction table linking `WizardStep` to `FormComponent`.
 
-| Column | Type | Notes |
-|--------|------|-------|
-| `id` | Integer PK | |
-| `wizard_step_id` | FK → `commapp_wizard_steps.id` CASCADE | |
-| `form_component_id` | FK → `commapp_form_components.id` | |
-| `order_position` | Integer default=0 | Sort order within the step |
-| `is_required` | Boolean default=False | |
-| `conditional_logic` | JSON | Show section only if condition met |
+| Column              | Type                                   | Notes                              |
+| ------------------- | -------------------------------------- | ---------------------------------- |
+| `id`                | Integer PK                             |                                    |
+| `wizard_step_id`    | FK → `commapp_wizard_steps.id` CASCADE |                                    |
+| `form_component_id` | FK → `commapp_form_components.id`      |                                    |
+| `order_position`    | Integer default=0                      | Sort order within the step         |
+| `is_required`       | Boolean default=False                  |                                    |
+| `conditional_logic` | JSON                                   | Show section only if condition met |
 
 Unique constraint: `(wizard_step_id, form_component_id)`.
 
@@ -310,18 +318,19 @@ List all commercial applications with pagination and filtering.
 
 **Query parameters**:
 
-| Param | Type | Description |
-|-------|------|-------------|
-| `client_code` | string | Filter by client customer code |
-| `status` | string | Filter by `draft`/`submitted`/`completed`/`bound` |
-| `application_type` | string | Filter by legacy type string |
-| `limit` | int (default 50) | Pagination page size |
-| `offset` | int (default 0) | Pagination offset |
+| Param              | Type             | Description                                       |
+| ------------------ | ---------------- | ------------------------------------------------- |
+| `client_code`      | string           | Filter by client customer code                    |
+| `status`           | string           | Filter by `draft`/`submitted`/`completed`/`bound` |
+| `application_type` | string           | Filter by legacy type string                      |
+| `limit`            | int (default 50) | Pagination page size                              |
+| `offset`           | int (default 0)  | Pagination offset                                 |
 
 **Response 200**:
+
 ```json
 {
-  "data": [ /* CommercialApplication.to_dict(include_form_data=False) */ ],
+  "data": [/* CommercialApplication.to_dict(include_form_data=False) */],
   "total": 42,
   "limit": 50,
   "offset": 0
@@ -336,8 +345,8 @@ Fetch a single application with full `form_data`.
 
 **Query parameters**:
 
-| Param | Type | Description |
-|-------|------|-------------|
+| Param              | Type           | Description                       |
+| ------------------ | -------------- | --------------------------------- |
 | `include_document` | `true`/`false` | Embed generated document metadata |
 
 **Response 200**: `CommercialApplication.to_dict(include_form_data=True, include_document=True/False)`
@@ -349,6 +358,7 @@ Fetch a single application with full `form_data`.
 Create a new application (typically `status=draft`).
 
 **Request body**:
+
 ```json
 {
   "client_customer_code": "ABC123",
@@ -358,6 +368,7 @@ Create a new application (typically `status=draft`).
   "status": "draft"
 }
 ```
+
 `application_type_id` and `client_customer_code` are required.
 
 **Response 201**: Full application dict with `form_data`.
@@ -369,6 +380,7 @@ Create a new application (typically `status=draft`).
 Update form data and/or status. `form_data` is **deep-merged** (existing keys not in the payload are preserved).
 
 **Request body**:
+
 ```json
 {
   "form_data": { "broker_info": { "name": "Updated Name" } },
@@ -395,6 +407,7 @@ Delete an application. **Only allows deletion when `status = 'draft'`**. Returns
 Copy an application to a new draft.
 
 **Request body** (optional):
+
 ```json
 { "created_by": "broker@example.com" }
 ```
@@ -408,11 +421,13 @@ Copy an application to a new draft.
 Generate a filled Word document from the current `form_data`. Calls `CommercialApplicationGenerator.generate()`.
 
 **Request body** (optional):
+
 ```json
 { "uploaded_by": "broker@example.com" }
 ```
 
 **Response 200**:
+
 ```json
 {
   "success": true,
@@ -428,6 +443,7 @@ Generate a filled Word document from the current `form_data`. Calls `CommercialA
 ```
 
 **Errors**:
+
 - `404` if `application_type_id` not found
 - `404` if `ApplicationType` has no template configured
 - `404` if template file missing from disk
@@ -448,9 +464,10 @@ Stream the generated Word document as a binary file download.
 List all applications for a specific client (no pagination).
 
 **Response 200**:
+
 ```json
 {
-  "data": [ /* CommercialApplication.to_dict(include_form_data=False) */ ],
+  "data": [/* CommercialApplication.to_dict(include_form_data=False) */],
   "total": 5
 }
 ```
@@ -473,6 +490,7 @@ output_path, document = generator.generate(application, uploaded_by='broker@exam
 ```
 
 **Process**:
+
 1. Load `ApplicationType` from `application.application_type_id`
 2. Validate template exists on `app_type.template`
 3. Resolve template file path (supports both absolute and relative-to-project paths)
@@ -502,22 +520,22 @@ Builds the `{placeholder_string: value_string}` dictionary that drives template 
    a. Get `section_code = component.code`
    b. Extract `fields` from `field_schema` (handles both dict-with-`fields` and bare-list formats)
    c. Get `section_data = form_data.get(section_code, {})` — falls back to root `form_data` if empty
-   
+
 5. **Repeater sections** (`section_type='repeater'`):
    - `section_data` is expected to be a list of row dicts
    - Generates numbered placeholders `{{field_1}}` through `{{field_10}}` (always 10 rows; empty rows get empty string)
    - Example: `{{operation_1}}` = `"Plumbing"`, `{{operation_2}}` = `"Gas Fitting"`, `{{operation_3}}` = `""`
-   
+
 6. **Normal fields** (per field type in the section):
 
-   | Field type | Placeholder(s) generated | Value |
-   |------------|--------------------------|-------|
-   | `text`, `email`, `tel`, `number`, `date`, `textarea`, `select` (default) | `{{field_name}}` | String value |
-   | `checkbox` | `{{chk_field_name}}` | `☑` or `☐` |
-   | `switch` | `{{field_name}}` + `{{chk_field_name_yes}}` + `{{chk_field_name_no}}` | `"Yes"`/`"No"` + checkbox symbols |
-   | `radio` | `{{field_name}}` + `{{chk_basename_option1}}` + `{{chk_basename_option2}}` etc. | Selected value + per-option checkboxes |
-   | `select` (name ends with `_yes_no`) | `{{chk_basename_yes}}` + `{{chk_basename_no}}` | Checkbox symbols for Yes/No |
-   | `label` | (skipped — display-only) | — |
+   | Field type                                                               | Placeholder(s) generated                                                        | Value                                  |
+   | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | -------------------------------------- |
+   | `text`, `email`, `tel`, `number`, `date`, `textarea`, `select` (default) | `{{field_name}}`                                                                | String value                           |
+   | `checkbox`                                                               | `{{chk_field_name}}`                                                            | `☑` or `☐`                             |
+   | `switch`                                                                 | `{{field_name}}` + `{{chk_field_name_yes}}` + `{{chk_field_name_no}}`           | `"Yes"`/`"No"` + checkbox symbols      |
+   | `radio`                                                                  | `{{field_name}}` + `{{chk_basename_option1}}` + `{{chk_basename_option2}}` etc. | Selected value + per-option checkboxes |
+   | `select` (name ends with `_yes_no`)                                      | `{{chk_basename_yes}}` + `{{chk_basename_no}}`                                  | Checkbox symbols for Yes/No            |
+   | `label`                                                                  | (skipped — display-only)                                                        | —                                      |
 
 7. **Fallback reverse mapping**: Any top-level `form_data` key that isn't a nested object or reserved key gets a `{{key}}` placeholder added if not already present.
 
@@ -532,6 +550,7 @@ Builds the `{placeholder_string: value_string}` dictionary that drives template 
 Walks every text location in the Word document and replaces `{{key}}` tokens.
 
 **Locations searched** (in order):
+
 1. `doc.paragraphs` — main body text
 2. `doc.tables` → rows → cells → paragraphs
 3. `section.header.paragraphs` (all document sections)
@@ -549,6 +568,7 @@ Walks every text location in the Word document and replaces `{{key}}` tokens.
 ### 5.4 `_format_checkbox(value)`
 
 Converts any truthy/falsy value to Unicode checkbox character:
+
 - `☑` (U+2612) for `True`, `"true"`, `"yes"`, `"1"`
 - `☐` (U+2610) for everything else
 
@@ -566,17 +586,18 @@ FIELD_NAME_MAPPING = {
     'broker_email': 'broker_email',
 }
 ```
+
 This is not currently used in `_build_replacements_from_database()` — it was an earlier approach. The current approach derives placeholders directly from `field_schema.name`.
 
 ---
 
 ### 5.6 File Paths
 
-| Path | Description |
-|------|-------------|
-| `docs/commercialapplication/` | Where `.docx` template files are stored on disk |
-| `docs/clientdocuments/{customer_code}/general/` | Where generated documents are saved |
-| Template path comes from `CommAppDocumentTemplate.file_path` | Can be absolute or relative to project root |
+| Path                                                         | Description                                     |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| `docs/commercialapplication/`                                | Where `.docx` template files are stored on disk |
+| `docs/clientdocuments/{customer_code}/general/`              | Where generated documents are saved             |
+| Template path comes from `CommAppDocumentTemplate.file_path` | Can be absolute or relative to project root     |
 
 ---
 
@@ -597,18 +618,19 @@ This route is nested under the main authenticated layout.
 
 **URL patterns**:
 
-| Action | URL |
-|--------|-----|
-| New application | `/clients/ABC123/commercial-applications/new` |
-| Edit/resume draft | `/clients/ABC123/commercial-applications/5` |
+| Action            | URL                                           |
+| ----------------- | --------------------------------------------- |
+| New application   | `/clients/ABC123/commercial-applications/new` |
+| Edit/resume draft | `/clients/ABC123/commercial-applications/5`   |
 
 The wizard detects `new` vs. numeric ID via `isNew = computed(() => applicationId.value === 'new')`.
 
 **Navigation to wizard** (from `ClientDetailPage.vue`):
+
 ```typescript
-router.push(`/clients/${clientCode}/commercial-applications/new`)
+router.push(`/clients/${clientCode}/commercial-applications/new`);
 // or
-router.push(`/clients/${clientCode}/commercial-applications/${app.id}`)
+router.push(`/clients/${clientCode}/commercial-applications/${app.id}`);
 ```
 
 ---
@@ -623,45 +645,45 @@ All functions use the shared Axios instance from `@/services/api` (auto-attaches
 
 ```typescript
 interface CommercialApp {
-  id: number
-  client_customer_code: string
-  application_type: string                    // legacy string code
-  application_type_id: number | null
-  template_id: number | null
-  enabled_components: string[] | null
-  enabled_coverages: string[] | null
-  status: 'draft' | 'completed' | 'submitted' | 'bound'
-  generated_document_id: number | null
-  created_by: string | null
-  created_at: string                          // ISO datetime
-  updated_at: string
-  submitted_at: string | null
+  id: number;
+  client_customer_code: string;
+  application_type: string; // legacy string code
+  application_type_id: number | null;
+  template_id: number | null;
+  enabled_components: string[] | null;
+  enabled_coverages: string[] | null;
+  status: "draft" | "completed" | "submitted" | "bound";
+  generated_document_id: number | null;
+  created_by: string | null;
+  created_at: string; // ISO datetime
+  updated_at: string;
+  submitted_at: string | null;
 }
 
 interface CommercialAppDetail extends CommercialApp {
-  form_data: Record<string, any>              // included on GET single / POST / PUT
-  document?: GeneratedDocument                // included when include_document=true
+  form_data: Record<string, any>; // included on GET single / POST / PUT
+  document?: GeneratedDocument; // included when include_document=true
 }
 
 interface GeneratedDocument {
-  id: number
-  filename: string
-  file_path: string
-  mime_type: string
+  id: number;
+  filename: string;
+  file_path: string;
+  mime_type: string;
 }
 
 interface CreateCommercialAppPayload {
-  client_customer_code: string                // required
-  application_type_id: number                 // required
-  form_data?: Record<string, any>
-  created_by?: string
-  status?: 'draft'
+  client_customer_code: string; // required
+  application_type_id: number; // required
+  form_data?: Record<string, any>;
+  created_by?: string;
+  status?: "draft";
 }
 
 interface UpdateCommercialAppPayload {
-  form_data?: Record<string, any>             // deep-merged server-side
-  status?: 'draft' | 'completed' | 'submitted' | 'bound'
-  application_type_id?: number
+  form_data?: Record<string, any>; // deep-merged server-side
+  status?: "draft" | "completed" | "submitted" | "bound";
+  application_type_id?: number;
 }
 ```
 
@@ -690,44 +712,43 @@ Return type of all functions: `Promise<AxiosResponse<T>>` (destructure as `const
 ### Reactive state
 
 ```typescript
-const loading = ref(false)          // initial page load
-const configLoading = ref(false)    // loading wizard config after type selection
-const saving = ref(false)           // any save/submit in progress
+const loading = ref(false); // initial page load
+const configLoading = ref(false); // loading wizard config after type selection
+const saving = ref(false); // any save/submit in progress
 
-const applicationTypes = ref<ApplicationType[]>([])         // all active types
-const selectedTypeId = ref<number | null>(null)             // type selection radio
-const selectedApplicationType = ref<ApplicationType | null>(null) // full type record
-const wizardSteps = ref<WizardConfigStep[]>([])             // steps from wizard_config
+const applicationTypes = ref<ApplicationType[]>([]); // all active types
+const selectedTypeId = ref<number | null>(null); // type selection radio
+const selectedApplicationType = ref<ApplicationType | null>(null); // full type record
+const wizardSteps = ref<WizardConfigStep[]>([]); // steps from wizard_config
 
-const currentStep = ref('0')                                // string for PrimeVue Stepper :value
-const formData = ref<Record<string, any>>({ status: 'draft' })  // all form field values
+const currentStep = ref("0"); // string for PrimeVue Stepper :value
+const formData = ref<Record<string, any>>({ status: "draft" }); // all form field values
 ```
 
 ### Computed values
 
 ```typescript
-const clientCode = computed(() => route.params.clientCode as string)
-const applicationId = computed(() => route.params.id as string)
-const isNew = computed(() => applicationId.value === 'new')
+const clientCode = computed(() => route.params.clientCode as string);
+const applicationId = computed(() => route.params.id as string);
+const isNew = computed(() => applicationId.value === "new");
 
-const currentStepIndex = computed(() => parseInt(currentStep.value, 10))
-const isLastStep = computed(() =>
-  wizardSteps.value.length > 0 &&
-  currentStepIndex.value === wizardSteps.value.length - 1
-)
+const currentStepIndex = computed(() => parseInt(currentStep.value, 10));
+const isLastStep = computed(
+  () => wizardSteps.value.length > 0 && currentStepIndex.value === wizardSteps.value.length - 1,
+);
 
 // Build {id, name, description} objects for DynamicStep :stepConfig prop
 const stepConfigs = computed(() =>
-  wizardSteps.value.map(step => ({
+  wizardSteps.value.map((step) => ({
     id: step.step_id,
     name: step.name,
     ...(step.description ? { description: step.description } : {}),
-  }))
-)
+  })),
+);
 
 const statusSeverity = computed(() => {
   // Maps status string to PrimeVue severity: draft→secondary, submitted→info, completed/bound→success
-})
+});
 ```
 
 ### UI states (v-if/else-if chain)
@@ -740,29 +761,37 @@ const statusSeverity = computed(() => {
 ### Lifecycle functions
 
 #### `loadApplicationTypes()`
+
 Calls `templateManagementApi.getApplicationTypes({ is_active: true })`. Populates `applicationTypes`.
 
 #### `confirmTypeSelection()`
+
 Triggered by "Continue" button in type selection grid. Sets `selectedApplicationType` and calls `loadWizardConfiguration(id)`.
 
 #### `loadWizardConfiguration(appTypeId)`
+
 Calls `templateManagementApi.getApplicationType(appTypeId)` to get full type record including `wizard_config`. Extracts `wizard_config.steps` into `wizardSteps`. Resets `currentStep = '0'`.
 
 #### `loadExistingApplication()`
+
 For non-new routes. Calls `commercialApplicationsApi.get(id)`, populates `formData`, loads application types, finds matching type, calls `loadWizardConfiguration`.
 
 #### `saveAsDraft()`
+
 - If `isNew`: calls `create()`, then updates URL via `router.replace()` to the real ID (no remount)
 - If existing: calls `update(id, { form_data, status: 'draft' })`
 - Flips `saving` flag, shows success/error toast
 
 #### `goNext()`
+
 Calls `saveAsDraft()` then increments `currentStep`. Step advancement only happens after a successful save.
 
 #### `goPrev()`
+
 Simply decrements `currentStep` (no save).
 
 #### `submitApplication()`
+
 1. Create or update with `status: 'submitted'`
 2. Call `generate(submittedId, username)` to produce the Word doc
 3. On generation failure, shows appropriate error toast (with special message for missing template)
@@ -804,6 +833,7 @@ Simply decrements `currentStep` (no save).
 Orchestrates a single wizard step. Fetches `FormComponent` records for the step and renders the appropriate sub-component for each.
 
 **Props**:
+
 ```typescript
 {
   modelValue: Record<string, any>           // the full formData object
@@ -816,6 +846,7 @@ Orchestrates a single wizard step. Fetches `FormComponent` records for the step 
 **Emits**: `'update:modelValue': [value: Record<string, any>]`
 
 **Load logic** (`loadSections()`):
+
 1. Call `templateManagementApi.getSectionComponents(stepConfig.id)` → `{ data: { components: [...] } }`
 2. Parse `field_schema` strings to JSON if needed
 3. If `onlyComponentIds` provided: filter and reorder components to match that list
@@ -823,14 +854,15 @@ Orchestrates a single wizard step. Fetches `FormComponent` records for the step 
 
 **Renders per-section** (based on `section.section_type`):
 
-| `section_type` | Child component | Notes |
-|----------------|-----------------|-------|
-| `hardcoded_coverage` | `<CoverageStep>` | Special coverage selection UI |
-| `form`, `form_group`, `textarea`, `checkbox_group` | `<DynamicForm>` | Generic field renderer |
-| `repeater`, `table` | `<DynamicRepeater>` | Row-based table editor |
-| anything else | `<Message>` warning | Unsupported type fallback |
+| `section_type`                                     | Child component     | Notes                         |
+| -------------------------------------------------- | ------------------- | ----------------------------- |
+| `hardcoded_coverage`                               | `<CoverageStep>`    | Special coverage selection UI |
+| `form`, `form_group`, `textarea`, `checkbox_group` | `<DynamicForm>`     | Generic field renderer        |
+| `repeater`, `table`                                | `<DynamicRepeater>` | Row-based table editor        |
+| anything else                                      | `<Message>` warning | Unsupported type fallback     |
 
 **modelValue passthrough**:
+
 - `DynamicForm` receives the full `modelValue` (root `formData`)
 - `DynamicRepeater` receives `modelValue[section.code]` (the array for that repeater); on update, merges back: `{ ...modelValue, [section.code]: val }`
 
@@ -843,6 +875,7 @@ Orchestrates a single wizard step. Fetches `FormComponent` records for the step 
 Renders individual form fields from a `field_schema`. Uses a 12-column CSS grid.
 
 **Props**:
+
 ```typescript
 {
   schema: object | object[]                 // field_schema (dict or list format)
@@ -854,18 +887,18 @@ Renders individual form fields from a `field_schema`. Uses a 12-column CSS grid.
 
 **Field rendering** (`visibleFields` computed — applies `conditional` logic):
 
-| Field type | PrimeVue component used |
-|------------|------------------------|
-| `label` | `<p>` static text only |
-| `switch` | `<ToggleSwitch>` |
-| `checkbox` | `<Checkbox binary>` |
-| `checkbox_group` | Multiple `<Checkbox binary>` |
-| `radio` | `<RadioButton>` per option |
-| `select` | `<Select>` (dropdown) |
-| `textarea` | `<Textarea>` |
-| `number`, `currency` | `<InputNumber>` |
-| `date` | `<DatePicker>` |
-| `text`, `email`, `tel` | `<InputText>` |
+| Field type             | PrimeVue component used      |
+| ---------------------- | ---------------------------- |
+| `label`                | `<p>` static text only       |
+| `switch`               | `<ToggleSwitch>`             |
+| `checkbox`             | `<Checkbox binary>`          |
+| `checkbox_group`       | Multiple `<Checkbox binary>` |
+| `radio`                | `<RadioButton>` per option   |
+| `select`               | `<Select>` (dropdown)        |
+| `textarea`             | `<Textarea>`                 |
+| `number`, `currency`   | `<InputNumber>`              |
+| `date`                 | `<DatePicker>`               |
+| `text`, `email`, `tel` | `<InputText>`                |
 
 **`getFieldValue(field)` / `setFieldValue(field, value)`**: Read/write from the nested `section.fieldname` path in `modelValue`. The path is determined by the `section_code` prefix if the field name includes it, otherwise fields are written to the root `formData`.
 
@@ -880,6 +913,7 @@ Renders individual form fields from a `field_schema`. Uses a 12-column CSS grid.
 Editable table for repeater sections. Rows can be added and removed.
 
 **Props**:
+
 ```typescript
 {
   schema: object | object[]
@@ -890,6 +924,7 @@ Editable table for repeater sections. Rows can be added and removed.
 **Emits**: `'update:modelValue': [value: any[]]`
 
 **Features**:
+
 - Renders a `<DataTable>` with one column per field in the schema
 - Supports: `checkbox`, `select`, `number`/`currency`, default `text` input per column
 - "Add row" button appends an empty row object
@@ -897,6 +932,7 @@ Editable table for repeater sections. Rows can be added and removed.
 - Emits the full updated array on each cell change
 
 Data format emitted:
+
 ```json
 [
   { "operation": "Plumbing", "revenue": 600000 },
@@ -915,6 +951,7 @@ This array is stored in `form_data[section.code]` and generates Word placeholder
 Specialized component for `section_type = 'hardcoded_coverage'`.
 
 **Props**:
+
 ```typescript
 {
   modelValue: Record<string, any>
@@ -932,21 +969,21 @@ The admin section allows configuring all of the above entities without code chan
 
 **Admin pages** (frontend-primevue):
 
-| Page | Path | Purpose |
-|------|------|---------|
-| Template Management home | `/admin/template-management` | Stats overview + quick nav |
-| Visual Builder | `/admin/template-management/builder` | Create/edit `FormComponent` records with visual field editor |
-| Application Builder | `/admin/template-management/application-builder` | Create/edit `ApplicationType` records; assign `WizardStep` → `FormComponent`; upload `.docx` template |
+| Page                     | Path                                             | Purpose                                                                                               |
+| ------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Template Management home | `/admin/template-management`                     | Stats overview + quick nav                                                                            |
+| Visual Builder           | `/admin/template-management/builder`             | Create/edit `FormComponent` records with visual field editor                                          |
+| Application Builder      | `/admin/template-management/application-builder` | Create/edit `ApplicationType` records; assign `WizardStep` → `FormComponent`; upload `.docx` template |
 
 **Backend routes** (partial list):
 
-| Endpoint | Purpose |
-|----------|---------|
-| `GET /api/template-management/application-types` | List all `ApplicationType` records |
-| `GET /api/template-management/application-types/<id>` | Get single with full `wizard_config` |
-| `GET /api/template-management/components/<step_id>/components` | Get `FormComponent` records linked to a `WizardStep` |
-| `GET /api/template-management/sections` | List `FormComponent` records |
-| `POST /api/template-management/templates/upload` | Upload a `.docx` template; auto-detects `{{placeholder}}` count |
+| Endpoint                                                       | Purpose                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| `GET /api/template-management/application-types`               | List all `ApplicationType` records                              |
+| `GET /api/template-management/application-types/<id>`          | Get single with full `wizard_config`                            |
+| `GET /api/template-management/components/<step_id>/components` | Get `FormComponent` records linked to a `WizardStep`            |
+| `GET /api/template-management/sections`                        | List `FormComponent` records                                    |
+| `POST /api/template-management/templates/upload`               | Upload a `.docx` template; auto-detects `{{placeholder}}` count |
 
 **File**: `app/api/template_management.py`
 
@@ -1013,35 +1050,35 @@ The admin section allows configuring all of the above entities without code chan
 
 ### Backend
 
-| File | Role |
-|------|------|
-| [`app/api/commercial_application.py`](../app/api/commercial_application.py) | All 9 API routes |
-| [`app/services/document_generator.py`](../app/services/document_generator.py) | Word document generation (CommercialApplicationGenerator) |
-| [`app/api/template_management.py`](../app/api/template_management.py) | Admin CRUD for ApplicationType, FormComponent, WizardStep, templates |
-| [`models.py`](../models.py) lines ~1838–2082 | CommAppDocumentTemplate, FormComponent, WizardStep, StepComponents, CoverageType, ApplicationType, CommercialApplication |
-| `migrations/versions/11d0ba1bb6e5_*.py` | Initial commercial_applications table |
-| `migrations/versions/b1b7f0612cf0_*.py` | Add modular system columns (application_type_id, template_id, etc.) |
+| File                                                                          | Role                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [`app/api/commercial_application.py`](../app/api/commercial_application.py)   | All 9 API routes                                                                                                         |
+| [`app/services/document_generator.py`](../app/services/document_generator.py) | Word document generation (CommercialApplicationGenerator)                                                                |
+| [`app/api/template_management.py`](../app/api/template_management.py)         | Admin CRUD for ApplicationType, FormComponent, WizardStep, templates                                                     |
+| [`models.py`](../models.py) lines ~1838–2082                                  | CommAppDocumentTemplate, FormComponent, WizardStep, StepComponents, CoverageType, ApplicationType, CommercialApplication |
+| `migrations/versions/11d0ba1bb6e5_*.py`                                       | Initial commercial_applications table                                                                                    |
+| `migrations/versions/b1b7f0612cf0_*.py`                                       | Add modular system columns (application_type_id, template_id, etc.)                                                      |
 
 ### Frontend (primary — frontend-primevue)
 
-| File | Role |
-|------|------|
-| [`frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue`](../frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue) | Main wizard orchestrator |
-| [`frontend-primevue/src/components/wizard/DynamicStep.vue`](../frontend-primevue/src/components/wizard/DynamicStep.vue) | Loads + renders form sections for a step |
-| [`frontend-primevue/src/components/wizard/DynamicForm.vue`](../frontend-primevue/src/components/wizard/DynamicForm.vue) | Renders individual form fields from field_schema |
-| [`frontend-primevue/src/components/wizard/DynamicRepeater.vue`](../frontend-primevue/src/components/wizard/DynamicRepeater.vue) | Editable table for repeater sections |
-| `frontend-primevue/src/components/wizard/CoverageStep.vue` | Coverage selection UI (hardcoded_coverage type) |
-| [`frontend-primevue/src/services/commercialApplicationsApi.ts`](../frontend-primevue/src/services/commercialApplicationsApi.ts) | Typed Axios wrappers for all 9 endpoints |
-| [`frontend-primevue/src/router/index.ts`](../frontend-primevue/src/router/index.ts) line ~201 | Route: `clients/:clientCode/commercial-applications/:id` |
-| `frontend-primevue/src/services/templateManagementApi.ts` | API wrappers for ApplicationType, FormComponent endpoints used by wizard |
-| `frontend-primevue/src/pages/admin/VisualBuilderPage.vue` | FormComponent editor |
-| `frontend-primevue/src/pages/admin/ApplicationBuilderPage.vue` | ApplicationType configuration |
-| `frontend-primevue/src/pages/clients/ClientDetailPage.vue` | Shows list of client's applications + link to open wizard |
+| File                                                                                                                                                                                    | Role                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [`frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue`](../frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue) | Main wizard orchestrator                                                 |
+| [`frontend-primevue/src/components/wizard/DynamicStep.vue`](../frontend-primevue/src/components/wizard/DynamicStep.vue)                                                                 | Loads + renders form sections for a step                                 |
+| [`frontend-primevue/src/components/wizard/DynamicForm.vue`](../frontend-primevue/src/components/wizard/DynamicForm.vue)                                                                 | Renders individual form fields from field_schema                         |
+| [`frontend-primevue/src/components/wizard/DynamicRepeater.vue`](../frontend-primevue/src/components/wizard/DynamicRepeater.vue)                                                         | Editable table for repeater sections                                     |
+| `frontend-primevue/src/components/wizard/CoverageStep.vue`                                                                                                                              | Coverage selection UI (hardcoded_coverage type)                          |
+| [`frontend-primevue/src/services/commercialApplicationsApi.ts`](../frontend-primevue/src/services/commercialApplicationsApi.ts)                                                         | Typed Axios wrappers for all 9 endpoints                                 |
+| [`frontend-primevue/src/router/index.ts`](../frontend-primevue/src/router/index.ts) line ~201                                                                                           | Route: `clients/:clientCode/commercial-applications/:id`                 |
+| `frontend-primevue/src/services/templateManagementApi.ts`                                                                                                                               | API wrappers for ApplicationType, FormComponent endpoints used by wizard |
+| `frontend-primevue/src/pages/admin/VisualBuilderPage.vue`                                                                                                                               | FormComponent editor                                                     |
+| `frontend-primevue/src/pages/admin/ApplicationBuilderPage.vue`                                                                                                                          | ApplicationType configuration                                            |
+| `frontend-primevue/src/pages/clients/ClientDetailPage.vue`                                                                                                                              | Shows list of client's applications + link to open wizard                |
 
 ### Static assets
 
-| File | Role |
-|------|------|
+| File                                | Role                                                  |
+| ----------------------------------- | ----------------------------------------------------- |
 | `docs/commercialapplication/*.docx` | Word document templates with `{{placeholder}}` tokens |
 
 ---
@@ -1070,6 +1107,7 @@ The admin section allows configuring all of the above entities without code chan
 ```
 
 **Transitions**:
+
 - `draft` → `submitted`: triggered by `submitApplication()` in the wizard frontend
 - `submitted` → `completed` / `bound`: manual via `PUT /api/commercial-applications/{id}` (used by admin)
 - `any` → `draft`: can be reset via PUT (for corrections)
@@ -1166,13 +1204,13 @@ The admin section allows configuring all of the above entities without code chan
 
 All placeholders in the `.docx` template use double curly brace syntax: `{{placeholder_name}}`.
 
-| Pattern | Meaning | Example |
-|---------|---------|---------|
-| `{{field_name}}` | Plain text field value | `{{broker_name}}` → `"ABC Brokers"` |
-| `{{chk_field_name}}` | Checkbox field as Unicode symbol | `{{chk_has_sprinkler}}` → `☑` |
+| Pattern                                            | Meaning                              | Example                              |
+| -------------------------------------------------- | ------------------------------------ | ------------------------------------ |
+| `{{field_name}}`                                   | Plain text field value               | `{{broker_name}}` → `"ABC Brokers"`  |
+| `{{chk_field_name}}`                               | Checkbox field as Unicode symbol     | `{{chk_has_sprinkler}}` → `☑`        |
 | `{{chk_field_name_yes}}` / `{{chk_field_name_no}}` | Switch field — one-of-two checkboxes | `{{chk_reviewed_website_yes}}` → `☑` |
-| `{{chk_basename_option_value}}` | Radio button — per-option checkbox | `{{chk_billing_type_annual}}` → `☑` |
-| `{{field_name_1}}` … `{{field_name_10}}` | Repeater row values (always 10 rows) | `{{operation_1}}` → `"Plumbing"` |
+| `{{chk_basename_option_value}}`                    | Radio button — per-option checkbox   | `{{chk_billing_type_annual}}` → `☑`  |
+| `{{field_name_1}}` … `{{field_name_10}}`           | Repeater row values (always 10 rows) | `{{operation_1}}` → `"Plumbing"`     |
 
 ### How placeholders are written in Word templates
 
@@ -1185,6 +1223,7 @@ All placeholders in the `.docx` template use double curly brace syntax: `{{place
 ### Template upload and placeholder detection
 
 When a template is uploaded via the admin UI (`POST /api/template-management/templates/upload`):
+
 1. The backend scans all paragraphs, tables, headers, and footers for `{{...}}` patterns
 2. Extracts the list and stores it in `CommAppDocumentTemplate.placeholders`
 3. Sets `CommAppDocumentTemplate.placeholder_count`

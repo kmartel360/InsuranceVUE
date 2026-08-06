@@ -1,25 +1,29 @@
 # Commercial Application Document Generation
 
 ## Overview
+
 This system generates filled Word documents from commercial application wizard data.
 
 ## How It Works
 
 ### 1. Frontend (Vue 3)
+
 Located: `frontend-new/src/views/commercial-applications/ApplicationWizard.vue`
 
 - **Generate Document Button**: Available on all wizard steps (only when application is saved)
-- **Functionality**: 
+- **Functionality**:
   - Saves current form data
   - Calls backend API endpoint `/api/commercial-applications/{id}/generate`
   - Shows success message with document path
 
 ### 2. Backend API (Flask)
+
 Located: `app/api/commercial_application.py`
 
 **Endpoint**: `POST /api/commercial-applications/<int:app_id>/generate`
 
 **Process**:
+
 1. Retrieves application by ID
 2. Calls `CommercialApplicationGenerator.generate(application)`
 3. Updates `application.generated_document_id` with document path
@@ -27,18 +31,20 @@ Located: `app/api/commercial_application.py`
 5. Returns JSON with success status and document path
 
 ### 3. Document Generator Service
+
 Located: `app/services/document_generator.py`
 
 **Class**: `CommercialApplicationGenerator`
 
 **Methods**:
+
 - `generate(application)`: Main entry point
   - Creates new Word document
   - Builds document based on application type
   - Saves to `instance/generated_documents/`
   - Returns file path
 
-- `_build_contractor_with_location_doc(doc, form_data, application)`: 
+- `_build_contractor_with_location_doc(doc, form_data, application)`:
   - Builds comprehensive document with all 10 wizard steps
   - Formats sections with proper headings
   - Handles tables for revenue breakdown, claims, policies
@@ -46,6 +52,7 @@ Located: `app/services/document_generator.py`
   - Shows "Yes/No" for boolean fields
 
 **Document Sections** (for Contractors WITH Business Location):
+
 1. Business Information (Step 1)
    - Broker information
    - Customer/insured details
@@ -114,15 +121,18 @@ Located: `app/services/document_generator.py`
 ## File Locations
 
 ### Input Template (Not used currently - we create new docs)
+
 - `docs/commercialapplication/APPLICATION - Contractors (With Business Location).docx`
 - `docs/commercialapplication/APPLICATION - Contractors (No Business Location).docx`
 - `docs/commercialapplication/APPLICATION - Business Services.docx`
 
 ### Output Documents
+
 - `instance/generated_documents/CommercialApp_{client_code}_{timestamp}.docx`
 - Example: `CommercialApp_12345_20240115_143022.docx`
 
 ### Field Analysis
+
 - `docs/commercialapplication/field_analysis.json`
   - Contains extracted form fields from Word templates
   - 579 fields for "With Business Location"
@@ -131,6 +141,7 @@ Located: `app/services/document_generator.py`
 ## Current Implementation Status
 
 ### ✅ Completed
+
 - [x] Backend API endpoint for document generation
 - [x] Document generator service class
 - [x] Full document building for "Contractors With Business Location"
@@ -141,6 +152,7 @@ Located: `app/services/document_generator.py`
 - [x] Auto-save before generation
 
 ### 🚧 To-Do
+
 - [ ] Add document download endpoint (GET /api/commercial-applications/<id>/download)
 - [ ] Implement "Contractors No Location" document builder
 - [ ] Implement "Business Services" document builder
@@ -155,6 +167,7 @@ Located: `app/services/document_generator.py`
 ## Testing
 
 ### Manual Test Steps
+
 1. Start backend: `python run.py`
 2. Start frontend: `cd frontend-new && npm run dev`
 3. Navigate to a client
@@ -166,6 +179,7 @@ Located: `app/services/document_generator.py`
 9. Open Word document and review content
 
 ### Test with Sample Data
+
 ```python
 # In Python console
 from models import CommercialApplication, db
@@ -183,16 +197,19 @@ print(f"Document generated: {doc_path}")
 ## Dependencies
 
 ### Python (backend)
+
 - `python-docx`: Word document creation and manipulation
 - Listed in `requirements.txt`
 
 ### Vue (frontend)
+
 - Vuetify 3: UI components for button and notifications
 - Axios/API service: HTTP requests to backend
 
 ## Notes
 
 ### Why Create New Documents vs Fill Templates?
+
 - Word form fields (FORMTEXT, FORMCHECKBOX) are complex to programmatically fill
 - python-docx has limited support for legacy form fields
 - Creating new documents gives us:
@@ -203,7 +220,9 @@ print(f"Document generated: {doc_path}")
   - No template corruption risk
 
 ### Future Enhancement: Template Filling
+
 If we need to fill the actual templates in the future:
+
 1. Extract field names from templates using `extract_word_fields.py`
 2. Map wizard field names to template field names
 3. Use `python-docx-template` or `docxtpl` library
@@ -237,6 +256,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 ## Error Handling
 
 ### Common Errors
+
 1. **Template not found**: Check `docs/commercialapplication/` directory
 2. **Permission denied**: Check write permissions on `instance/generated_documents/`
 3. **Missing python-docx**: Run `pip install python-docx`
@@ -244,6 +264,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 5. **Data serialization**: Ensure all form_data values are JSON-serializable
 
 ### Troubleshooting
+
 - Check Flask logs for detailed error messages
 - Verify application exists in database
 - Ensure form_data is valid JSON
@@ -253,6 +274,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 ## API Response Examples
 
 ### Success
+
 ```json
 {
   "success": true,
@@ -262,6 +284,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 ```
 
 ### Error
+
 ```json
 {
   "error": "Application not found",
@@ -270,6 +293,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 ```
 
 ## Security Considerations
+
 - Only authenticated users can generate documents
 - Document files stored in instance/ directory (not publicly accessible)
 - TODO: Add user authorization check (verify user owns the client)
@@ -277,6 +301,7 @@ formData.xcu → XCU & SPECIAL EXPOSURES
 - TODO: Add document access logs
 
 ## Performance
+
 - Document generation takes ~1-2 seconds for typical application
 - No significant database load (single query + update)
 - File I/O is main bottleneck

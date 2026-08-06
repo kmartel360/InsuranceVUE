@@ -4,11 +4,11 @@
 
 Client data is currently edited in three separate, inconsistent places:
 
-| Where | Component | Edits What | Issues |
-|---|---|---|---|
-| Actions menu → Edit | `ClientFormDialog` (edit mode) | Client-level name, phones, emails, address | Duplicates data that also lives on AccountMember; unclear what "phone" is the source of truth |
-| Member card → Edit | `ClientMembersCard` inline dialog | AccountMember fields (name, DOB, phones, emails, addresses) | Separate dialog with different layout; no Google data visible |
-| Google sync | `GoogleContactSyncDialog` | Both directions — App ↔ Google | Third edit path, triggered from a completely different part of the UI |
+| Where               | Component                         | Edits What                                                  | Issues                                                                                        |
+| ------------------- | --------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Actions menu → Edit | `ClientFormDialog` (edit mode)    | Client-level name, phones, emails, address                  | Duplicates data that also lives on AccountMember; unclear what "phone" is the source of truth |
+| Member card → Edit  | `ClientMembersCard` inline dialog | AccountMember fields (name, DOB, phones, emails, addresses) | Separate dialog with different layout; no Google data visible                                 |
+| Google sync         | `GoogleContactSyncDialog`         | Both directions — App ↔ Google                              | Third edit path, triggered from a completely different part of the UI                         |
 
 Beyond the UI friction, there is a **data model structural issue** that causes confusion:
 
@@ -33,7 +33,9 @@ Client
 `AccountMember` then also has `phones[]`, `emails[]`, `addresses[]`, and `notes` — the same data in two places. The `ClientDetailPage` currently cascades: tries entity member → primary member → falls back to `Client.*` columns.
 
 ### What `Client` Should Own
+
 Only the administrative shell:
+
 - `customer_code` (PK)
 - `customer_type` (personal / commercial)
 - `name` (computed display name — derived, not edited directly)
@@ -43,6 +45,7 @@ Only the administrative shell:
 - `created_at`, `updated_at`, `_version`
 
 ### What `AccountMember` Already Correctly Owns
+
 - `first_name`, `last_name`, `dob`
 - `company_name` (entity type)
 - `phones[]`, `emails[]`, `addresses[]`
@@ -51,7 +54,9 @@ Only the administrative shell:
 - `google_contact_id` → link to `GoogleContact`
 
 ### Plan for Legacy Fields
+
 Do **not** migrate or delete the legacy `Client` columns now — that requires a migration + audit of all API endpoints. Instead:
+
 1. The new UI **stops writing** to `Client.phones`, `Client.emails`, `Client.address*`, `Client.first_name`, etc.
 2. All reads cascade as today (AccountMember first, Client fallback).
 3. A future migration phase can backfill AccountMember from Client legacy fields and nullify the Client columns.
@@ -100,15 +105,16 @@ No dialogs for editing. No separate navigation.
 
 **Fields:**
 
-| Section | Fields |
-|---|---|
-| Account | Customer Code (read-only) · Active toggle |
-| Identity | *Personal:* Primary insured first + last name |
-| | *Commercial:* Company name |
-| Account Notes | Textarea (account-level notes, not member notes) |
-| Broker Assignment | Brokerage · Branch · Writing User |
+| Section           | Fields                                           |
+| ----------------- | ------------------------------------------------ |
+| Account           | Customer Code (read-only) · Active toggle        |
+| Identity          | _Personal:_ Primary insured first + last name    |
+|                   | _Commercial:_ Company name                       |
+| Account Notes     | Textarea (account-level notes, not member notes) |
+| Broker Assignment | Brokerage · Branch · Writing User                |
 
 **Sub-actions (within drawer):**
+
 - "Change Customer Code" → inline confirmation step
 - "Merge Client" → opens existing MergeClientDialog
 - "Deactivate / Reactivate" → confirmation inline
@@ -120,11 +126,13 @@ No dialogs for editing. No separate navigation.
 ### `MemberEditDrawer` (new — `components/clients/MemberEditDrawer.vue`)
 
 **Trigger:**
+
 - Member card → "Edit" button
 - "Add Member" button (any type)
 - Creates new or edits existing `AccountMember`
 
 **Width:**
+
 - **480px** — no Google contact linked
 - **840px** — member linked to a Google contact (two-column layout)
 
@@ -147,26 +155,28 @@ The `[← Use]` button copies the Google value into the App form field. On save,
 
 **Form fields:**
 
-| Section | Fields | Notes |
-|---|---|---|
-| Type | member_type (entity / insured / contact) | Commercial only |
-| Identity | company_name | Entity only |
-| | first_name, last_name | Non-entity |
-| | relationship | Select from `MemberRelationshipType` API |
-| | date_of_birth | DatePicker |
-| Contact | phones[] | type + number, multi-entry |
-| | emails[] | type + email, multi-entry |
-| Addresses | addresses[] | type, is_primary, address1, address2, city, province, postal |
-| Flags | is_primary | Checkbox — auto-clears other primaries of same type |
-| Notes | notes | Textarea |
+| Section   | Fields                                   | Notes                                                        |
+| --------- | ---------------------------------------- | ------------------------------------------------------------ |
+| Type      | member_type (entity / insured / contact) | Commercial only                                              |
+| Identity  | company_name                             | Entity only                                                  |
+|           | first_name, last_name                    | Non-entity                                                   |
+|           | relationship                             | Select from `MemberRelationshipType` API                     |
+|           | date_of_birth                            | DatePicker                                                   |
+| Contact   | phones[]                                 | type + number, multi-entry                                   |
+|           | emails[]                                 | type + email, multi-entry                                    |
+| Addresses | addresses[]                              | type, is_primary, address1, address2, city, province, postal |
+| Flags     | is_primary                               | Checkbox — auto-clears other primaries of same type          |
+| Notes     | notes                                    | Textarea                                                     |
 
 **Google section (header area):**
-- *Linked:* Badge showing Google contact name + "Unlink" button
-- *Not linked:* "Link to Google Contact" button → search/select modal
+
+- _Linked:_ Badge showing Google contact name + "Unlink" button
+- _Not linked:_ "Link to Google Contact" button → search/select modal
 
 **Footer:**
+
 - Save · Cancel · Delete (danger, with confirm)
-- *When Google-linked:* "Sync saved changes to Google" checkbox
+- _When Google-linked:_ "Sync saved changes to Google" checkbox
 
 ---
 
@@ -178,6 +188,7 @@ The member card display stays the same visually. The ~200-line inline member for
 **After:** Edit button → `$emit('edit-member', member)` → parent opens `MemberEditDrawer`
 
 **Changes:**
+
 - Remove: `memberFormVisible`, `editingMember`, `memberForm` state
 - Remove: `saveMember()`, `deleteMember()`, address copy logic, the `<Dialog>` block
 - Remove: `ClientFormDialog` import
@@ -189,6 +200,7 @@ The member card display stays the same visually. The ~200-line inline member for
 ### `ClientDetailPage.vue` (modified — wire both drawers)
 
 **Changes:**
+
 - Remove: `showEditDialog`, `ClientFormDialog` import/usage
 - Add: `showClientDrawer`, `showMemberDrawer`, `editingMember` state
 - Wire: Actions menu "Edit Account" → `showClientDrawer = true`

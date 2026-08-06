@@ -10,12 +10,13 @@
 This guide translates the Vue 3/Vuetify document generation wizard to Jetpack Compose/Material 3. The implementation uses modern Android architecture components including ViewModel, State management, Kotlin Coroutines, and Material 3 design.
 
 **Important:** This dialog is launched from the ClientDetailScreen with a pre-selected customer code, similar to the Vue implementation in `DocumentsTab.vue`:
+
 ```kotlin
 GenerateDocumentDialog(
     viewModel = viewModel,
     preSelectedClient = customerCode,
     onDismiss = { showGenerateDialog = false },
-    onGenerated = { 
+    onGenerated = {
         showGenerateDialog = false
         // Refresh documents list
         loadDocuments()
@@ -26,12 +27,13 @@ GenerateDocumentDialog(
 ## Flow Examples
 
 ### Example 1: Simple Template (No Policy Required)
+
 **Template:** "Client Letter" - Text-only document with custom fields
 
 ```
 1. Dialog Opens (Triggered from ClientDetailScreen)
    Pre-selected client: "CLI001"
-   
+
    API Call #1: GET /api/document-categories?category_type=client_document
    Response:
    {
@@ -74,7 +76,7 @@ GenerateDocumentDialog(
        }
      ]
    }
-   
+
    API Call #2: GET /api/clients/CLI001
    Response:
    {
@@ -100,7 +102,7 @@ GenerateDocumentDialog(
      "updated_at": "2026-01-15",
      "version": 3
    }
-   
+
    State Updated:
    - categories loaded
    - selectedClient = "CLI001"
@@ -108,7 +110,7 @@ GenerateDocumentDialog(
 
 2. Template Selection - STEP 1
    User selects "Letters" category (id: 2)
-   
+
    API Call #3: GET /api/document-templates?category=Letters&is_active=true
    Response:
    {
@@ -163,13 +165,13 @@ GenerateDocumentDialog(
      "per_page": 10,
      "pages": 1
    }
-   
+
    State Updated:
    - templates = [Client Letter, Renewal Notice]
    - loadingTemplates = false
-   
+
    User selects "Client Letter" template (id: 5)
-   
+
    API Call #4: GET /api/document-templates/5
    Response:
    {
@@ -210,44 +212,44 @@ GenerateDocumentDialog(
      "created_at": "2025-11-15T10:30:00Z",
      "updated_at": "2026-01-20T14:22:00Z"
    }
-   
+
    State Updated:
    - selectedTemplateId = 5
    - template = (full template object)
-   
+
    Wizard Steps Calculated:
    - Step 1: Template Selection ✓
    - Step 2: Custom Fields (has 3 custom fields)
    - Step 3: Review
    Total: 3 steps
-   
+
    canProceed = true (template selected)
 
 3. Custom Fields - STEP 2
    No API calls needed - fields from template
-   
+
    UI Renders:
    - OutlinedTextField for "Subject" (default: "RE: Your Insurance Policy")
    - OutlinedTextField for "Letter Date" (type: date)
    - Checkbox for "Include Footer" (default: false)
-   
+
    User enters:
    - Subject: "RE: Policy Renewal Information"
    - Letter Date: "2026-01-27"
    - Include Footer: true
-   
+
    State Updated:
    - customValues = {
        "Subject": "RE: Policy Renewal Information",
        "Letter Date": "2026-01-27",
        "Include Footer": true
      }
-   
+
    canProceed = true (custom fields are optional)
 
 4. Review - STEP 3
    No API calls - displays state
-   
+
    Shows:
    - Template: Client Letter
    - Client: John Smith (CLI001)
@@ -255,7 +257,7 @@ GenerateDocumentDialog(
      * Subject: RE: Policy Renewal Information
      * Letter Date: 2026-01-27
      * Include Footer: true
-   
+
    User clicks "Generate Document"
 
 5. Generation & Download
@@ -272,7 +274,7 @@ GenerateDocumentDialog(
      "certificate_holder": null,
      "named_insured": null
    }
-   
+
    Response:
    {
      "message": "Document generated successfully",
@@ -287,37 +289,38 @@ GenerateDocumentDialog(
        "uploaded_at": "2026-01-27T14:30:22Z"
      }
    }
-   
+
    State Updated:
    - generating = false
-   
+
    API Call #6: GET /api/documents/842/download
    Response: (Binary file stream)
    Headers:
    - Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
    - Content-Disposition: attachment; filename="Client_Letter_CLI001_20260127_143022.docx"
    - Content-Length: 24576
-   
+
    File saved to: Downloads/Client_Letter_CLI001_20260127_143022.docx
-   
+
    Dialog closes
    onGenerated() callback fires
    ClientDetailScreen refreshes documents list
 ```
 
 ### Example 2: Policy-Required Template with Certificate Holder
+
 **Template:** "Certificate of Insurance" - Requires policy, certificate holder, and coverages
 
 ```
 1. Dialog Opens
    Pre-selected client: "CLI001"
-   
+
    API Call #1: GET /api/templates/categories
    Response: (same as Example 1)
-   
+
    API Call #2: GET /api/clients/CLI001
    Response: (same as Example 1)
-   
+
    State Updated:
    - categories loaded
    - selectedClient = "CLI001"
@@ -325,7 +328,7 @@ GenerateDocumentDialog(
 
 2. Template Selection - STEP 1
    User selects "Certificates" category (id: 1)
-   
+
    API Call #3: GET /api/templates?category_id=1
    Response:
    {
@@ -362,9 +365,9 @@ GenerateDocumentDialog(
      "per_page": 10,
      "pages": 1
    }
-   
+
    User selects "Certificate of Insurance" (id: 8)
-   
+
    API Call #4: GET /api/templates/8
    Response:
    {
@@ -393,20 +396,20 @@ GenerateDocumentDialog(
      "created_at": "2025-10-01T08:00:00Z",
      "updated_at": "2026-01-15T11:45:00Z"
    }
-   
+
    State Updated:
    - selectedTemplateId = 8
    - template = (full template object)
-   
+
    Wizard Steps Calculated:
    - Step 1: Template Selection ✓
    - Step 2: Policy Selection (requires_policy = true)
    - Step 3: Certificate Details (show_certificate_holder = true, show_coverages = true)
    - Step 4: Review (no custom fields)
    Total: 4 steps
-   
+
    Since requires_policy = true, system automatically loads policies:
-   
+
    API Call #5: GET /api/policies?customer_code=CLI001
    Response:
    [
@@ -455,13 +458,13 @@ GenerateDocumentDialog(
        "updated_at": "2026-01-05"
      }
    ]
-   
+
    State Updated:
    - policies = [CGL policy, Property policy]
    - loadingPolicies = false
-   
+
    Since show_certificate_holder = true, system also loads contacts:
-   
+
    API Call #6: GET /api/contacts
    Response:
    {
@@ -504,24 +507,24 @@ GenerateDocumentDialog(
        "pages": 1
      }
    }
-   
+
    State Updated:
    - contacts = [ABC Construction, XYZ Contractors, Building Management]
    - loadingContacts = false
-   
+
    canProceed = true
 
 3. Policy Selection - STEP 2
    UI displays 2 policies in list
-   
+
    User clicks Policy #123 (CGL-2026-001234)
-   
+
    State Updated:
    - selectedPolicy = 123
    - selectedPolicyDetails = (policy object)
-   
+
    Since show_coverages = true AND policy selected, system loads coverage:
-   
+
    API Call #7: GET /api/policies/123/commercial-coverage
    Response:
    {
@@ -544,45 +547,45 @@ GenerateDocumentDialog(
      "created_at": "2025-12-15",
      "updated_at": "2026-01-05"
    }
-   
+
    State Updated:
    - commercialCoverage = (coverage object)
    - loadingCoverage = false
-   
+
    Context card appears showing:
    - Client: John Smith (CLI001)
    - Policy: CGL-2026-001234 (ABC Insurance Company - Commercial General Liability)
-   
+
    canProceed = true
 
 4. Certificate Details - STEP 3
    No additional API calls - data already loaded
-   
+
    UI renders three sections:
-   
+
    a) Certificate Holder (Optional)
       Dropdown with 3 contacts:
       - ABC Construction Ltd
       - XYZ Contractors Inc
       - Building Management Corp
-      
+
       User selects "ABC Construction Ltd" (id: 42)
-      
+
       State Updated:
       - selectedCertificateHolder = 42
       - certificateHolderDetails = contacts[0]
-      
+
       Details card shows:
       ABC Construction Ltd
       123 Main Street
       Suite 200
       Toronto, ON M5V 1A1
-   
+
    b) Named Insured (Not shown - show_named_insured = false)
-   
+
    c) Commercial Coverages (Display Only)
       Shows formatted coverage from API Call #7:
-      
+
       Liability Coverage:
       - General Aggregate: $2,000,000
       - Each Occurrence: $1,000,000
@@ -590,20 +593,20 @@ GenerateDocumentDialog(
       - Personal & Advertising Injury: $1,000,000
       - Damage to Rented Premises: $100,000
       - Medical Expense: $5,000
-      
+
       (Property Coverage section not shown - property_data is null)
-   
+
    canProceed = true (certificate fields are optional)
 
 5. Review - STEP 4
    No API calls - displays current state
-   
+
    Shows:
    - Template: Certificate of Insurance
    - Client: John Smith (CLI001)
    - Policy: CGL-2026-001234 (ABC Insurance Company - Commercial General Liability)
    - Certificate Holder: ABC Construction Ltd
-   
+
    User clicks "Generate Document"
 
 6. Generation & Download
@@ -617,7 +620,7 @@ GenerateDocumentDialog(
      "named_insured_id": null,
      "custom_values": {}
    }
-   
+
    Response:
    {
      "document_id": 843,
@@ -633,17 +636,17 @@ GenerateDocumentDialog(
      "notes": "Generated certificate for ABC Construction Ltd",
      "created_at": "2026-01-27T14:35:20Z"
    }
-   
+
    State Updated:
    - generating = false
-   
+
    API Call #9: GET /api/documents/843/download
    Response: (Binary file stream)
    Headers:
    - Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
    - Content-Disposition: attachment; filename="Certificate_CLI001_CGL-2026-001234_20260127_143520.docx"
    - Content-Length: 48256
-   
+
    Backend populated Word template with:
    - Client info: John Smith, CLI001, (client address from database)
    - Policy info: CGL-2026-001234, ABC Insurance Company, Commercial General Liability
@@ -659,9 +662,9 @@ GenerateDocumentDialog(
      * Personal & Advertising Injury: $1,000,000
      * Damage to Rented Premises: $100,000
      * Medical Expense: $5,000
-   
+
    File saved to: Downloads/Certificate_CLI001_CGL-2026-001234_20260127_143520.docx
-   
+
    Dialog closes
    onGenerated() callback fires
    ClientDetailScreen shows success message
@@ -669,12 +672,13 @@ GenerateDocumentDialog(
 ```
 
 ### Example 3: Template with Named Insured (Different from Certificate Holder)
+
 **Template:** "Additional Insured Certificate"
 
 ```
 1. Dialog Opens & Template Selection - STEPS 1
    Same as Example 2, but user selects "Additional Insured Certificate" (id: 9)
-   
+
    API Call #4: GET /api/templates/9
    Response:
    {
@@ -713,7 +717,7 @@ GenerateDocumentDialog(
      "created_at": "2025-11-10T09:30:00Z",
      "updated_at": "2026-01-22T16:10:00Z"
    }
-   
+
    Wizard Steps Calculated:
    - Step 1: Template Selection ✓
    - Step 2: Policy Selection (requires_policy = true)
@@ -721,15 +725,15 @@ GenerateDocumentDialog(
    - Step 4: Custom Fields (has 2 custom fields)
    - Step 5: Review
    Total: 5 steps
-   
+
    Policies and contacts loaded automatically (same as Example 2)
 
 2. Policy Selection - STEP 2
    User selects Policy #123 (CGL-2026-001234)
-   
+
    API Call #7: GET /api/policies/123/commercial-coverage
    Response: (same as Example 2)
-   
+
    State Updated:
    - selectedPolicy = 123
    - selectedPolicyDetails = (policy object)
@@ -737,64 +741,64 @@ GenerateDocumentDialog(
 
 3. Certificate Details - STEP 3
    UI renders three sections:
-   
+
    a) Certificate Holder (Optional)
       User selects "ABC Construction Ltd" (id: 42)
-      
+
       State Updated:
       - selectedCertificateHolder = 42
       - certificateHolderDetails = contacts[0]
-      
+
       Details card shows:
       ABC Construction Ltd
       123 Main Street, Suite 200
       Toronto, ON M5V 1A1
-   
+
    b) Named Insured (Optional) ← NOW SHOWN
       Checkbox: "Named Insured same as Certificate Holder"
       User leaves it UNCHECKED
-      
+
       Dropdown appears with contacts:
       - ABC Construction Ltd
       - XYZ Contractors Inc
       - Building Management Corp
-      
+
       User selects "XYZ Contractors Inc" (id: 43)
-      
+
       State Updated:
       - sameAsHolder = false
       - selectedNamedInsured = 43
       - namedInsuredDetails = contacts[1]
-      
+
       Details card shows:
       XYZ Contractors Inc
       456 Oak Avenue
       Toronto, ON M4B 2C3
-      
+
       UI now shows TWO separate contact cards:
       1. Certificate Holder: ABC Construction Ltd
       2. Named Insured: XYZ Contractors Inc
-   
+
    c) Commercial Coverages (Display Only)
       (same as Example 2)
-   
+
    canProceed = true
 
 4. Custom Fields - STEP 4
    UI renders custom fields from template:
-   
+
    OutlinedTextField: "Project Name"
    User enters: "Downtown Office Tower Construction"
-   
+
    OutlinedTextField: "Project Location"
    User enters: "100 Bay Street, Toronto, ON"
-   
+
    State Updated:
    - customValues = {
        "Project Name": "Downtown Office Tower Construction",
        "Project Location": "100 Bay Street, Toronto, ON"
      }
-   
+
    canProceed = true
 
 5. Review - STEP 5
@@ -807,7 +811,7 @@ GenerateDocumentDialog(
    - Custom Fields:
      * Project Name: Downtown Office Tower Construction
      * Project Location: 100 Bay Street, Toronto, ON
-   
+
    User clicks "Generate Document"
 
 6. Generation & Download
@@ -824,7 +828,7 @@ GenerateDocumentDialog(
        "Project Location": "100 Bay Street, Toronto, ON"
      }
    }
-   
+
    Response:
    {
      "document_id": 844,
@@ -840,14 +844,14 @@ GenerateDocumentDialog(
      "notes": "Additional Insured certificate for Downtown Office Tower Construction",
      "created_at": "2026-01-27T14:40:15Z"
    }
-   
+
    API Call #9: GET /api/documents/844/download
    Response: (Binary file stream)
    Headers:
    - Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
    - Content-Disposition: attachment; filename="Additional_Insured_CLI001_CGL-2026-001234_20260127_144015.docx"
    - Content-Length: 52480
-   
+
    Backend populated Word template with:
    - Client info: John Smith, CLI001
    - Policy info: CGL-2026-001234, ABC Insurance Company, Effective: 2026-01-01, Expiry: 2027-01-01
@@ -863,9 +867,9 @@ GenerateDocumentDialog(
      * Project Name: Downtown Office Tower Construction
      * Project Location: 100 Bay Street, Toronto, ON
    - Coverage amounts: (same as Example 2)
-   
+
    File saved to: Downloads/Additional_Insured_CLI001_CGL-2026-001234_20260127_144015.docx
-   
+
    Dialog closes
    onGenerated() callback fires
    Documents list refreshes
@@ -874,9 +878,11 @@ GenerateDocumentDialog(
 ## How Data is Handled
 
 ### Custom Fields
+
 Custom fields are dynamically rendered based on the template's `custom_fields` array:
 
 **Backend Response:**
+
 ```json
 {
   "id": 5,
@@ -902,6 +908,7 @@ Custom fields are dynamically rendered based on the template's `custom_fields` a
 ```
 
 **Android Implementation:**
+
 ```kotlin
 // ViewModel stores custom values as Map<String, Any>
 customValues = mapOf(
@@ -923,36 +930,41 @@ customValues = mapOf(
 ```
 
 **UI Rendering:**
+
 - Text fields → `OutlinedTextField`
 - Date fields → `OutlinedTextField` with date keyboard (or DatePicker)
 - Checkbox fields → `Checkbox` with label
 
 ### Commercial Coverage
+
 Commercial coverage is **display-only** - shown to user but not editable. Data flows from backend:
 
 **Flow:**
+
 1. User selects policy → `loadCommercialCoverage(policyId)` called
 2. API request: `GET /api/policies/{policyId}/commercial-coverage`
 3. Response stored in state: `commercialCoverage: CommercialCoverageDTO?`
 4. UI displays formatted coverage amounts (read-only)
 
 **Backend Response:**
+
 ```json
 {
   "liability_data": {
-    "general_aggregate": 2000000.00,
-    "each_occurrence": 1000000.00,
-    "products_and_completed_operations_aggregate": 2000000.00,
-    "personal_and_advertising_injury_liability": 1000000.00
+    "general_aggregate": 2000000.0,
+    "each_occurrence": 1000000.0,
+    "products_and_completed_operations_aggregate": 2000000.0,
+    "personal_and_advertising_injury_liability": 1000000.0
   },
   "property_data": {
-    "building_limit": 500000.00,
-    "contents_limit": 250000.00
+    "building_limit": 500000.0,
+    "contents_limit": 250000.0
   }
 }
 ```
 
 **Android Implementation:**
+
 ```kotlin
 // ContactDTO
 @JsonClass(generateAdapter = true)
@@ -989,13 +1001,16 @@ Text("General Aggregate: $${generalAggregate.formatCurrency()}")
 **Purpose:** Allows user to verify coverage amounts before generating certificate documents.
 
 ### Certificate Holder & Named Insured
+
 Both are **optional** contact selections, only shown if template requires them:
 
 **Template Flags:**
+
 - `show_certificate_holder: Boolean?` - Show certificate holder dropdown
 - `show_named_insured: Boolean?` - Show named insured dropdown
 
 **Flow:**
+
 1. Template requires contacts → `loadContacts()` called if needed
 2. API request: `GET /api/contacts` (loads all contacts from database)
 3. Response stored: `contacts: List<ContactDTO>`
@@ -1005,6 +1020,7 @@ Both are **optional** contact selections, only shown if template requires them:
 **Important:** Contacts are NOT filtered by client. All contacts in the database are available for selection on any certificate, allowing flexibility in designating certificate holders and named insureds.
 
 **Special Case - "Same as Holder":**
+
 ```kotlin
 // User checks "Same as Holder" checkbox
 if (sameAsHolder) {
@@ -1020,6 +1036,7 @@ if (sameAsHolder) {
 ```
 
 **Backend Response (Contact):**
+
 ```json
 {
   "id": 42,
@@ -1036,6 +1053,7 @@ if (sameAsHolder) {
 **Note:** Contacts are NOT tied to clients. They are loaded from the global contacts database, allowing any contact to be used as a certificate holder or named insured for any client's documents.
 
 **Android Implementation:**
+
 ```kotlin
 // State management
 selectedCertificateHolder: Int? = null  // Contact ID
@@ -1052,6 +1070,7 @@ sameAsHolder: Boolean = false
 
 **Sent to Backend:**
 Only the contact IDs are sent (nullable):
+
 ```json
 {
   "template_id": 8,
@@ -1068,6 +1087,7 @@ Backend looks up contact details by ID and populates Word template placeholders.
 ## Architecture
 
 ### Stack
+
 - **UI Framework:** Jetpack Compose with Material 3
 - **Architecture:** MVVM (Model-View-ViewModel)
 - **State Management:** State hoisting with ViewModel
@@ -1076,6 +1096,7 @@ Backend looks up contact details by ID and populates Word template placeholders.
 - **Async:** Kotlin Coroutines and Flow
 
 ### Component Structure
+
 ```
 ClientDetailScreen (Parent Screen)
 ├── DocumentsSection
@@ -1103,7 +1124,7 @@ fun ClientDetailScreen(
 ) {
     var showGenerateDialog by remember { mutableStateOf(false) }
     val documentGenerationViewModel: DocumentGenerationViewModel = viewModel()
-    
+
     Scaffold(
         topBar = { /* Client details header */ },
         floatingActionButton = {
@@ -1121,7 +1142,7 @@ fun ClientDetailScreen(
                 .padding(padding)
         ) {
             // Client info cards...
-            
+
             // Documents section
             DocumentsSection(
                 customerCode = customerCode,
@@ -1129,7 +1150,7 @@ fun ClientDetailScreen(
             )
         }
     }
-    
+
     // Generate Document Dialog (launched from this screen)
     if (showGenerateDialog) {
         GenerateDocumentDialog(
@@ -1148,52 +1169,53 @@ fun ClientDetailScreen(
 
 ## Vue to Compose Pattern Mappings
 
-| Vue Pattern | Jetpack Compose Equivalent |
-|------------|---------------------------|
-| `ref()` | `mutableStateOf()` |
-| `computed()` | `derivedStateOf()` |
-| `watch()` | `LaunchedEffect` |
-| `v-model` | Two-way binding with `onValueChange` |
-| `props` | Function parameters |
-| `emit` | Callback functions |
-| `v-if` / `v-show` | `if` statement in Composable |
-| `v-for` | `items.forEach { }` or `LazyColumn` |
-| VDialog | `Dialog` or `AlertDialog` |
-| VStepper | Custom stepper or Accompanist |
-| VTextField | `OutlinedTextField` |
-| VSelect | `ExposedDropdownMenuBox` |
-| VAutocomplete | Custom with `OutlinedTextField` + `DropdownMenu` |
-| VList | `LazyColumn` with list items |
-| VCard | `Card` or `Surface` |
-| VAlert | Custom alert with `Card` |
+| Vue Pattern       | Jetpack Compose Equivalent                       |
+| ----------------- | ------------------------------------------------ |
+| `ref()`           | `mutableStateOf()`                               |
+| `computed()`      | `derivedStateOf()`                               |
+| `watch()`         | `LaunchedEffect`                                 |
+| `v-model`         | Two-way binding with `onValueChange`             |
+| `props`           | Function parameters                              |
+| `emit`            | Callback functions                               |
+| `v-if` / `v-show` | `if` statement in Composable                     |
+| `v-for`           | `items.forEach { }` or `LazyColumn`              |
+| VDialog           | `Dialog` or `AlertDialog`                        |
+| VStepper          | Custom stepper or Accompanist                    |
+| VTextField        | `OutlinedTextField`                              |
+| VSelect           | `ExposedDropdownMenuBox`                         |
+| VAutocomplete     | Custom with `OutlinedTextField` + `DropdownMenu` |
+| VList             | `LazyColumn` with list items                     |
+| VCard             | `Card` or `Surface`                              |
+| VAlert            | Custom alert with `Card`                         |
 
 ## Data Models
 
 ### Wizard State
+
 ```kotlin
 data class DocumentGenerationState(
     val isDialogOpen: Boolean = false,
     val currentStep: Int = 1,
     val totalSteps: Int = 1,
-    
+
     // Template selection
     val categories: List<CategoryDTO> = emptyList(),
     val templates: List<TemplateDTO> = emptyList(),
     val selectedCategory: Int? = null,
     val selectedTemplateId: Int? = null,
     val template: TemplateDTO? = null,
-    
+
     // Client selection
     val clientSearch: String = "",
     val clientSearchResults: List<ClientSearchResult> = emptyList(),
     val selectedClient: String? = null,
     val selectedClientDetails: ClientSearchResult? = null,
-    
+
     // Policy selection
     val policies: List<PolicySummary> = emptyList(),
     val selectedPolicy: Int? = null,
     val selectedPolicyDetails: PolicySummary? = null,
-    
+
     // Certificate details
     val contacts: List<ContactDTO> = emptyList(),
     val selectedCertificateHolder: Int? = null,
@@ -1202,10 +1224,10 @@ data class DocumentGenerationState(
     val namedInsuredDetails: ContactDTO? = null,
     val sameAsHolder: Boolean = false,
     val commercialCoverage: CommercialCoverageDTO? = null,
-    
+
     // Custom fields
     val customValues: Map<String, Any> = emptyMap(),
-    
+
     // Loading states
     val loadingCategories: Boolean = false,
     val loadingTemplates: Boolean = false,
@@ -1214,7 +1236,7 @@ data class DocumentGenerationState(
     val loadingContacts: Boolean = false,
     val loadingCoverage: Boolean = false,
     val generating: Boolean = false,
-    
+
     // Error handling
     val error: String? = null
 )
@@ -1237,6 +1259,7 @@ data class WizardStepInfo(
 ```
 
 ### Supporting Models (from previous validation)
+
 ```kotlin
 // Use the corrected models from Android model validation:
 // - TemplateDTO (with all fields including show_* flags)
@@ -1258,35 +1281,35 @@ class DocumentGenerationViewModel(
     private val contactApi: ContactApi,
     private val documentApi: DocumentApi
 ) : ViewModel() {
-    
+
     private val _state = MutableStateFlow(DocumentGenerationState())
     val state: StateFlow<DocumentGenerationState> = _state.asStateFlow()
-    
+
     // Computed properties (using derivedStateOf in Composable)
     val wizardSteps: StateFlow<List<WizardStepInfo>> = state.map { s ->
         buildWizardSteps(s)
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    
+
     init {
         loadCategories()
     }
-    
+
     // === Template Selection ===
-    
+
     fun loadCategories() {
         viewModelScope.launch {
             _state.update { it.copy(loadingCategories = true, error = null) }
             try {
                 val response = templateApi.listCategories()
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             categories = response.body()!!,
                             loadingCategories = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingCategories = false,
                             error = "Failed to load categories"
@@ -1294,7 +1317,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingCategories = false,
                         error = "Error loading categories: ${e.message}"
@@ -1303,9 +1326,9 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun selectCategory(categoryId: Int) {
-        _state.update { 
+        _state.update {
             it.copy(
                 selectedCategory = categoryId,
                 selectedTemplateId = null,
@@ -1314,21 +1337,21 @@ class DocumentGenerationViewModel(
         }
         loadTemplates(categoryId)
     }
-    
+
     private fun loadTemplates(categoryId: Int) {
         viewModelScope.launch {
             _state.update { it.copy(loadingTemplates = true, error = null) }
             try {
                 val response = templateApi.listTemplates(categoryId = categoryId)
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             templates = response.body()!!.data,
                             loadingTemplates = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingTemplates = false,
                             error = "Failed to load templates"
@@ -1336,7 +1359,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingTemplates = false,
                         error = "Error loading templates: ${e.message}"
@@ -1345,12 +1368,12 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun selectTemplate(templateId: Int) {
         _state.update { it.copy(selectedTemplateId = templateId) }
         loadFullTemplate(templateId)
     }
-    
+
     private fun loadFullTemplate(templateId: Int) {
         viewModelScope.launch {
             _state.update { it.copy(loadingTemplates = true, error = null) }
@@ -1358,14 +1381,14 @@ class DocumentGenerationViewModel(
                 val response = templateApi.getTemplate(templateId)
                 if (response.isSuccessful && response.body() != null) {
                     val template = response.body()!!
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             template = template,
                             loadingTemplates = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingTemplates = false,
                             error = "Failed to load template details"
@@ -1373,7 +1396,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingTemplates = false,
                         error = "Error loading template: ${e.message}"
@@ -1382,30 +1405,30 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     // === Client Selection ===
-    
+
     fun updateClientSearch(query: String) {
         _state.update { it.copy(clientSearch = query) }
     }
-    
+
     fun searchClients() {
         val query = _state.value.clientSearch
         if (query.length < 2) return
-        
+
         viewModelScope.launch {
             _state.update { it.copy(searchingClients = true, error = null) }
             try {
                 val response = clientApi.searchClients(query)
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             clientSearchResults = response.body()!!,
                             searchingClients = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             searchingClients = false,
                             error = "Failed to search clients"
@@ -1413,7 +1436,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         searchingClients = false,
                         error = "Error searching clients: ${e.message}"
@@ -1422,42 +1445,42 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun selectClient(client: ClientSearchResult) {
-        _state.update { 
+        _state.update {
             it.copy(
                 selectedClient = client.customerCode,
                 selectedClientDetails = client
             )
         }
-        
+
         // Load policies if needed
         if (_state.value.template?.requiresPolicy == true) {
             loadPolicies(client.customerCode)
         }
-        
+
         // Load contacts if needed
         if (needsContacts()) {
             loadContacts()
         }
     }
-    
+
     // === Policy Selection ===
-    
+
     private fun loadPolicies(customerCode: String) {
         viewModelScope.launch {
             _state.update { it.copy(loadingPolicies = true, error = null) }
             try {
                 val response = policyApi.listPolicies(customerCode)
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             policies = response.body()!!,
                             loadingPolicies = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingPolicies = false,
                             error = "Failed to load policies"
@@ -1465,7 +1488,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingPolicies = false,
                         error = "Error loading policies: ${e.message}"
@@ -1474,37 +1497,37 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun selectPolicy(policy: PolicySummary) {
-        _state.update { 
+        _state.update {
             it.copy(
                 selectedPolicy = policy.id,
                 selectedPolicyDetails = policy
             )
         }
-        
+
         // Load commercial coverage if needed
         if (_state.value.template?.showCoverages == true) {
             loadCommercialCoverage(policy.id)
         }
     }
-    
+
     // === Certificate Details ===
-    
+
     private fun loadContacts() {
         viewModelScope.launch {
             _state.update { it.copy(loadingContacts = true, error = null) }
             try {
                 val response = contactApi.listContacts()
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             contacts = response.body()!!,
                             loadingContacts = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingContacts = false,
                             error = "Failed to load contacts"
@@ -1512,7 +1535,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingContacts = false,
                         error = "Error loading contacts: ${e.message}"
@@ -1521,29 +1544,29 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun selectCertificateHolder(contactId: Int?) {
-        _state.update { 
+        _state.update {
             it.copy(
                 selectedCertificateHolder = contactId,
                 certificateHolderDetails = it.contacts.find { c -> c.id == contactId }
             )
         }
     }
-    
+
     fun selectNamedInsured(contactId: Int?) {
-        _state.update { 
+        _state.update {
             it.copy(
                 selectedNamedInsured = contactId,
                 namedInsuredDetails = it.contacts.find { c -> c.id == contactId }
             )
         }
     }
-    
+
     fun toggleSameAsHolder(value: Boolean) {
         _state.update { it.copy(sameAsHolder = value) }
         if (value) {
-            _state.update { 
+            _state.update {
                 it.copy(
                     selectedNamedInsured = it.selectedCertificateHolder,
                     namedInsuredDetails = it.certificateHolderDetails
@@ -1551,21 +1574,21 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     private fun loadCommercialCoverage(policyId: Int) {
         viewModelScope.launch {
             _state.update { it.copy(loadingCoverage = true, error = null) }
             try {
                 val response = policyApi.getCommercialCoverage(policyId)
                 if (response.isSuccessful && response.body() != null) {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             commercialCoverage = response.body(),
                             loadingCoverage = false
                         )
                     }
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             loadingCoverage = false,
                             commercialCoverage = null
@@ -1573,7 +1596,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         loadingCoverage = false,
                         error = "Error loading coverage: ${e.message}"
@@ -1582,11 +1605,11 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     // === Custom Fields ===
-    
+
     fun updateCustomValue(fieldName: String, value: Any) {
-        _state.update { 
+        _state.update {
             it.copy(
                 customValues = it.customValues.toMutableMap().apply {
                     put(fieldName, value)
@@ -1594,32 +1617,32 @@ class DocumentGenerationViewModel(
             )
         }
     }
-    
+
     // === Navigation ===
-    
+
     fun nextStep() {
         val current = _state.value.currentStep
         if (current < _state.value.totalSteps) {
             _state.update { it.copy(currentStep = current + 1) }
         }
     }
-    
+
     fun previousStep() {
         val current = _state.value.currentStep
         if (current > 1) {
             _state.update { it.copy(currentStep = current - 1) }
         }
     }
-    
+
     fun canProceed(): Boolean {
         val s = _state.value
         val steps = buildWizardSteps(s)
         val currentStepInfo = steps.find { it.number == s.currentStep }
         return currentStepInfo?.canProceed ?: false
     }
-    
+
     // === Document Generation ===
-    
+
     fun generateDocument() {
         viewModelScope.launch {
             _state.update { it.copy(generating = true, error = null) }
@@ -1633,7 +1656,7 @@ class DocumentGenerationViewModel(
                     namedInsuredId = if (s.sameAsHolder) s.selectedCertificateHolder else s.selectedNamedInsured,
                     customValues = s.customValues
                 )
-                
+
                 val response = documentApi.generateDocument(request)
                 if (response.isSuccessful && response.body() != null) {
                     val generatedDoc = response.body()!!
@@ -1642,7 +1665,7 @@ class DocumentGenerationViewModel(
                     // Close dialog
                     closeDialog()
                 } else {
-                    _state.update { 
+                    _state.update {
                         it.copy(
                             generating = false,
                             error = "Failed to generate document"
@@ -1650,7 +1673,7 @@ class DocumentGenerationViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _state.update { 
+                _state.update {
                     it.copy(
                         generating = false,
                         error = "Error generating document: ${e.message}"
@@ -1659,7 +1682,7 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     private suspend fun downloadDocument(documentId: Int) {
         try {
             val response = documentApi.downloadDocument(documentId)
@@ -1670,36 +1693,36 @@ class DocumentGenerationViewModel(
                 val fileName = response.headers()["Content-Disposition"]
                     ?.substringAfter("filename=")
                     ?.trim('"') ?: "document_$documentId.docx"
-                
+
                 // Save to downloads
                 saveToDownloads(response.body()!!.bytes(), fileName)
             }
         } catch (e: Exception) {
-            _state.update { 
+            _state.update {
                 it.copy(error = "Error downloading document: ${e.message}")
             }
         }
     }
-    
+
     private fun saveToDownloads(bytes: ByteArray, fileName: String) {
         // Implementation using MediaStore API or other download manager
         // This is Android-specific code
     }
-    
+
     // === Dialog Control ===
-    
+
     fun openDialog(preSelectedClient: String? = null) {
-        _state.update { 
+        _state.update {
             it.copy(
                 isDialogOpen = true,
                 selectedClient = preSelectedClient,
                 currentStep = 1  // Always start at template selection
             )
         }
-        
+
         // Load categories for template selection
         loadCategories()
-        
+
         // If client is pre-selected, load client details and contacts
         if (preSelectedClient != null) {
             viewModelScope.launch {
@@ -1713,7 +1736,7 @@ class DocumentGenerationViewModel(
                             )
                         }
                     }
-                    
+
                     // Load contacts for certificate holder/named insured
                     if (needsContacts()) {
                         loadContacts(preSelectedClient)
@@ -1726,13 +1749,13 @@ class DocumentGenerationViewModel(
             }
         }
     }
-    
+
     fun closeDialog() {
         _state.update { DocumentGenerationState() }
     }
-    
+
     fun resetWizard() {
-        _state.update { 
+        _state.update {
             it.copy(
                 currentStep = 1,
                 selectedCategory = null,
@@ -1756,29 +1779,29 @@ class DocumentGenerationViewModel(
             )
         }
     }
-    
+
     // === Helper Functions ===
-    
+
     private fun buildWizardSteps(s: DocumentGenerationState): List<WizardStepInfo> {
         val steps = mutableListOf<WizardStepInfo>()
         var stepNumber = 1
-        
+
         // Template selection (always first)
         steps.add(WizardStepInfo(
             step = WizardStep.TEMPLATE,
             number = stepNumber++,
             canProceed = s.selectedTemplateId != null && s.template != null
         ))
-        
+
         val template = s.template
         if (template == null) {
             _state.update { it.copy(totalSteps = steps.size) }
             return steps
         }
-        
+
         // CLIENT STEP SKIPPED - pre-selected from ClientDetailScreen
         // The client is already set via preSelectedClient parameter
-        
+
         // Policy selection (if required)
         if (template.requiresPolicy == true) {
             steps.add(WizardStepInfo(
@@ -1787,10 +1810,10 @@ class DocumentGenerationViewModel(
                 canProceed = s.selectedPolicy != null
             ))
         }
-        
+
         // Certificate details (if any are needed)
-        if (template.showCertificateHolder == true || 
-            template.showNamedInsured == true || 
+        if (template.showCertificateHolder == true ||
+            template.showNamedInsured == true ||
             template.showCoverages == true) {
             steps.add(WizardStepInfo(
                 step = WizardStep.CERTIFICATE,
@@ -1798,7 +1821,7 @@ class DocumentGenerationViewModel(
                 canProceed = true // Certificate fields are optional
             ))
         }
-        
+
         // Custom fields (if any exist)
         val customFields = template.customFields ?: emptyList()
         if (customFields.isNotEmpty()) {
@@ -1808,18 +1831,18 @@ class DocumentGenerationViewModel(
                 canProceed = true // Custom fields can be empty
             ))
         }
-        
+
         // Review (always last)
         steps.add(WizardStepInfo(
             step = WizardStep.REVIEW,
             number = stepNumber++,
             canProceed = true
         ))
-        
+
         _state.update { it.copy(totalSteps = steps.size) }
         return steps
     }
-    
+
     private fun needsContacts(): Boolean {
         val template = _state.value.template ?: return false
         return template.showCertificateHolder == true || template.showNamedInsured == true
@@ -1841,14 +1864,14 @@ fun GenerateDocumentDialog(
 ) {
     val state by viewModel.state.collectAsState()
     val wizardSteps by viewModel.wizardSteps.collectAsState()
-    
+
     // Open dialog with pre-selected client when composed
     LaunchedEffect(preSelectedClient) {
         if (preSelectedClient != null) {
             viewModel.openDialog(preSelectedClient)
         }
     }
-    
+
     if (state.isDialogOpen) {
         Dialog(
             onDismissRequest = onDismiss,
@@ -1877,14 +1900,14 @@ fun GenerateDocumentDialog(
                             }
                         }
                     )
-                    
+
                     // Stepper
                     WizardStepper(
                         steps = wizardSteps,
                         currentStep = state.currentStep,
                         modifier = Modifier.padding(16.dp)
                     )
-                    
+
                     // Context Cards (show client info since pre-selected)
                     if (state.selectedClientDetails != null || state.selectedPolicyDetails != null) {
                         ContextCards(
@@ -1893,7 +1916,7 @@ fun GenerateDocumentDialog(
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
-                    
+
                     // Step Content
                     Box(
                         modifier = Modifier
@@ -1926,7 +1949,7 @@ fun GenerateDocumentDialog(
                             null -> {}
                         }
                     }
-                    
+
                     // Error display
                     if (state.error != null) {
                         Card(
@@ -1944,7 +1967,7 @@ fun GenerateDocumentDialog(
                             )
                         }
                     }
-                    
+
                     // Actions
                     Divider()
                     Row(
@@ -1969,14 +1992,14 @@ fun GenerateDocumentDialog(
                         } else {
                             Spacer(Modifier.weight(1f))
                         }
-                        
+
                         OutlinedButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text("Cancel")
                         }
-                        
+
                         if (state.currentStep < state.totalSteps) {
                             Button(
                                 onClick = viewModel::nextStep,
@@ -2021,7 +2044,7 @@ fun GenerateDocumentDialog(
             }
         }
     }
-    
+
     // Listen for successful generation
     LaunchedEffect(state.generating) {
         if (!state.generating && state.error == null && state.isDialogOpen) {
@@ -2072,30 +2095,30 @@ fun WizardStepper(
                 } else {
                     Text(
                         text = "${step.number}",
-                        color = if (step.number == currentStep) 
-                            MaterialTheme.colorScheme.onPrimary 
-                        else 
+                        color = if (step.number == currentStep)
+                            MaterialTheme.colorScheme.onPrimary
+                        else
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
-            
+
             // Connector line
             if (index < steps.size - 1) {
                 Divider(
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 4.dp),
-                    color = if (step.number < currentStep) 
-                        MaterialTheme.colorScheme.primary 
-                    else 
+                    color = if (step.number < currentStep)
+                        MaterialTheme.colorScheme.primary
+                    else
                         MaterialTheme.colorScheme.surfaceVariant
                 )
             }
         }
     }
-    
+
     // Step title
     Text(
         text = steps.find { it.number == currentStep }?.step?.title ?: "",
@@ -2161,7 +2184,7 @@ fun ContextCards(
                 }
             }
         }
-        
+
         // Policy card
         if (policy != null) {
             Card(
@@ -2228,14 +2251,14 @@ fun TemplateSelectionStep(
                 text = "Select Document Template",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             // Category dropdown
             ExposedDropdownMenuBox(
                 expanded = false,
                 onExpandedChange = { }
             ) {
                 var expanded by remember { mutableStateOf(false) }
-                
+
                 OutlinedTextField(
                     value = state.categories.find { it.id == state.selectedCategory }?.name ?: "",
                     onValueChange = { },
@@ -2249,7 +2272,7 @@ fun TemplateSelectionStep(
                         .menuAnchor()
                         .clickable { expanded = true }
                 )
-                
+
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -2266,14 +2289,14 @@ fun TemplateSelectionStep(
                     }
                 }
             }
-            
+
             // Template dropdown
             ExposedDropdownMenuBox(
                 expanded = false,
                 onExpandedChange = { }
             ) {
                 var expanded by remember { mutableStateOf(false) }
-                
+
                 OutlinedTextField(
                     value = state.templates.find { it.id == state.selectedTemplateId }?.name ?: "",
                     onValueChange = { },
@@ -2286,13 +2309,13 @@ fun TemplateSelectionStep(
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor()
-                        .clickable { 
+                        .clickable {
                             if (state.selectedCategory != null) {
                                 expanded = true
                             }
                         }
                 )
-                
+
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
@@ -2324,7 +2347,7 @@ fun TemplateSelectionStep(
                     }
                 }
             }
-            
+
             // Info messages
             if (state.selectedCategory != null && state.templates.isEmpty() && !state.loadingTemplates) {
                 Card(
@@ -2342,7 +2365,7 @@ fun TemplateSelectionStep(
                     }
                 }
             }
-            
+
             if (state.selectedCategory == null) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -2387,7 +2410,7 @@ fun ClientSelectionStep(
                 text = "Select Client",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             // Search field
             OutlinedTextField(
                 value = state.clientSearch,
@@ -2412,7 +2435,7 @@ fun ClientSelectionStep(
                     onSearch = { onSearch() }
                 )
             )
-            
+
             // Search results
             if (state.clientSearchResults.isNotEmpty()) {
                 LazyColumn(
@@ -2476,7 +2499,7 @@ fun ClientSelectionStep(
                     }
                 }
             }
-            
+
             if (state.searchingClients) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -2511,7 +2534,7 @@ fun PolicySelectionStep(
                 text = "Select Policy",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             when {
                 state.loadingPolicies -> {
                     Box(
@@ -2620,7 +2643,7 @@ fun CertificateDetailsStep(
                 text = "Certificate Details",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             // Certificate Holder section
             if (state.template?.showCertificateHolder == true) {
                 Card(
@@ -2650,14 +2673,14 @@ fun CertificateDetailsStep(
                                 enabled = false
                             )
                         }
-                        
+
                         // Dropdown
                         ExposedDropdownMenuBox(
                             expanded = false,
                             onExpandedChange = { }
                         ) {
                             var expanded by remember { mutableStateOf(false) }
-                            
+
                             OutlinedTextField(
                                 value = state.contacts.find { it.id == state.selectedCertificateHolder }?.fullName ?: "",
                                 onValueChange = { },
@@ -2671,7 +2694,7 @@ fun CertificateDetailsStep(
                                     .menuAnchor()
                                     .clickable { expanded = true }
                             )
-                            
+
                             DropdownMenu(
                                 expanded = expanded,
                                 onDismissRequest = { expanded = false },
@@ -2695,7 +2718,7 @@ fun CertificateDetailsStep(
                                 }
                             }
                         }
-                        
+
                         // Details card
                         if (state.certificateHolderDetails != null) {
                             Card(
@@ -2719,7 +2742,7 @@ fun CertificateDetailsStep(
                                                 if (!state.certificateHolderDetails.address2.isNullOrEmpty()) {
                                                     append("\n${state.certificateHolderDetails.address2}")
                                                 }
-                                                if (!state.certificateHolderDetails.city.isNullOrEmpty() || 
+                                                if (!state.certificateHolderDetails.city.isNullOrEmpty() ||
                                                     !state.certificateHolderDetails.province.isNullOrEmpty()) {
                                                     append("\n")
                                                     if (!state.certificateHolderDetails.city.isNullOrEmpty()) {
@@ -2745,7 +2768,7 @@ fun CertificateDetailsStep(
                     }
                 }
             }
-            
+
             // Named Insured section
             if (state.template?.showNamedInsured == true) {
                 Card(
@@ -2775,13 +2798,13 @@ fun CertificateDetailsStep(
                                 enabled = false
                             )
                         }
-                        
+
                         // Same as holder checkbox
                         if (state.template?.showCertificateHolder == true && state.selectedCertificateHolder != null) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable { 
-                                    onSameAsHolderToggled(!state.sameAsHolder) 
+                                modifier = Modifier.clickable {
+                                    onSameAsHolderToggled(!state.sameAsHolder)
                                 }
                             ) {
                                 Checkbox(
@@ -2791,7 +2814,7 @@ fun CertificateDetailsStep(
                                 Text("Named Insured same as Certificate Holder")
                             }
                         }
-                        
+
                         // Dropdown (if not same as holder)
                         if (!state.sameAsHolder) {
                             ExposedDropdownMenuBox(
@@ -2799,7 +2822,7 @@ fun CertificateDetailsStep(
                                 onExpandedChange = { }
                             ) {
                                 var expanded by remember { mutableStateOf(false) }
-                                
+
                                 OutlinedTextField(
                                     value = state.contacts.find { it.id == state.selectedNamedInsured }?.fullName ?: "",
                                     onValueChange = { },
@@ -2813,7 +2836,7 @@ fun CertificateDetailsStep(
                                         .menuAnchor()
                                         .clickable { expanded = true }
                                 )
-                                
+
                                 DropdownMenu(
                                     expanded = expanded,
                                     onDismissRequest = { expanded = false },
@@ -2837,7 +2860,7 @@ fun CertificateDetailsStep(
                                     }
                                 }
                             }
-                            
+
                             // Details card
                             if (state.namedInsuredDetails != null) {
                                 Card(
@@ -2882,7 +2905,7 @@ fun CertificateDetailsStep(
                     }
                 }
             }
-            
+
             // Commercial Coverage display
             if (state.template?.showCoverages == true) {
                 Card(
@@ -2906,7 +2929,7 @@ fun CertificateDetailsStep(
                                 style = MaterialTheme.typography.titleSmall
                             )
                         }
-                        
+
                         when {
                             state.loadingCoverage -> {
                                 Card(
@@ -2953,7 +2976,7 @@ fun CertificateDetailsStep(
                                         }
                                     }
                                 }
-                                
+
                                 // Property coverage
                                 state.commercialCoverage.propertyData?.let { property ->
                                     Text(
@@ -3004,10 +3027,10 @@ fun CertificateDetailsStep(
                     }
                 }
             }
-            
+
             // No certificate details needed
-            if (state.template?.showCertificateHolder != true && 
-                state.template?.showNamedInsured != true && 
+            if (state.template?.showCertificateHolder != true &&
+                state.template?.showNamedInsured != true &&
                 state.template?.showCoverages != true) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -3070,9 +3093,9 @@ fun CustomFieldsStep(
                 text = "Custom Field Values",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             val customFields = state.template?.customFields ?: emptyList()
-            
+
             if (customFields.isNotEmpty()) {
                 customFields.forEach { field ->
                     when (field.fieldType) {
@@ -3082,8 +3105,8 @@ fun CustomFieldsStep(
                                 value = state.customValues[field.name]?.toString() ?: "",
                                 onValueChange = { onValueChanged(field.name, it) },
                                 label = { Text(field.name) },
-                                placeholder = { 
-                                    Text(field.defaultValue ?: "YYYY-MM-DD") 
+                                placeholder = {
+                                    Text(field.defaultValue ?: "YYYY-MM-DD")
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(
@@ -3115,9 +3138,9 @@ fun CustomFieldsStep(
                                 value = state.customValues[field.name]?.toString() ?: "",
                                 onValueChange = { onValueChanged(field.name, it) },
                                 label = { Text(field.name) },
-                                placeholder = { 
-                                    Text(field.defaultValue?.let { "Default: $it" } 
-                                        ?: "Enter ${field.name}") 
+                                placeholder = {
+                                    Text(field.defaultValue?.let { "Default: $it" }
+                                        ?: "Enter ${field.name}")
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -3163,14 +3186,14 @@ fun ReviewStep(state: DocumentGenerationState) {
                 text = "Review & Generate",
                 style = MaterialTheme.typography.titleMedium
             )
-            
+
             // Template
             ReviewItem(
                 icon = Icons.Default.Description,
                 label = "Template",
                 value = state.template?.name ?: ""
             )
-            
+
             // Client
             if (state.selectedClientDetails != null) {
                 ReviewItem(
@@ -3179,7 +3202,7 @@ fun ReviewStep(state: DocumentGenerationState) {
                     value = state.selectedClientDetails.displayName
                 )
             }
-            
+
             // Policy
             if (state.selectedPolicyDetails != null) {
                 ReviewItem(
@@ -3188,7 +3211,7 @@ fun ReviewStep(state: DocumentGenerationState) {
                     value = state.selectedPolicyDetails.policyNumber
                 )
             }
-            
+
             // Custom fields
             val customFields = state.template?.customFields ?: emptyList()
             if (customFields.isNotEmpty()) {
@@ -3269,12 +3292,12 @@ private fun ReviewItem(
 interface TemplateApi {
     @GET("api/templates/categories")
     suspend fun listCategories(): Response<List<CategoryDTO>>
-    
+
     @GET("api/templates")
     suspend fun listTemplates(
         @Query("category_id") categoryId: Int? = null
     ): Response<TemplateListResponse>
-    
+
     @GET("api/templates/{id}")
     suspend fun getTemplate(@Path("id") id: Int): Response<TemplateDTO>
 }
@@ -3285,7 +3308,7 @@ interface ClientApi {
         @Query("q") query: String,
         @Query("limit") limit: Int? = null
     ): Response<List<ClientSearchResult>>
-    
+
     @GET("api/clients/{customer_code}")
     suspend fun getClient(
         @Path("customer_code") customerCode: String,
@@ -3299,7 +3322,7 @@ interface PolicyApi {
     suspend fun listPolicies(
         @Query("customer_code") customerCode: String
     ): Response<List<PolicySummary>>
-    
+
     @GET("api/policies/{id}/commercial-coverage")
     suspend fun getCommercialCoverage(
         @Path("id") policyId: Int
@@ -3318,7 +3341,7 @@ interface DocumentApi {
     suspend fun generateDocument(
         @Body request: GenerateDocumentRequest
     ): Response<GeneratedDocumentDTO>
-    
+
     @GET("api/documents/{id}/download")
     suspend fun downloadDocument(
         @Path("id") documentId: Int
@@ -3338,36 +3361,43 @@ data class GenerateDocumentRequest(
 ## Key Implementation Notes
 
 ### 1. State Management
+
 - Use `StateFlow` in ViewModel for reactive state
 - Collect state with `collectAsState()` in Composables
 - Update state immutably using `copy()`
 
 ### 2. Coroutines
+
 - All API calls in `viewModelScope.launch { }`
 - Use `try-catch` for error handling
 - Update loading states before/after API calls
 
 ### 3. Navigation Logic
+
 - Dynamic wizard steps based on template requirements
 - Calculate `canProceed` for each step
 - Show/hide steps conditionally
 
 ### 4. Form Validation
+
 - Validate before allowing "Next"
 - Required fields: Template, Client (if needed), Policy (if required)
 - Optional fields: Certificate details, Custom fields
 
 ### 5. File Downloads
+
 - Use `ResponseBody` for binary data
 - Save using MediaStore API (Android 10+)
 - Handle permissions appropriately
 
 ### 6. Error Handling
+
 - Display errors in error card at bottom
 - Clear error on new operation
 - Provide user-friendly error messages
 
 ### 7. Loading States
+
 - Show loading indicators during API calls
 - Disable buttons while loading
 - Use CircularProgressIndicator appropriately
@@ -3375,6 +3405,7 @@ data class GenerateDocumentRequest(
 ## Testing Considerations
 
 ### Unit Tests (ViewModel)
+
 ```kotlin
 @Test
 fun `selectCategory loads templates`() = runTest {
@@ -3384,11 +3415,11 @@ fun `selectCategory loads templates`() = runTest {
     coEvery { templateApi.listTemplates(categoryId) } returns Response.success(
         TemplateListResponse(templates, templates.size, 1, 10, 1)
     )
-    
+
     // When
     viewModel.selectCategory(categoryId)
     advanceUntilIdle()
-    
+
     // Then
     assertEquals(categoryId, viewModel.state.value.selectedCategory)
     assertEquals(templates, viewModel.state.value.templates)
@@ -3397,6 +3428,7 @@ fun `selectCategory loads templates`() = runTest {
 ```
 
 ### UI Tests (Composables)
+
 ```kotlin
 @Test
 fun templateSelectionStep_displaysCategories() {
@@ -3413,7 +3445,7 @@ fun templateSelectionStep_displaysCategories() {
             onTemplateSelected = { }
         )
     }
-    
+
     composeTestRule.onNodeWithText("Commercial").assertExists()
     composeTestRule.onNodeWithText("Personal").assertExists()
 }

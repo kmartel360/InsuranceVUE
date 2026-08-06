@@ -220,7 +220,12 @@ async function load() {
       ...(filterLob.value ? { lob: filterLob.value } : {}),
     });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to load X-dates", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to load X-dates",
+      life: 3000,
+    });
   } finally {
     loading.value = false;
   }

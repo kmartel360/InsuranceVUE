@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       build_backend:
-        description: 'Build backend image'
+        description: "Build backend image"
         required: false
-        default: 'true'
+        default: "true"
         type: boolean
       build_frontend_primevue:
-        description: 'Build frontend (PrimeVue) image'
+        description: "Build frontend (PrimeVue) image"
         required: false
-        default: 'true'
+        default: "true"
         type: boolean
 
 env:

@@ -20,6 +20,7 @@ The Activity Log System automatically tracks all important events and interactio
 Navigate to **Activities** in the left menu to see all activities across all clients.
 
 **Features**:
+
 - **Filters**: Status (all/open/closed), Activity Type, Priority, Client Code, Search
 - **Sorting**: Click column headers to sort
 - **Multi-select**: Select multiple activities for bulk actions
@@ -30,6 +31,7 @@ Navigate to **Activities** in the left menu to see all activities across all cli
 On any client detail page, click the **Activities** tab to see activities for that specific client.
 
 **Features**:
+
 - **Status Filter**: All, Open, or Closed
 - **New Activity Button**: Create new activity pre-filled with client
 - **View Policy**: Quick link to related policy
@@ -67,6 +69,7 @@ On any client detail page, click the **Activities** tab to see activities for th
 Click the status chip (OPEN or CLOSED) on any activity to toggle its status.
 
 **What happens**:
+
 - Open → Closed: Sets `closed_at` timestamp and `closed_by` user
 - Closed → Open: Clears `closed_at` and `closed_by`
 
@@ -82,6 +85,7 @@ Click the status chip (OPEN or CLOSED) on any activity to toggle its status.
 Click the **eye icon** to view/edit an activity.
 
 **Notes**:
+
 - System-generated activities are **read-only** (policy events, document operations)
 - Manual activities can be **edited and deleted**
 
@@ -99,38 +103,38 @@ Click the **trash icon** on manual activities to delete.
 
 These are created automatically by the system:
 
-| Type | When Created | Status |
-|------|--------------|--------|
-| **policy_change** | Policy modification (NBS, PCH, REI) | Closed |
-| **policy_renewal** | Policy renewal (RWL, RII, REW) | Closed |
-| **policy_cancellation** | Policy cancelled (XLC, CANCEL) | Closed |
-| **document_generated** | Commercial application generated | Closed |
-| **document_uploaded** | Document uploaded to client | Closed |
-| **certificate_issued** | Certificate generated | Closed |
+| Type                    | When Created                        | Status |
+| ----------------------- | ----------------------------------- | ------ |
+| **policy_change**       | Policy modification (NBS, PCH, REI) | Closed |
+| **policy_renewal**      | Policy renewal (RWL, RII, REW)      | Closed |
+| **policy_cancellation** | Policy cancelled (XLC, CANCEL)      | Closed |
+| **document_generated**  | Commercial application generated    | Closed |
+| **document_uploaded**   | Document uploaded to client         | Closed |
+| **certificate_issued**  | Certificate generated               | Closed |
 
 ### Manual (User-Created)
 
 Create these manually for tracking:
 
-| Type | Use For |
-|------|---------|
-| **manual** | General tasks and activities |
-| **follow_up** | Client follow-ups with date reminders |
-| **call** | Phone call logs |
-| **meeting** | Meeting notes and outcomes |
-| **note** | General notes and observations |
-| **email_sent** | Email communication logs |
+| Type           | Use For                               |
+| -------------- | ------------------------------------- |
+| **manual**     | General tasks and activities          |
+| **follow_up**  | Client follow-ups with date reminders |
+| **call**       | Phone call logs                       |
+| **meeting**    | Meeting notes and outcomes            |
+| **note**       | General notes and observations        |
+| **email_sent** | Email communication logs              |
 
 ---
 
 ## Priority Levels
 
-| Priority | Color | When to Use |
-|----------|-------|-------------|
-| **Urgent** | Red | Immediate action required, time-sensitive |
-| **High** | Orange | Important, needs attention soon |
-| **Medium** | Blue | Normal priority, handle in due course |
-| **Low** | Green | Nice to have, can wait |
+| Priority   | Color  | When to Use                               |
+| ---------- | ------ | ----------------------------------------- |
+| **Urgent** | Red    | Immediate action required, time-sensitive |
+| **High**   | Orange | Important, needs attention soon           |
+| **Medium** | Blue   | Normal priority, handle in due course     |
+| **Low**    | Green  | Nice to have, can wait                    |
 
 ---
 
@@ -141,6 +145,7 @@ Create these manually for tracking:
 Shows the next 5 activities with follow-up dates.
 
 **Displayed Information**:
+
 - Priority chip (color-coded)
 - Activity title
 - Client name (clickable)
@@ -148,6 +153,7 @@ Shows the next 5 activities with follow-up dates.
 - Follow-up date (highlighted in orange)
 
 **Actions**:
+
 - Click activity to go to Activities page
 - Click client name to go to Client detail page
 - Click "View All" to see all activities
@@ -187,26 +193,31 @@ Shows the next 5 activities with follow-up dates.
 ### Main Activities Page
 
 **Find all open follow-ups for this week**:
+
 - Status: Open
 - Activity Type: follow_up
 - Sort by: follow_up_date
 
 **Find all urgent policy cancellations**:
+
 - Activity Type: policy_cancellation
 - Priority: Urgent
 - Status: Open
 
 **Find activities for specific client**:
+
 - Client Customer Code: (enter code)
 - Status: All (to see history)
 
 ### Client Page
 
 **See what needs attention**:
+
 - Status Filter: Open
 - Sort by follow_up_date (click column header)
 
 **Review completed work**:
+
 - Status Filter: Closed
 - Sort by closed_at (newest first)
 
@@ -254,23 +265,23 @@ GET    /api/activities/statistics       # Dashboard stats
 ### Example: Create Activity via API
 
 ```javascript
-const response = await fetch('/api/activities', {
-  method: 'POST',
+const response = await fetch("/api/activities", {
+  method: "POST",
   headers: {
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer YOUR_TOKEN'
+    "Content-Type": "application/json",
+    Authorization: "Bearer YOUR_TOKEN",
   },
   body: JSON.stringify({
-    activity_type: 'follow_up',
-    title: 'Review policy renewal options',
-    description: 'Client expressed interest in increasing coverage',
-    priority: 'high',
-    status: 'open',
-    client_customer_code: '123456',
-    follow_up_date: '2026-02-15',
-    source: 'manual'
-  })
-})
+    activity_type: "follow_up",
+    title: "Review policy renewal options",
+    description: "Client expressed interest in increasing coverage",
+    priority: "high",
+    status: "open",
+    client_customer_code: "123456",
+    follow_up_date: "2026-02-15",
+    source: "manual",
+  }),
+});
 ```
 
 ---
@@ -306,6 +317,7 @@ const response = await fetch('/api/activities', {
 ## Support
 
 For issues or feature requests:
+
 1. Check this guide first
 2. Review the implementation docs
 3. Contact your system administrator

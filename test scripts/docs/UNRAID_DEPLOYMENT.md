@@ -1,12 +1,14 @@
 # Unraid Deployment Guide
 
 ## Prerequisites
+
 - Docker Hub account with images pushed
 - Generated secure keys (SECRET_KEY, SECURITY_PASSWORD_SALT, DB_PASSWORD)
 
 ## Step 1: Create Docker Network
 
 In Unraid terminal:
+
 ```bash
 docker network create insurance-network
 ```
@@ -14,23 +16,25 @@ docker network create insurance-network
 ## Step 2: Deploy PostgreSQL Container
 
 **Via Unraid Docker UI:**
+
 1. Go to Docker tab → Add Container
 2. Set the following:
    - **Name:** `insurance_db`
    - **Repository:** `postgres:15-alpine`
    - **Network Type:** `Custom: insurance-network`
    - **Port Mappings:** `6332` (host) → `5432` (container)
-   
+
    **Environment Variables:**
    - `POSTGRES_DB` = `insurance_db`
    - `POSTGRES_USER` = `insurance_user`
    - `POSTGRES_PASSWORD` = `[your-secure-password]`
-   
+
    **Path Mappings:**
    - `/mnt/user/appdata/insurance/postgres` → `/var/lib/postgresql/data`
    - `/mnt/user/appdata/insurance/init_db.sql` → `/docker-entrypoint-initdb.d/init_db.sql`
 
 **Or via CLI:**
+
 ```bash
 docker run -d \
   --name insurance_db \
@@ -46,6 +50,7 @@ docker run -d \
 ```
 
 **Upload init_db.sql to Unraid:**
+
 ```bash
 # Copy init_db.sql to Unraid
 mkdir -p /mnt/user/appdata/insurance
@@ -64,6 +69,7 @@ docker logs -f insurance_db
 ## Step 4: Import Data from SQLite
 
 **On your local machine:**
+
 ```bash
 # Export SQLite data
 python migrate_data.py export
@@ -72,6 +78,7 @@ python migrate_data.py export
 ```
 
 **Transfer and import on Unraid:**
+
 ```bash
 # Upload the JSON file to Unraid
 # Then run import (you'll need to have the script on Unraid)
@@ -84,13 +91,14 @@ python migrate_data.py import
 ## Step 5: Deploy Backend Container
 
 **Via Unraid Docker UI:**
+
 1. Go to Docker tab → Add Container
 2. Set the following:
    - **Name:** `insurance_backend`
    - **Repository:** `YOUR_DOCKERHUB_USERNAME/insurance_backend:latest`
    - **Network Type:** `Custom: insurance-network`
    - **Port Mappings:** `5000` (host) → `5000` (container)
-   
+
    **Environment Variables:**
    - `SECRET_KEY` = `[your-64-char-secret]`
    - `SECURITY_PASSWORD_SALT` = `[your-64-char-salt]`
@@ -99,12 +107,13 @@ python migrate_data.py import
    - `SESSION_TYPE` = `sqlalchemy`
    - `SESSION_SQLALCHEMY_TABLE` = `sessions`
    - `SKIP_MIGRATIONS` = `true` (if data already imported)
-   
+
    **Path Mappings:**
    - `/mnt/user/appdata/insurance/instance` → `/app/instance`
    - `/mnt/user/appdata/insurance/docs` → `/app/docs`
 
 **Or via CLI:**
+
 ```bash
 docker run -d \
   --name insurance_backend \
@@ -124,11 +133,13 @@ docker run -d \
 ```
 
 **If data imported, mark migrations as complete:**
+
 ```bash
 docker exec insurance_backend flask db stamp head
 ```
 
 **Then update to run migrations normally (optional for future):**
+
 ```bash
 docker stop insurance_backend
 docker rm insurance_backend
@@ -139,6 +150,7 @@ docker rm insurance_backend
 ## Step 6: Deploy Frontend Container
 
 **Via Unraid Docker UI:**
+
 1. Go to Docker tab → Add Container
 2. Set the following:
    - **Name:** `insurance_frontend`
@@ -147,6 +159,7 @@ docker rm insurance_backend
    - **Port Mappings:** `8080` (host) → `80` (container)
 
 **Or via CLI:**
+
 ```bash
 docker run -d \
   --name insurance_frontend \
@@ -159,6 +172,7 @@ docker run -d \
 ## Step 7: Configure Cloudflare Tunnel (Optional)
 
 **Via CLI:**
+
 ```bash
 docker run -d \
   --name insurance_cloudflared \
@@ -169,21 +183,25 @@ docker run -d \
 ```
 
 **In Cloudflare Dashboard:**
+
 - Set Public Hostname to point to `http://insurance_frontend:80`
 
 ## Step 8: Verify Deployment
 
 **Check all containers:**
+
 ```bash
 docker ps -a
 ```
 
 **Test backend:**
+
 ```bash
 curl http://YOUR_UNRAID_IP:5000/api/health
 ```
 
 **Test frontend:**
+
 ```bash
 curl http://YOUR_UNRAID_IP:8080
 ```
@@ -207,7 +225,7 @@ with app.app_context():
     )
     db.session.add(user)
     db.session.commit()
-    
+
     personal_info = PersonalInfo(
         user_id=user.id,
         first_name='Admin',
@@ -243,11 +261,13 @@ docker rm insurance_frontend
 ## Backup Strategy
 
 **Database Backup:**
+
 ```bash
 docker exec insurance_db pg_dump -U insurance_user insurance_db > backup_$(date +%Y%m%d).sql
 ```
 
 **Restore Database:**
+
 ```bash
 cat backup_20260112.sql | docker exec -i insurance_db psql -U insurance_user insurance_db
 ```
@@ -255,6 +275,7 @@ cat backup_20260112.sql | docker exec -i insurance_db psql -U insurance_user ins
 ## Troubleshooting
 
 **View logs:**
+
 ```bash
 docker logs -f insurance_db
 docker logs -f insurance_backend
@@ -262,17 +283,20 @@ docker logs -f insurance_frontend
 ```
 
 **Restart container:**
+
 ```bash
 docker restart insurance_backend
 ```
 
 **Shell into container:**
+
 ```bash
 docker exec -it insurance_backend sh
 docker exec -it insurance_db psql -U insurance_user -d insurance_db
 ```
 
 **Network issues:**
+
 ```bash
 docker network inspect insurance-network
 ```

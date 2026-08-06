@@ -12,6 +12,7 @@ The Android documentation contains guessed API endpoints and response structures
 ## 1. Category Model (DocumentCategory)
 
 ### ❌ Incorrect (Documentation)
+
 ```
 GET /api/templates/categories
 Response: [
@@ -20,11 +21,13 @@ Response: [
 ```
 
 ### ✅ Correct (Actual Backend)
+
 **Endpoint:** `GET /api/document-categories?category_type=client_document`
 
 **Model:** `DocumentCategory` (models.py line 1206)
 
 **Response:**
+
 ```json
 {
   "data": [
@@ -45,6 +48,7 @@ Response: [
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class CategoryDTO(
@@ -66,16 +70,19 @@ data class CategoryDTO(
 ## 2. Template List
 
 ### ❌ Incorrect
+
 ```
 GET /api/templates?category_id=2
 ```
 
 ### ✅ Correct
+
 **Endpoint:** `GET /api/document-templates?category=Letters&is_active=true`
 
 **Model:** `DocumentTemplate` (models.py line 1241)
 
 **Response:**
+
 ```json
 {
   "data": [
@@ -110,6 +117,7 @@ GET /api/templates?category_id=2
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class TemplateDTO(
@@ -141,14 +149,17 @@ data class TemplateDTO(
 ## 3. Template Detail
 
 ### ❌ Incorrect
+
 ```
 GET /api/templates/5
 ```
 
 ### ✅ Correct
+
 **Endpoint:** `GET /api/document-templates/5`
 
 **Response:**
+
 ```json
 {
   "id": 5,
@@ -162,7 +173,14 @@ GET /api/templates/5
   "uploaded_by": "admin@example.com",
   "field_mappings": {
     "database_fields": [],
-    "extracted_variables": ["client_name", "client_address", "today_date", "Subject", "Letter Date", "Include Footer"]
+    "extracted_variables": [
+      "client_name",
+      "client_address",
+      "today_date",
+      "Subject",
+      "Letter Date",
+      "Include Footer"
+    ]
   },
   "custom_fields": {
     "fields": [
@@ -196,6 +214,7 @@ GET /api/templates/5
 ```
 
 **Android DTO (add these fields):**
+
 ```kotlin
 @Json(name = "template_path") val templatePath: String?,
 @Json(name = "field_mappings") val fieldMappings: FieldMappingsDTO?,
@@ -227,11 +246,13 @@ data class CustomFieldDTO(
 ## 4. Client Data
 
 ### ✅ Correct Endpoint
+
 `GET /api/clients/{customerCode}`
 
 **Model:** `Client` (models.py line 452)
 
 **Response:**
+
 ```json
 {
   "customer_code": "CLI001",
@@ -259,6 +280,7 @@ data class CustomFieldDTO(
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class ClientDTO(
@@ -291,12 +313,14 @@ data class ClientDTO(
 ## 5. Policy List
 
 ### ✅ Correct Endpoint
+
 `GET /api/policies?customer_code={customerCode}`
 
 **Model:** `Policy` (models.py line 522)  
 **Schema:** `PolicySchema` (app/api/schemas.py line 34)
 
 **Response:**
+
 ```json
 [
   {
@@ -325,6 +349,7 @@ data class ClientDTO(
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class PolicyDTO(
@@ -356,11 +381,13 @@ data class PolicyDTO(
 ## 6. Commercial Coverage
 
 ### ✅ Correct Endpoint
+
 `GET /api/policies/{policyId}/commercial-coverage`
 
 **Model:** `CommercialCoverage` (models.py line 720)
 
 **Response:**
+
 ```json
 {
   "id": 42,
@@ -369,12 +396,12 @@ data class PolicyDTO(
   "insurance_company_id": 5,
   "insurance_company_name": "ABC Insurance Company",
   "liability_data": {
-    "general_aggregate": 2000000.00,
-    "each_occurrence": 1000000.00,
-    "damage_to_rented_premises": 100000.00,
-    "medical_expense": 5000.00,
-    "personal_and_advertising_injury_liability": 1000000.00,
-    "products_and_completed_operations_aggregate": 2000000.00
+    "general_aggregate": 2000000.0,
+    "each_occurrence": 1000000.0,
+    "damage_to_rented_premises": 100000.0,
+    "medical_expense": 5000.0,
+    "personal_and_advertising_injury_liability": 1000000.0,
+    "products_and_completed_operations_aggregate": 2000000.0
   },
   "property_data": null,
   "additional_coverages": null,
@@ -385,6 +412,7 @@ data class PolicyDTO(
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class CommercialCoverageDTO(
@@ -424,11 +452,13 @@ data class PropertyDataDTO(
 ## 7. Contact List
 
 ### ✅ Correct Endpoint (Already Fixed)
+
 `GET /api/contacts`
 
 **Model:** `Contact` (models.py line 687)
 
 **Response:**
+
 ```json
 {
   "data": [
@@ -453,6 +483,7 @@ data class PropertyDataDTO(
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class ContactDTO(
@@ -472,6 +503,7 @@ data class ContactDTO(
 ## 8. Document Generation
 
 ### ❌ Incorrect
+
 ```
 POST /api/documents/generate
 Body: {
@@ -482,9 +514,11 @@ Body: {
 ```
 
 ### ✅ Correct
+
 **Endpoint:** `POST /api/document-templates/{templateId}/generate`
 
 **Request Body:**
+
 ```json
 {
   "client_code": "CLI001",
@@ -504,6 +538,7 @@ Body: {
 ```
 
 **Response:**
+
 ```json
 {
   "message": "Document generated successfully",
@@ -521,6 +556,7 @@ Body: {
 ```
 
 **Android DTO:**
+
 ```kotlin
 @JsonClass(generateAdapter = true)
 data class GenerateDocumentRequest(
@@ -560,11 +596,13 @@ data class GeneratedDocumentDTO(
 ## 9. Document Download
 
 ### ✅ Correct
+
 **Endpoint:** `GET /api/documents/{documentId}/download`
 
 **Response:** Binary file stream
 
 **Headers:**
+
 - `Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document`
 - `Content-Disposition: attachment; filename="..."`
 - `Content-Length: ...`
@@ -576,6 +614,7 @@ data class GeneratedDocumentDTO(
 ### JETPACK_COMPOSE_DOCUMENT_GENERATION.md
 
 **Lines to Update:**
+
 1. Line 36: Fix category API endpoint
 2. Line 56: Fix template list API endpoint
 3. Line 81: Fix template detail API endpoint
@@ -584,6 +623,7 @@ data class GeneratedDocumentDTO(
 6. Line 227: Fix document generation response
 
 **Examples 2 & 3 (Certificate templates):**
+
 - Line 315: Fix category endpoint
 - Line 368: Fix template detail endpoint
 - Line 610: Fix document generation endpoint
@@ -593,6 +633,7 @@ data class GeneratedDocumentDTO(
 ### ANDROID_DOCUMENT_SYSTEM_IMPLEMENTATION.md
 
 **Sections to Update:**
+
 1. Category API Response (v1.2 already correct for pagination)
 2. Template List Response
 3. Template Detail Response
@@ -605,6 +646,7 @@ data class GeneratedDocumentDTO(
 ## ViewModel Updates
 
 **Key Changes:**
+
 ```kotlin
 // Load categories
 private fun loadCategories() {
@@ -653,4 +695,3 @@ fun generateDocument() {
 - [ ] Test contacts list (already working)
 - [ ] Test policy list with commercial coverage flag
 - [ ] Test commercial coverage retrieval
-

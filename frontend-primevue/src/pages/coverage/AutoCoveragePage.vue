@@ -523,7 +523,9 @@ function getOverrideMember(driverId: string): AccountMember | null {
   const memberId = memberLinkOverride.value[driverId];
   if (!memberId) return null;
   return (
-    accountMembers.value.find((m) => m.id === memberId) ?? foundGlobalMembers.value[memberId] ?? null
+    accountMembers.value.find((m) => m.id === memberId) ??
+    foundGlobalMembers.value[memberId] ??
+    null
   );
 }
 

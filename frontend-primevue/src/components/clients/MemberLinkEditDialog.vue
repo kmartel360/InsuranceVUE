@@ -20,7 +20,9 @@
       </div>
 
       <div v-if="form.member_type !== 'entity'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Relationship</label
+        >
         <Select
           v-model="form.relationship"
           :options="relationshipTypeOptions"
@@ -34,7 +36,9 @@
 
       <div v-if="form.member_type !== 'entity'" class="flex items-center gap-2">
         <Checkbox v-model="form.is_primary" binary inputId="linkEditPrimary" />
-        <label for="linkEditPrimary" class="text-sm text-surface-700 cursor-pointer">Primary member</label>
+        <label for="linkEditPrimary" class="text-sm text-surface-700 cursor-pointer"
+          >Primary member</label
+        >
       </div>
     </div>
 
@@ -53,11 +57,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
 import Button from "primevue/button";
-import {
-  clientsApi,
-  type AccountMember,
-  type MemberRelationshipType,
-} from "@/services/clientsApi";
+import { clientsApi, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
 
 const props = defineProps<{
   visible: boolean;

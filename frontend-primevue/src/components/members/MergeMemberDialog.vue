@@ -29,7 +29,9 @@
           <div class="flex items-center gap-2">
             <i
               class="pi text-base"
-              :class="survivorId === m.id ? 'pi-check-circle text-primary' : 'pi-circle text-surface-300'"
+              :class="
+                survivorId === m.id ? 'pi-check-circle text-primary' : 'pi-circle text-surface-300'
+              "
             />
             <span class="text-sm font-semibold text-surface-900">{{ displayName(m) }}</span>
           </div>
@@ -62,7 +64,10 @@
                   :value="diff.survivor_value"
                   :input-id="`${diff.field}-survivor`"
                 />
-                <span>{{ diff.survivor_value || "—" }}<span class="text-xs text-surface-400 ml-1">(survivor)</span></span>
+                <span
+                  >{{ diff.survivor_value || "—"
+                  }}<span class="text-xs text-surface-400 ml-1">(survivor)</span></span
+                >
               </label>
               <label class="flex items-center gap-2 text-sm text-surface-700 cursor-pointer">
                 <RadioButton
@@ -70,7 +75,10 @@
                   :value="diff.duplicate_value"
                   :input-id="`${diff.field}-duplicate`"
                 />
-                <span>{{ diff.duplicate_value || "—" }}<span class="text-xs text-surface-400 ml-1">(other record)</span></span>
+                <span
+                  >{{ diff.duplicate_value || "—"
+                  }}<span class="text-xs text-surface-400 ml-1">(other record)</span></span
+                >
               </label>
             </div>
           </div>

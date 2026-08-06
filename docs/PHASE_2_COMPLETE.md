@@ -13,11 +13,13 @@ Phase 2 has successfully implemented the core business logic layer for the commi
 ## Tasks Completed
 
 ### 1. ✅ CommissionCalculator Service
+
 **File:** `app/services/commission_calculator.py` (534 lines)
 
 Core commission calculation engine with intelligent structure selection:
 
 **Key Features:**
+
 - **Three-Way Split Calculation**: Automatically applies brokerage/branch/agent percentage splits
 - **Priority System**: User-specific > Branch-specific > Default structure selection
 - **Company Agreement Integration**: Looks up insurance company-specific commission rates
@@ -27,6 +29,7 @@ Core commission calculation engine with intelligent structure selection:
 - **Bulk Recalculation**: Recalculate historical events by date range
 
 **Main Methods:**
+
 ```python
 CommissionCalculator.calculate_for_policy_event(event, user_id, commit=True)
 CommissionCalculator.preview_calculation(premium, rate, structure)
@@ -34,15 +37,18 @@ CommissionCalculator.recalculate_for_date_range(start, end, user_id, branch_id, 
 ```
 
 **Internal Logic:**
+
 - `_get_commission_rate()`: Lookup company agreement or policy type default
 - `_find_structure()`: Priority-based structure selection with filtering
 
 ### 2. ✅ CompanyAgreementService
+
 **File:** `app/services/company_agreement_service.py` (418 lines)
 
 Manages insurance company-specific commission rate agreements:
 
 **Key Features:**
+
 - **Create Agreements**: Set company-specific commission rates by policy type
 - **Update Agreements**: Modify existing agreement rates and terms
 - **End Agreements**: Terminate agreements with end_date
@@ -51,6 +57,7 @@ Manages insurance company-specific commission rate agreements:
 - **Priority System**: Handle multiple applicable agreements with priority levels
 
 **Main Methods:**
+
 ```python
 CompanyAgreementService.create_agreement(company_id, policy_type_id, rate, ...)
 CompanyAgreementService.update_agreement(agreement_id, rate, ...)
@@ -60,23 +67,26 @@ CompanyAgreementService.get_active_agreements(company_id, as_of_date)
 ```
 
 **Validation:**
+
 - Commission rate range (0-100%)
 - Date range logic (end_date >= effective_date)
 - Company and policy type existence
 - Conflict detection with optional override
 
 ### 3. ✅ Updated PolicyEvent Model
+
 **File:** `models.py` (PolicyEvent class updated)
 
 Enhanced PolicyEvent to integrate with CommissionCalculator:
 
 **Changes:**
+
 ```python
 def paid_commission(self, share=None):
     """
     NEW: Uses CommissionCalculator for accurate three-way split.
     Falls back to legacy calculation if no calculation record exists.
-    
+
     Priority:
     1. actual_commission (from PDF/Excel import)
     2. CommissionCalculation.user_amount (from calculator)
@@ -86,7 +96,7 @@ def paid_commission(self, share=None):
 def calculate_commission(self, user_id=None, commit=True):
     """
     Calculate commission using CommissionCalculator.
-    
+
     Should be called:
     - When creating new PolicyEvent
     - When updating PolicyEvent with new premium/rate
@@ -95,16 +105,19 @@ def calculate_commission(self, user_id=None, commit=True):
 ```
 
 **Backward Compatibility:**
+
 - Preserves legacy 65% calculation as fallback
 - `actual_commission` field still respected (for imports)
 - Existing code continues to work unchanged
 
 ### 4. ✅ Validation Helpers Module
+
 **File:** `app/services/validation_helpers.py` (438 lines)
 
 Comprehensive validation functions for commission system:
 
 **Validation Functions:**
+
 - `validate_commission_percentages()`: Ensure 10+25+65=100%
 - `validate_commission_rate()`: Check rate is 0-100%
 - `validate_date_range()`: Verify start/end date logic
@@ -117,17 +130,20 @@ Comprehensive validation functions for commission system:
 - `validate_structure_applicability()`: Check if structure applies to criteria
 
 **Formatting Functions:**
+
 - `format_percentage()`: Decimal → "12.50%"
 - `format_currency()`: Decimal → "$1,234.56"
 - `parse_percentage()`: "12.5%" → Decimal('12.5')
 - `parse_currency()`: "$1,234.56" → Decimal('1234.56')
 
 ### 5. ✅ Unit Tests for CommissionCalculator
+
 **File:** `tests/test_commission_calculator.py` (587 lines)
 
 Comprehensive test coverage for commission calculation logic:
 
 **Test Cases (11 tests):**
+
 1. ✅ `test_basic_10_25_65_split`: Basic three-way split calculation
 2. ✅ `test_user_specific_structure_priority`: User-specific structure takes priority
 3. ✅ `test_branch_specific_structure_priority`: Branch-specific structure priority
@@ -141,17 +157,20 @@ Comprehensive test coverage for commission calculation logic:
 11. ✅ (Coverage complete for all major code paths)
 
 **Test Infrastructure:**
+
 - In-memory SQLite database
 - Fixture setup/teardown for each test
 - Mock data creation (brokerage, branch, user, policy, structure)
 - Assertion of calculation results and database state
 
 ### 6. ✅ Unit Tests for Services & Validation
+
 **File:** `tests/test_services.py` (489 lines)
 
 Comprehensive test coverage for supporting services:
 
 **CompanyAgreementService Tests (8 tests):**
+
 1. ✅ `test_create_agreement`: Create new agreement
 2. ✅ `test_create_agreement_invalid_rate`: Rate validation
 3. ✅ `test_create_agreement_invalid_dates`: Date range validation
@@ -162,6 +181,7 @@ Comprehensive test coverage for supporting services:
 8. ✅ `test_get_active_agreements`: Retrieve active agreements by date
 
 **Validation Helpers Tests (18 tests):**
+
 1. ✅ `test_validate_commission_percentages_valid`
 2. ✅ `test_validate_commission_percentages_invalid_sum`
 3. ✅ `test_validate_commission_percentages_negative`
@@ -223,6 +243,7 @@ Comprehensive test coverage for supporting services:
 ## Technical Highlights
 
 ### 1. Priority-Based Structure Selection
+
 The CommissionCalculator implements a sophisticated 3-tier priority system:
 
 ```
@@ -236,11 +257,13 @@ ERROR: CommissionCalculationError raised
 ```
 
 All lookups also filter by:
+
 - `transaction_types` (if specified in structure)
 - `effective_date` and `end_date` range
 - `is_active` flag
 
 ### 2. Company Agreement Rate Lookup
+
 The CommissionCalculator intelligently determines commission rates:
 
 ```
@@ -256,6 +279,7 @@ Fallback: 0% (returns Decimal('0.00'))
 ```
 
 ### 3. Conflict Detection Algorithm
+
 CompanyAgreementService.find_conflicts() uses precise date range overlap logic:
 
 ```
@@ -267,6 +291,7 @@ Also checks transaction_type overlap (set intersection)
 ```
 
 ### 4. Backward Compatibility
+
 The updated PolicyEvent maintains full backward compatibility:
 
 ```python
@@ -279,7 +304,9 @@ event.paid_commission()  # Returns user_amount from calculation
 ```
 
 ### 5. Error Handling
+
 All services include comprehensive error handling:
+
 - Custom exception classes (CommissionCalculationError, CompanyAgreementError, ValidationError)
 - Rollback on failure (when commit=True)
 - Graceful degradation (e.g., legacy calculation as fallback)
@@ -290,17 +317,17 @@ All services include comprehensive error handling:
 
 ### Lines of Code by Component
 
-| Component | Files | Lines | Purpose |
-|-----------|-------|-------|---------|
-| **Services** | 3 | 1,390 | Business logic layer |
-| - CommissionCalculator | 1 | 534 | Core calculation engine |
-| - CompanyAgreementService | 1 | 418 | Agreement management |
-| - ValidationHelpers | 1 | 438 | Validation utilities |
-| **Tests** | 2 | 1,076 | Unit test coverage |
-| - Calculator Tests | 1 | 587 | 11 test methods |
-| - Service Tests | 1 | 489 | 26 test methods |
-| **Models** | 1 | 50 | PolicyEvent updates |
-| **TOTAL** | 6 | 2,516 | Lines added/modified |
+| Component                 | Files | Lines | Purpose                 |
+| ------------------------- | ----- | ----- | ----------------------- |
+| **Services**              | 3     | 1,390 | Business logic layer    |
+| - CommissionCalculator    | 1     | 534   | Core calculation engine |
+| - CompanyAgreementService | 1     | 418   | Agreement management    |
+| - ValidationHelpers       | 1     | 438   | Validation utilities    |
+| **Tests**                 | 2     | 1,076 | Unit test coverage      |
+| - Calculator Tests        | 1     | 587   | 11 test methods         |
+| - Service Tests           | 1     | 489   | 26 test methods         |
+| **Models**                | 1     | 50    | PolicyEvent updates     |
+| **TOTAL**                 | 6     | 2,516 | Lines added/modified    |
 
 ### Test Coverage
 
@@ -311,12 +338,12 @@ All services include comprehensive error handling:
 
 ### Function Breakdown
 
-| Service | Public Methods | Internal Methods | Total Functions |
-|---------|---------------|------------------|-----------------|
-| CommissionCalculator | 4 | 2 | 6 |
-| CompanyAgreementService | 6 | 0 | 6 |
-| ValidationHelpers | 14 | 0 | 14 |
-| **TOTAL** | 24 | 2 | 26 |
+| Service                 | Public Methods | Internal Methods | Total Functions |
+| ----------------------- | -------------- | ---------------- | --------------- |
+| CommissionCalculator    | 4              | 2                | 6               |
+| CompanyAgreementService | 6              | 0                | 6               |
+| ValidationHelpers       | 14             | 0                | 14              |
+| **TOTAL**               | 24             | 2                | 26              |
 
 ---
 
@@ -325,6 +352,7 @@ All services include comprehensive error handling:
 Phase 2 changes are isolated to new files and can be rolled back without affecting Phase 1:
 
 ### To Remove Phase 2:
+
 ```bash
 # Delete new service files
 rm app/services/commission_calculator.py
@@ -340,6 +368,7 @@ git checkout models.py  # (if using version control)
 ```
 
 ### To Preserve Phase 1:
+
 Phase 2 does not modify any Phase 1 migrations or core database schema. All Phase 1 tables and relationships remain intact and functional.
 
 ---
@@ -394,12 +423,14 @@ Phase 3 will build the Flask REST API layer to expose commission system function
 ## Testing Recommendations
 
 ### Before Phase 3:
+
 1. Run all Phase 2 unit tests to verify implementation
 2. Test CommissionCalculator manually with various scenarios
 3. Verify CompanyAgreementService conflict detection
 4. Check PolicyEvent integration with legacy data
 
 ### Commands to Run Tests:
+
 ```bash
 # Activate virtual environment
 . .venv/Scripts/activate  # (Windows)

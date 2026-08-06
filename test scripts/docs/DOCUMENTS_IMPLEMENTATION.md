@@ -5,10 +5,11 @@
 ### Backend Components
 
 #### 1. Documents Blueprint (`app/documents.py`)
+
 - **Complete certificate generation endpoints**:
   - Commercial Certificate of Liability
   - Auto Binder
-  - Home Binder  
+  - Home Binder
   - Liability Slip
 - **Document management endpoints**:
   - List client documents
@@ -21,6 +22,7 @@
   - HMAC-signed tokens with SECRET_KEY
 
 #### 2. Export Utilities (`app/export_utils.py`)
+
 - Contact resolution and flattening
 - Filename sanitization
 - Template selection
@@ -29,25 +31,27 @@
 - PDF conversion (LibreOffice, python-docx, reportlab)
 
 #### 3. Blueprint Registration
+
 - Documents blueprint registered in `app/__init__.py`
 - Routes available under `/api` prefix
 
 ### Frontend Components
 
 #### 1. Certificates Page (`frontend-new/src/views/pages/certificates.vue`)
+
 - **Generate New Certificate Section**:
   - Client selection with autocomplete
   - Policy selection filtered by client
   - Certificate type dropdown (4 types)
   - Optional certificate holder selection
   - Generate & download button
-  
+
 - **Recent Documents Section**:
   - Client-specific document list
   - Download as DOCX or PDF
   - Delete with confirmation
   - Refresh capability
-  
+
 - **All Documents Table**:
   - Searchable and sortable
   - Shows all documents across all clients
@@ -55,19 +59,23 @@
   - Action buttons (download DOCX/PDF, delete)
 
 #### 2. API Service Updates (`frontend-new/src/services/api.js`)
+
 - `certificateApi` with full CRUD operations
 - `contactApi` for certificate holder management
 - Proper error handling and response types
 
 #### 3. Navigation
+
 - Added "Certificates" menu item with icon
 - Route registered: `/certificates`
 
 ### Database
+
 - Uses existing `client_document` table
 - No migrations needed
 
 ### Dependencies
+
 - ✅ `docxtpl` - Template rendering
 - ✅ `python-docx` - Document manipulation
 - ✅ `reportlab` - PDF generation
@@ -76,7 +84,9 @@
 ## 📋 What You Need to Do Next
 
 ### 1. Create Word Templates
+
 Create `.docx` templates in the `docs/` directory:
+
 - `certifcateofliability.docx` (or variants)
 - `auto_binder.docx`
 - `home_binder.docx`
@@ -85,13 +95,16 @@ Create `.docx` templates in the `docs/` directory:
 See `docs/SAMPLE_TEMPLATES.md` for structure and `docs/README.md` for variable reference.
 
 ### 2. Test the System
+
 1. Ensure backend is running: `python run.py`
 2. Ensure frontend is running: `cd frontend-new && npm run dev`
 3. Navigate to http://localhost:3000/certificates
 4. Try generating a certificate for a test policy
 
 ### 3. Optional: Install LibreOffice
+
 For high-quality PDF conversion:
+
 - Download from https://www.libreoffice.org/
 - Add `soffice.exe` to PATH
 - System will automatically use it for PDF generation
@@ -99,6 +112,7 @@ For high-quality PDF conversion:
 ## 🎯 How It Works
 
 ### Certificate Generation Flow:
+
 1. User selects client, policy, and certificate type
 2. Frontend calls `/api/terms/{id}/export/{type}` with optional payload
 3. Backend loads policy and coverage data
@@ -108,6 +122,7 @@ For high-quality PDF conversion:
 7. Frontend receives download URL or file
 
 ### Document Management Flow:
+
 1. Frontend loads documents via `/api/clients/{code}/documents`
 2. Downloads use either:
    - Public token (short-lived, generated on export)
@@ -116,6 +131,7 @@ For high-quality PDF conversion:
 4. Deletes remove both file and database record
 
 ## 🔒 Security Features
+
 - Public download tokens expire in 5 minutes
 - HMAC-signed tokens prevent tampering
 - JWT required for document management
@@ -125,20 +141,23 @@ For high-quality PDF conversion:
 ## 📊 API Endpoints Reference
 
 ### Certificate Generation (POST)
+
 - `/api/terms/<id>/export/commercial_certificate`
 - `/api/terms/<id>/export/auto_binder`
 - `/api/terms/<id>/export/home_binder`
 - `/api/terms/<id>/export/liability_slip`
 
 **Request Body (optional)**:
+
 ```json
 {
-  "certificate_holder": {"id": 123},
+  "certificate_holder": { "id": 123 },
   "certificate_specific_description": "Additional details"
 }
 ```
 
 **Response**:
+
 ```json
 {
   "doc_id": 789,
@@ -148,17 +167,21 @@ For high-quality PDF conversion:
 ```
 
 ### Document Management (GET)
+
 - `/api/clients/<code>/documents` - List all
 - `/api/clients/<code>/documents/<id>` - Download DOCX
 - `/api/clients/<code>/documents/<id>/pdf` - Download PDF
 
 ### Document Management (DELETE)
+
 - `/api/clients/<code>/documents/<id>`
 
 ## 🎨 Customization
 
 ### Template Variables
+
 See `docs/README.md` for complete list. Common ones:
+
 - `{{ client_name }}`, `{{ policy_number }}`
 - `{{ general_aggregate }}`, `{{ each_occurrence }}`
 - `{{ chk_claims_made }}` (shows ☑ or ☐)
@@ -166,12 +189,14 @@ See `docs/README.md` for complete list. Common ones:
 - `{{ description_of_operations }}`
 
 ### Adding New Certificate Types
+
 1. Create template in `docs/`
 2. Add endpoint in `app/documents.py`
 3. Add to `certificateTypes` array in `certificates.vue`
 4. Add to API service if needed
 
 ### Styling Templates
+
 - Use Word's native formatting
 - Tables, colors, fonts all supported
 - Headers and footers work
@@ -179,21 +204,23 @@ See `docs/README.md` for complete list. Common ones:
 
 ## 🐛 Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| "Template not found" | Create .docx files in `docs/` directory |
-| "docxtpl not installed" | Run `pip install docxtpl` |
-| PDF conversion fails | Install LibreOffice or check python-docx/reportlab |
-| "Authentication required" | Ensure user is logged in |
-| Variables not replacing | Check template syntax: `{{ variable }}` |
-| Checkboxes show text | Use exact variable names: `{{ chk_field_name }}` |
+| Issue                     | Solution                                           |
+| ------------------------- | -------------------------------------------------- |
+| "Template not found"      | Create .docx files in `docs/` directory            |
+| "docxtpl not installed"   | Run `pip install docxtpl`                          |
+| PDF conversion fails      | Install LibreOffice or check python-docx/reportlab |
+| "Authentication required" | Ensure user is logged in                           |
+| Variables not replacing   | Check template syntax: `{{ variable }}`            |
+| Checkboxes show text      | Use exact variable names: `{{ chk_field_name }}`   |
 
 ## 📚 Documentation
+
 - `CERTIFICATE_SETUP.md` - Complete setup guide
 - `docs/README.md` - Template documentation
 - `docs/SAMPLE_TEMPLATES.md` - Template examples
 
 ## ✨ Features Ready to Use
+
 - ✅ 4 certificate types
 - ✅ Template-based generation
 - ✅ PDF conversion

@@ -680,8 +680,7 @@ async function createTemplate() {
           <pre
             class="bg-surface-50 border border-surface-200 rounded-lg px-3 py-2 text-sm text-surface-900 whitespace-pre-wrap font-sans overflow-y-auto m-0"
             style="max-height: 340px"
-            >{{ previewResult.body }}</pre
-          >
+            >{{ previewResult.body }}</pre>
         </div>
 
         <!-- Compose section -->

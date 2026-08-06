@@ -9,6 +9,7 @@ The PDF extraction feature allows you to upload insurance policy documents (decl
 ### What Can Be Extracted
 
 **Driver Information:**
+
 - Name
 - Date of birth
 - License number
@@ -16,12 +17,14 @@ The PDF extraction feature allows you to upload insurance policy documents (decl
 - Principal driver identification
 
 **Vehicle Information:**
+
 - VIN (17-character Vehicle Identification Number)
 - Year, Make, Model
 - Vehicle type
 - Ownership status
 
 **Coverage Details:**
+
 - Liability limits
 - Collision coverage with deductibles
 - Comprehensive coverage with deductibles
@@ -31,6 +34,7 @@ The PDF extraction feature allows you to upload insurance policy documents (decl
 - Family Protection (SEF 44)
 
 **Endorsements:**
+
 - OPCF forms (e.g., OPCF 43R, OPCF 44R)
 - SEF forms
 - Custom endorsements
@@ -40,7 +44,8 @@ The PDF extraction feature allows you to upload insurance policy documents (decl
 ### For Text-Based PDFs (Searchable PDFs)
 
 No additional installation required. The system uses:
-- PyPDF2 (already installed)
+
+- pypdf (already installed)
 
 ### For Scanned PDFs (Image-based PDFs)
 
@@ -49,30 +54,35 @@ Requires OCR (Optical Character Recognition):
 1. **Install Tesseract OCR:**
 
    **Windows:**
+
    ```powershell
    # Download installer from:
    https://github.com/UB-Mannheim/tesseract/wiki
-   
+
    # Or using Chocolatey:
    choco install tesseract
    ```
 
    **macOS:**
+
    ```bash
    brew install tesseract
    ```
 
    **Linux (Ubuntu/Debian):**
+
    ```bash
    sudo apt-get install tesseract-ocr
    ```
 
    **Linux (RHEL/CentOS):**
+
    ```bash
    sudo yum install tesseract
    ```
 
 2. **Verify Installation:**
+
    ```bash
    tesseract --version
    ```
@@ -94,6 +104,7 @@ POST /api/auto-coverage/extract-pdf
 **Content-Type:** `multipart/form-data`
 
 **Parameters:**
+
 - `file`: PDF file (declarations page, coverage schedule, etc.)
 
 ### Example cURL Request
@@ -107,6 +118,7 @@ curl -X POST http://localhost:5000/api/auto-coverage/extract-pdf \
 ### Response
 
 **Success (200):**
+
 ```json
 {
   "success": true,
@@ -181,6 +193,7 @@ curl -X POST http://localhost:5000/api/auto-coverage/extract-pdf \
 ```
 
 **Error (400/500):**
+
 ```json
 {
   "error": "Failed to extract data from PDF",
@@ -195,39 +208,39 @@ curl -X POST http://localhost:5000/api/auto-coverage/extract-pdf \
 ```javascript
 // Upload PDF and extract data
 async function extractFromPDF(file) {
-  const formData = new FormData()
-  formData.append('file', file)
-  
-  const response = await fetch('/api/auto-coverage/extract-pdf', {
-    method: 'POST',
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch("/api/auto-coverage/extract-pdf", {
+    method: "POST",
     headers: {
-      'Authorization': `Bearer ${authToken}`
+      Authorization: `Bearer ${authToken}`,
     },
-    body: formData
-  })
-  
-  const result = await response.json()
-  
+    body: formData,
+  });
+
+  const result = await response.json();
+
   if (result.success) {
     // Auto-populate form with extracted data
-    populateAutoCoverageForm(result.data)
+    populateAutoCoverageForm(result.data);
   } else {
-    console.error('Extraction failed:', result.error)
+    console.error("Extraction failed:", result.error);
   }
 }
 
 function populateAutoCoverageForm(data) {
   // Set drivers
-  driversArray.value = data.drivers
-  
+  driversArray.value = data.drivers;
+
   // Set vehicles with coverages
-  vehiclesArray.value = data.vehicles
-  
+  vehiclesArray.value = data.vehicles;
+
   // Show success message
   showNotification(
     `Extracted ${data.drivers.length} driver(s) and ${data.vehicles.length} vehicle(s)`,
-    'success'
-  )
+    "success",
+  );
 }
 ```
 
@@ -245,35 +258,31 @@ function populateAutoCoverageForm(data) {
 
 <script setup>
 const handlePDFUpload = async (event) => {
-  const file = event.target.files[0]
-  if (!file) return
-  
+  const file = event.target.files[0];
+  if (!file) return;
+
   try {
-    loading.value = true
-    
-    const formData = new FormData()
-    formData.append('file', file)
-    
-    const { data } = await axios.post(
-      '/api/auto-coverage/extract-pdf',
-      formData,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      }
-    )
-    
+    loading.value = true;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const { data } = await axios.post("/api/auto-coverage/extract-pdf", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+
     if (data.success) {
       // Auto-populate form
-      Object.assign(formData, data.data)
-      
-      showSuccess(`Extracted ${data.message}`)
+      Object.assign(formData, data.data);
+
+      showSuccess(`Extracted ${data.message}`);
     }
   } catch (error) {
-    showError('Failed to extract PDF data: ' + error.message)
+    showError("Failed to extract PDF data: " + error.message);
   } finally {
-    loading.value = false
+    loading.value = false;
   }
-}
+};
 </script>
 ```
 
@@ -295,17 +304,20 @@ const handlePDFUpload = async (event) => {
 ### Common Issues
 
 **No Data Extracted:**
+
 - PDF is encrypted or password-protected
 - Handwritten forms (OCR struggles with handwriting)
 - Non-standard layout or format
 - Poor scan quality (too light, blurry, or skewed)
 
 **Partial Data:**
+
 - Some fields may not match expected patterns
 - Unusual naming conventions for coverages
 - Multiple policies on same document
 
 **Incorrect Data:**
+
 - OCR misreading characters (e.g., "I" vs "l", "O" vs "0")
 - Ambiguous formatting (dates, numbers)
 - Similar words from different sections
@@ -323,6 +335,7 @@ const handlePDFUpload = async (event) => {
 ### Pattern Recognition
 
 The extractor uses regex patterns to identify:
+
 - VINs: 17-character alphanumeric (excluding I, O, Q)
 - License numbers: Province-specific formats
 - Dates: Multiple formats (YYYY-MM-DD, MM-DD-YYYY, Month DD, YYYY)
@@ -336,7 +349,7 @@ The extractor uses regex patterns to identify:
 2. **Text extraction** → Try direct extraction first
 3. **OCR fallback** → If no text found and OCR enabled
 4. **Pattern matching** → Apply regex patterns to extracted text
-5. **Data structuring** →    Organize into JSON matching schema
+5. **Data structuring** → Organize into JSON matching schema
 6. **Validation** → Basic validation of required fields
 7. **Return JSON** → Structured data ready for form
 
@@ -361,6 +374,7 @@ The extractor uses regex patterns to identify:
 ## Support
 
 For issues or questions:
+
 1. Check extraction metadata for confidence level
 2. Review original PDF quality
 3. Verify Tesseract installation (for scanned PDFs)
@@ -370,8 +384,8 @@ For issues or questions:
 ## Example Documents
 
 Test with common document types:
+
 - Ontario Auto Pink Slip (declarations page)
 - Policy summary/schedule
 - Broker's coverage summary
 - Insurance certificate
-

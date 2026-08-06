@@ -323,7 +323,9 @@
       <div v-if="generatedDoc" class="flex items-center justify-between gap-3 w-full min-w-0">
         <div class="flex items-center gap-2 text-sm text-surface-700 min-w-0">
           <i class="pi pi-check-circle text-emerald-600 shrink-0" />
-          <span class="font-semibold truncate" :title="generatedDoc.filename">{{ generatedDoc.filename }}</span>
+          <span class="font-semibold truncate" :title="generatedDoc.filename">{{
+            generatedDoc.filename
+          }}</span>
           <span class="shrink-0">is ready.</span>
         </div>
         <div class="flex gap-2 shrink-0">
@@ -465,9 +467,7 @@ const filteredTemplates = computed(() => {
 const policyOptions = computed(() => {
   const keyword = selectedTemplate.value?.policy_type?.toLowerCase() ?? null;
   return [...props.policies]
-    .filter((p) =>
-      !keyword || (p.line_of_business?.toLowerCase().includes(keyword) ?? false),
-    )
+    .filter((p) => !keyword || (p.line_of_business?.toLowerCase().includes(keyword) ?? false))
     .sort((a, b) => {
       // Newest first by start_date
       if (!a.start_date && !b.start_date) return 0;

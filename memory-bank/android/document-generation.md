@@ -1,6 +1,7 @@
 # Android Document Generation Implementation
 
 ## Overview
+
 This document describes the Android app implementation of document generation functionality integrated into the Client Detail screen. The implementation allows users to generate documents from templates directly within the client detail view.
 
 ## Architecture
@@ -8,14 +9,18 @@ This document describes the Android app implementation of document generation fu
 ### Components Added
 
 #### 1. API Layer (`data/remote/ApiService.kt`)
+
 Added `TemplateApi` interface with the following endpoints:
+
 - `getTemplates()` - Fetch all templates with optional filters
 - `getTemplateById(id)` - Get specific template details
 - `generateDocument(templateId, request)` - Generate document from template
 - `getGenerationHistory(templateId)` - Get generation history for a template
 
 #### 2. Data Models (`data/model/Models.kt`)
+
 Added 9 new DTOs:
+
 - `DocumentTemplateDTO` - Template metadata
 - `FieldMappingsDTO` - Field mapping configuration
 - `DatabaseFieldMappingDTO` - Database field mappings
@@ -27,18 +32,22 @@ Added 9 new DTOs:
 - `DocumentGenerationLogDTO` - Generation log entry
 
 #### 3. Repository Layer (`data/repository/TemplateRepository.kt`)
+
 Created new repository with methods:
+
 - `getTemplates(category, isActive, search)` - Fetch templates with filters
 - `getTemplateById(id)` - Get specific template
 - `generateDocument(templateId, clientCode, policyId, customValues)` - Generate document
 - `getGenerationHistory(templateId)` - Get generation logs
 
 #### 4. Dependency Injection (`di/RepositoryModule.kt`)
+
 Added `provideTemplateRepository()` provider function to DI module.
 
 #### 5. ViewModel Updates (`presentation/viewmodel/ClientDetailViewModel.kt`)
 
 **State Updates:**
+
 ```kotlin
 data class ClientDetailState(
     // ... existing fields ...
@@ -50,6 +59,7 @@ data class ClientDetailState(
 ```
 
 **New Methods:**
+
 - `loadTemplates()` - Load active templates
 - `generateDocument(templateId, clientCode, policyId, customValues)` - Generate document and refresh list
 
@@ -59,12 +69,14 @@ Added `TemplateRepository` to constructor parameters.
 #### 6. UI Components (`presentation/screens/clientdetail/ClientDetailScreen.kt`)
 
 **DocumentsCard Updates:**
+
 - Added "Generate" button to card header
 - Added state for showing/hiding generate dialog
 - Integrated `GenerateDocumentBottomSheet` composable
 
 **New GenerateDocumentBottomSheet Composable:**
 A modal bottom sheet with:
+
 - Template dropdown (shows only active templates)
 - Policy dropdown (optional, shows all client policies)
 - Custom fields (dynamic based on selected template)
@@ -88,6 +100,7 @@ A modal bottom sheet with:
 ## Template Selection Logic
 
 Templates are filtered to show only active templates:
+
 ```kotlin
 state.templates.filter { it.isActive }
 ```
@@ -95,6 +108,7 @@ state.templates.filter { it.isActive }
 ## Custom Fields Rendering
 
 Custom fields are rendered dynamically based on the selected template:
+
 ```kotlin
 template?.customFields?.forEach { field ->
     OutlinedTextField(
@@ -110,6 +124,7 @@ template?.customFields?.forEach { field ->
 ## Validation
 
 Before generating a document, the app validates:
+
 1. Template is selected
 2. All required custom fields are filled
 
@@ -129,6 +144,7 @@ val allRequiredFieldsFilled = template?.customFields?.all { field ->
 ## Loading States
 
 The implementation tracks multiple loading states:
+
 - `isTemplatesLoading` - Loading templates list
 - `isGeneratingDocument` - Generating document
 - `isDocumentsLoading` - Loading/refreshing documents list
@@ -136,6 +152,7 @@ The implementation tracks multiple loading states:
 ## Success Feedback
 
 After successful document generation:
+
 1. Success message is set in state
 2. Snackbar displays "Document generated successfully"
 3. Documents list automatically refreshes
@@ -145,6 +162,7 @@ After successful document generation:
 ## Material 3 Design
 
 The UI follows Material 3 design guidelines:
+
 - `FilledTonalButton` for Generate button
 - `ModalBottomSheet` for dialog
 - `ExposedDropdownMenuBox` for dropdowns
@@ -155,6 +173,7 @@ The UI follows Material 3 design guidelines:
 ## Dependencies
 
 Required dependencies (already in project):
+
 - Jetpack Compose
 - Material 3
 - Hilt for DI
@@ -180,6 +199,7 @@ Required dependencies (already in project):
 ## API Integration
 
 ### Generate Document Request
+
 ```json
 {
   "client_code": "CLIENT001",
@@ -192,6 +212,7 @@ Required dependencies (already in project):
 ```
 
 ### Generate Document Response
+
 ```json
 {
   "success": true,
@@ -229,6 +250,7 @@ androidapp/
 ## Future Enhancements
 
 Potential improvements:
+
 1. Add template search/filter in dropdown
 2. Add template preview before generation
 3. Add generation history view

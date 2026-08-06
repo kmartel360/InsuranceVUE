@@ -11,7 +11,7 @@ Supports both:
 import re
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import os
 
 

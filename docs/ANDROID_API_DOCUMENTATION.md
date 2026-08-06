@@ -61,6 +61,7 @@ X-Operator: <user_email_or_username>  (audit trail — include on all mutating r
 Most endpoints return one of two shapes:
 
 **Success (most list/detail endpoints)**
+
 ```json
 {
   "data": [...],
@@ -71,6 +72,7 @@ Most endpoints return one of two shapes:
 ```
 
 **Success (mutation endpoints)**
+
 ```json
 {
   "success": true,
@@ -79,6 +81,7 @@ Most endpoints return one of two shapes:
 ```
 
 **Error**
+
 ```json
 {
   "success": false,
@@ -88,6 +91,7 @@ Most endpoints return one of two shapes:
 ```
 
 Or for validation errors (HTTP 422):
+
 ```json
 {
   "error": "Validation failed",
@@ -101,10 +105,10 @@ Or for validation errors (HTTP 422):
 
 Paginated endpoints accept:
 
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `page` | integer | 1 | Page number (1-based) |
-| `per_page` or `limit` | integer | 25–50 | Items per page |
+| Parameter             | Type    | Default | Description           |
+| --------------------- | ------- | ------- | --------------------- |
+| `page`                | integer | 1       | Page number (1-based) |
+| `per_page` or `limit` | integer | 25–50   | Items per page        |
 
 Response includes `total`, `page`, `per_page`.
 
@@ -113,6 +117,7 @@ Response includes `total`, `page`, `per_page`.
 Advanced filtering uses the pattern: `?filter[field_operator]=value`
 
 Common operators:
+
 - `eq` — equals (`filter[status_eq]=open`)
 - `ne` — not equals
 - `gt` / `gte` — greater than / greater than or equal
@@ -128,6 +133,7 @@ Common operators:
 ### Dates
 
 All dates are ISO 8601 strings:
+
 - Date-only: `"2025-01-15"`
 - DateTime: `"2025-01-15T10:30:00"` or `"2025-01-15T10:30:00Z"`
 
@@ -151,6 +157,7 @@ Authenticate a user and receive a JWT access token.
 **Rate limit**: 20/min, 100/hr
 
 **Request**
+
 ```json
 {
   "email": "agent@brokerage.com",
@@ -159,6 +166,7 @@ Authenticate a user and receive a JWT access token.
 ```
 
 **Response 200**
+
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -170,12 +178,13 @@ Authenticate a user and receive a JWT access token.
     "is_admin": false,
     "brokerage_id": 1,
     "branch_id": 2,
-    "roles": [{"id": 1, "name": "agent"}]
+    "roles": [{ "id": 1, "name": "agent" }]
   }
 }
 ```
 
 **Token Details**
+
 - Algorithm: HS256
 - Expiry: 24 hours
 - Payload claims: `jti`, `user_id`, `email`, `username`, `exp`, `iat`
@@ -191,8 +200,9 @@ Store the `access_token` and include it in every subsequent request as `Authoriz
 Blacklists the current token's `jti`. The token becomes invalid immediately.
 
 **Response 200**
+
 ```json
-{"message": "Logged out successfully"}
+{ "message": "Logged out successfully" }
 ```
 
 ---
@@ -204,6 +214,7 @@ Blacklists the current token's `jti`. The token becomes invalid immediately.
 Validates the current token and returns the user object. Use this on app launch to check if a stored token is still valid.
 
 **Response 200**
+
 ```json
 {
   "valid": true,
@@ -226,13 +237,15 @@ Validates the current token and returns the user object. Use this on app launch 
 **Rate limit**: 5/min, 20/hr
 
 **Request**
+
 ```json
-{"email": "agent@brokerage.com"}
+{ "email": "agent@brokerage.com" }
 ```
 
 **Response 200** — Always returns success to prevent email enumeration.
+
 ```json
-{"message": "If that email exists, a reset link has been sent."}
+{ "message": "If that email exists, a reset link has been sent." }
 ```
 
 > **Note**: Reset tokens are logged server-side only. Coordinate with backend team for the reset flow.
@@ -244,6 +257,7 @@ Validates the current token and returns the user object. Use this on app launch 
 **Rate limit**: 10/min
 
 **Request**
+
 ```json
 {
   "reset_token": "abc123...",
@@ -252,8 +266,9 @@ Validates the current token and returns the user object. Use this on app launch 
 ```
 
 **Response 200**
+
 ```json
-{"message": "Password reset successfully"}
+{ "message": "Password reset successfully" }
 ```
 
 ---
@@ -264,40 +279,40 @@ Validates the current token and returns the user object. Use this on app launch 
 
 Primary table: `client`. Primary key: `customer_code` (6-character string, e.g. `"100001"`).
 
-| Field | Type | Notes |
-|---|---|---|
-| `customer_code` | string(6) | Primary key |
-| `customer_type` | string | `"personal"` or `"commercial"` |
-| `name` | string | Full display name |
-| `first_name` | string | |
-| `last_name` | string | |
-| `first_name_2` | string | Spouse / second insured |
-| `last_name_2` | string | |
-| `company_name` | string | Commercial clients |
-| `contact` | string | Contact person for commercial |
-| `gender` | string | |
-| `date_of_birth` | date | `YYYY-MM-DD` |
-| `marital_status` | string | |
-| `phones` | JSON array | `[{"type":"cell","number":"416-555-1234"}]` |
-| `emails` | JSON array | `[{"type":"personal","address":"john@example.com"}]` |
-| `address1` | string | Street line 1 |
-| `address2` | string | Street line 2 |
-| `city` | string | |
-| `province` | string | 2-letter province code (`ON`, `BC`, etc.) |
-| `postal_code` | string | |
-| `country` | string | Default `"Canada"` |
-| `mailing_address1` | string | If different from physical |
-| `mailing_address2` | string | |
-| `mailing_city` | string | |
-| `mailing_province` | string | |
-| `mailing_postal_code` | string | |
-| `notes` | text | Free-form notes |
-| `active` | boolean | |
-| `_version` | integer | Optimistic locking — must send back on PUT |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
-| `total_premium` | decimal | Computed — sum of active policy premiums |
-| `total_commission` | decimal | Computed |
+| Field                 | Type       | Notes                                                |
+| --------------------- | ---------- | ---------------------------------------------------- |
+| `customer_code`       | string(6)  | Primary key                                          |
+| `customer_type`       | string     | `"personal"` or `"commercial"`                       |
+| `name`                | string     | Full display name                                    |
+| `first_name`          | string     |                                                      |
+| `last_name`           | string     |                                                      |
+| `first_name_2`        | string     | Spouse / second insured                              |
+| `last_name_2`         | string     |                                                      |
+| `company_name`        | string     | Commercial clients                                   |
+| `contact`             | string     | Contact person for commercial                        |
+| `gender`              | string     |                                                      |
+| `date_of_birth`       | date       | `YYYY-MM-DD`                                         |
+| `marital_status`      | string     |                                                      |
+| `phones`              | JSON array | `[{"type":"cell","number":"416-555-1234"}]`          |
+| `emails`              | JSON array | `[{"type":"personal","address":"john@example.com"}]` |
+| `address1`            | string     | Street line 1                                        |
+| `address2`            | string     | Street line 2                                        |
+| `city`                | string     |                                                      |
+| `province`            | string     | 2-letter province code (`ON`, `BC`, etc.)            |
+| `postal_code`         | string     |                                                      |
+| `country`             | string     | Default `"Canada"`                                   |
+| `mailing_address1`    | string     | If different from physical                           |
+| `mailing_address2`    | string     |                                                      |
+| `mailing_city`        | string     |                                                      |
+| `mailing_province`    | string     |                                                      |
+| `mailing_postal_code` | string     |                                                      |
+| `notes`               | text       | Free-form notes                                      |
+| `active`              | boolean    |                                                      |
+| `_version`            | integer    | Optimistic locking — must send back on PUT           |
+| `created_at`          | datetime   |                                                      |
+| `updated_at`          | datetime   |                                                      |
+| `total_premium`       | decimal    | Computed — sum of active policy premiums             |
+| `total_commission`    | decimal    | Computed                                             |
 
 ---
 
@@ -305,28 +320,28 @@ Primary table: `client`. Primary key: `customer_code` (6-character string, e.g. 
 
 Primary table: `policy`.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | Primary key |
-| `customer_code` | string(6) | FK → Client |
-| `policy_number` | string | |
-| `insurance_company_id` | integer | FK → InsuranceCompany |
-| `line_of_business_id` | integer | FK → LineOfBusiness |
-| `commission_agreement_id` | integer | FK → CommissionCompanyAgreement |
-| `branch_id` | integer | FK → Branch |
-| `writing_user_id` | integer | FK → User (the agent) |
-| `start_date` | date | |
-| `expiry_date` | date | |
-| `premium` | decimal | Original premium at issuance |
-| `latest_premium` | decimal | Most recent premium (updated by events) |
-| `commission_rate` | decimal | e.g. `0.12` = 12% |
-| `actual_commission` | decimal | Computed |
-| `is_active` | boolean | |
-| `is_renewal` | boolean | |
-| `issued_at` | datetime | Null = still a quote/unissued |
-| `notes` | text | |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
+| Field                     | Type      | Notes                                   |
+| ------------------------- | --------- | --------------------------------------- |
+| `id`                      | integer   | Primary key                             |
+| `customer_code`           | string(6) | FK → Client                             |
+| `policy_number`           | string    |                                         |
+| `insurance_company_id`    | integer   | FK → InsuranceCompany                   |
+| `line_of_business_id`     | integer   | FK → LineOfBusiness                     |
+| `commission_agreement_id` | integer   | FK → CommissionCompanyAgreement         |
+| `branch_id`               | integer   | FK → Branch                             |
+| `writing_user_id`         | integer   | FK → User (the agent)                   |
+| `start_date`              | date      |                                         |
+| `expiry_date`             | date      |                                         |
+| `premium`                 | decimal   | Original premium at issuance            |
+| `latest_premium`          | decimal   | Most recent premium (updated by events) |
+| `commission_rate`         | decimal   | e.g. `0.12` = 12%                       |
+| `actual_commission`       | decimal   | Computed                                |
+| `is_active`               | boolean   |                                         |
+| `is_renewal`              | boolean   |                                         |
+| `issued_at`               | datetime  | Null = still a quote/unissued           |
+| `notes`                   | text      |                                         |
+| `created_at`              | datetime  |                                         |
+| `updated_at`              | datetime  |                                         |
 
 ---
 
@@ -334,26 +349,27 @@ Primary table: `policy`.
 
 Primary table: `policy_event`. Represents a transaction on a policy.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | Primary key |
-| `policy_id` | integer | FK → Policy |
-| `policy_number` | string | Denormalized for searching |
-| `client_customer_code` | string | Denormalized |
-| `transaction_type` | string | See enum below |
-| `start_date` | date | |
-| `expiry_date` | date | |
-| `premium` | decimal | |
-| `commission_rate` | decimal | |
-| `actual_commission` | decimal | |
-| `line_of_business_id` | integer | |
-| `commission_agreement_id` | integer | |
-| `statement_month` | string | `"YYYY-MM"` |
-| `transaction_date` | date | Date of event |
-| `notes` | text | |
-| `deleted_at` | datetime | Soft delete |
+| Field                     | Type     | Notes                      |
+| ------------------------- | -------- | -------------------------- |
+| `id`                      | integer  | Primary key                |
+| `policy_id`               | integer  | FK → Policy                |
+| `policy_number`           | string   | Denormalized for searching |
+| `client_customer_code`    | string   | Denormalized               |
+| `transaction_type`        | string   | See enum below             |
+| `start_date`              | date     |                            |
+| `expiry_date`             | date     |                            |
+| `premium`                 | decimal  |                            |
+| `commission_rate`         | decimal  |                            |
+| `actual_commission`       | decimal  |                            |
+| `line_of_business_id`     | integer  |                            |
+| `commission_agreement_id` | integer  |                            |
+| `statement_month`         | string   | `"YYYY-MM"`                |
+| `transaction_date`        | date     | Date of event              |
+| `notes`                   | text     |                            |
+| `deleted_at`              | datetime | Soft delete                |
 
 **Transaction Types**:
+
 - `NBS` — New Business
 - `RWL` — Renewal
 - `PCH` — Policy Change
@@ -368,21 +384,21 @@ Primary table: `policy_event`. Represents a transaction on a policy.
 
 Primary table: `insurance_company`.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `name` | string | |
-| `short_name` | string | |
-| `phones` | JSON array | Same format as Client |
-| `emails` | JSON array | |
-| `address1` | string | |
-| `address2` | string | |
-| `city` | string | |
-| `province` | string | |
-| `postal_code` | string | |
-| `website` | string | |
-| `notes` | text | |
-| `is_active` | boolean | |
+| Field         | Type       | Notes                 |
+| ------------- | ---------- | --------------------- |
+| `id`          | integer    |                       |
+| `name`        | string     |                       |
+| `short_name`  | string     |                       |
+| `phones`      | JSON array | Same format as Client |
+| `emails`      | JSON array |                       |
+| `address1`    | string     |                       |
+| `address2`    | string     |                       |
+| `city`        | string     |                       |
+| `province`    | string     |                       |
+| `postal_code` | string     |                       |
+| `website`     | string     |                       |
+| `notes`       | text       |                       |
+| `is_active`   | boolean    |                       |
 
 ---
 
@@ -390,14 +406,14 @@ Primary table: `insurance_company`.
 
 Primary table: `policy_type`.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `name` | string | Display name |
-| `commission_rate` | decimal | Default rate |
-| `is_active` | boolean | |
-| `business_segment` | string | `"personal"` or `"commercial"` |
-| `coverage_type` | string | `"auto"`, `"commercial"`, or null |
+| Field              | Type    | Notes                             |
+| ------------------ | ------- | --------------------------------- |
+| `id`               | integer |                                   |
+| `name`             | string  | Display name                      |
+| `commission_rate`  | decimal | Default rate                      |
+| `is_active`        | boolean |                                   |
+| `business_segment` | string  | `"personal"` or `"commercial"`    |
+| `coverage_type`    | string  | `"auto"`, `"commercial"`, or null |
 
 ---
 
@@ -405,86 +421,86 @@ Primary table: `policy_type`.
 
 Primary table: `users`.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `email` | string | Unique |
-| `username` | string | |
-| `active` | boolean | |
-| `is_admin` | boolean | |
-| `brokerage_id` | integer | FK → Brokerage |
-| `branch_id` | integer | FK → Branch |
-| `user_level` | string | `agent`, `branch_manager`, `regional_manager`, `corporate` |
-| `department` | string | |
-| `employment_type` | string | `full_time`, `part_time`, `contractor`, `commission_only` |
-| `employee_number` | string | |
-| `hire_date` | date | |
-| `license_number` | string | |
-| `license_expiry` | date | |
-| `license_province` | string | |
-| `confirmed_at` | datetime | Email confirmation time |
-| `created_at` | datetime | |
-| `roles` | array | `[{"id":1,"name":"agent"}]` |
-| `personal_info` | object | `{first_name, middle_name, last_name}` |
+| Field              | Type     | Notes                                                      |
+| ------------------ | -------- | ---------------------------------------------------------- |
+| `id`               | integer  |                                                            |
+| `email`            | string   | Unique                                                     |
+| `username`         | string   |                                                            |
+| `active`           | boolean  |                                                            |
+| `is_admin`         | boolean  |                                                            |
+| `brokerage_id`     | integer  | FK → Brokerage                                             |
+| `branch_id`        | integer  | FK → Branch                                                |
+| `user_level`       | string   | `agent`, `branch_manager`, `regional_manager`, `corporate` |
+| `department`       | string   |                                                            |
+| `employment_type`  | string   | `full_time`, `part_time`, `contractor`, `commission_only`  |
+| `employee_number`  | string   |                                                            |
+| `hire_date`        | date     |                                                            |
+| `license_number`   | string   |                                                            |
+| `license_expiry`   | date     |                                                            |
+| `license_province` | string   |                                                            |
+| `confirmed_at`     | datetime | Email confirmation time                                    |
+| `created_at`       | datetime |                                                            |
+| `roles`            | array    | `[{"id":1,"name":"agent"}]`                                |
+| `personal_info`    | object   | `{first_name, middle_name, last_name}`                     |
 
 ---
 
 ### 3.7 Brokerage
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `name` | string | |
-| `legal_name` | string | |
-| `address` | string | |
-| `phone` | string | |
-| `email` | string | |
-| `website` | string | |
-| `is_active` | boolean | |
-| `created_at` | datetime | |
+| Field        | Type     | Notes |
+| ------------ | -------- | ----- |
+| `id`         | integer  |       |
+| `name`       | string   |       |
+| `legal_name` | string   |       |
+| `address`    | string   |       |
+| `phone`      | string   |       |
+| `email`      | string   |       |
+| `website`    | string   |       |
+| `is_active`  | boolean  |       |
+| `created_at` | datetime |       |
 
 ---
 
 ### 3.8 Branch
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `brokerage_id` | integer | FK → Brokerage |
-| `office_code` | string | Unique — alphanumeric |
-| `name` | string | |
-| `address1` | string | |
-| `address2` | string | |
-| `city` | string | |
-| `province` | string | |
-| `postal_code` | string | |
-| `phone` | string | |
-| `email` | string | |
-| `manager_user_id` | integer | FK → User |
-| `parent_branch_id` | integer | For hierarchical branches |
+| Field                     | Type    | Notes                             |
+| ------------------------- | ------- | --------------------------------- |
+| `id`                      | integer |                                   |
+| `brokerage_id`            | integer | FK → Brokerage                    |
+| `office_code`             | string  | Unique — alphanumeric             |
+| `name`                    | string  |                                   |
+| `address1`                | string  |                                   |
+| `address2`                | string  |                                   |
+| `city`                    | string  |                                   |
+| `province`                | string  |                                   |
+| `postal_code`             | string  |                                   |
+| `phone`                   | string  |                                   |
+| `email`                   | string  |                                   |
+| `manager_user_id`         | integer | FK → User                         |
+| `parent_branch_id`        | integer | For hierarchical branches         |
 | `commission_structure_id` | integer | Default structure for this branch |
-| `separate_accounting` | boolean | |
-| `cost_center_code` | string | |
-| `is_active` | boolean | |
+| `separate_accounting`     | boolean |                                   |
+| `cost_center_code`        | string  |                                   |
+| `is_active`               | boolean |                                   |
 
 ---
 
 ### 3.9 CommissionStructure
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `code` | string | Unique identifier |
-| `name` | string | |
+| Field                  | Type    | Notes                              |
+| ---------------------- | ------- | ---------------------------------- |
+| `id`                   | integer |                                    |
+| `code`                 | string  | Unique identifier                  |
+| `name`                 | string  |                                    |
 | `brokerage_percentage` | decimal | Must sum to 100 with branch + user |
-| `branch_percentage` | decimal | |
-| `user_percentage` | decimal | |
-| `transaction_types` | string | CSV: `"NBS,RWL"` |
-| `is_active` | boolean | |
-| `is_default` | boolean | |
-| `effective_date` | date | |
-| `end_date` | date | Null = currently active |
-| `notes` | text | |
+| `branch_percentage`    | decimal |                                    |
+| `user_percentage`      | decimal |                                    |
+| `transaction_types`    | string  | CSV: `"NBS,RWL"`                   |
+| `is_active`            | boolean |                                    |
+| `is_default`           | boolean |                                    |
+| `effective_date`       | date    |                                    |
+| `end_date`             | date    | Null = currently active            |
+| `notes`                | text    |                                    |
 
 ---
 
@@ -492,18 +508,18 @@ Primary table: `users`.
 
 Rate agreement between an insurer, a line of business, and effective dates.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `insurance_company_id` | integer | FK → InsuranceCompany |
-| `line_of_business_id` | integer | FK → LineOfBusiness |
-| `label` | string | e.g. `"Standard"`, `"Enhanced"` |
-| `commission_rate` | decimal | e.g. `0.125` |
-| `effective_date` | date | |
-| `end_date` | date | Null = currently active |
-| `transaction_types` | string | CSV of applicable types |
-| `priority` | integer | Higher = preferred when multiple match |
-| `notes` | text | |
+| Field                  | Type    | Notes                                  |
+| ---------------------- | ------- | -------------------------------------- |
+| `id`                   | integer |                                        |
+| `insurance_company_id` | integer | FK → InsuranceCompany                  |
+| `line_of_business_id`  | integer | FK → LineOfBusiness                    |
+| `label`                | string  | e.g. `"Standard"`, `"Enhanced"`        |
+| `commission_rate`      | decimal | e.g. `0.125`                           |
+| `effective_date`       | date    |                                        |
+| `end_date`             | date    | Null = currently active                |
+| `transaction_types`    | string  | CSV of applicable types                |
+| `priority`             | integer | Higher = preferred when multiple match |
+| `notes`                | text    |                                        |
 
 ---
 
@@ -511,52 +527,52 @@ Rate agreement between an insurer, a line of business, and effective dates.
 
 Per-event commission ledger entry.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `policy_event_id` | integer | FK → PolicyEvent |
-| `policy_id` | integer | FK → Policy |
-| `calculated_by` | integer | FK → User |
-| `premium` | decimal | |
-| `commission_rate` | decimal | |
-| `total_commission` | decimal | |
-| `brokerage_amount` | decimal | |
-| `branch_amount` | decimal | |
-| `user_amount` | decimal | Agent's share |
-| `calculated_at` | datetime | |
+| Field              | Type     | Notes            |
+| ------------------ | -------- | ---------------- |
+| `id`               | integer  |                  |
+| `policy_event_id`  | integer  | FK → PolicyEvent |
+| `policy_id`        | integer  | FK → Policy      |
+| `calculated_by`    | integer  | FK → User        |
+| `premium`          | decimal  |                  |
+| `commission_rate`  | decimal  |                  |
+| `total_commission` | decimal  |                  |
+| `brokerage_amount` | decimal  |                  |
+| `branch_amount`    | decimal  |                  |
+| `user_amount`      | decimal  | Agent's share    |
+| `calculated_at`    | datetime |                  |
 
 ---
 
 ### 3.12 BillingLedger
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `policy_id` | integer | |
-| `policy_event_id` | integer | |
-| `entry_type` | string | `PREMIUM_DUE`, `PREMIUM_RECEIVED`, `COMMISSION_EARNED`, `COMMISSION_RECEIVED`, `ADJUSTMENT`, `REFUND` |
-| `amount` | decimal | |
-| `entry_date` | date | |
-| `statement_month` | string | `YYYY-MM` |
-| `reconciled` | boolean | |
-| `notes` | text | |
+| Field             | Type    | Notes                                                                                                 |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `id`              | integer |                                                                                                       |
+| `policy_id`       | integer |                                                                                                       |
+| `policy_event_id` | integer |                                                                                                       |
+| `entry_type`      | string  | `PREMIUM_DUE`, `PREMIUM_RECEIVED`, `COMMISSION_EARNED`, `COMMISSION_RECEIVED`, `ADJUSTMENT`, `REFUND` |
+| `amount`          | decimal |                                                                                                       |
+| `entry_date`      | date    |                                                                                                       |
+| `statement_month` | string  | `YYYY-MM`                                                                                             |
+| `reconciled`      | boolean |                                                                                                       |
+| `notes`           | text    |                                                                                                       |
 
 ---
 
 ### 3.13 InsurerStatement
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `insurance_company_id` | integer | |
-| `statement_month` | string | `YYYY-MM` |
-| `statement_date` | date | |
-| `status` | string | `uploaded`, `in_review`, `reconciled`, `discrepancy` |
-| `reported_premium` | decimal | As per insurer statement |
-| `reported_commission` | decimal | |
-| `file_name` | string | |
-| `notes` | text | |
-| `created_at` | datetime | |
+| Field                  | Type     | Notes                                                |
+| ---------------------- | -------- | ---------------------------------------------------- |
+| `id`                   | integer  |                                                      |
+| `insurance_company_id` | integer  |                                                      |
+| `statement_month`      | string   | `YYYY-MM`                                            |
+| `statement_date`       | date     |                                                      |
+| `status`               | string   | `uploaded`, `in_review`, `reconciled`, `discrepancy` |
+| `reported_premium`     | decimal  | As per insurer statement                             |
+| `reported_commission`  | decimal  |                                                      |
+| `file_name`            | string   |                                                      |
+| `notes`                | text     |                                                      |
+| `created_at`           | datetime |                                                      |
 
 ---
 
@@ -564,43 +580,43 @@ Per-event commission ledger entry.
 
 One line on an insurer's commission statement.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `statement_id` | integer | FK → InsurerStatement |
-| `raw_policy_number` | string | As-received from insurer |
-| `raw_commission` | decimal | |
-| `raw_transaction_type` | string | |
-| `raw_premium` | decimal | |
-| `raw_commission_rate` | decimal | |
-| `raw_insured_name` | string | |
-| `match_status` | string | `unmatched`, `auto`, `manual` |
-| `policy_event_id` | integer | FK → PolicyEvent (when matched) |
-| `notes` | text | |
+| Field                  | Type    | Notes                           |
+| ---------------------- | ------- | ------------------------------- |
+| `id`                   | integer |                                 |
+| `statement_id`         | integer | FK → InsurerStatement           |
+| `raw_policy_number`    | string  | As-received from insurer        |
+| `raw_commission`       | decimal |                                 |
+| `raw_transaction_type` | string  |                                 |
+| `raw_premium`          | decimal |                                 |
+| `raw_commission_rate`  | decimal |                                 |
+| `raw_insured_name`     | string  |                                 |
+| `match_status`         | string  | `unmatched`, `auto`, `manual`   |
+| `policy_event_id`      | integer | FK → PolicyEvent (when matched) |
+| `notes`                | text    |                                 |
 
 ---
 
 ### 3.15 ClientActivity
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `client_customer_code` | string | |
-| `policy_id` | integer | Optional |
-| `document_id` | integer | Optional |
-| `activity_type` | string | See enum |
-| `status` | string | `open`, `closed` |
-| `priority` | string | `low`, `medium`, `high`, `urgent` |
-| `subject` | string | |
-| `description` | text | |
-| `due_date` | date | |
-| `follow_up_date` | date | |
-| `completed_date` | date | |
-| `created_by_user_id` | integer | |
-| `assigned_to_user_id` | integer | |
-| `closed_by_user_id` | integer | |
-| `closed_at` | datetime | |
-| `created_at` | datetime | |
+| Field                  | Type     | Notes                             |
+| ---------------------- | -------- | --------------------------------- |
+| `id`                   | integer  |                                   |
+| `client_customer_code` | string   |                                   |
+| `policy_id`            | integer  | Optional                          |
+| `document_id`          | integer  | Optional                          |
+| `activity_type`        | string   | See enum                          |
+| `status`               | string   | `open`, `closed`                  |
+| `priority`             | string   | `low`, `medium`, `high`, `urgent` |
+| `subject`              | string   |                                   |
+| `description`          | text     |                                   |
+| `due_date`             | date     |                                   |
+| `follow_up_date`       | date     |                                   |
+| `completed_date`       | date     |                                   |
+| `created_by_user_id`   | integer  |                                   |
+| `assigned_to_user_id`  | integer  |                                   |
+| `closed_by_user_id`    | integer  |                                   |
+| `closed_at`            | datetime |                                   |
+| `created_at`           | datetime |                                   |
 
 **Activity Types**: `manual`, `follow_up`, `call`, `meeting`, `note`, `email_sent`, `policy_change`, `policy_renewal`, `policy_cancellation`, `document_generated`, `document_uploaded`, `certificate_issued`
 
@@ -608,206 +624,206 @@ One line on an insurer's commission statement.
 
 ### 3.16 TodoItem
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `client_customer_code` | string | |
-| `title` | string | |
-| `description` | text | |
-| `priority` | string | `low`, `medium`, `high`, `urgent` |
-| `category` | string | `general`, `follow_up`, `renewal`, `claim`, `billing`, `document` |
-| `completed` | boolean | |
-| `follow_up_date` | date | |
-| `completed_at` | datetime | |
-| `created_by_user_id` | integer | |
+| Field                  | Type     | Notes                                                             |
+| ---------------------- | -------- | ----------------------------------------------------------------- |
+| `id`                   | integer  |                                                                   |
+| `client_customer_code` | string   |                                                                   |
+| `title`                | string   |                                                                   |
+| `description`          | text     |                                                                   |
+| `priority`             | string   | `low`, `medium`, `high`, `urgent`                                 |
+| `category`             | string   | `general`, `follow_up`, `renewal`, `claim`, `billing`, `document` |
+| `completed`            | boolean  |                                                                   |
+| `follow_up_date`       | date     |                                                                   |
+| `completed_at`         | datetime |                                                                   |
+| `created_by_user_id`   | integer  |                                                                   |
 
 ---
 
 ### 3.17 Document
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `client_customer_code` | string | |
-| `policy_id` | integer | Optional link to a policy |
-| `user_id` | integer | Uploader |
-| `document_category_id` | integer | FK → DocumentCategory |
-| `document_type` | string | `"client"` or `"business"` |
-| `filename` | string | Original filename |
-| `stored_filename` | string | UUID-based filename on disk |
-| `file_path` | string | Relative path on server |
-| `mime_type` | string | |
-| `file_size` | integer | Bytes |
-| `description` | text | |
-| `created_at` | datetime | |
+| Field                  | Type     | Notes                       |
+| ---------------------- | -------- | --------------------------- |
+| `id`                   | integer  |                             |
+| `client_customer_code` | string   |                             |
+| `policy_id`            | integer  | Optional link to a policy   |
+| `user_id`              | integer  | Uploader                    |
+| `document_category_id` | integer  | FK → DocumentCategory       |
+| `document_type`        | string   | `"client"` or `"business"`  |
+| `filename`             | string   | Original filename           |
+| `stored_filename`      | string   | UUID-based filename on disk |
+| `file_path`            | string   | Relative path on server     |
+| `mime_type`            | string   |                             |
+| `file_size`            | integer  | Bytes                       |
+| `description`          | text     |                             |
+| `created_at`           | datetime |                             |
 
 ---
 
 ### 3.18 AutoCoverage
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `policy_id` | integer | FK → Policy |
-| `drivers` | JSON | Array of driver objects |
-| `vehicles` | JSON | Array of vehicle objects |
-| `description` | text | |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
+| Field         | Type     | Notes                    |
+| ------------- | -------- | ------------------------ |
+| `id`          | integer  |                          |
+| `policy_id`   | integer  | FK → Policy              |
+| `drivers`     | JSON     | Array of driver objects  |
+| `vehicles`    | JSON     | Array of vehicle objects |
+| `description` | text     |                          |
+| `created_at`  | datetime |                          |
+| `updated_at`  | datetime |                          |
 
 ---
 
 ### 3.19 CommercialCoverage
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `policy_id` | integer | FK → Policy |
-| `insurance_company_id` | integer | |
-| `liability_data` | JSON | Liability coverage details |
-| `property_data` | JSON | Property coverage details |
-| `additional_coverages` | JSON | |
-| `custom_coverages` | JSON | |
-| `description_of_operations` | text | |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
+| Field                       | Type     | Notes                      |
+| --------------------------- | -------- | -------------------------- |
+| `id`                        | integer  |                            |
+| `policy_id`                 | integer  | FK → Policy                |
+| `insurance_company_id`      | integer  |                            |
+| `liability_data`            | JSON     | Liability coverage details |
+| `property_data`             | JSON     | Property coverage details  |
+| `additional_coverages`      | JSON     |                            |
+| `custom_coverages`          | JSON     |                            |
+| `description_of_operations` | text     |                            |
+| `created_at`                | datetime |                            |
+| `updated_at`                | datetime |                            |
 
 ---
 
 ### 3.20 Prospect
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `customer_type` | string | `"personal"` or `"commercial"` |
-| `first_name` | string | |
-| `last_name` | string | |
-| `company_name` | string | |
-| `phones` | JSON array | Same format as Client |
-| `emails` | JSON array | |
-| `address1` | string | |
-| `city` | string | |
-| `province` | string | |
-| `status` | string | `new`, `contacted`, `quoted`, `won`, `lost` |
-| `source` | string | `referral`, `cold_call`, `web`, `walk_in`, `other` |
-| `assigned_user_id` | integer | |
-| `brokerage_id` | integer | |
-| `branch_id` | integer | |
-| `notes` | text | |
-| `converted_client_code` | string | Set when converted to client |
-| `created_at` | datetime | |
+| Field                   | Type       | Notes                                              |
+| ----------------------- | ---------- | -------------------------------------------------- |
+| `id`                    | integer    |                                                    |
+| `customer_type`         | string     | `"personal"` or `"commercial"`                     |
+| `first_name`            | string     |                                                    |
+| `last_name`             | string     |                                                    |
+| `company_name`          | string     |                                                    |
+| `phones`                | JSON array | Same format as Client                              |
+| `emails`                | JSON array |                                                    |
+| `address1`              | string     |                                                    |
+| `city`                  | string     |                                                    |
+| `province`              | string     |                                                    |
+| `status`                | string     | `new`, `contacted`, `quoted`, `won`, `lost`        |
+| `source`                | string     | `referral`, `cold_call`, `web`, `walk_in`, `other` |
+| `assigned_user_id`      | integer    |                                                    |
+| `brokerage_id`          | integer    |                                                    |
+| `branch_id`             | integer    |                                                    |
+| `notes`                 | text       |                                                    |
+| `converted_client_code` | string     | Set when converted to client                       |
+| `created_at`            | datetime   |                                                    |
 
 ---
 
 ### 3.21 Referral
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `referrer_customer_code` | string | FK → Client |
-| `referred_name` | string | |
-| `referred_phone` | string | |
-| `referred_email` | string | |
-| `notes` | text | |
-| `status` | string | `new`, `contacted`, `scheduled`, `quoted`, `converted`, `lost` |
-| `created_at` | datetime | |
+| Field                    | Type     | Notes                                                          |
+| ------------------------ | -------- | -------------------------------------------------------------- |
+| `id`                     | integer  |                                                                |
+| `referrer_customer_code` | string   | FK → Client                                                    |
+| `referred_name`          | string   |                                                                |
+| `referred_phone`         | string   |                                                                |
+| `referred_email`         | string   |                                                                |
+| `notes`                  | text     |                                                                |
+| `status`                 | string   | `new`, `contacted`, `scheduled`, `quoted`, `converted`, `lost` |
+| `created_at`             | datetime |                                                                |
 
 ---
 
 ### 3.22 CommercialApplication
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `client_customer_code` | string | FK → Client |
-| `application_type` | string | e.g. `"contractor_with_location"` (legacy) |
-| `application_type_id` | integer | FK → ApplicationType (new modular) |
-| `status` | string | `draft`, `completed`, `submitted`, `bound` |
-| `form_data` | JSON | All wizard step data merged |
-| `generated_document_id` | integer | FK → Document if generated |
-| `created_by` | string | Username |
-| `submitted_at` | datetime | |
-| `created_at` | datetime | |
-| `updated_at` | datetime | |
+| Field                   | Type     | Notes                                      |
+| ----------------------- | -------- | ------------------------------------------ |
+| `id`                    | integer  |                                            |
+| `client_customer_code`  | string   | FK → Client                                |
+| `application_type`      | string   | e.g. `"contractor_with_location"` (legacy) |
+| `application_type_id`   | integer  | FK → ApplicationType (new modular)         |
+| `status`                | string   | `draft`, `completed`, `submitted`, `bound` |
+| `form_data`             | JSON     | All wizard step data merged                |
+| `generated_document_id` | integer  | FK → Document if generated                 |
+| `created_by`            | string   | Username                                   |
+| `submitted_at`          | datetime |                                            |
+| `created_at`            | datetime |                                            |
+| `updated_at`            | datetime |                                            |
 
 ---
 
 ### 3.23 Budget
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `user_id` | integer | FK → User |
-| `category` | string | Budget category name |
-| `tax_category_id` | integer | FK → TaxCategory |
-| `year` | integer | |
-| `is_deductible` | boolean | |
-| `description` | text | |
-| `monthly_amounts` | array | 12 BudgetMonth objects |
+| Field             | Type    | Notes                  |
+| ----------------- | ------- | ---------------------- |
+| `id`              | integer |                        |
+| `user_id`         | integer | FK → User              |
+| `category`        | string  | Budget category name   |
+| `tax_category_id` | integer | FK → TaxCategory       |
+| `year`            | integer |                        |
+| `is_deductible`   | boolean |                        |
+| `description`     | text    |                        |
+| `monthly_amounts` | array   | 12 BudgetMonth objects |
 
 ---
 
 ### 3.24 BudgetMonth
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `budget_id` | integer | |
-| `month` | integer | 1–12 |
-| `amount` | decimal | |
-| `notes` | text | |
+| Field       | Type    | Notes |
+| ----------- | ------- | ----- |
+| `id`        | integer |       |
+| `budget_id` | integer |       |
+| `month`     | integer | 1–12  |
+| `amount`    | decimal |       |
+| `notes`     | text    |       |
 
 ---
 
 ### 3.25 DocumentTemplate
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `name` | string | Unique |
-| `description` | text | |
-| `category` | string | |
-| `template_filename` | string | Stored `.docx` filename |
-| `template_path` | string | Relative path on server |
-| `file_size` | integer | Bytes |
-| `field_mappings` | JSON string | Database field → placeholder mapping config |
-| `custom_fields` | JSON string | Extra fields config |
-| `is_active` | boolean | |
-| `requires_policy` | boolean | |
-| `show_coverages` | boolean | |
-| `show_certificate_holder` | boolean | |
-| `show_named_insured` | boolean | |
-| `default_filename_pattern` | string | Filename template with variables |
-| `version` | integer | Increments on each update |
-| `uploaded_by` | string | |
-| `uploaded_at` | datetime | |
+| Field                      | Type        | Notes                                       |
+| -------------------------- | ----------- | ------------------------------------------- |
+| `id`                       | integer     |                                             |
+| `name`                     | string      | Unique                                      |
+| `description`              | text        |                                             |
+| `category`                 | string      |                                             |
+| `template_filename`        | string      | Stored `.docx` filename                     |
+| `template_path`            | string      | Relative path on server                     |
+| `file_size`                | integer     | Bytes                                       |
+| `field_mappings`           | JSON string | Database field → placeholder mapping config |
+| `custom_fields`            | JSON string | Extra fields config                         |
+| `is_active`                | boolean     |                                             |
+| `requires_policy`          | boolean     |                                             |
+| `show_coverages`           | boolean     |                                             |
+| `show_certificate_holder`  | boolean     |                                             |
+| `show_named_insured`       | boolean     |                                             |
+| `default_filename_pattern` | string      | Filename template with variables            |
+| `version`                  | integer     | Increments on each update                   |
+| `uploaded_by`              | string      |                                             |
+| `uploaded_at`              | datetime    |                                             |
 
 ---
 
 ### 3.26 EmailTemplate
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `key` | string | Unique identifier (e.g. `"renewal_notice"`) |
-| `name` | string | Display name |
-| `subject` | string | Email subject line (may contain `{{variables}}`) |
-| `body` | text | HTML body (may contain `{{variables}}`) |
-| `is_system` | boolean | System templates cannot be deleted |
+| Field       | Type    | Notes                                            |
+| ----------- | ------- | ------------------------------------------------ |
+| `id`        | integer |                                                  |
+| `key`       | string  | Unique identifier (e.g. `"renewal_notice"`)      |
+| `name`      | string  | Display name                                     |
+| `subject`   | string  | Email subject line (may contain `{{variables}}`) |
+| `body`      | text    | HTML body (may contain `{{variables}}`)          |
+| `is_system` | boolean | System templates cannot be deleted               |
 
 ---
 
 ### 3.27 SystemSettings
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | integer | |
-| `key` | string | Setting key |
-| `value` | string | Stored as string |
-| `value_type` | string | `string`, `int`, `float`, `bool`, `json` |
-| `category` | string | `documents`, `certificates`, `system`, `pagination`, `categories` |
-| `description` | text | Human-readable explanation |
-| `is_editable` | boolean | False = read-only |
+| Field         | Type    | Notes                                                             |
+| ------------- | ------- | ----------------------------------------------------------------- |
+| `id`          | integer |                                                                   |
+| `key`         | string  | Setting key                                                       |
+| `value`       | string  | Stored as string                                                  |
+| `value_type`  | string  | `string`, `int`, `float`, `bool`, `json`                          |
+| `category`    | string  | `documents`, `certificates`, `system`, `pagination`, `categories` |
+| `description` | text    | Human-readable explanation                                        |
+| `is_editable` | boolean | False = read-only                                                 |
 
 ---
 
@@ -823,23 +839,24 @@ List all clients with filtering, sorting, and pagination.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `page` | Page number |
-| `limit` | Items per page (max 500, default 50) |
-| `sort` | Sort field: `name`, `created_at`, `customer_code`, `total_premium` |
-| `order` | `asc` or `desc` |
-| `include` | Comma-separated: `policies`, `todos`, `events` |
-| `filter[status_eq]` | `active` or `inactive` |
-| `filter[customer_type_eq]` | `personal` or `commercial` |
-| `filter[name_like]` | Search by name |
-| `filter[city_eq]` | Filter by city |
-| `filter[province_eq]` | Filter by province |
-| `filter[renewal_window]` | Integer — clients with renewals in next N days |
-| `filter[missing_auto_or_home]` | `true` — clients with no auto or home policy |
-| `filter[total_premium_gte]` | Minimum total premium |
+| Parameter                      | Description                                                        |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `page`                         | Page number                                                        |
+| `limit`                        | Items per page (max 500, default 50)                               |
+| `sort`                         | Sort field: `name`, `created_at`, `customer_code`, `total_premium` |
+| `order`                        | `asc` or `desc`                                                    |
+| `include`                      | Comma-separated: `policies`, `todos`, `events`                     |
+| `filter[status_eq]`            | `active` or `inactive`                                             |
+| `filter[customer_type_eq]`     | `personal` or `commercial`                                         |
+| `filter[name_like]`            | Search by name                                                     |
+| `filter[city_eq]`              | Filter by city                                                     |
+| `filter[province_eq]`          | Filter by province                                                 |
+| `filter[renewal_window]`       | Integer — clients with renewals in next N days                     |
+| `filter[missing_auto_or_home]` | `true` — clients with no auto or home policy                       |
+| `filter[total_premium_gte]`    | Minimum total premium                                              |
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -849,15 +866,15 @@ List all clients with filtering, sorting, and pagination.
       "name": "John Smith",
       "first_name": "John",
       "last_name": "Smith",
-      "phones": [{"type": "cell", "number": "416-555-1234"}],
-      "emails": [{"type": "personal", "address": "john@example.com"}],
+      "phones": [{ "type": "cell", "number": "416-555-1234" }],
+      "emails": [{ "type": "personal", "address": "john@example.com" }],
       "address1": "123 Main St",
       "city": "Toronto",
       "province": "ON",
       "postal_code": "M1A 1A1",
       "active": true,
       "_version": 3,
-      "total_premium": 4500.00,
+      "total_premium": 4500.0,
       "created_at": "2024-01-10T10:00:00"
     }
   ],
@@ -875,12 +892,13 @@ Typeahead/autocomplete search across name, code, phone, email, and policy number
 
 **Query Parameters**
 
-| Parameter | Required | Description |
-|---|---|---|
-| `q` | Yes | Search query (minimum 2 characters) |
-| `limit` | No | Maximum results (default 20, max 50) |
+| Parameter | Required | Description                          |
+| --------- | -------- | ------------------------------------ |
+| `q`       | Yes      | Search query (minimum 2 characters)  |
+| `limit`   | No       | Maximum results (default 20, max 50) |
 
 **Response 200**
+
 ```json
 [
   {
@@ -901,15 +919,16 @@ Get a single client.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
+| Parameter | Description                                    |
+| --------- | ---------------------------------------------- |
 | `include` | Comma-separated: `policies`, `todos`, `events` |
 
 **Response 200** — Client object (same as list, with optional nested data).
 
 **Response 404**
+
 ```json
-{"error": "Client not found"}
+{ "error": "Client not found" }
 ```
 
 ---
@@ -919,13 +938,14 @@ Get a single client.
 Create a new client.
 
 **Request Body**
+
 ```json
 {
   "customer_type": "personal",
   "first_name": "Jane",
   "last_name": "Doe",
-  "phones": [{"type": "cell", "number": "416-555-9876"}],
-  "emails": [{"type": "personal", "address": "jane@example.com"}],
+  "phones": [{ "type": "cell", "number": "416-555-9876" }],
+  "emails": [{ "type": "personal", "address": "jane@example.com" }],
   "address1": "456 Oak Ave",
   "city": "Ottawa",
   "province": "ON",
@@ -944,10 +964,11 @@ Create a new client.
 Update a client. Uses **optimistic locking** — you must include the `_version` field from your last GET.
 
 **Request Body** (all fields optional except `_version`)
+
 ```json
 {
   "_version": 3,
-  "phones": [{"type": "cell", "number": "416-555-0000"}],
+  "phones": [{ "type": "cell", "number": "416-555-0000" }],
   "address1": "789 New St"
 }
 ```
@@ -955,6 +976,7 @@ Update a client. Uses **optimistic locking** — you must include the `_version`
 **Response 200** — Updated client.
 
 **Response 409 — Version Conflict**
+
 ```json
 {
   "error": "Version conflict",
@@ -962,6 +984,7 @@ Update a client. Uses **optimistic locking** — you must include the `_version`
   "provided_version": 3
 }
 ```
+
 Re-fetch the client and retry with the current `_version`.
 
 ---
@@ -971,8 +994,9 @@ Re-fetch the client and retry with the current `_version`.
 Permanently delete a client.
 
 **Response 200**
+
 ```json
-{"message": "Client deleted"}
+{ "message": "Client deleted" }
 ```
 
 ---
@@ -982,8 +1006,9 @@ Permanently delete a client.
 Merge `customer_code` into `target_customer_code`. All policies, activities, and documents from source are moved to target. Source client is deleted.
 
 **Response 200**
+
 ```json
-{"message": "Clients merged successfully"}
+{ "message": "Clients merged successfully" }
 ```
 
 ---
@@ -998,16 +1023,17 @@ Merge `customer_code` into `target_customer_code`. All policies, activities, and
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `customer_code` | Filter by client |
-| `include` | `client`, `events` |
-| `page`, `per_page` | Pagination |
-| `filter[is_active_eq]` | `true`/`false` |
-| `filter[insurance_company_id_eq]` | Filter by insurer |
-| `filter[line_of_business_id_eq]` | Filter by LOB |
+| Parameter                         | Description        |
+| --------------------------------- | ------------------ |
+| `customer_code`                   | Filter by client   |
+| `include`                         | `client`, `events` |
+| `page`, `per_page`                | Pagination         |
+| `filter[is_active_eq]`            | `true`/`false`     |
+| `filter[insurance_company_id_eq]` | Filter by insurer  |
+| `filter[line_of_business_id_eq]`  | Filter by LOB      |
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -1019,8 +1045,8 @@ Merge `customer_code` into `target_customer_code`. All policies, activities, and
       "line_of_business_id": 1,
       "start_date": "2024-01-01",
       "expiry_date": "2025-01-01",
-      "premium": 1200.00,
-      "latest_premium": 1350.00,
+      "premium": 1200.0,
+      "latest_premium": 1350.0,
       "commission_rate": 0.12,
       "is_active": true,
       "is_renewal": false,
@@ -1048,6 +1074,7 @@ Get single policy with all fields.
 Create a new policy (typically as a quote — `issued_at` will be null).
 
 **Request Body**
+
 ```json
 {
   "customer_code": "100001",
@@ -1056,7 +1083,7 @@ Create a new policy (typically as a quote — `issued_at` will be null).
   "line_of_business_id": 3,
   "start_date": "2025-03-01",
   "expiry_date": "2026-03-01",
-  "premium": 950.00,
+  "premium": 950.0,
   "commission_rate": 0.15,
   "notes": "Home policy renewal"
 }
@@ -1075,9 +1102,10 @@ Update a policy.
 > **Note**: `commission_agreement_id`, `insurance_company_id`, and `line_of_business_id` are **locked** after `issued_at` is set (i.e. after issuance) and cannot be changed.
 
 **Request Body** (partial)
+
 ```json
 {
-  "premium": 1050.00,
+  "premium": 1050.0,
   "notes": "Updated premium after endorsement"
 }
 ```
@@ -1095,6 +1123,7 @@ Delete a policy.
 Issue a quoted policy (sets `issued_at` and creates the initial NBS event).
 
 **Request Body**
+
 ```json
 {
   "transaction_date": "2025-01-15",
@@ -1107,6 +1136,7 @@ Issue a quoted policy (sets `issued_at` and creates the initial NBS event).
 All fields are optional.
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -1122,12 +1152,13 @@ All fields are optional.
 Perform a policy lifecycle action.
 
 **Request Body**
+
 ```json
 {
   "action": "renewal",
   "start_date": "2025-03-01",
   "expiry_date": "2026-03-01",
-  "premium": 1100.00,
+  "premium": 1100.0,
   "commission_rate": 0.12,
   "statement_month": "2025-02",
   "transaction_date": "2025-02-15",
@@ -1136,6 +1167,7 @@ Perform a policy lifecycle action.
 ```
 
 **`action` values**:
+
 - `renewal` — Creates RWL event
 - `policy_change` — Creates PCH event
 - `cancel` — Creates XLC event, sets policy inactive
@@ -1144,6 +1176,7 @@ Perform a policy lifecycle action.
 - `lapse` — Creates LAP event
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -1164,12 +1197,12 @@ Perform a policy lifecycle action.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `policy_id` | Filter by policy |
-| `search` | Search by policy number |
+| Parameter         | Description                           |
+| ----------------- | ------------------------------------- |
+| `policy_id`       | Filter by policy                      |
+| `search`          | Search by policy number               |
 | `statement_month` | Filter by statement month (`YYYY-MM`) |
-| `per_page` | Items per page |
+| `per_page`        | Items per page                        |
 
 ---
 
@@ -1184,6 +1217,7 @@ Get single event.
 Create a policy event directly.
 
 **For NBS (New Business) — also creates the Policy:**
+
 ```json
 {
   "transaction_type": "NBS",
@@ -1193,7 +1227,7 @@ Create a policy event directly.
   "line_of_business_id": 1,
   "start_date": "2025-04-01",
   "expiry_date": "2026-04-01",
-  "premium": 1400.00,
+  "premium": 1400.0,
   "commission_rate": 0.12,
   "statement_month": "2025-03",
   "transaction_date": "2025-03-28"
@@ -1201,13 +1235,14 @@ Create a policy event directly.
 ```
 
 **For all other transaction types — requires existing policy:**
+
 ```json
 {
   "transaction_type": "RWL",
   "policy_id": 42,
   "start_date": "2026-04-01",
   "expiry_date": "2027-04-01",
-  "premium": 1500.00,
+  "premium": 1500.0,
   "commission_rate": 0.12,
   "statement_month": "2026-03"
 }
@@ -1240,6 +1275,7 @@ Delete event (soft delete).
 **Query Parameters**: `page`, `per_page`, `active_only` (boolean)
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -1273,7 +1309,7 @@ Get single insurer.
 {
   "name": "Aviva Canada",
   "short_name": "Aviva",
-  "phones": [{"type": "main", "number": "1-800-387-4518"}],
+  "phones": [{ "type": "main", "number": "1-800-387-4518" }],
   "address1": "2206 Eglinton Ave E",
   "city": "Toronto",
   "province": "ON",
@@ -1310,6 +1346,7 @@ Both paths are active and serve identical data.
 Returns active lines of business.
 
 **Response 200**
+
 ```json
 [
   {
@@ -1338,7 +1375,7 @@ Returns active lines of business.
 ```json
 {
   "name": "Cyber Liability",
-  "commission_rate": 0.20,
+  "commission_rate": 0.2,
   "business_segment": "commercial",
   "is_active": true
 }
@@ -1396,14 +1433,14 @@ Standard update/delete.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `client_customer_code` | Filter by client |
-| `status` | `open` or `closed` |
-| `activity_type` | Filter by type |
-| `priority` | `low`, `medium`, `high`, `urgent` |
-| `include` | `client`, `policy`, `document`, `created_by` |
-| `page`, `per_page` | Pagination |
+| Parameter              | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `client_customer_code` | Filter by client                             |
+| `status`               | `open` or `closed`                           |
+| `activity_type`        | Filter by type                               |
+| `priority`             | `low`, `medium`, `high`, `urgent`            |
+| `include`              | `client`, `policy`, `document`, `created_by` |
+| `page`, `per_page`     | Pagination                                   |
 
 ---
 
@@ -1450,7 +1487,7 @@ Standard delete.
 ### POST `/api/activities/bulk-close`
 
 ```json
-{"activity_ids": [1, 5, 12, 23]}
+{ "activity_ids": [1, 5, 12, 23] }
 ```
 
 ---
@@ -1458,7 +1495,7 @@ Standard delete.
 ### POST `/api/activities/bulk-open`
 
 ```json
-{"activity_ids": [1, 5, 12]}
+{ "activity_ids": [1, 5, 12] }
 ```
 
 ---
@@ -1468,6 +1505,7 @@ Standard delete.
 Returns counts for open dashboard widgets.
 
 **Response 200**
+
 ```json
 {
   "total": 145,
@@ -1500,17 +1538,18 @@ Returns counts for open dashboard widgets.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `client_customer_code` | Filter by client |
-| `completed` | `true`/`false` |
-| `priority` | `low`, `medium`, `high`, `urgent` |
-| `category` | `general`, `follow_up`, `renewal`, `claim`, `billing`, `document` |
-| `follow_up_date` | Filter by date `YYYY-MM-DD` |
-| `sort` | `follow_up_date` (nulls last), `created_at`, `priority` |
-| `page`, `per_page` | Pagination |
+| Parameter              | Description                                                       |
+| ---------------------- | ----------------------------------------------------------------- |
+| `client_customer_code` | Filter by client                                                  |
+| `completed`            | `true`/`false`                                                    |
+| `priority`             | `low`, `medium`, `high`, `urgent`                                 |
+| `category`             | `general`, `follow_up`, `renewal`, `claim`, `billing`, `document` |
+| `follow_up_date`       | Filter by date `YYYY-MM-DD`                                       |
+| `sort`                 | `follow_up_date` (nulls last), `created_at`, `priority`           |
+| `page`, `per_page`     | Pagination                                                        |
 
 **Response 200** — Array of TodoItem objects with computed `status` field:
+
 - `"active"` — not completed, not overdue
 - `"overdue"` — not completed, past `follow_up_date`
 - `"completed"` — `completed == true`
@@ -1545,9 +1584,9 @@ Standard CRUD.
 
 ### GET `/api/document-categories`
 
-| Parameter | Description |
-|---|---|
-| `active_only` | `true`/`false` |
+| Parameter       | Description                                  |
+| --------------- | -------------------------------------------- |
+| `active_only`   | `true`/`false`                               |
 | `category_type` | `client_document`, `tax_document`, `general` |
 
 ---
@@ -1575,9 +1614,9 @@ DELETE returns 409 if documents exist in the category.
 ```json
 {
   "categories": [
-    {"id": 1, "sort_order": 1},
-    {"id": 3, "sort_order": 2},
-    {"id": 2, "sort_order": 3}
+    { "id": 1, "sort_order": 1 },
+    { "id": 3, "sort_order": 2 },
+    { "id": 2, "sort_order": 3 }
   ]
 }
 ```
@@ -1595,6 +1634,7 @@ Toggles the `is_active` flag.
 List all documents for a client.
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -1619,12 +1659,12 @@ Upload a document. Use `multipart/form-data`.
 
 **Form Fields**
 
-| Field | Required | Description |
-|---|---|---|
-| `file` | Yes | The file to upload |
-| `document_category_id` | Yes | Category ID |
-| `policy_id` | No | Link to a specific policy |
-| `description` | No | Optional description |
+| Field                  | Required | Description               |
+| ---------------------- | -------- | ------------------------- |
+| `file`                 | Yes      | The file to upload        |
+| `document_category_id` | Yes      | Category ID               |
+| `policy_id`            | No       | Link to a specific policy |
+| `description`          | No       | Optional description      |
 
 **Response 201** — Created document object.
 
@@ -1654,6 +1694,7 @@ Delete document (removes file from disk).
 **Query Parameters**: `category`, `is_active` (`true`/`false`), `search`, `page`, `per_page`
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -1688,16 +1729,16 @@ Upload a new `.docx` template. Use `multipart/form-data`.
 
 **Form Fields**
 
-| Field | Required | Description |
-|---|---|---|
-| `file` | Yes | `.docx` file |
-| `name` | Yes | Template name |
-| `description` | No | |
-| `category` | No | Default: `"general"` |
-| `requires_policy` | No | Boolean string |
-| `show_coverages` | No | Boolean string |
-| `show_certificate_holder` | No | Boolean string |
-| `show_named_insured` | No | Boolean string |
+| Field                     | Required | Description          |
+| ------------------------- | -------- | -------------------- |
+| `file`                    | Yes      | `.docx` file         |
+| `name`                    | Yes      | Template name        |
+| `description`             | No       |                      |
+| `category`                | No       | Default: `"general"` |
+| `requires_policy`         | No       | Boolean string       |
+| `show_coverages`          | No       | Boolean string       |
+| `show_certificate_holder` | No       | Boolean string       |
+| `show_named_insured`      | No       | Boolean string       |
 
 **Response 201** — Template object including `extracted_variables` (Jinja2 placeholders found in the `.docx`).
 
@@ -1741,6 +1782,7 @@ Generate a filled document from the template for a specific client/policy.
 System templates listed first, then user-created.
 
 **Response 200**
+
 ```json
 {
   "data": [
@@ -1813,6 +1855,7 @@ Returns all available `{{variable}}` names grouped by model (Client, Policy, Ins
 Returns the authenticated user's profile including `personal_info`.
 
 **Response 200**
+
 ```json
 {
   "id": 5,
@@ -1827,7 +1870,7 @@ Returns the authenticated user's profile including `personal_info`.
   "license_number": "ON-12345",
   "license_expiry": "2026-12-31",
   "license_province": "ON",
-  "roles": [{"id": 1, "name": "agent"}],
+  "roles": [{ "id": 1, "name": "agent" }],
   "personal_info": {
     "first_name": "John",
     "middle_name": "",
@@ -1881,18 +1924,19 @@ List all users.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `search` | Search by email or username |
-| `active` | `true`/`false` |
-| `role` | Filter by role name |
-| `page` | Page number |
-| `per_page` | Items per page (max 500) |
+| Parameter  | Description                 |
+| ---------- | --------------------------- |
+| `search`   | Search by email or username |
+| `active`   | `true`/`false`              |
+| `role`     | Filter by role name         |
+| `page`     | Page number                 |
+| `per_page` | Items per page (max 500)    |
 
 **Response 200**
+
 ```json
 {
-  "data": [ { /* User objects */ } ],
+  "data": [{/* User objects */}],
   "total": 28,
   "page": 1,
   "per_page": 50,
@@ -1934,10 +1978,11 @@ Create a new user (admin only).
 ```
 
 **Response 201**
+
 ```json
 {
   "message": "User created successfully",
-  "data": { /* User object */ }
+  "data": {/* User object */}
 }
 ```
 
@@ -1962,7 +2007,7 @@ Soft-delete (sets `active: false`). Cannot delete your own account.
 Force-reset a user's password (admin only).
 
 ```json
-{"new_password": "NewTempPassword123!"}
+{ "new_password": "NewTempPassword123!" }
 ```
 
 ---
@@ -2042,6 +2087,7 @@ DELETE blocked if brokerage has branches or users.
 #### GET `/api/organizations/branches/{id}`
 
 Returns branch with:
+
 - `branch` — Branch fields
 - `brokerage` — Parent brokerage
 - `users` — Array of users assigned to this branch
@@ -2068,6 +2114,7 @@ Blocked if branch has users, child branches, or linked policies.
 **Query Parameters**: `year` (int), `month` (int)
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2078,7 +2125,7 @@ Blocked if branch has users, child branches, or linked policies.
     "new_business": 12,
     "renewals": 30,
     "cancellations": 3,
-    "total_premium": 125000.50,
+    "total_premium": 125000.5,
     "total_commission": 15625.06,
     "brokerage_share": 1562.51,
     "branch_share": 3906.27,
@@ -2089,8 +2136,8 @@ Blocked if branch has users, child branches, or linked policies.
       "user_id": 5,
       "username": "john.agent",
       "policies": 12,
-      "premium": 35000.00,
-      "commission": 4200.00
+      "premium": 35000.0,
+      "commission": 4200.0
     }
   ]
 }
@@ -2243,20 +2290,21 @@ Preview commission calculation with a structure before saving.
 ```json
 {
   "structure_id": 3,
-  "premium": 1500.00,
+  "premium": 1500.0,
   "commission_rate": 0.12
 }
 ```
 
 **Response 200**
+
 ```json
 {
   "success": true,
   "preview": {
-    "total_commission": 180.00,
-    "brokerage_amount": 18.00,
-    "branch_amount": 36.00,
-    "user_amount": 126.00
+    "total_commission": 180.0,
+    "brokerage_amount": 18.0,
+    "branch_amount": 36.0,
+    "user_amount": 126.0
   }
 }
 ```
@@ -2337,6 +2385,7 @@ Check for date-overlap conflicts before creating an agreement.
 ```
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2363,16 +2412,17 @@ Calculate commission for a policy event.
 ```
 
 **Response 200**
+
 ```json
 {
   "success": true,
   "calculation": {
     "id": 88,
     "policy_event_id": 123,
-    "total_commission": 180.00,
-    "brokerage_amount": 18.00,
-    "branch_amount": 36.00,
-    "user_amount": 126.00
+    "total_commission": 180.0,
+    "brokerage_amount": 18.0,
+    "branch_amount": 36.0,
+    "user_amount": 126.0
   }
 }
 ```
@@ -2396,6 +2446,7 @@ Bulk recalculate for a date range.
 `force: true` — recalculate even if calculation already exists.
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2421,6 +2472,7 @@ Get a single calculation record.
 **Query Parameters**: `start_date`, `end_date`
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2442,6 +2494,7 @@ Get a single calculation record.
 **Query Parameters**: `period` (`YYYY-MM`, default: current month)
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2449,11 +2502,11 @@ Get a single calculation record.
   "period": "2025-02",
   "summary": {
     "total_policies": 150,
-    "total_premium": 300000.00,
-    "total_commission": 37500.00,
-    "brokerage_share": 3750.00,
-    "branch_share": 9375.00,
-    "agents_share": 24375.00
+    "total_premium": 300000.0,
+    "total_commission": 37500.0,
+    "brokerage_share": 3750.0,
+    "branch_share": 9375.0,
+    "agents_share": 24375.0
   }
 }
 ```
@@ -2478,8 +2531,8 @@ Create a statement header.
   "insurance_company_id": 2,
   "statement_month": "2025-02",
   "statement_date": "2025-03-15",
-  "reported_premium": 450000.00,
-  "reported_commission": 56250.00,
+  "reported_premium": 450000.0,
+  "reported_commission": 56250.0,
   "notes": "February 2025 statement"
 }
 ```
@@ -2512,14 +2565,14 @@ Add line items. Accepts a single object or an array.
 [
   {
     "raw_policy_number": "AUT-2024-001",
-    "raw_commission": 144.00,
+    "raw_commission": 144.0,
     "raw_transaction_type": "RWL",
-    "raw_premium": 1200.00,
+    "raw_premium": 1200.0,
     "raw_insured_name": "John Smith"
   },
   {
     "raw_policy_number": "HOM-2024-007",
-    "raw_commission": 210.00,
+    "raw_commission": 210.0,
     "raw_transaction_type": "NBS"
   }
 ]
@@ -2544,6 +2597,7 @@ Edit raw fields on an unmatched item.
 Runs automated matching on all unmatched items. Matches by policy number.
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2578,7 +2632,7 @@ Remove a match (resets `match_status` to `unmatched`).
 Finalize the statement. Writes `COMMISSION_RECEIVED` ledger entries.
 
 ```json
-{"allow_unmatched": false}
+{ "allow_unmatched": false }
 ```
 
 `allow_unmatched: true` — proceed even if some items are still unmatched.
@@ -2613,8 +2667,8 @@ Returns statement statistics.
   "customer_type": "personal",
   "first_name": "Alice",
   "last_name": "Martin",
-  "phones": [{"type": "cell", "number": "647-555-4321"}],
-  "emails": [{"type": "personal", "address": "alice@example.com"}],
+  "phones": [{ "type": "cell", "number": "647-555-4321" }],
+  "emails": [{ "type": "personal", "address": "alice@example.com" }],
   "status": "new",
   "source": "referral",
   "notes": "Referred by John Smith (100001)"
@@ -2636,10 +2690,11 @@ Standard CRUD.
 Convert a prospect to a full Client record.
 
 **Response 200**
+
 ```json
 {
   "success": true,
-  "client": { /* new Client object */ },
+  "client": {/* new Client object */},
   "customer_code": "100242"
 }
 ```
@@ -2694,13 +2749,14 @@ Policies expiring in a given month that do not yet have a renewal event.
 
 **Query Parameters**
 
-| Parameter | Required | Description |
-|---|---|---|
-| `month` | Yes | `YYYY-MM` — the expiry month to check |
-| `page` | No | |
-| `per_page` | No | |
+| Parameter  | Required | Description                           |
+| ---------- | -------- | ------------------------------------- |
+| `month`    | Yes      | `YYYY-MM` — the expiry month to check |
+| `page`     | No       |                                       |
+| `per_page` | No       |                                       |
 
 **Response 200**
+
 ```json
 {
   "terms": [...],
@@ -2787,6 +2843,7 @@ Extract auto coverage data from a PDF (uses AI extraction). `multipart/form-data
 **Form Fields**: `file` — PDF file
 
 **Response 200**
+
 ```json
 {
   "success": true,
@@ -2921,15 +2978,16 @@ Creates a copy in `draft` status.
 Generate a filled Word document from the application.
 
 ```json
-{"uploaded_by": "john.agent"}
+{ "uploaded_by": "john.agent" }
 ```
 
 **Response 200**
+
 ```json
 {
   "success": true,
   "document_path": "docs/clientdocuments/100001/...",
-  "document": { /* Document object */ }
+  "document": {/* Document object */}
 }
 ```
 
@@ -2959,21 +3017,22 @@ Commission and premium statistics.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `month` | Single month `YYYY-MM` |
-| `year` | Full year `YYYY` |
-| `months` | Comma-separated months: `"2025-01,2025-02,2025-03"` |
+| Parameter | Description                                         |
+| --------- | --------------------------------------------------- |
+| `month`   | Single month `YYYY-MM`                              |
+| `year`    | Full year `YYYY`                                    |
+| `months`  | Comma-separated months: `"2025-01,2025-02,2025-03"` |
 
 **Response 200**
+
 ```json
 {
-  "newbusinesspremium": 45000.00,
-  "newbusinesscommission": 5400.00,
-  "renewalpremium": 120000.00,
-  "renewalcommission": 14400.00,
-  "totalpremium": 165000.00,
-  "totalcommission": 19800.00
+  "newbusinesspremium": 45000.0,
+  "newbusinesscommission": 5400.0,
+  "renewalpremium": 120000.0,
+  "renewalcommission": 14400.0,
+  "totalpremium": 165000.0,
+  "totalcommission": 19800.0
 }
 ```
 
@@ -2984,6 +3043,7 @@ Commission and premium statistics.
 KPI counts for the dashboard.
 
 **Response 200**
+
 ```json
 {
   "totalClients": 235,
@@ -3021,12 +3081,13 @@ Returns the authenticated agent's active book of business, broken down by insure
 
 **Query Parameters**
 
-| Parameter | Default | Description |
-|---|---|---|
-| `active_only` | `true` | Only non-expired policies |
-| `include_unassigned` | `true` | Include policies without insurer |
+| Parameter            | Default | Description                      |
+| -------------------- | ------- | -------------------------------- |
+| `active_only`        | `true`  | Only non-expired policies        |
+| `include_unassigned` | `true`  | Include policies without insurer |
 
 **Response 200**
+
 ```json
 {
   "date_range": {
@@ -3039,18 +3100,18 @@ Returns the authenticated agent's active book of business, broken down by insure
   },
   "summary": {
     "total_policies": 48,
-    "total_premium": 72000.00,
-    "total_commission": 8640.00,
+    "total_premium": 72000.0,
+    "total_commission": 8640.0,
     "company_count": 6,
     "personal": {
       "count": 35,
-      "premium": 42000.00,
-      "commission": 5040.00
+      "premium": 42000.0,
+      "commission": 5040.0
     },
     "commercial": {
       "count": 13,
-      "premium": 30000.00,
-      "commission": 3600.00
+      "premium": 30000.0,
+      "commission": 3600.0
     }
   },
   "companies": [
@@ -3058,14 +3119,14 @@ Returns the authenticated agent's active book of business, broken down by insure
       "id": 1,
       "name": "Intact Insurance",
       "policy_count": 18,
-      "total_premium": 30000.00,
-      "total_commission": 3600.00,
+      "total_premium": 30000.0,
+      "total_commission": 3600.0,
       "lines_of_business": [
         {
           "name": "Automobile",
           "policy_count": 12,
-          "total_premium": 18000.00,
-          "total_commission": 2160.00
+          "total_premium": 18000.0,
+          "total_commission": 2160.0
         }
       ]
     }
@@ -3084,40 +3145,41 @@ Example: Fiscal Year 2025 = statement months Dec 2024 – Nov 2025.
 
 **Query Parameters**
 
-| Parameter | Default | Description |
-|---|---|---|
-| `fiscal_year` | Current FY | Integer year |
-| `group_by` | `month` | `month`, `quarter`, `year` |
+| Parameter     | Default    | Description                |
+| ------------- | ---------- | -------------------------- |
+| `fiscal_year` | Current FY | Integer year               |
+| `group_by`    | `month`    | `month`, `quarter`, `year` |
 
 **Response 200**
+
 ```json
 {
   "fiscal_year": 2025,
   "summary": {
-    "new_business_total": 5200.00,
-    "renewal_total": 9800.00,
-    "grand_total": 15000.00
+    "new_business_total": 5200.0,
+    "renewal_total": 9800.0,
+    "grand_total": 15000.0
   },
   "monthly": [
     {
       "month": "2025-01",
-      "new_business": 850.00,
-      "renewal": 1200.00,
-      "total": 2050.00,
+      "new_business": 850.0,
+      "renewal": 1200.0,
+      "total": 2050.0,
       "policy_count": 14
     }
   ],
   "lob_breakdown": {
     "Automobile": {
-      "new_business": 2400.00,
-      "renewal": 4800.00,
+      "new_business": 2400.0,
+      "renewal": 4800.0,
       "count": 22
     }
   },
   "company_breakdown": {
     "Intact Insurance": {
-      "new_business": 1800.00,
-      "renewal": 3600.00,
+      "new_business": 1800.0,
+      "renewal": 3600.0,
       "count": 18
     }
   }
@@ -3138,15 +3200,15 @@ All budget data is **scoped to the authenticated user** — users can only see a
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `include_monthly` | `true`/`false` — include 12-month breakdown (default: false) |
-| `year` | Filter by year |
-| `sort` | `category`, `year`, `created_at` |
-| `order` | `asc` / `desc` |
-| `page`, `limit` | Pagination (optional — omit for full list) |
-| `filter[year_eq]` | e.g. `2025` |
-| `filter[is_deductible_eq]` | `true`/`false` |
+| Parameter                  | Description                                                  |
+| -------------------------- | ------------------------------------------------------------ |
+| `include_monthly`          | `true`/`false` — include 12-month breakdown (default: false) |
+| `year`                     | Filter by year                                               |
+| `sort`                     | `category`, `year`, `created_at`                             |
+| `order`                    | `asc` / `desc`                                               |
+| `page`, `limit`            | Pagination (optional — omit for full list)                   |
+| `filter[year_eq]`          | e.g. `2025`                                                  |
+| `filter[is_deductible_eq]` | `true`/`false`                                               |
 
 ---
 
@@ -3165,7 +3227,7 @@ All budget data is **scoped to the authenticated user** — users can only see a
   "year": 2025,
   "is_deductible": true,
   "description": "Digital advertising spend",
-  "initial_amount": 500.00
+  "initial_amount": 500.0
 }
 ```
 
@@ -3191,7 +3253,7 @@ Update a specific month's amount.
 
 ```json
 {
-  "amount": 750.00,
+  "amount": 750.0,
   "notes": "Increased for summer campaign"
 }
 ```
@@ -3215,11 +3277,12 @@ Delete budget and all monthly records.
 Returns active tax categories for budget/T2125 classification.
 
 **Response 200**
+
 ```json
 [
-  {"title": "Advertising", "value": 1},
-  {"title": "Business tax, fees, licences", "value": 2},
-  {"title": "Insurance", "value": 7}
+  { "title": "Advertising", "value": 1 },
+  { "title": "Business tax, fees, licences", "value": 2 },
+  { "title": "Insurance", "value": 7 }
 ]
 ```
 
@@ -3236,12 +3299,12 @@ Returns active tax categories for budget/T2125 classification.
 
 **Query Parameters**
 
-| Parameter | Description |
-|---|---|
-| `category` | `documents`, `certificates`, `system`, `pagination`, `categories` |
-| `include_non_editable` | `true`/`false` (default: `true`) |
-| `search` | Search in key or description |
-| `page`, `per_page` | Pagination |
+| Parameter              | Description                                                       |
+| ---------------------- | ----------------------------------------------------------------- |
+| `category`             | `documents`, `certificates`, `system`, `pagination`, `categories` |
+| `include_non_editable` | `true`/`false` (default: `true`)                                  |
+| `search`               | Search in key or description                                      |
+| `page`, `per_page`     | Pagination                                                        |
 
 If `category` is specified: returns flat `{category, data, total, ...}`.  
 Otherwise: returns grouped by category `{data: {category: [...], ...}, total, ...}`.
@@ -3259,7 +3322,7 @@ Get single setting.
 Update a setting value.
 
 ```json
-{"value": "50"}
+{ "value": "50" }
 ```
 
 The value is automatically cast to the setting's `value_type` (`int`, `float`, `bool`, `json`, `string`).
@@ -3270,18 +3333,19 @@ The value is automatically cast to the setting's `value_type` (`int`, `float`, `
 
 ## 31. Error Reference
 
-| HTTP Status | Meaning | Common Cause |
-|---|---|---|
-| 400 | Bad Request | Missing required field, invalid value, business rule violation |
-| 401 | Unauthorized | Missing or invalid JWT token |
-| 403 | Forbidden | Authenticated but insufficient permissions |
-| 404 | Not Found | Record does not exist |
-| 409 | Conflict | Optimistic locking version mismatch; duplicate unique field; foreign key constraint |
-| 413 | Payload Too Large | File upload exceeds server limit (50 MB default) |
-| 422 | Unprocessable Entity | Marshmallow schema validation failure |
-| 500 | Internal Server Error | Unexpected server error |
+| HTTP Status | Meaning               | Common Cause                                                                        |
+| ----------- | --------------------- | ----------------------------------------------------------------------------------- |
+| 400         | Bad Request           | Missing required field, invalid value, business rule violation                      |
+| 401         | Unauthorized          | Missing or invalid JWT token                                                        |
+| 403         | Forbidden             | Authenticated but insufficient permissions                                          |
+| 404         | Not Found             | Record does not exist                                                               |
+| 409         | Conflict              | Optimistic locking version mismatch; duplicate unique field; foreign key constraint |
+| 413         | Payload Too Large     | File upload exceeds server limit (50 MB default)                                    |
+| 422         | Unprocessable Entity  | Marshmallow schema validation failure                                               |
+| 500         | Internal Server Error | Unexpected server error                                                             |
 
 ### Optimistic Locking (409)
+
 Only applies to Client updates. Always re-fetch the record and retry.
 
 ```json
@@ -3297,68 +3361,86 @@ Only applies to Client updates. Always re-fetch the record and retry.
 ## 32. Enumeration Quick Reference
 
 ### Transaction Types (PolicyEvent)
-| Code | Description |
-|---|---|
-| `NBS` | New Business |
-| `RWL` | Renewal |
+
+| Code  | Description   |
+| ----- | ------------- |
+| `NBS` | New Business  |
+| `RWL` | Renewal       |
 | `PCH` | Policy Change |
-| `XLC` | Cancellation |
+| `XLC` | Cancellation  |
 | `REI` | Reinstatement |
-| `NRW` | Non-Renewal |
-| `LAP` | Lapse |
+| `NRW` | Non-Renewal   |
+| `LAP` | Lapse         |
 
 ### Client Types
+
 - `personal`
 - `commercial`
 
 ### Activity Types
+
 `manual`, `follow_up`, `call`, `meeting`, `note`, `email_sent`, `policy_change`, `policy_renewal`, `policy_cancellation`, `document_generated`, `document_uploaded`, `certificate_issued`
 
 ### Activity / Todo Priority
+
 `low`, `medium`, `high`, `urgent`
 
 ### Todo Category
+
 `general`, `follow_up`, `renewal`, `claim`, `billing`, `document`
 
 ### User Level
+
 `agent`, `branch_manager`, `regional_manager`, `corporate`
 
 ### Employment Type
+
 `full_time`, `part_time`, `contractor`, `commission_only`
 
 ### Prospect Status
+
 `new`, `contacted`, `quoted`, `won`, `lost`
 
 ### Prospect Source
+
 `referral`, `cold_call`, `web`, `walk_in`, `other`
 
 ### Referral Status
+
 `new`, `contacted`, `scheduled`, `quoted`, `converted`, `lost`
 
 ### Commercial Application Status
+
 `draft`, `completed`, `submitted`, `bound`
 
 ### Insurer Statement Status
+
 `uploaded`, `in_review`, `reconciled`, `discrepancy`
 
 ### Statement Item Match Status
+
 `unmatched`, `auto`, `manual`
 
 ### Business Segment (LineOfBusiness)
+
 `personal`, `commercial`
 
 ### Coverage Type (LineOfBusiness)
+
 `auto`, `commercial`, `null` (for non-classified)
 
 ### Document Category Type
+
 `client_document`, `tax_document`, `general`
 
 ### BillingLedger Entry Type
+
 `PREMIUM_DUE`, `PREMIUM_RECEIVED`, `COMMISSION_EARNED`, `COMMISSION_RECEIVED`, `ADJUSTMENT`, `REFUND`
 
 ### System Settings Category
+
 `documents`, `certificates`, `system`, `pagination`, `categories`
 
 ---
 
-*Document generated from source analysis of Flask backend. Verify endpoint field requirements against actual server responses during integration testing.*
+_Document generated from source analysis of Flask backend. Verify endpoint field requirements against actual server responses during integration testing._

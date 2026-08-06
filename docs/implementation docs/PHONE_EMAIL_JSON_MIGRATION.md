@@ -54,12 +54,14 @@ Migrated from single legacy `phone`/`email` fields to JSON arrays (`phones`/`ema
 ## Data Format
 
 ### Legacy Format (Single Values)
+
 ```python
 client.phone = "555-1234"
 client.email = "john@example.com"
 ```
 
 ### New Format (JSON Arrays)
+
 ```python
 client.phones = [
     {"type": "primary", "number": "555-1234"},
@@ -73,6 +75,7 @@ client.emails = [
 ```
 
 ### Helper Properties (Read-Only)
+
 ```python
 client.primary_phone  # Returns first primary or first phone
 client.primary_email  # Returns first primary or first email
@@ -81,6 +84,7 @@ client.primary_email  # Returns first primary or first email
 ## Frontend Component Usage
 
 ### Display Component
+
 ```vue
 <PhoneEmailDisplay
   :phones="client.phones"
@@ -91,6 +95,7 @@ client.primary_email  # Returns first primary or first email
 ```
 
 ### Editor Component
+
 ```vue
 <PhoneEmailEditor
   v-model:phones="formData.phones"
@@ -103,6 +108,7 @@ client.primary_email  # Returns first primary or first email
 ## Migration Strategy: Gradual Rollout
 
 ### Phase 1: ✅ COMPLETE - Backend Preparation
+
 - [x] Migrate data to JSON fields
 - [x] Add helper properties to model
 - [x] Update schema to expose both formats
@@ -111,6 +117,7 @@ client.primary_email  # Returns first primary or first email
 ### Phase 2: Frontend View Updates (Current Phase)
 
 **Option A: Use Helper Properties (Recommended - Minimal Changes)**
+
 ```vue
 <!-- Before -->
 <div>{{ client.phone }}</div>
@@ -122,6 +129,7 @@ client.primary_email  # Returns first primary or first email
 ```
 
 **Option B: Use Display Component (Best UX - Supports Multiple)**
+
 ```vue
 <!-- Replace inline displays with component -->
 <PhoneEmailDisplay
@@ -163,11 +171,13 @@ client.primary_email  # Returns first primary or first email
 Current backend APIs return both formats due to updated schema, so this is optional. If you want to clean up backend code:
 
 **Option A: Keep As-Is (Recommended)**
+
 - Legacy fields still work
 - Both formats returned in responses
 - No breaking changes
 
 **Option B: Gradual Migration**
+
 - Replace `client.phone` with `client.primary_phone` in backend
 - Replace `client.email` with `client.primary_email`
 - Only needed for write operations or specific business logic
@@ -175,6 +185,7 @@ Current backend APIs return both formats due to updated schema, so this is optio
 ### Phase 4: Database Cleanup (Future)
 
 **After confirming Phase 2 complete and tested:**
+
 1. Review all frontend code to confirm no direct legacy field usage
 2. Create Alembic migration to drop `phone` and `email` columns
 3. Run migration on dev/staging first
@@ -191,6 +202,7 @@ Current backend APIs return both formats due to updated schema, so this is optio
 ## Rollback Plan
 
 If issues arise:
+
 1. **Frontend:** Components gracefully fall back to legacy fields
 2. **Backend:** Legacy fields still populated and returned
 3. **Data:** Original data preserved in legacy columns
@@ -226,29 +238,32 @@ If issues arise:
 ## Quick Reference
 
 **Check if client has contacts:**
+
 ```javascript
 // JavaScript/Vue
-const hasPhone = client.phones?.length > 0 || client.phone
-const hasEmail = client.emails?.length > 0 || client.email
+const hasPhone = client.phones?.length > 0 || client.phone;
+const hasEmail = client.emails?.length > 0 || client.email;
 ```
 
 **Get primary contact:**
+
 ```javascript
 // Option 1: Use backend helper property (preferred)
-const phone = client.primary_phone || client.phone || 'N/A'
-const email = client.primary_email || client.email || 'N/A'
+const phone = client.primary_phone || client.phone || "N/A";
+const email = client.primary_email || client.email || "N/A";
 
 // Option 2: Manual extraction
-const phone = client.phones?.[0]?.number || client.phone || 'N/A'
-const email = client.emails?.[0]?.email || client.email || 'N/A'
+const phone = client.phones?.[0]?.number || client.phone || "N/A";
+const email = client.emails?.[0]?.email || client.email || "N/A";
 ```
 
 **Save contacts:**
+
 ```javascript
 // Save with JSON format
 await api.put(`/clients/${code}`, {
   ...clientData,
-  phones: [{ type: 'mobile', number: '555-1234' }],
-  emails: [{ type: 'primary', email: 'test@example.com' }]
-})
+  phones: [{ type: "mobile", number: "555-1234" }],
+  emails: [{ type: "primary", email: "test@example.com" }],
+});
 ```

@@ -10,7 +10,11 @@
     <div v-if="step === 'upload'" class="py-4">
       <div
         class="rounded-xl border-2 border-dashed transition-colors p-10 text-center cursor-pointer"
-        :class="isDragging ? 'border-primary bg-primary/[0.04]' : 'border-surface-300 bg-surface-50 hover:border-primary/50'"
+        :class="
+          isDragging
+            ? 'border-primary bg-primary/[0.04]'
+            : 'border-surface-300 bg-surface-50 hover:border-primary/50'
+        "
         @click="fileInputRef?.click()"
         @dragover.prevent="isDragging = true"
         @dragleave.prevent="isDragging = false"
@@ -26,7 +30,10 @@
         </p>
         <p class="text-xs text-surface-400 m-0 mt-1">or click to browse</p>
       </div>
-      <div v-if="extracting" class="flex items-center justify-center gap-2 mt-4 text-sm text-surface-500">
+      <div
+        v-if="extracting"
+        class="flex items-center justify-center gap-2 mt-4 text-sm text-surface-500"
+      >
         <i class="pi pi-spin pi-spinner" /> Extracting data from PDF…
       </div>
     </div>
@@ -34,38 +41,50 @@
     <!-- ── Step 2: Preview & edit ────────────────────────────────────────── -->
     <div v-else-if="step === 'preview'" class="space-y-4 pt-1">
       <p class="text-sm text-surface-500 m-0">
-        Review the extracted information before creating the prospect.
-        Fields left blank can be completed later.
+        Review the extracted information before creating the prospect. Fields left blank can be
+        completed later.
       </p>
 
       <!-- Name -->
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">First Name</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >First Name</label
+          >
           <InputText v-model="form.first_name" class="w-full" placeholder="First name" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Last Name</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Last Name</label
+          >
           <InputText v-model="form.last_name" class="w-full" placeholder="Last name" />
         </div>
       </div>
 
       <!-- Address -->
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Address</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          >Address</label
+        >
         <InputText v-model="form.address" class="w-full" placeholder="Street address" />
       </div>
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">City</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >City</label
+          >
           <InputText v-model="form.city" class="w-full" placeholder="City" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Province</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Province</label
+          >
           <InputText v-model="form.province" class="w-full" placeholder="ON" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Postal</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Postal</label
+          >
           <InputText v-model="form.postal_code" class="w-full" placeholder="A1A 1A1" />
         </div>
       </div>
@@ -73,25 +92,46 @@
       <!-- Phone / Email -->
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Phone</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Phone</label
+          >
           <InputText v-model="form.primary_phone" class="w-full" placeholder="(XXX)XXX-XXXX" />
         </div>
         <div>
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Email</label>
-          <InputText v-model="form.email" class="w-full" placeholder="email@example.com" type="email" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Email</label
+          >
+          <InputText
+            v-model="form.email"
+            class="w-full"
+            placeholder="email@example.com"
+            type="email"
+          />
         </div>
       </div>
 
       <!-- Quote fields -->
       <div class="border-t border-surface-100 pt-4">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3">Auto Quote</p>
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-3">
+          Auto Quote
+        </p>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Current Insurer</label>
-            <InputText v-model="quote.current_insurer" class="w-full" placeholder="Current carrier" />
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Current Insurer</label
+            >
+            <InputText
+              v-model="quote.current_insurer"
+              class="w-full"
+              placeholder="Current carrier"
+            />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Current Premium</label>
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Current Premium</label
+            >
             <InputNumber
               v-model="quote.current_premium"
               :min-fraction-digits="2"
@@ -102,11 +142,21 @@
             />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Quoted Carrier</label>
-            <InputText v-model="quote.quoted_carrier" class="w-full" placeholder="Quoting carrier" />
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Quoted Carrier</label
+            >
+            <InputText
+              v-model="quote.quoted_carrier"
+              class="w-full"
+              placeholder="Quoting carrier"
+            />
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Quoted Premium</label>
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Quoted Premium</label
+            >
             <InputNumber
               v-model="quote.quoted_premium"
               :min-fraction-digits="2"
@@ -117,10 +167,17 @@
             />
           </div>
           <div class="col-span-2">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >
               X-Date (Current Policy Expiry / New Effective Date)
             </label>
-            <DatePicker v-model="xDateObj" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+            <DatePicker
+              v-model="xDateObj"
+              date-format="yy-mm-dd"
+              placeholder="YYYY-MM-DD"
+              class="w-full"
+            />
           </div>
         </div>
       </div>
@@ -198,7 +255,10 @@ const toast = useToast();
 
 const visible = ref(props.modelValue);
 import { watch } from "vue";
-watch(() => props.modelValue, (v) => (visible.value = v));
+watch(
+  () => props.modelValue,
+  (v) => (visible.value = v),
+);
 watch(visible, (v) => emit("update:modelValue", v));
 
 type Step = "upload" | "preview";
@@ -242,8 +302,22 @@ function reset() {
   extracting.value = false;
   vehicles.value = [];
   drivers.value = [];
-  form.value = { first_name: "", last_name: "", address: "", city: "", province: "", postal_code: "", primary_phone: "", email: "" };
-  quote.value = { current_insurer: null, current_premium: null, quoted_carrier: null, quoted_premium: null };
+  form.value = {
+    first_name: "",
+    last_name: "",
+    address: "",
+    city: "",
+    province: "",
+    postal_code: "",
+    primary_phone: "",
+    email: "",
+  };
+  quote.value = {
+    current_insurer: null,
+    current_premium: null,
+    quoted_carrier: null,
+    quoted_premium: null,
+  };
   xDateObj.value = null;
 }
 
@@ -260,7 +334,12 @@ function onDrop(event: DragEvent) {
   const file = event.dataTransfer?.files?.[0];
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".pdf")) {
-    toast.add({ severity: "warn", summary: "Wrong file type", detail: "Please drop a PDF file", life: 3000 });
+    toast.add({
+      severity: "warn",
+      summary: "Wrong file type",
+      detail: "Please drop a PDF file",
+      life: 3000,
+    });
     return;
   }
   extractPdf(file);
@@ -286,25 +365,31 @@ async function extractPdf(file: File) {
     // ── Prospect contact info from header page ────────────────────────────
     const info = extracted.prospect_info || {};
     form.value.first_name = info.first_name ?? "";
-    form.value.last_name  = info.last_name  ?? "";
-    form.value.address    = info.address    ?? "";
-    form.value.city       = info.city       ?? "";
-    form.value.province   = info.province   ?? "";
+    form.value.last_name = info.last_name ?? "";
+    form.value.address = info.address ?? "";
+    form.value.city = info.city ?? "";
+    form.value.province = info.province ?? "";
     form.value.postal_code = info.postal_code ?? "";
     form.value.primary_phone = info.phones?.[0]?.number ?? "";
-    form.value.email         = info.emails?.[0]?.email  ?? "";
+    form.value.email = info.emails?.[0]?.email ?? "";
 
     // ── Current insurer from primary driver ───────────────────────────────
-    type Driver = { first_name?: string; last_name?: string; relationship?: string; current_carrier?: string };
-    const primary = (drivers.value as Driver[])
-      .find((d) => !d.relationship || ["Self", "Applicant", "Insured"].includes(d.relationship))
-      ?? (drivers.value as Driver[])[0];
+    type Driver = {
+      first_name?: string;
+      last_name?: string;
+      relationship?: string;
+      current_carrier?: string;
+    };
+    const primary =
+      (drivers.value as Driver[]).find(
+        (d) => !d.relationship || ["Self", "Applicant", "Insured"].includes(d.relationship),
+      ) ?? (drivers.value as Driver[])[0];
     quote.value.current_insurer = primary?.current_carrier ?? null;
 
     // ── Quoted carrier & premium from rate-breakdown page ─────────────────
     const firstQuote = (extracted.quoted_premiums || [])[0] || {};
-    quote.value.quoted_carrier  = firstQuote.carrier       ?? null;
-    quote.value.quoted_premium  = firstQuote.total_premium ?? null;
+    quote.value.quoted_carrier = firstQuote.carrier ?? null;
+    quote.value.quoted_premium = firstQuote.total_premium ?? null;
     if (firstQuote.effective_date && !xDateObj.value) {
       const [y, m, d] = (firstQuote.effective_date as string).split("-").map(Number);
       xDateObj.value = new Date(y, m - 1, d);
@@ -312,7 +397,12 @@ async function extractPdf(file: File) {
 
     step.value = "preview";
   } catch {
-    toast.add({ severity: "error", summary: "Extraction Failed", detail: "Could not read the PDF", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Extraction Failed",
+      detail: "Could not read the PDF",
+      life: 4000,
+    });
   } finally {
     extracting.value = false;
   }
@@ -332,12 +422,8 @@ async function create() {
       city: form.value.city || null,
       province: form.value.province || null,
       postal_code: form.value.postal_code || null,
-      phones: form.value.primary_phone
-        ? [{ type: "home", number: form.value.primary_phone }]
-        : [],
-      emails: form.value.email
-        ? [{ type: "home", email: form.value.email }]
-        : [],
+      phones: form.value.primary_phone ? [{ type: "home", number: form.value.primary_phone }] : [],
+      emails: form.value.email ? [{ type: "home", email: form.value.email }] : [],
       status: "new",
       source: null,
     });
@@ -352,9 +438,7 @@ async function create() {
       quote_date: null,
       quote_valid_until: null,
       status: "draft",
-      notes: quote.value.quoted_carrier
-        ? `Quoted by ${quote.value.quoted_carrier}`
-        : null,
+      notes: quote.value.quoted_carrier ? `Quoted by ${quote.value.quoted_carrier}` : null,
       lob_data: {
         vehicles: vehicles.value,
         drivers: drivers.value,
@@ -372,7 +456,12 @@ async function create() {
     visible.value = false;
     router.push(`/clients/${prospect.id}`);
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to create prospect", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to create prospect",
+      life: 4000,
+    });
   } finally {
     saving.value = false;
   }

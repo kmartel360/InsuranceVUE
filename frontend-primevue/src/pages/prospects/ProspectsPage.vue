@@ -146,7 +146,8 @@
               :key="q.id"
               class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded"
               :class="quoteStatusClass(q.status)"
-            >{{ q.lob }}</span>
+              >{{ q.lob }}</span
+            >
           </div>
           <span v-else class="text-surface-300">—</span>
         </template>
@@ -158,10 +159,13 @@
           <template v-if="earliestXDate(data)">
             <span
               class="text-sm"
-              :class="daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
-                ? 'text-orange-600 font-semibold'
-                : 'text-surface-700'"
-            >{{ earliestXDate(data) }}</span>
+              :class="
+                daysUntilXDate(data) !== null && daysUntilXDate(data)! <= 30
+                  ? 'text-orange-600 font-semibold'
+                  : 'text-surface-700'
+              "
+              >{{ earliestXDate(data) }}</span
+            >
             <div v-if="daysUntilXDate(data) !== null" class="text-[10px] text-surface-400">
               {{ daysUntilXDate(data) }}d remaining
             </div>

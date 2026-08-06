@@ -4,11 +4,13 @@
 **Date**: January 16, 2026
 
 ## Overview
+
 Implemented full-stack user management system allowing administrators to manage users, roles, and passwords through a dedicated admin interface.
 
 ## Backend Implementation
 
 ### API Endpoints (app/api/user_management.py)
+
 Created 8 RESTful endpoints:
 
 1. **GET /api/users** - List all users
@@ -46,16 +48,19 @@ Created 8 RESTful endpoints:
    - Admin-only access
 
 ### Authentication & Authorization
+
 - Uses Flask `g.current_user_id` (set by auth middleware)
 - `require_admin()` helper checks both `is_admin` flag and 'admin' role
 - All endpoints protected by admin permission check
 
 ### Audit Logging
+
 - Uses existing `create_audit_log()` function
 - Logs: user_create, user_update, user_delete, user_password_reset
 - Tracks operator email and all field changes
 
 ### Registration
+
 - Blueprint registered in `app/__init__.py`
 - Imported in `app/api/__init__.py`
 - URL prefix: `/api/users`
@@ -63,7 +68,9 @@ Created 8 RESTful endpoints:
 ## Frontend Implementation
 
 ### API Service (userManagementApi.js)
+
 Complete API client with 7 methods:
+
 - `getUsers(params)` - List with filters
 - `getUser(userId)` - Get single
 - `createUser(userData)` - Create new
@@ -73,10 +80,12 @@ Complete API client with 7 methods:
 - `getRoles()` - List roles
 
 ### Admin UI Component (UserManagement.vue)
+
 **File**: `frontend-new/src/views/pages/admin/UserManagement.vue`  
 **Lines**: 650+ lines
 
 **Features**:
+
 - User table with sortable columns
 - Real-time search (email, username)
 - Filter by active status
@@ -91,8 +100,9 @@ Complete API client with 7 methods:
 - Active status toggle
 
 **Columns**:
+
 - Email
-- Username  
+- Username
 - Roles (as chips)
 - Admin status (chip)
 - Active status (chip)
@@ -100,6 +110,7 @@ Complete API client with 7 methods:
 - Actions (edit, reset password, delete)
 
 **Icons** (Remix Icons):
+
 - `ri-user-settings-line` - Main page icon
 - `ri-user-add-line` - Create button
 - `ri-search-line` - Search field
@@ -109,19 +120,23 @@ Complete API client with 7 methods:
 - `ri-user-unfollow-line` - Delete action
 
 **Validation**:
+
 - Email required
 - Password required (min 6 characters)
 - Password confirmation match
 - Unique email/username (server-side)
 
 ### Navigation (NavItems.vue)
+
 Added to Administration section:
+
 - Title: "User Management"
 - Icon: `ri-user-settings-line`
 - Path: `/admin/user-management`
 - Position: Between System Settings and Document Categories
 
 ### Routing (routes.js)
+
 ```javascript
 {
   path: 'admin/user-management',
@@ -132,6 +147,7 @@ Added to Administration section:
 ## Testing
 
 ### Test Suite (test_user_management_api.py)
+
 Created 18 comprehensive test cases:
 
 1. test_01_get_all_users - List all users
@@ -158,6 +174,7 @@ Created 18 comprehensive test cases:
 ## Configuration Changes
 
 ### Removed Deprecated Setting
+
 - Removed `certificates_folder` from `add_system_settings.py` migration
 - Updated `client_documents_folder` description to note it includes certificates
 - Total settings reduced from 31 to 30
@@ -165,12 +182,14 @@ Created 18 comprehensive test cases:
 ## Files Created/Modified
 
 ### Created Files (4):
+
 1. `app/api/user_management.py` - Backend API (370 lines)
 2. `frontend-new/src/services/userManagementApi.js` - API service (80 lines)
 3. `frontend-new/src/views/pages/admin/UserManagement.vue` - Admin UI (650+ lines)
 4. `test_user_management_api.py` - Test suite (470 lines)
 
 ### Modified Files (4):
+
 1. `app/__init__.py` - Register user_management blueprint
 2. `app/api/__init__.py` - Import user_management module
 3. `frontend-new/src/plugins/router/routes.js` - Add route
@@ -180,6 +199,7 @@ Created 18 comprehensive test cases:
 ## Key Features
 
 ### Security
+
 - Admin-only access to all endpoints
 - Cannot delete own account (prevents lockout)
 - Soft delete (users deactivated, not removed)
@@ -187,6 +207,7 @@ Created 18 comprehensive test cases:
 - Audit trail for all operations
 
 ### User Experience
+
 - Real-time search across multiple fields
 - Filtering by status and role
 - Sortable table columns
@@ -196,6 +217,7 @@ Created 18 comprehensive test cases:
 - Toast notifications for all operations
 
 ### Data Integrity
+
 - Unique email constraint
 - Unique username constraint
 - Role assignment validation
@@ -205,11 +227,13 @@ Created 18 comprehensive test cases:
 ## Usage
 
 ### Accessing User Management
+
 1. Navigate to Administration section in sidebar
 2. Click "User Management"
 3. Admin permission required
 
 ### Creating a User
+
 1. Click "Create User" button
 2. Enter email (required)
 3. Enter password (required, min 6 chars)
@@ -221,12 +245,14 @@ Created 18 comprehensive test cases:
 9. Click "Create"
 
 ### Editing a User
+
 1. Click pencil icon on user row
 2. Modify fields as needed
 3. Click "Update"
 4. Changes logged to audit trail
 
 ### Resetting Password
+
 1. Click lock icon on user row
 2. Enter new password (min 6 chars)
 3. Confirm password
@@ -234,6 +260,7 @@ Created 18 comprehensive test cases:
 5. Action logged to audit trail
 
 ### Deactivating a User
+
 1. Click user-unfollow icon on user row
 2. Review confirmation dialog
 3. Click "Deactivate"
@@ -243,6 +270,7 @@ Created 18 comprehensive test cases:
 ## API Response Examples
 
 ### List Users
+
 ```json
 {
   "data": [
@@ -271,6 +299,7 @@ Created 18 comprehensive test cases:
 ```
 
 ### Create User
+
 ```json
 {
   "message": "User created successfully",
@@ -294,11 +323,13 @@ Created 18 comprehensive test cases:
 ## Next Steps (Phase 5)
 
 ### Navigation Updates
+
 - Add admin role guards to routes
 - Show/hide admin section based on user role
 - Conditional rendering of navigation items
 
 ### Permission Enhancements
+
 - Route-level permission checks
 - Redirect non-admins from admin pages
 - Frontend role-based UI hiding
@@ -314,6 +345,6 @@ Created 18 comprehensive test cases:
 ✅ **Data Validation**: Email/username uniqueness  
 ✅ **User Experience**: Search, filter, pagination  
 ✅ **Icons**: All Remix Icons (ri-*)  
-✅ **Testing**: 18 test cases created  
+✅ **Testing**: 18 test cases created
 
 **Phase 4 is production-ready for user management!**

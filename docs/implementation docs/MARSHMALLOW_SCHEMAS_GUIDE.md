@@ -154,11 +154,11 @@ from app.api.schemas import ApplicationTypeListSchema
 def list_application_types():
     page = request.args.get('page', 1, type=int)
     limit = request.args.get('limit', 50, type=int)
-    
+
     query = ApplicationType.query.filter_by(is_active=True)
     total = query.count()
     app_types = query.offset((page - 1) * limit).limit(limit).all()
-    
+
     # Use list wrapper schema
     schema = ApplicationTypeListSchema()
     response = schema.dump({
@@ -167,7 +167,7 @@ def list_application_types():
         'page': page,
         'limit': limit
     })
-    
+
     return jsonify(response)
 ```
 
@@ -181,18 +181,18 @@ from marshmallow import ValidationError
 @api.route('/api/components', methods=['POST'])
 def create_component():
     schema = ComponentLibrarySchema()
-    
+
     try:
         # Load and validate
         component = schema.load(request.get_json())
-        
+
         # Save
         db.session.add(component)
         db.session.commit()
-        
+
         # Return created object
         return jsonify(schema.dump(component)), 201
-        
+
     except ValidationError as err:
         return jsonify({'errors': err.messages}), 400
 ```
@@ -204,15 +204,15 @@ def create_component():
 def update_component(id):
     component = ComponentLibrary.query.get_or_404(id)
     schema = ComponentLibrarySchema()
-    
+
     try:
         # Load with partial=True to allow partial updates
         data = schema.load(request.get_json(), instance=component, partial=True)
-        
+
         db.session.commit()
-        
+
         return jsonify(schema.dump(component))
-        
+
     except ValidationError as err:
         return jsonify({'errors': err.messages}), 400
 ```
@@ -298,10 +298,10 @@ def test_component_serialization():
         field_schema={'fields': []},
         is_active=True
     )
-    
+
     schema = ComponentLibrarySchema()
     result = schema.dump(component)
-    
+
     assert result['code'] == 'test_component'
     assert result['component_type'] == 'form'
     assert 'reusability_info' in result
@@ -318,9 +318,9 @@ def test_create_component_api(client):
         'component_type': 'form',
         'field_schema': {'fields': [{'name': 'test', 'type': 'text'}]}
     }
-    
+
     response = client.post('/api/components', json=data)
-    
+
     assert response.status_code == 201
     assert response.json['code'] == 'new_component'
     assert 'id' in response.json
@@ -376,9 +376,9 @@ results = schema.dump(components)
 def paginated_response(query, page, limit, schema_class):
     total = query.count()
     items = query.offset((page - 1) * limit).limit(limit).all()
-    
+
     schema = schema_class(many=True)
-    
+
     return {
         'items': schema.dump(items),
         'total': total,

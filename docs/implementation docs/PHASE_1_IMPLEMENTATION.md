@@ -27,17 +27,22 @@ Phase 1 uses proper Marshmallow schemas instead of manual `to_dict()` methods fo
 ### Schema Features
 
 #### 1. Auto-field Mapping
+
 Uses `ma.SQLAlchemySchema` with `ma.auto_field()` for automatic field inference from model columns.
 
 #### 2. JSON Field Handling
+
 Raw JSON columns are properly serialized using `fields.Raw()`:
+
 - `field_schema` (ComponentLibrary)
 - `enabled_sections` (ApplicationType)
 - `placeholder_map` (all models)
 - `conditional_logic` (SectionComponent)
 
 #### 3. Validation
+
 Built-in validation for enums and constraints:
+
 ```python
 component_type = ma.auto_field(
     validate=validate.OneOf(['form', 'table', 'repeater', 'conditional'])
@@ -45,7 +50,9 @@ component_type = ma.auto_field(
 ```
 
 #### 4. Calculated Fields
+
 Custom `fields.Method()` for computed values:
+
 - `ComponentLibrarySchema.reusability_info` - Usage statistics
 - `ApplicationSectionSchema.component_count` - Count of components
 - `ApplicationSectionSchema.has_required_components` - Boolean check
@@ -55,18 +62,22 @@ Custom `fields.Method()` for computed values:
 - `ApplicationTypeSchema.wizard_summary` - Complete wizard config
 
 #### 5. Nested Relationships
+
 Proper handling of foreign keys and relationships:
+
 ```python
 template = fields.Nested('CommercialDocumentTemplateSchema', dump_only=True)
 components = fields.Nested('ComponentLibrarySchema', many=True, dump_only=True)
 ```
 
 #### 6. Circular Reference Protection
+
 Excludes nested relationships to prevent infinite loops:
+
 ```python
 parent = fields.Nested(
-    'CommercialDocumentTemplateSchema', 
-    dump_only=True, 
+    'CommercialDocumentTemplateSchema',
+    dump_only=True,
     exclude=('parent', 'versions')
 )
 ```
@@ -74,6 +85,7 @@ parent = fields.Nested(
 ### Schema Usage Examples
 
 #### Serialize Single Object
+
 ```python
 from app.api.schemas import ApplicationTypeSchema
 from models import ApplicationType
@@ -85,6 +97,7 @@ result = schema.dump(app_type)
 ```
 
 #### Serialize Multiple Objects
+
 ```python
 from app.api.schemas import ComponentLibrarySchema
 from models import ComponentLibrary
@@ -96,6 +109,7 @@ results = schema.dump(components)
 ```
 
 #### Deserialize and Validate
+
 ```python
 from app.api.schemas import ComponentLibrarySchema
 
@@ -112,6 +126,7 @@ db.session.commit()
 ```
 
 #### Partial Serialization
+
 ```python
 from app.api.schemas import ApplicationTypeSchema
 
@@ -122,23 +137,24 @@ result = schema.dump(app_type)
 
 ### Available Schemas
 
-| Schema Name | Model | Purpose |
-|------------|-------|---------|
-| `CommercialDocumentTemplateSchema` | CommercialDocumentTemplate | Template serialization |
-| `ComponentLibrarySchema` | ComponentLibrary | Component serialization with reusability info |
-| `ApplicationSectionSchema` | ApplicationSection | Section serialization with component count |
-| `SectionComponentSchema` | SectionComponent | Junction table records |
-| `CoverageTypeSchema` | CoverageType | Coverage serialization with dependencies |
-| `ApplicationTypeSchema` | ApplicationType | Application type with full wizard config |
-| `CommercialDocumentTemplateListSchema` | - | List response wrapper |
-| `ComponentLibraryListSchema` | - | List response wrapper |
-| `ApplicationSectionListSchema` | - | List response wrapper |
-| `CoverageTypeListSchema` | - | List response wrapper |
-| `ApplicationTypeListSchema` | - | List response wrapper |
+| Schema Name                            | Model                      | Purpose                                       |
+| -------------------------------------- | -------------------------- | --------------------------------------------- |
+| `CommercialDocumentTemplateSchema`     | CommercialDocumentTemplate | Template serialization                        |
+| `ComponentLibrarySchema`               | ComponentLibrary           | Component serialization with reusability info |
+| `ApplicationSectionSchema`             | ApplicationSection         | Section serialization with component count    |
+| `SectionComponentSchema`               | SectionComponent           | Junction table records                        |
+| `CoverageTypeSchema`                   | CoverageType               | Coverage serialization with dependencies      |
+| `ApplicationTypeSchema`                | ApplicationType            | Application type with full wizard config      |
+| `CommercialDocumentTemplateListSchema` | -                          | List response wrapper                         |
+| `ComponentLibraryListSchema`           | -                          | List response wrapper                         |
+| `ApplicationSectionListSchema`         | -                          | List response wrapper                         |
+| `CoverageTypeListSchema`               | -                          | List response wrapper                         |
+| `ApplicationTypeListSchema`            | -                          | List response wrapper                         |
 
 ### List Response Wrappers
 
 For paginated API responses:
+
 ```python
 from app.api.schemas import ApplicationTypeListSchema
 
@@ -155,11 +171,13 @@ result = schema.dump(response)
 ### Testing Schemas
 
 Run the schema test suite:
+
 ```bash
 python scripts/test_phase1_schemas.py
 ```
 
 This verifies:
+
 - ✓ All fields serialize correctly
 - ✓ Calculated fields compute properly
 - ✓ Validation catches invalid data
@@ -175,6 +193,7 @@ This verifies:
 ### New Tables Created
 
 #### 1. `commercial_document_templates`
+
 Stores uploadable Word document templates with auto-detected placeholders.
 
 ```sql
@@ -200,6 +219,7 @@ CREATE TABLE commercial_document_templates (
 **Indexes**: category, is_active, uploaded_at
 
 #### 2. `component_library`
+
 Stores reusable UI components (granular building blocks).
 
 ```sql
@@ -225,6 +245,7 @@ CREATE TABLE component_library (
 **Indexes**: code (unique), component_type, is_active
 
 **Sample Components Seeded**:
+
 - `broker_info_form` - Broker name, branch, contact details
 - `insured_details_form` - Business name, ARIB, type
 - `address_form` - Street, city, province, postal code (reusable!)
@@ -234,6 +255,7 @@ CREATE TABLE component_library (
 - `deductible_selector` - Dropdown for deductible amounts
 
 #### 3. `application_sections`
+
 High-level sections composed of components.
 
 ```sql
@@ -256,6 +278,7 @@ CREATE TABLE application_sections (
 **Indexes**: code (unique), category, is_active
 
 **Sample Sections Seeded**:
+
 - `business_info` - Broker, insured, address (priority 1)
 - `operations` - Revenue breakdown, subcontracting (priority 2)
 - `location` - Business location, building details (priority 3)
@@ -266,6 +289,7 @@ CREATE TABLE application_sections (
 - `high_hazard` - Special exposure operations (priority 8)
 
 #### 4. `section_components`
+
 Junction table linking sections to their component building blocks.
 
 ```sql
@@ -283,14 +307,16 @@ CREATE TABLE section_components (
 **Indexes**: section_id, component_id
 
 **Sample Links Created**:
+
 - Business Info → Broker Info Form (position 1, required)
 - Business Info → Insured Details Form (position 2, required)
 - Business Info → Address Form (position 3, required)
 - Operations → Revenue Breakdown Table (position 1, required)
 - Operations → Subcontracting Details (position 2, optional)
-- Location → Address Form (position 1, required) *(same component, reused!)*
+- Location → Address Form (position 1, required) _(same component, reused!)_
 
 #### 5. `coverage_types`
+
 Available coverage sections (composed of components).
 
 ```sql
@@ -316,12 +342,14 @@ CREATE TABLE coverage_types (
 **Indexes**: code (unique), category, is_active
 
 **Sample Coverages Seeded**:
+
 - `property` - Building, equipment, business interruption (standalone)
 - `liability` - CGL, products/completed ops, umbrella (standalone)
 - `crime` - Employee dishonesty, forgery, theft (requires property)
 - `cyber` - Data breach, network security (optional)
 
 #### 6. `application_types`
+
 Commercial application type configurations.
 
 ```sql
@@ -349,13 +377,19 @@ CREATE TABLE application_types (
 **Sample Application Types Seeded**:
 
 ##### Contractors (With Business Location)
+
 ```json
 {
   "code": "contractor_with_location",
   "enabled_sections": [
-    "business_info", "operations", "location", 
-    "insurance_history", "coverage", "employees", 
-    "additional_parties", "high_hazard"
+    "business_info",
+    "operations",
+    "location",
+    "insurance_history",
+    "coverage",
+    "employees",
+    "additional_parties",
+    "high_hazard"
   ],
   "required_sections": ["business_info", "operations", "coverage"],
   "optional_sections": ["high_hazard"],
@@ -365,13 +399,17 @@ CREATE TABLE application_types (
 ```
 
 ##### Contractors (No Business Location)
+
 ```json
 {
   "code": "contractor_no_location",
   "enabled_sections": [
-    "business_info", "operations", 
-    "insurance_history", "coverage", 
-    "employees", "additional_parties"
+    "business_info",
+    "operations",
+    "insurance_history",
+    "coverage",
+    "employees",
+    "additional_parties"
   ],
   "required_sections": ["business_info", "operations", "coverage"],
   "available_coverages": ["property", "liability", "crime", "cyber"],
@@ -386,6 +424,7 @@ CREATE TABLE application_types (
 ### Updated Tables
 
 #### `commercial_applications`
+
 Added 4 new columns for modular system support:
 
 ```sql
@@ -409,91 +448,103 @@ ADD COLUMN enabled_coverages JSON;  -- Coverages user selected
 ## Models Added to models.py
 
 ### 1. CommercialDocumentTemplate
+
 ```python
 class CommercialDocumentTemplate(db.Model):
     __tablename__ = "commercial_document_templates"
     # ... 15 columns total
-    
+
     # Serialization: Use CommercialDocumentTemplateSchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `CommercialDocumentTemplateSchema`
+
 - Includes nested `parent` and `versions` relationships
 - Auto-dumps placeholders JSON array
 - Excludes circular references in nested objects
 
 ### 2. ComponentLibrary
+
 ```python
 class ComponentLibrary(db.Model):
     __tablename__ = "component_library"
     # ... 14 columns total
-    
+
     # Serialization: Use ComponentLibrarySchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `ComponentLibrarySchema`
+
 - Calculated field: `reusability_info` (usage count, is_reusable flag)
 - Validates component_type: 'form', 'table', 'repeater', 'conditional'
 - Auto-serializes JSON fields: field_schema, placeholder_map, default_props
 
 ### 3. ApplicationSection
+
 ```python
 class ApplicationSection(db.Model):
     __tablename__ = "application_sections"
     # ... 11 columns total
-    
+
     # Relationship: many-to-many with ComponentLibrary via section_components
     components = db.relationship("ComponentLibrary", secondary="section_components")
-    
+
     # Serialization: Use ApplicationSectionSchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `ApplicationSectionSchema`
+
 - Nested relationships: `components` (many), `component_links` (junction records)
 - Calculated fields: `component_count`, `has_required_components`
 - Category validation: 'core', 'coverage', 'exposure'
 
 ### 4. SectionComponent
+
 ```python
 class SectionComponent(db.Model):
     __tablename__ = "section_components"
     # Junction table
     # ... 6 columns total
-    
+
     # Serialization: Use SectionComponentSchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `SectionComponentSchema`
+
 - Can nest full `component` object when needed
 - Includes conditional_logic JSON for display rules
 
 ### 5. CoverageType
+
 ```python
 class CoverageType(db.Model):
     __tablename__ = "coverage_types"
     # ... 14 columns total
-    
+
     # Serialization: Use CoverageTypeSchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `CoverageTypeSchema`
+
 - Calculated field: `dependency_info` (standalone status, requirements, conflicts)
 - Category validation: 'property', 'liability', 'crime', 'cyber'
 - Auto-serializes JSON arrays: component_ids, requires_coverages, conflicts_with
 
 ### 6. ApplicationType
+
 ```python
 class ApplicationType(db.Model):
     __tablename__ = "application_types"
     # ... 14 columns total
-    
+
     # Relationship
     template = db.relationship("CommercialDocumentTemplate")
-    
+
     # Serialization: Use ApplicationTypeSchema from app.api.schemas
 ```
 
 **Marshmallow Schema**: `ApplicationTypeSchema`
+
 - Most complex schema with multiple calculated fields:
   - `section_details`: Full section info with required/optional flags
   - `coverage_details`: Coverage info with default flags
@@ -502,6 +553,7 @@ class ApplicationType(db.Model):
 - Auto-serializes JSON arrays: enabled_sections, available_coverages, step_order
 
 ### Updated: CommercialApplication
+
 ```python
 class CommercialApplication(db.Model):
     # NEW columns:
@@ -509,7 +561,7 @@ class CommercialApplication(db.Model):
     template_id = db.Column(db.Integer, ...)
     enabled_sections = db.Column(db.JSON)
     enabled_coverages = db.Column(db.JSON)
-    
+
     # NEW relationships:
     app_type = db.relationship("ApplicationType", ...)
     template = db.relationship("CommercialDocumentTemplate", ...)
@@ -548,6 +600,7 @@ Reverses all changes in proper order (removes FKs, drops columns, drops tables).
 **File**: `scripts/seed_modular_system.py`
 
 **Usage**:
+
 ```bash
 python scripts/seed_modular_system.py
 ```
@@ -593,22 +646,26 @@ python scripts/seed_modular_system.py
 ## How to Apply This Phase
 
 ### Step 1: Run Migration
+
 ```bash
 cd "D:\Insurance Client Management"
 alembic upgrade head
 ```
 
 Expected output:
+
 ```
 INFO  [alembic.runtime.migration] Running upgrade a8b2b7c38e4c -> b1b7f0612cf0, add_modular_commercial_document_system_tables
 ```
 
 ### Step 2: Seed Data
+
 ```bash
 python scripts/seed_modular_system.py
 ```
 
 Expected output:
+
 ```
 === Seeding Commercial Document Templates ===
   + Added template: Contractors (With Business Location)
@@ -618,6 +675,7 @@ Expected output:
 ```
 
 ### Step 3: Verify Tables
+
 ```bash
 python
 >>> from app import create_app
@@ -630,6 +688,7 @@ python
 Should include: `commercial_document_templates`, `component_library`, `application_sections`, `section_components`, `coverage_types`, `application_types`
 
 ### Step 4: Verify Data
+
 ```python
 from models import *
 
@@ -663,6 +722,7 @@ address_form Component (ID: 3)
 ```
 
 **Benefits**:
+
 - Define once, use everywhere
 - Update in one place, changes everywhere
 - Consistent UX across all forms
@@ -673,16 +733,19 @@ address_form Component (ID: 3)
 ## Backward Compatibility
 
 ### Existing Applications
+
 - All existing `CommercialApplication` records continue to work
 - They use the `application_type` VARCHAR field (legacy)
 - No data migration needed
 
 ### New Applications
+
 - Will use `application_type_id` INTEGER (modular system)
 - Will reference `ApplicationType` and `CommercialDocumentTemplate`
 - Will track `enabled_sections` and `enabled_coverages`
 
 ### Transition Strategy
+
 - Feature flag: `USE_MODULAR_SYSTEM` (default: false)
 - When false: Use old hardcoded wizard (ApplicationWizard.vue)
 - When true: Use new dynamic wizard (DynamicWizard.vue)
@@ -740,6 +803,7 @@ frontend-new/src/views/commercial-applications/
 ## What This Enables
 
 ### Before (Current System)
+
 ```
 To add "Contractors (No Location)":
 1. Create Step5Premises.vue with conditional logic (2 hours)
@@ -751,6 +815,7 @@ Total: ~10 hours of development
 ```
 
 ### After (Modular System)
+
 ```
 To add "Contractors (No Location)":
 1. Admin UI → New Application Type
@@ -774,9 +839,10 @@ Total: 5 minutes of configuration
 ## Testing Phase 1
 
 ### Database Tests
+
 ```sql
 -- Verify tables exist
-SELECT name FROM sqlite_master WHERE type='table' 
+SELECT name FROM sqlite_master WHERE type='table'
 AND name LIKE '%commercial%' OR name LIKE '%component%' OR name LIKE '%section%';
 
 -- Count records
@@ -795,6 +861,7 @@ GROUP BY s.code;
 ```
 
 ### Model Tests
+
 ```python
 # Test template relationship
 app_type = ApplicationType.query.filter_by(code='contractor_with_location').first()
@@ -814,12 +881,14 @@ print(f"Used in {len(address_component.sections)} sections")  # Should be 2
 ## Known Issues
 
 ### 1. Template Placeholder Auto-Detection
+
 - **Status**: Not yet implemented
 - **Impact**: `placeholder_count` and `placeholders` columns are 0 and [] for now
 - **Solution**: Phase 2 will add `TemplateEngine.extract_placeholders()` method
 - **Workaround**: Can be manually updated later
 
 ### 2. Admin Blueprint Warning
+
 - **Status**: Flask-Admin has duplicate blueprint name 'user'
 - **Impact**: None - migration still runs successfully
 - **Solution**: Will be fixed in separate admin refactor
@@ -913,6 +982,7 @@ commercial_applications
 ## Success Metrics
 
 ### Phase 1 Goals
+
 - ✅ Database schema designed and implemented
 - ✅ Models created with relationships
 - ✅ Migration created and tested
@@ -923,6 +993,7 @@ commercial_applications
 - ✅ Documentation complete
 
 ### Deliverables
+
 - ✅ 6 new models
 - ✅ 6 new tables
 - ✅ 1 complete migration
@@ -933,6 +1004,7 @@ commercial_applications
 - ✅ 2 documentation files
 
 ### Schema Features Implemented
+
 - ✅ Auto-field mapping from SQLAlchemy models
 - ✅ JSON field serialization (field_schema, enabled_sections, etc.)
 - ✅ Enum validation (component_type, category, etc.)

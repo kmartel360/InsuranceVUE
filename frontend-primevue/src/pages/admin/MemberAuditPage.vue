@@ -70,7 +70,9 @@
             total === 1 ? "" : "s"
           }}
           <span v-if="selected.length > 0" class="text-surface-400">
-            — {{ selected.length }} selected<span v-if="selected.length === 1">, select one more to merge</span>
+            — {{ selected.length }} selected<span v-if="selected.length === 1"
+              >, select one more to merge</span
+            >
           </span>
         </p>
         <Button
@@ -197,7 +199,12 @@ import MergeMemberDialog from "@/components/members/MergeMemberDialog.vue";
 import { clientsApi, type AuditMemberRow, type MergeCandidate } from "@/services/clientsApi";
 
 type LinkStatus = "any" | "linked" | "unlinked";
-type MissingFlagKey = "missing_phone" | "missing_email" | "missing_address" | "missing_dob" | "missing_account";
+type MissingFlagKey =
+  | "missing_phone"
+  | "missing_email"
+  | "missing_address"
+  | "missing_dob"
+  | "missing_account";
 
 const linkStatusOptions = [
   { label: "Any", value: "any" },
@@ -300,4 +307,3 @@ watch([linkStatus, flags, includeDriverOnly], () => {
 
 onMounted(load);
 </script>
-

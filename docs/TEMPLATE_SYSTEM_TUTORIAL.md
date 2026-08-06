@@ -200,14 +200,14 @@ Description of Operations: {{ operations_description }}
 
 The system can pull data from these tables:
 
-| Table | Description | Requires |
-|-------|-------------|----------|
-| **client** | Client information (name, address, contact details) | client_code |
-| **policy** | Policy details (number, dates, premium) | policy_id |
-| **contact** | Primary contact information | policy_id |
-| **insurance_company** | Insurer details | policy_id |
-| **commercial_coverage** | Commercial insurance coverage | policy_id |
-| **policy_type** | Type/line of business | policy_id |
+| Table                   | Description                                         | Requires    |
+| ----------------------- | --------------------------------------------------- | ----------- |
+| **client**              | Client information (name, address, contact details) | client_code |
+| **policy**              | Policy details (number, dates, premium)             | policy_id   |
+| **contact**             | Primary contact information                         | policy_id   |
+| **insurance_company**   | Insurer details                                     | policy_id   |
+| **commercial_coverage** | Commercial insurance coverage                       | policy_id   |
+| **policy_type**         | Type/line of business                               | policy_id   |
 
 ### Common Fields by Table
 
@@ -309,6 +309,7 @@ These fields are **always available** in every template without mapping or manua
 ```
 
 **Example usage:**
+
 ```
 Issue Date: {{ current_date }}
 Certificate issued on {{ today }}
@@ -371,15 +372,18 @@ Behind the scenes, mappings are stored as JSON:
 For JSON columns like `commercial_coverage.liability_data`, use dot notation:
 
 **Template Variable:**
+
 ```
 {{ general_aggregate }}
 ```
 
 **Field Mapping:**
+
 - Source Table: `commercial_coverage`
 - Source Field: `liability_data.general_aggregate`
 
 The system automatically:
+
 1. Queries the commercial_coverage table
 2. Gets the `liability_data` column (JSON)
 3. Extracts the `general_aggregate` value
@@ -465,7 +469,7 @@ Drivers:
 {% endfor %}
 ```
 
-*Note: Loops require custom data passed as arrays*
+_Note: Loops require custom data passed as arrays_
 
 ### Filters
 
@@ -509,6 +513,7 @@ Word tables work perfectly:
 **Problem**: `{{ client_name }}` shows as empty or error
 
 **Solutions**:
+
 1. Check field mapping - is it mapped to correct table/field?
 2. Check data exists - does the client have a first_name in DB?
 3. Check spelling - variable name must match exactly
@@ -519,6 +524,7 @@ Word tables work perfectly:
 **Problem**: Can't generate document
 
 **Solutions**:
+
 1. Check template settings - "Requires Policy" enabled?
 2. Select a policy before generating
 3. Or uncheck "Requires Policy" in template settings
@@ -528,6 +534,7 @@ Word tables work perfectly:
 **Problem**: `{{ general_aggregate }}` is empty but data exists
 
 **Solutions**:
+
 1. Check field path uses dot notation: `liability_data.general_aggregate`
 2. Verify JSON structure in database matches path
 3. Check JSON is valid (not corrupted)
@@ -537,6 +544,7 @@ Word tables work perfectly:
 **Problem**: Formatting broken in generated document
 
 **Solutions**:
+
 1. Don't use Word's "Track Changes" in template
 2. Avoid complex nested tables
 3. Test with simple template first
@@ -547,6 +555,7 @@ Word tables work perfectly:
 **Problem**: Can't upload template file
 
 **Solutions**:
+
 1. Check file size < 10MB
 2. Verify `.docx` format (not `.doc` or `.pdf`)
 3. Close file in Word before uploading
@@ -557,6 +566,7 @@ Word tables work perfectly:
 **Problem**: No variables shown after upload
 
 **Solutions**:
+
 1. Check syntax: `{{ variable }}` not `{variable}` or `{{variable}}`
 2. Variables must be in document body (not header/footer)
 3. No spaces: `{{variable}}` works, `{{ variable }}` better
@@ -645,21 +655,22 @@ Date: {{ issue_date }}
 
 **Database-Mapped Fields:**
 
-| Variable | Source Table | Source Field |
-|----------|--------------|--------------|
-| client_name | client | first_name |
-| client_address | client | street_address |
-| client_city | client | city |
-| client_province | client | province |
-| client_postal_code | client | postal_code |
-| client_phone | client | phone_number |
-| effective_date | policy | effective_date |
-| expiry_date | policy | expiry_date |
-| policy_number | policy | policy_number |
-| premium_amount | policy | premium_amount |
-| insurance_company_name | insurance_company | name |
+| Variable               | Source Table      | Source Field   |
+| ---------------------- | ----------------- | -------------- |
+| client_name            | client            | first_name     |
+| client_address         | client            | street_address |
+| client_city            | client            | city           |
+| client_province        | client            | province       |
+| client_postal_code     | client            | postal_code    |
+| client_phone           | client            | phone_number   |
+| effective_date         | policy            | effective_date |
+| expiry_date            | policy            | expiry_date    |
+| policy_number          | policy            | policy_number  |
+| premium_amount         | policy            | premium_amount |
+| insurance_company_name | insurance_company | name           |
 
 **Custom Fields (Unmapped):**
+
 - vehicle_description (user enters each time)
 - vin (user enters each time)
 - collision_deductible (user enters each time)
@@ -667,6 +678,7 @@ Date: {{ issue_date }}
 - agent_name (user enters each time)
 
 **Automatic Fields (always available):**
+
 - current_date (auto-populated with today's datnters each time)
 - agent_name (user enters each time)
 
@@ -690,8 +702,9 @@ Date: {{ issue_date }}
 ### 5. Result
 
 Generated document automatically includes:
+
 - ✅ Client name from database
-- ✅ Client address from database  
+- ✅ Client address from database
 - ✅ Policy dates from database
 - ✅ Insurance company from database
 - ✅ Current date automatically inserted

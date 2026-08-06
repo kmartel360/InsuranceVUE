@@ -3,22 +3,28 @@
 Base path: `/api/policy-events`
 
 ## Auth
+
 Requires JWT-loaded user.
 
 Example error (401):
+
 ```json
-{"error":"Authentication required","message":"Please provide a valid authentication token"}
+{ "error": "Authentication required", "message": "Please provide a valid authentication token" }
 ```
 
 ## POST /api/policy-events
+
 Creates a new PolicyEvent.
 
 This route has two major modes:
+
 - **NBS**: creates a new Policy + event (composite response)
 - **Non-NBS**: creates an event against an existing Policy (composite response)
 
 ### Common validation error
+
 Example error (400, empty body):
+
 ```json
 {
   "error": "No data provided"
@@ -26,7 +32,9 @@ Example error (400, empty body):
 ```
 
 ### NBS (new policy)
+
 Example request:
+
 ```json
 {
   "transaction_type": "NBS",
@@ -42,6 +50,7 @@ Example request:
 ```
 
 Example response (201):
+
 ```json
 {
   "event": {
@@ -71,7 +80,9 @@ Example response (201):
 ```
 
 ### Non-NBS (existing policy)
+
 Example request:
+
 ```json
 {
   "transaction_type": "PCH",
@@ -85,6 +96,7 @@ Example request:
 ```
 
 Example response (201):
+
 ```json
 {
   "event": {
@@ -108,11 +120,13 @@ Example response (201):
 ```
 
 ## PUT /api/policy-events/{id}
+
 Updates a policy event and rebuilds the policy state.
 
 Gotcha: `statement_month` is stored/returned as `YYYY-MM` (string).
 
 Example request:
+
 ```json
 {
   "premium": 1400.0
@@ -120,6 +134,7 @@ Example request:
 ```
 
 Example response (200):
+
 ```json
 {
   "event": {
@@ -138,9 +153,11 @@ Example response (200):
 ```
 
 ## DELETE /api/policy-events/{id}
+
 Deletion has business rules, especially for NBS/RWL.
 
 Example error (400, attempting to delete NBS with other events present):
+
 ```json
 {
   "error": "Cannot delete NBS event",
@@ -149,6 +166,7 @@ Example error (400, attempting to delete NBS with other events present):
 ```
 
 Example response (200, non-NBS deleted; policy remains):
+
 ```json
 {
   "message": "Event deleted successfully",
@@ -165,6 +183,7 @@ Example response (200, non-NBS deleted; policy remains):
 ```
 
 Example response (200, NBS deleted; policy deleted too):
+
 ```json
 {
   "deleted_policy_id": 392,

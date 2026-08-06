@@ -3,23 +3,32 @@
 ## Phase status (1–6)
 
 ### Phase 1: Bootstrap core Memory Bank files + task system
+
 Done:
+
 - [tasks/_index.md](tasks/_index.md)
 
 ### Phase 2: Create the API catalog + the top contract pages
+
 Done.
 
 ### Phase 3: Add “Model Rules” docs
+
 Done:
+
 - [models/model-rules.md](models/model-rules.md)
 
 ### Phase 4: Add integration specs
+
 Done:
+
 - [integrations/environment-and-base-url.md](integrations/environment-and-base-url.md)
 - [integrations/error-handling.md](integrations/error-handling.md)
 
 ### Phase 5: Add feature docs
+
 Done:
+
 - [features/budget-monthly-breakdown.md](features/budget-monthly-breakdown.md)
 - [features/commercial-application-wizard.md](features/commercial-application-wizard.md) ✅ **COMPLETED**
   - **Status**: ✅ Complete - All 8 Steps Implemented with Full Document Integration
@@ -27,11 +36,11 @@ Done:
   - Complete backend API: CRUD + duplicate + generate + download endpoints
   - Word document generation with 350+ placeholder replacements
   - **Document Management Integration** (January 23, 2026):
-    * Created "Commercial Application" DocumentCategory (ID: 25)
-    * Generator creates Document records with metadata
-    * Download endpoint via Document Management System
-    * Full audit trail and categorization
-    * Tool floater placeholders shortened for Word compatibility
+    - Created "Commercial Application" DocumentCategory (ID: 25)
+    - Generator creates Document records with metadata
+    - Download endpoint via Document Management System
+    - Full audit trail and categorization
+    - Tool floater placeholders shortened for Word compatibility
   - 220+ field mappings with checkbox formatting
   - Frontend wizard with step navigation and validation
   - Save as draft and submit workflows
@@ -57,6 +66,8 @@ Done:
   - All tests passing (9 API test suites, 5 certificate refactoring tests)
 
 ### Phase 6: Operationalize maintenance
+
 Done:
+
 - [maintenance/pr-checklist.md](maintenance/pr-checklist.md)
 - [maintenance/update-ritual.md](maintenance/update-ritual.md)

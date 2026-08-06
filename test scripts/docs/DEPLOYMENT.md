@@ -1,9 +1,11 @@
 # Production Deployment Guide
 
 ## Overview
+
 This guide covers deploying the Insurance Client Management system to production using Docker, PostgreSQL, and Cloudflare Tunnel on an Unraid server.
 
 ## Prerequisites
+
 - Docker and Docker Compose installed
 - GitHub account with Docker Hub access
 - PostgreSQL 15 client tools (for migrations)
@@ -12,6 +14,7 @@ This guide covers deploying the Insurance Client Management system to production
 ## 1. Prepare Production Environment
 
 ### 1.1 Generate Secure Keys
+
 ```bash
 # Generate SECRET_KEY
 python -c "import secrets; print(secrets.token_hex(32))"
@@ -24,7 +27,9 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 ### 1.2 Update .env.production
+
 Copy `.env.production` to your server and update all values:
+
 ```bash
 SECRET_KEY=<generated-secret-key>
 SECURITY_PASSWORD_SALT=<generated-salt>
@@ -39,13 +44,16 @@ CLOUDFLARE_TUNNEL_TOKEN=<optional-cloudflare-token>
 ## 2. Data Migration from SQLite to PostgreSQL
 
 ### 2.1 Backup Current SQLite Data
+
 ```bash
 # Export SQLite data to JSON
 python migrate_data.py export
 ```
+
 This creates a timestamped backup file: `backup_YYYYMMDD_HHMMSS.json`
 
 ### 2.2 Start PostgreSQL Container
+
 ```bash
 # Start only the database
 docker-compose --env-file .env.production up -d db
@@ -55,6 +63,7 @@ docker-compose --env-file .env.production exec db pg_isready -U insurance_user
 ```
 
 ### 2.3 Import Data to PostgreSQL
+
 ```bash
 # Import JSON backup to PostgreSQL
 python migrate_data.py import
@@ -64,12 +73,13 @@ python migrate_data.py
 ```
 
 ### 2.4 Verify Data Migration
+
 ```bash
 # Connect to PostgreSQL
 docker-compose --env-file .env.production exec db psql -U insurance_user -d insurance_db
 
 # Check table counts
-SELECT 
+SELECT
     schemaname,
     tablename,
     (SELECT COUNT(*) FROM quote.tablename) as row_count
@@ -84,11 +94,14 @@ ORDER BY tablename;
 ## 3. GitHub Actions Setup
 
 ### 3.1 Configure GitHub Secrets
+
 In your GitHub repository settings (Settings → Secrets and variables → Actions):
+
 - `DOCKERHUB_USERNAME`: Your Docker Hub username
 - `DOCKERHUB_TOKEN`: Docker Hub access token (create at https://hub.docker.com/settings/security)
 
 ### 3.2 Trigger Build
+
 ```bash
 # Push to main branch to trigger automatic build
 git push origin main
@@ -98,13 +111,16 @@ git push origin main
 ```
 
 ### 3.3 Verify Images
+
 Check Docker Hub for new images:
+
 - `<username>/insurance_backend:latest`
 - `<username>/insurance_frontend:latest`
 
 ## 4. Deploy with Docker Compose
 
 ### 4.1 Pull Latest Images
+
 ```bash
 # Pull both images
 docker pull <username>/insurance_backend:latest
@@ -112,6 +128,7 @@ docker pull <username>/insurance_frontend:latest
 ```
 
 ### 4.2 Start All Services
+
 ```bash
 # Start all services
 docker-compose --env-file .env.production up -d
@@ -124,6 +141,7 @@ docker-compose --env-file .env.production logs -f
 ```
 
 ### 4.3 Verify Services
+
 ```bash
 # Check backend health
 curl http://localhost:5000/api/health
@@ -135,22 +153,27 @@ curl http://localhost:8080
 ## 5. Cloudflare Tunnel Setup (Optional)
 
 ### 5.1 Create Tunnel
+
 1. Go to Cloudflare Zero Trust Dashboard
 2. Navigate to Access → Tunnels
 3. Create a new tunnel: "insurance-app"
 4. Copy the tunnel token
 
 ### 5.2 Update .env.production
+
 ```bash
 CLOUDFLARE_TUNNEL_TOKEN=<your-tunnel-token>
 ```
 
 ### 5.3 Configure Public Hostname
+
 In Cloudflare dashboard:
+
 - **Public hostname**: `insurance.yourdomain.com`
 - **Service**: `http://frontend:80`
 
 ### 5.4 Enable Cloudflare Service
+
 ```bash
 # Uncomment cloudflared service in docker-compose.yml
 # Then restart
@@ -160,11 +183,13 @@ docker-compose --env-file .env.production up -d cloudflared
 ## 6. Create Admin User
 
 ### 6.1 Connect to Database
+
 ```bash
 docker-compose --env-file .env.production exec db psql -U insurance_user -d insurance_db
 ```
 
 ### 6.2 Create User
+
 ```sql
 -- Generate password hash (use bcrypt with 12 rounds)
 -- Use a tool or Python:
@@ -185,7 +210,7 @@ SELECT id FROM "user" WHERE email = 'admin@yourcompany.com';
 
 -- Create personal info
 INSERT INTO personal_info (
-    user_id, first_name, last_name, phone, 
+    user_id, first_name, last_name, phone,
     address, city, province, postal_code, country
 )
 VALUES (
@@ -205,6 +230,7 @@ VALUES (
 ```
 
 Or use Python script:
+
 ```bash
 docker-compose --env-file .env.production exec backend python -c "
 from app import create_app, db
@@ -223,7 +249,7 @@ with app.app_context():
     )
     db.session.add(user)
     db.session.commit()
-    
+
     # Create personal info
     personal_info = PersonalInfo(
         user_id=user.id,
@@ -245,6 +271,7 @@ with app.app_context():
 ## 7. Monitoring and Maintenance
 
 ### 7.1 View Logs
+
 ```bash
 # All services
 docker-compose --env-file .env.production logs -f
@@ -256,6 +283,7 @@ docker-compose --env-file .env.production logs -f db
 ```
 
 ### 7.2 Restart Services
+
 ```bash
 # Restart all
 docker-compose --env-file .env.production restart
@@ -265,6 +293,7 @@ docker-compose --env-file .env.production restart backend
 ```
 
 ### 7.3 Update Application
+
 ```bash
 # Pull latest images
 docker-compose --env-file .env.production pull
@@ -277,6 +306,7 @@ docker-compose --env-file .env.production ps
 ```
 
 ### 7.4 Database Backups
+
 ```bash
 # Backup PostgreSQL database
 docker-compose --env-file .env.production exec db pg_dump -U insurance_user insurance_db > backup_$(date +%Y%m%d_%H%M%S).sql
@@ -286,7 +316,9 @@ docker-compose --env-file .env.production exec -T db psql -U insurance_user insu
 ```
 
 ### 7.5 Session Cleanup
+
 Sessions are automatically managed by Flask-Session, but you can manually clean expired sessions:
+
 ```sql
 -- Connect to database
 docker-compose --env-file .env.production exec db psql -U insurance_user -d insurance_db
@@ -298,6 +330,7 @@ DELETE FROM sessions WHERE expiry < NOW();
 ## 8. Troubleshooting
 
 ### 8.1 Backend Not Starting
+
 ```bash
 # Check logs
 docker-compose --env-file .env.production logs backend
@@ -309,6 +342,7 @@ docker-compose --env-file .env.production logs backend
 ```
 
 ### 8.2 Frontend Not Loading
+
 ```bash
 # Check logs
 docker-compose --env-file .env.production logs frontend
@@ -321,6 +355,7 @@ docker-compose --env-file .env.production exec frontend ls -la /usr/share/nginx/
 ```
 
 ### 8.3 Database Connection Issues
+
 ```bash
 # Check if database is running
 docker-compose --env-file .env.production ps db
@@ -332,6 +367,7 @@ docker-compose --env-file .env.production exec db pg_isready -U insurance_user
 ```
 
 ### 8.4 Cloudflare Tunnel Issues
+
 ```bash
 # Check tunnel logs
 docker-compose --env-file .env.production logs cloudflared
@@ -358,7 +394,9 @@ echo $CLOUDFLARE_TUNNEL_TOKEN
 ## 10. Unraid-Specific Notes
 
 ### 10.1 Docker Compose Plugin
+
 Unraid uses docker-compose as a plugin. Ensure it's installed:
+
 ```bash
 # Install docker-compose plugin if needed
 wget https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -O /usr/local/bin/docker-compose
@@ -366,7 +404,9 @@ chmod +x /usr/local/bin/docker-compose
 ```
 
 ### 10.2 Persistent Storage
+
 Mount volumes on Unraid array or cache drive:
+
 ```yaml
 volumes:
   postgres_data:
@@ -378,7 +418,9 @@ volumes:
 ```
 
 ### 10.3 Auto-Start
+
 Configure docker-compose to start on boot using Unraid's User Scripts plugin or systemd.
 
 ## Support
+
 For issues or questions, contact: admin@yourcompany.com

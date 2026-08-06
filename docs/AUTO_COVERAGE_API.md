@@ -54,13 +54,14 @@ Represents a person covered under the auto policy.
 ```
 
 **Claim/Conviction History**:
+
 ```typescript
 {
-  date: string                  // Required - YYYY-MM-DD
-  type: string                  // Required - "claim" or "conviction"
-  description: string           // Required
-  amount: number                // Optional - Claim amount
-  at_fault_percentage: number   // Optional - 0-100
+  date: string; // Required - YYYY-MM-DD
+  type: string; // Required - "claim" or "conviction"
+  description: string; // Required
+  amount: number; // Optional - Claim amount
+  at_fault_percentage: number; // Optional - 0-100
 }
 ```
 
@@ -93,15 +94,16 @@ Represents a vehicle covered under the policy.
 ```
 
 **Vehicle Coverage**:
+
 ```typescript
 {
-  code: string                  // Required - collision, comprehensive, etc.
-  name: string                  // Required - Display name
-  included: boolean             // Required
-  limit: number                 // Optional - Coverage limit
-  deductible: number            // Optional - Deductible amount
-  premium: number               // Optional
-  options: object               // Optional - Additional options
+  code: string; // Required - collision, comprehensive, etc.
+  name: string; // Required - Display name
+  included: boolean; // Required
+  limit: number; // Optional - Coverage limit
+  deductible: number; // Optional - Deductible amount
+  premium: number; // Optional
+  options: object; // Optional - Additional options
 }
 ```
 
@@ -242,7 +244,7 @@ OPCF (Ontario Policy Change Form) endorsements.
           "included": true,
           "limit": 26000,
           "deductible": 500,
-          "premium": 850.00
+          "premium": 850.0
         },
         {
           "code": "comprehensive",
@@ -250,7 +252,7 @@ OPCF (Ontario Policy Change Form) endorsements.
           "included": true,
           "limit": 26000,
           "deductible": 300,
-          "premium": 425.00
+          "premium": 425.0
         },
         {
           "code": "specified_perils",
@@ -288,7 +290,7 @@ OPCF (Ontario Policy Change Form) endorsements.
           "included": true,
           "limit": 14000,
           "deductible": 1000,
-          "premium": 450.00
+          "premium": 450.0
         },
         {
           "code": "comprehensive",
@@ -296,7 +298,7 @@ OPCF (Ontario Policy Change Form) endorsements.
           "included": true,
           "limit": 14000,
           "deductible": 500,
-          "premium": 275.00
+          "premium": 275.0
         }
       ],
       "notes": "Second vehicle, primarily for local errands"
@@ -305,13 +307,13 @@ OPCF (Ontario Policy Change Form) endorsements.
   "coverages": {
     "liability": {
       "limit": 2000000,
-      "premium": 1200.00
+      "premium": 1200.0
     },
     "accident_benefits": {
       "type": "increased_medical",
       "medical_limit": 130000,
       "income_replacement": true,
-      "premium": 450.00
+      "premium": 450.0
     },
     "dcpd": {
       "included": true,
@@ -321,12 +323,12 @@ OPCF (Ontario Policy Change Form) endorsements.
     "uninsured_auto": {
       "included": true,
       "limit": 2000000,
-      "premium": 75.00
+      "premium": 75.0
     },
     "family_protection": {
       "included": true,
       "limit": 2000000,
-      "premium": 50.00
+      "premium": 50.0
     },
     "additional": []
   },
@@ -346,7 +348,7 @@ OPCF (Ontario Policy Change Form) endorsements.
       "name": "Removal of Depreciation Deduction",
       "description": "Waiver of depreciation on replacement parts",
       "applies_to": ["vehicle-1"],
-      "premium": 125.00,
+      "premium": 125.0,
       "limit": null,
       "active": true,
       "details": {
@@ -358,7 +360,7 @@ OPCF (Ontario Policy Change Form) endorsements.
       "name": "Legal Liability for Damage to Non-Owned Automobiles",
       "description": "Coverage when driving vehicles you don't own",
       "applies_to": "all",
-      "premium": 35.00,
+      "premium": 35.0,
       "limit": 50000,
       "active": true,
       "details": {}
@@ -450,13 +452,16 @@ PUT /api/policies/{policy_id}/auto-coverage
 **Response**: Created/updated AutoCoverage object
 
 **Validation Errors**:
+
 ```json
 {
   "error": "Validation error",
   "details": {
     "drivers.0.license_number": ["Required field"],
     "vehicles.0.vin": ["Must be exactly 17 characters"],
-    "coverages.liability.limit": ["Must be one of: 200000, 300000, 500000, 1000000, 2000000, 5000000"]
+    "coverages.liability.limit": [
+      "Must be one of: 200000, 300000, 500000, 1000000, 2000000, 5000000"
+    ]
   }
 }
 ```
@@ -469,7 +474,8 @@ PUT /api/policies/{policy_id}/auto-coverage
 DELETE /api/policies/{policy_id}/auto-coverage
 ```
 
-**Response**: 
+**Response**:
+
 ```json
 {
   "message": "Coverage deleted successfully",
@@ -486,11 +492,13 @@ GET /api/auto-coverages?policy_id={policy_id}&page={page}&limit={limit}
 ```
 
 **Query Parameters**:
+
 - `policy_id` (optional) - Filter by policy
 - `page` (optional) - Page number for pagination
 - `limit` (optional) - Items per page
 
 **Response**:
+
 ```json
 {
   "data": [/* array of AutoCoverage objects */],
@@ -505,18 +513,18 @@ GET /api/auto-coverages?policy_id={policy_id}&page={page}&limit={limit}
 
 ## Common OPCF Endorsements
 
-| Code | Name | Description |
-|------|------|-------------|
-| OPCF 5 | Vehicle Rental | Coverage for rental vehicles |
-| OPCF 13 | Excluded Driver | Exclude a specific driver from coverage |
-| OPCF 16 | Loss of Use | Rental car reimbursement after a claim |
-| OPCF 19 | Liability for Damage to Non-Owned Automobiles | Additional coverage for borrowed vehicles |
-| OPCF 20 | Loss or Damage to Newly Acquired Automobiles | Automatic coverage for new purchases |
-| OPCF 23A | Family Protection Coverage | Enhanced underinsured motorist coverage |
-| OPCF 27 | Legal Liability for Damage to Non-Owned Automobiles | Coverage when driving non-owned vehicles |
-| OPCF 28A | Described Automobile(s) Physical Damage Coverage | Alternative to standard collision/comprehensive |
-| OPCF 43 | Removal of Depreciation Deduction | Waiver of depreciation on parts |
-| OPCF 44 | Family Protection Coverage - Enhanced | Highest level of underinsured protection |
+| Code     | Name                                                | Description                                     |
+| -------- | --------------------------------------------------- | ----------------------------------------------- |
+| OPCF 5   | Vehicle Rental                                      | Coverage for rental vehicles                    |
+| OPCF 13  | Excluded Driver                                     | Exclude a specific driver from coverage         |
+| OPCF 16  | Loss of Use                                         | Rental car reimbursement after a claim          |
+| OPCF 19  | Liability for Damage to Non-Owned Automobiles       | Additional coverage for borrowed vehicles       |
+| OPCF 20  | Loss or Damage to Newly Acquired Automobiles        | Automatic coverage for new purchases            |
+| OPCF 23A | Family Protection Coverage                          | Enhanced underinsured motorist coverage         |
+| OPCF 27  | Legal Liability for Damage to Non-Owned Automobiles | Coverage when driving non-owned vehicles        |
+| OPCF 28A | Described Automobile(s) Physical Damage Coverage    | Alternative to standard collision/comprehensive |
+| OPCF 43  | Removal of Depreciation Deduction                   | Waiver of depreciation on parts                 |
+| OPCF 44  | Family Protection Coverage - Enhanced               | Highest level of underinsured protection        |
 
 ---
 
@@ -542,15 +550,18 @@ Minimum required in Ontario: **$200,000**
 ## Validation Rules
 
 ### VIN (Vehicle Identification Number)
+
 - Must be exactly 17 characters
 - Alphanumeric characters only
 - No I, O, or Q (to avoid confusion with 1, 0)
 
 ### License Number
+
 - Required format varies by province
 - Ontario: SNNNN-NNNNN-NNNNN (S=letter, N=number)
 
 ### License Class (Ontario)
+
 - **G**: Full car license
 - **G2**: Novice car license (level 2)
 - **G1**: Learner car license (level 1)
@@ -559,6 +570,7 @@ Minimum required in Ontario: **$200,000**
 - **M1**: Learner motorcycle license
 
 ### Dates
+
 - Format: ISO 8601 (`YYYY-MM-DD`)
 - Examples: `2023-01-15`, `1985-06-22`
 
@@ -581,28 +593,23 @@ Minimum required in Ontario: **$200,000**
 ### Import Types
 
 ```typescript
-import type { 
-  AutoCoverage, 
-  Driver, 
-  Vehicle, 
-  Endorsement 
-} from '@/types/auto-coverage'
+import type { AutoCoverage, Driver, Vehicle, Endorsement } from "@/types/auto-coverage";
 ```
 
 ### API Service Example
 
 ```typescript
 // Load auto coverage for a policy
-const autoCoverage = await axios.get(`/api/policies/${policyId}/auto-coverage`)
+const autoCoverage = await axios.get(`/api/policies/${policyId}/auto-coverage`);
 
 // Create/update auto coverage
 const updatedCoverage = await axios.post(
   `/api/policies/${policyId}/auto-coverage`,
-  autoCoverageData
-)
+  autoCoverageData,
+);
 
 // Delete auto coverage
-await axios.delete(`/api/policies/${policyId}/auto-coverage`)
+await axios.delete(`/api/policies/${policyId}/auto-coverage`);
 ```
 
 ---
@@ -632,11 +639,14 @@ await axios.delete(`/api/policies/${policyId}/auto-coverage`)
 **Migration**: `a8b2b7c38e4c_add_auto_coverage.py`
 
 **Tables Created**:
+
 - `auto_coverage` with JSON columns for structured data
 
 **Relationships**:
+
 - One-to-one with `policy` table
 - Cascade delete on policy deletion
 
 **Indexes**:
+
 - Index on `policy_id` for fast lookups

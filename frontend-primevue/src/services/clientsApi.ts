@@ -121,14 +121,7 @@ export interface Client {
 
 export interface ClientListItem extends Pick<
   Client,
-  | "customer_code"
-  | "customer_type"
-  | "name"
-  | "phone"
-  | "email"
-  | "city"
-  | "province"
-  | "active"
+  "customer_code" | "customer_type" | "name" | "phone" | "email" | "city" | "province" | "active"
 > {}
 
 export interface ClientsPage {
@@ -221,7 +214,14 @@ export interface AccountMember {
 export type AccountMemberProfilePayload = Partial<
   Pick<
     AccountMember,
-    "company_name" | "first_name" | "last_name" | "dob" | "phones" | "emails" | "addresses" | "notes"
+    | "company_name"
+    | "first_name"
+    | "last_name"
+    | "dob"
+    | "phones"
+    | "emails"
+    | "addresses"
+    | "notes"
   >
 >;
 
@@ -376,7 +376,6 @@ export interface AuditMembersPage {
   per_page: number;
 }
 
-
 // ─── Policy Insured ───────────────────────────────────────────────────────────
 
 export interface PolicyInsured {
@@ -492,7 +491,10 @@ export const clientsApi = {
    * notes) — not scoped to any account. Use this from the standalone Members
    * pages instead of `updateMember()`, which requires a customerCode.
    */
-  updateMemberGlobal(memberId: number, payload: AccountMemberProfilePayload): Promise<AccountMember> {
+  updateMemberGlobal(
+    memberId: number,
+    payload: AccountMemberProfilePayload,
+  ): Promise<AccountMember> {
     return api
       .put<{ success: boolean; data: AccountMember }>(`/members/${memberId}`, payload)
       .then((r) => r.data.data);
@@ -570,28 +572,39 @@ export const clientsApi = {
       })
       .then((r) => r.data.data);
   },
-  importQuotePreview(customerCode: string, file: File, quoteType: 'auto' | 'home') {
+  importQuotePreview(customerCode: string, file: File, quoteType: "auto" | "home") {
     const form = new FormData();
-    form.append('file', file);
-    form.append('quote_type', quoteType);
+    form.append("file", file);
+    form.append("quote_type", quoteType);
     return api
-      .post<{ success: boolean; data: ImportedQuotePreview }>(`/clients/${customerCode}/quotes/import-pdf`, form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post<{ success: boolean; data: ImportedQuotePreview }>(
+        `/clients/${customerCode}/quotes/import-pdf`,
+        form,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+        },
+      )
       .then((r) => r.data.data);
   },
 
-  createImportedQuote(customerCode: string, payload: {
-    quote_type: 'auto' | 'home';
-    extracted: Record<string, unknown>;
-    policy_number?: string;
-    start_date?: string | null;
-    expiry_date?: string | null;
-    premium?: number | null;
-    insurance_company_id?: number | null;
-    line_of_business_id?: number | null;
-  }) {
+  createImportedQuote(
+    customerCode: string,
+    payload: {
+      quote_type: "auto" | "home";
+      extracted: Record<string, unknown>;
+      policy_number?: string;
+      start_date?: string | null;
+      expiry_date?: string | null;
+      premium?: number | null;
+      insurance_company_id?: number | null;
+      line_of_business_id?: number | null;
+    },
+  ) {
     return api
-      .post<{ success: boolean; data: { policy: Policy; quote_type: 'auto' | 'home'; premium: number | null } }>(`/clients/${customerCode}/quotes/import`, payload)
+      .post<{
+        success: boolean;
+        data: { policy: Policy; quote_type: "auto" | "home"; premium: number | null };
+      }>(`/clients/${customerCode}/quotes/import`, payload)
       .then((r) => r.data.data);
-  },};
+  },
+};

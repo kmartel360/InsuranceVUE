@@ -70,6 +70,7 @@ By making the sync asynchronous, your app continues working at full speed regard
 The official `frappe/frappe_docker` repository provides a production-ready Docker Compose stack. It would run as a separate compose project alongside the existing `docker-compose.yml`.
 
 **Minimum resource profile (small brokerage):**
+
 - 2 vCPU, 4 GB RAM, 20 GB disk
 - Services: frappe-web, frappe-worker, frappe-scheduler, MariaDB, Redis cache, Redis queue, Nginx
 
@@ -91,22 +92,22 @@ Fiscal year:    Jan 1 – Dec 31 (or per brokerage)
 
 Accounts to create under the ERPNext default Canadian chart:
 
-| ERPNext Account Name | Type | Notes |
-|---|---|---|
-| `Premium Receivable - [Co]` | Receivable | Agency bill only |
-| `Commission Receivable - [Co]` | Receivable | Company bill commission due from insurer |
-| `Client Premium Trust - [Co]` | Current Liability | Premiums held in trust (agency bill) |
-| `Commission Income - [Co]` | Income | Revenue account |
-| `Remittance Payable - [Co]` | Payable | Net premium owed to insurer |
-| `Bank - Operating - [Co]` | Bank | Operating account |
-| `Bank - Trust - [Co]` | Bank | Trust account (agency bill) |
+| ERPNext Account Name           | Type              | Notes                                    |
+| ------------------------------ | ----------------- | ---------------------------------------- |
+| `Premium Receivable - [Co]`    | Receivable        | Agency bill only                         |
+| `Commission Receivable - [Co]` | Receivable        | Company bill commission due from insurer |
+| `Client Premium Trust - [Co]`  | Current Liability | Premiums held in trust (agency bill)     |
+| `Commission Income - [Co]`     | Income            | Revenue account                          |
+| `Remittance Payable - [Co]`    | Payable           | Net premium owed to insurer              |
+| `Bank - Operating - [Co]`      | Bank              | Operating account                        |
+| `Bank - Trust - [Co]`          | Bank              | Trust account (agency bill)              |
 
 ### 4.3 Party Setup
 
-| Your Model | ERPNext Party Type | ERPNext DocType |
-|---|---|---|
+| Your Model         | ERPNext Party Type                                    | ERPNext DocType     |
+| ------------------ | ----------------------------------------------------- | ------------------- |
 | `InsuranceCompany` | Supplier (remittance) + Customer (commission receipt) | Supplier / Customer |
-| `Client` | Customer | Customer |
+| `Client`           | Customer                                              | Customer            |
 
 A sync bootstrap script will seed these. New parties are created in ERPNext automatically when first referenced.
 
@@ -154,14 +155,14 @@ erpnext_customer_name = db.Column(db.String(140), nullable=True)
 
 ### Entry Type Mapping
 
-| `entry_type` | ERPNext DocType | Debit Account | Credit Account |
-|---|---|---|---|
-| `COMMISSION_EARNED` | Journal Entry | Commission Receivable | Commission Income |
-| `COMMISSION_RECEIVED` | Payment Entry (Receive) | Bank - Operating | Commission Receivable |
-| `PREMIUM_RECEIVABLE` | Journal Entry | Premium Receivable | Client Premium Trust |
-| `PREMIUM_RECEIVED` | Payment Entry (Receive) | Bank - Trust | Premium Receivable |
-| `REMITTANCE_DUE` | Journal Entry | Client Premium Trust | Remittance Payable |
-| `REMITTANCE_PAID` | Payment Entry (Pay) | Remittance Payable | Bank - Trust |
+| `entry_type`          | ERPNext DocType         | Debit Account         | Credit Account        |
+| --------------------- | ----------------------- | --------------------- | --------------------- |
+| `COMMISSION_EARNED`   | Journal Entry           | Commission Receivable | Commission Income     |
+| `COMMISSION_RECEIVED` | Payment Entry (Receive) | Bank - Operating      | Commission Receivable |
+| `PREMIUM_RECEIVABLE`  | Journal Entry           | Premium Receivable    | Client Premium Trust  |
+| `PREMIUM_RECEIVED`    | Payment Entry (Receive) | Bank - Trust          | Premium Receivable    |
+| `REMITTANCE_DUE`      | Journal Entry           | Client Premium Trust  | Remittance Payable    |
+| `REMITTANCE_PAID`     | Payment Entry (Pay)     | Remittance Payable    | Bank - Trust          |
 
 Reversals (negative `amount`) are pushed as negative amounts on the same accounts — ERPNext handles them correctly on JEs. For Payment Entries, negative amounts are converted to separate reversal JEs.
 
@@ -490,13 +491,13 @@ def bootstrap():
         if not c.erpnext_customer_name:
             customer = erp.get_or_create_customer(c.name)
             c.erpnext_customer_name = customer
-    
+
     clients = Client.query.filter_by(active=True).all()
     for cl in clients:
         if not cl.erpnext_customer_name:
             customer = erp.get_or_create_customer(cl.name)
             cl.erpnext_customer_name = customer
-    
+
     db.session.commit()
     print(f"Bootstrapped {len(companies)} companies, {len(clients)} clients")
 ```
@@ -522,14 +523,14 @@ All existing env vars remain unchanged. ERPNext integration is fully disabled wh
 
 ## 10. Open Questions / Decisions Needed
 
-| # | Question | Options | Default |
-|---|---|---|---|
-| 1 | **ERPNext hosting** | Self-host Docker vs Frappe Cloud | Self-host |
-| 2 | **Sync frequency** | Nightly cron vs event-driven (post-reconciliation) | Nightly to start |
-| 3 | **Historical data backfill** | Push all existing `BillingLedger` rows or start fresh from go-live date | Start fresh |
-| 4 | **Payment Entries vs JEs for cash movements** | ERPNext Payment Entry (proper AR/AP clearing) vs simplified Journal Entry | Journal Entry first, migrate later |
-| 5 | **Multi-company** | Single ERPNext company or one per brokerage | Single for now |
-| 6 | **Accountant access to ERPNext** | Who gets ERPNext logins? | Accounting staff only |
+| #   | Question                                      | Options                                                                   | Default                            |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------- |
+| 1   | **ERPNext hosting**                           | Self-host Docker vs Frappe Cloud                                          | Self-host                          |
+| 2   | **Sync frequency**                            | Nightly cron vs event-driven (post-reconciliation)                        | Nightly to start                   |
+| 3   | **Historical data backfill**                  | Push all existing `BillingLedger` rows or start fresh from go-live date   | Start fresh                        |
+| 4   | **Payment Entries vs JEs for cash movements** | ERPNext Payment Entry (proper AR/AP clearing) vs simplified Journal Entry | Journal Entry first, migrate later |
+| 5   | **Multi-company**                             | Single ERPNext company or one per brokerage                               | Single for now                     |
+| 6   | **Accountant access to ERPNext**              | Who gets ERPNext logins?                                                  | Accounting staff only              |
 
 ---
 
@@ -559,14 +560,14 @@ scripts/
 
 ## 12. Risks & Mitigations
 
-| Risk | Mitigation |
-|---|---|
-| ERPNext API down during sync window | Retry queue via `erpnext_sync_error`; entries accumulate and catch up |
-| Account name mismatch (chart of accounts suffix) | Make account suffix configurable via env var; validate on first sync |
-| Duplicate entries if sync runs twice | `erpnext_doc_name IS NOT NULL` check prevents re-push; ERPNext JE reference stored |
-| ERPNext upgrade breaks API | Frappe REST API is stable and versioned; monitor frappe changelog |
-| Party doesn't exist in ERPNext | `get_or_create_*` functions handle missing parties transparently |
-| Historical data volume | Backfill in batches of 100 with commit per batch; can be paused/resumed |
+| Risk                                             | Mitigation                                                                         |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| ERPNext API down during sync window              | Retry queue via `erpnext_sync_error`; entries accumulate and catch up              |
+| Account name mismatch (chart of accounts suffix) | Make account suffix configurable via env var; validate on first sync               |
+| Duplicate entries if sync runs twice             | `erpnext_doc_name IS NOT NULL` check prevents re-push; ERPNext JE reference stored |
+| ERPNext upgrade breaks API                       | Frappe REST API is stable and versioned; monitor frappe changelog                  |
+| Party doesn't exist in ERPNext                   | `get_or_create_*` functions handle missing parties transparently                   |
+| Historical data volume                           | Backfill in batches of 100 with commit per batch; can be paused/resumed            |
 
 ---
 
@@ -577,9 +578,9 @@ Once Phase 1 is stable and trusted:
 - **Proper Payment Entries** for `PREMIUM_RECEIVED`, `COMMISSION_RECEIVED`, `REMITTANCE_PAID` — these clear AR/AP properly and are needed for aging schedules
 - **Sales Invoices per policy event** — replaces the Journal Entry approach; enables invoice-level receipt matching in ERPNext
 - **ERPNext dashboard widget** embedded in Vue admin page via iframe (ERPNext supports this)
-- **Commission reports pulled from ERPNext** replacing the current `ledger_service.get_commission_summary()` 
+- **Commission reports pulled from ERPNext** replacing the current `ledger_service.get_commission_summary()`
 - **Webhook from ERPNext back to Flask** — if accountant makes corrections in ERPNext, push an amendment note back
 
 ---
 
-*This document covers Phase 1 design only. Implementation begins after decision on open questions in Section 10.*
+_This document covers Phase 1 design only. Implementation begins after decision on open questions in Section 10._

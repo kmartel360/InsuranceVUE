@@ -39,15 +39,30 @@
           </div>
           <div class="flex items-center gap-2 ml-3 shrink-0">
             <Tag
-              :value="m.member_type === 'entity' ? 'Entity' : m.member_type === 'insured' ? 'Insured' : 'Contact'"
-              :severity="m.member_type === 'entity' ? 'warn' : m.member_type === 'insured' ? 'info' : 'secondary'"
+              :value="
+                m.member_type === 'entity'
+                  ? 'Entity'
+                  : m.member_type === 'insured'
+                    ? 'Insured'
+                    : 'Contact'
+              "
+              :severity="
+                m.member_type === 'entity'
+                  ? 'warn'
+                  : m.member_type === 'insured'
+                    ? 'info'
+                    : 'secondary'
+              "
               class="text-xs!"
             />
             <i class="pi pi-chevron-right text-surface-300 text-xs" />
           </div>
         </div>
       </div>
-      <p v-else-if="searchDone && !results.length" class="text-sm text-surface-400 m-0 text-center py-3">
+      <p
+        v-else-if="searchDone && !results.length"
+        class="text-sm text-surface-400 m-0 text-center py-3"
+      >
         No members found.
       </p>
 
@@ -62,14 +77,38 @@
           @click="showCreate = true"
         />
         <div v-else class="space-y-2">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">New Member</p>
+          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+            New Member
+          </p>
           <div class="grid grid-cols-2 gap-2">
-            <InputText v-model="createDraft.first_name" placeholder="First name" class="w-full" size="small" />
-            <InputText v-model="createDraft.last_name" placeholder="Last name" class="w-full" size="small" />
+            <InputText
+              v-model="createDraft.first_name"
+              placeholder="First name"
+              class="w-full"
+              size="small"
+            />
+            <InputText
+              v-model="createDraft.last_name"
+              placeholder="Last name"
+              class="w-full"
+              size="small"
+            />
           </div>
-          <DatePicker v-model="createDraft.dob" dateFormat="yy-mm-dd" placeholder="Date of birth (optional)" class="w-full" showButtonBar />
+          <DatePicker
+            v-model="createDraft.dob"
+            dateFormat="yy-mm-dd"
+            placeholder="Date of birth (optional)"
+            class="w-full"
+            showButtonBar
+          />
           <div class="flex justify-end gap-2">
-            <Button label="Cancel" text size="small" severity="secondary" @click="showCreate = false" />
+            <Button
+              label="Cancel"
+              text
+              size="small"
+              severity="secondary"
+              @click="showCreate = false"
+            />
             <Button
               label="Continue"
               icon="pi pi-arrow-right"

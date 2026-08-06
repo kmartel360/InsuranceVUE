@@ -3,7 +3,9 @@
 Use this checklist for any change that affects behavior across boundaries (backend ↔ frontend).
 
 ## When to update Memory Bank
+
 Update docs in the same PR when you change:
+
 - any route under `app/api/*` or `app/auth.py`
 - any schema in `app/api/schemas.py`
 - any response shape (envelope vs array vs object)
@@ -12,6 +14,7 @@ Update docs in the same PR when you change:
 - pagination/filter conventions
 
 ## Checklist
+
 - Swagger UI still loads at `/apidocs` and `GET /apispec.json` works.
 - Updated/added the corresponding contract page under `memory-bank/api/`.
 - If the change introduces a cross-cutting pattern, updated `memory-bank/systemPatterns.md`.

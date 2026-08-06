@@ -6,10 +6,13 @@
 ## Quick Reference
 
 ### What Is It?
+
 Centralized configuration management system that eliminates hardcoded values throughout the application. All settings stored in database with type-safe conversion, in-memory caching, and admin UI management (coming in Phase 3).
 
 ### Why It Exists
+
 **Problem Solved**:
+
 - Hardcoded certificate category names caused issues when IDs changed between environments
 - Document storage paths hardcoded in multiple files
 - Template file locations not configurable
@@ -42,6 +45,7 @@ Centralized configuration management system that eliminates hardcoded values thr
 ## Database Schema
 
 ### system_settings Table
+
 ```sql
 CREATE TABLE system_settings (
     id INTEGER PRIMARY KEY,
@@ -62,6 +66,7 @@ CREATE INDEX ix_system_settings_category ON system_settings(category);
 ### Seeded Settings (30 total)
 
 **Documents Category (5)**
+
 - `storage_base_path` = 'docs'
 - `client_documents_folder` = 'clientdocuments'
 - `certificates_folder` = 'clientcertificates'
@@ -69,6 +74,7 @@ CREATE INDEX ix_system_settings_category ON system_settings(category);
 - `template_base_path` = 'docs'
 
 **Certificates Category (11)**
+
 - `commercial_certificate_category_name` = 'COMMERCIAL CERTIFICATE'
 - `auto_binder_category_name` = 'AUTO BINDER'
 - `home_binder_category_name` = 'HOME BINDER'
@@ -82,6 +88,7 @@ CREATE INDEX ix_system_settings_category ON system_settings(category);
 - `auto_categorize_certificates` = true
 
 **System Category (8)**
+
 - `admin_role_name` = 'admin' (NOT editable via UI)
 - `default_timezone` = 'America/Vancouver'
 - `date_format` = '%Y-%m-%d'
@@ -92,12 +99,14 @@ CREATE INDEX ix_system_settings_category ON system_settings(category);
 - `session_timeout_minutes` = 1440
 
 **Pagination Category (4)**
+
 - `default_page_size` = 50
 - `max_page_size` = 500
 - `default_sort_order` = 'asc'
 - `enable_infinite_scroll` = false
 
 **Categories Category (2)**
+
 - `default_category_type` = 'client_document'
 - `require_policy_for_client_docs` = true
 
@@ -106,11 +115,12 @@ CREATE INDEX ix_system_settings_category ON system_settings(category);
 ## Implementation
 
 ### SystemSettings Model (models.py)
+
 ```python
 class SystemSettings(db.Model):
     """Application-wide configuration settings."""
     __tablename__ = 'system_settings'
-    
+
     id = db.Column(db.Integer, primary_key=True)
     key = db.Column(db.String(128), unique=True, nullable=False, index=True)
     value = db.Column(db.Text, nullable=True)
@@ -120,7 +130,7 @@ class SystemSettings(db.Model):
     is_editable = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     def get_typed_value(self):
         """Convert stored string to appropriate Python type."""
         if self.value is None:
@@ -135,7 +145,7 @@ class SystemSettings(db.Model):
             import json
             return json.loads(self.value)
         return self.value
-    
+
     def set_typed_value(self, val):
         """Convert Python value to string for storage."""
         if val is None:
@@ -150,10 +160,11 @@ class SystemSettings(db.Model):
 ### SettingsService (app/utils/settings_service.py)
 
 **Core Methods**:
+
 ```python
 class SettingsService:
     _cache = {}  # In-memory cache
-    
+
     @classmethod
     def get(cls, key, default=None, category=None):
         """Get setting value with caching."""
@@ -161,35 +172,36 @@ class SettingsService:
         # Fall back to database query
         # Cache result for next time
         # Return default if not found
-    
+
     @classmethod
-    def set(cls, key, value, value_type='string', category='general', 
+    def set(cls, key, value, value_type='string', category='general',
             description=None, is_editable=True):
         """Create or update setting."""
         # Update existing or create new
         # Clear cache for this key
         # Commit to database
-    
+
     @classmethod
     def get_category(cls, category):
         """Get all settings in a category as dict."""
         # Returns: {key: typed_value, ...}
-    
+
     @classmethod
     def get_all(cls, include_non_editable=True):
         """Get all settings grouped by category."""
         # Returns: {category: {key: value, ...}, ...}
-    
+
     @classmethod
     def clear_cache(cls):
         """Manually clear all cached settings."""
-    
+
     @classmethod
     def bulk_set(cls, settings_dict, category=None):
         """Efficiently set multiple settings at once."""
 ```
 
 **Performance**:
+
 - First access: ~3.7ms (database query)
 - Cached access: ~0.006ms (614x faster!)
 - Cache invalidated on update/set operations
@@ -199,6 +211,7 @@ class SettingsService:
 ## Usage Patterns
 
 ### Reading Settings
+
 ```python
 from app.utils.settings_service import SettingsService
 
@@ -218,6 +231,7 @@ cert_settings = SettingsService.get_category('certificates')
 ```
 
 ### Updating Settings
+
 ```python
 # Single update
 SettingsService.set(
@@ -236,6 +250,7 @@ SettingsService.bulk_set({
 ```
 
 ### Migration Pattern
+
 ```python
 # OLD (hardcoded):
 docs_dir = os.path.join(base_docs, "clientcertificates", client_code)
@@ -256,8 +271,10 @@ category = DocumentCategory.query.filter_by(name=cat_name).first()
 ## Implementation Phases
 
 ### ✅ Phase 1: Database & Core Infrastructure (COMPLETE)
+
 **Time**: 2-3 hours  
 **Deliverables**:
+
 - SystemSettings model in models.py
 - SettingsService with caching in app/utils/settings_service.py
 - Migration with 30 seeded settings
@@ -265,17 +282,20 @@ category = DocumentCategory.query.filter_by(name=cat_name).first()
 - Test scripts verifying functionality
 
 **Results**:
+
 - ✅ All 30 settings seeded successfully
 - ✅ 614x cache performance improvement verified
 - ✅ Type conversion working (bool, int, float, string, json)
 - ✅ Bulk operations functional
 
 ### ✅ Phase 2: Certificate System Refactoring (COMPLETE)
+
 **Time**: 3-4 hours (actual: 2 hours)  
 **Goal**: Replace all hardcoded certificate values with SettingsService  
 **Completed**: January 16, 2026
 
 **Files Updated**:
+
 - `app/documents.py` (4 certificate generation functions)
   - ✅ export_commercial_certificate()
   - ✅ export_auto_binder()
@@ -283,6 +303,7 @@ category = DocumentCategory.query.filter_by(name=cat_name).first()
   - ✅ export_liability_slip()
 
 **Changes Made**:
+
 ```python
 # OLD (hardcoded):
 category = DocumentCategory.query.filter_by(name='COMMERCIAL CERTIFICATE').first()
@@ -290,7 +311,7 @@ base_docs = os.path.join(current_app.root_path, "..", "docs")
 docs_dir = os.path.join(base_docs, "clientcertificates", client_code)
 
 # NEW (configurable):
-cat_name = SettingsService.get('commercial_certificate_category_name', 
+cat_name = SettingsService.get('commercial_certificate_category_name',
                                 'COMMERCIAL CERTIFICATE', 'certificates')
 category = DocumentCategory.query.filter_by(name=cat_name).first()
 storage_base = SettingsService.get('storage_base_path', 'docs', 'documents')
@@ -300,11 +321,13 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 ```
 
 **Updated**:
+
 - ✅ Template path resolution (uses `template_base_path` + `commercial_certificate_template` settings)
 - ✅ Storage folder paths (uses `storage_base_path` + `certificates_folder` settings)
 - ✅ Category names (all 4 certificate types use `*_category_name` settings)
 
 **Testing**:
+
 - Created `test_certificate_refactoring.py` with 5 test suites
 - ✅ All required settings exist in database
 - ✅ SettingsService retrieval works for all certificate types
@@ -314,17 +337,20 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - ✅ All 4 certificate functions verified to use SettingsService
 
 **Impact**:
+
 - Certificate categories can now be renamed per environment
 - Storage paths configurable without code changes
 - Template files can be swapped via settings
 - Backward compatible (defaults in place)
 
 ### ✅ Phase 3: System Settings Admin UI (COMPLETE)
+
 **Time**: 4-5 hours (actual: 3 hours)  
 **Goal**: Web interface for managing settings without code changes  
 **Completed**: January 16, 2026
 
 **Backend** (`app/api/system_settings.py`):
+
 - ✅ GET /system-settings - List all settings or filter by category
 - ✅ GET /system-settings/:id - Get single setting
 - ✅ PUT /system-settings/:id - Update setting value with validation
@@ -336,14 +362,15 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - ✅ Read-only setting protection
 
 **Frontend** (`frontend-new/src/views/pages/admin/SystemSettings.vue`):
+
 - ✅ Tabbed interface (All, Documents, Certificates, System, Pagination, Categories)
 - ✅ Real-time search/filter by key, value, description
 - ✅ Data table with sortable columns
 - ✅ Edit dialog with type-appropriate inputs:
-  * String: Text field
-  * Int/Float: Number field
-  * Bool: Checkbox
-  * JSON: Textarea with validation
+  - String: Text field
+  - Int/Float: Number field
+  - Bool: Checkbox
+  - JSON: Textarea with validation
 - ✅ Read-only badge for non-editable settings
 - ✅ Color-coded chips for types and categories
 - ✅ Clear cache button
@@ -351,16 +378,19 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - ✅ Success/error snackbar notifications
 
 **Service Layer** (`frontend-new/src/services/systemSettingsApi.js`):
+
 - ✅ Complete API wrapper with all endpoints
 - ✅ Authentication headers
 - ✅ Query parameter building
 - ✅ Error handling
 
 **Routes** (`frontend-new/src/plugins/router/routes.js`):
+
 - ✅ /admin/system-settings route configured
 - ✅ Route accessible to admin users
 
 **Testing**:
+
 - Created `test_system_settings_api.py` with 9 test cases
 - ✅ All endpoints tested and working
 - ✅ Permission checks verified (admin-only)
@@ -371,6 +401,7 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - ✅ 34 settings manageable via UI
 
 **Test Results**:
+
 ```
 ✓ GET /api/system-settings (all) - 34 settings in 6 categories
 ✓ GET /api/system-settings?category=certificates - 11 settings
@@ -384,6 +415,7 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 ```
 
 **Impact**:
+
 - Admins can now modify all editable settings via web UI
 - No database access needed for configuration changes
 - Immediate cache invalidation ensures changes take effect
@@ -399,10 +431,12 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - Save/cancel with confirmation
 
 ### ⏳ Phase 4: User Management Admin UI
+
 **Time**: 4-5 hours  
 **Goal**: Manage users, roles, passwords via admin interface
 
 **Backend** (`app/api/users.py` or enhancement):
+
 - List users with pagination
 - Create/update user
 - Enable/disable user
@@ -410,6 +444,7 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - Assign/remove roles
 
 **Frontend** (`frontend-new/src/views/pages/admin/users.vue`):
+
 - User list with search
 - Create user dialog
 - Edit user (email, username, roles, active status)
@@ -418,10 +453,12 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 - Role badges with colors
 
 ### ⏳ Phase 5: Navigation & Permissions
+
 **Time**: 1-2 hours  
 **Goal**: Wire up admin pages and secure with role checks
 
 **Updates**:
+
 - Add "Administration" section to nav
 - Routes for system-settings and users pages
 - Admin role guard on routes
@@ -432,6 +469,7 @@ docs_dir = os.path.join(base_docs, certs_folder, client_code)
 ## Testing
 
 ### Automated Tests
+
 ```bash
 # Test settings model and service
 python test_system_settings.py
@@ -444,6 +482,7 @@ python verify_system_settings_db.py
 ```
 
 ### Manual Testing
+
 ```python
 from app import create_app
 from app.utils.settings_service import SettingsService
@@ -451,14 +490,14 @@ from app.utils.settings_service import SettingsService
 app = create_app()
 with app.app_context():
     # Test retrieval
-    value = SettingsService.get('commercial_certificate_category_name', 
+    value = SettingsService.get('commercial_certificate_category_name',
                                  category='certificates')
     print(f"Category name: {value}")
-    
+
     # Test type conversion
     is_bool = SettingsService.get('enable_pdf_conversion', category='certificates')
     print(f"PDF conversion: {is_bool} (type: {type(is_bool)})")
-    
+
     # Test update
     SettingsService.set('test_key', 'test_value', category='test')
     print(f"Test value: {SettingsService.get('test_key', category='test')}")
@@ -490,15 +529,17 @@ with app.app_context():
 4. **Validation**:
    ```sql
    -- Verify category names match existing categories
-   SELECT ss.value, dc.name, dc.id 
+   SELECT ss.value, dc.name, dc.id
    FROM system_settings ss
    LEFT JOIN document_categories dc ON ss.value = dc.name
-   WHERE ss.category = 'certificates' 
+   WHERE ss.category = 'certificates'
    AND ss.key LIKE '%_category_name'
    ```
 
 ### Rollback Plan
+
 If issues arise:
+
 ```bash
 # Rollback migration
 flask db downgrade add_document_system
@@ -511,6 +552,7 @@ flask db downgrade add_document_system
 ## Best Practices
 
 ### When Adding New Settings
+
 1. Choose appropriate `value_type` (string, int, float, bool, json)
 2. Provide clear `description` (shows in admin UI)
 3. Set `is_editable=False` for system-critical settings
@@ -519,10 +561,11 @@ flask db downgrade add_document_system
 6. Always provide default in `SettingsService.get()` calls
 
 ### When Using Settings in Code
+
 ```python
 # ✅ GOOD: Provides default fallback
-docs_folder = SettingsService.get('certificates_folder', 
-                                   'clientcertificates', 
+docs_folder = SettingsService.get('certificates_folder',
+                                   'clientcertificates',
                                    'documents')
 
 # ❌ BAD: No fallback, will return None if missing
@@ -537,6 +580,7 @@ page_size = 50
 ```
 
 ### Security Considerations
+
 - Mark sensitive settings as `is_editable=False`
 - Never store passwords in settings (use environment variables)
 - Validate setting values before save (especially paths)
@@ -548,7 +592,9 @@ page_size = 50
 ## Future Enhancements
 
 ### Environment-Specific Overrides
+
 Allow settings to vary by environment:
+
 ```python
 class SystemSettingsOverride(db.Model):
     setting_id = db.Column(db.Integer, db.ForeignKey('system_settings.id'))
@@ -557,14 +603,18 @@ class SystemSettingsOverride(db.Model):
 ```
 
 ### Setting Validation Rules
+
 Add constraints to prevent invalid values:
+
 ```python
 validation_rule = db.Column(db.String(256))
 # Examples: "regex:^[0-9]+$", "range:1-100", "enum:asc,desc"
 ```
 
 ### Audit History
+
 Track all setting changes:
+
 ```python
 class SystemSettingsHistory(db.Model):
     setting_id = db.Column(db.Integer, db.ForeignKey('system_settings.id'))
@@ -575,7 +625,9 @@ class SystemSettingsHistory(db.Model):
 ```
 
 ### Import/Export
+
 Bulk operations for backups and environment cloning:
+
 - Export all settings to JSON
 - Import settings from JSON
 - Template configurations for quick setup
@@ -585,6 +637,7 @@ Bulk operations for backups and environment cloning:
 ## Success Metrics
 
 ✅ **Phase 1 Complete**:
+
 - SystemSettings model created with full type conversion
 - SettingsService implemented with 614x cache performance
 - Migration seeded 30 settings across 5 categories

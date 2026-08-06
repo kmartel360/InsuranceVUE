@@ -34,7 +34,11 @@
                         <template #no-data>
                           <VListItem>
                             <VListItemTitle>
-                              {{ clients.length === 0 ? 'No clients found' : 'Start typing to search...' }}
+                              {{
+                                clients.length === 0
+                                  ? "No clients found"
+                                  : "Start typing to search..."
+                              }}
                             </VListItemTitle>
                           </VListItem>
                         </template>
@@ -46,14 +50,38 @@
                       <VCard variant="tonal">
                         <VCardText>
                           <div class="client-info">
-                            <div><strong>Name:</strong> {{ selectedClientDetails.display_name?.replace(selectedClientDetails.customer_code + ' - ', '') }}</div>
-                            <div v-if="selectedClientDetails.address1"><strong>Address:</strong> {{ selectedClientDetails.address1 }}</div>
-                            <div v-if="selectedClientDetails.address2">{{ selectedClientDetails.address2 }}</div>
-                            <div v-if="selectedClientDetails.city || selectedClientDetails.province">
-                              {{ selectedClientDetails.city }}{{ selectedClientDetails.city && selectedClientDetails.province ? ', ' : '' }}{{ selectedClientDetails.province }} {{ selectedClientDetails.postal_code }}
+                            <div>
+                              <strong>Name:</strong>
+                              {{
+                                selectedClientDetails.display_name?.replace(
+                                  selectedClientDetails.customer_code + " - ",
+                                  "",
+                                )
+                              }}
                             </div>
-                            <div v-if="selectedClientDetails.phone"><strong>Phone:</strong> {{ selectedClientDetails.phone }}</div>
-                            <div v-if="selectedClientDetails.email"><strong>Email:</strong> {{ selectedClientDetails.email }}</div>
+                            <div v-if="selectedClientDetails.address1">
+                              <strong>Address:</strong> {{ selectedClientDetails.address1 }}
+                            </div>
+                            <div v-if="selectedClientDetails.address2">
+                              {{ selectedClientDetails.address2 }}
+                            </div>
+                            <div
+                              v-if="selectedClientDetails.city || selectedClientDetails.province"
+                            >
+                              {{ selectedClientDetails.city
+                              }}{{
+                                selectedClientDetails.city && selectedClientDetails.province
+                                  ? ", "
+                                  : ""
+                              }}{{ selectedClientDetails.province }}
+                              {{ selectedClientDetails.postal_code }}
+                            </div>
+                            <div v-if="selectedClientDetails.phone">
+                              <strong>Phone:</strong> {{ selectedClientDetails.phone }}
+                            </div>
+                            <div v-if="selectedClientDetails.email">
+                              <strong>Email:</strong> {{ selectedClientDetails.email }}
+                            </div>
                           </div>
                         </VCardText>
                       </VCard>
@@ -78,11 +106,26 @@
                       <VCard variant="tonal">
                         <VCardText>
                           <div class="policy-info">
-                            <div v-if="selectedPolicyDetails.insurance_company"><strong>Insurance Company:</strong> {{ selectedPolicyDetails.insurance_company }}</div>
-                            <div><strong>Policy Number:</strong> {{ selectedPolicyDetails.policy_number }}</div>
-                            <div v-if="selectedPolicyDetails.start_date"><strong>Start Date:</strong> {{ formatDateOnly(selectedPolicyDetails.start_date) }}</div>
-                            <div v-if="selectedPolicyDetails.expiry_date"><strong>Expiry Date:</strong> {{ formatDateOnly(selectedPolicyDetails.expiry_date) }}</div>
-                            <div v-if="selectedPolicyDetails.line_of_business"><strong>Line of Business:</strong> {{ selectedPolicyDetails.line_of_business }}</div>
+                            <div v-if="selectedPolicyDetails.insurance_company">
+                              <strong>Insurance Company:</strong>
+                              {{ selectedPolicyDetails.insurance_company }}
+                            </div>
+                            <div>
+                              <strong>Policy Number:</strong>
+                              {{ selectedPolicyDetails.policy_number }}
+                            </div>
+                            <div v-if="selectedPolicyDetails.start_date">
+                              <strong>Start Date:</strong>
+                              {{ formatDateOnly(selectedPolicyDetails.start_date) }}
+                            </div>
+                            <div v-if="selectedPolicyDetails.expiry_date">
+                              <strong>Expiry Date:</strong>
+                              {{ formatDateOnly(selectedPolicyDetails.expiry_date) }}
+                            </div>
+                            <div v-if="selectedPolicyDetails.line_of_business">
+                              <strong>Line of Business:</strong>
+                              {{ selectedPolicyDetails.line_of_business }}
+                            </div>
                           </div>
                         </VCardText>
                       </VCard>
@@ -228,7 +271,11 @@
                 </VCard>
 
                 <!-- Certificate Holder for Commercial, Auto, Home -->
-                <VCard v-if="selectedPolicy && (isCommercial || isAutoOrLiability || isHome)" variant="tonal" class="mb-3">
+                <VCard
+                  v-if="selectedPolicy && (isCommercial || isAutoOrLiability || isHome)"
+                  variant="tonal"
+                  class="mb-3"
+                >
                   <VCardTitle class="text-subtitle-1">Certificate Details</VCardTitle>
                   <VCardText>
                     <VAutocomplete
@@ -242,16 +289,32 @@
                       clearable
                       density="compact"
                     />
-                    
+
                     <!-- Certificate Holder Contact Info -->
                     <VCard v-if="selectedCertificateHolderDetails" variant="outlined" class="mt-3">
                       <VCardText>
                         <div class="contact-info">
                           <strong>{{ selectedCertificateHolderDetails.name }}</strong>
-                          <div v-if="selectedCertificateHolderDetails.address1">{{ selectedCertificateHolderDetails.address1 }}</div>
-                          <div v-if="selectedCertificateHolderDetails.address2">{{ selectedCertificateHolderDetails.address2 }}</div>
-                          <div v-if="selectedCertificateHolderDetails.city || selectedCertificateHolderDetails.province">
-                            {{ selectedCertificateHolderDetails.city }}{{ selectedCertificateHolderDetails.city && selectedCertificateHolderDetails.province ? ', ' : '' }}{{ selectedCertificateHolderDetails.province }} {{ selectedCertificateHolderDetails.postal_code }}
+                          <div v-if="selectedCertificateHolderDetails.address1">
+                            {{ selectedCertificateHolderDetails.address1 }}
+                          </div>
+                          <div v-if="selectedCertificateHolderDetails.address2">
+                            {{ selectedCertificateHolderDetails.address2 }}
+                          </div>
+                          <div
+                            v-if="
+                              selectedCertificateHolderDetails.city ||
+                              selectedCertificateHolderDetails.province
+                            "
+                          >
+                            {{ selectedCertificateHolderDetails.city
+                            }}{{
+                              selectedCertificateHolderDetails.city &&
+                              selectedCertificateHolderDetails.province
+                                ? ", "
+                                : ""
+                            }}{{ selectedCertificateHolderDetails.province }}
+                            {{ selectedCertificateHolderDetails.postal_code }}
                           </div>
                         </div>
                       </VCardText>
@@ -266,7 +329,7 @@
                         class="mt-3"
                         @update:model-value="onNamedInsuredCheckboxChange"
                       />
-                      
+
                       <VAutocomplete
                         v-if="!commercialFields.same_as_certificate_holder"
                         v-model="commercialFields.named_insured"
@@ -279,16 +342,26 @@
                         clearable
                         density="compact"
                       />
-                      
+
                       <!-- Named Insured Contact Info -->
                       <VCard v-if="namedInsuredDetails" variant="outlined" class="mt-3">
                         <VCardText>
                           <div class="contact-info">
                             <strong>{{ namedInsuredDetails.name }}</strong>
-                            <div v-if="namedInsuredDetails.address1">{{ namedInsuredDetails.address1 }}</div>
-                            <div v-if="namedInsuredDetails.address2">{{ namedInsuredDetails.address2 }}</div>
+                            <div v-if="namedInsuredDetails.address1">
+                              {{ namedInsuredDetails.address1 }}
+                            </div>
+                            <div v-if="namedInsuredDetails.address2">
+                              {{ namedInsuredDetails.address2 }}
+                            </div>
                             <div v-if="namedInsuredDetails.city || namedInsuredDetails.province">
-                              {{ namedInsuredDetails.city }}{{ namedInsuredDetails.city && namedInsuredDetails.province ? ', ' : '' }}{{ namedInsuredDetails.province }} {{ namedInsuredDetails.postal_code }}
+                              {{ namedInsuredDetails.city
+                              }}{{
+                                namedInsuredDetails.city && namedInsuredDetails.province
+                                  ? ", "
+                                  : ""
+                              }}{{ namedInsuredDetails.province }}
+                              {{ namedInsuredDetails.postal_code }}
                             </div>
                           </div>
                         </VCardText>
@@ -336,17 +409,16 @@
                   <VProgressCircular indeterminate color="primary" />
                 </div>
 
-                <div v-else-if="documents.length === 0" class="text-center text-medium-emphasis py-8">
+                <div
+                  v-else-if="documents.length === 0"
+                  class="text-center text-medium-emphasis py-8"
+                >
                   <VIcon icon="mdi-file-document-outline" size="48" class="mb-2" />
                   <div>No documents found</div>
                 </div>
 
                 <VList v-else density="compact">
-                  <VListItem
-                    v-for="doc in documents"
-                    :key="doc.id"
-                    class="px-2"
-                  >
+                  <VListItem v-for="doc in documents" :key="doc.id" class="px-2">
                     <template #prepend>
                       <VIcon icon="mdi-file-document" class="me-2" />
                     </template>
@@ -408,7 +480,9 @@
         <VCardActions>
           <VSpacer />
           <VBtn variant="text" @click="deleteDialog = false">Cancel</VBtn>
-          <VBtn color="error" variant="text" @click="deleteDocument" :loading="deleting">Delete</VBtn>
+          <VBtn color="error" variant="text" @click="deleteDocument" :loading="deleting"
+            >Delete</VBtn
+          >
         </VCardActions>
       </VCard>
     </VDialog>
@@ -421,384 +495,394 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { clientApi, policyApi, certificateApi, commercialCoverageApi } from '@/services/api'
+import { ref, computed, onMounted, watch } from "vue";
+import { clientApi, policyApi, certificateApi, commercialCoverageApi } from "@/services/api";
 
 // State
-const clients = ref([])
-const selectedClient = ref(null)
-const selectedClientDetails = ref(null)
-const policies = ref([])
-const selectedPolicy = ref(null)
-const selectedPolicyDetails = ref(null)
-const certificateType = ref('commercial_certificate')
-const contacts = ref([])
-const selectedCertificateHolder = ref(null)
-const documents = ref([])
+const clients = ref([]);
+const selectedClient = ref(null);
+const selectedClientDetails = ref(null);
+const policies = ref([]);
+const selectedPolicy = ref(null);
+const selectedPolicyDetails = ref(null);
+const certificateType = ref("commercial_certificate");
+const contacts = ref([]);
+const selectedCertificateHolder = ref(null);
+const documents = ref([]);
 
 // Certificate-specific fields
 const autoFields = ref({
-  vehicle_insured: '',
-  vin: '',
-  auto_liability: '',
-  auto_collision: '',
-  auto_comprehensive: '',
-  other_coverages: ''
-})
+  vehicle_insured: "",
+  vin: "",
+  auto_liability: "",
+  auto_collision: "",
+  auto_comprehensive: "",
+  other_coverages: "",
+});
 
 const homeFields = ref({
-  home_value: '',
-  home_liability: '',
-  other_coverages: ''
-})
+  home_value: "",
+  home_liability: "",
+  other_coverages: "",
+});
 
 const commercialFields = ref({
-  certificate_specific_operations: '',
+  certificate_specific_operations: "",
   named_insured: null,
-  same_as_certificate_holder: false
-})
+  same_as_certificate_holder: false,
+});
 
-const commercialCoverage = ref(null)
-const loadingCoverage = ref(false)
+const commercialCoverage = ref(null);
+const loadingCoverage = ref(false);
 
-const deleteDialog = ref(false)
-const documentToDelete = ref(null)
+const deleteDialog = ref(false);
+const documentToDelete = ref(null);
 
 // Loading states
-const loadingClients = ref(false)
-const loadingPolicies = ref(false)
-const loadingContacts = ref(false)
-const loadingDocuments = ref(false)
-const generating = ref(false)
-const deleting = ref(false)
+const loadingClients = ref(false);
+const loadingPolicies = ref(false);
+const loadingContacts = ref(false);
+const loadingDocuments = ref(false);
+const generating = ref(false);
+const deleting = ref(false);
 
 // Snackbar
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+const snackbar = ref(false);
+const snackbarText = ref("");
+const snackbarColor = ref("success");
 
 // Certificate types
 const certificateTypes = [
-  { label: 'Commercial Certificate', value: 'commercial_certificate' },
-  { label: 'Auto Binder', value: 'auto_binder' },
-  { label: 'Home Binder', value: 'home_binder' },
-  { label: 'Liability Slip', value: 'liability_slip' }
-]
+  { label: "Commercial Certificate", value: "commercial_certificate" },
+  { label: "Auto Binder", value: "auto_binder" },
+  { label: "Home Binder", value: "home_binder" },
+  { label: "Liability Slip", value: "liability_slip" },
+];
 
 // Computed
 const canGenerate = computed(() => {
-  return selectedClient.value && selectedPolicy.value && certificateType.value
-})
+  return selectedClient.value && selectedPolicy.value && certificateType.value;
+});
 
 const showCertificateHolder = computed(() => {
-  return certificateType.value === 'commercial_certificate' || certificateType.value === 'home_binder'
-})
+  return (
+    certificateType.value === "commercial_certificate" || certificateType.value === "home_binder"
+  );
+});
 
 const isAutoOrLiability = computed(() => {
-  return certificateType.value === 'auto_binder' || certificateType.value === 'liability_slip'
-})
+  return certificateType.value === "auto_binder" || certificateType.value === "liability_slip";
+});
 
 const isHome = computed(() => {
-  return certificateType.value === 'home_binder'
-})
+  return certificateType.value === "home_binder";
+});
 
 const isCommercial = computed(() => {
-  return certificateType.value === 'commercial_certificate'
-})
+  return certificateType.value === "commercial_certificate";
+});
 
 const selectedCertificateHolderDetails = computed(() => {
-  if (!selectedCertificateHolder.value) return null
-  return contacts.value.find(c => c.id === selectedCertificateHolder.value) || null
-})
+  if (!selectedCertificateHolder.value) return null;
+  return contacts.value.find((c) => c.id === selectedCertificateHolder.value) || null;
+});
 
 const namedInsuredDetails = computed(() => {
   if (commercialFields.value.same_as_certificate_holder) {
-    return selectedCertificateHolderDetails.value
+    return selectedCertificateHolderDetails.value;
   }
-  if (!commercialFields.value.named_insured) return null
-  return contacts.value.find(c => c.id === commercialFields.value.named_insured) || null
-})
+  if (!commercialFields.value.named_insured) return null;
+  return contacts.value.find((c) => c.id === commercialFields.value.named_insured) || null;
+});
 
 const formattedCoverages = computed(() => {
-  if (!commercialCoverage.value) return null
-  
+  if (!commercialCoverage.value) return null;
+
   const parseAmount = (val) => {
-    if (!val) return null
+    if (!val) return null;
     // Remove $ and commas, parse as number
-    const str = String(val).replace(/[$,]/g, '')
-    const num = parseFloat(str)
-    return isNaN(num) ? null : num
-  }
-  
-  let html = '<div class="coverage-list">'
-  
+    const str = String(val).replace(/[$,]/g, "");
+    const num = parseFloat(str);
+    return isNaN(num) ? null : num;
+  };
+
+  let html = '<div class="coverage-list">';
+
   // Liability Data
   if (commercialCoverage.value.liability_data) {
-    html += '<div class="mb-3"><strong>Liability Coverages:</strong>'
-    const liability = commercialCoverage.value.liability_data
-    html += '<ul class="mt-1">'
-    
+    html += '<div class="mb-3"><strong>Liability Coverages:</strong>';
+    const liability = commercialCoverage.value.liability_data;
+    html += '<ul class="mt-1">';
+
     const liabilityFields = [
-      { key: 'general_aggregate', label: 'General Aggregate' },
-      { key: 'each_occurrence', label: 'Each Occurrence' },
-      { key: 'products_and_completed_operations_aggregate', label: 'Products/Completed Operations Aggregate' },
-      { key: 'personal_and_advertising_injury_liability', label: 'Personal & Advertising Injury' },
-      { key: 'medical_payments', label: 'Medical Payments' },
-      { key: 'tenants_legal_liability', label: 'Tenants Legal Liability' },
-      { key: 'non_owned_automobiles', label: 'Non-Owned Automobiles' },
-      { key: 'hired_automobiles', label: 'Hired Automobiles' }
-    ]
-    
+      { key: "general_aggregate", label: "General Aggregate" },
+      { key: "each_occurrence", label: "Each Occurrence" },
+      {
+        key: "products_and_completed_operations_aggregate",
+        label: "Products/Completed Operations Aggregate",
+      },
+      { key: "personal_and_advertising_injury_liability", label: "Personal & Advertising Injury" },
+      { key: "medical_payments", label: "Medical Payments" },
+      { key: "tenants_legal_liability", label: "Tenants Legal Liability" },
+      { key: "non_owned_automobiles", label: "Non-Owned Automobiles" },
+      { key: "hired_automobiles", label: "Hired Automobiles" },
+    ];
+
     liabilityFields.forEach(({ key, label }) => {
-      const amt = parseAmount(liability[key])
-      if (amt) html += `<li>${label}: $${formatCurrency(amt)}</li>`
-    })
-    
-    html += '</ul></div>'
+      const amt = parseAmount(liability[key]);
+      if (amt) html += `<li>${label}: $${formatCurrency(amt)}</li>`;
+    });
+
+    html += "</ul></div>";
   }
-  
+
   // Property Data
   if (commercialCoverage.value.property_data) {
-    html += '<div class="mb-3"><strong>Property Coverages:</strong>'
-    const property = commercialCoverage.value.property_data
-    html += '<ul class="mt-1">'
-    
+    html += '<div class="mb-3"><strong>Property Coverages:</strong>';
+    const property = commercialCoverage.value.property_data;
+    html += '<ul class="mt-1">';
+
     const propertyFields = [
-      { key: 'building_limit', label: 'Building Limit' },
-      { key: 'business_personal_property', label: 'Business Personal Property' },
-      { key: 'building_deductible', label: 'Building Deductible' },
-      { key: 'bpp_deductible', label: 'BPP Deductible' }
-    ]
-    
+      { key: "building_limit", label: "Building Limit" },
+      { key: "business_personal_property", label: "Business Personal Property" },
+      { key: "building_deductible", label: "Building Deductible" },
+      { key: "bpp_deductible", label: "BPP Deductible" },
+    ];
+
     propertyFields.forEach(({ key, label }) => {
-      const amt = parseAmount(property[key])
-      if (amt) html += `<li>${label}: $${formatCurrency(amt)}</li>`
-    })
-    
-    html += '</ul></div>'
+      const amt = parseAmount(property[key]);
+      if (amt) html += `<li>${label}: $${formatCurrency(amt)}</li>`;
+    });
+
+    html += "</ul></div>";
   }
-  
+
   // Additional Coverages (nested structure with deductibles, checkboxes, etc.)
   if (commercialCoverage.value.additional_coverages) {
-    const additional = commercialCoverage.value.additional_coverages
-    
+    const additional = commercialCoverage.value.additional_coverages;
+
     // Checkboxes that are true
     if (additional.checkboxes) {
       const activeCheckboxes = Object.entries(additional.checkboxes)
         .filter(([key, value]) => value === true)
-        .map(([key]) => formatCoverageKey(key.replace('chk_', '')))
-      
+        .map(([key]) => formatCoverageKey(key.replace("chk_", "")));
+
       if (activeCheckboxes.length > 0) {
-        html += '<div class="mb-3"><strong>Included Coverages:</strong>'
-        html += '<ul class="mt-1">'
-        activeCheckboxes.forEach(name => {
-          html += `<li>${name}</li>`
-        })
-        html += '</ul></div>'
+        html += '<div class="mb-3"><strong>Included Coverages:</strong>';
+        html += '<ul class="mt-1">';
+        activeCheckboxes.forEach((name) => {
+          html += `<li>${name}</li>`;
+        });
+        html += "</ul></div>";
       }
     }
-    
+
     // Deductibles
     if (additional.deductibles) {
-      html += '<div class="mb-3"><strong>Deductibles:</strong>'
-      html += '<ul class="mt-1">'
+      html += '<div class="mb-3"><strong>Deductibles:</strong>';
+      html += '<ul class="mt-1">';
       Object.entries(additional.deductibles).forEach(([key, value]) => {
         if (value) {
-          const label = formatCoverageKey(key.replace('_deductible', ''))
-          html += `<li>${label}: ${value}</li>`
+          const label = formatCoverageKey(key.replace("_deductible", ""));
+          html += `<li>${label}: ${value}</li>`;
         }
-      })
-      html += '</ul></div>'
+      });
+      html += "</ul></div>";
     }
   }
-  
+
   // Description of Operations
   if (commercialCoverage.value.description_of_operations) {
-    html += `<div class="mb-3"><strong>Operations:</strong><br/><span class="text-medium-emphasis">${commercialCoverage.value.description_of_operations}</span></div>`
+    html += `<div class="mb-3"><strong>Operations:</strong><br/><span class="text-medium-emphasis">${commercialCoverage.value.description_of_operations}</span></div>`;
   }
-  
-  html += '</div>'
-  return html
-})
+
+  html += "</div>";
+  return html;
+});
 
 // Methods
 const loadClients = async () => {
   try {
-    loadingClients.value = true
-    const response = await clientApi.getAll({ per_page: 1000 })
-    
-    console.log('Client API Response:', response.data)
-    
+    loadingClients.value = true;
+    const response = await clientApi.getAll({ per_page: 1000 });
+
+    console.log("Client API Response:", response.data);
+
     // Handle different response structures
-    let clientData = []
+    let clientData = [];
     if (response.data.data && Array.isArray(response.data.data)) {
       // Response has data property with array
-      clientData = response.data.data
+      clientData = response.data.data;
     } else if (Array.isArray(response.data)) {
       // Direct array response
-      clientData = response.data
+      clientData = response.data;
     } else if (response.data.clients && Array.isArray(response.data.clients)) {
       // Clients in a nested property
-      clientData = response.data.clients
+      clientData = response.data.clients;
     }
-    
-    console.log('Client Data:', clientData)
-    console.log('Client Data Length:', clientData?.length)
-    
+
+    console.log("Client Data:", clientData);
+    console.log("Client Data Length:", clientData?.length);
+
     if (!Array.isArray(clientData)) {
-      console.error('Client data is not an array:', clientData)
-      clients.value = []
-      return
+      console.error("Client data is not an array:", clientData);
+      clients.value = [];
+      return;
     }
-    
-    clients.value = clientData.map(client => {
+
+    clients.value = clientData.map((client) => {
       // Create display name with fallback to company name
-      const personalName = `${client.first_name || ''} ${client.last_name || ''}`.trim()
-      const displayName = personalName || client.company_name || 'Unknown'
-      
+      const personalName = `${client.first_name || ""} ${client.last_name || ""}`.trim();
+      const displayName = personalName || client.company_name || "Unknown";
+
       return {
         ...client,
         display_name: `${client.customer_code} - ${displayName}`,
         // Search string includes all searchable fields
-        search_string: `${client.customer_code} ${client.first_name || ''} ${client.last_name || ''} ${client.company_name || ''}`.toLowerCase()
-      }
-    })
-    
-    console.log('Mapped Clients:', clients.value.length)
+        search_string:
+          `${client.customer_code} ${client.first_name || ""} ${client.last_name || ""} ${client.company_name || ""}`.toLowerCase(),
+      };
+    });
+
+    console.log("Mapped Clients:", clients.value.length);
   } catch (error) {
-    showError('Failed to load clients')
-    console.error('Error loading clients:', error)
+    showError("Failed to load clients");
+    console.error("Error loading clients:", error);
   } finally {
-    loadingClients.value = false
+    loadingClients.value = false;
   }
-}
+};
 
 // Custom filter function for client search
 const customClientFilter = (itemTitle, queryText, item) => {
-  const query = queryText.toLowerCase()
-  return item.raw.search_string.includes(query)
-}
+  const query = queryText.toLowerCase();
+  return item.raw.search_string.includes(query);
+};
 
 // Helper function to format currency
 const formatCurrency = (value) => {
-  if (!value) return '0'
-  return new Intl.NumberFormat('en-US', {
+  if (!value) return "0";
+  return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(value)
-}
+    maximumFractionDigits: 0,
+  }).format(value);
+};
 
 // Helper function to format coverage keys
 const formatCoverageKey = (key) => {
-  return key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-}
+  return key.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+};
 
 const onClientChange = async (customerCode) => {
-  selectedPolicy.value = null
-  selectedPolicyDetails.value = null
-  policies.value = []
-  documents.value = []
-  
+  selectedPolicy.value = null;
+  selectedPolicyDetails.value = null;
+  policies.value = [];
+  documents.value = [];
+
   if (customerCode) {
     // Find client details from loaded clients
-    selectedClientDetails.value = clients.value.find(c => c.customer_code === customerCode) || null
-    
-    await Promise.all([
-      loadPolicies(customerCode),
-      loadDocuments(),
-      loadContacts()
-    ])
+    selectedClientDetails.value =
+      clients.value.find((c) => c.customer_code === customerCode) || null;
+
+    await Promise.all([loadPolicies(customerCode), loadDocuments(), loadContacts()]);
   } else {
-    selectedClientDetails.value = null
+    selectedClientDetails.value = null;
   }
-}
+};
 
 const loadPolicies = async (customerCode) => {
   try {
-    loadingPolicies.value = true
+    loadingPolicies.value = true;
     const response = await clientApi.getOne(customerCode, {
-      'include': 'policies'
-    })
-    
-    const clientPolicies = response.data.policies || []
-    console.log('Raw policies from API:', clientPolicies)
-    
+      include: "policies",
+    });
+
+    const clientPolicies = response.data.policies || [];
+    console.log("Raw policies from API:", clientPolicies);
+
     // Show all policies
-    policies.value = clientPolicies.map(policy => {
-      console.log('Policy:', policy.id, 'Number:', policy.policy_number, 'Active:', policy.is_active)
+    policies.value = clientPolicies.map((policy) => {
+      console.log(
+        "Policy:",
+        policy.id,
+        "Number:",
+        policy.policy_number,
+        "Active:",
+        policy.is_active,
+      );
       return {
         ...policy,
-        policy_display: `${policy.policy_number || 'N/A'} - ${policy.line_of_business || 'Unknown'}`
-      }
-    })
-    
-    console.log(`Loaded ${policies.value.length} policies for client ${customerCode}`)
+        policy_display: `${policy.policy_number || "N/A"} - ${policy.line_of_business || "Unknown"}`,
+      };
+    });
+
+    console.log(`Loaded ${policies.value.length} policies for client ${customerCode}`);
   } catch (error) {
-    showError('Failed to load policies')
-    console.error('Error loading policies:', error)
+    showError("Failed to load policies");
+    console.error("Error loading policies:", error);
   } finally {
-    loadingPolicies.value = false
+    loadingPolicies.value = false;
   }
-}
+};
 
 // Watch for policy selection changes
 watch(selectedPolicy, (newPolicyId) => {
   if (newPolicyId) {
     // Find full policy details
-    selectedPolicyDetails.value = policies.value.find(p => p.id === newPolicyId) || null
-    
+    selectedPolicyDetails.value = policies.value.find((p) => p.id === newPolicyId) || null;
+
     // Load commercial coverage if commercial certificate
-    if (certificateType.value === 'commercial_certificate') {
-      loadCommercialCoverage(newPolicyId)
+    if (certificateType.value === "commercial_certificate") {
+      loadCommercialCoverage(newPolicyId);
     }
   } else {
-    selectedPolicyDetails.value = null
-    commercialCoverage.value = null
+    selectedPolicyDetails.value = null;
+    commercialCoverage.value = null;
   }
-})
+});
 
 const loadContacts = async () => {
   try {
-    loadingContacts.value = true
-    const response = await certificateApi.getContacts()
-    contacts.value = response.data.map(contact => ({
+    loadingContacts.value = true;
+    const response = await certificateApi.getContacts();
+    contacts.value = response.data.map((contact) => ({
       ...contact,
-      full_name: contact.name || 'Unknown'
-    }))
+      full_name: contact.name || "Unknown",
+    }));
   } catch (error) {
-    console.error('Error loading contacts:', error)
+    console.error("Error loading contacts:", error);
   } finally {
-    loadingContacts.value = false
+    loadingContacts.value = false;
   }
-}
+};
 
 const loadDocuments = async () => {
-  if (!selectedClient.value) return
-  
+  if (!selectedClient.value) return;
+
   try {
-    loadingDocuments.value = true
-    const response = await certificateApi.getClientDocuments(selectedClient.value)
-    documents.value = Array.isArray(response.data) ? response.data : []
+    loadingDocuments.value = true;
+    const response = await certificateApi.getClientDocuments(selectedClient.value);
+    documents.value = Array.isArray(response.data) ? response.data : [];
   } catch (error) {
     // Don't show error for documents - just log it
-    console.warn('Could not load documents:', error)
-    documents.value = []
+    console.warn("Could not load documents:", error);
+    documents.value = [];
   } finally {
-    loadingDocuments.value = false
+    loadingDocuments.value = false;
   }
-}
+};
 
 const generateCertificate = async () => {
   try {
-    generating.value = true
-    
-    const payload = {}
-    
+    generating.value = true;
+
+    const payload = {};
+
     // Add certificate holder for all certificate types (if selected)
     if (selectedCertificateHolder.value) {
-      payload.certificate_holder = { id: selectedCertificateHolder.value }
+      payload.certificate_holder = { id: selectedCertificateHolder.value };
     }
-    
+
     // Add auto/liability specific fields
     if (isAutoOrLiability.value) {
       Object.assign(payload, {
@@ -807,204 +891,205 @@ const generateCertificate = async () => {
         auto_liability: autoFields.value.auto_liability || undefined,
         auto_collision: autoFields.value.auto_collision || undefined,
         auto_comprehensive: autoFields.value.auto_comprehensive || undefined,
-        other_coverages: autoFields.value.other_coverages || undefined
-      })
+        other_coverages: autoFields.value.other_coverages || undefined,
+      });
     }
-    
+
     // Add home specific fields
     if (isHome.value) {
       Object.assign(payload, {
         home_value: homeFields.value.home_value || undefined,
         home_liability: homeFields.value.home_liability || undefined,
-        other_coverages: homeFields.value.other_coverages || undefined
-      })
+        other_coverages: homeFields.value.other_coverages || undefined,
+      });
     }
-    
+
     // Add commercial specific fields
     if (isCommercial.value) {
       if (commercialFields.value.certificate_specific_operations) {
-        payload.certificate_specific_operations = commercialFields.value.certificate_specific_operations
+        payload.certificate_specific_operations =
+          commercialFields.value.certificate_specific_operations;
       }
       // Handle named insured - if checkbox is checked, use certificate holder
       if (commercialFields.value.same_as_certificate_holder && selectedCertificateHolder.value) {
-        payload.named_insured = { id: selectedCertificateHolder.value }
+        payload.named_insured = { id: selectedCertificateHolder.value };
       } else if (commercialFields.value.named_insured) {
-        payload.named_insured = { id: commercialFields.value.named_insured }
+        payload.named_insured = { id: commercialFields.value.named_insured };
       }
     }
-    
+
     // Remove undefined values
-    Object.keys(payload).forEach(key => {
+    Object.keys(payload).forEach((key) => {
       if (payload[key] === undefined) {
-        delete payload[key]
+        delete payload[key];
       }
-    })
-    
+    });
+
     const response = await certificateApi.generate(
       selectedPolicy.value,
       certificateType.value,
-      payload
-    )
-    
+      payload,
+    );
+
     // Download the file
     if (response.data.download_url) {
-      window.open(response.data.download_url, '_blank')
+      window.open(response.data.download_url, "_blank");
     }
-    
-    showSuccess('Certificate generated successfully')
-    
+
+    showSuccess("Certificate generated successfully");
+
     // Reload documents
-    await loadDocuments()
-    
+    await loadDocuments();
+
     // Clear form fields after successful generation
-    clearCertificateFields()
+    clearCertificateFields();
   } catch (error) {
-    showError('Failed to generate certificate')
-    console.error('Error generating certificate:', error)
+    showError("Failed to generate certificate");
+    console.error("Error generating certificate:", error);
   } finally {
-    generating.value = false
+    generating.value = false;
   }
-}
+};
 
 const clearCertificateFields = () => {
   autoFields.value = {
-    vehicle_insured: '',
-    vin: '',
-    auto_liability: '',
-    auto_collision: '',
-    auto_comprehensive: '',
-    other_coverages: ''
-  }
-  
+    vehicle_insured: "",
+    vin: "",
+    auto_liability: "",
+    auto_collision: "",
+    auto_comprehensive: "",
+    other_coverages: "",
+  };
+
   homeFields.value = {
-    home_value: '',
-    home_liability: '',
-    other_coverages: ''
-  }
-  
+    home_value: "",
+    home_liability: "",
+    other_coverages: "",
+  };
+
   commercialFields.value = {
-    certificate_specific_operations: '',
+    certificate_specific_operations: "",
     named_insured: null,
-    same_as_certificate_holder: false
-  }
-  
-  selectedCertificateHolder.value = null
-}
+    same_as_certificate_holder: false,
+  };
+
+  selectedCertificateHolder.value = null;
+};
 
 const downloadDocument = (doc) => {
-  window.open(`/api/clients/${selectedClient.value}/documents/${doc.id}`, '_blank')
-}
+  window.open(`/api/clients/${selectedClient.value}/documents/${doc.id}`, "_blank");
+};
 
 const downloadDocumentPDF = async (doc) => {
   try {
-    const response = await certificateApi.downloadPDF(selectedClient.value, doc.id)
-    const url = window.URL.createObjectURL(new Blob([response.data]))
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', (doc.original_filename || doc.filename).replace('.docx', '.pdf'))
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
+    const response = await certificateApi.downloadPDF(selectedClient.value, doc.id);
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", (doc.original_filename || doc.filename).replace(".docx", ".pdf"));
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   } catch (error) {
-    showError('Failed to download PDF')
-    console.error('Error downloading PDF:', error)
+    showError("Failed to download PDF");
+    console.error("Error downloading PDF:", error);
   }
-}
+};
 
 const confirmDelete = (doc) => {
-  documentToDelete.value = { ...doc, customerCode: selectedClient.value }
-  deleteDialog.value = true
-}
+  documentToDelete.value = { ...doc, customerCode: selectedClient.value };
+  deleteDialog.value = true;
+};
 
 const deleteDocument = async () => {
   try {
-    deleting.value = true
+    deleting.value = true;
     await certificateApi.deleteDocument(
       documentToDelete.value.customerCode,
-      documentToDelete.value.id
-    )
-    
-    showSuccess('Document deleted successfully')
-    deleteDialog.value = false
-    
+      documentToDelete.value.id,
+    );
+
+    showSuccess("Document deleted successfully");
+    deleteDialog.value = false;
+
     // Reload documents
-    await loadDocuments()
+    await loadDocuments();
   } catch (error) {
-    showError('Failed to delete document')
-    console.error('Error deleting document:', error)
+    showError("Failed to delete document");
+    console.error("Error deleting document:", error);
   } finally {
-    deleting.value = false
+    deleting.value = false;
   }
-}
+};
 
 // Load commercial coverage for policy
 const loadCommercialCoverage = async (policyId) => {
   if (!policyId) {
-    commercialCoverage.value = null
-    return
+    commercialCoverage.value = null;
+    return;
   }
-  
+
   try {
-    loadingCoverage.value = true
-    const response = await commercialCoverageApi.getByPolicy(policyId)
-    commercialCoverage.value = response.data
-    console.log('Loaded commercial coverage:', commercialCoverage.value)
+    loadingCoverage.value = true;
+    const response = await commercialCoverageApi.getByPolicy(policyId);
+    commercialCoverage.value = response.data;
+    console.log("Loaded commercial coverage:", commercialCoverage.value);
   } catch (error) {
-    console.warn('No commercial coverage found for policy:', error)
-    commercialCoverage.value = null
+    console.warn("No commercial coverage found for policy:", error);
+    commercialCoverage.value = null;
   } finally {
-    loadingCoverage.value = false
+    loadingCoverage.value = false;
   }
-}
+};
 
 // Handle named insured checkbox change
 const onNamedInsuredCheckboxChange = (checked) => {
   if (checked) {
-    commercialFields.value.named_insured = selectedCertificateHolder.value
+    commercialFields.value.named_insured = selectedCertificateHolder.value;
   } else {
-    commercialFields.value.named_insured = null
+    commercialFields.value.named_insured = null;
   }
-}
+};
 
 const formatDate = (dateString) => {
-  if (!dateString) return 'N/A'
-  const date = new Date(dateString)
-  return date.toLocaleDateString() + ' ' + date.toLocaleTimeString()
-}
+  if (!dateString) return "N/A";
+  const date = new Date(dateString);
+  return date.toLocaleDateString() + " " + date.toLocaleTimeString();
+};
 
 const formatDateOnly = (dateString) => {
-  if (!dateString) return 'N/A'
-  const date = new Date(dateString)
-  return date.toLocaleDateString()
-}
+  if (!dateString) return "N/A";
+  const date = new Date(dateString);
+  return date.toLocaleDateString();
+};
 
 const showSuccess = (message) => {
-  snackbarText.value = message
-  snackbarColor.value = 'success'
-  snackbar.value = true
-}
+  snackbarText.value = message;
+  snackbarColor.value = "success";
+  snackbar.value = true;
+};
 
 const showError = (message) => {
-  snackbarText.value = message
-  snackbarColor.value = 'error'
-  snackbar.value = true
-}
+  snackbarText.value = message;
+  snackbarColor.value = "error";
+  snackbar.value = true;
+};
 
 // Watch for certificate type changes to clear fields
 watch(certificateType, () => {
-  clearCertificateFields()
+  clearCertificateFields();
   // Also reload coverage if policy is selected and switching to commercial
-  if (certificateType.value === 'commercial_certificate' && selectedPolicy.value) {
-    loadCommercialCoverage(selectedPolicy.value)
+  if (certificateType.value === "commercial_certificate" && selectedPolicy.value) {
+    loadCommercialCoverage(selectedPolicy.value);
   } else {
-    commercialCoverage.value = null
+    commercialCoverage.value = null;
   }
-})
+});
 
 // Lifecycle
 onMounted(() => {
-  loadClients()
-})
+  loadClients();
+});
 </script>
 
 <style scoped>

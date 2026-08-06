@@ -12,9 +12,11 @@
 Added complete CRUD operations for document categories:
 
 #### POST /api/document-categories
+
 Create a new document category.
 
 **Request Body**:
+
 ```json
 {
   "name": "NEW CATEGORY",
@@ -25,12 +27,14 @@ Create a new document category.
 ```
 
 **Features**:
+
 - ✅ Validates required name field
 - ✅ Checks for duplicate name (409 Conflict)
 - ✅ Auto-assigns sort_order (max+1) if not provided
 - ✅ Returns created category with ID
 
 **Response** (201 Created):
+
 ```json
 {
   "message": "Category created successfully",
@@ -48,9 +52,11 @@ Create a new document category.
 ---
 
 #### PUT /api/document-categories/{id}
+
 Update an existing category.
 
 **Request Body**:
+
 ```json
 {
   "name": "UPDATED NAME",
@@ -61,26 +67,30 @@ Update an existing category.
 ```
 
 **Features**:
+
 - ✅ Partial updates (only include fields to change)
 - ✅ Validates unique name if changing name
 - ✅ Returns 404 if category not found
 
 **Response** (200 OK):
+
 ```json
 {
   "message": "Category updated successfully",
-  "category": { /* updated category */ }
+  "category": {/* updated category */}
 }
 ```
 
 ---
 
 #### DELETE /api/document-categories/{id}
+
 Delete a category (hard delete).
 
 **Protection**: Cannot delete if documents are using this category.
 
 **Response** (409 Conflict) if documents exist:
+
 ```json
 {
   "error": "Cannot delete category \"MVR\" - 5 document(s) are using it. Deactivate instead.",
@@ -89,6 +99,7 @@ Delete a category (hard delete).
 ```
 
 **Response** (200 OK) if no documents:
+
 ```json
 {
   "message": "Category \"TEST\" deleted successfully"
@@ -98,14 +109,17 @@ Delete a category (hard delete).
 ---
 
 #### POST /api/document-categories/{id}/toggle-active
+
 Toggle a category between active and inactive.
 
 **Features**:
+
 - ✅ No request body needed
 - ✅ Toggles current status
 - ✅ Inactive categories don't appear in upload dropdowns
 
 **Response** (200 OK):
+
 ```json
 {
   "message": "Category \"MVR\" deactivated successfully",
@@ -128,26 +142,26 @@ Added 5 new methods:
 ```javascript
 // Create new category
 await documentApi.createCategory({
-  name: 'NEW CATEGORY',
-  description: 'Description',
+  name: "NEW CATEGORY",
+  description: "Description",
   sort_order: 19,
-  is_active: true
-})
+  is_active: true,
+});
 
 // Update category
 await documentApi.updateCategory(categoryId, {
-  name: 'UPDATED NAME',
-  description: 'New description'
-})
+  name: "UPDATED NAME",
+  description: "New description",
+});
 
 // Delete category (only if no documents)
-await documentApi.deleteCategory(categoryId)
+await documentApi.deleteCategory(categoryId);
 
 // Toggle active/inactive
-await documentApi.toggleCategoryActive(categoryId)
+await documentApi.toggleCategoryActive(categoryId);
 
 // Get all categories (including inactive)
-await documentApi.getAllCategories()
+await documentApi.getAllCategories();
 ```
 
 ---
@@ -162,6 +176,7 @@ Beautiful admin interface for managing document categories:
 #### Features:
 
 **VDataTable Columns**:
+
 1. **Sort Order** - Display order in UI (sortable, editable)
 2. **Name** - Category name (uppercase, bold)
 3. **Description** - Brief description
@@ -170,11 +185,13 @@ Beautiful admin interface for managing document categories:
 6. **Actions** - Edit, Toggle Active, Delete buttons
 
 **Action Buttons**:
+
 - ✅ **Edit** (primary blue) - Opens edit dialog
 - ✅ **Toggle Active** (warning/success) - Eye icon, activates/deactivates
 - ✅ **Delete** (red) - Disabled if documents exist, shows tooltip
 
 **Create/Edit Dialog**:
+
 - ✅ Category Name field (required, validated)
 - ✅ Description textarea
 - ✅ Sort Order number field (auto-assigned)
@@ -183,15 +200,18 @@ Beautiful admin interface for managing document categories:
 - ✅ Cancel and Save buttons
 
 **Delete Confirmation Dialog**:
+
 - ✅ Shows category name
 - ✅ Warning if documents exist (can't delete)
 - ✅ Confirms action is permanent
 
 **Filter Controls**:
+
 - ✅ "Show inactive categories" checkbox
 - ✅ Hides inactive by default
 
 **Snackbar Notifications**:
+
 - ✅ Success messages (green)
 - ✅ Error messages (red)
 - ✅ 3-second timeout
@@ -240,6 +260,7 @@ Added new admin route:
 ## Validation Rules
 
 ### Category Name Validation:
+
 - **Required**: Cannot be empty
 - **Format**: Only uppercase letters, numbers, spaces, hyphens, and underscores
 - **Regex**: `/^[A-Z0-9 _-]+$/`
@@ -249,11 +270,13 @@ Added new admin route:
   - ❌ Invalid: "mvr" (lowercase), "Auto&Home" (special char), "" (empty)
 
 ### Deletion Protection:
+
 - **Cannot delete** if `document_count > 0`
 - **Error message**: "Cannot delete category \"[name]\" - [count] document(s) are using it. Deactivate instead."
 - **Alternative**: Use "Toggle Active" to deactivate instead
 
 ### Sort Order:
+
 - **Type**: Integer
 - **Auto-assigned**: If not provided, sets to `max(sort_order) + 1`
 - **Purpose**: Determines display order in dropdowns and tables
@@ -263,6 +286,7 @@ Added new admin route:
 ## User Workflows
 
 ### 1. Create New Category
+
 1. Click "Add Category" button (top right)
 2. Dialog opens
 3. Enter category name (e.g., "CORRESPONDENCE")
@@ -274,6 +298,7 @@ Added new admin route:
 9. New category appears in table
 
 ### 2. Edit Existing Category
+
 1. Click edit icon (blue pencil) on any row
 2. Dialog opens with current values
 3. Edit any field
@@ -282,6 +307,7 @@ Added new admin route:
 6. Table refreshes with new values
 
 ### 3. Toggle Active/Inactive
+
 1. Click eye/eye-off icon on any row
 2. Status toggles immediately
 3. Success snackbar shows status change
@@ -291,6 +317,7 @@ Added new admin route:
    - Category hidden from client view unless "Show inactive" checked
 
 ### 4. Delete Category
+
 1. Click delete icon (red trash can)
 2. **If documents exist**:
    - Button is disabled
@@ -302,6 +329,7 @@ Added new admin route:
    - Success snackbar appears
 
 ### 5. View Document Count
+
 - Each row shows chip with count: "X documents"
 - **Color coding**:
   - Primary blue if count > 0
@@ -313,6 +341,7 @@ Added new admin route:
 ## API Testing Examples
 
 ### Test Create Category
+
 ```bash
 curl -X POST http://localhost:5000/api/document-categories \
   -H "Authorization: Bearer YOUR_TOKEN" \
@@ -325,6 +354,7 @@ curl -X POST http://localhost:5000/api/document-categories \
 ```
 
 ### Test Update Category
+
 ```bash
 curl -X PUT http://localhost:5000/api/document-categories/19 \
   -H "Authorization: Bearer YOUR_TOKEN" \
@@ -335,12 +365,14 @@ curl -X PUT http://localhost:5000/api/document-categories/19 \
 ```
 
 ### Test Toggle Active
+
 ```bash
 curl -X POST http://localhost:5000/api/document-categories/19/toggle-active \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ### Test Delete (will fail if documents exist)
+
 ```bash
 curl -X DELETE http://localhost:5000/api/document-categories/19 \
   -H "Authorization: Bearer YOUR_TOKEN"
@@ -361,21 +393,25 @@ curl -X DELETE http://localhost:5000/api/document-categories/19 \
 ## Next Steps (Future Enhancements)
 
 ### Drag-and-Drop Reordering
+
 - Allow admins to drag rows to reorder
 - Update sort_order on drop
 - Batch update API endpoint
 
 ### Bulk Operations
+
 - Select multiple categories
 - Bulk activate/deactivate
 - Bulk delete (only those without documents)
 
 ### Category Usage Analytics
+
 - Show which policies use each category
 - Click document count to see list of documents
 - Usage trends over time
 
 ### Category Import/Export
+
 - Export categories to JSON
 - Import categories from file
 - Useful for backups or multi-environment sync
@@ -385,9 +421,11 @@ curl -X DELETE http://localhost:5000/api/document-categories/19 \
 ## Files Created/Modified
 
 ### Created:
+
 1. `frontend-new/src/views/pages/admin/document-categories.vue` (420 lines)
 
 ### Modified:
+
 1. `app/api/document.py` - Added 4 new endpoints (~180 lines)
 2. `frontend-new/src/services/documentApi.js` - Added 6 new methods (~60 lines)
 3. `frontend-new/src/plugins/router/routes.js` - Added admin route
@@ -402,6 +440,7 @@ curl -X DELETE http://localhost:5000/api/document-categories/19 \
 Ready to test:
 
 ### Backend API:
+
 - [ ] Create category with valid data → 201 Created
 - [ ] Create category with duplicate name → 409 Conflict
 - [ ] Create category without name → 400 Bad Request
@@ -413,6 +452,7 @@ Ready to test:
 - [ ] Get all categories with active_only=false → includes inactive
 
 ### Frontend UI:
+
 - [ ] Navigate to /admin/document-categories
 - [ ] See table with 18 seeded categories
 - [ ] Click "Add Category" → dialog opens
@@ -436,7 +476,7 @@ Ready to test:
 ✅ **Protection**: Cannot delete categories in use  
 ✅ **User Experience**: Clear feedback, error messages, confirmations  
 ✅ **Data Integrity**: Unique names, valid formats, protected deletions  
-✅ **Accessibility**: Route added, navigation ready  
+✅ **Accessibility**: Route added, navigation ready
 
 **Phase 3 is complete and ready for testing! 🎉**
 
@@ -450,6 +490,7 @@ Ready to test:
 4. **Or**: Add navigation menu item pointing to this route
 
 **Current Categories** (18 seeded):
+
 1. MVR - Motor Vehicle Records
 2. AUTOPLUS - AutoPlus Reports
 3. LICENSE - Driver Licenses

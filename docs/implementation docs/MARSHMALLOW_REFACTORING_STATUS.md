@@ -5,6 +5,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 ## Completed Files ✅
 
 ### 1. **app/api/budget.py** ✅
+
 - **Status**: Fully implemented and verified
 - **Changes**:
   - POST /budgets: Uses `@body(budget_schema)` for validation, extracts `initial_amount`, creates 12 BudgetMonth records
@@ -15,6 +16,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Patterns Used**: `@body`, `@response`, `schema.validate()`, `schema.load()`, `schema.dump()`, conditional `exclude`
 
 ### 2. **app/api/client.py** ✅
+
 - **Status**: Refactored key endpoints
 - **Changes**:
   - PUT /clients/<customer_code>: Refactored from manual field assignment loop to `client_schema.load(instance=existing_client, partial=True)`
@@ -23,6 +25,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Lines Changed**: 400-440, 730-747
 
 ### 3. **app/api/policy.py** ✅
+
 - **Status**: Actions endpoint refactored
 - **Changes**:
   - POST /policies/<id>/actions (renewal): Uses `policy_schema.load(new_policy_data)` for Policy creation instead of `models.Policy(...)`
@@ -32,6 +35,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Lines Changed**: 268-330
 
 ### 4. **app/api/policy_event.py** ✅
+
 - **Status**: Fully refactored - POST/PUT/DELETE
 - **Changes**:
   - Added `PolicySchema` import and initialization
@@ -43,6 +47,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Lines Changed**: 159-195, 238-244, 279-297, 357-373
 
 ### 5. **app/api/renewals.py** ✅
+
 - **Status**: Refactored with bug fix
 - **Changes**:
   - Added PolicySchema import and initialization
@@ -54,6 +59,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Lines Changed**: 71-86
 
 ### 6. **app/api/user.py** ✅
+
 - **Status**: Fully refactored with nested schema
 - **Changes**:
   - Added `PersonalInfoSchema` import and initialization
@@ -63,6 +69,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 - **Lines Changed**: 1-11, 19-30, 77-137
 
 ### 7. **app/api/schemas.py** ✅
+
 - **Status**: Enhanced with nested schema
 - **Changes**:
   - Added **PersonalInfoSchema** (lines 223-242) with validation:
@@ -78,6 +85,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
     - Added `personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)`
 
 ### 8. **frontend-new/src/views/pages/account-settings/AccountSettingsAccount.vue** ✅
+
 - **Status**: Updated for nested personal_info structure
 - **Changes**:
   - Updated data refs to use nested `personal_info` object
@@ -102,6 +110,7 @@ This document tracks the progress of refactoring API endpoints to properly use M
 ## Marshmallow Patterns Established
 
 ### For POST Endpoints:
+
 ```python
 @body(schema)  # Automatic validation
 def create_resource(data):
@@ -112,6 +121,7 @@ def create_resource(data):
 ```
 
 ### For PUT Endpoints:
+
 ```python
 def update_resource(id):
     resource = Resource.query.get_or_404(id)
@@ -123,6 +133,7 @@ def update_resource(id):
 ```
 
 ### For GET Endpoints:
+
 ```python
 @response(schema, 200)  # Automatic serialization
 def get_resource(id):
@@ -131,6 +142,7 @@ def get_resource(id):
 ```
 
 ### For Manual Serialization:
+
 ```python
 # Single object
 result = schema.dump(resource)
@@ -144,6 +156,7 @@ result = Schema(exclude=exclude_fields).dump(resource)
 ```
 
 ### For Nested Schemas (1-to-1 relationships):
+
 ```python
 # In schema definition
 personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)
@@ -154,6 +167,7 @@ personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)
 ## APIFairy Decorator Requirements
 
 All endpoints should have:
+
 - `@response(schema, status_code)` for successful responses
 - `@body(schema)` for POST/PUT endpoints that accept data
 - `@other_responses({400: 'Bad request', 500: 'Internal server error'})` for error documentation
@@ -181,4 +195,5 @@ All endpoints should have:
 - **Schema Fields**: Always check schema definition before updating frontend to avoid guessing structure
 
 ## Last Updated
+
 February 1, 2026

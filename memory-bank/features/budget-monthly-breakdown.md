@@ -3,6 +3,7 @@
 This feature is implemented by the budgets API in `app/api/budget.py` and the `Budget` / `BudgetMonth` models in `models.py`.
 
 ## Data model
+
 - `Budget`
   - keyed by `id`
   - belongs to a user (`user_id`)
@@ -14,8 +15,11 @@ This feature is implemented by the budgets API in `app/api/budget.py` and the `B
   - `amount` is a currency-like number (2 decimal places)
 
 ## API behaviors
+
 ### Listing budgets
+
 `GET /api/budgets`
+
 - Requires auth (JWT; uses `g.current_user_id`).
 - `include_monthly=true` includes a `monthly: [...]` array in each budget.
 - Top-level shape depends on pagination:
@@ -23,13 +27,17 @@ This feature is implemented by the budgets API in `app/api/budget.py` and the `B
   - without pagination: returns a raw array
 
 ### Creating a budget
+
 `POST /api/budgets`
+
 - Required fields: `category`, `year`
 - Optional: `tax_category_id`, `is_deductible`, `description`
 - `initial_amount` (optional): applied to **all 12 months** when creating the budget
 
 ### Editing a single month
+
 `PUT /api/budgets/<id>/monthly/<month>`
+
 - Validates `month` is 1..12.
 - Body:
   - `amount` (defaults to 0 if missing)
@@ -39,6 +47,7 @@ This feature is implemented by the budgets API in `app/api/budget.py` and the `B
   - notes are only updated for the target month
 
 ## UI rules (recommended)
+
 These are client-side rules that align with backend behavior.
 
 - **Always request monthly breakdown** for edit screens:
@@ -47,5 +56,6 @@ These are client-side rules that align with backend behavior.
 - When doing “set & roll forward” actions, use `rollover=true` instead of issuing 8 separate calls.
 
 ## Known pitfalls
+
 - Response shape variability when pagination query params are present.
 - Money precision: treat amounts as decimals with cents; avoid float drift if doing totals.

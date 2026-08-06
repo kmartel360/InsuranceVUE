@@ -139,7 +139,9 @@
                     <ProgressSpinner style="width: 28px; height: 28px" />
                   </div>
                   <div v-else-if="!gcalConnected" class="text-sm">
-                    <p class="text-surface-500 m-0 mb-2">Connect your Google account to sync contacts.</p>
+                    <p class="text-surface-500 m-0 mb-2">
+                      Connect your Google account to sync contacts.
+                    </p>
                     <Button
                       label="Connect Google Account"
                       icon="pi pi-google"
@@ -152,7 +154,9 @@
                     <div class="flex items-center gap-2.5">
                       <Avatar
                         :image="linkedContact.photo_url || undefined"
-                        :label="linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)"
+                        :label="
+                          linkedContact.photo_url ? undefined : gcAvatarInitials(linkedContact)
+                        "
                         shape="circle"
                         class="bg-primary/10! text-primary! font-bold shrink-0"
                       />
@@ -160,25 +164,44 @@
                         <div class="text-sm font-semibold text-surface-900 truncate">
                           {{ linkedContact.display_name || "(no name)" }}
                         </div>
-                        <div v-if="linkedContact.organization" class="text-xs text-surface-500 truncate">
+                        <div
+                          v-if="linkedContact.organization"
+                          class="text-xs text-surface-500 truncate"
+                        >
                           {{ linkedContact.organization }}
                         </div>
                       </div>
                     </div>
-                    <div v-if="linkedContact.emails.length" class="text-sm text-surface-700 truncate">
+                    <div
+                      v-if="linkedContact.emails.length"
+                      class="text-sm text-surface-700 truncate"
+                    >
                       {{ linkedContact.emails[0]!.value }}
                     </div>
                     <div v-if="linkedContact.phone_numbers.length" class="text-sm text-surface-700">
                       {{ linkedContact.phone_numbers[0]!.value }}
                     </div>
                     <div>
-                      <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+                      <Button
+                        label="Unlink"
+                        icon="pi pi-times"
+                        size="small"
+                        severity="secondary"
+                        text
+                        @click="unlinkGoogleContact"
+                      />
                     </div>
                   </div>
                   <div v-else class="flex flex-col gap-2">
                     <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
                     <div class="flex gap-2 flex-wrap">
-                      <Button label="Find & Link" icon="pi pi-search" size="small" outlined @click="primeGoogleSearch" />
+                      <Button
+                        label="Find & Link"
+                        icon="pi pi-search"
+                        size="small"
+                        outlined
+                        @click="primeGoogleSearch"
+                      />
                       <Button
                         label="Create in Google"
                         icon="pi pi-plus"
@@ -349,7 +372,12 @@
     <ConfirmDialog group="company-delete" />
 
     <!-- ─── Find & Link Google Contact dialog ──────────────────────────────── -->
-    <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
+    <Dialog
+      v-model:visible="gcFindVisible"
+      header="Find Google Contact"
+      modal
+      :style="{ width: '480px' }"
+    >
       <div class="flex flex-col gap-3">
         <div class="flex gap-2">
           <InputText
@@ -363,7 +391,10 @@
         <div v-if="gcFindLoading" class="flex justify-center py-6">
           <ProgressSpinner style="width: 28px; height: 28px" />
         </div>
-        <div v-else-if="gcFindSearched && !gcFindResults.length" class="text-sm text-surface-400 text-center py-4">
+        <div
+          v-else-if="gcFindSearched && !gcFindResults.length"
+          class="text-sm text-surface-400 text-center py-4"
+        >
           No matches found
         </div>
         <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
@@ -386,7 +417,9 @@
               class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
             />
             <div class="min-w-0">
-              <div class="text-sm font-semibold text-surface-900 truncate">{{ c.display_name || "(no name)" }}</div>
+              <div class="text-sm font-semibold text-surface-900 truncate">
+                {{ c.display_name || "(no name)" }}
+              </div>
               <div class="text-xs text-surface-500 truncate">
                 {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
               </div>
@@ -396,7 +429,12 @@
       </div>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
-        <Button label="Link" :disabled="!gcFindSelected" :loading="gcLinkLoading" @click="confirmGoogleLink" />
+        <Button
+          label="Link"
+          :disabled="!gcFindSelected"
+          :loading="gcLinkLoading"
+          @click="confirmGoogleLink"
+        />
       </template>
     </Dialog>
 
@@ -834,7 +872,12 @@ async function searchGoogleContacts() {
     gcFindResults.value = r.data?.data?.contacts ?? [];
     gcFindSearched.value = true;
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to search Google Contacts", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to search Google Contacts",
+      life: 3000,
+    });
   } finally {
     gcFindLoading.value = false;
   }
@@ -847,9 +890,19 @@ async function confirmGoogleLink() {
     await googleContactsApi.linkCompany(gcFindSelected.value.id, companyId.value);
     gcFindVisible.value = false;
     await loadLinkedContact();
-    toast.add({ severity: "success", summary: "Linked", detail: "Google contact linked", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Linked",
+      detail: "Google contact linked",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to link Google contact", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to link Google contact",
+      life: 3000,
+    });
   } finally {
     gcLinkLoading.value = false;
   }
@@ -860,9 +913,19 @@ async function unlinkGoogleContact() {
   try {
     await googleContactsApi.unlink(linkedContact.value.id);
     linkedContact.value = null;
-    toast.add({ severity: "success", summary: "Unlinked", detail: "Google contact unlinked", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Unlinked",
+      detail: "Google contact unlinked",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to unlink Google contact", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to unlink Google contact",
+      life: 3000,
+    });
   }
 }
 
@@ -880,9 +943,19 @@ async function createGoogleContact() {
         .map((e) => ({ value: e.email, type: e.type })),
     });
     await loadLinkedContact();
-    toast.add({ severity: "success", summary: "Created", detail: "Google contact created and linked", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Created",
+      detail: "Google contact created and linked",
+      life: 3000,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to create Google contact", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to create Google contact",
+      life: 4000,
+    });
   } finally {
     gcCreateLoading.value = false;
   }

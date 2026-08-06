@@ -1,6 +1,7 @@
 # Production Database Migration Instructions
 
 ## Prerequisites
+
 - SSH access to production server
 - Production database credentials
 - Backup of production database completed
@@ -135,6 +136,7 @@ docker-compose restart insurance_backend
 ## Migration File Location
 
 The migration file is located at:
+
 ```
 migrations/versions/ddffcde98e95_add_referral_tracking_table.py
 ```
@@ -143,7 +145,7 @@ migrations/versions/ddffcde98e95_add_referral_tracking_table.py
 
 1. **New Table:** `referral` table for tracking client referrals
 2. **New API Endpoints:** `/api/referrals` (GET, POST, PUT, DELETE)
-3. **Frontend Changes:** 
+3. **Frontend Changes:**
    - New Marketing page at `/marketing`
    - 8 client segments for targeted outreach
    - Referral tracking interface
@@ -151,20 +153,25 @@ migrations/versions/ddffcde98e95_add_referral_tracking_table.py
 ## Troubleshooting
 
 ### Issue: Foreign key constraint error
+
 **Solution:** Ensure client table exists and has proper customer_code column
 
 ### Issue: Migration already applied
+
 **Solution:** Check `flask db current` - if already at ddffcde98e95, migration is complete
 
 ### Issue: Multiple heads detected
+
 **Solution:** Run `flask db heads` to see conflicting migrations, then merge or resolve conflicts
 
 ### Issue: Permission denied
+
 **Solution:** Ensure database user has CREATE TABLE and CREATE INDEX permissions
 
 ## Support
 
 If issues occur during migration:
+
 1. Check application logs: `docker-compose logs -f insurance_backend`
 2. Check database logs: `docker-compose logs -f <postgres_container_name>`
 3. Access container shell: `docker exec -it insurance_backend bash`

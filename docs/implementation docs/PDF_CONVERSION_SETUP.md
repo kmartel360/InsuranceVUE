@@ -7,12 +7,14 @@ The document generation system automatically converts generated .docx templates 
 The system detects the operating system and uses the appropriate conversion tool:
 
 ### Windows (Development)
+
 - **Tool**: `docx2pdf` Python library
 - **Requirement**: Microsoft Word must be installed
 - **Method**: Uses COM automation to control Word for conversion
 - **Installation**: Already included in `requirements.txt`
 
 ### Linux/Docker (Production)
+
 - **Tool**: LibreOffice (soffice command)
 - **Requirement**: LibreOffice must be installed in the container
 - **Method**: Uses headless LibreOffice to convert documents
@@ -35,6 +37,7 @@ RUN apt-get update && apt-get install -y \
 ## Fallback Behavior
 
 If PDF conversion fails for any reason:
+
 1. The system logs a warning message
 2. Falls back to saving as .docx format
 3. Updates the file metadata accordingly
@@ -45,35 +48,42 @@ If PDF conversion fails for any reason:
 ### Windows Issues
 
 **Problem**: "PDF conversion failed: com_error"
+
 - **Cause**: Microsoft Word not installed or not activated
 - **Solution**: Install Microsoft Office with Word
 
 **Problem**: "PDF conversion failed: Access denied"
+
 - **Cause**: Word is already open or COM permissions issue
 - **Solution**: Close Word and try again, or run as administrator
 
 ### Docker/Linux Issues
 
 **Problem**: "LibreOffice not found"
+
 - **Cause**: LibreOffice not installed in container
 - **Solution**: Rebuild Docker image with LibreOffice packages
 
 **Problem**: "PDF conversion timed out"
+
 - **Cause**: Large document or resource constraints
 - **Solution**: Increase timeout in `convert_docx_to_pdf()` or increase container resources
 
 **Problem**: Documents saving as .docx in production
+
 - **Cause**: LibreOffice failing silently
 - **Solution**: Check container logs with `docker logs <container-name>`
 
 ## Testing PDF Conversion
 
 ### Test on Windows
+
 ```bash
 python -c "from app.utils.template_service import TemplateService; print(TemplateService.convert_docx_to_pdf('test.docx', 'test.pdf'))"
 ```
 
 ### Test in Docker
+
 ```bash
 # Shell into container
 docker exec -it insurance-backend bash
@@ -110,17 +120,20 @@ docker logs insurance-backend 2>&1 | grep -i "pdf\|conversion\|libreoffice"
 ## Manual Installation (if needed)
 
 ### Ubuntu/Debian
+
 ```bash
 apt-get update
 apt-get install -y libreoffice-writer libreoffice-calc default-jre-headless
 ```
 
 ### Alpine Linux
+
 ```bash
 apk add --no-cache libreoffice openjdk11-jre-headless
 ```
 
 ### CentOS/RHEL
+
 ```bash
 yum install -y libreoffice-writer libreoffice-calc java-11-openjdk-headless
 ```
@@ -128,6 +141,7 @@ yum install -y libreoffice-writer libreoffice-calc java-11-openjdk-headless
 ## Code Reference
 
 The PDF conversion logic is in:
+
 - `app/utils/template_service.py` - `convert_docx_to_pdf()` method
 - Auto-detects platform: `platform.system() == 'Windows'`
 - Windows: Uses `docx2pdf.convert()`
@@ -136,6 +150,7 @@ The PDF conversion logic is in:
 ## Future Improvements
 
 Potential enhancements:
+
 1. Queue-based conversion for better resource management
 2. Async conversion with progress tracking
 3. Caching converted PDFs

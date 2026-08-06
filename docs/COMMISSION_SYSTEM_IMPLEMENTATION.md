@@ -21,7 +21,9 @@
 ## Overview
 
 ### Objective
+
 Build a flexible three-tier commission system (Brokerage → Branch → User) that:
+
 - Replaces hardcoded 65% agent commission with configurable structures
 - Enables insurance company-specific commission rates
 - Supports transaction-type-specific splits (NBS vs RWL)
@@ -29,6 +31,7 @@ Build a flexible three-tier commission system (Brokerage → Branch → User) th
 - Provides organizational hierarchy (Brokerage → Branches → Users)
 
 ### Current State
+
 - ✅ Basic user management exists
 - ✅ Hardcoded 65% agent commission in PolicyEvent
 - ✅ Simple commission_rate in Policy_Type table
@@ -37,6 +40,7 @@ Build a flexible three-tier commission system (Brokerage → Branch → User) th
 - ❌ No commission calculation audit trail
 
 ### Target State
+
 - ✅ Full organizational hierarchy with multi-branch support
 - ✅ Flexible commission structures with three-way splits
 - ✅ Company-specific commission agreements
@@ -125,11 +129,13 @@ Commission Flow:
 ## Implementation Phases
 
 ### Phase 1: Database Foundation (Days 1-3)
+
 **Status:** Not Started  
 **Assignee:** Backend Developer  
 **Dependencies:** None
 
 #### Tasks
+
 - [ ] Create database migration files
 - [ ] Create new tables (8 tables)
 - [ ] Modify existing tables (3 tables)
@@ -138,11 +144,13 @@ Commission Flow:
 - [ ] Test migration up/down
 
 ### Phase 2: Backend Models & Services (Days 4-8)
+
 **Status:** Not Started  
 **Assignee:** Backend Developer  
 **Dependencies:** Phase 1 complete
 
 #### Tasks
+
 - [ ] Create Python models for new tables
 - [ ] Build CommissionCalculator service
 - [ ] Build CompanyAgreementService
@@ -151,11 +159,13 @@ Commission Flow:
 - [ ] Write unit tests for services
 
 ### Phase 3: Backend APIs (Days 9-12)
+
 **Status:** Not Started  
 **Assignee:** Backend Developer  
 **Dependencies:** Phase 2 complete
 
 #### Tasks
+
 - [ ] Organization management APIs (8 endpoints)
 - [ ] Commission structure APIs (12 endpoints)
 - [ ] Commission calculation APIs (6 endpoints)
@@ -165,11 +175,13 @@ Commission Flow:
 - [ ] Integration tests
 
 ### Phase 4: Frontend Components (Days 13-16)
+
 **Status:** Not Started  
 **Assignee:** Frontend Developer  
 **Dependencies:** Phase 3 complete
 
 #### Tasks
+
 - [ ] Organizational management UI
 - [ ] Commission structure designer
 - [ ] Company agreement manager
@@ -179,11 +191,13 @@ Commission Flow:
 - [ ] Component testing
 
 ### Phase 5: Migration & Testing (Days 17-20)
+
 **Status:** Not Started  
 **Assignee:** Full Team  
 **Dependencies:** Phases 1-4 complete
 
 #### Tasks
+
 - [ ] Data migration scripts
 - [ ] Historical commission migration
 - [ ] User assignment to branches
@@ -202,6 +216,7 @@ Commission Flow:
 #### Day 1: Schema Design & Migration Setup
 
 **Task 1.1: Create Migration File - New Tables**
+
 - **File:** `migrations/versions/2026_02_17_add_organizational_structure.py`
 - **Estimated Time:** 2 hours
 
@@ -239,7 +254,7 @@ def upgrade():
         sa.PrimaryKeyConstraint('id')
     )
     op.create_index('ix_brokerages_name', 'brokerages', ['name'])
-    
+
     # Create branches table
     op.create_table('branches',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -273,7 +288,7 @@ def upgrade():
     )
     op.create_index('ix_branches_brokerage', 'branches', ['brokerage_id'])
     op.create_index('ix_branches_office_code', 'branches', ['office_code'])
-    
+
     # More tables below...
 
 def downgrade():
@@ -282,6 +297,7 @@ def downgrade():
 ```
 
 **Task 1.2: Create Migration File - Commission Tables**
+
 - **File:** `migrations/versions/2026_02_17_add_commission_system.py`
 - **Estimated Time:** 2 hours
 
@@ -319,7 +335,7 @@ def upgrade():
         sa.CheckConstraint('brokerage_percentage + branch_percentage + user_percentage = 100.00')
     )
     op.create_index('ix_commission_structures_active', 'commission_structures', ['is_active', 'effective_date'])
-    
+
     # Create commission_calculations table
     op.create_table('commission_calculations',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -343,7 +359,7 @@ def upgrade():
     )
     op.create_index('ix_commission_calculations_policy_event', 'commission_calculations', ['policy_event_id'])
     op.create_index('ix_commission_calculations_date', 'commission_calculations', ['calculated_at'])
-    
+
     # Create commission_company_agreements table
     op.create_table('commission_company_agreements',
         sa.Column('id', sa.Integer(), nullable=False),
@@ -366,10 +382,10 @@ def upgrade():
         sa.ForeignKeyConstraint(['commission_structure_id'], ['commission_structures.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['created_by'], ['users.id'], ondelete='SET NULL')
     )
-    op.create_index('ix_commission_company_agreements_lookup', 
-                    'commission_company_agreements', 
+    op.create_index('ix_commission_company_agreements_lookup',
+                    'commission_company_agreements',
                     ['insurance_company_id', 'policy_type_id', 'transaction_types'])
-    
+
     # More tables...
 
 def downgrade():
@@ -377,6 +393,7 @@ def downgrade():
 ```
 
 **Task 1.3: Modify Existing Tables**
+
 - **File:** `migrations/versions/2026_02_17_modify_existing_tables.py`
 - **Estimated Time:** 1 hour
 
@@ -410,25 +427,25 @@ def upgrade():
         batch_op.add_column(sa.Column('accessible_branch_ids', sa.JSON(), nullable=True))
         batch_op.add_column(sa.Column('monthly_target_policies', sa.Integer(), nullable=True))
         batch_op.add_column(sa.Column('monthly_target_revenue', sa.Numeric(12, 2), nullable=True))
-        
+
         batch_op.create_foreign_key('fk_users_brokerage', 'brokerages', ['brokerage_id'], ['id'])
         batch_op.create_foreign_key('fk_users_branch', 'branches', ['branch_id'], ['id'])
         batch_op.create_foreign_key('fk_users_reports_to', 'users', ['reports_to_user_id'], ['id'])
-        batch_op.create_foreign_key('fk_users_commission_structure', 'commission_structures', 
+        batch_op.create_foreign_key('fk_users_commission_structure', 'commission_structures',
                                     ['default_commission_structure_id'], ['id'])
-    
+
     # Modify policy table
     with op.batch_alter_table('policy') as batch_op:
         batch_op.add_column(sa.Column('branch_id', sa.Integer(), nullable=True))
         batch_op.add_column(sa.Column('commission_calculation_id', sa.Integer(), nullable=True))
         batch_op.create_foreign_key('fk_policy_branch', 'branches', ['branch_id'], ['id'])
-        batch_op.create_foreign_key('fk_policy_commission_calc', 'commission_calculations', 
+        batch_op.create_foreign_key('fk_policy_commission_calc', 'commission_calculations',
                                     ['commission_calculation_id'], ['id'])
-    
+
     # Modify policy_event table
     with op.batch_alter_table('policy_event') as batch_op:
         batch_op.add_column(sa.Column('commission_calculation_id', sa.Integer(), nullable=True))
-        batch_op.create_foreign_key('fk_policy_event_commission_calc', 'commission_calculations', 
+        batch_op.create_foreign_key('fk_policy_event_commission_calc', 'commission_calculations',
                                     ['commission_calculation_id'], ['id'])
 
 def downgrade():
@@ -438,6 +455,7 @@ def downgrade():
 #### Day 2: Seed Data & Indexes
 
 **Task 1.4: Create Seed Data Script**
+
 - **File:** `scripts/database/seed_default_organization.py`
 - **Estimated Time:** 2 hours
 
@@ -464,7 +482,7 @@ def seed_default_organization():
     )
     db.session.add(brokerage)
     db.session.flush()
-    
+
     print("Creating default branch...")
     branch = Branch(
         brokerage_id=brokerage.id,
@@ -477,7 +495,7 @@ def seed_default_organization():
     )
     db.session.add(branch)
     db.session.flush()
-    
+
     print("Creating default commission structure...")
     default_structure = CommissionStructure(
         name="Standard 10/25/65",
@@ -492,11 +510,11 @@ def seed_default_organization():
     )
     db.session.add(default_structure)
     db.session.flush()
-    
+
     # Link structures
     brokerage.default_commission_structure_id = default_structure.id
     branch.commission_structure_id = default_structure.id
-    
+
     print("Assigning existing users to default branch...")
     users = User.query.all()
     for user in users:
@@ -504,10 +522,10 @@ def seed_default_organization():
         user.branch_id = branch.id
         user.default_commission_structure_id = default_structure.id
         user.user_level = 'agent' if not user.is_admin else 'corporate'
-    
+
     db.session.commit()
     print(f"✓ Created brokerage, branch, and assigned {len(users)} users")
-    
+
 if __name__ == '__main__':
     from run import app
     with app.app_context():
@@ -515,6 +533,7 @@ if __name__ == '__main__':
 ```
 
 **Task 1.5: Add Database Indexes**
+
 - **Estimated Time:** 1 hour
 
 ```python
@@ -529,6 +548,7 @@ CREATE INDEX idx_commission_calculations_user ON commission_calculations(
 #### Day 3: Testing & Validation
 
 **Task 1.6: Test Migrations**
+
 - **Estimated Time:** 3 hours
 - Run migrations up/down multiple times
 - Verify foreign key constraints
@@ -536,6 +556,7 @@ CREATE INDEX idx_commission_calculations_user ON commission_calculations(
 - Validate percentage check constraint
 
 **Task 1.7: Database Documentation**
+
 - **File:** `docs/DATABASE_SCHEMA.md`
 - **Estimated Time:** 2 hours
 - Document all new tables
@@ -549,6 +570,7 @@ CREATE INDEX idx_commission_calculations_user ON commission_calculations(
 #### Day 4: Create Python Models
 
 **Task 2.1: Add Models to models.py**
+
 - **File:** `models.py`
 - **Estimated Time:** 3 hours
 
@@ -558,11 +580,11 @@ class Brokerage(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False)
     # ... all fields from migration
-    
+
     # Relationships
     branches = db.relationship('Branch', backref='brokerage', lazy='dynamic')
     users = db.relationship('User', backref='brokerage', lazy='dynamic')
-    
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -570,11 +592,11 @@ class Brokerage(db.Model):
             'legal_name': self.legal_name,
             # ... all fields
         }
-    
+
     @property
     def total_branches(self):
         return self.branches.filter_by(is_active=True).count()
-    
+
     @property
     def active_users(self):
         return self.users.filter_by(active=True).count()
@@ -582,12 +604,12 @@ class Brokerage(db.Model):
 class Branch(db.Model):
     __tablename__ = 'branches'
     # ... fields
-    
+
     # Relationships
     users = db.relationship('User', backref='branch', lazy='dynamic')
     policies = db.relationship('Policy', backref='branch', lazy='dynamic')
     manager = db.relationship('User', foreign_keys='Branch.manager_user_id')
-    
+
     def performance_metrics(self, start_date, end_date):
         """Calculate branch performance for date range"""
         # Calculate total premium, commission, policy count
@@ -596,7 +618,7 @@ class Branch(db.Model):
 class CommissionStructure(db.Model):
     __tablename__ = 'commission_structures'
     # ... fields
-    
+
     def calculate_for_premium(self, total_commission):
         """Apply three-way split to total commission"""
         return {
@@ -604,7 +626,7 @@ class CommissionStructure(db.Model):
             'branch_amount': total_commission * (self.branch_percentage / 100),
             'user_amount': total_commission * (self.user_percentage / 100)
         }
-    
+
     def is_applicable(self, transaction_type, date):
         """Check if structure applies to transaction type and date"""
         # Check transaction_types CSV
@@ -614,7 +636,7 @@ class CommissionStructure(db.Model):
 class CommissionCalculation(db.Model):
     __tablename__ = 'commission_calculations'
     # ... fields
-    
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -624,7 +646,7 @@ class CommissionCalculation(db.Model):
             'user_amount': float(self.user_amount),
             'breakdown': self.breakdown_summary()
         }
-    
+
     def breakdown_summary(self):
         """Formatted breakdown of commission split"""
         return {
@@ -651,11 +673,11 @@ class CommissionCalculation(db.Model):
 class CommissionCompanyAgreement(db.Model):
     __tablename__ = 'commission_company_agreements'
     # ... fields
-    
+
     def matches_policy(self, insurance_company_id, policy_type_id, transaction_type):
         """Check if agreement matches policy criteria"""
         pass
-    
+
     @classmethod
     def get_rate_for(cls, insurance_company_id, policy_type_id, transaction_type, date):
         """Find applicable commission rate with priority"""
@@ -667,20 +689,21 @@ class CommissionCompanyAgreement(db.Model):
 #### Day 5: Build Commission Calculator Service
 
 **Task 2.2: Create CommissionCalculator**
+
 - **File:** `app/services/commission_calculator.py`
 - **Estimated Time:** 4 hours
 
 ```python
 from decimal import Decimal
 from datetime import date, datetime
-from models import (CommissionStructure, CommissionCalculation, 
+from models import (CommissionStructure, CommissionCalculation,
                     CommissionCompanyAgreement, User, Branch, PolicyEvent)
 from app.extensions import db
 
 class CommissionCalculator:
     """
     Core commission calculation engine
-    
+
     Responsibilities:
     1. Find applicable commission structure
     2. Lookup company-specific commission rate
@@ -688,16 +711,16 @@ class CommissionCalculator:
     4. Apply three-way split
     5. Create audit record
     """
-    
+
     @staticmethod
     def calculate_for_policy_event(event: PolicyEvent, user_id: int = None) -> CommissionCalculation:
         """
         Main entry point for commission calculation
-        
+
         Args:
             event: PolicyEvent that triggered calculation
             user_id: User who created the policy (agent)
-            
+
         Returns:
             CommissionCalculation record
         """
@@ -709,10 +732,10 @@ class CommissionCalculator:
                 event.transaction_type,
                 event.transaction_date or date.today()
             )
-            
+
             # 2. Calculate total commission
             total_commission = event.premium * commission_rate
-            
+
             # 3. Find applicable commission structure
             structure = CommissionCalculator._find_structure(
                 user_id=user_id,
@@ -720,10 +743,10 @@ class CommissionCalculator:
                 transaction_type=event.transaction_type,
                 effective_date=event.transaction_date or date.today()
             )
-            
+
             # 4. Apply three-way split
             split = structure.calculate_for_premium(total_commission)
-            
+
             # 5. Create calculation record
             calculation = CommissionCalculation(
                 policy_event_id=event.id,
@@ -738,25 +761,25 @@ class CommissionCalculator:
                 calculated_at=datetime.utcnow(),
                 calculated_by=user_id
             )
-            
+
             db.session.add(calculation)
             db.session.flush()
-            
+
             # Update event with user amount
             event.actual_commission = split['user_amount']
             event.commission_calculation_id = calculation.id
-            
+
             return calculation
-            
+
         except Exception as e:
             db.session.rollback()
             raise CommissionCalculationError(f"Failed to calculate commission: {str(e)}")
-    
+
     @staticmethod
     def _get_commission_rate(insurance_company_id, policy_type_id, transaction_type, date):
         """
         Lookup commission rate from company agreement or default
-        
+
         Priority:
         1. Company-specific agreement (highest priority)
         2. Policy type default commission_rate
@@ -766,7 +789,7 @@ class CommissionCalculator:
             CommissionCompanyAgreement.insurance_company_id == insurance_company_id,
             CommissionCompanyAgreement.policy_type_id == policy_type_id,
             CommissionCompanyAgreement.effective_date <= date,
-            (CommissionCompanyAgreement.end_date.is_(None) | 
+            (CommissionCompanyAgreement.end_date.is_(None) |
              (CommissionCompanyAgreement.end_date >= date))
         ).filter(
             # Check if transaction_type matches (CSV field)
@@ -774,20 +797,20 @@ class CommissionCalculator:
         ).order_by(
             CommissionCompanyAgreement.priority.desc()
         ).first()
-        
+
         if agreement:
             return agreement.commission_rate
-        
+
         # Fallback to policy_type default
         from models import Policy_Type
         policy_type = Policy_Type.query.get(policy_type_id)
         return policy_type.commission_rate if policy_type else Decimal('0.00')
-    
+
     @staticmethod
     def _find_structure(user_id, branch_id, transaction_type, effective_date):
         """
         Find applicable commission structure with priority
-        
+
         Priority:
         1. User-specific structure (user_id not NULL)
         2. Branch-specific structure (branch_id not NULL)
@@ -799,17 +822,17 @@ class CommissionCalculator:
                 CommissionStructure.user_id == user_id,
                 CommissionStructure.is_active == True,
                 CommissionStructure.effective_date <= effective_date,
-                (CommissionStructure.end_date.is_(None) | 
+                (CommissionStructure.end_date.is_(None) |
                  (CommissionStructure.end_date >= effective_date))
             ).filter(
                 # Check transaction type if specified
                 (CommissionStructure.transaction_types.is_(None) |
                  CommissionStructure.transaction_types.like(f'%{transaction_type}%'))
             ).first()
-            
+
             if structure:
                 return structure
-        
+
         # Priority 2: Branch-specific
         if branch_id:
             branch = Branch.query.get(branch_id)
@@ -817,23 +840,23 @@ class CommissionCalculator:
                 structure = CommissionStructure.query.get(branch.commission_structure_id)
                 if structure and structure.is_active:
                     return structure
-        
+
         # Priority 3: Default structure
         structure = CommissionStructure.query.filter(
             CommissionStructure.is_default == True,
             CommissionStructure.is_active == True
         ).first()
-        
+
         if not structure:
             raise CommissionCalculationError("No applicable commission structure found")
-        
+
         return structure
-    
+
     @staticmethod
     def recalculate_for_date_range(start_date, end_date, user_id=None):
         """
         Bulk recalculation for historical events
-        
+
         Args:
             start_date: Start of date range
             end_date: End of date range
@@ -843,15 +866,15 @@ class CommissionCalculator:
             PolicyEvent.transaction_date >= start_date,
             PolicyEvent.transaction_date <= end_date
         )
-        
+
         if user_id:
             # Filter by user's policies
             events = events.join(Policy).filter(Policy.branch_id.in_(
                 db.session.query(Branch.id).join(User).filter(User.id == user_id)
             ))
-        
+
         results = {'success': 0, 'failed': 0, 'errors': []}
-        
+
         for event in events:
             try:
                 calc = CommissionCalculator.calculate_for_policy_event(event)
@@ -864,7 +887,7 @@ class CommissionCalculator:
                     'event_id': event.id,
                     'error': str(e)
                 })
-        
+
         return results
 
 class CommissionCalculationError(Exception):
@@ -875,6 +898,7 @@ class CommissionCalculationError(Exception):
 #### Day 6: Build Supporting Services
 
 **Task 2.3: Create CompanyAgreementService**
+
 - **File:** `app/services/company_agreement_service.py`
 - **Estimated Time:** 2 hours
 
@@ -883,30 +907,31 @@ class CompanyAgreementService:
     """
     Manage insurance company commission agreements
     """
-    
+
     @staticmethod
     def create_agreement(data):
         """Create new company commission agreement"""
         pass
-    
+
     @staticmethod
     def update_agreement(agreement_id, data):
         """Update existing agreement"""
         pass
-    
+
     @staticmethod
     def end_agreement(agreement_id, end_date):
         """End agreement on specific date"""
         pass
-    
+
     @staticmethod
-    def find_conflicts(insurance_company_id, policy_type_id, 
+    def find_conflicts(insurance_company_id, policy_type_id,
                        transaction_types, effective_date, end_date):
         """Find overlapping agreements"""
         pass
 ```
 
 **Task 2.4: Update PolicyEvent Logic**
+
 - **File:** `models.py` (PolicyEvent class)
 - **Estimated Time:** 1 hour
 
@@ -915,14 +940,14 @@ class CompanyAgreementService:
 def calculate_commission(self):
     """
     Use new CommissionCalculator instead of hardcoded 65%
-    
+
     This replaces the old paid_commission() method
     """
     from app.services.commission_calculator import CommissionCalculator
-    
+
     # Find the user who created this policy
     user_id = None  # TODO: Get from policy or event context
-    
+
     calc = CommissionCalculator.calculate_for_policy_event(self, user_id)
     return calc
 ```
@@ -930,6 +955,7 @@ def calculate_commission(self):
 #### Day 7-8: Unit Tests
 
 **Task 2.5: Write Service Tests**
+
 - **File:** `tests/test_commission_calculator.py`
 - **Estimated Time:** 6 hours
 
@@ -941,7 +967,7 @@ from app.services.commission_calculator import CommissionCalculator
 from models import CommissionStructure, PolicyEvent, Policy
 
 class TestCommissionCalculator:
-    
+
     def test_basic_calculation(self, db_session):
         """Test basic 10/25/65 split"""
         # Create structure
@@ -956,39 +982,39 @@ class TestCommissionCalculator:
         )
         db_session.add(structure)
         db_session.commit()
-        
+
         # Create policy event
         event = PolicyEvent(
             premium=Decimal('2000.00'),
             commission_rate=Decimal('0.125'),
             transaction_type='NBS'
         )
-        
+
         # Calculate
         calc = CommissionCalculator.calculate_for_policy_event(event)
-        
+
         # Verify
         assert calc.total_commission == Decimal('250.00')
         assert calc.brokerage_amount == Decimal('25.00')
         assert calc.branch_amount == Decimal('62.50')
         assert calc.user_amount == Decimal('162.50')
-    
+
     def test_user_specific_structure(self, db_session):
         """Test user-specific structure takes priority"""
         pass
-    
+
     def test_company_agreement_override(self, db_session):
         """Test company agreement overrides default rate"""
         pass
-    
+
     def test_transaction_type_filtering(self, db_session):
         """Test different structures for NBS vs RWL"""
         pass
-    
+
     def test_effective_date_filtering(self, db_session):
         """Test structure selection based on dates"""
         pass
-    
+
     # Add 20+ more tests...
 ```
 
@@ -999,6 +1025,7 @@ class TestCommissionCalculator:
 #### Day 9: Organization Management APIs
 
 **Task 3.1: Create Organization Endpoints**
+
 - **File:** `app/api/organization.py`
 - **Estimated Time:** 4 hours
 
@@ -1007,7 +1034,7 @@ from flask import jsonify, request
 from apifairy import authenticate, body, response
 from app.extensions import db
 from . import api_bp
-from .schemas_organization import (BrokerageSchema, BranchSchema, 
+from .schemas_organization import (BrokerageSchema, BranchSchema,
                                    UserBranchAccessSchema)
 from app.api.user_management import require_admin
 from models import Brokerage, Branch, UserBranchAccess
@@ -1031,11 +1058,11 @@ def create_brokerage(data):
     Create new brokerage (admin only)
     """
     require_admin()
-    
+
     brokerage = Brokerage(**data)
     db.session.add(brokerage)
     db.session.commit()
-    
+
     create_audit_log(
         db=db,
         operation='create',
@@ -1044,7 +1071,7 @@ def create_brokerage(data):
         changes=data,
         note=f'Created brokerage: {brokerage.name}'
     )
-    
+
     return brokerage
 
 @api_bp.route('/brokerages', methods=['GET'])
@@ -1072,14 +1099,14 @@ def get_brokerage(id):
 def update_brokerage(id, data):
     """Update brokerage"""
     require_admin()
-    
+
     brokerage = Brokerage.query.get_or_404(id)
-    
+
     for key, value in data.items():
         setattr(brokerage, key, value)
-    
+
     db.session.commit()
-    
+
     create_audit_log(
         db=db,
         operation='update',
@@ -1088,7 +1115,7 @@ def update_brokerage(id, data):
         changes=data,
         note=f'Updated brokerage: {brokerage.name}'
     )
-    
+
     return brokerage
 
 # ============================================================================
@@ -1103,11 +1130,11 @@ def create_branch(data):
     """Create new branch"""
     require_admin()
     # TODO: Allow branch managers to create sub-branches
-    
+
     branch = Branch(**data)
     db.session.add(branch)
     db.session.commit()
-    
+
     create_audit_log(
         db=db,
         operation='create',
@@ -1116,7 +1143,7 @@ def create_branch(data):
         changes=data,
         note=f'Created branch: {branch.name}'
     )
-    
+
     return branch
 
 @api_bp.route('/branches', methods=['GET'])
@@ -1125,18 +1152,18 @@ def create_branch(data):
 def list_branches():
     """
     List branches
-    
+
     Query params:
     - brokerage_id: Filter by brokerage
     - is_active: Filter by active status
-    
+
     Returns only branches user has access to
     """
     from flask import g
     user = g.current_user
-    
+
     query = Branch.query
-    
+
     # Filter by user access
     if not user.can_view_all_clients:
         # User can only see their own branches
@@ -1144,14 +1171,14 @@ def list_branches():
         if user.branch_id:
             accessible_ids.append(user.branch_id)
         query = query.filter(Branch.id.in_(accessible_ids))
-    
+
     # Apply filters
     if request.args.get('brokerage_id'):
         query = query.filter_by(brokerage_id=request.args.get('brokerage_id'))
-    
+
     if request.args.get('is_active'):
         query = query.filter_by(is_active=request.args.get('is_active') == 'true')
-    
+
     branches = query.all()
     return branches
 
@@ -1160,12 +1187,12 @@ def list_branches():
 def get_branch_users(id):
     """List users in branch"""
     branch = Branch.query.get_or_404(id)
-    
+
     # Check access
     # TODO: Verify user has access to this branch
-    
+
     users = branch.users.filter_by(active=True).all()
-    
+
     return jsonify([{
         'id': u.id,
         'email': u.email,
@@ -1178,20 +1205,20 @@ def get_branch_users(id):
 def get_branch_performance(id):
     """
     Get branch performance metrics
-    
+
     Query params:
     - start_date: Date
     - end_date: Date
     """
     branch = Branch.query.get_or_404(id)
-    
+
     # TODO: Check access
-    
+
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
-    
+
     metrics = branch.performance_metrics(start_date, end_date)
-    
+
     return jsonify(metrics)
 
 # Add 5 more endpoints...
@@ -1200,6 +1227,7 @@ def get_branch_performance(id):
 #### Day 10: Commission Structure APIs
 
 **Task 3.2: Create Commission Structure Endpoints**
+
 - **File:** `app/api/commissions.py`
 - **Estimated Time:** 4 hours
 
@@ -1209,7 +1237,7 @@ from flask import g
 from apifairy import authenticate, body, response
 from app.extensions import db
 from . import api_bp
-from .schemas_commissions import (CommissionStructureSchema, 
+from .schemas_commissions import (CommissionStructureSchema,
                                   CommissionCalculationSchema)
 from app.api.user_management import require_admin
 from models import CommissionStructure, CommissionCalculation
@@ -1231,19 +1259,19 @@ calculations_schema = CommissionCalculationSchema(many=True)
 def create_commission_structure(data):
     """Create new commission structure (admin only)"""
     require_admin()
-    
+
     # Validate percentages sum to 100
-    total = (data.get('brokerage_percentage', 0) + 
-             data.get('branch_percentage', 0) + 
+    total = (data.get('brokerage_percentage', 0) +
+             data.get('branch_percentage', 0) +
              data.get('user_percentage', 0))
-    
+
     if total != 100:
         return jsonify({'error': 'Percentages must sum to 100%'}), 400
-    
+
     structure = CommissionStructure(**data)
     db.session.add(structure)
     db.session.commit()
-    
+
     return structure
 
 @api_bp.route('/commission-structures', methods=['GET'])
@@ -1252,7 +1280,7 @@ def create_commission_structure(data):
 def list_commission_structures():
     """
     List commission structures
-    
+
     Query params:
     - is_active: Filter by active status
     - user_id: Filter by user-specific structures
@@ -1260,24 +1288,24 @@ def list_commission_structures():
     - transaction_type: Filter by transaction type
     """
     query = CommissionStructure.query
-    
+
     # Apply filters
     if request.args.get('is_active'):
         query = query.filter_by(is_active=request.args.get('is_active') == 'true')
-    
+
     if request.args.get('user_id'):
         query = query.filter_by(user_id=request.args.get('user_id'))
-    
+
     if request.args.get('branch_id'):
         query = query.filter_by(branch_id=request.args.get('branch_id'))
-    
+
     if request.args.get('transaction_type'):
         tx_type = request.args.get('transaction_type')
         query = query.filter(
             (CommissionStructure.transaction_types.is_(None) |
              CommissionStructure.transaction_types.like(f'%{tx_type}%'))
         )
-    
+
     structures = query.all()
     return structures
 
@@ -1296,21 +1324,21 @@ def get_commission_structure(id):
 def update_commission_structure(id, data):
     """Update commission structure (admin only)"""
     require_admin()
-    
+
     structure = CommissionStructure.query.get_or_404(id)
-    
+
     # Validate percentages if being updated
     if any(k in data for k in ['brokerage_percentage', 'branch_percentage', 'user_percentage']):
         total = (data.get('brokerage_percentage', structure.brokerage_percentage) +
                  data.get('branch_percentage', structure.branch_percentage) +
                  data.get('user_percentage', structure.user_percentage))
-        
+
         if total != 100:
             return jsonify({'error': 'Percentages must sum to 100%'}), 400
-    
+
     for key, value in data.items():
         setattr(structure, key, value)
-    
+
     db.session.commit()
     return structure
 
@@ -1324,7 +1352,7 @@ def update_commission_structure(id, data):
 def list_commission_calculations():
     """
     List commission calculations (paginated)
-    
+
     Query params:
     - page: Page number
     - per_page: Items per page
@@ -1334,24 +1362,24 @@ def list_commission_calculations():
     - branch_id: Filter by branch
     """
     from app.utils.pagination import paginate
-    
+
     query = CommissionCalculation.query
-    
+
     # Apply filters
     if request.args.get('start_date'):
         query = query.filter(CommissionCalculation.calculated_at >= request.args.get('start_date'))
-    
+
     if request.args.get('end_date'):
         query = query.filter(CommissionCalculation.calculated_at <= request.args.get('end_date'))
-    
+
     # TODO: Add user and branch filters via joins
-    
+
     # Order by date descending
     query = query.order_by(CommissionCalculation.calculated_at.desc())
-    
+
     # Paginate
     result = paginate(query)
-    
+
     return jsonify({
         'data': calculations_schema.dump(result.items),
         'pagination': result.to_dict()
@@ -1362,7 +1390,7 @@ def list_commission_calculations():
 def recalculate_commissions():
     """
     Trigger bulk recalculation
-    
+
     Body:
     {
         "start_date": "2026-01-01",
@@ -1371,15 +1399,15 @@ def recalculate_commissions():
     }
     """
     require_admin()
-    
+
     data = request.get_json()
-    
+
     results = CommissionCalculator.recalculate_for_date_range(
         start_date=data.get('start_date'),
         end_date=data.get('end_date'),
         user_id=data.get('user_id')
     )
-    
+
     return jsonify(results)
 
 # Add 10 more endpoints...
@@ -1388,23 +1416,28 @@ def recalculate_commissions():
 #### Day 11-12: Additional APIs
 
 **Task 3.3: Company Agreement APIs**
+
 - **File:** `app/api/commissions.py` (continued)
 - **Estimated Time:** 3 hours
 
 **Task 3.4: Enhanced User APIs**
+
 - **File:** `app/api/user_management.py` (extend)
 - **Estimated Time:** 2 hours
 
 **Task 3.5: Create Marshmallow Schemas**
+
 - **File:** `app/api/schemas_organization.py`
 - **File:** `app/api/schemas_commissions.py`
 - **Estimated Time:** 3 hours
 
 **Task 3.6: API Documentation**
+
 - **File:** `docs/API_DOCUMENTATION.md`
 - **Estimated Time:** 2 hours
 
 **Task 3.7: Integration Tests**
+
 - **File:** `tests/test_organization_api.py`
 - **File:** `tests/test_commissions_api.py`
 - **Estimated Time:** 4 hours
@@ -1416,6 +1449,7 @@ def recalculate_commissions():
 #### Day 13: Organizational Management UI
 
 **Task 4.1: Create Branch Management Page**
+
 - **File:** `frontend-new/src/views/pages/admin/BranchManagement.vue`
 - **Estimated Time:** 4 hours
 
@@ -1430,7 +1464,7 @@ def recalculate_commissions():
           Add Branch
         </VBtn>
       </VCardTitle>
-      
+
       <VCardText>
         <!-- Search and filters -->
         <VRow>
@@ -1459,14 +1493,14 @@ def recalculate_commissions():
               label="Status"
               :items="[
                 { title: 'Active', value: true },
-                { title: 'Inactive', value: false }
+                { title: 'Inactive', value: false },
               ]"
               density="compact"
               clearable
             />
           </VCol>
         </VRow>
-        
+
         <!-- Branches table -->
         <VDataTable
           :headers="headers"
@@ -1475,77 +1509,57 @@ def recalculate_commissions():
           density="comfortable"
         >
           <template #item.is_active="{ item }">
-            <VChip
-              :color="item.is_active ? 'success' : 'error'"
-              size="small"
-            >
-              {{ item.is_active ? 'Active' : 'Inactive' }}
+            <VChip :color="item.is_active ? 'success' : 'error'" size="small">
+              {{ item.is_active ? "Active" : "Inactive" }}
             </VChip>
           </template>
-          
+
           <template #item.manager="{ item }">
-            {{ item.manager?.username || '—' }}
+            {{ item.manager?.username || "—" }}
           </template>
-          
+
           <template #item.users_count="{ item }">
-            <VChip size="small" variant="tonal">
-              {{ item.users_count }} users
-            </VChip>
+            <VChip size="small" variant="tonal"> {{ item.users_count }} users </VChip>
           </template>
-          
+
           <template #item.actions="{ item }">
-            <VBtn
-              icon
-              size="small"
-              variant="text"
-              @click="editBranch(item)"
-            >
+            <VBtn icon size="small" variant="text" @click="editBranch(item)">
               <VIcon>ri-edit-line</VIcon>
             </VBtn>
-            <VBtn
-              icon
-              size="small"
-              variant="text"
-              @click="viewPerformance(item)"
-            >
+            <VBtn icon size="small" variant="text" @click="viewPerformance(item)">
               <VIcon>ri-line-chart-line</VIcon>
             </VBtn>
           </template>
         </VDataTable>
       </VCardText>
     </VCard>
-    
+
     <!-- Create/Edit Dialog -->
-    <BranchDialog
-      v-model="showCreateDialog"
-      :branch="editingBranch"
-      @saved="handleBranchSaved"
-    />
-    
+    <BranchDialog v-model="showCreateDialog" :branch="editingBranch" @saved="handleBranchSaved" />
+
     <!-- Performance Dialog -->
-    <BranchPerformanceDialog
-      v-model="showPerformanceDialog"
-      :branch="selectedBranch"
-    />
+    <BranchPerformanceDialog v-model="showPerformanceDialog" :branch="selectedBranch" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import type { Ref, ComputedRef } from 'vue'
-import { organizationApi } from '@/services/api'
+import { ref, computed, onMounted } from "vue";
+import type { Ref, ComputedRef } from "vue";
+import { organizationApi } from "@/services/api";
 
 // Component code...
 </script>
 ```
 
 **Task 4.2: Create Branch Dialog Component**
+
 - **File:** `frontend-new/src/components/BranchDialog.vue`
 - **Estimated Time:** 2 hours
 
 #### Day 14: Commission Structure Management UI
 
 **Task 4.3: Create Commission Structure Designer**
+
 - **File:** `frontend-new/src/views/pages/admin/CommissionManagement.vue`
 - **Estimated Time:** 4 hours
 
@@ -1554,46 +1568,33 @@ import { organizationApi } from '@/services/api'
   <div>
     <VCard>
       <VCardTitle>Commission Structures</VCardTitle>
-      
+
       <VCardText>
         <!-- Structure list -->
-        <VDataTable
-          :headers="structureHeaders"
-          :items="structures"
-          :loading="loading"
-        >
+        <VDataTable :headers="structureHeaders" :items="structures" :loading="loading">
           <template #item.split="{ item }">
             <div class="d-flex gap-2">
               <VChip size="small" color="primary">
                 Brokerage: {{ item.brokerage_percentage }}%
               </VChip>
-              <VChip size="small" color="success">
-                Branch: {{ item.branch_percentage }}%
-              </VChip>
-              <VChip size="small" color="info">
-                Agent: {{ item.user_percentage }}%
-              </VChip>
+              <VChip size="small" color="success"> Branch: {{ item.branch_percentage }}% </VChip>
+              <VChip size="small" color="info"> Agent: {{ item.user_percentage }}% </VChip>
             </div>
           </template>
-          
+
           <template #item.transaction_types="{ item }">
-            {{ item.transaction_types || 'All Types' }}
+            {{ item.transaction_types || "All Types" }}
           </template>
-          
+
           <template #item.actions="{ item }">
-            <VBtn
-              icon
-              size="small"
-              variant="text"
-              @click="editStructure(item)"
-            >
+            <VBtn icon size="small" variant="text" @click="editStructure(item)">
               <VIcon>ri-edit-line</VIcon>
             </VBtn>
           </template>
         </VDataTable>
       </VCardText>
     </VCard>
-    
+
     <!-- Structure Editor Dialog -->
     <CommissionStructureDialog
       v-model="showEditor"
@@ -1605,6 +1606,7 @@ import { organizationApi } from '@/services/api'
 ```
 
 **Task 4.4: Create Commission Structure Editor**
+
 - **File:** `frontend-new/src/components/CommissionStructureDialog.vue`
 - **Estimated Time:** 3 hours
 
@@ -1612,37 +1614,23 @@ import { organizationApi } from '@/services/api'
 <template>
   <VDialog v-model="localValue" max-width="600" persistent>
     <VCard>
-      <VCardTitle>
-        {{ structure ? 'Edit' : 'Create' }} Commission Structure
-      </VCardTitle>
-      
+      <VCardTitle> {{ structure ? "Edit" : "Create" }} Commission Structure </VCardTitle>
+
       <VCardText>
         <VForm v-model="valid">
           <VRow>
             <VCol cols="12">
-              <VTextField
-                v-model="form.name"
-                label="Structure Name *"
-                :rules="[rules.required]"
-              />
+              <VTextField v-model="form.name" label="Structure Name *" :rules="[rules.required]" />
             </VCol>
-            
+
             <VCol cols="12">
-              <VTextField
-                v-model="form.code"
-                label="Code *"
-                :rules="[rules.required]"
-              />
+              <VTextField v-model="form.code" label="Code *" :rules="[rules.required]" />
             </VCol>
-            
+
             <VCol cols="12">
-              <VTextarea
-                v-model="form.description"
-                label="Description"
-                rows="2"
-              />
+              <VTextarea v-model="form.description" label="Description" rows="2" />
             </VCol>
-            
+
             <!-- Three-way split -->
             <VCol cols="12">
               <div class="text-h6 mb-2">Commission Split</div>
@@ -1650,7 +1638,7 @@ import { organizationApi } from '@/services/api'
                 All percentages must sum to 100%
               </VAlert>
             </VCol>
-            
+
             <VCol cols="12" md="4">
               <VTextField
                 v-model.number="form.brokerage_percentage"
@@ -1660,7 +1648,7 @@ import { organizationApi } from '@/services/api'
                 @update:model-value="calculateTotal"
               />
             </VCol>
-            
+
             <VCol cols="12" md="4">
               <VTextField
                 v-model.number="form.branch_percentage"
@@ -1670,7 +1658,7 @@ import { organizationApi } from '@/services/api'
                 @update:model-value="calculateTotal"
               />
             </VCol>
-            
+
             <VCol cols="12" md="4">
               <VTextField
                 v-model.number="form.user_percentage"
@@ -1680,17 +1668,14 @@ import { organizationApi } from '@/services/api'
                 @update:model-value="calculateTotal"
               />
             </VCol>
-            
+
             <!-- Total validation -->
             <VCol cols="12">
-              <VAlert
-                :type="percentageTotal === 100 ? 'success' : 'error'"
-                variant="tonal"
-              >
+              <VAlert :type="percentageTotal === 100 ? 'success' : 'error'" variant="tonal">
                 Total: {{ percentageTotal }}%
               </VAlert>
             </VCol>
-            
+
             <!-- Example calculation -->
             <VCol cols="12">
               <div class="text-subtitle-2 mb-2">Example ($2,000 @ 12.5%)</div>
@@ -1703,7 +1688,7 @@ import { organizationApi } from '@/services/api'
                 </VCardText>
               </VCard>
             </VCol>
-            
+
             <!-- Transaction types -->
             <VCol cols="12">
               <VSelect
@@ -1714,27 +1699,19 @@ import { organizationApi } from '@/services/api'
                 chips
               />
             </VCol>
-            
+
             <!-- Effective dates -->
             <VCol cols="12" md="6">
-              <VTextField
-                v-model="form.effective_date"
-                label="Effective Date"
-                type="date"
-              />
+              <VTextField v-model="form.effective_date" label="Effective Date" type="date" />
             </VCol>
-            
+
             <VCol cols="12" md="6">
-              <VTextField
-                v-model="form.end_date"
-                label="End Date (optional)"
-                type="date"
-              />
+              <VTextField v-model="form.end_date" label="End Date (optional)" type="date" />
             </VCol>
           </VRow>
         </VForm>
       </VCardText>
-      
+
       <VCardActions>
         <VSpacer />
         <VBtn variant="text" @click="localValue = false">Cancel</VBtn>
@@ -1759,32 +1736,39 @@ import { organizationApi } from '@/services/api'
 #### Day 15-16: Additional Frontend Components
 
 **Task 4.5: Company Agreement Manager**
+
 - **File:** `frontend-new/src/views/pages/admin/CompanyAgreements.vue`
 - **Estimated Time:** 3 hours
 
 **Task 4.6: Commission Calculation Viewer**
+
 - **File:** `frontend-new/src/components/CommissionCalculationViewer.vue`
 - **Estimated Time:** 2 hours
 
 **Task 4.7: User Management Enhancements**
+
 - **File:** Extend `frontend-new/src/views/pages/admin/UserManagement.vue`
 - **Estimated Time:** 3 hours
 
 **Task 4.8: Dashboard Enhancements**
+
 - **File:** Extend `frontend-new/src/views/pages/dashboard.vue`
 - **Estimated Time:** 2 hours
 
 **Task 4.9: API Service Layer**
+
 - **File:** `frontend-new/src/services/organizationApi.ts`
 - **File:** `frontend-new/src/services/commissionsApi.ts`
 - **Estimated Time:** 2 hours
 
 **Task 4.10: TypeScript Types**
+
 - **File:** `frontend-new/src/types/organization.ts`
 - **File:** `frontend-new/src/types/commissions.ts`
 - **Estimated Time:** 1 hour
 
 **Task 4.11: Component Tests**
+
 - **Estimated Time:** 3 hours
 
 ---
@@ -1794,6 +1778,7 @@ import { organizationApi } from '@/services/api'
 #### Day 17: Data Migration
 
 **Task 5.1: Historical Commission Migration**
+
 - **File:** `scripts/database/migrate_commission_history.py`
 - **Estimated Time:** 3 hours
 
@@ -1817,33 +1802,33 @@ from datetime import datetime
 
 def migrate_historical_commissions():
     print("=== Historical Commission Migration ===")
-    
+
     # Get default structure
     default_structure = CommissionStructure.query.filter_by(
         code="STD_10_25_65",
         is_default=True
     ).first()
-    
+
     if not default_structure:
         print("ERROR: Default commission structure not found!")
         print("Run seed_default_organization.py first")
         return
-    
+
     # Get all events
     events = PolicyEvent.query.all()
     print(f"Found {len(events)} policy events to migrate")
-    
+
     migrated = 0
     skipped = 0
     errors = 0
-    
+
     for event in events:
         try:
             # Skip if already has calculation
             if event.commission_calculation_id:
                 skipped += 1
                 continue
-            
+
             # Calculate commission
             if event.actual_commission:
                 # Use explicit value
@@ -1853,10 +1838,10 @@ def migrate_historical_commissions():
             else:
                 skipped += 1
                 continue
-            
+
             # Apply splits
             split = default_structure.calculate_for_premium(total_commission)
-            
+
             # Create calculation record
             calculation = CommissionCalculation(
                 policy_event_id=event.id,
@@ -1872,26 +1857,26 @@ def migrate_historical_commissions():
                 calculated_by=None,
                 notes="Migrated from existing commission data"
             )
-            
+
             db.session.add(calculation)
             db.session.flush()
-            
+
             # Link event
             event.commission_calculation_id = calculation.id
-            
+
             migrated += 1
-            
+
             if migrated % 100 == 0:
                 print(f"Migrated {migrated} events...")
                 db.session.commit()
-        
+
         except Exception as e:
             print(f"Error migrating event {event.id}: {str(e)}")
             errors += 1
             db.session.rollback()
-    
+
     db.session.commit()
-    
+
     print(f"\n=== Migration Complete ===")
     print(f"Migrated: {migrated}")
     print(f"Skipped: {skipped}")
@@ -1904,12 +1889,14 @@ if __name__ == '__main__':
 ```
 
 **Task 5.2: User Assignment to Branches**
+
 - **File:** `scripts/database/assign_users_to_branches.py`
 - **Estimated Time:** 1 hour
 
 #### Day 18-19: Testing
 
 **Task 5.3: End-to-End Tests**
+
 - **Estimated Time:** 6 hours
 - Test complete user flow from policy creation to commission calculation
 - Test structure priority (user > branch > default)
@@ -1918,12 +1905,14 @@ if __name__ == '__main__':
 - Test percentage validation
 
 **Task 5.4: Performance Testing**
+
 - **Estimated Time:** 3 hours
 - Test calculation speed with 1000+ events
 - Test dashboard query performance
 - Optimize slow queries
 
 **Task 5.5: User Acceptance Testing**
+
 - **Estimated Time:** 4 hours
 - Create test scenarios document
 - Walk through with stakeholders
@@ -1933,14 +1922,17 @@ if __name__ == '__main__':
 #### Day 20: Documentation & Deployment
 
 **Task 5.6: User Documentation**
+
 - **File:** `docs/USER_GUIDE_COMMISSION_SYSTEM.md`
 - **Estimated Time:** 3 hours
 
 **Task 5.7: Admin Documentation**
+
 - **File:** `docs/ADMIN_GUIDE_COMMISSION_SYSTEM.md`
 - **Estimated Time:** 2 hours
 
 **Task 5.8: Production Deployment**
+
 - **Estimated Time:** 3 hours
 - Backup database
 - Run migrations
@@ -1955,6 +1947,7 @@ if __name__ == '__main__':
 ## Testing Strategy
 
 ### Unit Tests
+
 - [ ] CommissionCalculator service (20+ tests)
 - [ ] CommissionStructure model methods
 - [ ] CompanyAgreementService
@@ -1963,6 +1956,7 @@ if __name__ == '__main__':
 - [ ] Structure priority logic
 
 ### Integration Tests
+
 - [ ] Organization API endpoints
 - [ ] Commission structure API endpoints
 - [ ] Commission calculation API endpoints
@@ -1970,6 +1964,7 @@ if __name__ == '__main__':
 - [ ] User API enhancements
 
 ### E2E Tests
+
 - [ ] Create policy → commission calculated automatically
 - [ ] Edit structure → existing calculations unaffected
 - [ ] Add company agreement → new policies use agreement rate
@@ -1977,6 +1972,7 @@ if __name__ == '__main__':
 - [ ] Transaction type filtering works correctly
 
 ### Performance Tests
+
 - [ ] 1000 commission calculations < 10 seconds
 - [ ] Dashboard commission summary < 2 seconds
 - [ ] Branch performance query < 1 second
@@ -1987,6 +1983,7 @@ if __name__ == '__main__':
 ## Migration Plan
 
 ### Pre-Migration Checklist
+
 - [ ] Full database backup
 - [ ] Test migrations on copy of production database
 - [ ] Verify all foreign key constraints
@@ -1997,29 +1994,34 @@ if __name__ == '__main__':
 ### Migration Steps
 
 **Step 1: Database Preparation (30 min)**
+
 1. Backup production database
 2. Run migrations to create tables
 3. Add indexes
 4. Verify schema
 
 **Step 2: Seed Default Data (15 min)**
+
 1. Create default brokerage
 2. Create default branch
 3. Create default commission structure
 4. Verify data
 
 **Step 3: User Assignment (30 min)**
+
 1. Run user assignment script
 2. Verify all users have brokerage_id and branch_id
 3. Verify default commission structure assigned
 
 **Step 4: Historical Migration (2-4 hours)**
+
 1. Run commission history migration
 2. Monitor progress
 3. Verify calculation totals match old system
 4. Spot-check 50+ random calculations
 
 **Step 5: Validation (1 hour)**
+
 1. Test policy creation creates calculation
 2. Test dashboard displays correctly
 3. Test commission structure management
@@ -2027,12 +2029,14 @@ if __name__ == '__main__':
 5. Run automated test suite
 
 **Step 6: Deploy Frontend (30 min)**
+
 1. Build frontend with new features
 2. Deploy to production
 3. Clear browser caches
 4. Test UI functionality
 
 **Step 7: Monitor (24 hours)**
+
 1. Watch error logs
 2. Monitor database performance
 3. Track user feedback
@@ -2043,8 +2047,10 @@ if __name__ == '__main__':
 ## Rollback Plan
 
 ### Scenario 1: Migration Fails
+
 **Action:** Restore database from backup
 **Steps:**
+
 1. Stop application
 2. Restore database from pre-migration backup
 3. Restart application with old code
@@ -2052,24 +2058,30 @@ if __name__ == '__main__':
 5. Fix issues and retry
 
 ### Scenario 2: Calculation Errors Discovered
+
 **Action:** Disable new system, use old logic
 **Steps:**
+
 1. Add feature flag to disable new commission calculator
 2. Revert PolicyEvent to use old paid_commission() method
 3. Investigate and fix calculation errors
 4. Re-enable new system after fix
 
 ### Scenario 3: Performance Issues
+
 **Action:** Add indexes, optimize queries
 **Steps:**
+
 1. Identify slow queries
 2. Add missing indexes
 3. Optimize calculation logic
 4. Consider caching if needed
 
 ### Scenario 4: User Confusion
+
 **Action:** Enhanced documentation and training
 **Steps:**
+
 1. Create video tutorials
 2. Add in-app help tooltips
 3. Provide one-on-one training
@@ -2080,6 +2092,7 @@ if __name__ == '__main__':
 ## Success Criteria
 
 ### Functional
+
 - [ ] All commission calculations match expected amounts
 - [ ] Users can create and manage commission structures
 - [ ] Branch managers can view their branch performance
@@ -2088,17 +2101,20 @@ if __name__ == '__main__':
 - [ ] Historical commissions migrated accurately
 
 ### Performance
+
 - [ ] Commission calculation < 100ms per event
 - [ ] Dashboard loads < 2 seconds
 - [ ] No noticeable slowdown from old system
 
 ### User Experience
+
 - [ ] Intuitive UI for structure management
 - [ ] Clear error messages
 - [ ] Helpful documentation
 - [ ] Positive user feedback
 
 ### Data Integrity
+
 - [ ] All percentages sum to 100%
 - [ ] No orphaned records
 - [ ] Foreign keys valid
@@ -2108,44 +2124,47 @@ if __name__ == '__main__':
 
 ## Risk Assessment
 
-| Risk | Likelihood | Impact | Mitigation |
-|------|-----------|--------|------------|
-| Migration data loss | Low | High | Full backup before migration, test on copy first |
-| Calculation errors | Medium | High | Extensive testing, comparison with old system |
-| Performance degradation | Low | Medium | Performance tests, add indexes, optimize queries |
-| User confusion | High | Low | Training, documentation, in-app help |
-| Frontend bugs | Medium | Medium | Component testing, E2E tests, gradual rollout |
-| API issues | Low | High | Integration tests, error handling, monitoring |
+| Risk                    | Likelihood | Impact | Mitigation                                       |
+| ----------------------- | ---------- | ------ | ------------------------------------------------ |
+| Migration data loss     | Low        | High   | Full backup before migration, test on copy first |
+| Calculation errors      | Medium     | High   | Extensive testing, comparison with old system    |
+| Performance degradation | Low        | Medium | Performance tests, add indexes, optimize queries |
+| User confusion          | High       | Low    | Training, documentation, in-app help             |
+| Frontend bugs           | Medium     | Medium | Component testing, E2E tests, gradual rollout    |
+| API issues              | Low        | High   | Integration tests, error handling, monitoring    |
 
 ---
 
 ## Timeline Summary
 
-| Phase | Duration | Tasks | Status |
-|-------|----------|-------|--------|
-| Phase 1: Database | 3 days | Migrations, schema, seed data | Not Started |
-| Phase 2: Backend Services | 5 days | Models, calculator, tests | Not Started |
-| Phase 3: Backend APIs | 4 days | REST endpoints, schemas, docs | Not Started |
-| Phase 4: Frontend | 4 days | Components, pages, types | Not Started |
-| Phase 5: Migration | 4 days | Data migration, testing, deploy | Not Started |
-| **Total** | **20 days** | **100+ tasks** | **Not Started** |
+| Phase                     | Duration    | Tasks                           | Status          |
+| ------------------------- | ----------- | ------------------------------- | --------------- |
+| Phase 1: Database         | 3 days      | Migrations, schema, seed data   | Not Started     |
+| Phase 2: Backend Services | 5 days      | Models, calculator, tests       | Not Started     |
+| Phase 3: Backend APIs     | 4 days      | REST endpoints, schemas, docs   | Not Started     |
+| Phase 4: Frontend         | 4 days      | Components, pages, types        | Not Started     |
+| Phase 5: Migration        | 4 days      | Data migration, testing, deploy | Not Started     |
+| **Total**                 | **20 days** | **100+ tasks**                  | **Not Started** |
 
 ---
 
 ## Resource Requirements
 
 ### Development Team
+
 - Backend Developer (full-time, 20 days)
 - Frontend Developer (full-time, 15 days)
 - QA Engineer (part-time, 10 days)
 - Technical Writer (part-time, 3 days)
 
 ### Infrastructure
+
 - Staging environment for testing
 - Production database backup storage
 - Additional monitoring tools
 
 ### External
+
 - Stakeholder review sessions (3 × 1 hour)
 - User training sessions (2 × 2 hours)
 
@@ -2154,18 +2173,21 @@ if __name__ == '__main__':
 ## Post-Implementation
 
 ### Week 1 After Launch
+
 - [ ] Monitor error logs daily
 - [ ] Track user feedback
 - [ ] Fix critical bugs immediately
 - [ ] Adjust documentation based on questions
 
 ### Week 2-4 After Launch
+
 - [ ] Analyze performance metrics
 - [ ] Gather user satisfaction data
 - [ ] Plan UX improvements
 - [ ] Optimize slow queries
 
 ### Month 2-3 After Launch
+
 - [ ] Add advanced features based on feedback
 - [ ] Improve reporting capabilities
 - [ ] Enhance mobile experience

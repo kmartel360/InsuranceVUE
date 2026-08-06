@@ -1,10 +1,19 @@
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@latest
-  vitest: npm:@voidzero-dev/vite-plus-test@latest
-  vite-plus: latest
+  # Matched set per viteplus.dev/guide/test manual-migration instructions: alias `vite` to
+  # vite-plus-core, and pin `vitest` to the exact real Vitest version vite-plus itself bundles
+  # (check via `vp --version` / `pnpm view vite-plus@<ver> dependencies`) so the whole project
+  # shares one Vitest copy. vite-plus 0.1.24 used to bundle its own wrapper package
+  # (`@voidzero-dev/vite-plus-test`, abandoned at 0.1.24), but 0.2.8+ depends on real
+  # `vitest@4.1.10` directly - do not alias `vitest` to `@voidzero-dev/vite-plus-test` anymore.
+  vite: npm:@voidzero-dev/vite-plus-core@0.2.8
+  vitest: 4.1.10
+  vite-plus: 0.2.8
 overrides:
   vite: "catalog:"
   vitest: "catalog:"
+  glob: "^11.0.0"
+  "minimatch@9>brace-expansion": "^2.1.4"
+  "xcode>uuid": "^11.1.1"
 peerDependencyRules:
   allowAny:
     - vite

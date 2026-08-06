@@ -80,7 +80,7 @@ export async function openMailto(to: string, subject: string, body: string): Pro
       core: { invoke: (cmd: string, args: Record<string, unknown>) => Promise<unknown> };
     };
     // tauri-plugin-opener exposes open_url for external protocol URLs
-    await tauri.core.invoke('plugin:opener|open_url', { url, withHint: null });
+    await tauri.core.invoke("plugin:opener|open_url", { url, withHint: null });
   } else {
     window.location.href = url;
   }

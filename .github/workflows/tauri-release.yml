@@ -25,14 +25,14 @@ jobs:
   release:
     runs-on: windows-latest
     permissions:
-      contents: write   # needed to create tags and releases
+      contents: write # needed to create tags and releases
 
     steps:
       # ── Checkout ───────────────────────────────────────────────────────────
       - name: Checkout
         uses: actions/checkout@v4.3.1
         with:
-          fetch-depth: 0   # needed so `git tag -l` sees all existing tags
+          fetch-depth: 0 # needed so `git tag -l` sees all existing tags
 
       # ── Read version from tauri.conf.json ──────────────────────────────────
       - name: Read version

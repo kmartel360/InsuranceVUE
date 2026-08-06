@@ -7,7 +7,9 @@
   >
     <template #header>
       <div class="flex items-center gap-2">
-        <span class="text-xl font-semibold">{{ member?.member_type === "entity" ? "Edit Entity" : "Edit Member" }}</span>
+        <span class="text-xl font-semibold">{{
+          member?.member_type === "entity" ? "Edit Entity" : "Edit Member"
+        }}</span>
         <Tag value="Global profile — affects all accounts" severity="warn" class="text-xs!" />
       </div>
     </template>
@@ -27,19 +29,25 @@
           <InputText v-model="form.first_name" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Last Name</label
+          >
           <InputText v-model="form.last_name" class="w-full" />
         </div>
       </div>
 
       <div v-if="member.member_type !== 'entity'" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Date of Birth</label
+        >
         <DatePicker v-model="form.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
       </div>
 
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phones</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Phones</label
+          >
           <Button
             label="Add"
             icon="pi pi-plus"
@@ -51,15 +59,31 @@
         </div>
         <div v-for="(phone, i) in formPhones" :key="i" class="flex gap-2 items-center">
           <InputText v-model="phone.type" class="w-24 shrink-0" size="small" placeholder="mobile" />
-          <InputText v-model="phone.number" class="flex-1" size="small" placeholder="e.g. 416-555-1234" />
-          <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="formPhones.splice(i, 1)" />
+          <InputText
+            v-model="phone.number"
+            class="flex-1"
+            size="small"
+            placeholder="e.g. 416-555-1234"
+          />
+          <Button
+            icon="pi pi-times"
+            text
+            rounded
+            size="small"
+            severity="danger"
+            @click="formPhones.splice(i, 1)"
+          />
         </div>
-        <p v-if="!formPhones.length" class="text-xs text-surface-400 m-0">No phones — click Add to add one.</p>
+        <p v-if="!formPhones.length" class="text-xs text-surface-400 m-0">
+          No phones — click Add to add one.
+        </p>
       </div>
 
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Emails</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Emails</label
+          >
           <Button
             label="Add"
             icon="pi pi-plus"
@@ -70,17 +94,45 @@
           />
         </div>
         <div v-for="(email, i) in formEmails" :key="i" class="flex gap-2 items-center">
-          <InputText v-model="email.type" class="w-24 shrink-0" size="small" placeholder="personal" />
-          <InputText v-model="email.email" class="flex-1" size="small" placeholder="e.g. name@example.com" />
-          <Button icon="pi pi-times" text rounded size="small" severity="danger" @click="formEmails.splice(i, 1)" />
+          <InputText
+            v-model="email.type"
+            class="w-24 shrink-0"
+            size="small"
+            placeholder="personal"
+          />
+          <InputText
+            v-model="email.email"
+            class="flex-1"
+            size="small"
+            placeholder="e.g. name@example.com"
+          />
+          <Button
+            icon="pi pi-times"
+            text
+            rounded
+            size="small"
+            severity="danger"
+            @click="formEmails.splice(i, 1)"
+          />
         </div>
-        <p v-if="!formEmails.length" class="text-xs text-surface-400 m-0">No emails — click Add to add one.</p>
+        <p v-if="!formEmails.length" class="text-xs text-surface-400 m-0">
+          No emails — click Add to add one.
+        </p>
       </div>
 
       <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Addresses</label>
-          <Button label="Add Address" icon="pi pi-plus" text size="small" class="text-xs!" @click="addAddress" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Addresses</label
+          >
+          <Button
+            label="Add Address"
+            icon="pi pi-plus"
+            text
+            size="small"
+            class="text-xs!"
+            @click="addAddress"
+          />
         </div>
 
         <div
@@ -106,10 +158,21 @@
               @click="setPrimaryAddress(idx)"
             />
             <Tag v-else value="Primary" severity="info" class="text-xs! py-0! shrink-0" />
-            <Button icon="pi pi-trash" text rounded size="small" severity="danger" @click="removeAddress(idx)" />
+            <Button
+              icon="pi pi-trash"
+              text
+              rounded
+              size="small"
+              severity="danger"
+              @click="removeAddress(idx)"
+            />
           </div>
           <InputText v-model="address.address1" placeholder="Street address" class="w-full" />
-          <InputText v-model="address.address2" placeholder="Unit / Suite (optional)" class="w-full" />
+          <InputText
+            v-model="address.address2"
+            placeholder="Unit / Suite (optional)"
+            class="w-full"
+          />
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <InputText v-model="address.city" placeholder="City" class="w-full" />
             <InputText v-model="address.province" placeholder="Province" class="w-full" />
@@ -130,7 +193,13 @@
 
     <template #footer>
       <Button label="Cancel" severity="secondary" text @click="visibleModel = false" />
-      <Button label="Save" icon="pi pi-check" :loading="saving" :disabled="!canSave" @click="save" />
+      <Button
+        label="Save"
+        icon="pi pi-check"
+        :loading="saving"
+        :disabled="!canSave"
+        @click="save"
+      />
     </template>
   </Dialog>
 </template>

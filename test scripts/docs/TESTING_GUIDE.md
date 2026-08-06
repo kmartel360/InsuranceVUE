@@ -40,11 +40,13 @@ Expected: Vite dev server running on http://localhost:5173 (or similar)
 ## Test Workflow
 
 ### 1. Navigate to Client Detail Page
+
 - Go to client list
 - Click on any client (e.g., customer code 123456)
 - You should see the client detail page with tabs
 
 ### 2. Click "Documents" Tab
+
 - Should be the third tab after "Policies" and "Todos"
 - First time: You'll see an empty state with message:
   - "No documents yet"
@@ -52,6 +54,7 @@ Expected: Vite dev server running on http://localhost:5173 (or similar)
   - Upload button
 
 ### 3. Test Upload
+
 1. Click "Upload Document" button (primary color)
 2. Upload dialog opens
 3. **Drag & Drop Test**:
@@ -79,7 +82,9 @@ Expected: Vite dev server running on http://localhost:5173 (or similar)
    - Document appears in table
 
 ### 4. Verify Document in Table
+
 Check that the table shows:
+
 - ✅ **File Name**: Your filename with appropriate icon (PDF icon, image icon, etc.)
 - ✅ **Category**: Blue chip with category name (e.g., "MVR")
 - ✅ **Policy**: Policy number or "General" chip
@@ -88,6 +93,7 @@ Check that the table shows:
 - ✅ **Actions**: Download icon and Delete icon
 
 ### 5. Test Category Filter
+
 1. Upload documents with different categories
 2. Use "Filter by Category" dropdown
 3. Select a category (e.g., "MVR")
@@ -96,6 +102,7 @@ Check that the table shows:
 6. Table should show all documents again
 
 ### 6. Test Policy Filter
+
 1. Upload documents with different policies
 2. Use "Filter by Policy" dropdown
 3. Select a policy
@@ -106,12 +113,14 @@ Check that the table shows:
 8. Table should show all documents
 
 ### 7. Test Download
+
 1. Click the download icon (primary blue) on any document
 2. Browser download should trigger
 3. Check Downloads folder
 4. Verify file has correct name and opens properly
 
 ### 8. Test Delete
+
 1. Click the delete icon (red) on any document
 2. Confirmation dialog appears:
    - "Confirm Delete"
@@ -123,6 +132,7 @@ Check that the table shows:
 6. Green snackbar: "Document deleted successfully"
 
 ### 9. Test File Validation
+
 1. Try to upload a file > 10MB → Error message
 2. Try to upload a .exe file → Error message: "File type .exe is not allowed"
 3. Try to upload without selecting category → Upload button disabled
@@ -143,6 +153,7 @@ d:\Insurance Client Management\docs\
 ```
 
 Example:
+
 ```
 docs\
 └── 123456\
@@ -159,7 +170,7 @@ docs\
 
 ✅ **Documents**: pdf, doc, docx, txt, csv, odt, ods  
 ✅ **Images**: jpg, jpeg, png, gif, bmp, webp  
-✅ **Spreadsheets**: xls, xlsx  
+✅ **Spreadsheets**: xls, xlsx
 
 ❌ **Not Allowed**: exe, zip, rar, mp4, etc.
 
@@ -168,6 +179,7 @@ docs\
 ## 18 Available Categories
 
 ### Client Documents (13):
+
 1. MVR - Motor Vehicle Records
 2. AUTOPLUS - AutoPlus Reports
 3. LICENSE - Driver Licenses
@@ -183,6 +195,7 @@ docs\
 13. CERTIFICATE - Generated Insurance Certificates
 
 ### Business/Tax Documents (5):
+
 14. RECEIPT - Business Expense Receipt
 15. INVOICE - Business Invoice
 16. BANK STATEMENT - Bank Statement
@@ -194,27 +207,32 @@ docs\
 ## Troubleshooting
 
 ### "401 Unauthorized" error
+
 - Make sure you're logged in
 - Check that auth token is in localStorage
 - Backend might not be running
 
 ### "404 Not Found" error on upload
+
 - Backend API might not be running
 - Check Flask console for errors
 - Verify `app/api/document.py` is imported in `app/api/__init__.py`
 
 ### File doesn't appear after upload
+
 - Check browser console for errors
 - Check Flask console for errors
 - Verify `docs/` directory exists and is writable
 - Check database: `SELECT * FROM documents;`
 
 ### Download doesn't work
+
 - Check that file exists on disk
 - Check file path in database matches actual location
 - Verify file permissions
 
 ### Documents tab doesn't appear
+
 - Make sure you're on a CLIENT detail page (not client list)
 - Check browser console for Vue errors
 - Verify DocumentsTab component is imported
@@ -228,9 +246,9 @@ docs\
 SELECT * FROM document_categories ORDER BY sort_order;
 
 -- Check documents for a client
-SELECT id, filename, category_name, policy_id, file_size, created_at 
-FROM documents 
-WHERE client_customer_code = '123456' 
+SELECT id, filename, category_name, policy_id, file_size, created_at
+FROM documents
+WHERE client_customer_code = '123456'
 ORDER BY created_at DESC;
 
 -- Check file paths
@@ -256,7 +274,7 @@ SELECT id, filename, file_path FROM documents;
 ✅ File icons show correctly  
 ✅ Empty state shows when no documents  
 ✅ Loading states appear appropriately  
-✅ Success/error messages show in snackbar  
+✅ Success/error messages show in snackbar
 
 ---
 
@@ -276,6 +294,7 @@ Once testing is complete:
 ## Questions or Issues?
 
 Document any issues with:
+
 - What you were doing
 - What you expected
 - What actually happened

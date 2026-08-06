@@ -8,6 +8,7 @@ Check boxes are marked `[x]` when complete.
 ## Area 1 — Renewals Pipeline
 
 ### Backend
+
 - [x] Add `renewal_status` column to `Policy` model (`pending` / `contacted` / `quoted` / `renewed` / `lost` / `non_renewed`, default `pending`)
 - [x] Generate and apply migration for `renewal_status`
 - [x] Update `GET /api/renewals` to accept a `window` param (30 / 60 / 90 / month) instead of only `month`
@@ -15,6 +16,7 @@ Check boxes are marked `[x]` when complete.
 - [x] Update the renewals query to return `renewal_status` on each row
 
 ### Frontend
+
 - [x] Replace single-month picker with quick-filter toolbar: "This Month" / "30 Days" / "60 Days" / "90 Days" + manual month picker toggle
 - [x] Add `renewal_status` column to the renewals DataTable with an inline `Select` dropdown for updating status
 - [x] Wire inline status change to `PATCH /api/renewals/<id>/status` with optimistic update + toast
@@ -27,6 +29,7 @@ Check boxes are marked `[x]` when complete.
 ## Area 4 — Client Financial Summary Tab
 
 ### Backend
+
 - [x] Create `GET /api/clients/<customer_code>/financials` endpoint
   - Year-by-year aggregation of commission (new biz vs renewal) from `PolicyEvent`
   - Per-policy lifetime commission summary (all policies, not just active)
@@ -34,6 +37,7 @@ Check boxes are marked `[x]` when complete.
   - Full transaction list (all policy events for this client)
 
 ### Frontend
+
 - [x] Add "Financials" tab to `ClientDetailPage.vue` (between Documents and Commercial Apps)
 - [x] Add `getFinancials` function + types in `clientsApi.ts`
 - [x] Financials tab — 4 KPI cards (lifetime commission, lifetime premium, policy count, transaction count)
@@ -47,6 +51,7 @@ Check boxes are marked `[x]` when complete.
 ## Area 5 — Global Search Expansion ✅ COMPLETE
 
 ### Backend
+
 - [x] Create `GET /api/search` multi-entity endpoint
   - Clients (by name, customer code, phone, email) — up to 4 results
   - Policies (by policy number) — up to 3 results, returns client context
@@ -54,6 +59,7 @@ Check boxes are marked `[x]` when complete.
 - [x] Ensure each result group includes a `type` field (`client` / `policy` / `activity`) and a `navigate_to` hint
 
 ### Frontend
+
 - [x] Update `GlobalSearch.vue` to call `/api/search` instead of `/api/clients/search`
 - [x] Render grouped results in the dropdown with section headers (Clients / Policies / Activities) and group-specific icons
 - [x] Navigate to the correct destination per result type:
@@ -68,11 +74,13 @@ Check boxes are marked `[x]` when complete.
 ## Area 7 — Dashboard New Widgets ✅ COMPLETE
 
 ### Backend
-- [x] Create `GET /api/analytics/renewal-pipeline-summary` endpoint — returns current-month renewal status counts (`pending`, `contacted`, `quoted`, `renewed`, `lost`) and total premium at risk *(depends on Area 1 renewal_status field)*
+
+- [x] Create `GET /api/analytics/renewal-pipeline-summary` endpoint — returns current-month renewal status counts (`pending`, `contacted`, `quoted`, `renewed`, `lost`) and total premium at risk _(depends on Area 1 renewal_status field)_
 - [x] Create `GET /api/analytics/statements-pending` endpoint — returns count of unreconciled statement items and total dollar value
 - [x] Create `GET /api/analytics/commission-trend` endpoint — returns 6-month monthly commission totals for sparkline
 
 ### Frontend
+
 - [x] Add "Renewal Pipeline" dashboard card (`renewal-pipeline` card ID)
   - Shows current-month status breakdown as a small count list
   - Links to Renewals page

@@ -214,9 +214,9 @@ const showNamedInsured = ref(false);
 const policyType = ref<string | null>(null);
 
 const policyTypeOptions = [
-  { label: 'Auto / Vehicle', value: 'auto' },
-  { label: 'Home / Property', value: 'home' },
-  { label: 'Commercial / Liability', value: 'commercial' },
+  { label: "Auto / Vehicle", value: "auto" },
+  { label: "Home / Property", value: "home" },
+  { label: "Commercial / Liability", value: "commercial" },
 ];
 
 const dragging = ref(false);

@@ -1483,23 +1483,24 @@ composable(
 ```
 
 Add to the bottom nav or drawer:
+
 - **Clients** → `Screen.ClientsList.route`
 
 ---
 
 ## 14. API Reference Summary
 
-| Feature | Method | Endpoint | Key Parameters |
-|---|---|---|---|
-| Typeahead search | GET | `/api/clients/search` | `q`, `limit` |
-| Client list | GET | `/api/clients` | `page`, `limit`, `sort`, `order`, `filter[active_eq]` |
-| Client detail + policies + events | GET | `/api/clients/{code}` | `include=policies,events` |
-| Client activities | GET | `/api/activities` | `filter[client_customer_code_eq]`, `filter[status_eq]` |
-| Close/reopen activity | PUT | `/api/activities/{id}` | body: `{ "status": "closed" }` |
-| Create activity | POST | `/api/activities` | body: `CreateActivityRequest` |
-| Client documents | GET | `/api/clients/{code}/documents` | `category_id`, `policy_id` |
-| Download document | GET | `/api/documents/{id}/download` | — |
-| Policy list (by client) | GET | `/api/policies` | `customer_code=XXXXXX` or `filter[client_customer_code_eq]` |
+| Feature                           | Method | Endpoint                        | Key Parameters                                              |
+| --------------------------------- | ------ | ------------------------------- | ----------------------------------------------------------- |
+| Typeahead search                  | GET    | `/api/clients/search`           | `q`, `limit`                                                |
+| Client list                       | GET    | `/api/clients`                  | `page`, `limit`, `sort`, `order`, `filter[active_eq]`       |
+| Client detail + policies + events | GET    | `/api/clients/{code}`           | `include=policies,events`                                   |
+| Client activities                 | GET    | `/api/activities`               | `filter[client_customer_code_eq]`, `filter[status_eq]`      |
+| Close/reopen activity             | PUT    | `/api/activities/{id}`          | body: `{ "status": "closed" }`                              |
+| Create activity                   | POST   | `/api/activities`               | body: `CreateActivityRequest`                               |
+| Client documents                  | GET    | `/api/clients/{code}/documents` | `category_id`, `policy_id`                                  |
+| Download document                 | GET    | `/api/documents/{id}/download`  | —                                                           |
+| Policy list (by client)           | GET    | `/api/policies`                 | `customer_code=XXXXXX` or `filter[client_customer_code_eq]` |
 
 ---
 

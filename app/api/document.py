@@ -1640,7 +1640,7 @@ def merge_documents():
     temp_files = []  # Track temporary files for cleanup
     
     try:
-        from PyPDF2 import PdfMerger, PdfReader
+        from pypdf import PdfWriter, PdfReader
         from pathlib import Path
         from datetime import date
         import uuid
@@ -1706,8 +1706,8 @@ def merge_documents():
                 'extension': file_ext
             })
         
-        # Create merger
-        merger = PdfMerger()
+        # Create merger (pypdf removed PdfMerger; PdfWriter.append() is the replacement)
+        merger = PdfWriter()
         
         # Process each document in the specified order
         for i, item in enumerate(documents):
@@ -1913,7 +1913,7 @@ def merge_documents():
                 pass
         return jsonify({
             'error': f'Required library not installed: {str(e)}. '
-                     'Run: pip install PyPDF2 img2pdf pillow'
+                     'Run: pip install pypdf img2pdf pillow'
         }), 500
     except Exception as e:
         logger.exception('Failed to merge documents')

@@ -46,12 +46,7 @@ export default defineConfig(({ mode }) => {
 
       // Auto-import Vue/Router/Pinia composables
       AutoImport({
-        imports: [
-          "vue",
-          "vue-router",
-          { "@vueuse/core": vueuseFunctions() },
-          "pinia",
-        ],
+        imports: ["vue", "vue-router", { "@vueuse/core": vueuseFunctions() }, "pinia"],
         vueTemplate: true,
         dts: "src/auto-imports.d.ts",
       }),

@@ -1,9 +1,11 @@
 # Document Template Upload Error - RESOLVED
 
 ## Problem
+
 Getting `net::ERR_FAILED` when trying to upload document templates through the web interface.
 
 ## Root Cause
+
 The Flask server was not starting properly due to missing `docxtpl` dependency being imported in `app/utils/template_service.py`, which prevented the template blueprint from loading.
 
 Additionally, when running `python run.py`, the system was using the global Python installation instead of the virtual environment where dependencies are installed.
@@ -11,16 +13,20 @@ Additionally, when running `python run.py`, the system was using the global Pyth
 ## Issues Fixed
 
 ### 1. Server Startup Fixed
+
 **Problem**: Flask server failing to start with `ModuleNotFoundError: No module named 'docxtpl'`
 
-**Solution**: 
+**Solution**:
+
 - Verified `docxtpl` and `python-docx` are installed in `.venv`
 - Started server using `.\.venv\Scripts\python.exe run.py` instead of just `python run.py`
 
 ### 2. File Upload Configuration Added
+
 **File**: `app/config.py`
 
 Added:
+
 ```python
 # File upload configuration
 MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB max file upload
@@ -29,9 +35,11 @@ TEMPLATE_FOLDER = os.getenv('TEMPLATE_FOLDER', 'instance/document_templates')
 ```
 
 ### 3. Enhanced Error Handling
+
 **File**: `app/api/template.py`
 
 Added:
+
 - Error handler for 413 (file too large)
 - Comprehensive logging in upload endpoint
 - Better exception handling with detailed error messages
@@ -39,26 +47,32 @@ Added:
 - Traceback logging for debugging
 
 ### 4. Template Storage Directory
+
 Verified `instance/document_templates` directory exists for storing uploaded templates.
 
 ## Server Status
+
 ✅ Flask server running on:
+
 - http://127.0.0.1:5000
 - http://192.168.0.14:5000
 
 ## How to Start Server Correctly
 
 **❌ Wrong (uses global Python):**
+
 ```bash
 python run.py
 ```
 
 **✅ Correct (uses venv Python):**
+
 ```bash
 .\.venv\Scripts\python.exe run.py
 ```
 
 Or activate venv first:
+
 ```bash
 & .\.venv\Scripts\Activate.ps1
 python run.py
@@ -67,6 +81,7 @@ python run.py
 ## Testing Upload
 
 Now try uploading a template again. The enhanced logging will show:
+
 ```
 === Template Upload Started ===
 Request files: ['file']

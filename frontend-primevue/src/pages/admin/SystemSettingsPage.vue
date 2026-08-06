@@ -238,12 +238,17 @@ async function migrateClientDirs(force = false) {
     const { data } = await api.post("/system-settings/migrate-client-dirs", { force });
     const r = data.data;
     if (r.already_done && !force) {
-      toast.add({ severity: "info", summary: "Already done", detail: "Directory migration was already completed.", life: 4000 });
+      toast.add({
+        severity: "info",
+        summary: "Already done",
+        detail: "Directory migration was already completed.",
+        life: 4000,
+      });
     } else {
       toast.add({
         severity: "success",
         summary: "Migration complete",
-        detail: `Renamed ${r.renamed} director${r.renamed === 1 ? 'y' : 'ies'}, updated ${r.db_rows} DB record${r.db_rows === 1 ? '' : 's'}.`,
+        detail: `Renamed ${r.renamed} director${r.renamed === 1 ? "y" : "ies"}, updated ${r.db_rows} DB record${r.db_rows === 1 ? "" : "s"}.`,
         life: 5000,
       });
     }
@@ -280,7 +285,9 @@ const unsavedOnCurrentTab = computed(() =>
           severity="secondary"
           size="small"
           :loading="migratingDirs"
-          v-tooltip.left="'Rename client doc directories from {code}_{name} to {name}_{code} format'"
+          v-tooltip.left="
+            'Rename client doc directories from {code}_{name} to {name}_{code} format'
+          "
           @click="migrateClientDirs()"
         />
         <Button

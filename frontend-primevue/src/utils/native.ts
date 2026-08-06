@@ -69,10 +69,7 @@ async function viewWithCapacitor(filename: string, blob: Blob): Promise<void> {
  * Returns a human-readable message describing where the file was saved,
  * or `null` for the browser (the browser handles its own download UI).
  */
-export async function downloadNative(
-  filename: string,
-  blob: Blob,
-): Promise<string | null> {
+export async function downloadNative(filename: string, blob: Blob): Promise<string | null> {
   if (isTauri()) {
     return downloadWithTauri(filename, blob);
   }

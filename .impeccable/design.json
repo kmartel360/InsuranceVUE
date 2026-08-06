@@ -8,69 +8,165 @@
         "role": "primary",
         "displayName": "Action Slate",
         "canonical": "#6b7280",
-        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f9fafb"]
+        "tonalRamp": [
+          "#030712",
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#f9fafb"
+        ]
       },
       "action-slate-press": {
         "role": "primary",
         "displayName": "Action Slate Press",
         "canonical": "#4b5563",
-        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f3f4f6"]
+        "tonalRamp": [
+          "#030712",
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#f3f4f6"
+        ]
       },
       "shell-navy": {
         "role": "secondary",
         "displayName": "Brokerage Navy",
         "canonical": "#152638",
-        "tonalRamp": ["#0d1a29", "#152638", "#1e3347", "#273f57", "#435161", "#687a8f", "#909eae", "#e8ecf1"]
+        "tonalRamp": [
+          "#0d1a29",
+          "#152638",
+          "#1e3347",
+          "#273f57",
+          "#435161",
+          "#687a8f",
+          "#909eae",
+          "#e8ecf1"
+        ]
       },
       "shell-navy-hover": {
         "role": "secondary",
         "displayName": "Sidebar Steel",
         "canonical": "#435161",
-        "tonalRamp": ["#0d1a29", "#152638", "#1e3347", "#273f57", "#435161", "#536275", "#687a8f", "#c9d4dc"]
+        "tonalRamp": [
+          "#0d1a29",
+          "#152638",
+          "#1e3347",
+          "#273f57",
+          "#435161",
+          "#536275",
+          "#687a8f",
+          "#c9d4dc"
+        ]
       },
       "shell-navy-soft": {
         "role": "neutral",
         "displayName": "Sidebar Slate",
         "canonical": "#687a8f",
-        "tonalRamp": ["#152638", "#1e3347", "#273f57", "#435161", "#536275", "#687a8f", "#909eae", "#e8ecf1"]
+        "tonalRamp": [
+          "#152638",
+          "#1e3347",
+          "#273f57",
+          "#435161",
+          "#536275",
+          "#687a8f",
+          "#909eae",
+          "#e8ecf1"
+        ]
       },
       "neutral-ink": {
         "role": "neutral",
         "displayName": "Ledger Ink",
         "canonical": "#111827",
-        "tonalRamp": ["#030712", "#111827", "#1f2937", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#f9fafb"]
+        "tonalRamp": [
+          "#030712",
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#4b5563",
+          "#6b7280",
+          "#9ca3af",
+          "#f9fafb"
+        ]
       },
       "neutral-bg": {
         "role": "neutral",
         "displayName": "Ground Mist",
         "canonical": "#f9fafb",
-        "tonalRamp": ["#111827", "#1f2937", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#f3f4f6", "#f9fafb"]
+        "tonalRamp": [
+          "#111827",
+          "#1f2937",
+          "#374151",
+          "#6b7280",
+          "#9ca3af",
+          "#d1d5db",
+          "#f3f4f6",
+          "#f9fafb"
+        ]
       },
       "neutral-panel": {
         "role": "neutral",
         "displayName": "Panel White",
         "canonical": "#ffffff",
-        "tonalRamp": ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+        "tonalRamp": [
+          "#111827",
+          "#374151",
+          "#6b7280",
+          "#9ca3af",
+          "#d1d5db",
+          "#e5e7eb",
+          "#f3f4f6",
+          "#ffffff"
+        ]
       },
       "neutral-border": {
         "role": "neutral",
         "displayName": "Quiet Border",
         "canonical": "#e5e7eb",
-        "tonalRamp": ["#111827", "#374151", "#6b7280", "#9ca3af", "#d1d5db", "#e5e7eb", "#f3f4f6", "#ffffff"]
+        "tonalRamp": [
+          "#111827",
+          "#374151",
+          "#6b7280",
+          "#9ca3af",
+          "#d1d5db",
+          "#e5e7eb",
+          "#f3f4f6",
+          "#ffffff"
+        ]
       },
       "status-amber": {
         "role": "tertiary",
         "displayName": "Admin Amber",
         "canonical": "#f59e0b",
-        "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fef3c7"]
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#f59e0b",
+          "#fbbf24",
+          "#fef3c7"
+        ]
       }
     },
     "typographyMeta": {
       "display": { "displayName": "Display", "purpose": "Major page and auth headings." },
-      "headline": { "displayName": "Headline", "purpose": "Page titles and strong section headers." },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles and strong section headers."
+      },
       "title": { "displayName": "Title", "purpose": "Card titles and compact heading moments." },
       "body": { "displayName": "Body", "purpose": "Default UI copy and table text." },
-      "label": { "displayName": "Label", "purpose": "Uppercase metadata, group labels, and compact annotations." }
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase metadata, group labels, and compact annotations."
+      }
     },
     "shadows": [
       {
@@ -101,9 +197,7 @@
         "purpose": "Sidebar open and collapse transitions."
       }
     ],
-    "breakpoints": [
-      { "name": "md", "value": "768px" }
-    ]
+    "breakpoints": [{ "name": "md", "value": "768px" }]
   },
   "components": [
     {
@@ -166,11 +260,31 @@
       "Accent color used sparingly so actions stay legible and trustworthy"
     ],
     "rules": [
-      { "name": "The One Accent Rule", "body": "Action Slate is the default accent on product surfaces. Navy structures the shell; amber signals exception. Do not turn every state into a different brand color.", "section": "colors" },
-      { "name": "The Shell Separation Rule", "body": "The dark navy family belongs to navigation and framing surfaces first. Keep the main work canvas light so tasks, forms, and tables remain readable for long sessions.", "section": "colors" },
-      { "name": "The Fixed-Scale Rule", "body": "Product screens use a fixed rem scale, not fluid headline theatrics. Consistency across routes matters more than dramatic size shifts.", "section": "typography" },
-      { "name": "The Scan-First Rule", "body": "In dense views, weight and contrast do the hierarchy work before size does. Increase size sparingly; increase clarity aggressively.", "section": "typography" },
-      { "name": "The Flat-By-Default Rule", "body": "If a surface is part of the normal work canvas, keep it flat. Use lift to indicate layering or temporary state, never to make ordinary cards feel fashionable.", "section": "elevation" }
+      {
+        "name": "The One Accent Rule",
+        "body": "Action Slate is the default accent on product surfaces. Navy structures the shell; amber signals exception. Do not turn every state into a different brand color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Shell Separation Rule",
+        "body": "The dark navy family belongs to navigation and framing surfaces first. Keep the main work canvas light so tasks, forms, and tables remain readable for long sessions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed-Scale Rule",
+        "body": "Product screens use a fixed rem scale, not fluid headline theatrics. Consistency across routes matters more than dramatic size shifts.",
+        "section": "typography"
+      },
+      {
+        "name": "The Scan-First Rule",
+        "body": "In dense views, weight and contrast do the hierarchy work before size does. Increase size sparingly; increase clarity aggressively.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "If a surface is part of the normal work canvas, keep it flat. Use lift to indicate layering or temporary state, never to make ordinary cards feel fashionable.",
+        "section": "elevation"
+      }
     ],
     "dos": [
       "Do keep the main workspace light and readable, with dark navy reserved for shell framing and orientation.",

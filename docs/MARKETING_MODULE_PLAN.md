@@ -1,6 +1,7 @@
 # Marketing Module — Build Plan
 
 ## Phase 1 — MVP ✅ COMPLETE
+
 > Highest ROI, builds on existing code
 
 - [x] Segments engine — `MarketingSegment` model, CRUD API, `SegmentsPage.vue`
@@ -14,6 +15,7 @@
 ---
 
 ## Phase 2 — ✅ COMPLETE
+
 > Win-back automations, lead nurture (welcome), direct mail DOCX export
 
 - [x] **Win-back automation** — multi-step sequence at configurable days after policy lapse (`config.sequence_days`, default [30, 60, 90]); dedup by `(automation_id, client_customer_code, trigger_date=lapse_date+N)`
@@ -27,6 +29,7 @@
 ---
 
 ## Phase 3 — ⏳ NOT STARTED
+
 > Social scheduling, physical mail, analytics
 
 - [ ] Social media scheduler — Buffer API integration (content calendar, post scheduling, LinkedIn + Facebook)
@@ -36,6 +39,7 @@
 ---
 
 ## Phase 4 — ⏳ NOT STARTED
+
 > Advanced tooling
 
 - [ ] Visual automation builder — drag-and-drop rule builder UI (`WHEN trigger IF condition THEN action`)
@@ -46,16 +50,16 @@
 
 ## Key Files
 
-| Layer | File |
-|---|---|
-| Models | `models.py` — `MarketingSegment`, `MarketingCampaign`, `MarketingEmailSend`, `MarketingAutomation`, `MarketingAutomationLog` |
-| Backend API | `app/api/marketing.py` — blueprint at `/api/marketing` |
-| Blueprint registration | `app/api/__init__.py` |
-| Migration | `migrations/versions/c81857469ca4_add_marketing_tables.py` |
-| API service (TS) | `frontend-primevue/src/services/marketingApi.ts` |
-| Dashboard page | `frontend-primevue/src/pages/marketing/MarketingDashboardPage.vue` |
-| Segments page | `frontend-primevue/src/pages/marketing/SegmentsPage.vue` |
-| Campaigns page | `frontend-primevue/src/pages/marketing/CampaignsPage.vue` |
-| Automations page | `frontend-primevue/src/pages/marketing/AutomationsPage.vue` |
-| Router | `frontend-primevue/src/router/index.ts` — routes: `marketing`, `marketing-segments`, `marketing-campaigns`, `marketing-automations` |
-| Sidebar nav | `frontend-primevue/src/components/layout/AppSidebar.vue` |
+| Layer                  | File                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Models                 | `models.py` — `MarketingSegment`, `MarketingCampaign`, `MarketingEmailSend`, `MarketingAutomation`, `MarketingAutomationLog`        |
+| Backend API            | `app/api/marketing.py` — blueprint at `/api/marketing`                                                                              |
+| Blueprint registration | `app/api/__init__.py`                                                                                                               |
+| Migration              | `migrations/versions/c81857469ca4_add_marketing_tables.py`                                                                          |
+| API service (TS)       | `frontend-primevue/src/services/marketingApi.ts`                                                                                    |
+| Dashboard page         | `frontend-primevue/src/pages/marketing/MarketingDashboardPage.vue`                                                                  |
+| Segments page          | `frontend-primevue/src/pages/marketing/SegmentsPage.vue`                                                                            |
+| Campaigns page         | `frontend-primevue/src/pages/marketing/CampaignsPage.vue`                                                                           |
+| Automations page       | `frontend-primevue/src/pages/marketing/AutomationsPage.vue`                                                                         |
+| Router                 | `frontend-primevue/src/router/index.ts` — routes: `marketing`, `marketing-segments`, `marketing-campaigns`, `marketing-automations` |
+| Sidebar nav            | `frontend-primevue/src/components/layout/AppSidebar.vue`                                                                            |

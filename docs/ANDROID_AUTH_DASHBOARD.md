@@ -52,6 +52,7 @@ implementation("androidx.core:core-splashscreen:1.0.1")
 ```
 
 Also add to `build.gradle.kts` (project):
+
 ```kotlin
 plugins {
     id("com.google.dagger.hilt.android") version "2.52" apply false
@@ -102,18 +103,20 @@ app/src/main/java/com/insuremanager/
 ## 3. Backend API Reference
 
 ### Base URL
+
 User-configured at runtime. Stored in DataStore. Example: `https://myserver.example.com`  
 All API paths are prefixed with `/api`.
 
 ### Auth Endpoints (`/api/auth/*`)
 
-| Method | Path | Body | Response |
-|--------|------|------|----------|
-| `POST` | `/api/auth/login` | `{ email, password }` | `{ user, message, csrf_token }` |
-| `POST` | `/api/auth/logout` | `{ refresh_token }` | `{ message }` |
-| `POST` | `/api/auth/refresh` | `{ refresh_token }` | `{ message, csrf_token }` |
+| Method | Path                | Body                  | Response                        |
+| ------ | ------------------- | --------------------- | ------------------------------- |
+| `POST` | `/api/auth/login`   | `{ email, password }` | `{ user, message, csrf_token }` |
+| `POST` | `/api/auth/logout`  | `{ refresh_token }`   | `{ message }`                   |
+| `POST` | `/api/auth/refresh` | `{ refresh_token }`   | `{ message, csrf_token }`       |
 
 **IMPORTANT — Mobile token flow (no cookies):**
+
 - The backend supports both cookie-based and header-based auth.
 - Android must use `Authorization: Bearer <access_token>` header (not cookies).
 - For `/refresh` and `/logout`, send the refresh token in the **JSON body** (not cookie). The backend reads `data.get('refresh_token', '')`.
@@ -122,6 +125,7 @@ All API paths are prefixed with `/api`.
 - A revoked-token-reuse attempt invalidates **all** refresh tokens for that user (security measure).
 
 **Login response shape:**
+
 ```json
 {
   "user": {
@@ -132,22 +136,26 @@ All API paths are prefixed with `/api`.
     "is_admin": false,
     "brokerage_id": 2,
     "branch_id": 3,
-    "roles": [{"id": 1, "name": "agent"}]
+    "roles": [{ "id": 1, "name": "agent" }]
   },
   "message": "Login successful",
   "csrf_token": "..."
 }
 ```
+
 > The `csrf_token` is returned in the body for cookie-less clients. Android does not need to send it back — it is only relevant for browser-based CSRF protection.
 
 **Refresh response shape:**
+
 ```json
 { "message": "Token refreshed", "csrf_token": "..." }
 ```
+
 > The new access token is **not** returned in the body on refresh — it is only set in the `access_token` cookie. This means the Android client must re-read the `Authorization` header from the response, OR the backend needs a small modification.
 
 **⚠️ Backend modification required for mobile refresh:**  
 The `/api/auth/refresh` route currently only sets the new tokens as cookies. Add the tokens to the JSON body for mobile clients. Open `app/auth.py`, find the `refresh()` function, and change the response body to:
+
 ```python
 resp.set_data(_json.dumps({
     'message': 'Token refreshed',
@@ -161,16 +169,16 @@ resp.set_data(_json.dumps({
 
 All protected — require `Authorization: Bearer <access_token>`.
 
-| Endpoint | Description | Android card |
-|----------|-------------|--------------|
-| `GET /api/dashboard/card-stats` | Counts: clients, policies, activities, overdue | KPI Stats |
-| `GET /api/dashboard/stats?month=YYYY-MM` | Monthly premium + commission breakdown | Monthly Performance |
-| `GET /api/clients?sort=created_at&order=desc&per_page=5` | Recent clients | Recent Clients |
-| `GET /api/policies?filter[is_active_eq]=true&sort=expiry_date&order=asc&per_page=100` | Active policies (for renewals, LOB, top insurers, book of business) | Multiple cards |
-| `GET /api/activities?filter[status_eq]=open&sort=follow_up_date&order=asc&limit=8` | Open activities | Open Activities |
-| `GET /api/activities?filter[status_eq]=open&filter[follow_up_date_lt]=YYYY-MM-DD&sort=follow_up_date&order=asc&limit=8` | Overdue activities | Overdue Activities |
-| `GET /api/dashboard/stats?month=YYYY-MM` _(multiple calls)_ | Batch monthly stats for YTD | YTD Earnings |
-| `GET /api/commercial-applications?limit=5` | Recent commercial applications | Commercial Apps |
+| Endpoint                                                                                                                | Description                                                         | Android card        |
+| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------- |
+| `GET /api/dashboard/card-stats`                                                                                         | Counts: clients, policies, activities, overdue                      | KPI Stats           |
+| `GET /api/dashboard/stats?month=YYYY-MM`                                                                                | Monthly premium + commission breakdown                              | Monthly Performance |
+| `GET /api/clients?sort=created_at&order=desc&per_page=5`                                                                | Recent clients                                                      | Recent Clients      |
+| `GET /api/policies?filter[is_active_eq]=true&sort=expiry_date&order=asc&per_page=100`                                   | Active policies (for renewals, LOB, top insurers, book of business) | Multiple cards      |
+| `GET /api/activities?filter[status_eq]=open&sort=follow_up_date&order=asc&limit=8`                                      | Open activities                                                     | Open Activities     |
+| `GET /api/activities?filter[status_eq]=open&filter[follow_up_date_lt]=YYYY-MM-DD&sort=follow_up_date&order=asc&limit=8` | Overdue activities                                                  | Overdue Activities  |
+| `GET /api/dashboard/stats?month=YYYY-MM` _(multiple calls)_                                                             | Batch monthly stats for YTD                                         | YTD Earnings        |
+| `GET /api/commercial-applications?limit=5`                                                                              | Recent commercial applications                                      | Commercial Apps     |
 
 ---
 
@@ -683,6 +691,7 @@ class AuthRepository @Inject constructor(
 > **⚠️ Important — Backend modifications needed for mobile login:**  
 > The current `/api/auth/login` endpoint only returns tokens as `Set-Cookie` headers.  
 > For Android, modify `app/auth.py` `login()` to include tokens in the JSON body:
+>
 > ```python
 > resp.set_data(jsonify({
 >     'user': user_data,
@@ -692,6 +701,7 @@ class AuthRepository @Inject constructor(
 >     'refresh_token': refresh_token,  # ADD THIS
 > }).get_data())
 > ```
+>
 > Then update `LoginResponse` to include these fields and use them directly in `AuthRepository.login()`.
 
 ### `feature/auth/LoginViewModel.kt`
@@ -1081,22 +1091,27 @@ fun DashboardScreen(
 #### Card component specifications
 
 **KpiStatsCard** — 2×2 grid of `ElevatedCard`:
+
 - "Total Clients" → `cardStats.totalClients`, subtitle: "N active"
 - "Active Policies" → `cardStats.activePolicies`, subtitle: "N total"
 - "Open Activities" → `cardStats.openActivities`
 - "Overdue" → `cardStats.overdueFollowups`, red tint if > 0, subtitle: "Requires attention" / "All caught up"
 
 **MonthlyPerformanceCard** — 3 rows (New Business / Renewals / Total):
+
 - Each row: label + `Premium: $X` + `Commission: $Y`
 - Commission colors: new biz = green, renewals = blue, total = primary
 
 **UpcomingRenewalsCard** — `LazyColumn` capped at 10 items:
+
 - Row: policy number (bold) + LOB + expiry date + client name
 
 **OpenActivitiesCard / OverdueActivitiesCard** — list of 8 items:
+
 - Row: title + activity type + client + follow-up date (red if overdue)
 
 **RecentClientsCard** — list of 5 items:
+
 - Row: client name (link style) + city
 
 **LobBreakdownCard** — sorted list: LOB name + count badge
@@ -1104,12 +1119,15 @@ fun DashboardScreen(
 **TopInsurersCard** — ranked list: rank number + insurer name + count
 
 **YtdEarningsCard** — 3-row table (New Biz / Renewals / Total) × 3 columns (current year / prev year / delta %):
+
 - Delta: `+X%` green / `-X%` red
 
 **BookOfBusinessCard** — 3 KPI values in a row:
+
 - Active Policies (count) · Total Premium ($) · Annual Commission ($ primary color)
 
 **CommercialAppsCard** — list of 5 apps:
+
 - Client name + application type + status chip (draft=grey, submitted=blue, completed=orange, bound=green)
 
 ---

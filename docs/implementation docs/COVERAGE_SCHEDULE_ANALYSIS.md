@@ -1,4 +1,5 @@
 # Schedule of Coverage Analysis
+
 ## Based on: APPLICATION - Contractors (With Business Location)-test.docx
 
 ---
@@ -6,6 +7,7 @@
 ## 1. PROPERTY COVERAGE
 
 ### Building, Equipment and Stock
+
 - **Type Options:**
   - Broad Form/All Risk
   - Named Perils/Fire & EC (major exclusions: burglary/theft, water damage)
@@ -13,13 +15,15 @@
   - Deductible ($)
   - Co-Insurance (%)
   - Limit ($)
-  
+
 ### Basis of Loss Settlement (Checkboxes):
+
 - Actual Cash Value (Replacement Cost Less Depreciation)
 - Replacement Cost (Excluding Stock)
 - Delete Same Site/Adjacent Site Clause (Building)
 
 ### Additional Property Options (with varying deductibles/limits):
+
 - Sewer Back-Up
 - Flood
 - Earthquake
@@ -28,11 +32,13 @@
 - By-Laws (Building) Extension Endorsement
 
 ### Building Coverage:
+
 - Limit ($)
 - Co-Insurance: 90%
 - Note: Building Valuation required by Broker
 
 ### Contents Coverage:
+
 - Total Limit ($)
 - Co-Insurance: 90%
 - Split of Contents (breakdown):
@@ -42,12 +48,14 @@
   - Customers' Goods/Bailees ($)
 
 ### Commercial Condominium Unit Owners:
+
 - **Coverage A** - Contingent Condominium Unit ($)
 - **Coverage B** - Loss Assessments ($ - Minimum $25,000)
 - **Coverage C** - Betterments & Improvements ($)
 - All at 90% Co-Insurance
 
 ### Electronic Data Processing:
+
 - Limit ($)
 - Co-Insurance: 90%
 - Off Premises Laptops (Yes/No)
@@ -55,6 +63,7 @@
   - Value ($)
 
 ### Floaters:
+
 - Sign Floater ($ at 100% Co-Insurance)
 - Other coverage options ($ with variable Co-Insurance)
 
@@ -63,6 +72,7 @@
 ## 2. MULTI-PERIL COVERAGE
 
 ### Contractor's Equipment Floater (CEF):
+
 - Limit ($)
 - Co-Insurance: 90%
 - Schedule Required if Binding
@@ -74,12 +84,14 @@
   - Permission to Rent/Loan Equipment
 
 ### Tool Floater:
+
 - Tools ≤ $1,000 any one item (Schedule Not Required) ($)
 - Tools > $1,000 any one item (Schedule Required) ($)
 - Replacement Cost (typically 3 years old & newer)
 - Note: Some subject to Locked Vehicle Warranty
 
 ### Installation Floater:
+
 - Any One Project Site ($)
 - Transit ($)
 - Any Other Location ($)
@@ -89,6 +101,7 @@
 ## 3. BUSINESS INTERRUPTION
 
 ### Profits - Actual Loss Sustained (ALS):
+
 - **Period of Indemnity:** 12/18/24 Months
 - **Coverage includes:**
   - Standing Charges (rent, taxes, insurance, loans, key salaries)
@@ -101,6 +114,7 @@
 - Co-Insurance: N/A (Actual Loss Sustained)
 
 ### Profits - Specified Limit:
+
 - Limit ($)
 - Co-Insurance: 100% (80% for Ordinary Payroll)
 - **Period of Indemnity:** 12/18/24 Months
@@ -109,10 +123,12 @@
 - Same extensions as ALS
 
 ### Gross Rent or Rental Value:
+
 - Limit ($)
 - Co-Insurance: 100%
 
 ### Extra Expense:
+
 - 100% Payable in 1st Month
 - Limit ($)
 - Note: Can be purchased in addition to or instead of Profits coverage
@@ -139,20 +155,21 @@
 ## 5. CRIME COVERAGE
 
 ### Comprehensive 3D:
+
 All sections have Deductible ($) and Limit ($)
 
 - **Section #1 - Employee Dishonesty**
   - Form A (per loss) or Form B (per employee)
   - Third Party/Client Extension
-  
+
 - **Section #2 - Loss Inside the Premises**
   - Money & securities from premises/banking premises
   - Other property by robbery/safe burglary
-  
+
 - **Section #3 - Loss Outside the Premises**
   - Money & securities outside premises
   - Other property by robbery/theft in custodian's home
-  
+
 - **Section #4 - Money Orders & Counterfeit Paper Currency**
 
 - **Section #5 - Depositor's Forgery**
@@ -165,11 +182,13 @@ All sections have Deductible ($) and Limit ($)
 ## 6. LIABILITY COVERAGE
 
 ### Commercial General Liability (CGL):
+
 - Deductible Type: Property Damage Only OR Combined PD & BI
 - Deductible ($)
 - Limit ($)
 
 ### Standard CGL Extensions (Included):
+
 - 15 Days Notice of Cancellation by Insurer
 - Personal Injury (libel, slander, false arrest)
 - Advertising Injury (copyright infringement)
@@ -187,10 +206,12 @@ All sections have Deductible ($) and Limit ($)
 - Owner and Contractor Protective
 
 ### Tenant's Legal Liability:
+
 - Square Footage Occupied ($)
 - Limit must reflect rebuild cost
 
 ### Extensions to Request:
+
 - 30/60 Days Notice of Cancellation by Insurer
 - Hold Harmless Clause (in favour of: ____________)
 - Waiver of Subrogation (in favour of: ____________)
@@ -199,16 +220,18 @@ All sections have Deductible ($) and Limit ($)
 - Employee Benefits E&O
 
 ### Crane/Hoist Operators Liability:
+
 - Number of Expected Jobs per Year
 - Average Amount of Lift ($)
 - Maximum Amount of Lift ($)
 - Required Limit ($)
 
 ### Additional Extensions:
+
 - **Removal of XCU Exclusion** (Explosion, Collapse, Underground)
   - Deductible ($)
   - Limit ($)
-  
+
 - **Rip & Tear** (labour costs for defective materials)
 
 - **Broad Form Completed Operations**
@@ -216,6 +239,7 @@ All sections have Deductible ($) and Limit ($)
 - **Limited Pollution Liability/Sudden & Accidental**
 
 ### Non-Owned Automobile Liability (SPF 6):
+
 - Limit ($)
 - **Subject to:**
   - SEF #96 - Contractual Liability Extension
@@ -224,12 +248,14 @@ All sections have Deductible ($) and Limit ($)
   - SEF #94 - All Perils - Damage to Hired Autos ($)
 
 ### Contractor's Pollution Liability (CPL):
+
 - Separate Application Required
 - Deductible ($)
 - Limit ($)
 - Form: Occurrence or Claims Made & Reported
 
 ### Umbrella Liability:
+
 - Separate Application Required
 - SIR - Self Insured Retention ($)
 - Limit ($)
@@ -253,10 +279,12 @@ All sections have Deductible ($) and Limit ($)
 ## 8. LEGAL ADVICE & LEGAL EXPENSE
 
 ### Legal Advice:
+
 - Free access to lawyer for business inquiries
 - Quote available (Yes/No)
 
 ### Legal Expense:
+
 - Coverage for legal expenses pursuing/defending claims
 - Quote available (Yes/No)
 
@@ -290,6 +318,7 @@ The current wizard's Step4Coverage is a simplified version. To match this docume
 8. **Massively expand Liability section** (currently has 12 fields, needs 50+)
 
 **Question for user:** Should we:
+
 - A) Keep simplified version for easier data entry?
 - B) Build comprehensive version matching this document exactly?
 - C) Build tiered version (basic fields + "advanced options" sections)?

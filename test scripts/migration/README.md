@@ -39,11 +39,13 @@ python scripts/migration/export_commercial_templates.py
 ```
 
 **What this does:**
+
 - Exports all template data to JSON files
 - Creates a manifest with export metadata
 - Does NOT export actual Word files (you'll copy those separately)
 
 **Output files:**
+
 ```
 scripts/migration/exports/
 ├── manifest.json                           # Export metadata
@@ -60,15 +62,17 @@ scripts/migration/exports/
 Transfer these files to your production server:
 
 1. **JSON exports folder:**
+
    ```
    scripts/migration/exports/  →  [production]/scripts/migration/exports/
    ```
 
 2. **Word template files:**
+
    ```
    instance/document_templates/*.docx  →  [production]/instance/document_templates/
    ```
-   
+
    Specifically:
    - `APPLICATION - Contractors (With Business Location) TEMPLATE.docx`
    - `APPLICATION - Contractors (No Business Location).docx`
@@ -105,12 +109,13 @@ python scripts/migration/import_commercial_templates.py /path/to/exports
 ### Step 4: Verify in Production
 
 1. **Check database:**
+
    ```bash
    # Count imported records
    python -c "
    from app import create_app, db
    from models import SectionLibrary, ApplicationComponent, ApplicationType
-   
+
    app = create_app()
    with app.app_context():
        print(f'Sections: {SectionLibrary.query.count()}')
@@ -139,6 +144,7 @@ python scripts/migration/import_commercial_templates.py /path/to/exports
 **Cause:** Template .docx files weren't copied to production
 
 **Solution:**
+
 ```bash
 # Copy template files from dev to production
 scp -r instance/document_templates/*.docx user@production:/path/to/app/instance/document_templates/
@@ -149,6 +155,7 @@ scp -r instance/document_templates/*.docx user@production:/path/to/app/instance/
 **Cause:** Import order is wrong or related records are missing
 
 **Solution:** The import script handles this automatically, but if you manually import:
+
 1. Templates first (no dependencies)
 2. Sections (no dependencies)
 3. Components (no dependencies)
@@ -167,6 +174,7 @@ scp -r instance/document_templates/*.docx user@production:/path/to/app/instance/
 **Cause:** Import was run multiple times without `--skip-existing`
 
 **Solution:**
+
 ```bash
 # Re-import with skip-existing (default)
 python scripts/migration/import_commercial_templates.py --skip-existing

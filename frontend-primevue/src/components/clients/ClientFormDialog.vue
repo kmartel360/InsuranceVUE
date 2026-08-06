@@ -26,7 +26,8 @@
           <span
             class="text-xs font-medium"
             :class="step === i + 1 ? 'text-surface-900' : 'text-surface-400'"
-          >{{ label }}</span>
+            >{{ label }}</span
+          >
         </div>
         <div v-if="i < 2" class="flex-1 h-px bg-surface-200" />
       </template>
@@ -37,7 +38,7 @@
       <p class="text-sm text-surface-500 m-0">What type of account is this?</p>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div
-          v-for="t in (['personal', 'commercial'] as const)"
+          v-for="t in ['personal', 'commercial'] as const"
           :key="t"
           class="border rounded-xl p-5 cursor-pointer transition-all"
           :class="
@@ -54,7 +55,10 @@
               form.customer_type === t ? 'text-primary' : 'text-surface-400',
             ]"
           />
-          <p class="text-sm font-semibold m-0 capitalize" :class="form.customer_type === t ? 'text-primary' : 'text-surface-700'">
+          <p
+            class="text-sm font-semibold m-0 capitalize"
+            :class="form.customer_type === t ? 'text-primary' : 'text-surface-700'"
+          >
             {{ t }}
           </p>
           <p class="text-xs text-surface-400 m-0 mt-0.5">
@@ -65,7 +69,9 @@
       </div>
 
       <!-- Prospect vs client -->
-      <div class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+      <div
+        class="flex items-center justify-between gap-3 rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
+      >
         <div>
           <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
           <p class="text-xs text-surface-500 m-0">
@@ -75,7 +81,9 @@
         <ToggleSwitch v-model="form.is_prospect" input-id="client-form-is-prospect" />
       </div>
       <div v-if="form.is_prospect" class="space-y-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Source</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Source</label
+        >
         <Select
           v-model="form.source"
           :options="sourceOptions"
@@ -90,7 +98,6 @@
 
     <!-- STEP 2 - Member -->
     <div v-else-if="step === 2" class="space-y-4">
-
       <!-- Commercial entity name -->
       <div v-if="form.customer_type === 'commercial'" class="space-y-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
@@ -100,16 +107,23 @@
       </div>
 
       <!-- Search vs create toggle -->
-      <div v-if="form.customer_type !== 'commercial'" class="flex items-center gap-2 rounded-lg border border-surface-200 p-1">
+      <div
+        v-if="form.customer_type !== 'commercial'"
+        class="flex items-center gap-2 rounded-lg border border-surface-200 p-1"
+      >
         <button
           v-for="m in ['search', 'new'] as const"
           :key="m"
           class="flex-1 py-2 rounded-md text-sm font-medium transition-colors"
-          :class="memberMode === m ? 'bg-primary text-white shadow-sm' : 'text-surface-500 hover:text-surface-700'"
+          :class="
+            memberMode === m
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-surface-500 hover:text-surface-700'
+          "
           @click="memberMode = m"
         >
           <i :class="['pi mr-1.5', m === 'search' ? 'pi-search' : 'pi-user-plus']" />
-          {{ m === 'search' ? 'Find existing member' : 'Create new member' }}
+          {{ m === "search" ? "Find existing member" : "Create new member" }}
         </button>
       </div>
 
@@ -142,9 +156,11 @@
                 {{ memberDisplayName(m) }}
               </p>
               <p class="text-xs text-surface-400 m-0 mt-0.5">
-                {{ repAccount(m)?.name ?? '' }}
-                <span class="ml-1 capitalize">({{ repAccount(m)?.customer_type ?? '' }})</span>
-                <span v-if="repAccount(m) && !repAccount(m)?.active" class="ml-1 text-orange-500">inactive account</span>
+                {{ repAccount(m)?.name ?? "" }}
+                <span class="ml-1 capitalize">({{ repAccount(m)?.customer_type ?? "" }})</span>
+                <span v-if="repAccount(m) && !repAccount(m)?.active" class="ml-1 text-orange-500"
+                  >inactive account</span
+                >
               </p>
             </div>
             <div class="flex items-center gap-2 ml-3 shrink-0">
@@ -153,19 +169,30 @@
                 :severity="m.member_type === 'insured' ? 'info' : 'secondary'"
                 class="text-xs!"
               />
-              <i v-if="selectedExistingMember?.id === m.id" class="pi pi-check-circle text-primary" />
+              <i
+                v-if="selectedExistingMember?.id === m.id"
+                class="pi pi-check-circle text-primary"
+              />
             </div>
           </div>
         </div>
-        <p v-else-if="searchDone && !searchResults.length" class="text-sm text-surface-400 m-0 text-center py-3">
+        <p
+          v-else-if="searchDone && !searchResults.length"
+          class="text-sm text-surface-400 m-0 text-center py-3"
+        >
           No members found. Switch to "Create new member" to add them.
         </p>
 
-        <div v-if="selectedExistingMember" class="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5">
+        <div
+          v-if="selectedExistingMember"
+          class="rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5"
+        >
           <p class="text-xs font-semibold text-primary uppercase tracking-wider m-0">Selected</p>
           <p class="text-sm text-surface-900 m-0 mt-0.5">
             {{ memberDisplayName(selectedExistingMember) }}
-            <span v-if="repAccount(selectedExistingMember)" class="text-xs text-surface-400 ml-1">· already on {{ repAccount(selectedExistingMember)?.name }}</span>
+            <span v-if="repAccount(selectedExistingMember)" class="text-xs text-surface-400 ml-1"
+              >· already on {{ repAccount(selectedExistingMember)?.name }}</span
+            >
           </p>
           <p class="text-xs text-surface-400 m-0 mt-1">
             This existing member will be linked to the new account (not duplicated).
@@ -174,8 +201,10 @@
       </div>
 
       <!-- CREATE NEW panel -->
-      <div v-if="memberMode === 'new' || form.customer_type === 'commercial'" class="space-y-4 overflow-y-auto max-h-[60vh] pr-1">
-
+      <div
+        v-if="memberMode === 'new' || form.customer_type === 'commercial'"
+        class="space-y-4 overflow-y-auto max-h-[60vh] pr-1"
+      >
         <!-- Name + DOB + relationship -->
         <div v-if="form.customer_type !== 'commercial'" class="space-y-3">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -186,17 +215,28 @@
               <InputText v-model="newMember.first_name" class="w-full" />
             </div>
             <div class="space-y-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Last Name</label
+              >
               <InputText v-model="newMember.last_name" class="w-full" />
             </div>
           </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="space-y-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
-              <DatePicker v-model="newMember.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Date of Birth</label
+              >
+              <DatePicker
+                v-model="newMember.dob"
+                dateFormat="yy-mm-dd"
+                class="w-full"
+                showButtonBar
+              />
             </div>
             <div class="space-y-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Relationship</label
+              >
               <Select
                 v-model="newMember.relationship"
                 :options="primaryRelationships"
@@ -212,36 +252,77 @@
 
         <!-- Address -->
         <div class="space-y-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Address</label
+          >
           <AddressAutocomplete v-model="newMember.address1" @address-selected="fillMemberAddress" />
-          <InputText v-model="newMember.address2" placeholder="Apt / Suite (optional)" class="w-full mt-2" />
+          <InputText
+            v-model="newMember.address2"
+            placeholder="Apt / Suite (optional)"
+            class="w-full mt-2"
+          />
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 mt-2">
             <InputText v-model="newMember.city" placeholder="City" class="w-full" />
-            <Select v-model="newMember.province" :options="provinces" placeholder="Province" class="w-full" />
+            <Select
+              v-model="newMember.province"
+              :options="provinces"
+              placeholder="Province"
+              class="w-full"
+            />
             <InputText v-model="newMember.postal_code" placeholder="Postal Code" class="w-full" />
           </div>
         </div>
 
         <!-- Phones -->
         <div class="space-y-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phone Numbers</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Phone Numbers</label
+          >
           <div v-for="(p, i) in newMember.phones" :key="i" class="flex gap-2 mb-2">
             <Select v-model="p.type" :options="phoneTypes" class="w-28" />
             <InputText v-model="p.number" placeholder="Number" class="flex-1" />
-            <Button icon="pi pi-times" text severity="danger" size="small" @click="newMember.phones.splice(i, 1)" />
+            <Button
+              icon="pi pi-times"
+              text
+              severity="danger"
+              size="small"
+              @click="newMember.phones.splice(i, 1)"
+            />
           </div>
-          <Button icon="pi pi-plus" label="Add phone" text size="small" severity="secondary" @click="newMember.phones.push({ type: 'mobile', number: '' })" />
+          <Button
+            icon="pi pi-plus"
+            label="Add phone"
+            text
+            size="small"
+            severity="secondary"
+            @click="newMember.phones.push({ type: 'mobile', number: '' })"
+          />
         </div>
 
         <!-- Emails -->
         <div class="space-y-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Email Addresses</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Email Addresses</label
+          >
           <div v-for="(e, i) in newMember.emails" :key="i" class="flex gap-2 mb-2">
             <Select v-model="e.type" :options="emailTypes" class="w-28" />
             <InputText v-model="e.email" placeholder="Email" type="email" class="flex-1" />
-            <Button icon="pi pi-times" text severity="danger" size="small" @click="newMember.emails.splice(i, 1)" />
+            <Button
+              icon="pi pi-times"
+              text
+              severity="danger"
+              size="small"
+              @click="newMember.emails.splice(i, 1)"
+            />
           </div>
-          <Button icon="pi pi-plus" label="Add email" text size="small" severity="secondary" @click="newMember.emails.push({ type: 'personal', email: '' })" />
+          <Button
+            icon="pi pi-plus"
+            label="Add email"
+            text
+            size="small"
+            severity="secondary"
+            @click="newMember.emails.push({ type: 'personal', email: '' })"
+          />
         </div>
 
         <!-- Additional members -->
@@ -255,14 +336,27 @@
             >
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-surface-900 m-0 truncate">
-                  {{ am.mode === 'search' && am.selected ? memberDisplayName(am.selected) : [am.first_name, am.last_name].filter(Boolean).join(' ') || '(unnamed)' }}
+                  {{
+                    am.mode === "search" && am.selected
+                      ? memberDisplayName(am.selected)
+                      : [am.first_name, am.last_name].filter(Boolean).join(" ") || "(unnamed)"
+                  }}
                 </p>
                 <p class="text-xs text-surface-400 m-0">
-                  {{ am.relationship || 'additional member' }}
-                  <span v-if="am.mode === 'search' && am.selected" class="ml-1">· already on {{ repAccount(am.selected)?.name }}</span>
+                  {{ am.relationship || "additional member" }}
+                  <span v-if="am.mode === 'search' && am.selected" class="ml-1"
+                    >· already on {{ repAccount(am.selected)?.name }}</span
+                  >
                 </p>
               </div>
-              <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="additionalMembers.splice(idx, 1)" />
+              <Button
+                icon="pi pi-times"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                @click="additionalMembers.splice(idx, 1)"
+              />
             </div>
           </div>
 
@@ -279,8 +373,20 @@
           </div>
           <div v-else class="rounded-lg border border-surface-200 p-3 space-y-3">
             <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Additional Person</p>
-              <Button icon="pi pi-times" text rounded size="small" severity="secondary" @click="showAddMember = false; resetAddMember()" />
+              <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+                Additional Person
+              </p>
+              <Button
+                icon="pi pi-times"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                @click="
+                  showAddMember = false;
+                  resetAddMember();
+                "
+              />
             </div>
 
             <!-- Search vs create toggle -->
@@ -289,36 +395,63 @@
                 v-for="m in ['search', 'new'] as const"
                 :key="m"
                 class="flex-1 py-1.5 rounded-md text-xs font-medium transition-colors"
-                :class="addMemberMode === m ? 'bg-primary text-white shadow-sm' : 'text-surface-500 hover:text-surface-700'"
+                :class="
+                  addMemberMode === m
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-surface-500 hover:text-surface-700'
+                "
                 @click="addMemberMode = m"
               >
                 <i :class="['pi mr-1', m === 'search' ? 'pi-search' : 'pi-user-plus']" />
-                {{ m === 'search' ? 'Find existing' : 'Create new' }}
+                {{ m === "search" ? "Find existing" : "Create new" }}
               </button>
             </div>
 
             <!-- Search panel -->
             <div v-if="addMemberMode === 'search'" class="space-y-2">
               <div class="flex gap-2">
-                <InputText v-model="addMemberSearchQuery" placeholder="Name, phone or email..." class="flex-1" size="small" @keyup.enter="runAddMemberSearch" />
-                <Button icon="pi pi-search" size="small" :loading="addMemberSearchLoading" @click="runAddMemberSearch" />
+                <InputText
+                  v-model="addMemberSearchQuery"
+                  placeholder="Name, phone or email..."
+                  class="flex-1"
+                  size="small"
+                  @keyup.enter="runAddMemberSearch"
+                />
+                <Button
+                  icon="pi pi-search"
+                  size="small"
+                  :loading="addMemberSearchLoading"
+                  @click="runAddMemberSearch"
+                />
               </div>
               <div v-if="addMemberSearchResults.length" class="space-y-1 max-h-40 overflow-y-auto">
                 <div
                   v-for="r in addMemberSearchResults"
                   :key="r.id"
                   class="flex items-center justify-between rounded border px-2 py-1.5 cursor-pointer transition-colors text-sm"
-                  :class="addMemberSelected?.id === r.id ? 'border-primary bg-primary/5' : 'border-surface-200 hover:border-surface-300'"
+                  :class="
+                    addMemberSelected?.id === r.id
+                      ? 'border-primary bg-primary/5'
+                      : 'border-surface-200 hover:border-surface-300'
+                  "
                   @click="addMemberSelected = addMemberSelected?.id === r.id ? null : r"
                 >
                   <div class="min-w-0">
                     <span class="font-semibold text-surface-900">{{ memberDisplayName(r) }}</span>
-                    <span v-if="repAccount(r)" class="text-xs text-surface-400 ml-1.5">· {{ repAccount(r)?.name }}</span>
+                    <span v-if="repAccount(r)" class="text-xs text-surface-400 ml-1.5"
+                      >· {{ repAccount(r)?.name }}</span
+                    >
                   </div>
-                  <i v-if="addMemberSelected?.id === r.id" class="pi pi-check-circle text-primary shrink-0" />
+                  <i
+                    v-if="addMemberSelected?.id === r.id"
+                    class="pi pi-check-circle text-primary shrink-0"
+                  />
                 </div>
               </div>
-              <p v-else-if="addMemberSearchDone" class="text-xs text-surface-400 m-0 text-center py-2">
+              <p
+                v-else-if="addMemberSearchDone"
+                class="text-xs text-surface-400 m-0 text-center py-2"
+              >
                 No members found.
               </p>
             </div>
@@ -327,22 +460,41 @@
             <div v-else class="space-y-3">
               <div class="grid grid-cols-2 gap-2">
                 <div class="space-y-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">First Name</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >First Name</label
+                  >
                   <InputText v-model="addMemberDraft.first_name" class="w-full" size="small" />
                 </div>
                 <div class="space-y-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Last Name</label
+                  >
                   <InputText v-model="addMemberDraft.last_name" class="w-full" size="small" />
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div class="space-y-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
-                  <DatePicker v-model="addMemberDraft.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Date of Birth</label
+                  >
+                  <DatePicker
+                    v-model="addMemberDraft.dob"
+                    dateFormat="yy-mm-dd"
+                    class="w-full"
+                    showButtonBar
+                  />
                 </div>
                 <div class="space-y-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
-                  <Select v-model="addMemberDraft.relationship" :options="secondPersonRelationships" optionLabel="label" optionValue="value" class="w-full" />
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                    >Relationship</label
+                  >
+                  <Select
+                    v-model="addMemberDraft.relationship"
+                    :options="secondPersonRelationships"
+                    optionLabel="label"
+                    optionValue="value"
+                    class="w-full"
+                  />
                 </div>
               </div>
               <!-- Copy address from primary -->
@@ -357,33 +509,96 @@
               />
               <!-- Address -->
               <div class="space-y-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</label>
-                <AddressAutocomplete v-model="addMemberDraft.address1" @address-selected="(d) => { addMemberDraft.address1 = d.street; addMemberDraft.city = d.city; addMemberDraft.province = d.province; addMemberDraft.postal_code = d.postalCode; }" />
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Address</label
+                >
+                <AddressAutocomplete
+                  v-model="addMemberDraft.address1"
+                  @address-selected="
+                    (d) => {
+                      addMemberDraft.address1 = d.street;
+                      addMemberDraft.city = d.city;
+                      addMemberDraft.province = d.province;
+                      addMemberDraft.postal_code = d.postalCode;
+                    }
+                  "
+                />
                 <div class="grid grid-cols-3 gap-2 mt-1">
-                  <InputText v-model="addMemberDraft.city" placeholder="City" class="w-full" size="small" />
-                  <Select v-model="addMemberDraft.province" :options="provinces" placeholder="Prov" class="w-full" />
-                  <InputText v-model="addMemberDraft.postal_code" placeholder="Postal" class="w-full" size="small" />
+                  <InputText
+                    v-model="addMemberDraft.city"
+                    placeholder="City"
+                    class="w-full"
+                    size="small"
+                  />
+                  <Select
+                    v-model="addMemberDraft.province"
+                    :options="provinces"
+                    placeholder="Prov"
+                    class="w-full"
+                  />
+                  <InputText
+                    v-model="addMemberDraft.postal_code"
+                    placeholder="Postal"
+                    class="w-full"
+                    size="small"
+                  />
                 </div>
               </div>
               <!-- Phones -->
               <div class="space-y-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Phones</label>
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Phones</label
+                >
                 <div v-for="(p, i) in addMemberDraft.phones" :key="i" class="flex gap-2 mb-1">
                   <Select v-model="p.type" :options="phoneTypes" class="w-24" />
                   <InputText v-model="p.number" placeholder="Number" class="flex-1" size="small" />
-                  <Button icon="pi pi-times" text severity="danger" size="small" @click="addMemberDraft.phones.splice(i, 1)" />
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    severity="danger"
+                    size="small"
+                    @click="addMemberDraft.phones.splice(i, 1)"
+                  />
                 </div>
-                <Button icon="pi pi-plus" label="Add phone" text size="small" severity="secondary" @click="addMemberDraft.phones.push({ type: 'mobile', number: '' })" />
+                <Button
+                  icon="pi pi-plus"
+                  label="Add phone"
+                  text
+                  size="small"
+                  severity="secondary"
+                  @click="addMemberDraft.phones.push({ type: 'mobile', number: '' })"
+                />
               </div>
               <!-- Emails -->
               <div class="space-y-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Emails</label>
+                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                  >Emails</label
+                >
                 <div v-for="(e, i) in addMemberDraft.emails" :key="i" class="flex gap-2 mb-1">
                   <Select v-model="e.type" :options="emailTypes" class="w-24" />
-                  <InputText v-model="e.email" placeholder="Email" type="email" class="flex-1" size="small" />
-                  <Button icon="pi pi-times" text severity="danger" size="small" @click="addMemberDraft.emails.splice(i, 1)" />
+                  <InputText
+                    v-model="e.email"
+                    placeholder="Email"
+                    type="email"
+                    class="flex-1"
+                    size="small"
+                  />
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    severity="danger"
+                    size="small"
+                    @click="addMemberDraft.emails.splice(i, 1)"
+                  />
                 </div>
-                <Button icon="pi pi-plus" label="Add email" text size="small" severity="secondary" @click="addMemberDraft.emails.push({ type: 'personal', email: '' })" />
+                <Button
+                  icon="pi pi-plus"
+                  label="Add email"
+                  text
+                  size="small"
+                  severity="secondary"
+                  @click="addMemberDraft.emails.push({ type: 'personal', email: '' })"
+                />
               </div>
             </div>
 
@@ -393,7 +608,11 @@
                 label="Add to account"
                 icon="pi pi-check"
                 size="small"
-                :disabled="addMemberMode === 'search' ? !addMemberSelected : !addMemberDraft.first_name.trim()"
+                :disabled="
+                  addMemberMode === 'search'
+                    ? !addMemberSelected
+                    : !addMemberDraft.first_name.trim()
+                "
                 @click="stageAdditionalMember"
               />
             </div>
@@ -406,9 +625,16 @@
     <div v-else-if="step === 3" class="space-y-4">
       <!-- Code -->
       <div class="space-y-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Customer Code</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Customer Code</label
+        >
         <div class="flex gap-2">
-          <InputText v-model="form.customer_code" placeholder="123456" class="flex-1 font-mono" maxlength="6" />
+          <InputText
+            v-model="form.customer_code"
+            placeholder="123456"
+            class="flex-1 font-mono"
+            maxlength="6"
+          />
           <Button
             icon="pi pi-refresh"
             severity="secondary"
@@ -422,45 +648,81 @@
 
       <!-- Summary of what will be created -->
       <div class="rounded-lg bg-surface-50 border border-surface-200 px-3 py-3 space-y-1.5">
-        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Account will be created with</p>
+        <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
+          Account will be created with
+        </p>
         <div class="flex items-center gap-2">
           <i class="pi pi-user text-primary text-xs" />
           <span class="text-sm text-surface-700">
             <template v-if="form.customer_type === 'commercial'">{{ entityName }}</template>
-            <template v-else-if="memberMode === 'search' && selectedExistingMember">{{ memberDisplayName(selectedExistingMember) }} (existing member)</template>
-            <template v-else>{{ [newMember.first_name, newMember.last_name].filter(Boolean).join(' ') || '(unnamed)' }}</template>
+            <template v-else-if="memberMode === 'search' && selectedExistingMember"
+              >{{ memberDisplayName(selectedExistingMember) }} (existing member)</template
+            >
+            <template v-else>{{
+              [newMember.first_name, newMember.last_name].filter(Boolean).join(" ") || "(unnamed)"
+            }}</template>
           </span>
         </div>
-        <div v-if="(newMember.phones.length || (selectedExistingMember?.phones ?? []).length)" class="flex items-center gap-2">
+        <div
+          v-if="newMember.phones.length || (selectedExistingMember?.phones ?? []).length"
+          class="flex items-center gap-2"
+        >
           <i class="pi pi-phone text-surface-400 text-xs" />
           <span class="text-sm text-surface-500">
-            {{ (memberMode === 'search' && selectedExistingMember ? (selectedExistingMember.phones ?? []) : newMember.phones).length }} phone(s)
+            {{
+              (memberMode === "search" && selectedExistingMember
+                ? (selectedExistingMember.phones ?? [])
+                : newMember.phones
+              ).length
+            }}
+            phone(s)
           </span>
         </div>
-        <div v-if="(newMember.emails.length || (selectedExistingMember?.emails ?? []).length)" class="flex items-center gap-2">
+        <div
+          v-if="newMember.emails.length || (selectedExistingMember?.emails ?? []).length"
+          class="flex items-center gap-2"
+        >
           <i class="pi pi-envelope text-surface-400 text-xs" />
           <span class="text-sm text-surface-500">
-            {{ (memberMode === 'search' && selectedExistingMember ? (selectedExistingMember.emails ?? []) : newMember.emails).length }} email(s)
+            {{
+              (memberMode === "search" && selectedExistingMember
+                ? (selectedExistingMember.emails ?? [])
+                : newMember.emails
+              ).length
+            }}
+            email(s)
           </span>
         </div>
         <div v-if="newMember.address1" class="flex items-center gap-2">
           <i class="pi pi-map-marker text-surface-400 text-xs" />
-          <span class="text-sm text-surface-500">{{ newMember.address1 }}, {{ newMember.city }}</span>
+          <span class="text-sm text-surface-500"
+            >{{ newMember.address1 }}, {{ newMember.city }}</span
+          >
         </div>
         <p class="text-xs text-surface-400 m-0 mt-1">
-          Address, phones and emails are stored on the member record and synced to the account automatically.
+          Address, phones and emails are stored on the member record and synced to the account
+          automatically.
         </p>
       </div>
 
       <!-- Notes -->
       <div class="space-y-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Account Notes</label>
-        <Textarea v-model="form.notes" rows="3" class="w-full" placeholder="Internal account notes..." />
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Account Notes</label
+        >
+        <Textarea
+          v-model="form.notes"
+          rows="3"
+          class="w-full"
+          placeholder="Internal account notes..."
+        />
       </div>
 
       <div class="flex items-center gap-3">
         <ToggleSwitch v-model="form.active" input-id="client-form-active" />
-        <label for="client-form-active" class="text-sm text-surface-700 cursor-pointer">Client is active</label>
+        <label for="client-form-active" class="text-sm text-surface-700 cursor-pointer"
+          >Client is active</label
+        >
       </div>
     </div>
 
@@ -507,7 +769,14 @@ import DatePicker from "primevue/datepicker";
 import ToggleSwitch from "primevue/toggleswitch";
 import Tag from "primevue/tag";
 import { useToast } from "primevue/usetoast";
-import { clientsApi, type Client, type AccountMember, type MemberSearchResult, type PhoneEntry, type EmailEntry } from "@/services/clientsApi";
+import {
+  clientsApi,
+  type Client,
+  type AccountMember,
+  type MemberSearchResult,
+  type PhoneEntry,
+  type EmailEntry,
+} from "@/services/clientsApi";
 import AddressAutocomplete from "@/components/ui/AddressAutocomplete.vue";
 import { buildCommercialMemberPayload } from "./clientFormPayload";
 
@@ -607,8 +876,8 @@ const newMember = ref<MemberDraft>(blankDraft());
 // Additional members (repeatable search-or-create)
 interface AdditionalMemberDraft {
   mode: "search" | "new";
-  selected: MemberSearchResult | null;  // search mode
-  first_name: string;                 // new mode
+  selected: MemberSearchResult | null; // search mode
+  first_name: string; // new mode
   last_name: string;
   dob: Date | null;
   relationship: string | null;
@@ -634,10 +903,17 @@ const addMemberSelected = ref<MemberSearchResult | null>(null);
 
 function blankAddDraft(): Omit<AdditionalMemberDraft, "mode" | "selected"> {
   return {
-    first_name: "", last_name: "", dob: null,
+    first_name: "",
+    last_name: "",
+    dob: null,
     relationship: "spouse",
-    phones: [], emails: [],
-    address1: "", address2: "", city: "", province: "ON", postal_code: "",
+    phones: [],
+    emails: [],
+    address1: "",
+    address2: "",
+    city: "",
+    province: "ON",
+    postal_code: "",
   };
 }
 const addMemberDraft = ref(blankAddDraft());
@@ -647,9 +923,18 @@ async function runAddMemberSearch() {
   addMemberSearchLoading.value = true;
   addMemberSearchDone.value = false;
   try {
-    addMemberSearchResults.value = await clientsApi.searchMembers({ q: addMemberSearchQuery.value.trim(), type: "insured", limit: 20 });
+    addMemberSearchResults.value = await clientsApi.searchMembers({
+      q: addMemberSearchQuery.value.trim(),
+      type: "insured",
+      limit: 20,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Search failed", detail: "Could not search members.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Search failed",
+      detail: "Could not search members.",
+      life: 3000,
+    });
   } finally {
     addMemberSearchLoading.value = false;
     addMemberSearchDone.value = true;
@@ -733,9 +1018,18 @@ async function runSearch() {
   searchLoading.value = true;
   searchDone.value = false;
   try {
-    searchResults.value = await clientsApi.searchMembers({ q: searchQuery.value.trim(), type: "insured", limit: 20 });
+    searchResults.value = await clientsApi.searchMembers({
+      q: searchQuery.value.trim(),
+      type: "insured",
+      limit: 20,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Search failed", detail: "Could not search members.", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Search failed",
+      detail: "Could not search members.",
+      life: 3000,
+    });
   } finally {
     searchLoading.value = false;
     searchDone.value = true;
@@ -762,13 +1056,23 @@ async function fetchCode() {
   try {
     form.value.customer_code = await clientsApi.generateCode();
   } catch {
-    toast.add({ severity: "warn", summary: "Code", detail: "Could not auto-generate code. Enter one manually.", life: 3000 });
+    toast.add({
+      severity: "warn",
+      summary: "Code",
+      detail: "Could not auto-generate code. Enter one manually.",
+      life: 3000,
+    });
   } finally {
     codeLoading.value = false;
   }
 }
 
-function fillMemberAddress(d: { street: string; city: string; province: string; postalCode: string }) {
+function fillMemberAddress(d: {
+  street: string;
+  city: string;
+  province: string;
+  postalCode: string;
+}) {
   newMember.value.address1 = d.street;
   newMember.value.city = d.city;
   newMember.value.province = d.province;
@@ -777,28 +1081,40 @@ function fillMemberAddress(d: { street: string; city: string; province: string; 
 
 // v-model passthrough
 const visible = ref(props.modelValue);
-watch(() => props.modelValue, (v) => { visible.value = v; });
-watch(visible, (v) => { emit("update:modelValue", v); });
-watch(() => props.modelValue, (open) => {
-  if (open) {
-    step.value = 1;
-    codeError.value = "";
-    form.value = blankForm();
-    form.value.is_prospect = props.defaultIsProspect ?? false;
-    entityName.value = "";
-    memberMode.value = "search";
-    searchQuery.value = "";
-    searchResults.value = [];
-    searchDone.value = false;
-    selectedExistingMember.value = null;
-    newMember.value = blankDraft();
-    additionalMembers.value = [];
-    showAddMember.value = false;
-    resetAddMember();
-  }
+watch(
+  () => props.modelValue,
+  (v) => {
+    visible.value = v;
+  },
+);
+watch(visible, (v) => {
+  emit("update:modelValue", v);
 });
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) {
+      step.value = 1;
+      codeError.value = "";
+      form.value = blankForm();
+      form.value.is_prospect = props.defaultIsProspect ?? false;
+      entityName.value = "";
+      memberMode.value = "search";
+      searchQuery.value = "";
+      searchResults.value = [];
+      searchDone.value = false;
+      selectedExistingMember.value = null;
+      newMember.value = blankDraft();
+      additionalMembers.value = [];
+      showAddMember.value = false;
+      resetAddMember();
+    }
+  },
+);
 
-function onHide() { emit("update:modelValue", false); }
+function onHide() {
+  emit("update:modelValue", false);
+}
 
 // Submit
 async function submit() {
@@ -863,15 +1179,19 @@ async function submit() {
       });
     } else {
       // New primary insured — use contact data from step 2 member form
-      const memberAddressEntry = newMember.value.address1.trim() ? [{
-        type: "mailing" as const,
-        is_primary: true,
-        address1: newMember.value.address1.trim(),
-        address2: newMember.value.address2.trim() || null,
-        city: newMember.value.city.trim(),
-        province: newMember.value.province,
-        postal_code: newMember.value.postal_code.trim(),
-      }] : [];
+      const memberAddressEntry = newMember.value.address1.trim()
+        ? [
+            {
+              type: "mailing" as const,
+              is_primary: true,
+              address1: newMember.value.address1.trim(),
+              address2: newMember.value.address2.trim() || null,
+              city: newMember.value.city.trim(),
+              province: newMember.value.province,
+              postal_code: newMember.value.postal_code.trim(),
+            },
+          ]
+        : [];
 
       await clientsApi.createMember(saved.customer_code, {
         member_type: "insured",
@@ -898,15 +1218,19 @@ async function submit() {
             is_primary: false,
           });
         } else if (am.mode === "new" && am.first_name.trim()) {
-          const amAddr = am.address1.trim() ? [{
-            type: "mailing" as const,
-            is_primary: true,
-            address1: am.address1.trim(),
-            address2: am.address2.trim() || null,
-            city: am.city.trim(),
-            province: am.province,
-            postal_code: am.postal_code.trim(),
-          }] : [];
+          const amAddr = am.address1.trim()
+            ? [
+                {
+                  type: "mailing" as const,
+                  is_primary: true,
+                  address1: am.address1.trim(),
+                  address2: am.address2.trim() || null,
+                  city: am.city.trim(),
+                  province: am.province,
+                  postal_code: am.postal_code.trim(),
+                },
+              ]
+            : [];
           await clientsApi.createMember(saved.customer_code, {
             member_type: "insured",
             company_name: null,
@@ -933,10 +1257,16 @@ async function submit() {
     });
     emit("saved", saved);
   } catch (err: unknown) {
-    const detail = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    const detail = (err as { response?: { data?: { error?: string; message?: string } } })?.response
+      ?.data;
     const msg = detail?.error ?? "Failed to create account.";
     const sub = detail?.message;
-    toast.add({ severity: "error", summary: "Error", detail: sub ? `${msg}: ${sub}` : msg, life: 5000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: sub ? `${msg}: ${sub}` : msg,
+      life: 5000,
+    });
   } finally {
     saving.value = false;
   }

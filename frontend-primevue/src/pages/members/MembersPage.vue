@@ -15,7 +15,8 @@
       <template #content>
         <div class="flex gap-3 flex-wrap items-end">
           <div class="flex-1 min-w-64">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
               >Search</label
             >
             <IconField>
@@ -29,7 +30,8 @@
             </IconField>
           </div>
           <div>
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            <label
+              class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
               >Type</label
             >
             <Select
@@ -59,7 +61,9 @@
           <div v-if="selected.length > 0" class="flex items-center justify-between mb-3 px-1">
             <p class="text-sm text-surface-600 m-0">
               {{ selected.length }} member{{ selected.length !== 1 ? "s" : "" }} selected
-              <span v-if="selected.length === 1" class="text-surface-400"> — select one more to merge</span>
+              <span v-if="selected.length === 1" class="text-surface-400">
+                — select one more to merge</span
+              >
             </p>
             <Button
               label="Merge Selected"
@@ -98,8 +102,20 @@
             <Column header="Type" style="width: 110px">
               <template #body="{ data }: { data: MemberSearchResult }">
                 <Tag
-                  :value="data.member_type === 'entity' ? 'Entity' : data.member_type === 'insured' ? 'Insured' : 'Contact'"
-                  :severity="data.member_type === 'entity' ? 'warn' : data.member_type === 'insured' ? 'info' : 'secondary'"
+                  :value="
+                    data.member_type === 'entity'
+                      ? 'Entity'
+                      : data.member_type === 'insured'
+                        ? 'Insured'
+                        : 'Contact'
+                  "
+                  :severity="
+                    data.member_type === 'entity'
+                      ? 'warn'
+                      : data.member_type === 'insured'
+                        ? 'info'
+                        : 'secondary'
+                  "
                   class="text-xs!"
                 />
               </template>
@@ -162,7 +178,10 @@
             </Column>
           </DataTable>
 
-          <p v-if="!loading && results.length > 0" class="text-xs text-surface-400 mt-3 text-right m-0">
+          <p
+            v-if="!loading && results.length > 0"
+            class="text-xs text-surface-400 mt-3 text-right m-0"
+          >
             {{ results.length }} result{{ results.length !== 1 ? "s" : "" }}
             <span v-if="results.length === 50"> (limit reached — refine your search)</span>
           </p>
@@ -178,7 +197,11 @@
       @merged="onMerged"
     />
 
-    <MemberProfileEditDialog v-model:visible="editDialogVisible" :member="editingMember" @saved="onMemberEdited" />
+    <MemberProfileEditDialog
+      v-model:visible="editDialogVisible"
+      :member="editingMember"
+      @saved="onMemberEdited"
+    />
   </div>
 </template>
 

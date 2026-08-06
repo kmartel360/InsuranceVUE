@@ -54,6 +54,7 @@ Content-Type: application/json
 ```
 
 **Responses:**
+
 - `200 OK` — returns updated client object
 - `409 Conflict` — version mismatch:
   ```json
@@ -68,6 +69,7 @@ Content-Type: application/json
 - `404 Not Found` — client not found
 
 **Rules:**
+
 - All fields are optional (partial update). Only send fields you want to change.
 - Always include `version` to enable optimistic locking and avoid overwriting concurrent edits.
 - `phones` and `emails` are full-replace arrays — send the entire new list, not a delta.
@@ -831,6 +833,7 @@ Fields:
 **Allowed file types:** `.pdf`, `.docx`, `.doc`, `.xlsx`, `.xls`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.tiff`, `.tif`, `.txt`, `.csv`
 
 **Response `201`:**
+
 ```json
 {
   "id": 42,
@@ -1128,20 +1131,22 @@ Table: contacts
 
 ### 5b. API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/contacts` | Paginated list, supports `search`, `page`, `per_page` |
-| GET | `/api/contacts/{id}` | Single contact |
-| POST | `/api/contacts` | Create |
-| PUT | `/api/contacts/{id}` | Update (partial) |
-| DELETE | `/api/contacts/{id}` | Delete |
+| Method | Endpoint             | Description                                           |
+| ------ | -------------------- | ----------------------------------------------------- |
+| GET    | `/api/contacts`      | Paginated list, supports `search`, `page`, `per_page` |
+| GET    | `/api/contacts/{id}` | Single contact                                        |
+| POST   | `/api/contacts`      | Create                                                |
+| PUT    | `/api/contacts/{id}` | Update (partial)                                      |
+| DELETE | `/api/contacts/{id}` | Delete                                                |
 
 **GET /api/contacts params:**
+
 - `search` — name search (partial match)
 - `page` — default 1
 - `per_page` — default 50, max 100
 
 **POST / PUT body:**
+
 ```json
 {
   "name": "John Smith",
@@ -1154,6 +1159,7 @@ Table: contacts
 ```
 
 **Response shape (GET /contacts):**
+
 ```json
 {
   "data": [...],
@@ -1568,30 +1574,31 @@ private fun ContactFormSheet(
 
 ### 6a. API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/clients/{code}/todos` | All todos for a client (ordered by follow_up_date asc, created_at desc) |
-| GET | `/api/todos` | All todos, filterable: `filter[client_customer_code_eq]`, `filter[completed_eq]`, `filter[priority_eq]` |
-| GET | `/api/todos/{id}` | Single todo |
-| POST | `/api/todos` | Create |
-| PUT | `/api/todos/{id}` | Update (partial) |
-| DELETE | `/api/todos/{id}` | Delete |
+| Method | Endpoint                    | Description                                                                                             |
+| ------ | --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/clients/{code}/todos` | All todos for a client (ordered by follow_up_date asc, created_at desc)                                 |
+| GET    | `/api/todos`                | All todos, filterable: `filter[client_customer_code_eq]`, `filter[completed_eq]`, `filter[priority_eq]` |
+| GET    | `/api/todos/{id}`           | Single todo                                                                                             |
+| POST   | `/api/todos`                | Create                                                                                                  |
+| PUT    | `/api/todos/{id}`           | Update (partial)                                                                                        |
+| DELETE | `/api/todos/{id}`           | Delete                                                                                                  |
 
 **POST / PUT body fields:**
 
-| Field | Type | Required | Notes |
-|-------|------|----------|-------|
-| `note` | string | Yes | Title/summary, max 500 |
-| `description` | string | No | Extended notes, max 2000 |
-| `follow_up_date` | date | No | `YYYY-MM-DD` |
-| `completed` | boolean | No | Default false |
-| `completed_at` | date | No | Auto-set server-side when toggling (set manually if needed) |
-| `completed_by` | string | No | Username |
-| `priority` | string | No | `low` \| `medium` \| `high` — default `medium` |
-| `category` | string | No | `general` \| `new_business` \| `renewals` \| `claims` \| `policy_change` \| `follow_up` |
-| `client_customer_code` | string | No (POST) | Link to client |
+| Field                  | Type    | Required  | Notes                                                                                   |
+| ---------------------- | ------- | --------- | --------------------------------------------------------------------------------------- |
+| `note`                 | string  | Yes       | Title/summary, max 500                                                                  |
+| `description`          | string  | No        | Extended notes, max 2000                                                                |
+| `follow_up_date`       | date    | No        | `YYYY-MM-DD`                                                                            |
+| `completed`            | boolean | No        | Default false                                                                           |
+| `completed_at`         | date    | No        | Auto-set server-side when toggling (set manually if needed)                             |
+| `completed_by`         | string  | No        | Username                                                                                |
+| `priority`             | string  | No        | `low` \| `medium` \| `high` — default `medium`                                          |
+| `category`             | string  | No        | `general` \| `new_business` \| `renewals` \| `claims` \| `policy_change` \| `follow_up` |
+| `client_customer_code` | string  | No (POST) | Link to client                                                                          |
 
 **Computed `status` in response (read-only):**
+
 - `active` — incomplete, follow_up_date in future or null
 - `overdue` — incomplete, follow_up_date < today
 - `completed` — completed == true
@@ -1697,25 +1704,25 @@ class TodoRepository @Inject constructor(private val api: ApiService) {
 
 ## 7. API Reference Summary
 
-| Feature | Method | Endpoint | Notes |
-|---------|--------|----------|-------|
-| Update client | PUT | `/api/clients/{code}` | Send `version` for optimistic locking; 409 on conflict |
-| List templates | GET | `/api/document-templates` | `is_active=true`, `search`, `category` |
-| Template detail | GET | `/api/document-templates/{id}` | Includes field_mappings and custom_fields |
-| Generate document | POST | `/api/document-templates/{id}/generate` | Returns `document.id` + `download_url` |
-| Download document | GET | `/api/documents/{id}/download` | Use `@Streaming` in Retrofit |
-| Document categories | GET | `/api/document-categories` | `active_only=true`, `category_type=client_document` |
-| Upload document | POST | `/api/clients/{code}/documents` | Multipart: `file`, `document_category_id`, `policy_id`, `notes` |
-| List contacts | GET | `/api/contacts` | `search`, `page`, `per_page` (max 100) |
-| Get contact | GET | `/api/contacts/{id}` | — |
-| Create contact | POST | `/api/contacts` | Body: `name` (required), address fields |
-| Update contact | PUT | `/api/contacts/{id}` | Partial update |
-| Delete contact | DELETE | `/api/contacts/{id}` | Returns 204 |
-| Client todos | GET | `/api/clients/{code}/todos` | Ordered follow_up_date asc |
-| All todos | GET | `/api/todos` | `filter[client_customer_code_eq]`, `filter[completed_eq]` |
-| Create todo | POST | `/api/todos` | `note`, `priority`, `follow_up_date`, `client_customer_code` |
-| Update todo | PUT | `/api/todos/{id}` | Partial; set `completed=true` to close |
-| Delete todo | DELETE | `/api/todos/{id}` | Returns 204 |
+| Feature             | Method | Endpoint                                | Notes                                                           |
+| ------------------- | ------ | --------------------------------------- | --------------------------------------------------------------- |
+| Update client       | PUT    | `/api/clients/{code}`                   | Send `version` for optimistic locking; 409 on conflict          |
+| List templates      | GET    | `/api/document-templates`               | `is_active=true`, `search`, `category`                          |
+| Template detail     | GET    | `/api/document-templates/{id}`          | Includes field_mappings and custom_fields                       |
+| Generate document   | POST   | `/api/document-templates/{id}/generate` | Returns `document.id` + `download_url`                          |
+| Download document   | GET    | `/api/documents/{id}/download`          | Use `@Streaming` in Retrofit                                    |
+| Document categories | GET    | `/api/document-categories`              | `active_only=true`, `category_type=client_document`             |
+| Upload document     | POST   | `/api/clients/{code}/documents`         | Multipart: `file`, `document_category_id`, `policy_id`, `notes` |
+| List contacts       | GET    | `/api/contacts`                         | `search`, `page`, `per_page` (max 100)                          |
+| Get contact         | GET    | `/api/contacts/{id}`                    | —                                                               |
+| Create contact      | POST   | `/api/contacts`                         | Body: `name` (required), address fields                         |
+| Update contact      | PUT    | `/api/contacts/{id}`                    | Partial update                                                  |
+| Delete contact      | DELETE | `/api/contacts/{id}`                    | Returns 204                                                     |
+| Client todos        | GET    | `/api/clients/{code}/todos`             | Ordered follow_up_date asc                                      |
+| All todos           | GET    | `/api/todos`                            | `filter[client_customer_code_eq]`, `filter[completed_eq]`       |
+| Create todo         | POST   | `/api/todos`                            | `note`, `priority`, `follow_up_date`, `client_customer_code`    |
+| Update todo         | PUT    | `/api/todos/{id}`                       | Partial; set `completed=true` to close                          |
+| Delete todo         | DELETE | `/api/todos/{id}`                       | Returns 204                                                     |
 
 ---
 

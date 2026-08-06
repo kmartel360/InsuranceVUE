@@ -7,7 +7,9 @@ This directory contains development, testing, and maintenance scripts that are n
 ## Directory Structure
 
 ### `/database`
+
 Database-related scripts for initialization, verification, and maintenance:
+
 - `check_db_tables.py` - Verify database table structure
 - `check_data.py` - Validate database data
 - `check_schema.py` - Check database schema
@@ -24,7 +26,9 @@ Database-related scripts for initialization, verification, and maintenance:
 - `show_storage_paths.py` - Display storage paths
 
 ### `/migration`
+
 Migration scripts for database schema changes and data imports:
+
 - `add_category_type.py` - Add category type field
 - `add_columns.py` - Add columns to tables
 - `fix_columns.py` - Fix column definitions
@@ -49,7 +53,9 @@ Migration scripts for database schema changes and data imports:
 - `postgres_schema.sql` - PostgreSQL schema DDL
 
 ### `/testing`
+
 Testing and verification scripts:
+
 - `audit_backend_auth.py` - Audit backend authentication
 - `audit_frontend_auth.py` - Audit frontend authentication
 - `test_certificate_refactoring.py` - Test certificate generation
@@ -66,7 +72,9 @@ Testing and verification scripts:
 - `verify_templates.py` - Verify template system
 
 ### `/utilities`
+
 General utility scripts:
+
 - `check_doc_path.py` - Check document paths
 - `check_password_hash.py` - Verify password hashes
 - `check_statement_month_type.py` - Check statement month types
@@ -82,7 +90,9 @@ General utility scripts:
 - `auth_test_output.txt` - Authentication test output
 
 ### `/docs`
+
 Historical documentation and implementation summaries:
+
 - `auth_audit_plan.py` - Authentication audit plan
 - `AUTH_AUDIT_SUMMARY.md` - Authentication audit summary
 - `CERTIFICATE_SETUP.md` - Certificate setup guide
@@ -108,6 +118,7 @@ Historical documentation and implementation summaries:
 - `UNRAID_DEPLOYMENT.md` - Unraid deployment guide
 
 ### `/capture_contract_examples.py`
+
 Contract example capture utility
 
 ## Usage Notes
@@ -120,6 +131,7 @@ Contract example capture utility
 ## Environment Setup
 
 Most scripts require the virtual environment to be activated:
+
 ```bash
 .\.venv\Scripts\Activate.ps1  # Windows PowerShell
 source .venv/bin/activate      # Linux/Mac

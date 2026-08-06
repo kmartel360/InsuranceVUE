@@ -4,7 +4,12 @@ import { useToast } from "primevue/usetoast";
 import Drawer from "primevue/drawer";
 import { clientsApi, type Client } from "@/services/clientsApi";
 import { prospectsApi } from "@/services/prospectsApi";
-import { brokeragesApi, branchesApi, type Brokerage, type Branch } from "@/services/organizationsApi";
+import {
+  brokeragesApi,
+  branchesApi,
+  type Brokerage,
+  type Branch,
+} from "@/services/organizationsApi";
 import userManagementApi, { type User } from "@/services/userManagementApi";
 
 const props = defineProps<{
@@ -169,11 +174,15 @@ async function save() {
       writing_user_id: form.value.writing_user_id,
       is_prospect: form.value.is_prospect,
       lifecycle_status: form.value.is_prospect
-        ? (c.is_prospect ? (c.lifecycle_status ?? "new") : "new")
+        ? c.is_prospect
+          ? (c.lifecycle_status ?? "new")
+          : "new"
         : "client",
       source: form.value.is_prospect ? form.value.source : null,
       follow_up_date: form.value.is_prospect
-        ? (form.value.follow_up_date ? form.value.follow_up_date.toISOString().slice(0, 10) : null)
+        ? form.value.follow_up_date
+          ? form.value.follow_up_date.toISOString().slice(0, 10)
+          : null
         : null,
       do_not_solicit: form.value.is_prospect ? form.value.do_not_solicit : false,
       estimated_annual_premium: form.value.is_prospect ? form.value.estimated_annual_premium : null,
@@ -183,7 +192,12 @@ async function save() {
     toast.add({ severity: "success", summary: "Saved", detail: "Client updated", life: 2500 });
     emit("saved", saved);
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to save changes", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to save changes",
+      life: 3000,
+    });
   } finally {
     saving.value = false;
   }
@@ -204,9 +218,13 @@ onMounted(loadBrokerData);
       <div v-if="client" class="flex flex-col gap-5 py-1">
         <!-- ── Account ──────────────────────────────────────────────────────── -->
         <div class="flex flex-col gap-3">
-          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Account</span>
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Account</span
+          >
 
-          <div class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3">
+          <div
+            class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+          >
             <div>
               <p class="text-sm font-semibold text-surface-900 m-0">Customer Code</p>
               <p class="text-xs text-surface-400 m-0 mt-0.5">{{ client.customer_code }}</p>
@@ -226,10 +244,16 @@ onMounted(loadBrokerData);
           </div>
 
           <!-- Read-only account name (computed from members) -->
-          <div class="flex items-center justify-between rounded-lg bg-surface-50 border border-surface-100 px-4 py-3">
+          <div
+            class="flex items-center justify-between rounded-lg bg-surface-50 border border-surface-100 px-4 py-3"
+          >
             <div class="min-w-0">
-              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Account Name</p>
-              <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5 truncate">{{ client.name }}</p>
+              <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                Account Name
+              </p>
+              <p class="text-sm font-semibold text-surface-900 m-0 mt-0.5 truncate">
+                {{ client.name }}
+              </p>
             </div>
             <span class="text-xs text-surface-400 ml-3 shrink-0">from members</span>
           </div>
@@ -237,7 +261,9 @@ onMounted(loadBrokerData);
 
         <!-- ── Notes ──────────────────────────────────────────────────────── -->
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Account Notes</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Account Notes</label
+          >
           <Textarea
             v-model="form.notes"
             rows="3"
@@ -248,10 +274,14 @@ onMounted(loadBrokerData);
 
         <!-- ── Broker Assignment ───────────────────────────────────────────── -->
         <div class="flex flex-col gap-3">
-          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Broker Assignment</span>
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Broker Assignment</span
+          >
 
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Brokerage</label>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Brokerage</label
+            >
             <Select
               v-model="form.brokerage_id"
               :options="brokerageOptions"
@@ -264,7 +294,9 @@ onMounted(loadBrokerData);
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Branch</label>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Branch</label
+            >
             <Select
               v-model="form.branch_id"
               :options="branchOptions"
@@ -278,7 +310,9 @@ onMounted(loadBrokerData);
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Writing User</label>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+              >Writing User</label
+            >
             <Select
               v-model="form.writing_user_id"
               :options="userOptions"
@@ -294,9 +328,13 @@ onMounted(loadBrokerData);
 
         <!-- ── Pipeline ─────────────────────────────────────────────────── -->
         <div class="flex flex-col gap-3">
-          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Pipeline</span>
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Pipeline</span
+          >
 
-          <div class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3">
+          <div
+            class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+          >
             <div>
               <p class="text-sm font-semibold text-surface-900 m-0">Prospect</p>
               <p class="text-xs text-surface-400 m-0 mt-0.5">Not yet converted to a client</p>
@@ -306,7 +344,9 @@ onMounted(loadBrokerData);
 
           <template v-if="form.is_prospect">
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Source</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Source</label
+              >
               <Select
                 v-model="form.source"
                 :options="sourceOptions"
@@ -318,11 +358,20 @@ onMounted(loadBrokerData);
               />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Follow-up Date</label>
-              <DatePicker v-model="form.follow_up_date" dateFormat="yy-mm-dd" showButtonBar class="w-full" />
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Follow-up Date</label
+              >
+              <DatePicker
+                v-model="form.follow_up_date"
+                dateFormat="yy-mm-dd"
+                showButtonBar
+                class="w-full"
+              />
             </div>
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Estimated Annual Premium</label>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+                >Estimated Annual Premium</label
+              >
               <InputNumber
                 v-model="form.estimated_annual_premium"
                 mode="currency"
@@ -331,10 +380,14 @@ onMounted(loadBrokerData);
                 class="w-full"
               />
             </div>
-            <div class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3">
+            <div
+              class="flex items-center justify-between rounded-lg border border-surface-200 px-4 py-3"
+            >
               <div>
                 <p class="text-sm font-semibold text-surface-900 m-0">Do Not Solicit</p>
-                <p class="text-xs text-surface-400 m-0 mt-0.5">Excluded from marketing automations</p>
+                <p class="text-xs text-surface-400 m-0 mt-0.5">
+                  Excluded from marketing automations
+                </p>
               </div>
               <ToggleSwitch v-model="form.do_not_solicit" inputId="drawer-client-dns" />
             </div>
@@ -342,7 +395,9 @@ onMounted(loadBrokerData);
         </div>
 
         <div class="flex flex-col gap-3">
-          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Advanced</span>
+          <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Advanced</span
+          >
 
           <div class="grid grid-cols-1 gap-2">
             <Button

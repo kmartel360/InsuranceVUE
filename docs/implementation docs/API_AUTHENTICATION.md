@@ -20,6 +20,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -48,6 +49,7 @@ Content-Type: application/json
 ```
 
 **Response:**
+
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -91,7 +93,7 @@ def get_clients():
     # Access current user via g.current_user
     from flask import g
     current_user = g.current_user
-    
+
     # Your route logic here
     clients = models.Client.query.all()
     return jsonify({'data': clients})
@@ -114,11 +116,11 @@ def get_clients():
 def update_client(customer_code, args):
     """Update a client - requires authentication"""
     from flask import g
-    
+
     # Get authenticated user
     current_user = g.current_user
     print(f"Client updated by: {current_user.username}")
-    
+
     # Route logic
     existing_client = models.Client.query.get_or_404(customer_code)
     # ... update logic ...
@@ -159,59 +161,59 @@ def update_client(customer_code, args):
 
 ```javascript
 // Login response
-const response = await axios.post('/auth/login', {
-  email: 'user@example.com',
-  password: 'password123'
-})
+const response = await axios.post("/auth/login", {
+  email: "user@example.com",
+  password: "password123",
+});
 
 // Store token
-localStorage.setItem('jwt_token', response.data.access_token)
-localStorage.setItem('user', JSON.stringify(response.data.user))
+localStorage.setItem("jwt_token", response.data.access_token);
+localStorage.setItem("user", JSON.stringify(response.data.user));
 ```
 
 ### Add Token to API Requests
 
 ```javascript
 // In your API client (e.g., src/services/api.js)
-import axios from 'axios'
+import axios from "axios";
 
 const apiClient = axios.create({
-  baseURL: '/api'
-})
+  baseURL: "/api",
+});
 
 // Request interceptor to add token
-apiClient.interceptors.request.use(config => {
-  const token = localStorage.getItem('jwt_token')
+apiClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem("jwt_token");
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+    config.headers.Authorization = `Bearer ${token}`;
   }
-  return config
-})
+  return config;
+});
 
 // Response interceptor to handle 401
 apiClient.interceptors.response.use(
-  response => response,
-  error => {
+  (response) => response,
+  (error) => {
     if (error.response?.status === 401) {
       // Token expired or invalid - redirect to login
-      localStorage.removeItem('jwt_token')
-      localStorage.removeItem('user')
-      window.location.href = '/login'
+      localStorage.removeItem("jwt_token");
+      localStorage.removeItem("user");
+      window.location.href = "/login";
     }
-    return Promise.reject(error)
-  }
-)
+    return Promise.reject(error);
+  },
+);
 
-export default apiClient
+export default apiClient;
 ```
 
 ### Using in Vue Components
 
 ```javascript
-import apiClient from '@/services/api'
+import apiClient from "@/services/api";
 
 // All requests automatically include Bearer token
-const response = await apiClient.get('/clients')
+const response = await apiClient.get("/clients");
 ```
 
 ## Testing with cURL
@@ -247,7 +249,7 @@ If you want some routes to work with OR without authentication:
 def get_clients():
     """Get all clients - authentication optional"""
     from flask import g
-    
+
     # Check if user is authenticated
     if hasattr(g, 'current_user') and g.current_user:
         # User is authenticated - may return more data
@@ -255,7 +257,7 @@ def get_clients():
     else:
         # Anonymous access - return public data only
         include_sensitive = False
-    
+
     # Your logic here
     pass
 ```

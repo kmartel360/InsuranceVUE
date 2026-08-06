@@ -1,25 +1,56 @@
 <template>
   <div>
-    <PageLoadState v-if="loading || loadError" :loading="loading" :error="loadError" :on-retry="load" />
+    <PageLoadState
+      v-if="loading || loadError"
+      :loading="loading"
+      :error="loadError"
+      :on-retry="load"
+    />
 
     <template v-else-if="member">
       <!-- Header -->
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center gap-3">
-          <Button icon="pi pi-arrow-left" text rounded severity="secondary" @click="router.back()" />
+          <Button
+            icon="pi pi-arrow-left"
+            text
+            rounded
+            severity="secondary"
+            @click="router.back()"
+          />
           <div>
             <div class="flex items-center gap-2">
               <h2 class="text-2xl font-bold text-surface-900 m-0">{{ displayName }}</h2>
               <Tag
-                :value="member.member_type === 'entity' ? 'Entity' : member.member_type === 'insured' ? 'Insured' : 'Contact'"
-                :severity="member.member_type === 'entity' ? 'warn' : member.member_type === 'insured' ? 'info' : 'secondary'"
+                :value="
+                  member.member_type === 'entity'
+                    ? 'Entity'
+                    : member.member_type === 'insured'
+                      ? 'Insured'
+                      : 'Contact'
+                "
+                :severity="
+                  member.member_type === 'entity'
+                    ? 'warn'
+                    : member.member_type === 'insured'
+                      ? 'info'
+                      : 'secondary'
+                "
               />
             </div>
-            <p class="text-sm text-surface-500 m-0 mt-0.5">Global member profile — independent of any single account</p>
+            <p class="text-sm text-surface-500 m-0 mt-0.5">
+              Global member profile — independent of any single account
+            </p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <Button label="Edit" icon="pi pi-pencil" severity="secondary" text @click="editVisible = true" />
+          <Button
+            label="Edit"
+            icon="pi pi-pencil"
+            severity="secondary"
+            text
+            @click="editVisible = true"
+          />
           <Button
             label="Delete Member"
             icon="pi pi-trash"
@@ -35,41 +66,77 @@
         <!-- Profile -->
         <Card class="detail-card lg:col-span-2">
           <template #title>
-            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Profile</span>
+            <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+              >Profile</span
+            >
           </template>
           <template #content>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div v-if="member.member_type !== 'entity'">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Date of Birth</p>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                  Date of Birth
+                </p>
                 <p class="text-sm text-surface-900 m-0 mt-0.5">{{ formatDate(member.dob) }}</p>
               </div>
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Phones</p>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                  Phones
+                </p>
                 <p v-if="!member.phones?.length" class="text-sm text-surface-300 m-0 mt-0.5">—</p>
-                <p v-for="(p, i) in member.phones" :key="i" class="text-sm text-surface-900 m-0 mt-0.5">
-                  <a :href="'tel:' + p.number" class="text-primary hover:underline">{{ p.number }}</a>
+                <p
+                  v-for="(p, i) in member.phones"
+                  :key="i"
+                  class="text-sm text-surface-900 m-0 mt-0.5"
+                >
+                  <a :href="'tel:' + p.number" class="text-primary hover:underline">{{
+                    p.number
+                  }}</a>
                   <span class="text-surface-400 ml-1 capitalize">({{ p.type }})</span>
                 </p>
               </div>
               <div>
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Emails</p>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                  Emails
+                </p>
                 <p v-if="!member.emails?.length" class="text-sm text-surface-300 m-0 mt-0.5">—</p>
-                <p v-for="(e, i) in member.emails" :key="i" class="text-sm text-surface-900 m-0 mt-0.5">
-                  <a :href="'mailto:' + e.email" class="text-primary hover:underline">{{ e.email }}</a>
+                <p
+                  v-for="(e, i) in member.emails"
+                  :key="i"
+                  class="text-sm text-surface-900 m-0 mt-0.5"
+                >
+                  <a :href="'mailto:' + e.email" class="text-primary hover:underline">{{
+                    e.email
+                  }}</a>
                   <span class="text-surface-400 ml-1 capitalize">({{ e.type }})</span>
                 </p>
               </div>
               <div class="sm:col-span-2">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Addresses</p>
-                <p v-if="!member.addresses?.length" class="text-sm text-surface-300 m-0 mt-0.5">—</p>
-                <p v-for="(a, i) in member.addresses" :key="i" class="text-sm text-surface-900 m-0 mt-0.5">
-                  {{ [a.address1, a.address2, a.city, a.province, a.postal_code].filter(Boolean).join(", ") }}
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                  Addresses
+                </p>
+                <p v-if="!member.addresses?.length" class="text-sm text-surface-300 m-0 mt-0.5">
+                  —
+                </p>
+                <p
+                  v-for="(a, i) in member.addresses"
+                  :key="i"
+                  class="text-sm text-surface-900 m-0 mt-0.5"
+                >
+                  {{
+                    [a.address1, a.address2, a.city, a.province, a.postal_code]
+                      .filter(Boolean)
+                      .join(", ")
+                  }}
                   <Tag v-if="a.is_primary" value="Primary" severity="info" class="text-xs! ml-1" />
                 </p>
               </div>
               <div v-if="member.notes" class="sm:col-span-2">
-                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">Notes</p>
-                <p class="text-sm text-surface-700 m-0 mt-0.5 whitespace-pre-wrap">{{ member.notes }}</p>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider m-0">
+                  Notes
+                </p>
+                <p class="text-sm text-surface-700 m-0 mt-0.5 whitespace-pre-wrap">
+                  {{ member.notes }}
+                </p>
               </div>
             </div>
           </template>
@@ -81,7 +148,9 @@
             <template #title>
               <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
                 Accounts
-                <span class="text-xs text-surface-400 font-normal ml-1">({{ member.accounts.length }})</span>
+                <span class="text-xs text-surface-400 font-normal ml-1"
+                  >({{ member.accounts.length }})</span
+                >
               </span>
             </template>
             <template #content>
@@ -97,10 +166,24 @@
                   :class="a.end_date ? 'opacity-60' : ''"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-surface-900 truncate">{{ a.name }}</span>
+                    <span class="text-sm font-semibold text-surface-900 truncate">{{
+                      a.name
+                    }}</span>
                     <Tag
-                      :value="a.member_type === 'entity' ? 'Entity' : a.member_type === 'insured' ? 'Insured' : 'Contact'"
-                      :severity="a.member_type === 'entity' ? 'warn' : a.member_type === 'insured' ? 'info' : 'secondary'"
+                      :value="
+                        a.member_type === 'entity'
+                          ? 'Entity'
+                          : a.member_type === 'insured'
+                            ? 'Insured'
+                            : 'Contact'
+                      "
+                      :severity="
+                        a.member_type === 'entity'
+                          ? 'warn'
+                          : a.member_type === 'insured'
+                            ? 'info'
+                            : 'secondary'
+                      "
                       class="text-xs!"
                     />
                   </div>
@@ -108,8 +191,12 @@
                     {{ a.customer_type === "commercial" ? "Commercial" : "Personal" }}
                     <span v-if="a.relationship" class="ml-1">· {{ a.relationship }}</span>
                     <span v-if="a.is_primary" class="ml-1">· Primary</span>
-                    <span v-if="a.end_date" class="ml-1 text-orange-500">· ended {{ a.end_date }}</span>
-                    <span v-else-if="!a.active" class="ml-1 text-orange-500">· inactive account</span>
+                    <span v-if="a.end_date" class="ml-1 text-orange-500"
+                      >· ended {{ a.end_date }}</span
+                    >
+                    <span v-else-if="!a.active" class="ml-1 text-orange-500"
+                      >· inactive account</span
+                    >
                   </p>
                 </RouterLink>
               </div>
@@ -119,14 +206,18 @@
           <!-- Google Contact -->
           <Card class="detail-card">
             <template #title>
-              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Google Contact</span>
+              <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
+                >Google Contact</span
+              >
             </template>
             <template #content>
               <div v-if="loadingGoogle" class="flex justify-center py-4">
                 <ProgressSpinner style="width: 28px; height: 28px" />
               </div>
               <div v-else-if="!gcalConnected" class="text-sm">
-                <p class="text-surface-500 m-0 mb-2">Connect your Google account to sync contacts.</p>
+                <p class="text-surface-500 m-0 mb-2">
+                  Connect your Google account to sync contacts.
+                </p>
                 <Button
                   label="Connect Google Account"
                   icon="pi pi-google"
@@ -147,7 +238,10 @@
                     <div class="text-sm font-semibold text-surface-900 truncate">
                       {{ linkedContact.display_name || "(no name)" }}
                     </div>
-                    <div v-if="linkedContact.organization" class="text-xs text-surface-500 truncate">
+                    <div
+                      v-if="linkedContact.organization"
+                      class="text-xs text-surface-500 truncate"
+                    >
                       {{ linkedContact.organization }}
                     </div>
                   </div>
@@ -159,14 +253,33 @@
                   {{ linkedContact.phone_numbers[0]!.value }}
                 </div>
                 <div class="flex gap-2">
-                  <Button label="Sync" icon="pi pi-sync" size="small" outlined @click="gcSyncVisible = true" />
-                  <Button label="Unlink" icon="pi pi-times" size="small" severity="secondary" text @click="unlinkGoogleContact" />
+                  <Button
+                    label="Sync"
+                    icon="pi pi-sync"
+                    size="small"
+                    outlined
+                    @click="gcSyncVisible = true"
+                  />
+                  <Button
+                    label="Unlink"
+                    icon="pi pi-times"
+                    size="small"
+                    severity="secondary"
+                    text
+                    @click="unlinkGoogleContact"
+                  />
                 </div>
               </div>
               <div v-else class="flex flex-col gap-2">
                 <p class="text-sm text-surface-400 m-0">Not linked to a Google contact.</p>
                 <div v-if="member.member_type !== 'entity'" class="flex gap-2 flex-wrap">
-                  <Button label="Find & Link" icon="pi pi-search" size="small" outlined @click="primeGoogleSearch" />
+                  <Button
+                    label="Find & Link"
+                    icon="pi pi-search"
+                    size="small"
+                    outlined
+                    @click="primeGoogleSearch"
+                  />
                   <Button
                     label="Create in Google"
                     icon="pi pi-plus"
@@ -181,13 +294,26 @@
         </div>
       </div>
 
-      <MemberProfileEditDialog v-model:visible="editVisible" :member="member" @saved="onMemberSaved" />
+      <MemberProfileEditDialog
+        v-model:visible="editVisible"
+        :member="member"
+        @saved="onMemberSaved"
+      />
 
       <!-- Google Contact sync (canonical bidirectional field-by-field tool) -->
-      <GoogleContactSyncDialog v-model="gcSyncVisible" :contact="linkedContact" @synced="onGcSynced" />
+      <GoogleContactSyncDialog
+        v-model="gcSyncVisible"
+        :contact="linkedContact"
+        @synced="onGcSynced"
+      />
 
       <!-- Find & Link Google Contact dialog -->
-      <Dialog v-model:visible="gcFindVisible" header="Find Google Contact" modal :style="{ width: '480px' }">
+      <Dialog
+        v-model:visible="gcFindVisible"
+        header="Find Google Contact"
+        modal
+        :style="{ width: '480px' }"
+      >
         <div class="flex flex-col gap-3">
           <div class="flex gap-2">
             <InputText
@@ -201,7 +327,10 @@
           <div v-if="gcFindLoading" class="flex justify-center py-6">
             <ProgressSpinner style="width: 28px; height: 28px" />
           </div>
-          <div v-else-if="gcFindSearched && !gcFindResults.length" class="text-sm text-surface-400 text-center py-4">
+          <div
+            v-else-if="gcFindSearched && !gcFindResults.length"
+            class="text-sm text-surface-400 text-center py-4"
+          >
             No matches found
           </div>
           <div v-else class="flex flex-col gap-1 max-h-72 overflow-y-auto">
@@ -224,7 +353,9 @@
                 class="bg-primary/10! text-primary! font-bold text-xs shrink-0"
               />
               <div class="min-w-0">
-                <div class="text-sm font-semibold text-surface-900 truncate">{{ c.display_name || "(no name)" }}</div>
+                <div class="text-sm font-semibold text-surface-900 truncate">
+                  {{ c.display_name || "(no name)" }}
+                </div>
                 <div class="text-xs text-surface-500 truncate">
                   {{ c.emails[0]?.value || c.phone_numbers[0]?.value || "" }}
                 </div>
@@ -234,7 +365,12 @@
         </div>
         <template #footer>
           <Button label="Cancel" severity="secondary" text @click="gcFindVisible = false" />
-          <Button label="Link" :disabled="!gcFindSelected" :loading="gcLinkLoading" @click="confirmGoogleLink" />
+          <Button
+            label="Link"
+            :disabled="!gcFindSelected"
+            :loading="gcLinkLoading"
+            @click="confirmGoogleLink"
+          />
         </template>
       </Dialog>
 
@@ -243,7 +379,9 @@
         <template #title>
           <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
             Policy Roles
-            <span class="text-xs text-surface-400 font-normal ml-1">({{ member.policy_roles.length }})</span>
+            <span class="text-xs text-surface-400 font-normal ml-1"
+              >({{ member.policy_roles.length }})</span
+            >
           </span>
         </template>
         <template #content>
@@ -258,7 +396,10 @@
             </Column>
             <Column header="Client" style="min-width: 160px">
               <template #body="{ data }: { data: MemberPolicyRole }">
-                <RouterLink :to="`/clients/${data.customer_code}`" class="text-sm text-primary hover:underline">
+                <RouterLink
+                  :to="`/clients/${data.customer_code}`"
+                  class="text-sm text-primary hover:underline"
+                >
                   {{ data.client_name ?? data.customer_code }}
                 </RouterLink>
               </template>
@@ -279,12 +420,18 @@
             </Column>
             <Column header="Detail" style="width: 140px">
               <template #body="{ data }: { data: MemberPolicyRole }">
-                <span class="text-sm text-surface-500 capitalize">{{ data.role.replace("_", " ") }}</span>
+                <span class="text-sm text-surface-500 capitalize">{{
+                  data.role.replace("_", " ")
+                }}</span>
               </template>
             </Column>
             <Column header="Status" style="width: 100px">
               <template #body="{ data }: { data: MemberPolicyRole }">
-                <Tag :value="data.is_active ? 'Active' : 'Inactive'" :severity="data.is_active ? 'success' : 'secondary'" class="text-xs!" />
+                <Tag
+                  :value="data.is_active ? 'Active' : 'Inactive'"
+                  :severity="data.is_active ? 'success' : 'secondary'"
+                  class="text-xs!"
+                />
               </template>
             </Column>
           </DataTable>
@@ -312,7 +459,12 @@ import PageLoadState from "@/components/ui/PageLoadState.vue";
 import { formatDate } from "@/utils/formatters";
 import MemberProfileEditDialog from "@/components/members/MemberProfileEditDialog.vue";
 import GoogleContactSyncDialog from "@/components/contacts/GoogleContactSyncDialog.vue";
-import { clientsApi, type AccountMember, type MemberDetail, type MemberPolicyRole } from "@/services/clientsApi";
+import {
+  clientsApi,
+  type AccountMember,
+  type MemberDetail,
+  type MemberPolicyRole,
+} from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { googleCalendarApi } from "@/services/googleCalendarApi";
 
@@ -454,7 +606,12 @@ async function searchGoogleContacts() {
     gcFindResults.value = r.data?.data?.contacts ?? [];
     gcFindSearched.value = true;
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to search Google Contacts", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to search Google Contacts",
+      life: 3000,
+    });
   } finally {
     gcFindLoading.value = false;
   }
@@ -467,9 +624,19 @@ async function confirmGoogleLink() {
     await googleContactsApi.linkMember(gcFindSelected.value.id, member.value.id);
     gcFindVisible.value = false;
     await loadLinkedContact();
-    toast.add({ severity: "success", summary: "Linked", detail: "Google contact linked", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Linked",
+      detail: "Google contact linked",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to link Google contact", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to link Google contact",
+      life: 3000,
+    });
   } finally {
     gcLinkLoading.value = false;
   }
@@ -480,9 +647,19 @@ async function unlinkGoogleContact() {
   try {
     await googleContactsApi.unlink(linkedContact.value.id);
     linkedContact.value = null;
-    toast.add({ severity: "success", summary: "Unlinked", detail: "Google contact unlinked", life: 2500 });
+    toast.add({
+      severity: "success",
+      summary: "Unlinked",
+      detail: "Google contact unlinked",
+      life: 2500,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to unlink Google contact", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to unlink Google contact",
+      life: 3000,
+    });
   }
 }
 
@@ -502,9 +679,19 @@ async function createGoogleContact() {
         .map((e) => ({ value: e.email, type: e.type })),
     });
     await loadLinkedContact();
-    toast.add({ severity: "success", summary: "Created", detail: "Google contact created and linked", life: 3000 });
+    toast.add({
+      severity: "success",
+      summary: "Created",
+      detail: "Google contact created and linked",
+      life: 3000,
+    });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to create Google contact", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to create Google contact",
+      life: 4000,
+    });
   } finally {
     gcCreateLoading.value = false;
   }

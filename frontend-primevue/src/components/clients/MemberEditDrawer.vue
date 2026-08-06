@@ -31,13 +31,17 @@
           <InputText v-model="form.first_name" class="w-full" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Last Name</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+            >Last Name</label
+          >
           <InputText v-model="form.last_name" class="w-full" />
         </div>
       </div>
 
       <div v-if="!isEntity" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Relationship</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Relationship</label
+        >
         <Select
           v-model="form.relationship"
           :options="relationshipTypeOptions"
@@ -50,13 +54,17 @@
       </div>
 
       <div v-if="!isEntity" class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Date of Birth</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
+          >Date of Birth</label
+        >
         <DatePicker v-model="form.dob" dateFormat="yy-mm-dd" class="w-full" showButtonBar />
       </div>
 
       <div v-if="!isEntity" class="flex items-center gap-2">
         <Checkbox v-model="form.is_primary" binary inputId="addMemberPrimary" />
-        <label for="addMemberPrimary" class="text-sm text-surface-700 cursor-pointer">Primary member</label>
+        <label for="addMemberPrimary" class="text-sm text-surface-700 cursor-pointer"
+          >Primary member</label
+        >
       </div>
 
       <p class="text-xs text-surface-400 m-0">
@@ -87,11 +95,7 @@ import DatePicker from "primevue/datepicker";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Button from "primevue/button";
-import {
-  clientsApi,
-  type AccountMember,
-  type MemberRelationshipType,
-} from "@/services/clientsApi";
+import { clientsApi, type AccountMember, type MemberRelationshipType } from "@/services/clientsApi";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -198,7 +202,12 @@ async function save() {
     toast.add({ severity: "success", summary: "Created", detail: "Member added", life: 2500 });
     emit("saved", result);
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Failed to create member", life: 3000 });
+    toast.add({
+      severity: "error",
+      summary: "Error",
+      detail: "Failed to create member",
+      life: 3000,
+    });
   } finally {
     saving.value = false;
   }

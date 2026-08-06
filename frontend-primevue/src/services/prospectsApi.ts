@@ -26,7 +26,10 @@ export interface ProspectQuote {
   updated_at: string;
 }
 
-export type ProspectQuoteInput = Omit<ProspectQuote, "id" | "prospect_id" | "created_at" | "updated_at">;
+export type ProspectQuoteInput = Omit<
+  ProspectQuote,
+  "id" | "prospect_id" | "created_at" | "updated_at"
+>;
 
 /** Flat record returned by GET /prospects/x-dates */
 export interface XDateRecord extends ProspectQuote {
@@ -180,9 +183,16 @@ export const prospectsApi = {
       .then((r) => r.data.data);
   },
 
-  updateQuote(prospectId: string, quoteId: number, data: Partial<ProspectQuoteInput>): Promise<ProspectQuote> {
+  updateQuote(
+    prospectId: string,
+    quoteId: number,
+    data: Partial<ProspectQuoteInput>,
+  ): Promise<ProspectQuote> {
     return api
-      .put<{ success: boolean; data: ProspectQuote }>(`/prospects/${prospectId}/quotes/${quoteId}`, data)
+      .put<{ success: boolean; data: ProspectQuote }>(
+        `/prospects/${prospectId}/quotes/${quoteId}`,
+        data,
+      )
       .then((r) => r.data.data);
   },
 
@@ -192,7 +202,9 @@ export const prospectsApi = {
 
   // ── X-Dates ───────────────────────────────────────────────────────────────
 
-  listXDates(params: { days?: number; lob?: string; status?: string } = {}): Promise<XDateRecord[]> {
+  listXDates(
+    params: { days?: number; lob?: string; status?: string } = {},
+  ): Promise<XDateRecord[]> {
     return api
       .get<{ success: boolean; data: XDateRecord[] }>("/prospects/x-dates", { params })
       .then((r) => r.data.data);

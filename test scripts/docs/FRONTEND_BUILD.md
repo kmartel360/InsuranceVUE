@@ -7,6 +7,7 @@ The frontend Docker image **MUST** be built with the `VITE_API_BASE_URL` build a
 ### Local Build
 
 **PowerShell:**
+
 ```powershell
 cd frontend-new
 docker build --build-arg VITE_API_BASE_URL=https://api.kmartel.com -t yourusername/insurance_frontend:latest .
@@ -14,6 +15,7 @@ docker push yourusername/insurance_frontend:latest
 ```
 
 **Or use the build script:**
+
 ```powershell
 cd frontend-new
 .\build-docker.ps1
@@ -22,6 +24,7 @@ cd frontend-new
 ### GitHub Actions
 
 The workflows are already configured to use the correct API URL:
+
 - `.github/workflows/docker-publish.yml` - Automatic builds on push
 - `.github/workflows/manual-build.yml` - Manual trigger
 

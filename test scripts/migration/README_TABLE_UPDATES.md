@@ -1,22 +1,24 @@
 # Commercial Application Table Name Updates
 
 ## Overview
+
 The commercial application template system tables were renamed with the `commapp_` prefix for better organization and clarity.
 
 ## Model Name Changes
 
-| Old Model Name | New Model Name | Table Name |
-|----------------|----------------|------------|
-| `SectionLibrary` | `WizardStep` | `commapp_wizard_steps` |
-| `ApplicationComponent` | `FormComponent` | `commapp_form_components` |
-| `ComponentSection` | `StepComponents` | `commapp_step_components` |
-| `CommercialDocumentTemplate` | `CommAppDocumentTemplate` | `commapp_document_templates` |
-| `ApplicationType` | `ApplicationType` | `commapp_application_types` *(unchanged)* |
-| `CoverageType` | `CoverageType` | `commapp_coverage_types` *(unchanged)* |
+| Old Model Name               | New Model Name            | Table Name                                |
+| ---------------------------- | ------------------------- | ----------------------------------------- |
+| `SectionLibrary`             | `WizardStep`              | `commapp_wizard_steps`                    |
+| `ApplicationComponent`       | `FormComponent`           | `commapp_form_components`                 |
+| `ComponentSection`           | `StepComponents`          | `commapp_step_components`                 |
+| `CommercialDocumentTemplate` | `CommAppDocumentTemplate` | `commapp_document_templates`              |
+| `ApplicationType`            | `ApplicationType`         | `commapp_application_types` _(unchanged)_ |
+| `CoverageType`               | `CoverageType`            | `commapp_coverage_types` _(unchanged)_    |
 
 ## Column Name Changes in StepComponents
 
 The junction table `StepComponents` uses fully qualified column names:
+
 - `wizard_step_id` (not `step_id`)
 - `form_component_id` (not `component_id`)
 
@@ -25,7 +27,9 @@ The import script handles both old and new column names for backward compatibili
 ## Export/Import Scripts Updated
 
 ### Export Script: `export_commercial_templates.py`
+
 **Changes:**
+
 - Updated model imports to use new class names
 - Updated all query references (`WizardStep.query`, `FormComponent.query`, etc.)
 - Changed output filenames:
@@ -37,7 +41,9 @@ The import script handles both old and new column names for backward compatibili
 - Updated docstring and comments
 
 ### Import Script: `import_commercial_templates.py`
+
 **Changes:**
+
 - Updated model imports to use new class names
 - Renamed functions:
   - `import_section_library()` → `import_wizard_steps()`
@@ -52,12 +58,15 @@ The import script handles both old and new column names for backward compatibili
 ## Usage
 
 ### Export Data
+
 ```bash
 python scripts/migration/export_commercial_templates.py [output_dir]
 ```
+
 Default output: `scripts/migration/exports/`
 
 ### Import Data
+
 ```bash
 # Preview what will be imported
 python scripts/migration/import_commercial_templates.py --dry-run

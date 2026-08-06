@@ -5,6 +5,7 @@
 **Last Updated**: Phase 3 Complete (January 16, 2026)
 
 ## Overview
+
 A comprehensive document storage system for client files with categorization, drag-and-drop upload, and organized filesystem storage.
 
 **Phase 1**: Backend (Database + API) - ✅ **COMPLETE**
@@ -17,20 +18,21 @@ A comprehensive document storage system for client files with categorization, dr
 ## 1. Database Schema
 
 ### Documents Table
+
 ```sql
 CREATE TABLE documents (
     id INTEGER PRIMARY KEY,
-    
+
     -- Client documents (insurance-related)
     client_customer_code VARCHAR(6),           -- FK to client (NULL for business docs)
     policy_id INTEGER,                         -- Optional FK to policy (for certificates)
-    
+
     -- Business/tax documents (agent's own receipts)
     user_id INTEGER,                           -- FK to users (NULL for client docs)
     tax_category_id INTEGER,                   -- FK to tax_category (NULL for client docs)
     expense_date DATE,                         -- Date of expense (for tax year grouping)
     expense_amount DECIMAL(10, 2),             -- Amount on receipt
-    
+
     -- Common fields
     document_category_id INTEGER NOT NULL,     -- FK to document_categories
     document_type VARCHAR(50) NOT NULL DEFAULT 'client',  -- 'client' or 'business'
@@ -43,13 +45,13 @@ CREATE TABLE documents (
     uploaded_at DATE NOT NULL,
     notes TEXT,                                -- Optional description/annotation
     metadata_json TEXT,                        -- Optional JSON for certificate holder, custom fields
-    
+
     FOREIGN KEY (client_customer_code) REFERENCES client(customer_code) ON DELETE CASCADE,
     FOREIGN KEY (document_category_id) REFERENCES document_categories(id),
     FOREIGN KEY (policy_id) REFERENCES policy(id) ON DELETE SET NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (tax_category_id) REFERENCES tax_category(id),
-    
+
     -- Constraint: Must be either client doc OR business doc
     CHECK (
         (document_type = 'client' AND client_customer_code IS NOT NULL) OR
@@ -59,6 +61,7 @@ CREATE TABLE documents (
 ```
 
 ### Document Categories Table
+
 ```sql
 CREATE TABLE document_categories (
     id INTEGER PRIMARY KEY,
@@ -72,6 +75,7 @@ CREATE TABLE document_categories (
 ```
 
 ### Initial Categories (Insurance + Business/Tax)
+
 ```python
 # Initial seed data - 18 categories (DATABASE TAGS ONLY, not folders)
 # Categories are used for filtering/searching, NOT for directory structure
@@ -105,7 +109,8 @@ categories_business = [
 categories = categories_client + categories_business
 ```
 
-**Note**: 
+**Note**:
+
 - Categories are **database tags only** for filtering and organization
 - Directory structure is based on **customer code** and **policy ID**, not category
 - Documents can be reassigned between policies (move from general to policy folder)
@@ -115,6 +120,7 @@ categories = categories_client + categories_business
 ## 2. File Storage Strategy
 
 ### Directory Structure
+
 **Base Path**: `/docs/` (aligns with existing certificates structure)
 
 ```
@@ -142,16 +148,18 @@ docs/
 ```
 
 ### File Naming Strategy
+
 - **Original filename**: Store in database for display
 - **Stored filename**: `{uuid4}.{extension}` (prevents conflicts, secure)
 - **Full path**: `docs/{customer_code}/{policy_id or 'general'}/{stored_filename}`
-- **Examples**: 
+- **Examples**:
   - Policy-specific: `docs/CLI001/12345/a1b2c3d4-e5f6-7890-abcd-ef1234567890.pdf`
   - General: `docs/CLI001/general/b2c3d4e5-f6a7-8901-bcde-f12345678901.pdf`
 
 ### Storage Options
 
 **Option A: Local Filesystem** (Recommended for MVP)
+
 - ✅ Simple, no external dependencies
 - ✅ Fast for small/medium scale
 - ✅ Easy backup (just copy folder)
@@ -160,6 +168,7 @@ docs/
 - ❌ No built-in CDN
 
 **Option B: Cloud Storage (S3/Azure Blob)** (Future)
+
 - ✅ Scales infinitely
 - ✅ Built-in CDN
 - ✅ Redundancy/disaster recovery
@@ -176,6 +185,7 @@ docs/
 ### Document Categories API
 
 #### List Categories
+
 ```
 GET /api/document-categories
 Query params: ?active_only=true
@@ -192,6 +202,7 @@ Response: [
 ```
 
 #### Create Category
+
 ```
 POST /api/document-categories
 Body: {
@@ -203,6 +214,7 @@ Response: {id: 13, name: "NEW CATEGORY", ...}
 ```
 
 #### Update Category
+
 ```
 PUT /api/document-categories/{id}
 Body: {
@@ -215,6 +227,7 @@ Note: Cannot change folder_name if documents exist
 ```
 
 #### Delete Category
+
 ```
 DELETE /api/document-categories/{id}
 - Soft delete (set is_active=False) if documents exist
@@ -224,6 +237,7 @@ DELETE /api/document-categories/{id}
 ### Documents API
 
 #### List Documents for Client
+
 ```
 GET /api/clients/{customer_code}/documents
 Query params: ?category_id=1
@@ -246,6 +260,7 @@ Response: {
 ```
 
 #### Upload Document
+
 ```
 POST /api/clients/{customer_code}/documents
 Content-Type: multipart/form-data
@@ -261,6 +276,7 @@ Response: {
 ```
 
 #### Get Document Metadata
+
 ```
 GET /api/documents/{id}
 Response: {
@@ -275,6 +291,7 @@ Response: {
 ```
 
 #### Download Document
+
 ```
 GET /api/documents/{id}/download
 Response: Binary file stream
@@ -284,6 +301,7 @@ Headers:
 ```
 
 #### Update Document Metadata
+
 ```
 PUT /api/documents/{id}
 Body: {
@@ -294,6 +312,7 @@ Note: Cannot change file itself, only metadata
 ```
 
 #### Delete Document
+
 ```
 DELETE /api/documents/{id}
 Response: 204 No Content
@@ -305,6 +324,7 @@ Action: Deletes from DB and removes file from filesystem
 ## 4. Backend Implementation
 
 ### Models (models.py)
+
 ```python
 class DocumentCategory(db.Model):
     __tablename__ = "document_categories"
@@ -316,10 +336,10 @@ class DocumentCategory(db.Model):
     is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-    
+
     # Relationships
     documents = db.relationship('Document', back_populates='category', lazy='dynamic')
-    
+
     def __repr__(self):
         return f"<DocumentCategory {self.name}>"
 
@@ -327,15 +347,15 @@ class Document(db.Model):
     __tablename__ = "documents"
     id = db.Column(db.Integer, primary_key=True)
     client_customer_code = db.Column(
-        db.String(6), 
-        db.ForeignKey("client.customer_code", ondelete="CASCADE"), 
-        nullable=False, 
+        db.String(6),
+        db.ForeignKey("client.customer_code", ondelete="CASCADE"),
+        nullable=False,
         index=True
     )
     document_category_id = db.Column(
-        db.Integer, 
-        db.ForeignKey("document_categories.id"), 
-        nullable=False, 
+        db.Integer,
+        db.ForeignKey("document_categories.id"),
+        nullable=False,
     policy_id = db.Column(
         db.Integer,
         db.ForeignKey("policy.id", ondelete="SET NULL"),
@@ -351,7 +371,7 @@ class Document(db.Model):
     uploaded_at = db.Column(db.Date, default=date.today, nullable=False)
     notes = db.Column(db.Text)  # Optional user annotation
     metadata_json = db.Column(db.Text)  # Optional JSON (certificate holder, custom fields)
-    
+
     # Relationships
     client = db.relationship('Client', backref='documents')
     category = db.relationship('DocumentCategory', back_populates='documents')
@@ -361,6 +381,7 @@ class Document(db.Model):
 ```
 
 ### Document Service (app/services/document_service.py)
+
 ```python
 from werkzeug.utils import secure_filename
 import uuid
@@ -376,57 +397,57 @@ class DocumentService:
         'zip', 'rar'  # Archives
     }
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
-    
+
     @staticmethod
     def validate_file(file):
         """Validate file type and size"""
         if not file or file.filename == '':
             raise ValueError("No file provided")
-        
+
         # Check file extension
         filename = secure_filename(file.filename)
         if '.' not in filename:
             raise ValueError("File has no extension")
-        
+
         extension = filename.rsplit('.', 1)[1].lower()
         if extension not in DocumentService.ALLOWED_EXTENSIONS:
             raise ValueError(
                 f"File type '.{extension}' not allowed. "
                 f"Allowed types: {', '.join(sorted(DocumentService.ALLOWED_EXTENSIONS))}"
             )
-        
+
         return filename, extension
     policy_id=None, notes=None, uploaded_by=None):
         """Save uploaded file and create DB record"""
         # Validate file
         original_filename, extension = DocumentService.validate_file(file)
-        
+
         # Get category (validates category_id exists)
         category = DocumentCategory.query.get_or_404(category_id)
-        
+
         # Generate unique filename
         stored_filename = f"{uuid.uuid4()}.{extension}"
-        
+
         # Create directory structure: docs/{customer_code}/{policy_id or 'general'}/
         policy_folder = str(policy_id) if policy_id else 'general'
         file_dir = Path(DocumentService.UPLOAD_FOLDER) / customer_code / policy_folder
         # Create directory structure: docs/{category_folder}/{customer_code}/
         file_dir = Path(DocumentService.UPLOAD_FOLDER) / category.folder_name / customer_code
         file_dir.mkdir(parents=True, exist_ok=True)
-        
+
         full_path = file_dir / stored_filename
-        
+
         # Save file to disk
         file.save(str(full_path))
-        
+
         # Get file size
         file_size = os.path.getsize(str(full_path))
-        
+
         # Validate file size after saving
         if file_size > DocumentService.MAX_FILE_SIZE:
             os.remove(str(full_path))  # Clean up
             raise ValueError(f"File size exceeds maximum allowed size of 10MB")
-        
+
         # Create DB record
         docupolicy_id=policy_id,  # Can be None for general documents
             filename=original_filename,
@@ -438,112 +459,113 @@ class DocumentService:
             uploaded_at=date.today(),
             notes=notes
         )
-        
+
         db.session.add(document)
         db.session.commit()
-        
+
         return document
-    
+
     @staticmethod
     def reassign_document_to_policy(document_id, new_policy_id):
         """Move document from general folder to policy folder (or between policies)"""
         document = Document.query.get_or_404(document_id)
-        
+
         old_path = Path(document.file_path)
         if not old_path.exists():
             raise FileNotFoundError(f"Document file not found: {document.file_path}")
-        
+
         # Determine new folder
         customer_code = document.client_customer_code
         new_policy_folder = str(new_policy_id) if new_policy_id else 'general'
         new_dir = Path(DocumentService.UPLOAD_FOLDER) / customer_code / new_policy_folder
         new_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Move file
         new_path = new_dir / document.stored_filename
         shutil.move(str(old_path), str(new_path))
-        
+
         # Update database
         document.policy_id = new_policy_id
         document.file_path = str(new_path)
         db.session.commit()
-        
+
         # Clean up empty old directory
         try:
             old_path.parent.rmdir()  # Only succeeds if empty
         except OSError:
             pass  # Directory not empty, that's fine
-        
+
         db.session.add(document)
         db.session.commit()
-        
+
         return document
-    
+
     @staticmethod
     def delete_document(document_id):
         """Delete document from DB and filesystem"""
         document = Document.query.get_or_404(document_id)
-        
+
         # Delete file from filesystem
         if os.path.exists(document.file_path):
             os.remove(document.file_path)
-        
+
         # Delete from database
         db.session.delete(document)
         db.session.commit()
-    
+
     @staticmethod
     def get_file_path(document_id):
         """Get file path for serving/downloading"""
         document = Document.query.get_or_404(document_id)
-        
+
         if not os.path.exists(document.file_path):
             raise FileNotFoundError(f"File not found on disk: {document.file_path}")
-        
+
         return document.file_path, document.filename, document.mime_type
 ```
 
-### policy_id = request.form.get('policy_id', type=int)  # Optional: None = general folder
+### policy_id = request.form.get('policy_id', type=int) # Optional: None = general folder
+
     notes = request.form.get('notes', '')
-    
+
     if not category_id:
         return {'error': 'category_id is required'}, 400
-    
+
     try:
         document = DocumentService.save_document(
             file=file,
             customer_code=customer_code,
             category_id=category_id,
             policy_id=policy_id,  # Goes to general/ if None
+
 @response(documents_schema)
 def get_client_documents(customer_code):
-    """Get all documents for a client"""
-    category_id = request.args.get('category_id', type=int)
-    
+"""Get all documents for a client"""
+category_id = request.args.get('category_id', type=int)
+
     query = Document.query.filter_by(client_customer_code=customer_code)
-    
+
     if category_id:
         query = query.filter_by(document_category_id=category_id)
-    
-    query = query.order_by(Document.uploaded_at.desc())
-    
-    return {'data': query.all()}
 
+    query = query.order_by(Document.uploaded_at.desc())
+
+    return {'data': query.all()}
 
 @document_bp.route('/clients/<customer_code>/documents', methods=['POST'])
 @authenticate()
 def upload_document(customer_code):
-    """Upload a document for a client"""
-    if 'file' not in request.files:
-        return {'error': 'No file provided'}, 400
-    
+"""Upload a document for a client"""
+if 'file' not in request.files:
+return {'error': 'No file provided'}, 400
+
     file = request.files['file']
     category_id = request.form.get('category_id', type=int)
     notes = request.form.get('notes', '')
-    
+
     if not category_id:
         return {'error': 'category_id is required'}, 400
-    
+
     try:
         document = DocumentService.save_document(
             file=file,
@@ -552,15 +574,14 @@ def upload_document(customer_code):
             notes=notes,
             uploaded_by=request.current_user.username  # If using auth
         )
-        
 
 
 @document_bp.route('/documents/<int:id>/reassign', methods=['PUT'])
 @authenticate()
 def reassign_document(id):
-    """Reassign document to a different policy (or to general)"""
-    new_policy_id = request.json.get('policy_id')  # None = move to general
-    
+"""Reassign document to a different policy (or to general)"""
+new_policy_id = request.json.get('policy_id') # None = move to general
+
     try:
         document = DocumentService.reassign_document_to_policy(id, new_policy_id)
         return {
@@ -580,14 +601,13 @@ def reassign_document(id):
     except ValueError as e:
         return {'error': str(e)}, 400
 
-
 @document_bp.route('/documents/<int:id>/download', methods=['GET'])
 @authenticate()
 def download_document(id):
-    """Download a document"""
-    try:
-        file_path, filename, mime_type = DocumentService.get_file_path(id)
-        
+"""Download a document"""
+try:
+file_path, filename, mime_type = DocumentService.get_file_path(id)
+
         return send_file(
             file_path,
             as_attachment=True,
@@ -597,34 +617,33 @@ def download_document(id):
     except FileNotFoundError as e:
         return {'error': str(e)}, 404
 
-
 @document_bp.route('/documents/<int:id>', methods=['DELETE'])
 @authenticate()
 def delete_document(id):
-    """Delete a document"""
-    try:
-        DocumentService.delete_document(id)
-        return '', 204
-    except Exception as e:
-        return {'error': str(e)}, 500
-
+"""Delete a document"""
+try:
+DocumentService.delete_document(id)
+return '', 204
+except Exception as e:
+return {'error': str(e)}, 500
 
 @document_bp.route('/document-categories', methods=['GET'])
 @authenticate()
 @response(document_categories_schema)
 def get_categories():
-    """Get all document categories"""
-    active_only = request.args.get('active_only', 'true').lower() == 'true'
-    
+"""Get all document categories"""
+active_only = request.args.get('active_only', 'true').lower() == 'true'
+
     query = DocumentCategory.query
-    
+
     if active_only:
         query = query.filter_by(is_active=True)
-    
+
     categories = query.order_by(DocumentCategory.sort_order).all()
-    
+
     return {'data': categories}
-```
+
+````
 
 ### Security Considerations
 ```python
@@ -652,7 +671,7 @@ scan_result = scanner.scan_stream(file_stream)
 # 7. Audit Logging
 logger.info(f"Document uploaded: {document.id} by {uploaded_by}")
 logger.info(f"Document downloaded: {document.id} by {current_user}")
-```
+````
 
 ---
 
@@ -677,7 +696,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
           Upload Documents
         </VBtn>
       </VCardTitle>
-      
+
       <VCardText>
         <!-- Category Filter Tabs -->
         <VTabs v-model="selectedCategory" class="mb-4">
@@ -685,8 +704,8 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
             All Documents
             <VChip size="small" class="ml-2">{{ documents.length }}</VChip>
           </VTab>
-          <VTab 
-            v-for="cat in categories" 
+          <VTab
+            v-for="cat in categories"
             :key="cat.id"
             :value="cat.id"
           >
@@ -696,7 +715,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
             </VChip>
           </VTab>
         </VTabs>
-        
+
         <!-- Document List -->
         <VDataTable
           :headers="documentHeaders"
@@ -706,7 +725,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
         >
           <template #item.filename="{ item }">
             <div clas
-          
+
           <template #item.policy="{ item }">
             <div v-if="item.policy_id">
               <VChip size="small" color="primary" variant="outlined">
@@ -717,10 +736,10 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
               General
             </div>
           </template>s="d-flex align-center">
-              <VIcon 
-                :icon="getFileIcon(item.mime_type)" 
+              <VIcon
+                :icon="getFileIcon(item.mime_type)"
                 :color="getFileIconColor(item.mime_type)"
-                class="me-2" 
+                class="me-2"
               />
               <div>
                 <div class="font-weight-medium">{{ item.filename }}</div>
@@ -730,17 +749,17 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
               </div>
             </div>
           </template>
-          
+
           <template #item.category="{ item }">
             <VChip size="small" variant="tonal">
               {{ item.category.name }}
             </VChip>
           </template>
-          
+
           <template #item.file_size="{ item }">
             <span class="text-caption">{{ formatFileSize(item.file_size) }}</span>
           </template>
-          
+
           <template #item.uploaded_at="{ item }">
             <div>
               <div>{{ formatDate(item.uploaded_at) }}</div>
@@ -749,7 +768,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
               </div>
             </div>
           </template>
-          
+
           <template #item.actions="{ item }">
             <div class="d-flex gap-1">
               <VBtn
@@ -769,7 +788,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
                   prepend-inner-icon="ri-tag-line"
                 />
               </VCol>
-              
+
               <VCol cols="12">
                 <VSelect
                   v-model="uploadForm.policy_id"
@@ -804,7 +823,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
               </VBtn>
             </div>
           </template>
-          
+
           <template #no-data>
             <div class="text-center pa-8">
               <VIcon icon="ri-file-line" size="64" color="grey" />
@@ -815,7 +834,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
         </VDataTable>
       </VCardText>
     </VCard>
-    
+
     <!-- Upload Dialog with Drag & Drop -->
     <VDialog v-model="showUploadDialog" max-width="600">
       <VCard>
@@ -837,7 +856,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
                   prepend-inner-icon="ri-folder-line"
                 />
               </VCol>
-              
+
               <VCol cols="12">
                 <!-- Drag & Drop Zone -->
                 <div
@@ -848,9 +867,9 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
                   @dragleave="isDragging = false"
                   @click="$refs.fileInput.click()"
                 >
-                  <VIcon 
-                    icon="ri-upload-cloud-line" 
-                    size="48" 
+                  <VIcon
+                    icon="ri-upload-cloud-line"
+                    size="48"
                     :color="isDragging ? 'primary' : 'grey'"
                   />
                   <p class="text-h6 mt-2">
@@ -869,7 +888,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
                   />
                 </div>
               </VCol>
-              
+
               <!-- Selected Files List -->
               <VCol v-if="selectedFiles.length" cols="12">
                 <VList class="border rounded">
@@ -896,7 +915,7 @@ logger.info(f"Document downloaded: {document.id} by {current_user}")
                   </VListItem>
                 </VList>
               </VCol>
-              
+
               <VCol cols="12">
                 <VTextarea
                   v-model="uploadForm.notes"
@@ -986,10 +1005,10 @@ const loadDocuments = async () => {
         formData.append('policy_id', uploadForm.value.policy_id)
       }
       formData.append('notes', uploadForm.value.notes)
-      
+
       await documentApi.uploadDocument(route.params.customerCode, formData)
     }
-    
+
     await loadDocuments()
     showUploadDialog.value = false
     selectedFiles.value = []
@@ -1014,17 +1033,17 @@ const removeFile = (index) => {
 
 const uploadDocuments = async () => {
   uploading.value = true
-  
+
   try {
     for (const file of selectedFiles.value) {
       const formData = new FormData()
       formData.append('file', file)
       formData.append('category_id', uploadForm.value.category_id)
       formData.append('notes', uploadForm.value.notes)
-      
+
       await documentApi.uploadDocument(route.params.customerCode, formData)
     }
-    
+
     await loadDocuments()
     showUploadDialog.value = false
     selectedFiles.value = []
@@ -1132,32 +1151,31 @@ onMounted(() => {
 ```
 
 ### API Service (services/api.js)
+
 ```javascript
 export const documentApi = {
   getClientDocuments: (customerCode, params = {}) =>
     axios.get(`/api/clients/${customerCode}/documents`, { params }),
-  
+
   uploadDocument: (customerCode, formData) =>
     axios.post(`/api/clients/${customerCode}/documents`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+      headers: { "Content-Type": "multipart/form-data" },
     }),
-  
+
   downloadDocument: (documentId) =>
     axios.get(`/api/documents/${documentId}/download`, {
-      responseType: 'blob'
+      responseType: "blob",
     }),
-  
-  deleteDocument: (documentId) =>
-    axios.delete(`/api/documents/${documentId}`),
-  
-  updateDocument: (documentId, data) =>
-    axios.put(`/api/documents/${documentId}`, data),
-  
+
+  deleteDocument: (documentId) => axios.delete(`/api/documents/${documentId}`),
+
+  updateDocument: (documentId, data) => axios.put(`/api/documents/${documentId}`, data),
+
   getCategories: (activeOnly = true) =>
-    axios.get('/api/document-categories', { 
-      params: { active_only: activeOnly } 
+    axios.get("/api/document-categories", {
+      params: { active_only: activeOnly },
     }),
-}
+};
 ```
 
 ---
@@ -1165,6 +1183,7 @@ export const documentApi = {
 ## 6. Android Implementation (Future Phase)
 
 ### Document List Screen
+
 ```kotlin
 @Composable
 fun DocumentsTab(
@@ -1174,7 +1193,7 @@ fun DocumentsTab(
     val documents by viewModel.documents.collectAsState()
     val categories by viewModel.documentCategories.collectAsState()
     val selectedCategory by viewModel.selectedDocumentCategory.collectAsState()
-    
+
     Column(modifier = Modifier.fillMaxSize()) {
         // Category Filter Chips
         LazyRow(
@@ -1192,13 +1211,13 @@ fun DocumentsTab(
                 FilterChip(
                     selected = selectedCategory == category.id,
                     onClick = { viewModel.filterByCategory(category.id) },
-                    label = { 
-                        Text("${category.name} (${getDocCount(category.id)})") 
+                    label = {
+                        Text("${category.name} (${getDocCount(category.id)})")
                     }
                 )
             }
         }
-        
+
         // Document List
         LazyColumn(
             modifier = Modifier.weight(1f)
@@ -1211,7 +1230,7 @@ fun DocumentsTab(
                 )
             }
         }
-        
+
         // FAB for Upload
         FloatingActionButton(
             onClick = { viewModel.showDocumentUploadSheet() },
@@ -1248,9 +1267,9 @@ fun DocumentListItem(
                 modifier = Modifier.size(40.dp),
                 tint = getFileIconColor(document.mimeType)
             )
-            
+
             Spacer(Modifier.width(16.dp))
-            
+
             // File Info
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -1269,7 +1288,7 @@ fun DocumentListItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            
+
             // Actions
             IconButton(onClick = { onDownload(document) }) {
                 Icon(Icons.Default.Download, "Download")
@@ -1283,6 +1302,7 @@ fun DocumentListItem(
 ```
 
 ### File Picker
+
 ```kotlin
 // Use ActivityResultContract for file picking
 val pickFileLauncher = rememberLauncherForActivityResult(
@@ -1296,7 +1316,7 @@ val pickFileLauncher = rememberLauncherForActivityResult(
 // Upload implementation in ViewModel
 suspend fun uploadDocuments(clientCode: String, categoryId: Int, uris: List<Uri>) {
     _uploadState.value = UploadState.Loading
-    
+
     uris.forEach { uri ->
         try {
             val file = prepareFileFromUri(uri)
@@ -1306,7 +1326,7 @@ suspend fun uploadDocuments(clientCode: String, categoryId: Int, uris: List<Uri>
             _uploadState.value = UploadState.Error(e.message ?: "Upload failed")
         }
     }
-    
+
     _uploadState.value = UploadState.Success
     loadDocuments(clientCode)
 }
@@ -1317,6 +1337,7 @@ suspend fun uploadDocuments(clientCode: String, categoryId: Int, uris: List<Uri>
 ## 7. Database Migration
 
 ### Migration File (migrations/versions/xxx_add_documents.py)
+
 ```python
 """Add document management tables
 
@@ -1346,15 +1367,15 @@ def upgrade():
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('name')
     )
-    
+
     # Create index on is_active
     op.create_index('ix_document_categories_active', 'document_categories', ['is_active'])
-    
+
     # Note: Categories are database tags only, NOT filesystem folders
     today = date.today().isoformat()
     op.execute(f"""
         INSERT INTO document_categories (name, description, sort_order, is_active, created_at, updated_at)
-        VALUES 
+        VALUES
             ('MVR', 'Motor Vehicle Records', 1, 1, '{today}', '{today}'),
             ('AUTOPLUS', 'AutoPlus Reports', 2, 1, '{today}', '{today}'),
             ('LICENSE', 'Driver''s Licenses', 3, 1, '{today}', '{today}'),
@@ -1372,18 +1393,18 @@ def upgrade():
         sa.ForeignKeyConstraint(['document_category_id'], ['document_categories.id']),
         sa.ForeignKeyConstraint(['policy_id'], ['policy.id'], ondelete='SET NULL')
     )
-    
+
     # Create indexes
     op.create_index('ix_documents_client', 'documents', ['client_customer_code'])
     op.create_index('ix_documents_category', 'documents', ['document_category_id'])
     op.create_index('ix_documents_uploaded_at', 'documents', ['uploaded_at'])
     op.create_index('ix_documents_policy', 'documents', ['policy_id'])
-    
+
     # Seed default categories (13 total including CERTIFICATE)
     today = date.today().isoformat()
     op.execute(f"""
         INSERT INTO document_categories (name, folder_name, description, sort_order, is_active, created_at, updated_at)
-        VALUES 
+        VALUES
             ('MVR', 'mvr', 'Motor Vehicle Records', 1, 1, '{today}', '{today}'),
             ('AUTOPLUS', 'autoplus', 'AutoPlus Reports', 2, 1, '{today}', '{today}'),
             ('LICENSE', 'license', 'Driver''s Licenses', 3, 1, '{today}', '{today}'),
@@ -1409,6 +1430,7 @@ def downgrade():
 ## 8. Phase Implementation Plan
 
 ### Phase 1: Database Schema & Backend Foundation (Week 1) ✓ COMPLETE
+
 **Goals**: Database setup with tax receipt support, core API, basic file upload
 
 - [x] Create database migration
@@ -1440,6 +1462,7 @@ def downgrade():
 - [x] **Memory bank files updated**
 
 **Implementation Notes**:
+
 - **Date Completed**: January 16, 2026
 - **Migration**: `add_document_system.py` (revision: add_document_system)
 - **Categories**: All apostrophes removed for DB/API compatibility
@@ -1449,7 +1472,8 @@ def downgrade():
 - **File Storage**: Policy-based structure with UUID filenames
 - **Testing**: All CRUD operations verified ✓
 
-**Success Criteria**: 
+**Success Criteria**:
+
 - ✓ Can upload, list, download, and delete CLIENT documents via API
 - ✓ Schema supports tax receipts (fields ready for Phase 6)
 - ✓ Database works on SQLite (dev) and PostgreSQL (production)
@@ -1459,6 +1483,7 @@ def downgrade():
 ---
 
 ### Phase 2: Vue.js Frontend (Week 2) ✓ COMPLETE
+
 **Goals**: User-friendly upload interface with drag & drop
 
 - [x] Create documentApi.js service with 8 API methods
@@ -1484,6 +1509,7 @@ def downgrade():
 - 🔄 Test user workflows (Ready for testing)
 
 **Implementation Notes**:
+
 - **Date Completed**: January 16, 2026
 - **API Service**: `frontend-new/src/services/documentApi.js`
 - **Upload Dialog**: `frontend-new/src/components/DocumentUploadDialog.vue`
@@ -1494,7 +1520,8 @@ def downgrade():
 - **Snackbar**: Success/error notifications
 - **No Data State**: Friendly empty state with upload button
 
-**Success Criteria**: 
+**Success Criteria**:
+
 - ✓ Users can upload documents with drag & drop
 - ✓ Documents displayed in filterable table
 - ✓ Download works with proper filename
@@ -1506,6 +1533,7 @@ def downgrade():
 ---
 
 ### Phase 3: Category Management (Week 3) ✓ COMPLETE
+
 **Goals**: Admin interface for managing categories
 
 - [x] Create category management page (/admin/document-categories)
@@ -1520,6 +1548,7 @@ def downgrade():
 - 🔄 Test category lifecycle (Ready for testing)
 
 **Implementation Notes**:
+
 - **Date Completed**: January 16, 2026
 - **Backend API**: Added 4 new endpoints to `app/api/document.py`
   - `POST /api/document-categories` - Create new category
@@ -1547,6 +1576,7 @@ def downgrade():
 ---
 
 ### Phase 4: Enhanced Features (Week 4)
+
 **Goals**: Improve UX and add search/filter
 
 - [ ] Add document search by filename
@@ -1563,6 +1593,7 @@ def downgrade():
 ---
 
 ### Phase 5: Android App Support (Week 5-6)
+
 **Goals**: Mobile document access
 
 - [ ] Create Android DTOs (DocumentDTO, DocumentCategoryDTO)
@@ -1579,23 +1610,27 @@ def downgrade():
 ---
 
 ### Phase 6: Tax Receipt/Business Expense UI (Week 7-8)
+
 **Goals**: Enable business expense receipt tracking for agent's own taxes
 
 **Decision**: Implement on Budget screen OR standalone Tax Documents screen
 
 #### Option A: Budget Screen Integration (Recommended)
+
 - [ ] Add "Tax Documents" tab to Budget page
 - [ ] Show receipts grouped by tax year and category
 - [ ] Enable linking receipts to budget entries
 - [ ] Benefit: See expenses alongside receipts
 
 #### Option B: Standalone Tax Documents Screen
+
 - [ ] Create new route `/tax/documents`
 - [ ] Navigation menu item
 - [ ] Standalone tax receipt management
 - [ ] Benefit: Separate from budget workflow
 
 #### Backend API Endpoints
+
 - [ ] POST /api/business/documents (upload receipt)
 - [ ] GET /api/business/documents?year={year}&tax_category_id={id}
 - [ ] GET /api/business/tax-summary?year={year}
@@ -1604,6 +1639,7 @@ def downgrade():
 - [ ] Implement DocumentService.get_tax_summary()
 
 #### Frontend Implementation
+
 - [ ] Receipt upload dialog:
   - [ ] Drag & drop file upload (reuse from client docs)
   - [ ] Document type dropdown (RECEIPT, INVOICE, etc.)
@@ -1622,11 +1658,13 @@ def downgrade():
   - [ ] Categorized expense report
 
 #### File Storage
+
 - [ ] Path: `/docs/users/{user_id}/tax/{tax_year}/{uuid}.ext`
 - [ ] Auto-create user directories
 - [ ] Organize by tax year automatically
 
 #### Success Criteria
+
 - ✅ Can upload receipts with tax category
 - ✅ See expense totals by category
 - ✅ Export tax summary for accountant
@@ -1637,6 +1675,7 @@ def downgrade():
 ---
 
 ### Phase 7: Advanced Features (Future)
+
 **Goals**: Professional-grade document management
 
 - [ ] **PDF Viewer**: Inline preview in browser/app
@@ -1657,6 +1696,7 @@ def downgrade():
 ## 9. Security & Compliance
 
 ### File Validation
+
 ```python
 # Whitelist approach
 ALLOWED_EXTENSIONS = {
@@ -1674,6 +1714,7 @@ if scan_result['stream'][0] == 'FOUND':
 ```
 
 ### Access Control
+
 - ✅ Only authenticated users can upload/download
 - ✅ Users can only access documents for their assigned clients
 - ✅ Admin role can access all documents
@@ -1681,12 +1722,14 @@ if scan_result['stream'][0] == 'FOUND':
 - ✅ Rate limiting on upload endpoints
 
 ### Data Retention
+
 - Set retention policies per category (e.g., keep MVR for 3 years)
 - Automatic archival after X years
 - Compliance with insurance regulations (varies by jurisdiction)
 - Soft delete with 30-day recovery window
 
 ### Audit Logging
+
 ```python
 # Log every document operation
 logger.info(f"Document uploaded: id={doc.id}, file={doc.filename}, user={current_user}, client={customer_code}")
@@ -1699,6 +1742,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 ## 10. Testing Checklist
 
 ### Backend Testing
+
 - [ ] Upload single file (valid extension)
 - [ ] Upload multiple files (batch)
 - [ ] Reject invalid file types (.exe, .sh, .bat)
@@ -1712,6 +1756,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 - [ ] Handle permission denied error
 
 ### Frontend Testing
+
 - [ ] Drag & drop single file
 - [ ] Drag & drop multiple files
 - [ ] Click to browse and select files
@@ -1729,6 +1774,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 - [ ] Cross-browser (Chrome, Firefox, Safari, Edge)
 
 ### Android Testing
+
 - [ ] File picker opens
 - [ ] Select single file
 - [ ] Select multiple files
@@ -1740,6 +1786,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 - [ ] Test on Android 8-14
 
 ### Performance Testing
+
 - [ ] Upload 100MB total (10 files x 10MB)
 - [ ] List 1000 documents
 - [ ] Download 10MB file (speed)
@@ -1752,6 +1799,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 ## 11. Deployment Checklist
 
 ### Server Setup
+
 - [ ] Create `/docs/` directory with proper permissions
 - [ ] Set ownership: `chown -R www-data:www-data /path/to/docs/`
 - [ ] Set permissions: `chmod -R 755 /path/to/docs/`
@@ -1761,11 +1809,13 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 - [ ] Setup backup cron job for /docs/ directory
 
 ### Database
+
 - [ ] Run migration: `flask db upgrade`
 - [ ] Verify categories seeded correctly
 - [ ] Setup database backups
 
 ### Monitoring
+
 - [ ] Monitor disk usage for /docs/
 - [ ] Alert if disk > 80% full
 - [ ] Log upload/download metrics
@@ -1780,6 +1830,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 **Current State**: Existing certificate system uses `client_document` table for storing generated certificates (Commercial Certificate, Auto Binder, Home Binder, Liability Slip).
 
 **Integration Plan**:
+
 1. **Phase 1**: New system coexists with existing certificates
    - Documents table includes CERTIFICATE category
    - Existing certificate generation continues using `client_document` table
@@ -1807,6 +1858,7 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
 **IMPORTANT**: After completing each phase, update the memory bank files:
 
 ### Files to Update After Phase 1
+
 1. **`document-management-summary.md`**:
    - Update "Current Status" section
    - Mark Phase 1 tasks as complete
@@ -1829,12 +1881,14 @@ logger.info(f"Document deleted: id={doc.id}, file={doc.filename}, user={current_
    - Document any deviations from plan
 
 ### Ongoing Maintenance
+
 - **Before starting new phase**: Review relevant memory bank files
 - **During implementation**: Note deviations/discoveries
 - **After phase completion**: Update all 4 memory bank files
 - **When bugs found**: Document workarounds in memory bank
 
 ### Memory Bank File Locations
+
 ```
 androidapp/memory-bank/planning/
 ├── DOCUMENT_MANAGEMENT_PLAN.md          # Master plan (this file)
@@ -1847,16 +1901,18 @@ androidapp/memory-bank/planning/
 ---
 
 ## 14. Cloud Storage Migration
+
 When you outgrow local storage:
+
 ```python
 # Abstract storage layer
 class StorageBackend(ABC):
     @abstractmethod
     def save(self, file, path): pass
-    
+
     @abstractmethod
     def delete(self, path): pass
-    
+
     @abstractmethod
     def get_url(self, path): pass
 
@@ -1870,6 +1926,7 @@ class S3Storage(StorageBackend):
 ```
 
 ### Document Preview
+
 ```javascript
 // PDF.js integration
 <object data="/api/documents/123/preview" type="application/pdf" width="100%" height="600px">
@@ -1878,6 +1935,7 @@ class S3Storage(StorageBackend):
 ```
 
 ### OCR & Full-Text Search
+
 ```python
 import pytesseract
 from PIL import Image
@@ -1896,6 +1954,7 @@ text = pytesseract.image_to_string(Image.open(file_path))
 This plan provides a complete roadmap for implementing a professional document management system tailored for your insurance business. Start with **Phase 1** to get core functionality working, then iterate based on user feedback.
 
 **Key Design Decisions:**
+
 - ✅ Use `/docs/` directory (aligns with certificates)
 - ✅ Policy-based structure (not category folders)
 - ✅ 18 categories (13 client + 5 business/tax)
@@ -1905,12 +1964,14 @@ This plan provides a complete roadmap for implementing a professional document m
 - ✅ Tax receipt support (schema ready for Phase 6)
 - ✅ Extensible design (can add cloud storage later)
 
-**Estimated Timeline**: 
+**Estimated Timeline**:
+
 - Phases 1-5: 6 weeks (client documents)
 - Phase 6: 2 weeks (tax receipt UI)
 - Phase 7+: Future enhancements
 
 **Next Steps**:
+
 1. Review and approve this plan
 2. Create database migration
 3. Start Phase 1 implementation

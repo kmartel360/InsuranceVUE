@@ -39,6 +39,7 @@ Notes and recommended extras:
 - Use `Docker` for consistent dev/prod environments.
 
 If you want, I can now:
+
 - apply the `models.py` changes from your `models_test.py` into `app/models.py`,
 - create Alembic migration stubs, or
 - add example auth (Flask-Security) setup and a sample API endpoint.

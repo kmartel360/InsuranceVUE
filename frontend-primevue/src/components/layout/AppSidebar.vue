@@ -52,7 +52,8 @@
                 v-if="!collapsed && item.to === '/prospects/x-dates' && xDateCount > 0"
                 class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
                 :class="xDateCount > 0 ? 'bg-orange-500 text-white' : 'bg-white/10 text-navy-300'"
-              >{{ xDateCount }}</span>
+                >{{ xDateCount }}</span
+              >
             </button>
           </RouterLink>
         </li>
@@ -143,7 +144,9 @@ async function loadXDateCount() {
   try {
     const records = await prospectsApi.listXDates({ days: 45 });
     xDateCount.value = records.length;
-  } catch { /* non-fatal */ }
+  } catch {
+    /* non-fatal */
+  }
 }
 onMounted(loadXDateCount);
 onMounted(loadXDateCount);

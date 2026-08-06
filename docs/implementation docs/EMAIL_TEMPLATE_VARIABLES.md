@@ -1,16 +1,19 @@
 # Email Template Variable Expansion
 
 ## Overview
+
 Email templates now support comprehensive variable substitution from Client, Policy, and Insurance Company models. This allows you to personalize emails with any field from these data models.
 
 ## Features
 
 ### 1. Available Variables Endpoint
+
 - **Endpoint**: `GET /api/email-templates/available-variables`
 - **Returns**: All available variables grouped by model (Client, Policy, InsuranceCompany)
 - **Usage**: Displays all fields that can be used in email templates
 
 ### 2. Variable Reference UI Component
+
 - **Component**: `VariableReference.vue`
 - **Features**:
   - Modal dialog showing all available variables
@@ -20,6 +23,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
   - Visual indicators for each model type
 
 ### 3. Enhanced Template Editor
+
 - **Location**: `/email-templates` page
 - **Features**:
   - "Insert Variable" button in template editor
@@ -28,6 +32,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
   - Updated hints showing new capabilities
 
 ### 4. Backend Email Rendering
+
 - **Module**: `app/utils/email_renderer.py`
 - **Functions**:
   - `render_email_template(template_text, client, policy, insurance_company)`: Renders templates with actual data
@@ -36,13 +41,14 @@ Email templates now support comprehensive variable substitution from Client, Pol
   - `format_currency(value)`: Formats monetary values
 
 ### 5. Preview Endpoint
+
 - **Endpoint**: `POST /api/email-templates/{key}/preview`
 - **Request Body**:
   ```json
   {
-    "customer_code": "123456",  // Optional
-    "policy_id": 1,              // Optional
-    "use_sample_data": true      // Default: true
+    "customer_code": "123456", // Optional
+    "policy_id": 1, // Optional
+    "use_sample_data": true // Default: true
   }
   ```
 - **Returns**: Rendered subject and body with sample or actual data
@@ -50,6 +56,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
 ## Available Variables
 
 ### Client Variables
+
 - `{customer_code}` - Client customer code (6 digits)
 - `{customer_type}` - Client type (personal or commercial)
 - `{name}` or `{client_name}` - Full name
@@ -72,6 +79,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
 - `{updated_at}` - Date updated (formatted)
 
 ### Policy Variables
+
 - `{policy_number}` - Policy number
 - `{line_of_business}` - Line of business name
 - `{start_date}` - Policy start date (formatted)
@@ -85,6 +93,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
 - `{actual_commission}` - Actual commission amount (formatted as currency)
 
 ### Insurance Company Variables
+
 - `{insurance_company_name}` - Insurance company name
 - `{insurance_company_phone}` - Insurance company phone
 - `{insurance_company_address1}` - Insurance company address line 1
@@ -96,6 +105,7 @@ Email templates now support comprehensive variable substitution from Client, Pol
 ## Usage Examples
 
 ### Example 1: Renewal Email with Policy Details
+
 ```
 Subject: Your {policy_number} Policy Renewal
 
@@ -110,6 +120,7 @@ Let's review your coverage to ensure you're still protected.
 ```
 
 ### Example 2: Commercial Client Email
+
 ```
 Subject: {company_name} Insurance Review
 
@@ -124,6 +135,7 @@ Let's schedule a review to ensure your coverage meets your current needs.
 ```
 
 ### Example 3: Cross-Sell with Insurance Company Info
+
 ```
 Subject: Bundle and Save with {insurance_company_name}
 
@@ -140,6 +152,7 @@ Contact us at {insurance_company_phone} to learn more.
 ## Implementation Notes
 
 ### Variable Substitution
+
 - Variables use the format `{variable_name}`
 - Missing/null values are replaced with empty strings
 - Dates are formatted as "Month DD, YYYY" (e.g., "January 15, 2024")
@@ -147,15 +160,18 @@ Contact us at {insurance_company_phone} to learn more.
 - Boolean values are displayed as "Yes" or "No"
 
 ### Backwards Compatibility
+
 - Old variables like `{client_name}` still work (aliased to `{name}`)
 - Existing templates continue to function without changes
 - System templates can be reset to defaults
 
 ### Frontend Integration
+
 - Marketing page still uses client-side replacement (limited variables)
 - Consider updating marketing page to use backend rendering for full variable support
 
 ## Future Enhancements
+
 - Add custom fields support
 - Template variable validation
 - Rich text editor with autocomplete

@@ -2,10 +2,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
-import {
-  clientsApi,
-  type AccountMember,
-} from "@/services/clientsApi";
+import { clientsApi, type AccountMember } from "@/services/clientsApi";
 import { googleContactsApi, type GoogleContact } from "@/services/googleContactsApi";
 import { formatDate } from "@/utils/formatters";
 
@@ -72,7 +69,6 @@ async function removeMember(m: AccountMember) {
     toast.add({ severity: "error", summary: "Failed to remove member", life: 4000 });
   }
 }
-
 
 // ── Google Contact status (read-only) ───────────────────────────────────────
 // Full Google Contact management (find/link/create/sync/unlink) now lives on
@@ -363,4 +359,3 @@ defineExpose({ accountMembers, loadMembers });
     </div>
   </div>
 </template>
-

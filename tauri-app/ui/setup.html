@@ -1,163 +1,190 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Server Setup</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Server Setup</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #f8f9fa;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
-      color: #1a1a2e;
-    }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        color: #1a1a2e;
+      }
 
-    .card {
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
-      padding: 36px 40px 32px;
-      width: 400px;
-    }
+      .card {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+        padding: 36px 40px 32px;
+        width: 400px;
+      }
 
-    .logo {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: #3b82f6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 20px;
-    }
+      .logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #3b82f6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+      }
 
-    .logo svg { color: #fff; }
+      .logo svg {
+        color: #fff;
+      }
 
-    h1 {
-      font-size: 17px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
+      h1 {
+        font-size: 17px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
 
-    p {
-      font-size: 13px;
-      color: #6b7280;
-      margin-bottom: 24px;
-      line-height: 1.5;
-    }
+      p {
+        font-size: 13px;
+        color: #6b7280;
+        margin-bottom: 24px;
+        line-height: 1.5;
+      }
 
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-      margin-bottom: 6px;
-    }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #6b7280;
+        margin-bottom: 6px;
+      }
 
-    input[type="url"] {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid #d1d5db;
-      border-radius: 7px;
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.15s;
-    }
+      input[type="url"] {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 7px;
+        font-size: 14px;
+        outline: none;
+        transition: border-color 0.15s;
+      }
 
-    input[type="url"]:focus {
-      border-color: #3b82f6;
-      box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
-    }
+      input[type="url"]:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+      }
 
-    .error {
-      font-size: 12px;
-      color: #ef4444;
-      margin-top: 6px;
-      min-height: 16px;
-    }
+      .error {
+        font-size: 12px;
+        color: #ef4444;
+        margin-top: 6px;
+        min-height: 16px;
+      }
 
-    button {
-      margin-top: 20px;
-      width: 100%;
-      padding: 10px;
-      background: #3b82f6;
-      color: #fff;
-      border: none;
-      border-radius: 7px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
+      button {
+        margin-top: 20px;
+        width: 100%;
+        padding: 10px;
+        background: #3b82f6;
+        color: #fff;
+        border: none;
+        border-radius: 7px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
 
-    button:hover { background: #2563eb; }
-    button:disabled { background: #93c5fd; cursor: not-allowed; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="logo">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-        <polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
+      button:hover {
+        background: #2563eb;
+      }
+      button:disabled {
+        background: #93c5fd;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="logo">
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+      </div>
+      <h1>Connect to your server</h1>
+      <p>
+        Enter the URL of your Insurance Client Management server. You can change this later from the
+        system tray.
+      </p>
+      <label for="url">Server URL</label>
+      <input
+        type="url"
+        id="url"
+        placeholder="https://insurance.example.com"
+        value="https://insurance.kmartel.com"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <div class="error" id="error"></div>
+      <button id="connect" onclick="connect()">Connect</button>
     </div>
-    <h1>Connect to your server</h1>
-    <p>Enter the URL of your Insurance Client Management server. You can change this later from the system tray.</p>
-    <label for="url">Server URL</label>
-    <input
-      type="url"
-      id="url"
-      placeholder="https://insurance.example.com"
-      value="https://insurance.kmartel.com"
-      autocomplete="off"
-      spellcheck="false"
-    />
-    <div class="error" id="error"></div>
-    <button id="connect" onclick="connect()">Connect</button>
-  </div>
 
-  <script>
-    const { invoke } = window.__TAURI__.core;
+    <script>
+      const { invoke } = window.__TAURI__.core;
 
-    const input = document.getElementById('url');
-    const errorEl = document.getElementById('error');
-    const btn = document.getElementById('connect');
+      const input = document.getElementById("url");
+      const errorEl = document.getElementById("error");
+      const btn = document.getElementById("connect");
 
-    input.addEventListener('input', () => { errorEl.textContent = ''; });
+      input.addEventListener("input", () => {
+        errorEl.textContent = "";
+      });
 
-    // Allow pressing Enter
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(); });
+      // Allow pressing Enter
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") connect();
+      });
 
-    async function connect() {
-      const raw = input.value.trim();
-      if (!raw) {
-        errorEl.textContent = 'Please enter a server URL.';
-        return;
+      async function connect() {
+        const raw = input.value.trim();
+        if (!raw) {
+          errorEl.textContent = "Please enter a server URL.";
+          return;
+        }
+        try {
+          new URL(raw); // validate
+        } catch {
+          errorEl.textContent = "That doesn't look like a valid URL.";
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Connecting…";
+        try {
+          await invoke("save_server_url", { url: raw });
+        } catch (e) {
+          errorEl.textContent = String(e);
+          btn.disabled = false;
+          btn.textContent = "Connect";
+        }
       }
-      try {
-        new URL(raw); // validate
-      } catch {
-        errorEl.textContent = 'That doesn\'t look like a valid URL.';
-        return;
-      }
-      btn.disabled = true;
-      btn.textContent = 'Connecting…';
-      try {
-        await invoke('save_server_url', { url: raw });
-      } catch (e) {
-        errorEl.textContent = String(e);
-        btn.disabled = false;
-        btn.textContent = 'Connect';
-      }
-    }
-  </script>
-</body>
+    </script>
+  </body>
 </html>

@@ -40,6 +40,7 @@ Policy Information:
 ## Step 2: Operations & Revenue
 
 ### Revenue Breakdown (up to 10 rows)
+
 ```
 {{operation_1}} {{revenue_1}}
 {{operation_2}} {{revenue_2}}
@@ -54,12 +55,14 @@ Policy Information:
 ```
 
 ### Other Business Operations
+
 ```
 {{has_other_business_operations}}
 {{other_business_details}}
 ```
 
 ### Subcontractor Information
+
 ```
 {{subcontractors_hired}}
 {{percentage_subcontracted}}
@@ -69,6 +72,7 @@ Policy Information:
 ```
 
 ### Experience
+
 ```
 {{years_in_business_under_current_name}}
 {{years_experience_in_operations}}
@@ -77,6 +81,7 @@ Policy Information:
 ```
 
 ### Employees
+
 ```
 {{full_time}}
 {{part_time}}
@@ -87,6 +92,7 @@ Policy Information:
 ## Step 3: Insurance History
 
 ### Current/Most Recent Policy
+
 ```
 {{policy_type}}
 {{policy_broker}}
@@ -98,6 +104,7 @@ Policy Information:
 ```
 
 ### Insurance Status
+
 ```
 {{chk_new_venture}}
 {{chk_without_insurance}}
@@ -106,12 +113,14 @@ Policy Information:
 ```
 
 ### Insurance Cancellation
+
 ```
 {{insurance_cancelled}}
 {{insurance_cancelled_explanation}}
 ```
 
 ### Other Policies (3 rows)
+
 ```
 {{coverage_type_1}} {{other_insurer_1}} {{policy_number_1}} {{other_expiry_date_1}}
 {{coverage_type_2}} {{other_insurer_2}} {{policy_number_2}} {{other_expiry_date_2}}
@@ -119,6 +128,7 @@ Policy Information:
 ```
 
 ### Claims History (6 rows)
+
 ```
 {{claim_date_1}} {{claim_type_1}} {{claim_description_1}} {{claim_amount_1}} {{claim_status_1}}
 {{claim_date_2}} {{claim_type_2}} {{claim_description_2}} {{claim_amount_2}} {{claim_status_2}}
@@ -133,6 +143,7 @@ Policy Information:
 ## Step 4: Other Exposures
 
 ### High Hazard Operations (Checkboxes)
+
 ```
 {{chk_hazard_airport}}
 {{chk_hazard_alarm_system}}
@@ -162,18 +173,21 @@ Policy Information:
 ```
 
 ### Operations in USA
+
 ```
 {{has_usa_work}}
 {{usa_work_description}}
 ```
 
 ### Operations in Foreign Countries (Other Than USA)
+
 ```
 {{has_foreign_work}}
 {{foreign_work_descript}}
 ```
 
 ### Design Exposure
+
 ```
 {{chk_designer_yes}}
 {{chk_designer_no}}
@@ -182,6 +196,7 @@ Policy Information:
 ```
 
 ### Performed by Others
+
 ```
 {{chk_performed_others_yes}}
 {{chk_performed_others_no}}
@@ -194,6 +209,7 @@ Policy Information:
 ## Step 5: Location & Premises
 
 ### Physical Address
+
 ```
 {{premises_address}}
 {{premises_city}}
@@ -202,6 +218,7 @@ Policy Information:
 ```
 
 ### Broker Site Visit
+
 ```
 {{broker_visited}}
 {{chk_broker_visited_yes}}
@@ -213,6 +230,7 @@ Policy Information:
 ```
 
 ### Operational Status
+
 ```
 {{chk_operational_yes}}
 {{chk_operational_no}}
@@ -220,6 +238,7 @@ Policy Information:
 ```
 
 ### Renovations
+
 ```
 {{chk_renovations_yes}}
 {{chk_renovations_no}}
@@ -241,6 +260,7 @@ Policy Information:
 ```
 
 ### Building Information
+
 ```
 {{ownership}}
 {{building_type}}
@@ -249,6 +269,7 @@ Policy Information:
 ```
 
 ### Construction Details
+
 ```
 {{construction_walls}}
 {{construction_floors}}
@@ -263,6 +284,7 @@ Policy Information:
 ```
 
 ### Building Updates
+
 ```
 {{electrical_year}}
 {{electrical_extent}}
@@ -275,6 +297,7 @@ Policy Information:
 ```
 
 ### Fire Protection
+
 ```
 {{distance_to_hydrant}}
 {{distance_to_fire_hall}}
@@ -291,6 +314,7 @@ Policy Information:
 ```
 
 ### Crime Protection
+
 ```
 {{burglar_alarm_type}}
 {{safe_type}}
@@ -299,6 +323,7 @@ Policy Information:
 ```
 
 ### Occupancy of Building
+
 ```
 {{sq_ft_by_insured}}
 {{occupied_as}}
@@ -316,6 +341,7 @@ Policy Information:
 ```
 
 ### Exposures (Surrounding Buildings)
+
 ```
 {{left_distance}}
 {{left_occupancy}}
@@ -334,6 +360,7 @@ Policy Information:
 ## Step 6: Additional Parties
 
 ### Lease Agreements
+
 ```
 {{chk_is_tenant_yes}}
 {{chk_is_tenant_no}}
@@ -342,6 +369,7 @@ Policy Information:
 ```
 
 ### Mortgagees (3 rows)
+
 ```
 {{mortgagee_name_address_1}}
 {{mortgagee_interest_1}}
@@ -352,6 +380,7 @@ Policy Information:
 ```
 
 ### Loss Payees (3 rows)
+
 ```
 {{loss_payee_name_address_1}}
 {{loss_payee_interest_1}}
@@ -362,6 +391,7 @@ Policy Information:
 ```
 
 ### Additional Insureds (Liability) (3 rows)
+
 ```
 {{additional_insured_name_address_1}}
 {{additional_insured_with_respect_to_1}}
@@ -376,6 +406,7 @@ Policy Information:
 ## Step 7: Coverage Schedule
 
 ### Section 7.1: Property Coverage - Coverage Options (Checkboxes)
+
 ```
 {{chk_broad_form_all_risk}}
 {{chk_named_perils}}
@@ -392,6 +423,7 @@ Policy Information:
 ```
 
 ### Section 7.1: Property Coverage - Building
+
 ```
 {{chk_building_coverage}}
 {{building_deductible}}
@@ -400,6 +432,7 @@ Policy Information:
 ```
 
 ### Section 7.1: Property Coverage - Contents
+
 ```
 {{chk_contents_coverage}}
 {{contents_deductible}}
@@ -411,6 +444,7 @@ Policy Information:
 ```
 
 ### Section 7.1: Property Coverage - Commercial Condominium Unit Owners
+
 ```
 {{chk_condo_coverage}}
 {{condo_a_deductible}}
@@ -422,6 +456,7 @@ Policy Information:
 ```
 
 ### Section 7.1: Property Coverage - Electronic Data Processing Systems
+
 ```
 {{chk_edp_coverage}}
 {{edp_deductible}}
@@ -432,6 +467,7 @@ Policy Information:
 ```
 
 ### Section 7.1: Property Coverage - Sign Floater
+
 ```
 {{chk_sign_floater}}
 {{sign_floater_deductible}}
@@ -439,6 +475,7 @@ Policy Information:
 ```
 
 ### Section 7.2: Multi-Peril Coverage
+
 ```
 {{chk_cef_coverage}}
 {{chk_cef_rc}}
@@ -466,6 +503,7 @@ Policy Information:
 ### Section 7.3: Business Interruption
 
 #### ALS (Actual Loss Sustained)
+
 ```
 {{chk_als_profits}}
 {{chk_als_12_months}}
@@ -483,6 +521,7 @@ Policy Information:
 ```
 
 #### Profits - Specified Limit
+
 ```
 {{chk_specified_profits}}
 {{chk_specified_12_months}}
@@ -505,6 +544,7 @@ Policy Information:
 ```
 
 ### Section 7.4: Equipment Breakdown
+
 ```
 {{chk_equipment_breakdown_quote_broadest}}
 {{chk_equipment_breakdown_production_machinery}}
@@ -514,6 +554,7 @@ Policy Information:
 ```
 
 ### Section 7.5: Crime Coverage
+
 ```
 {{chk_crime_comprehensive_3d}}
 {{chk_crime_form_a}}
@@ -534,6 +575,7 @@ Policy Information:
 ```
 
 ### Section 7.6: Liability Coverage
+
 ```
 {{chk_cgl_occurrence_form}}
 {{chk_property_damage_only}}
@@ -580,6 +622,7 @@ Policy Information:
 ## Step 8: Review & Declarations
 
 ### Declaration/Signature
+
 ```
 {{broker_name}}
 {{applicant_name_position}}
@@ -593,11 +636,13 @@ Policy Information:
 ## Additional Sections (Not in current wizard steps)
 
 ### Design Services
+
 ```
 {{provides_design_services}}
 ```
 
 ### XCU Information
+
 ```
 {{xcu_exposure}}
 {{xcu_details}}
@@ -622,4 +667,3 @@ Policy Information:
 - **{{date}}** will automatically be replaced with the current date in "Month Day, Year" format (e.g., "January 23, 2026")
 
 **Total Placeholders: 225+**
-

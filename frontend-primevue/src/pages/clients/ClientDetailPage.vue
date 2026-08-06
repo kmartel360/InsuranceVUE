@@ -51,12 +51,13 @@
                     <span
                       class="text-xs font-semibold"
                       :class="client.active ? 'text-emerald-700' : 'text-red-600'"
-                    >{{ client.active ? 'Active' : 'Inactive' }}</span>
+                      >{{ client.active ? "Active" : "Inactive" }}</span
+                    >
                   </span>
                   <span class="text-surface-300 select-none">·</span>
                   <!-- Type -->
                   <span class="text-xs font-medium text-surface-500">
-                    {{ client.customer_type === 'commercial' ? 'Commercial' : 'Personal' }}
+                    {{ client.customer_type === "commercial" ? "Commercial" : "Personal" }}
                   </span>
                   <template v-if="client.is_prospect">
                     <span class="text-surface-300 select-none">·</span>
@@ -68,7 +69,9 @@
                     class="text-xs font-mono text-surface-400 hover:text-surface-600 transition-colors cursor-pointer border-none bg-transparent p-0"
                     v-tooltip.top="'Change customer code'"
                     @click="showChangeCodeDialog = true"
-                  >{{ client.customer_code }}</button>
+                  >
+                    {{ client.customer_code }}
+                  </button>
                 </div>
               </div>
               <!-- Actions -->
@@ -579,7 +582,9 @@ const addressStreet = computed(() => {
 const showClientDrawer = ref(false);
 const showMemberDrawer = ref(false);
 const showMemberFinder = ref(false);
-const memberCreateSeed = ref<{ first_name: string; last_name: string; dob: string | null } | null>(null);
+const memberCreateSeed = ref<{ first_name: string; last_name: string; dob: string | null } | null>(
+  null,
+);
 const showLinkEditDialog = ref(false);
 const linkEditMember = ref<AccountMember | null>(null);
 const relationshipTypes = ref<MemberRelationshipType[]>([]);
@@ -751,7 +756,11 @@ async function onMemberFinderSelect(m: MemberSearchResult) {
   }
 }
 
-function onMemberFinderCreateNew(seed: { first_name: string; last_name: string; dob: string | null }) {
+function onMemberFinderCreateNew(seed: {
+  first_name: string;
+  last_name: string;
+  dob: string | null;
+}) {
   showMemberFinder.value = false;
   memberCreateSeed.value = seed;
   showMemberDrawer.value = true;

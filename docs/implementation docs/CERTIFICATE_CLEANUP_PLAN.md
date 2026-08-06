@@ -1,6 +1,7 @@
 # Certificate System Cleanup Plan
 
 ## Overview
+
 Certificate generation has been **fully consolidated into the Document Template system**. The old separate certificate generation system (`documents.py` blueprint) is now redundant and can be removed.
 
 ---
@@ -10,6 +11,7 @@ Certificate generation has been **fully consolidated into the Document Template 
 ### ✅ **NEW SYSTEM (Keep - In Active Use)**
 
 #### Backend
+
 - **`app/api/template.py`** - Template-based document generation API
   - `POST /api/templates/<id>/generate` - Generates documents including certificates
   - `show_certificate_holder`, `show_named_insured`, `show_coverages` flags
@@ -32,6 +34,7 @@ Certificate generation has been **fully consolidated into the Document Template 
   - **STATUS**: ✅ **KEEP** - Core model
 
 #### Frontend
+
 - **`frontend-new/src/components/GenerateDocumentDialog.vue`** - Template-based generation UI
   - Multi-step wizard with certificate details step
   - Certificate holder and named insured selection
@@ -52,6 +55,7 @@ Certificate generation has been **fully consolidated into the Document Template 
 **Purpose**: Old certificate generation system using hardcoded templates
 
 **Routes to Remove**:
+
 1. `POST /api/terms/<term_id>/export/commercial_certificate` (lines 80-348)
    - Generates commercial certificates using `certifcateofliability.docx`
    - Hardcoded field mappings
@@ -92,6 +96,7 @@ Certificate generation has been **fully consolidated into the Document Template 
    - **Status**: Check if still used
 
 **Dependencies**:
+
 - Uses `app/export_utils.py` - Utility functions for old system
 - Uses `ExportedCertificate` model from `models.py`
 
@@ -104,6 +109,7 @@ Certificate generation has been **fully consolidated into the Document Template 
 **Purpose**: Utility functions for old certificate generation
 
 **Functions**:
+
 - `resolve_contact_payload()` - Resolves contact from payload
 - `flatten_contact_to_context()` - Flattens contact to template context
 - `safe_filename_part()` - Sanitizes filenames
@@ -113,6 +119,7 @@ Certificate generation has been **fully consolidated into the Document Template 
 - `convert_docx_to_pdf()` - Old PDF conversion (replaced)
 
 **Status**: 🟡 **PARTIAL REMOVAL**
+
 - Some functions may be used elsewhere
 - PDF conversion replaced by `template_service.py`
 - Check for other usages before removing
@@ -160,17 +167,20 @@ Certificate generation has been **fully consolidated into the Document Template 
 **Purpose**: Stored generated certificates from old system
 
 **Columns**:
+
 - `id`, `client_customer_code`, `policy_id`, `filename`
 - `certificate_holder_name`, `certificate_holder_id`
 - `file_path`, `file_size`, `mime_type`
 - `created_at`, `created_by`
 
 **Status**: 🟡 **EVALUATE**
+
 - Check if any certificates still reference this table
 - May need migration to `Document` table
 - Or keep for historical records
 
-**Recommendation**: 
+**Recommendation**:
+
 1. Check row count: `SELECT COUNT(*) FROM exported_certificate`
 2. If data exists, migrate to `Document` table
 3. Add migration script to copy records
@@ -183,23 +193,27 @@ Certificate generation has been **fully consolidated into the Document Template 
 **Old Template Files to Archive**:
 
 Located in `/docs`:
+
 - ✅ `certifcateofliability.docx` - Old commercial certificate template
 - ✅ `auto_binder.docx` - Old auto binder template
 - ✅ `home_binder.docx` - Old home binder template
 - ✅ `liability_slip.docx` - Old liability slip template
 
 Located in `/instance`:
+
 - ✅ `certifcateofliability.docx` - Duplicate
 - ✅ `auto_binder.docx` - Duplicate
 - ✅ `home_binder.docx` - Duplicate
 - ✅ `liability_slip.docx` - Duplicate
 
 **Status**: 🟡 **ARCHIVE** - Don't delete yet
+
 - These templates should be uploaded to new template system
 - After uploading, move to `/docs/backup/old-templates/`
 - Keep as reference for field mapping
 
 **Directories to Remove**:
+
 - `/instance/exported_certificates/` - Old certificate storage
 - `/docs/clientcertificates/` - Old certificate storage
 - ⚠️ **IMPORTANT**: Migrate any files first!
@@ -211,12 +225,14 @@ Located in `/instance`:
 ### **Phase 1: Verification** ✅ (Do This First)
 
 1. **Verify Template Upload**
+
    ```bash
    # Check if old templates are in new system
    SELECT name, category FROM document_template WHERE category LIKE '%certificate%' OR category LIKE '%binder%';
    ```
 
 2. **Check API Usage**
+
    ```bash
    # Search for old endpoint usage in frontend
    cd frontend-new
@@ -224,6 +240,7 @@ Located in `/instance`:
    ```
 
 3. **Check ExportedCertificate Data**
+
    ```sql
    SELECT COUNT(*) FROM exported_certificate;
    SELECT * FROM exported_certificate ORDER BY created_at DESC LIMIT 5;
@@ -240,6 +257,7 @@ Located in `/instance`:
 ### **Phase 2: Frontend Cleanup** 🟨 (Safe to do now)
 
 **Remove Files**:
+
 ```bash
 cd frontend-new/src
 rm views/pages/certificates.vue
@@ -247,6 +265,7 @@ rm "views/pages/certificates - Copy.vue"
 ```
 
 **Update `api.js`**:
+
 ```javascript
 // Remove certificateApi.generate() function
 // Keep document CRUD if still used by document management
@@ -254,6 +273,7 @@ rm "views/pages/certificates - Copy.vue"
 ```
 
 **Update Routes** (if certificates.vue was routed):
+
 - Remove route from `router/index.js`
 - Update any navigation links
 
@@ -266,6 +286,7 @@ rm "views/pages/certificates - Copy.vue"
 **Step 1: Create Data Migration**
 
 Create migration script: `scripts/migration/migrate_exported_certificates.py`
+
 ```python
 """
 Migrate ExportedCertificate records to Document table
@@ -275,7 +296,7 @@ from models import db, ExportedCertificate, Document, DocumentCategory
 def migrate():
     # Get or create category
     category = DocumentCategory.query.filter_by(name='CERTIFICATE').first()
-    
+
     # Migrate records
     certs = ExportedCertificate.query.all()
     for cert in certs:
@@ -298,7 +319,7 @@ def migrate():
             })
         )
         db.session.add(doc)
-    
+
     db.session.commit()
     print(f"Migrated {len(certs)} certificates")
 ```
@@ -306,6 +327,7 @@ def migrate():
 **Step 2: Remove documents.py Blueprint**
 
 1. Comment out blueprint registration in `app/__init__.py`:
+
    ```python
    # from .documents import documents_bp
    # app.register_blueprint(documents_bp)
@@ -326,6 +348,7 @@ grep -r "from.*export_utils import\|import.*export_utils" app/
 ```
 
 If only used by documents.py:
+
 ```bash
 rm app/export_utils.py
 ```
@@ -354,6 +377,7 @@ def downgrade():
 ### **Phase 4: File System Cleanup** 🟦 (After Phase 3)
 
 **Archive Old Templates**:
+
 ```bash
 mkdir -p docs/backup/old-templates
 mv docs/certifcateofliability.docx docs/backup/old-templates/
@@ -368,6 +392,7 @@ mv instance/liability_slip.docx docs/backup/old-templates/
 ```
 
 **Archive Old Certificate Storage** (after verifying migration):
+
 ```bash
 # If exported_certificates has files
 mkdir -p docs/backup/old-exports
@@ -388,6 +413,7 @@ rmdir docs/clientcertificates
 Before removing any code, verify:
 
 ### ✅ **Template System Tests**
+
 - [ ] Upload certificate template via UI
 - [ ] Configure field mappings for certificate
 - [ ] Set show_certificate_holder = true
@@ -397,6 +423,7 @@ Before removing any code, verify:
 - [ ] Download generated certificate
 
 ### ✅ **Data Migration Tests**
+
 - [ ] Run migration script in dev
 - [ ] Verify all records migrated
 - [ ] Check file paths still valid
@@ -404,13 +431,15 @@ Before removing any code, verify:
 - [ ] Test document downloads after migration
 
 ### ✅ **Backend Tests**
-- [ ] Remove documents_bp from __init__.py
+
+- [ ] Remove documents_bp from **init**.py
 - [ ] Start application - no import errors
 - [ ] Test template generation API
 - [ ] Check logs for errors
 - [ ] Verify no 404s in frontend
 
 ### ✅ **Frontend Tests**
+
 - [ ] Remove old certificate pages
 - [ ] Check router for broken routes
 - [ ] Test document generation via templates
@@ -424,12 +453,14 @@ Before removing any code, verify:
 If issues arise:
 
 1. **Rollback Phase 2 (Frontend)**:
+
    ```bash
    git checkout HEAD -- frontend-new/src/views/pages/certificates.vue
    git checkout HEAD -- frontend-new/src/services/api.js
    ```
 
 2. **Rollback Phase 3 (Backend)**:
+
    ```bash
    git checkout HEAD -- app/__init__.py
    git checkout HEAD -- app/documents.py

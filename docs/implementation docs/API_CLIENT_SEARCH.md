@@ -86,5 +86,6 @@ Response:
   - `GET /api/clients/{customer_code}?include=policies,events`
 
 Notes:
-- `events` are included *inside* policies (policy events), not as a top-level client field.
+
+- `events` are included _inside_ policies (policy events), not as a top-level client field.
 - If Todos are removed in the backend, do **not** request `include=todos`.

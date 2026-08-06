@@ -70,15 +70,15 @@ Fixed during Phase 1 (build was broken). All 6 files had `.raw` removed.
 
 100 files updated via PowerShell bulk replace + `npx vuetify-codemods`.
 
-| Old | New |
-|---|---|
-| `text-h1` – `text-h3` | `text-display-large/medium/small` |
-| `text-h4` – `text-h6` | `text-headline-large/medium/small` |
-| `text-body-1`, `text-subtitle-1` | `text-body-large` |
-| `text-body-2` | `text-body-medium` |
-| `text-caption` | `text-body-small` |
-| `text-subtitle-2` | `text-label-large` |
-| `text-overline` | `text-label-small` |
+| Old                              | New                                |
+| -------------------------------- | ---------------------------------- |
+| `text-h1` – `text-h3`            | `text-display-large/medium/small`  |
+| `text-h4` – `text-h6`            | `text-headline-large/medium/small` |
+| `text-body-1`, `text-subtitle-1` | `text-body-large`                  |
+| `text-body-2`                    | `text-body-medium`                 |
+| `text-caption`                   | `text-body-small`                  |
+| `text-subtitle-2`                | `text-label-large`                 |
+| `text-overline`                  | `text-label-small`                 |
 
 - [x] Run `npx vuetify-codemods` in `frontend-new/`
 - [x] PowerShell bulk replace for remaining files

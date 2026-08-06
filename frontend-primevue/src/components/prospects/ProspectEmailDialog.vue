@@ -9,7 +9,9 @@
     <div class="flex flex-col gap-4 pt-1">
       <!-- To -->
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">To</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          >To</label
+        >
         <InputText v-model="form.to" class="w-full" placeholder="recipient@example.com" />
       </div>
 
@@ -34,7 +36,9 @@
 
       <!-- Subject -->
       <div>
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Subject</label>
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+          >Subject</label
+        >
         <InputText v-model="form.subject" class="w-full" placeholder="Email subject" />
       </div>
 
@@ -43,7 +47,8 @@
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
           Body
           <span class="text-xs text-surface-400 font-normal normal-case tracking-normal ml-2">
-            Variables: {name} {first_name} {x_date} {current_insurer} {quoted_premium} {lob} {days_remaining}
+            Variables: {name} {first_name} {x_date} {current_insurer} {quoted_premium} {lob}
+            {days_remaining}
           </span>
         </label>
         <Textarea
@@ -56,12 +61,15 @@
       </div>
 
       <!-- Re-X-Date toggle -->
-      <div class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+      <div
+        class="flex items-center justify-between rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5"
+      >
         <div>
           <p class="text-sm font-semibold text-surface-900 m-0">Advance X-Date to next year</p>
           <p class="text-xs text-surface-500 m-0">
             Updates this quote's X-date to
-            <strong>{{ nextYearXDate }}</strong> after sending so it resurfaces automatically next year.
+            <strong>{{ nextYearXDate }}</strong> after sending so it resurfaces automatically next
+            year.
           </p>
         </div>
         <ToggleSwitch v-model="reXDate" />
@@ -112,7 +120,10 @@ const emit = defineEmits<{ "update:modelValue": [val: boolean]; sent: [] }>();
 
 const toast = useToast();
 const visible = ref(props.modelValue);
-watch(() => props.modelValue, (v) => (visible.value = v));
+watch(
+  () => props.modelValue,
+  (v) => (visible.value = v),
+);
 watch(visible, (v) => emit("update:modelValue", v));
 
 const sending = ref(false);
@@ -145,9 +156,10 @@ const templateOptions = computed(() =>
 function buildContext() {
   const r = props.record;
   const p = r.prospect;
-  const qp = r.quoted_premium != null
-    ? ` at $${Number(r.quoted_premium).toLocaleString("en-CA", { minimumFractionDigits: 2 })}`
-    : "";
+  const qp =
+    r.quoted_premium != null
+      ? ` at $${Number(r.quoted_premium).toLocaleString("en-CA", { minimumFractionDigits: 2 })}`
+      : "";
   return {
     name: p.display_name ?? "",
     first_name: (p as unknown as { first_name?: string }).first_name ?? p.display_name ?? "",
@@ -158,7 +170,7 @@ function buildContext() {
     quoted_premium: r.quoted_premium != null ? `$${Number(r.quoted_premium).toFixed(2)}` : "",
     quoted_premium_line: qp,
     lob: r.lob?.toUpperCase() ?? "",
-    broker_name: "",  // User fills this in the template
+    broker_name: "", // User fills this in the template
   };
 }
 
@@ -208,7 +220,7 @@ watch(visible, async (open) => {
     const tpl = templates.value.find((t) => t.key === selectedTemplateKey.value);
     if (tpl) {
       form.value.subject = substituteVars(tpl.subject);
-      form.value.body    = substituteVars(tpl.body);
+      form.value.body = substituteVars(tpl.body);
     }
   }
 });
@@ -216,13 +228,13 @@ watch(visible, async (open) => {
 function onTemplateChange() {
   if (!selectedTemplateKey.value) {
     form.value.subject = "";
-    form.value.body    = "";
+    form.value.body = "";
     return;
   }
   const tpl = templates.value.find((t) => t.key === selectedTemplateKey.value);
   if (tpl) {
     form.value.subject = substituteVars(tpl.subject);
-    form.value.body    = substituteVars(tpl.body);
+    form.value.body = substituteVars(tpl.body);
   }
 }
 
@@ -237,7 +249,12 @@ function reset() {
 async function copyBody() {
   try {
     await navigator.clipboard.writeText(form.value.body);
-    toast.add({ severity: "success", summary: "Copied", detail: "Body copied to clipboard", life: 2000 });
+    toast.add({
+      severity: "success",
+      summary: "Copied",
+      detail: "Body copied to clipboard",
+      life: 2000,
+    });
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not copy", life: 3000 });
   }

@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# pnpm is the only supported package manager for this project (matches production Dockerfile).
+# package-lock.json must not be committed - pnpm-lock.yaml is the single source of truth.
+package-lock.json
+yarn.lock
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

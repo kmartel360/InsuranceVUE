@@ -92,7 +92,9 @@
       <div
         v-if="form.lob === 'auto' || form.lob === 'home'"
         class="rounded-lg border-2 border-dashed transition-colors p-4 text-center"
-        :class="isDragging ? 'border-primary bg-primary/[0.04]' : 'border-surface-300 bg-surface-50'"
+        :class="
+          isDragging ? 'border-primary bg-primary/[0.04]' : 'border-surface-300 bg-surface-50'
+        "
         @dragover.prevent="isDragging = true"
         @dragleave.prevent="isDragging = false"
         @drop.prevent="onDrop"
@@ -168,7 +170,13 @@ import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
-import { prospectsApi, type ProspectQuote, type ProspectQuoteInput, type QuoteLob, type QuoteStatus } from "@/services/prospectsApi";
+import {
+  prospectsApi,
+  type ProspectQuote,
+  type ProspectQuoteInput,
+  type QuoteLob,
+  type QuoteStatus,
+} from "@/services/prospectsApi";
 import { api } from "@/services/api";
 
 const props = defineProps<{
@@ -187,7 +195,10 @@ const emit = defineEmits<{
 const toast = useToast();
 
 const visible = ref(props.modelValue);
-watch(() => props.modelValue, (v) => (visible.value = v));
+watch(
+  () => props.modelValue,
+  (v) => (visible.value = v),
+);
 watch(visible, (v) => emit("update:modelValue", v));
 
 const isEdit = ref(false);
@@ -283,7 +294,12 @@ function onDrop(event: DragEvent) {
   const file = event.dataTransfer?.files?.[0];
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".pdf")) {
-    toast.add({ severity: "warn", summary: "Wrong file type", detail: "Please drop a PDF file", life: 3000 });
+    toast.add({
+      severity: "warn",
+      summary: "Wrong file type",
+      detail: "Please drop a PDF file",
+      life: 3000,
+    });
     return;
   }
   importPdf(file);
@@ -317,10 +333,20 @@ async function importPdf(file: File) {
         }
       }
       importedFilename.value = file.name;
-      toast.add({ severity: "success", summary: "Imported", detail: `Extracted data from ${file.name}`, life: 3000 });
+      toast.add({
+        severity: "success",
+        summary: "Imported",
+        detail: `Extracted data from ${file.name}`,
+        life: 3000,
+      });
     }
   } catch {
-    toast.add({ severity: "error", summary: "Import Failed", detail: "Could not parse the PDF", life: 4000 });
+    toast.add({
+      severity: "error",
+      summary: "Import Failed",
+      detail: "Could not parse the PDF",
+      life: 4000,
+    });
   } finally {
     importing.value = false;
   }

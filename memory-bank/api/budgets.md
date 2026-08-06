@@ -3,10 +3,12 @@
 Base path: `/api/budgets`
 
 ## Auth
+
 - Requires JWT-loaded user (`g.current_user_id`) via backend middleware.
 - If unauthenticated: returns **401** `{ "error": "Authentication required" }`
 
 Example error (401):
+
 ```json
 {
   "error": "Authentication required",
@@ -15,7 +17,9 @@ Example error (401):
 ```
 
 ## GET /api/budgets
+
 Query params:
+
 - `include_monthly=true|false` (default `false`)
 - `year` or advanced filters: `filter[year_eq]=2024`, etc.
 - Pagination is **optional**.
@@ -25,6 +29,7 @@ Query params:
 This dual shape is a common integration pitfall.
 
 Example response (200, raw array; no pagination):
+
 ```json
 [
   {
@@ -44,6 +49,7 @@ Example response (200, raw array; no pagination):
 ```
 
 Example response (200, paginated wrapper):
+
 ```json
 {
   "data": [],
@@ -57,11 +63,14 @@ Example response (200, paginated wrapper):
 ```
 
 ## GET /api/budgets/{id}
+
 - Query param: `include_monthly=true|false` (default `true`)
 
 ## POST /api/budgets
+
 Creates a budget and 12 monthly rows.
 Request body fields:
+
 - `category` (required)
 - `year` (required)
 - `tax_category_id` (optional)
@@ -70,6 +79,7 @@ Request body fields:
 - `initial_amount` (optional) applied to all 12 months
 
 Example request:
+
 ```json
 {
   "category": "Docs Example",
@@ -81,6 +91,7 @@ Example request:
 ```
 
 Example response (201):
+
 ```json
 {
   "category": "Docs Example",
@@ -208,23 +219,29 @@ Example response (201):
 ```
 
 ## PUT /api/budgets/{id}
+
 Updates budget metadata only (not monthly amounts).
 
 ## PUT /api/budgets/{id}/monthly/{month}
+
 - `month` must be 1..12
 - Query param: `rollover=true|false` (default `false`)
 - Request body: `{ "amount": number, "notes"?: string }`
 
 ## DELETE /api/budgets/{id}
+
 Deletes budget and monthly records.
 
 Returns `204 No Content` on success.
 
 ## POST /api/budgets/copy-year
+
 Request body: `{ "from_year": 2024, "to_year": 2025 }`
+
 - Returns **409** if `to_year` already has budgets.
 
 Example error (409):
+
 ```json
 {
   "error": "Budget items already exist for year 2028",
@@ -233,13 +250,16 @@ Example error (409):
 ```
 
 ## GET /api/budgets/projection/{year}
+
 Returns a wrapper object:
+
 - `is_projection: boolean`
 - `budgets: []`
-If budgets exist for that year, returns actual budgets. Otherwise, projects from `year-1`.
+  If budgets exist for that year, returns actual budgets. Otherwise, projects from `year-1`.
 
 Notes: Implementation is in [app/api/budget.py](../../app/api/budget.py).
 
 ## Common failure modes
+
 - Decoder expects an object but receives an array (or vice versa) depending on whether `page`/`limit` was sent.
 - Assuming `POST /api/budgets` returns only the budget row; it includes a `monthly` array by default.

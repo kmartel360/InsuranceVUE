@@ -17,6 +17,7 @@ APIFairy is configured and functional. Swagger UI is available at `/apidocs`. Th
 ## Schema Status
 
 ### ✅ Existing Schemas (14 total)
+
 Located in `app/api/schemas.py`:
 
 1. ClientSchema
@@ -37,6 +38,7 @@ Located in `app/api/schemas.py`:
 ### ⚠️ Missing Schemas (10+ needed)
 
 Based on models.py, these entities need schemas:
+
 - ReferralSchema (referrer_customer_code, prospect_name, prospect_phone, prospect_email, status)
 - EmailTemplateSchema (name, subject, body, category, is_active)
 - TaxCategorySchema (name, description, parent_category_id)
@@ -53,12 +55,14 @@ Based on models.py, these entities need schemas:
 ## Decorator Coverage Analysis
 
 ### Summary Statistics
+
 - **Total Files:** 24
 - **Total Routes:** ~145
 - **Routes with Decorators:** ~22 (15%)
 - **Goal:** 100% coverage
 
 ### ✅ Fully Implemented (1 file)
+
 1. **todo.py** - 5/5 routes (100%)
    - Uses @response, @body, @other_responses correctly
 
@@ -97,6 +101,7 @@ Based on models.py, these entities need schemas:
 ### ❌ Not Implemented (16 files)
 
 **Priority 1 - Core CRUD APIs (High Impact):**
+
 1. **client.py** - 11 routes, 0 decorators
    - GET /clients, POST /clients, PUT /clients/:code, DELETE /clients/:code
    - Most critical - used by entire frontend
@@ -115,23 +120,9 @@ Based on models.py, these entities need schemas:
    - System configuration management
    - Schema needed
 
-**Priority 2 - Business Logic APIs:**
-5. **insurance_company.py** - 8 routes
-6. **contact.py** - 5 routes
-7. **policy_event.py** - 4 routes
-8. **policy_type.py** - 2 routes
-9. **tax.py** - 3 routes
-10. **data_integrity.py** - 1 route
-11. **vehicle_expense.py** - 2 routes
-12. **home_office_expense.py** - 2 routes
+**Priority 2 - Business Logic APIs:** 5. **insurance_company.py** - 8 routes 6. **contact.py** - 5 routes 7. **policy_event.py** - 4 routes 8. **policy_type.py** - 2 routes 9. **tax.py** - 3 routes 10. **data_integrity.py** - 1 route 11. **vehicle_expense.py** - 2 routes 12. **home_office_expense.py** - 2 routes
 
-**Priority 3 - Separate Blueprints (Different pattern):**
-13. **user_management.py** (bp) - 10+ routes
-14. **email_template.py** (bp) - 5 routes
-15. **referral.py** (referral_bp) - 5 routes
-16. **renewals.py** (renewals_bp) - 1 route
-17. **template.py** (template_bp) - 6 routes
-18. **tax_profile.py** - 5 routes
+**Priority 3 - Separate Blueprints (Different pattern):** 13. **user_management.py** (bp) - 10+ routes 14. **email_template.py** (bp) - 5 routes 15. **referral.py** (referral_bp) - 5 routes 16. **renewals.py** (renewals_bp) - 1 route 17. **template.py** (template_bp) - 6 routes 18. **tax_profile.py** - 5 routes
 
 ## Implementation Guide
 
@@ -144,7 +135,7 @@ class ReferralSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.Referral
         load_instance = True
-    
+
     id = ma.auto_field(dump_only=True)
     referrer_customer_code = ma.auto_field(required=True)
     # ... add all fields from models.py
@@ -155,6 +146,7 @@ class ReferralSchema(ma.SQLAlchemySchema):
 ### Step 2: Add Decorators to Routes
 
 #### GET Single Resource
+
 ```python
 @api_bp.route('/resource/<int:id>', methods=['GET'])
 @response(resource_schema)
@@ -165,6 +157,7 @@ def get_resource(id):
 ```
 
 #### GET Collection (with pagination)
+
 ```python
 @api_bp.route('/resources', methods=['GET'])
 def get_resources():
@@ -174,6 +167,7 @@ def get_resources():
 ```
 
 #### POST Create
+
 ```python
 @api_bp.route('/resources', methods=['POST'])
 @body(resource_schema)
@@ -185,6 +179,7 @@ def create_resource(resource):
 ```
 
 #### PUT Update
+
 ```python
 @api_bp.route('/resources/<int:id>', methods=['PUT'])
 @body(resource_schema)
@@ -197,6 +192,7 @@ def update_resource(id, resource):
 ```
 
 #### DELETE
+
 ```python
 @api_bp.route('/resources/<int:id>', methods=['DELETE'])
 @other_responses({404: 'Resource not found'})
@@ -251,16 +247,19 @@ def create_setting(setting):
 ## Recommendations
 
 ### Option A: Complete Now
+
 - Block out 2 full days
 - Systematic file-by-file implementation
 - Immediate benefits for API consistency
 
 ### Option B: Defer to Week 2
+
 - Mark as "in-progress" but move to Week 2 tasks
 - Focus on more impactful Week 1 tasks (JSON migration, docs)
 - Return with fresh focus for systematic implementation
 
 ### Option C: Incremental Approach
+
 - Complete Priority 1 files only (client.py, document.py) - 3 hours
 - Leave remaining for Week 3-4
 - Get 80% of user-facing benefit with 20% effort

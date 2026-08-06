@@ -3,6 +3,7 @@
 **Goal:** Full conversion of the commercial applications wizard, dynamic form engine, and admin builder pages from Vuetify 3 (frontend-new) to PrimeVue 4 + Tailwind CSS v4 (frontend-primevue).
 
 **Decisions locked in:**
+
 - [x] Port the dynamic form engine (DynamicForm + DynamicRepeater + DynamicStep) — no static steps
 - [x] Replace both admin pages (VisualBuilder + ApplicationBuilder) with full parity
 - [x] Full port of Step 7 Coverage Schedule (150+ fields, 6 sections)
@@ -11,6 +12,7 @@
 ---
 
 ## Phase 1 — API Service Layer ✅
+
 > No dependencies. Start here.
 
 - [x] **1.1** Create `frontend-primevue/src/services/commercialApplicationsApi.ts`
@@ -41,6 +43,7 @@
 ---
 
 ## Phase 2 — Dynamic Form Engine Components
+
 > Depends on Phase 1. All four can be built in parallel.
 
 - [ ] **2.1** Create `frontend-primevue/src/components/wizard/DynamicForm.vue`
@@ -79,6 +82,7 @@
 ---
 
 ## Phase 3 — Commercial Application Wizard Page
+
 > Depends on Phases 1 and 2.
 
 - [ ] **3.1** Create `frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue`
@@ -99,6 +103,7 @@
 ---
 
 ## Phase 4 — Router Integration
+
 > Depends on Phase 3.
 
 - [ ] **4.1** Add route to `frontend-primevue/src/router/index.ts`
@@ -114,6 +119,7 @@
 ---
 
 ## Phase 5 — Admin Visual Builder Page (Full Replace)
+
 > Depends on Phase 1. Can run in parallel with Phase 3.
 
 - [ ] **5.1** Replace `frontend-primevue/src/pages/admin/VisualBuilderPage.vue`
@@ -132,6 +138,7 @@
 ---
 
 ## Phase 6 — Admin Application Builder Page (Full Replace)
+
 > Depends on Phase 1. Can run in parallel with Phase 3.
 
 - [ ] **6.1** Replace `frontend-primevue/src/pages/admin/ApplicationBuilderPage.vue`
@@ -150,6 +157,7 @@
 ---
 
 ## Phase 7 — ClientDetailPage Commercial Tab Enhancement
+
 > Depends on Phases 1 and 4. Minor changes only.
 
 - [x] **7.1** Modify `frontend-primevue/src/pages/clients/ClientDetailPage.vue`
@@ -184,32 +192,32 @@
 
 ## File Map
 
-| File | Action | Phase |
-|---|---|---|
-| `frontend-primevue/src/services/commercialApplicationsApi.ts` | CREATE | 1.1 |
-| `frontend-primevue/src/services/templateManagementApi.ts` | VERIFY/PATCH | 1.2 |
-| `frontend-primevue/src/components/wizard/DynamicForm.vue` | CREATE | 2.1 |
-| `frontend-primevue/src/components/wizard/DynamicRepeater.vue` | CREATE | 2.2 |
-| `frontend-primevue/src/components/wizard/DynamicStep.vue` | CREATE | 2.3 |
-| `frontend-primevue/src/components/wizard/CoverageStep.vue` | CREATE | 2.4 |
-| `frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue` | CREATE | 3.1 |
-| `frontend-primevue/src/router/index.ts` | MODIFY | 4.1 |
-| `frontend-primevue/src/pages/admin/VisualBuilderPage.vue` | REPLACE | 5.1 |
-| `frontend-primevue/src/pages/admin/ApplicationBuilderPage.vue` | REPLACE | 6.1 |
-| `frontend-primevue/src/pages/clients/ClientDetailPage.vue` | MINOR MODIFY | 7.1 |
+| File                                                                                      | Action       | Phase |
+| ----------------------------------------------------------------------------------------- | ------------ | ----- |
+| `frontend-primevue/src/services/commercialApplicationsApi.ts`                             | CREATE       | 1.1   |
+| `frontend-primevue/src/services/templateManagementApi.ts`                                 | VERIFY/PATCH | 1.2   |
+| `frontend-primevue/src/components/wizard/DynamicForm.vue`                                 | CREATE       | 2.1   |
+| `frontend-primevue/src/components/wizard/DynamicRepeater.vue`                             | CREATE       | 2.2   |
+| `frontend-primevue/src/components/wizard/DynamicStep.vue`                                 | CREATE       | 2.3   |
+| `frontend-primevue/src/components/wizard/CoverageStep.vue`                                | CREATE       | 2.4   |
+| `frontend-primevue/src/pages/commercial-applications/CommercialApplicationWizardPage.vue` | CREATE       | 3.1   |
+| `frontend-primevue/src/router/index.ts`                                                   | MODIFY       | 4.1   |
+| `frontend-primevue/src/pages/admin/VisualBuilderPage.vue`                                 | REPLACE      | 5.1   |
+| `frontend-primevue/src/pages/admin/ApplicationBuilderPage.vue`                            | REPLACE      | 6.1   |
+| `frontend-primevue/src/pages/clients/ClientDetailPage.vue`                                | MINOR MODIFY | 7.1   |
 
 ---
 
 ## Source Reference Files (read-only)
 
-| Source File | Used By |
-|---|---|
-| `frontend-new/src/views/commercial-applications/ApplicationWizard.vue` | Phase 3 |
-| `frontend-new/src/views/commercial-applications/steps/DynamicStep.vue` | Phase 2.3 |
-| `frontend-new/src/views/commercial-applications/steps/Step7Coverage.vue` | Phase 2.4 |
-| `frontend-new/src/components/DynamicForm.vue` | Phase 2.1 |
-| `frontend-new/src/components/DynamicRepeater.vue` | Phase 2.2 |
-| `frontend-new/src/views/admin/template-management/VisualBuilder.vue` | Phase 5 |
-| `frontend-new/src/views/admin/template-management/ApplicationBuilder.vue` | Phase 6 |
-| `app/api/commercial_application.py` | All phases (API reference) |
-| `app/api/template_management.py` | Phases 1.2, 2.3, 5, 6 |
+| Source File                                                               | Used By                    |
+| ------------------------------------------------------------------------- | -------------------------- |
+| `frontend-new/src/views/commercial-applications/ApplicationWizard.vue`    | Phase 3                    |
+| `frontend-new/src/views/commercial-applications/steps/DynamicStep.vue`    | Phase 2.3                  |
+| `frontend-new/src/views/commercial-applications/steps/Step7Coverage.vue`  | Phase 2.4                  |
+| `frontend-new/src/components/DynamicForm.vue`                             | Phase 2.1                  |
+| `frontend-new/src/components/DynamicRepeater.vue`                         | Phase 2.2                  |
+| `frontend-new/src/views/admin/template-management/VisualBuilder.vue`      | Phase 5                    |
+| `frontend-new/src/views/admin/template-management/ApplicationBuilder.vue` | Phase 6                    |
+| `app/api/commercial_application.py`                                       | All phases (API reference) |
+| `app/api/template_management.py`                                          | Phases 1.2, 2.3, 5, 6      |

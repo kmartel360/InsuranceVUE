@@ -77,17 +77,20 @@ Navigation Icons:
 ## Component Standards
 
 ### Buttons
+
 - Use Vuetify VBtn component
 - Primary actions: `color="primary"`
 - Destructive actions: `color="error"`
 - Always include icon for clarity
 
 ### Dialogs
+
 - Use Vuetify VDialog component
 - Max width: 600px for forms, 1200px for data tables
 - Always include close button in top-right
 
 ### Tables
+
 - Use Vuetify VDataTable component
 - Include search and pagination
 - Row actions should be in last column

@@ -3,16 +3,20 @@
 Base path: `/api/policy-types`
 
 ## Auth
+
 This endpoint is currently treated as **public** by the global auth allowlist (see [app/auth.py](../../app/auth.py)).
 
 The frontend still typically sends:
+
 - `Authorization: Bearer <token>`
 - `X-Operator: <string>`
 
 ## GET /api/policy-types
+
 Returns an array.
 
 Example response (200):
+
 ```json
 [
   {
@@ -31,27 +35,27 @@ Example response (200):
 ```
 
 ## POST /api/policy-types
+
 Required fields:
+
 - `name`
 - `commission_rate`
 
 Example error (400, missing required fields):
+
 ```json
 {
   "messages": {
     "json": {
-      "commission_rate": [
-        "Missing data for required field."
-      ],
-      "name": [
-        "Missing data for required field."
-      ]
+      "commission_rate": ["Missing data for required field."],
+      "name": ["Missing data for required field."]
     }
   }
 }
 ```
 
 Example request:
+
 ```json
 {
   "name": "Docs Policy Type bad043",
@@ -61,6 +65,7 @@ Example request:
 ```
 
 Example response (201):
+
 ```json
 {
   "commission_rate": "0.1250",
@@ -71,7 +76,9 @@ Example response (201):
 ```
 
 ## GET /api/policy-types/{id}
+
 Example response (200):
+
 ```json
 {
   "commission_rate": "0.1250",
@@ -82,25 +89,24 @@ Example response (200):
 ```
 
 ## PUT /api/policy-types/{id}
+
 Gotcha: `PUT` is schema-validated and expects a **full body**.
 
 Example error (400, partial body):
+
 ```json
 {
   "messages": {
     "json": {
-      "commission_rate": [
-        "Missing data for required field."
-      ],
-      "name": [
-        "Missing data for required field."
-      ]
+      "commission_rate": ["Missing data for required field."],
+      "name": ["Missing data for required field."]
     }
   }
 }
 ```
 
 Example request (full body):
+
 ```json
 {
   "name": "Docs Policy Type bad043",
@@ -110,6 +116,7 @@ Example request (full body):
 ```
 
 Example response (200):
+
 ```json
 {
   "commission_rate": "0.1250",
@@ -120,6 +127,7 @@ Example response (200):
 ```
 
 ## DELETE /api/policy-types/{id}
+
 Returns `204 No Content` on success.
 
 Source: [app/api/policy_type.py](../../app/api/policy_type.py).

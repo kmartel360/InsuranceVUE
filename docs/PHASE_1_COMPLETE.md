@@ -44,6 +44,7 @@ INFO  [alembic.runtime.migration] Running upgrade commission_001 -> modify_exist
 ### ✅ Task 1.3: Added Python Models
 
 Added 5 new model classes to `models.py`:
+
 - **Brokerage** (371 lines of code)
 - **Branch** (264 lines of code)
 - **CommissionStructure** (201 lines of code)
@@ -51,6 +52,7 @@ Added 5 new model classes to `models.py`:
 - **CommissionCompanyAgreement** (118 lines of code)
 
 Also updated existing models:
+
 - **User**: Added 18 new fields for organizational structure
 - **Policy**: Added 3 new fields for branch tracking
 - **PolicyEvent**: Added 2 new fields for commission tracking
@@ -60,6 +62,7 @@ Also updated existing models:
 **File:** `scripts/database/seed_default_organization.py`
 
 Creates:
+
 - 1 default brokerage ("Default Brokerage")
 - 1 default branch ("Main Office", code: MAIN)
 - 1 default commission structure ("Standard 10/25/65")
@@ -68,6 +71,7 @@ Creates:
 ### ✅ Task 1.5: Ran Seed Script
 
 **Results:**
+
 ```
 Created:
   * Brokerage:   Default Brokerage (ID: 1)
@@ -86,6 +90,7 @@ Commission Structure Details:
 ### ✅ Task 1.6: Verified Database
 
 **Verification Query Results:**
+
 - Brokerages: 1
 - Branches: 1
 - Structures: 1
@@ -97,36 +102,38 @@ Commission Structure Details:
 
 ### New Tables Created
 
-| Table | Rows | Purpose |
-|-------|------|---------|
-| brokerages | 1 | Top-level organization |
-| branches | 1 | Office/location entities |
-| user_branch_access | 0 | Multi-branch access control |
-| branch_performance_targets | 0 | Monthly performance tracking |
-| commission_structures | 1 | Three-way split definitions |
-| commission_calculations | 0 | Audit trail of calculations |
-| commission_company_agreements | 0 | Insurance company rates |
-| commission_overrides | 0 | Manual adjustments |
+| Table                         | Rows | Purpose                      |
+| ----------------------------- | ---- | ---------------------------- |
+| brokerages                    | 1    | Top-level organization       |
+| branches                      | 1    | Office/location entities     |
+| user_branch_access            | 0    | Multi-branch access control  |
+| branch_performance_targets    | 0    | Monthly performance tracking |
+| commission_structures         | 1    | Three-way split definitions  |
+| commission_calculations       | 0    | Audit trail of calculations  |
+| commission_company_agreements | 0    | Insurance company rates      |
+| commission_overrides          | 0    | Manual adjustments           |
 
 ### Modified Tables
 
-| Table | Fields Added | Purpose |
-|-------|-------------|---------|
-| users | 18 | Organizational structure, employment, licensing, compensation, permissions |
-| policy | 3 | Branch tracking |
-| policy_event | 2 | Commission calculation tracking |
+| Table        | Fields Added | Purpose                                                                    |
+| ------------ | ------------ | -------------------------------------------------------------------------- |
+| users        | 18           | Organizational structure, employment, licensing, compensation, permissions |
+| policy       | 3            | Branch tracking                                                            |
+| policy_event | 2            | Commission calculation tracking                                            |
 
 ---
 
 ## Key Features Implemented
 
 ### ✅ Three-Way Commission Split
+
 - Brokerage: 10%
 - Branch: 25%
 - Agent: 65%
 - **Total: 100%** (enforced by database constraint)
 
 ### ✅ Organizational Hierarchy
+
 ```
 Brokerage (Default Brokerage)
   └── Branch (Main Office)
@@ -138,12 +145,14 @@ Brokerage (Default Brokerage)
 ```
 
 ### ✅ Flexible Structure System
+
 - **Default structure:** Applied to all new policies
 - **Branch-specific:** Can override per branch
 - **User-specific:** Can override per agent
 - **Transaction-type-specific:** Different splits for NBS vs RWL
 
 ### ✅ Priority System
+
 1. User-specific structure (highest priority)
 2. Branch-specific structure
 3. Default structure (fallback)
@@ -153,12 +162,14 @@ Brokerage (Default Brokerage)
 ## Files Created/Modified
 
 ### New Files (4)
+
 1. `migrations/versions/20260217_001_add_organizational_structure.py` (157 lines)
 2. `migrations/versions/20260217_002_add_commission_system.py` (186 lines)
 3. `migrations/versions/20260217_003_modify_existing_tables.py` (143 lines)
 4. `scripts/database/seed_default_organization.py` (206 lines)
 
 ### Modified Files (1)
+
 1. `models.py` (+1,113 lines)
    - Added 5 new model classes
    - Updated 3 existing models
@@ -169,12 +180,15 @@ Brokerage (Default Brokerage)
 ## Technical Highlights
 
 ### ✅ Check Constraint
+
 ```sql
 CHECK (brokerage_percentage + branch_percentage + user_percentage = 100.00)
 ```
+
 Ensures splits always total 100%.
 
 ### ✅ Foreign Key Relationships
+
 - Brokerage → Branches (1:N)
 - Branch → Users (1:N)
 - Branch → Policies (1:N)
@@ -182,6 +196,7 @@ Ensures splits always total 100%.
 - User → CommissionStructure (default)
 
 ### ✅ Indexes Added
+
 - `ix_users_branch_level` (branch_id, user_level)
 - `ix_policy_branch_date` (branch_id, start_date)
 - `ix_commission_structures_active` (is_active, effective_date)
@@ -191,26 +206,28 @@ Ensures splits always total 100%.
 
 ## Migration Statistics
 
-| Metric | Count |
-|--------|-------|
-| Tables Created | 8 |
-| Tables Modified | 3 |
-| Columns Added | 23 |
-| Indexes Created | 18 |
-| Foreign Keys Added | 14 |
-| Check Constraints Added | 1 |
-| Total Migration Lines | 486 |
+| Metric                  | Count |
+| ----------------------- | ----- |
+| Tables Created          | 8     |
+| Tables Modified         | 3     |
+| Columns Added           | 23    |
+| Indexes Created         | 18    |
+| Foreign Keys Added      | 14    |
+| Check Constraints Added | 1     |
+| Total Migration Lines   | 486   |
 
 ---
 
 ## Rollback Capability
 
 All migrations have complete `downgrade()` functions that:
+
 - Drop tables in reverse order
 - Remove foreign keys before dropping tables
 - Preserve data integrity
 
 **To rollback:**
+
 ```bash
 flask db downgrade -1  # Rollback one migration
 flask db downgrade org_structure_001  # Rollback to specific revision
@@ -246,16 +263,20 @@ flask db downgrade org_structure_001  # Rollback to specific revision
 ## Known Issues / Notes
 
 ### ⚠️ Deprecation Warnings
+
 The seed script uses `datetime.utcnow()` which is deprecated in Python 3.13. Should be updated to `datetime.now(datetime.UTC)` in the future.
 
 ### ℹ️ Backward Compatibility
+
 - All new fields are nullable
 - Existing code continues to work
 - PolicyEvent.AGENT_COMMISSION_SHARE still exists (0.65)
 - Will be replaced by CommissionCalculator in Phase 2
 
 ### ℹ️ User Assignment
+
 All existing users were assigned to:
+
 - Brokerage ID: 1 (Default Brokerage)
 - Branch ID: 1 (Main Office)
 - User level: `agent` (or `corporate` if is_admin=True)
@@ -270,7 +291,7 @@ All existing users were assigned to:
 ✅ Foreign keys enforced  
 ✅ Check constraint works (100% total required)  
 ✅ Relationships work correctly  
-✅ Data verified in database  
+✅ Data verified in database
 
 ---
 

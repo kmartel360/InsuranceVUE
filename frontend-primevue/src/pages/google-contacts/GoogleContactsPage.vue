@@ -548,9 +548,7 @@ async function syncContacts() {
     const parts = [`${created} new contact${created !== 1 ? "s" : ""}`, `${updated} updated`];
     if (deleted > 0) parts.push(`${deleted} removed (deleted on Google)`);
     if (unlinked_members > 0) {
-      parts.push(
-        `${unlinked_members} member${unlinked_members !== 1 ? "s" : ""} unlinked`,
-      );
+      parts.push(`${unlinked_members} member${unlinked_members !== 1 ? "s" : ""} unlinked`);
     }
     toast.add({
       severity: unlinked_members > 0 ? "warn" : "success",
