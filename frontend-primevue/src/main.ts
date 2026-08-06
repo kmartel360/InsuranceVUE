@@ -1,3 +1,4 @@
+// build: 2026.08.06
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import PrimeVue from "primevue/config";

@@ -1,3 +1,4 @@
+# v2026.08.06
 from flask import Flask, request
 from .config import Config
 from .extensions import db, migrate, ma, cors, admin, sess, apifairy, limiter
