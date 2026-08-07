@@ -227,11 +227,16 @@ class CommercialApplicationGenerator:
                     base_name = clean_field_name.replace('chk_', '') if clean_field_name.startswith('chk_') else clean_field_name
                     
                     for option in options:
+                        # Options may be plain strings or {label, value} dicts (from VisualBuilder)
+                        if isinstance(option, dict):
+                            option_str = str(option.get('value', option.get('label', '')))
+                        else:
+                            option_str = str(option)
                         # Normalize option to match placeholder format
-                        option_normalized = option.lower().replace(' ', '_').replace('-', '_')
+                        option_normalized = option_str.lower().replace(' ', '_').replace('-', '_')
                         option_placeholder = f'chk_{base_name}_{option_normalized}'
                         # Check if this option matches the selected value
-                        is_selected = str(value).lower() == option.lower() if value else False
+                        is_selected = str(value).lower() == option_str.lower() if value else False
                         replacements[f'{{{{{option_placeholder}}}}}'] = self._format_checkbox(is_selected)
                 elif field_type == 'select' and clean_field_name.endswith('_yes_no'):
                     # Handle Yes/No fields with separate checkboxes

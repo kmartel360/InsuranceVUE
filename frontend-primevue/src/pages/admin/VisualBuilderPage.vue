@@ -324,7 +324,10 @@ const openComponentDialog = (existing?: LibraryComponent) => {
       showConditions?: boolean;
     })[];
     hydratedFields.forEach((f) => {
-      if (Array.isArray(f.options)) f.optionsStr = f.options.map((o) => o.value).join(", ");
+      if (Array.isArray(f.options))
+        f.optionsStr = f.options
+          .map((o) => (typeof o === "string" ? o : (o.value ?? o.label ?? "")))
+          .join(", ");
     });
     componentData.value = copy as typeof componentData.value;
   } else {
