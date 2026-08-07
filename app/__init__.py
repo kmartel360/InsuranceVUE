@@ -1,5 +1,8 @@
 # v2026.08.06
 import logging
+import os
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from flask import Flask, request
 from .config import Config
@@ -9,10 +12,45 @@ import click
 logger = logging.getLogger(__name__)
 
 
+def _configure_logging(app: Flask) -> None:
+    """Attach a rotating file handler to the root logger, writing to instance/logs/app.log."""
+    log_dir = Path(app.instance_path) / 'logs'
+    log_dir.mkdir(parents=True, exist_ok=True)
+
+    log_level = getattr(logging, app.config.get('LOG_LEVEL', 'WARNING').upper(), logging.WARNING)
+
+    formatter = logging.Formatter(
+        '%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
+    )
+
+    file_handler = RotatingFileHandler(
+        log_dir / 'app.log',
+        maxBytes=2 * 1024 * 1024,  # 2 MB per file
+        backupCount=5,
+        encoding='utf-8',
+    )
+    file_handler.setFormatter(formatter)
+    file_handler.setLevel(log_level)
+
+    # Attach to root so every logger in the app writes here
+    root = logging.getLogger()
+    root.setLevel(log_level)
+    root.addHandler(file_handler)
+
+    # Gunicorn already owns a stderr handler — also forward its error log here
+    gunicorn_error = logging.getLogger('gunicorn.error')
+    gunicorn_error.addHandler(file_handler)
+
+    app.logger.info('Logging initialised → %s/app.log (level=%s)', log_dir, logging.getLevelName(log_level))
+
+
 def create_app(config_object=Config):
     app = Flask(__name__)
     app.config.from_object(config_object)
-    
+
+    _configure_logging(app)
+
     # Log configuration
     logger.debug("[CONFIG] MAX_CONTENT_LENGTH: %s", app.config.get('MAX_CONTENT_LENGTH'))
     logger.debug("[CONFIG] TEMPLATE_FOLDER: %s", app.config.get('TEMPLATE_FOLDER'))
@@ -308,5 +346,21 @@ def create_app(config_object=Config):
             except Exception as e:
                 db.session.rollback()
                 click.echo(f"\n✗ Error updating policies: {e}", err=True)
+
+    @app.errorhandler(Exception)
+    def handle_unhandled_exception(exc):
+        """Log every unhandled exception with a full traceback, then return a JSON 500."""
+        import traceback as _tb
+        from flask import jsonify as _jsonify
+        app.logger.error(
+            'Unhandled exception on %s %s\n%s',
+            request.method, request.path,
+            _tb.format_exc(),
+        )
+        # Don't swallow HTTP exceptions (404, 405, …) — re-raise them
+        from werkzeug.exceptions import HTTPException
+        if isinstance(exc, HTTPException):
+            return exc
+        return _jsonify({'success': False, 'error': str(exc)}), 500
 
     return app

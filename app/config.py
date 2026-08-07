@@ -63,6 +63,10 @@ class Config:
     # Google Maps — server-side Places API proxy key
     GOOGLE_MAPS_KEY = os.getenv('GOOGLE_MAPS_KEY', '')
 
+    # Logging — written to instance/logs/app.log (volume-mounted, readable on host)
+    # Set LOG_LEVEL=DEBUG in .env or docker-compose env to get verbose output
+    LOG_LEVEL = os.getenv('LOG_LEVEL', 'WARNING')
+
     # Google Calendar OAuth2
     GOOGLE_CLIENT_ID     = os.getenv('GOOGLE_CLIENT_ID', '')
     GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')

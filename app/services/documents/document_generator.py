@@ -418,8 +418,8 @@ class CommercialApplicationGenerator:
         # Build replacements dynamically from database fields
         replacements = self._build_replacements_from_database(application.application_type_id, form_data)
 
-        # ── PDF AcroForm path ─────────────────────────────────────────────────
-        is_pdf = getattr(template, 'template_type', 'docx') == 'pdf_form'
+        # Detect file type from extension — more reliable than a DB column that may not be set
+        is_pdf = template_path.suffix.lower() == '.pdf'
         if is_pdf:
             from app.utils.documents.template_service import TemplateService
 

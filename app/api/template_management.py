@@ -735,18 +735,24 @@ def create_application_type():
                     
                     current_app.logger.info(f"Saving file to: {file_path}")
                     file.save(str(file_path))
-                    
+
                     # Get file size
                     file_size = os.path.getsize(str(file_path))
                     current_app.logger.info(f"File saved, size: {file_size}")
-                    
+
+                    _ext = Path(filename).suffix.lower()
+                    _is_pdf = _ext == '.pdf'
+                    _mime = 'application/pdf' if _is_pdf else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                    _ttype = 'pdf_form' if _is_pdf else 'docx'
+
                     # Create CommAppDocumentTemplate record
                     doc_template = models.CommAppDocumentTemplate(
                         name=f"{name} Template",
                         description=f"Template for {name}",
                         file_path=str(file_path),
                         file_size=file_size,
-                        mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        mime_type=_mime,
+                        template_type=_ttype,
                         category='commercial_application',
                         is_active=True
                     )

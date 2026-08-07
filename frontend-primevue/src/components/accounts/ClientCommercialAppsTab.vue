@@ -2,6 +2,7 @@
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import { api } from "@/services/api";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
 import { formatDate } from "@/utils/formatters";
@@ -9,6 +10,7 @@ import { formatDate } from "@/utils/formatters";
 const props = defineProps<{ customerCode: string }>();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 
 interface CommercialApp {
   id: number;
@@ -77,6 +79,26 @@ async function duplicateApp(app: CommercialApp) {
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Duplicate failed", life: 3000 });
   }
+}
+
+function deleteApp(app: CommercialApp) {
+  confirm.require({
+    message: `Delete this ${appTypeLabel(app.application_type)} application? This cannot be undone.`,
+    header: "Delete Application",
+    icon: "pi pi-trash",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Delete", severity: "danger" },
+    accept: async () => {
+      try {
+        await commercialApplicationsApi.del(app.id);
+        toast.add({ severity: "success", summary: "Deleted", detail: "Application deleted", life: 3000 });
+        await load();
+      } catch (e: any) {
+        const msg = e?.response?.data?.error ?? "Delete failed";
+        toast.add({ severity: "error", summary: "Error", detail: msg, life: 5000 });
+      }
+    },
+  });
 }
 
 onMounted(load);
@@ -179,6 +201,16 @@ onMounted(load);
               severity="secondary"
               v-tooltip="'Duplicate'"
               @click="duplicateApp(a)"
+            />
+            <Button
+              v-if="a.status === 'draft'"
+              icon="pi pi-trash"
+              text
+              rounded
+              size="small"
+              severity="danger"
+              v-tooltip="'Delete'"
+              @click="deleteApp(a)"
             />
           </div>
         </template>
