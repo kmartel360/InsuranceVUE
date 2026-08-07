@@ -45,6 +45,16 @@ from app.services.section_processor import SectionProcessor, ApplicationProcesso
 template_mgmt_bp = Blueprint('template_management', __name__, url_prefix='/api/template-management')
 
 
+@template_mgmt_bp.before_request
+def _guard_writes():
+    """Require admin for all mutating requests; reads require only authentication."""
+    from flask import g, request as _req
+    from app.api.utils import require_admin, require_auth
+    if _req.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return require_admin()
+    return require_auth()
+
+
 # ============================================================================
 # COMMERCIAL DOCUMENT TEMPLATES
 # ============================================================================

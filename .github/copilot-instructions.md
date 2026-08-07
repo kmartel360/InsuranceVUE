@@ -227,6 +227,7 @@ Detailed per-module reference (data model, all routes, frontend files, key workf
 - [docs/modules/commissions.md](../docs/modules/commissions.md)
 - [docs/modules/templates.md](../docs/modules/templates.md)
 - [docs/modules/organizations.md](../docs/modules/organizations.md)
+- [docs/modules/commercial_application.md](../docs/modules/commercial_application.md)
 
 When working on a module, **read the doc first** — it contains the exact route list, model field names, and known gaps.
 

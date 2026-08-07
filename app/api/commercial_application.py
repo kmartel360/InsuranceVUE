@@ -150,11 +150,11 @@ def update_commercial_application(id):
         if app_type:
             application.application_type = app_type.code
     
-    # Update application_type if provided (legacy)
+    # Update application_type if provided (legacy) — validate against actual ApplicationType codes
     if 'application_type' in data and 'application_type_id' not in data:
-        valid_types = ['contractor_with_location', 'contractor_no_location']
-        if data['application_type'] not in valid_types:
-            return jsonify({'error': f'Invalid application_type. Must be one of: {", ".join(valid_types)}'}), 400
+        app_type = models.ApplicationType.query.filter_by(code=data['application_type'], is_active=True).first()
+        if not app_type:
+            return jsonify({'error': f'Invalid application_type: "{data["application_type"]}" does not match any active ApplicationType code'}), 400
         application.application_type = data['application_type']
     
     # Update status
