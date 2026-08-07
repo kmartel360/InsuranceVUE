@@ -115,6 +115,16 @@ const filteredLibrary = computed(() => {
   );
 });
 
+const gridSearch = ref("");
+
+const filteredSteps = computed(() => {
+  if (!gridSearch.value) return steps.value;
+  const q = gridSearch.value.toLowerCase();
+  return steps.value.filter(
+    (s) => s.name.toLowerCase().includes(q) || (s.description ?? "").toLowerCase().includes(q),
+  );
+});
+
 const activeStep = computed(
   () => steps.value.find((s) => s.id === selectedStepId.value) ?? null,
 );
@@ -530,88 +540,98 @@ onMounted(loadData);
       />
     </div>
 
-    <!-- ── Component card list ──────────────────────────────────────────────── -->
-    <div v-else class="flex flex-col gap-5 overflow-y-auto flex-1 pb-4">
-      <div
-        v-for="step in steps"
-        :key="step.id"
-        class="rounded-xl border transition-colors"
-        :class="selectedStepId === step.id ? 'border-primary-300 shadow-sm' : 'border-surface-200'"
-        @click.self="selectedStepId = step.id"
-      >
-        <!-- Component header -->
-        <div
-          class="flex items-start justify-between gap-4 px-4 py-3 rounded-t-xl cursor-pointer"
-          :class="selectedStepId === step.id ? 'bg-primary-50' : 'bg-surface-50'"
-          @click="selectedStepId = step.id"
-        >
-          <div class="flex items-center gap-2 min-w-0">
-            <i class="pi pi-th-large text-surface-400 text-sm shrink-0" />
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
-              <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5">
-                {{ step.description }}
-              </p>
-            </div>
-            <Tag
-              :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
-              severity="secondary"
-              class="text-xs shrink-0"
-            />
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <Button
-              icon="pi pi-pencil"
-              severity="secondary"
-              text
-              rounded
-              size="small"
-              v-tooltip.top="'Edit component'"
-              @click.stop="openStepDialog(step)"
-            />
-            <Button
-              icon="pi pi-trash"
-              severity="danger"
-              text
-              rounded
-              size="small"
-              v-tooltip.top="'Delete component'"
-              @click.stop="confirmDeleteStep(step)"
-            />
-          </div>
+    <!-- ── Two-panel layout ─────────────────────────────────────────────────── -->
+    <div v-else class="flex gap-4 min-h-0 flex-1">
+
+      <!-- Left: searchable component list -->
+      <div class="w-72 shrink-0 flex flex-col gap-3 min-h-0">
+        <div class="relative shrink-0">
+          <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
+          <InputText v-model="gridSearch" placeholder="Search components..." class="w-full pl-8!" size="small" />
         </div>
 
-        <!-- Section content -->
-        <div class="p-4">
-          <!-- ── Preview mode ─────────────────────────────────────────────── -->
-          <div v-if="previewMode" class="rounded-lg border border-surface-200 bg-white p-4">
+        <div class="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
+          <div
+            v-for="step in filteredSteps"
+            :key="step.id"
+            :class="[
+              'group flex items-start gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition-colors',
+              selectedStepId === step.id
+                ? 'border-primary-300 bg-primary-50'
+                : 'border-surface-200 bg-white hover:bg-surface-50',
+            ]"
+            @click="selectedStepId = step.id"
+          >
+            <i class="pi pi-th-large text-surface-400 text-sm shrink-0 mt-0.5" />
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
+              <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 truncate">{{ step.description }}</p>
+              <Tag
+                :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
+                severity="secondary"
+                class="mt-1.5"
+              />
+            </div>
+            <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit'" @click.stop="openStepDialog(step)" />
+              <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDeleteStep(step)" />
+            </div>
+          </div>
+
+          <div v-if="filteredSteps.length === 0" class="text-center py-8 text-surface-400">
+            <i class="pi pi-search text-2xl block mb-2 opacity-40" />
+            <p class="text-xs m-0">No components match</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: selected component detail -->
+      <div class="flex-1 min-h-0 flex flex-col">
+        <!-- Nothing selected -->
+        <div
+          v-if="!activeStep"
+          class="flex-1 flex flex-col items-center justify-center text-center text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
+        >
+          <i class="pi pi-arrow-left text-3xl mb-3 opacity-40" />
+          <p class="text-sm font-semibold m-0">Select a component</p>
+          <p class="text-xs m-0 mt-1">Click a component on the left to configure its sections</p>
+        </div>
+
+        <!-- Component detail -->
+        <template v-else>
+          <!-- Detail header -->
+          <div class="flex items-start justify-between gap-4 mb-4 shrink-0">
+            <div>
+              <h3 class="text-base font-semibold text-surface-900 m-0">{{ activeStep.name }}</h3>
+              <p v-if="activeStep.description" class="text-sm text-surface-500 m-0 mt-0.5">{{ activeStep.description }}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <Button icon="pi pi-pencil" severity="secondary" outlined size="small" label="Edit" @click="openStepDialog(activeStep)" />
+              <Button icon="pi pi-trash" severity="danger" outlined size="small" label="Delete" @click="confirmDeleteStep(activeStep)" />
+            </div>
+          </div>
+
+          <!-- Preview mode -->
+          <div v-if="previewMode" class="rounded-lg border border-surface-200 bg-white p-4 overflow-y-auto flex-1">
             <DynamicStep
-              :step-config="{
-                id: step.id,
-                ...(step.name ? { name: step.name } : {}),
-                ...(step.description ? { description: step.description } : {}),
-              }"
+              :step-config="{ id: activeStep.id, ...(activeStep.name ? { name: activeStep.name } : {}), ...(activeStep.description ? { description: activeStep.description } : {}) }"
               v-model="previewFormData"
             />
           </div>
 
-          <!-- ── Edit mode: drop zone + section cards ─────────────────────── -->
+          <!-- Edit mode: drop zone + section cards -->
           <template v-else>
             <div
-              class="min-h-24 rounded-lg border-2 border-dashed transition-colors p-3 space-y-2"
-              :class="
-                isDragOver === step.id
-                  ? 'border-primary-400 bg-primary-50'
-                  : 'border-surface-200 bg-surface-50'
-              "
-              @dragover="onDragOver($event, step.id)"
+              class="flex-1 min-h-0 overflow-y-auto rounded-xl border-2 border-dashed transition-colors p-3 space-y-2"
+              :class="isDragOver === activeStep.id ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'"
+              @dragover="onDragOver($event, activeStep.id)"
               @dragleave="onDragLeave"
-              @drop="onDrop($event, step)"
+              @drop="onDrop($event, activeStep)"
             >
               <div
-                v-for="comp in step.children"
+                v-for="comp in activeStep.children"
                 :key="comp.id"
-                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2 shadow-sm"
+                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
               >
                 <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
                 <div class="flex-1 min-w-0">
@@ -619,64 +639,33 @@ onMounted(loadData);
                   <p class="text-xs text-surface-500 m-0 mt-0.5">
                     {{ comp.section_type ?? "form" }}
                     <template v-if="(comp as any).field_schema?.fields?.length">
-                      · {{ (comp as any).field_schema.fields.length }} field(s)
+                      &middot; {{ (comp as any).field_schema.fields.length }} field(s)
                     </template>
                   </p>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <Button
-                    icon="pi pi-pencil"
-                    severity="secondary"
-                    text
-                    rounded
-                    size="small"
-                    v-tooltip.top="'Edit section definition'"
-                    @click="openComponentDialog(comp as LibraryComponent)"
-                  />
-                  <Button
-                    icon="pi pi-times"
-                    severity="danger"
-                    text
-                    rounded
-                    size="small"
-                    v-tooltip.top="'Remove from component'"
-                    @click="unlinkComponent(step, comp as LibraryComponent)"
-                  />
+                  <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit section definition'" @click="openComponentDialog(comp as LibraryComponent)" />
+                  <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from component'" @click="unlinkComponent(activeStep, comp as LibraryComponent)" />
                 </div>
               </div>
 
-              <div
-                v-if="step.children.length === 0"
-                class="flex flex-col items-center justify-center py-6 text-surface-400"
-              >
-                <i class="pi pi-inbox text-2xl mb-2 opacity-40" />
+              <div v-if="activeStep.children.length === 0" class="flex flex-col items-center justify-center py-10 text-surface-400">
+                <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
                 <p class="text-xs m-0">
                   Drag a section here or
-                  <button
-                    class="text-primary cursor-pointer underline border-none bg-transparent p-0"
-                    @click="selectedStepId = step.id; drawerOpen = true"
-                  >
-                    open library
-                  </button>
+                  <button class="text-primary cursor-pointer underline border-none bg-transparent p-0" @click="drawerOpen = true">open library</button>
                 </p>
               </div>
             </div>
 
-            <div class="mt-2 flex justify-end">
-              <Button
-                label="Add Section"
-                icon="pi pi-plus"
-                severity="secondary"
-                size="small"
-                text
-                @click="selectedStepId = step.id; drawerOpen = true"
-              />
+            <div class="mt-3 flex justify-end shrink-0">
+              <Button label="Add Section" icon="pi pi-plus" severity="secondary" size="small" text @click="drawerOpen = true" />
             </div>
           </template>
-        </div>
+        </template>
       </div>
     </div>
-                    severity="secondary"
+
     <!-- ── Section Library Drawer ─────────────────────────────────────────── -->
     <Drawer
       v-model:visible="drawerOpen"
