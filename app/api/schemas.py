@@ -472,7 +472,7 @@ class PersonalInfoSchema(ma.SQLAlchemySchema):
     phone = ma.auto_field(validate=validate.Length(max=20))
     address = ma.auto_field(validate=validate.Length(max=200))
     city = ma.auto_field(validate=validate.Length(max=100))
-    province = ma.auto_field(validate=validate.Length(max=2))
+    province = ma.auto_field(validate=validate.Length(max=100))
     postal_code = ma.auto_field(validate=validate.Length(max=10))
     country = ma.auto_field(validate=validate.Length(max=100))
     timezone = ma.auto_field(validate=validate.Length(max=50))
