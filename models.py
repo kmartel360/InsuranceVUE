@@ -1512,8 +1512,8 @@ class ClientDocument(db.Model):
     updated_at = db.Column(db.DateTime, default=lambda: datetime.utcnow(), onupdate=lambda: datetime.utcnow())
 
     # Relationships
-    client = db.relationship("Client", foreign_keys=[client_customer_code], 
-                            primaryjoin="ClientDocument.client_customer_code == Client.customer_code")
+    client = db.relationship("Account", foreign_keys=[client_customer_code],
+                            primaryjoin="ClientDocument.client_customer_code == Account.customer_code")
     policy = db.relationship("Policy", foreign_keys=[policy_id])
 
     # Legacy alias
