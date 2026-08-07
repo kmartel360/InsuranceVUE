@@ -1,6 +1,6 @@
 <template>
   <div class="grid grid-cols-12 gap-4">
-    <template v-for="field in visibleFields" :key="fieldKey(field)">
+    <template v-for="(field, idx) in visibleFields" :key="fieldKey(field) || `${field.type}-${idx}`">
       <div :class="fieldColClass(field)">
         <!-- Label: informational text only -->
         <template v-if="field.type === 'label'">
@@ -228,6 +228,22 @@
           </div>
         </template>
 
+        <!-- Line break — pushes the next field to a new row with no visible content -->
+        <template v-else-if="field.type === 'break'">
+          <!-- intentionally empty -->
+        </template>
+
+        <!-- Divider — solid horizontal separator -->
+        <template v-else-if="field.type === 'divider'">
+          <div class="flex items-center gap-3 py-1">
+            <hr class="flex-1 border-t border-surface-200" />
+            <span v-if="field.label" class="text-xs text-surface-400 shrink-0 select-none">{{
+              field.label
+            }}</span>
+            <hr v-if="field.label" class="flex-1 border-t border-surface-200" />
+          </div>
+        </template>
+
         <!-- Text / Email / Tel / Password — default catch-all -->
         <template v-else>
           <div class="flex flex-col gap-1">
@@ -333,6 +349,7 @@ const SPAN_CLASS: Record<number, string> = {
 };
 
 function fieldColClass(field: FormField): string {
+  if (field.type === "break" || field.type === "divider") return "col-span-12";
   // DB uses 'cols' on some records, 'md' on others; 'width' is a further alias
   const span = field.md ?? field.width ?? (field as any).cols ?? 12;
   return SPAN_CLASS[span] ?? "col-span-12";

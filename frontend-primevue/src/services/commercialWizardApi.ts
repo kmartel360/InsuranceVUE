@@ -38,7 +38,9 @@ export interface FormField {
     | "radio"
     | "textarea"
     | "select"
-    | "label";
+    | "label"
+    | "break"
+    | "divider";
   required?: boolean;
   md?: number; // column span 1–12 (primary — matches backend storage)
   width?: number; // alias for md

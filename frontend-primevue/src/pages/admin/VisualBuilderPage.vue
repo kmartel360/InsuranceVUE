@@ -88,6 +88,8 @@ const fieldTypes = [
   { label: "Radio Group", value: "radio" },
   { label: "Textarea", value: "textarea" },
   { label: "Label (Display Only)", value: "label" },
+  { label: "Line Break", value: "break" },
+  { label: "Divider (—)", value: "divider" },
 ];
 
 const sectionTypes = [
@@ -98,7 +100,7 @@ const sectionTypes = [
   { label: "Repeater", value: "repeater" },
 ];
 
-const widthOptions = [2, 3, 4, 6, 12].map((n) => ({ label: `${n}/12`, value: n }));
+const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));
 
 const operatorOptions = [
   { label: "Equals", value: "equals" },
@@ -457,10 +459,13 @@ const removeCondition = (field: FieldDef) => {
 
 const autoFillFieldName = (field: FieldDef) => {
   if (!field.name || field.name === "") {
-    field.name = field.label
+    const slug = field.label
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "_")
-      .replace(/_+/g, "_");
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "");
+    field.name = slug;
+    field.key = slug;
   }
 };
 
