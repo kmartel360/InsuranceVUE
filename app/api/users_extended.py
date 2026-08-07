@@ -14,7 +14,7 @@ from decimal import Decimal
 from app.extensions import db
 from models import User, Branch
 from app.services.validation_helpers import validate_user_level, ValidationError
-from .utils import register_error_handlers
+from .utils import register_error_handlers, require_admin
 from .schemas import UserSchema
 
 users_extended_bp = Blueprint('users_extended', __name__, url_prefix='/users')
@@ -28,6 +28,9 @@ _users_schema = UserSchema(many=True)
 
 @users_extended_bp.route('/<int:user_id>/organizational', methods=['PUT'])
 def update_user_organizational(user_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Update user organizational fields
     
@@ -193,6 +196,9 @@ def get_user_branch_access(user_id):
 
 @users_extended_bp.route('/<int:user_id>/branch-access', methods=['PUT'])
 def update_user_branch_access(user_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Update user's branch access permissions
     

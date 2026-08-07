@@ -309,7 +309,7 @@ def search_members():
 
     members = (
         query.order_by(models.AccountMember.last_name, models.AccountMember.first_name)
-        .options(selectinload(models.AccountMember.account_links).selectinload(models.AccountMemberLink.account_link))
+        .options(selectinload(models.AccountMember.account_links).selectinload(models.AccountMemberLink.client))
         .limit(limit)
         .all()
     )

@@ -299,11 +299,11 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
     best_candidate_name: str | None = None
 
     if c.matched_client_id:
-        mc = models.Account.query.get(c.matched_client_id)
+        mc = models.Account.query.filter_by(customer_code=c.matched_client_id).first()
         matched_client_name = mc.name if mc else None
 
     if c.best_candidate_id:
-        bc = models.Account.query.get(c.best_candidate_id)
+        bc = models.Account.query.filter_by(customer_code=c.best_candidate_id).first()
         best_candidate_name = bc.name if bc else None
 
     matched_member_id: int | None = None
@@ -831,7 +831,7 @@ def approve_match(contact_id: int):
     if not customer_code:
         return jsonify({'error': 'customer_code is required'}), 422
 
-    client = models.Account.query.get(customer_code)
+    client = models.Account.query.filter_by(customer_code=customer_code).first()
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 
@@ -1003,7 +1003,7 @@ def sync_update(contact_id: int):
     if contact.match_status != 'approved' or not contact.matched_client_id:
         return jsonify({'error': 'Contact is not linked to a client'}), 400
 
-    client = models.Account.query.get(contact.matched_client_id)
+    client = models.Account.query.filter_by(customer_code=contact.matched_client_id).first()
     if not client:
         return jsonify({'error': 'Linked client not found'}), 404
 
@@ -1280,7 +1280,7 @@ def create_and_link():
     )
     if not active_link:
         return jsonify({'error': 'Member is not linked to any account'}), 404
-    client = models.Account.query.get(active_link.customer_code)
+    client = models.Account.query.filter_by(customer_code=active_link.customer_code).first()
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 

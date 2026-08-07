@@ -22,7 +22,7 @@ from .schemas import (
     BrokerageSchema, BranchSchema,
     BrokerageBranchAgreementSchema, UserCommissionAgreementSchema,
 )
-from .utils import register_error_handlers
+from .utils import register_error_handlers, require_admin
 from app.auth import get_current_user
 
 organizations_bp = Blueprint('organizations', __name__, url_prefix='/organizations')
@@ -44,6 +44,9 @@ _brokerage_agreements_schema = BrokerageBranchAgreementSchema(many=True)
 
 @organizations_bp.route('/brokerages', methods=['POST'])
 def create_brokerage():
+    err = require_admin()
+    if err:
+        return err
     """
     Create a new brokerage
     
@@ -190,6 +193,9 @@ def get_brokerage(brokerage_id):
 
 @organizations_bp.route('/brokerages/<int:brokerage_id>', methods=['PUT'])
 def update_brokerage(brokerage_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Update brokerage details
     
@@ -241,6 +247,9 @@ def update_brokerage(brokerage_id):
 
 @organizations_bp.route('/brokerages/<int:brokerage_id>', methods=['DELETE'])
 def delete_brokerage(brokerage_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Delete a brokerage
     
@@ -292,6 +301,9 @@ def delete_brokerage(brokerage_id):
 
 @organizations_bp.route('/branches', methods=['POST'])
 def create_branch():
+    err = require_admin()
+    if err:
+        return err
     """
     Create a new branch
     
@@ -499,6 +511,9 @@ def get_branch(branch_id):
 
 @organizations_bp.route('/branches/<int:branch_id>', methods=['PUT'])
 def update_branch(branch_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Update branch details
     
@@ -545,6 +560,9 @@ def update_branch(branch_id):
 
 @organizations_bp.route('/branches/<int:branch_id>', methods=['DELETE'])
 def delete_branch(branch_id):
+    err = require_admin()
+    if err:
+        return err
     """
     Delete a branch
     
@@ -738,6 +756,9 @@ def list_brokerage_agreements(branch_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/brokerage', methods=['POST'])
 def create_brokerage_agreement(branch_id):
     """Create a new brokerage-branch commission agreement."""
+    err = require_admin()
+    if err:
+        return err
     try:
         branch = Branch.query.get_or_404(branch_id)
         data = request.get_json() or {}
@@ -762,6 +783,9 @@ def create_brokerage_agreement(branch_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/brokerage/<int:agr_id>', methods=['PUT'])
 def update_brokerage_agreement(branch_id, agr_id):
     """Update a brokerage-branch commission agreement."""
+    err = require_admin()
+    if err:
+        return err
     try:
         agreement = BrokerageBranchAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         data = request.get_json() or {}
@@ -781,6 +805,9 @@ def update_brokerage_agreement(branch_id, agr_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/brokerage/<int:agr_id>', methods=['DELETE'])
 def delete_brokerage_agreement(branch_id, agr_id):
     """Deactivate (soft-delete) a brokerage-branch commission agreement."""
+    err = require_admin()
+    if err:
+        return err
     try:
         agreement = BrokerageBranchAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         agreement.is_active = False
@@ -821,6 +848,9 @@ def list_user_agreements(branch_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/users', methods=['POST'])
 def create_user_agreement(branch_id):
     """Create a new user commission agreement for a branch member."""
+    err = require_admin()
+    if err:
+        return err
     try:
         Branch.query.get_or_404(branch_id)
         data = request.get_json() or {}
@@ -844,6 +874,9 @@ def create_user_agreement(branch_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/users/<int:agr_id>', methods=['PUT'])
 def update_user_agreement(branch_id, agr_id):
     """Update a user commission agreement."""
+    err = require_admin()
+    if err:
+        return err
     try:
         agreement = UserCommissionAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         data = request.get_json() or {}
@@ -863,6 +896,9 @@ def update_user_agreement(branch_id, agr_id):
 @organizations_bp.route('/branches/<int:branch_id>/agreements/users/<int:agr_id>', methods=['DELETE'])
 def delete_user_agreement(branch_id, agr_id):
     """Deactivate (soft-delete) a user commission agreement."""
+    err = require_admin()
+    if err:
+        return err
     try:
         agreement = UserCommissionAgreement.query.filter_by(id=agr_id, branch_id=branch_id).first_or_404()
         agreement.is_active = False
@@ -904,6 +940,9 @@ def get_unassigned_users():
 @organizations_bp.route('/branches/<int:branch_id>/users/<int:user_id>/assign', methods=['POST'])
 def assign_user_to_branch(branch_id, user_id):
     """Assign a user to a branch (sets User.branch_id and User.brokerage_id)."""
+    err = require_admin()
+    if err:
+        return err
     try:
         branch = Branch.query.get_or_404(branch_id)
         user = User.query.get_or_404(user_id)
@@ -925,6 +964,9 @@ def assign_user_to_branch(branch_id, user_id):
 @organizations_bp.route('/branches/<int:branch_id>/users/<int:user_id>/remove', methods=['DELETE'])
 def remove_user_from_branch(branch_id, user_id):
     """Remove a user from a branch (sets User.branch_id and brokerage_id to None)."""
+    err = require_admin()
+    if err:
+        return err
     try:
         user = User.query.filter_by(id=user_id, branch_id=branch_id).first_or_404()
         user.branch_id = None
