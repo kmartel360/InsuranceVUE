@@ -14,6 +14,7 @@ import TabPanels from "primevue/tabpanels";
 import TabPanel from "primevue/tabpanel";
 import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
+import ToggleSwitch from "primevue/toggleswitch";
 import { AppTheme } from "@/plugins/theme";
 import { hideSplashScreen } from "@/composables/useCapacitor";
 import { useTheme } from "@/composables/useTheme";
@@ -54,6 +55,7 @@ app.component("TabPanels", TabPanels);
 app.component("TabPanel", TabPanel);
 app.component("Select", Select);
 app.component("DatePicker", DatePicker);
+app.component("ToggleSwitch", ToggleSwitch);
 
 app.mount("#app");
 
