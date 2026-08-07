@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
-import Tabs from "primevue/tabs";
-import TabList from "primevue/tablist";
-import Tab from "primevue/tab";
-import TabPanels from "primevue/tabpanels";
-import TabPanel from "primevue/tabpanel";
 import ToggleSwitch from "primevue/toggleswitch";
 import Drawer from "primevue/drawer";
 import Select from "primevue/select";
@@ -34,7 +29,8 @@ const toast = useToast();
 const loading = ref(true);
 const steps = ref<HydratedStep[]>([]);
 const libraryComponents = ref<LibraryComponent[]>([]);
-const currentTab = ref<string>("");
+// tracks which top-level component is the target for library quick-add
+const selectedStepId = ref<number | null>(null);
 
 const previewMode = ref(false);
 const previewFormData = ref<Record<string, any>>({});
@@ -120,7 +116,7 @@ const filteredLibrary = computed(() => {
 });
 
 const activeStep = computed(
-  () => steps.value.find((s) => String(s.id) === currentTab.value) ?? null,
+  () => steps.value.find((s) => s.id === selectedStepId.value) ?? null,
 );
 
 // ─── Data loading ──────────────────────────────────────────────────────────────
@@ -151,8 +147,8 @@ const loadData = async () => {
     steps.value = hydrated;
     libraryComponents.value = libRes.data.components ?? [];
 
-    if (hydrated.length > 0 && !currentTab.value) {
-      currentTab.value = String(hydrated[0].id);
+    if (hydrated.length > 0 && !selectedStepId.value) {
+      selectedStepId.value = hydrated[0].id;
     }
   } catch (err) {
     console.error("VisualBuilder load failed", err);
@@ -292,13 +288,13 @@ const doDeleteStep = async () => {
   if (!stepToDelete.value) return;
   await commercialWizardApi.deleteSection(stepToDelete.value.id);
   deleteStepDialog.value = false;
-  toast.add({ severity: "success", summary: "Deleted", detail: "Step removed.", life: 2500 });
-  if (currentTab.value === String(stepToDelete.value.id)) {
-    currentTab.value = "";
+  toast.add({ severity: "success", summary: "Deleted", detail: "Component removed.", life: 2500 });
+  if (selectedStepId.value === stepToDelete.value.id) {
+    selectedStepId.value = null;
   }
   await loadData();
-  if (!currentTab.value && steps.value.length) {
-    currentTab.value = String(steps.value[0].id);
+  if (!selectedStepId.value && steps.value.length) {
+    selectedStepId.value = steps.value[0].id;
   }
 };
 
@@ -488,9 +484,9 @@ onMounted(loadData);
     <!-- ── Page header ──────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Wizard Visual Editor</h2>
+        <h2 class="text-2xl font-bold text-surface-900 m-0">Form Component Builder</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Manage wizard steps and assign form components to each step
+          Build top-level components and assign form sections to each one
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -501,13 +497,13 @@ onMounted(loadData);
           </label>
         </div>
         <Button
-          label="Component Library"
+          label="Section Library"
           icon="pi pi-book"
           severity="secondary"
           size="small"
           @click="drawerOpen = true"
         />
-        <Button label="Add Step" icon="pi pi-plus" size="small" @click="openStepDialog()" />
+        <Button label="New Component" icon="pi pi-plus" size="small" @click="openStepDialog()" />
       </div>
     </div>
 
@@ -523,10 +519,10 @@ onMounted(loadData);
       class="flex-1 flex flex-col items-center justify-center text-center py-16 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl"
     >
       <i class="pi pi-layout text-5xl mb-4 opacity-40" />
-      <p class="text-sm m-0 font-semibold">No wizard steps configured</p>
-      <p class="text-xs m-0 mt-1 text-surface-400">Click "Add Step" to create the first step</p>
+      <p class="text-sm m-0 font-semibold">No components created yet</p>
+      <p class="text-xs m-0 mt-1 text-surface-400">Create a top-level component to get started</p>
       <Button
-        label="Add First Step"
+        label="New Component"
         icon="pi pi-plus"
         size="small"
         class="mt-4"
@@ -534,47 +530,61 @@ onMounted(loadData);
       />
     </div>
 
-    <!-- ── Step tabs ─────────────────────────────────────────────────────────── -->
-    <Tabs v-else v-model:value="currentTab" class="flex-1 flex flex-col min-h-0">
-      <TabList>
-        <Tab v-for="step in steps" :key="step.id" :value="String(step.id)">
-          <span class="text-sm">{{ step.name }}</span>
-          <span class="ml-1.5 text-xs text-surface-400">({{ step.children.length }})</span>
-        </Tab>
-      </TabList>
-
-      <TabPanels class="flex-1 overflow-auto pt-4">
-        <TabPanel v-for="step in steps" :key="step.id" :value="String(step.id)" class="p-0 pt-4">
-          <!-- Step header bar -->
-          <div class="flex items-start justify-between gap-4 mb-4 px-1">
-            <div>
-              <p class="text-base font-semibold text-surface-900 m-0">{{ step.name }}</p>
+    <!-- ── Component card list ──────────────────────────────────────────────── -->
+    <div v-else class="flex flex-col gap-5 overflow-y-auto flex-1 pb-4">
+      <div
+        v-for="step in steps"
+        :key="step.id"
+        class="rounded-xl border transition-colors"
+        :class="selectedStepId === step.id ? 'border-primary-300 shadow-sm' : 'border-surface-200'"
+        @click.self="selectedStepId = step.id"
+      >
+        <!-- Component header -->
+        <div
+          class="flex items-start justify-between gap-4 px-4 py-3 rounded-t-xl cursor-pointer"
+          :class="selectedStepId === step.id ? 'bg-primary-50' : 'bg-surface-50'"
+          @click="selectedStepId = step.id"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="pi pi-th-large text-surface-400 text-sm shrink-0" />
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
               <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5">
                 {{ step.description }}
               </p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <Button
-                label="Edit Step"
-                icon="pi pi-pencil"
-                severity="secondary"
-                size="small"
-                outlined
-                @click="openStepDialog(step)"
-              />
-              <Button
-                icon="pi pi-trash"
-                severity="danger"
-                size="small"
-                outlined
-                v-tooltip.top="'Delete step'"
-                @click="confirmDeleteStep(step)"
-              />
-            </div>
+            <Tag
+              :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
+              severity="secondary"
+              class="text-xs shrink-0"
+            />
           </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <Button
+              icon="pi pi-pencil"
+              severity="secondary"
+              text
+              rounded
+              size="small"
+              v-tooltip.top="'Edit component'"
+              @click.stop="openStepDialog(step)"
+            />
+            <Button
+              icon="pi pi-trash"
+              severity="danger"
+              text
+              rounded
+              size="small"
+              v-tooltip.top="'Delete component'"
+              @click.stop="confirmDeleteStep(step)"
+            />
+          </div>
+        </div>
 
-          <!-- ── Preview mode: render actual form ─────────────────────── -->
-          <div v-if="previewMode" class="rounded-xl border border-surface-200 bg-white p-5">
+        <!-- Section content -->
+        <div class="p-4">
+          <!-- ── Preview mode ─────────────────────────────────────────────── -->
+          <div v-if="previewMode" class="rounded-lg border border-surface-200 bg-white p-4">
             <DynamicStep
               :step-config="{
                 id: step.id,
@@ -585,11 +595,10 @@ onMounted(loadData);
             />
           </div>
 
-          <!-- ── Edit mode: drop zone + component cards ─────────────────── -->
+          <!-- ── Edit mode: drop zone + section cards ─────────────────────── -->
           <template v-else>
-            <!-- Drop zone -->
             <div
-              class="min-h-40 rounded-xl border-2 border-dashed transition-colors p-4 space-y-3"
+              class="min-h-24 rounded-lg border-2 border-dashed transition-colors p-3 space-y-2"
               :class="
                 isDragOver === step.id
                   ? 'border-primary-400 bg-primary-50'
@@ -599,13 +608,12 @@ onMounted(loadData);
               @dragleave="onDragLeave"
               @drop="onDrop($event, step)"
             >
-              <!-- Component cards -->
               <div
                 v-for="comp in step.children"
                 :key="comp.id"
-                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
+                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2 shadow-sm"
               >
-                <i class="pi pi-file-edit text-surface-400 text-base shrink-0" />
+                <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
                   <p class="text-xs text-surface-500 m-0 mt-0.5">
@@ -622,7 +630,7 @@ onMounted(loadData);
                     text
                     rounded
                     size="small"
-                    v-tooltip.top="'Edit component definition'"
+                    v-tooltip.top="'Edit section definition'"
                     @click="openComponentDialog(comp as LibraryComponent)"
                   />
                   <Button
@@ -631,23 +639,22 @@ onMounted(loadData);
                     text
                     rounded
                     size="small"
-                    v-tooltip.top="'Remove from step'"
+                    v-tooltip.top="'Remove from component'"
                     @click="unlinkComponent(step, comp as LibraryComponent)"
                   />
                 </div>
               </div>
 
-              <!-- Empty drop hint -->
               <div
                 v-if="step.children.length === 0"
-                class="flex flex-col items-center justify-center py-8 text-surface-400"
+                class="flex flex-col items-center justify-center py-6 text-surface-400"
               >
-                <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
+                <i class="pi pi-inbox text-2xl mb-2 opacity-40" />
                 <p class="text-xs m-0">
-                  Drag a component here or
+                  Drag a section here or
                   <button
                     class="text-primary cursor-pointer underline border-none bg-transparent p-0"
-                    @click="drawerOpen = true"
+                    @click="selectedStepId = step.id; drawerOpen = true"
                   >
                     open library
                   </button>
@@ -655,30 +662,45 @@ onMounted(loadData);
               </div>
             </div>
 
-            <!-- Add from library shortcut -->
-            <div class="mt-3 flex justify-center">
+            <div class="mt-2 flex justify-end">
               <Button
-                label="Add Component from Library"
+                label="Add Section"
                 icon="pi pi-plus"
                 severity="secondary"
                 size="small"
                 text
-                @click="drawerOpen = true"
+                @click="selectedStepId = step.id; drawerOpen = true"
               />
             </div>
           </template>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
-
-    <!-- ── Component Library Drawer ─────────────────────────────────────────── -->
+        </div>
+      </div>
+    </div>
+                    severity="secondary"
+    <!-- ── Section Library Drawer ─────────────────────────────────────────── -->
     <Drawer
       v-model:visible="drawerOpen"
       position="right"
       :style="{ width: '360px' }"
-      header="Component Library"
+      header="Section Library"
     >
       <div class="flex flex-col gap-3 h-full">
+        <!-- Target indicator -->
+        <div
+          v-if="activeStep"
+          class="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary-50 border border-primary-100 text-xs text-primary"
+        >
+          <i class="pi pi-arrow-right" />
+          Adding to: <span class="font-semibold">{{ activeStep.name }}</span>
+        </div>
+        <div
+          v-else
+          class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-100 text-xs text-surface-500"
+        >
+          <i class="pi pi-info-circle" />
+          Click a component card first to set the target
+        </div>
+
         <!-- Search -->
         <div class="relative">
           <i
@@ -686,13 +708,13 @@ onMounted(loadData);
           />
           <InputText
             v-model="searchQuery"
-            placeholder="Search components..."
+            placeholder="Search sections..."
             class="w-full pl-8!"
             size="small"
           />
         </div>
 
-        <!-- Component cards -->
+        <!-- Section cards -->
         <div class="flex-1 overflow-y-auto space-y-2">
           <div
             v-for="comp in filteredLibrary"
@@ -723,7 +745,8 @@ onMounted(loadData);
                 text
                 rounded
                 size="small"
-                v-tooltip.top="'Add to current step'"
+                v-tooltip.top="'Add to selected component'"
+                :disabled="!activeStep"
                 @click.stop="linkComponent(comp, activeStep)"
               />
             </div>
@@ -731,13 +754,13 @@ onMounted(loadData);
 
           <div v-if="filteredLibrary.length === 0" class="text-center py-8 text-surface-400">
             <i class="pi pi-search text-2xl block mb-2 opacity-40" />
-            <p class="text-xs m-0">No components found</p>
+            <p class="text-xs m-0">No sections found</p>
           </div>
         </div>
 
-        <!-- Create new -->
+        <!-- Create new section -->
         <Button
-          label="Create New Component"
+          label="Create New Section"
           icon="pi pi-plus"
           class="w-full"
           severity="secondary"
@@ -747,10 +770,10 @@ onMounted(loadData);
       </div>
     </Drawer>
 
-    <!-- ── Step Dialog ──────────────────────────────────────────────────────── -->
+    <!-- ── Component Dialog (create/edit top-level component) ───────────────── -->
     <Dialog
       v-model:visible="stepDialog"
-      :header="stepEditMode ? 'Edit Step' : 'New Step'"
+      :header="stepEditMode ? 'Edit Component' : 'New Component'"
       :style="{ width: '460px' }"
       modal
       :draggable="false"
@@ -758,7 +781,7 @@ onMounted(loadData);
       <div class="space-y-4 pt-2">
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Step Name <span class="text-red-500">*</span>
+            Component Name <span class="text-red-500">*</span>
           </label>
           <InputText
             v-model="stepData.name"
@@ -790,8 +813,7 @@ onMounted(loadData);
         </div>
 
         <Message v-else severity="info" :closable="false" class="text-xs">
-          Code will be auto-generated from name. The step will be inserted before Coverage and
-          Declarations.
+          Code will be auto-generated from name.
         </Message>
       </div>
 
@@ -804,7 +826,7 @@ onMounted(loadData);
     <!-- ── Delete Step Confirm ──────────────────────────────────────────────── -->
     <Dialog
       v-model:visible="deleteStepDialog"
-      header="Delete Step"
+      header="Delete Component"
       :style="{ width: '400px' }"
       modal
       :draggable="false"
@@ -812,7 +834,7 @@ onMounted(loadData);
       <p class="text-sm text-surface-700 m-0">
         Are you sure you want to delete
         <strong>{{ stepToDelete?.name }}</strong
-        >? This will also remove all component assignments from this step.
+        >? This will also remove all component assignments from this component.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteStepDialog = false" />
