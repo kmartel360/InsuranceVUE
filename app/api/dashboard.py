@@ -170,8 +170,8 @@ def get_card_stats():
     from datetime import date
     try:
         # Client counts
-        total_clients = db.session.query(models.Client).count()
-        active_clients = db.session.query(models.Client).filter_by(active=True).count()
+        total_clients = db.session.query(models.Account).count()
+        active_clients = db.session.query(models.Account).filter_by(active=True).count()
 
         # Policy counts
         total_policies = db.session.query(models.Policy).count()
@@ -222,8 +222,8 @@ def get_cross_sell_opportunities():
         
         # Join with clients to get full client details
         clients = (
-            db.session.query(models.Client)
-            .join(policy_counts, models.Client.customer_code == policy_counts.c.client_customer_code)
+            db.session.query(models.Account)
+            .join(policy_counts, models.Account.customer_code == policy_counts.c.client_customer_code)
             .limit(10)
             .all()
         )
@@ -275,7 +275,7 @@ def get_vip_clients():
         result = []
         for client_customer_code, premium in vip_clients:
             # Get client details
-            client = models.Client.query.filter_by(customer_code=client_customer_code).first()
+            client = models.Account.query.filter_by(customer_code=client_customer_code).first()
             if client:
                 result.append({
                     'customer_code': client.customer_code,

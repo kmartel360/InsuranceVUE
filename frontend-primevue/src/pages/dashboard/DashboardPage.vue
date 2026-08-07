@@ -237,7 +237,7 @@ import type { ApexOptions } from "apexcharts";
 import { ref, computed, onMounted, onActivated, provide, reactive, type Ref } from "vue";
 import { VueDraggable } from "vue-draggable-plus";
 import Button from "primevue/button";
-import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
+import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import ContactFormDialog from "@/components/contacts/ContactFormDialog.vue";
 import ActivityDialog from "@/components/ActivityDialog.vue";
 import CloseActivityDialog from "@/components/CloseActivityDialog.vue";

@@ -11,18 +11,18 @@ from app.utils.optimistic_locking import check_version, increment_version, Versi
 from app.utils.audit import create_audit_log, log_merge
 from app.auth import token_auth
 from . import api_bp
-from .schemas import ClientSchema
+from .schemas import AccountSchema
 import models
 import json
 from datetime import date
 import sqlalchemy as sa
 from app.utils.document_service import DocumentService
 
-client_schema = ClientSchema()
-clients_schema = ClientSchema(many=True)
+client_schema = AccountSchema()
+clients_schema = AccountSchema(many=True)
 
 
-@api_bp.route('/clients', methods=['GET'])
+@api_bp.route('/accounts', methods=['GET'])
 @other_responses({500: 'Internal server error'})
 @limiter.limit('300 per hour')
 def get_clients():
@@ -58,7 +58,7 @@ def get_clients():
     )
     
     # Build query with optimization
-    clients_q = models.Client.query
+    clients_q = models.Account.query
     
     if include_policies:
         clients_q = optimize_client_query(clients_q, include_policies=True, include_events=include_events)
@@ -66,7 +66,7 @@ def get_clients():
     # Apply filters
     clients_q = apply_filters(
         clients_q,
-        models.Client,
+        models.Account,
         allowed_fields=['name', 'customer_code', 'email', 'phone', 'active', 
                         'province', 'city', 'customer_type', 'created_at', 'updated_at',
                         'name', 'customer_code', 'email', 'phone', 'active',
@@ -95,7 +95,7 @@ def get_clients():
                 )
             ).distinct().subquery()
             
-            clients_q = clients_q.filter(models.Client.customer_code.in_(db.session.query(expiring_policies)))
+            clients_q = clients_q.filter(models.Account.customer_code.in_(db.session.query(expiring_policies)))
         except (ValueError, TypeError):
             pass
     
@@ -119,7 +119,7 @@ def get_clients():
             
             clients_q = clients_q.join(
                 premium_subquery,
-                models.Client.customer_code == premium_subquery.c.client_customer_code
+                models.Account.customer_code == premium_subquery.c.client_customer_code
             ).filter(premium_subquery.c.total_premium >= min_premium)
         except (ValueError, TypeError):
             pass
@@ -150,18 +150,18 @@ def get_clients():
         clients_q = clients_q.filter(
             or_(
                 and_(
-                    models.Client.customer_code.in_(db.session.query(has_auto)),
-                    ~models.Client.customer_code.in_(db.session.query(has_home))
+                    models.Account.customer_code.in_(db.session.query(has_auto)),
+                    ~models.Account.customer_code.in_(db.session.query(has_home))
                 ),
                 and_(
-                    models.Client.customer_code.in_(db.session.query(has_home)),
-                    ~models.Client.customer_code.in_(db.session.query(has_auto))
+                    models.Account.customer_code.in_(db.session.query(has_home)),
+                    ~models.Account.customer_code.in_(db.session.query(has_auto))
                 )
             )
         )
     
     # Apply sorting
-    clients_q = apply_sorting(clients_q, models.Client, sort_field, sort_order)
+    clients_q = apply_sorting(clients_q, models.Account, sort_field, sort_order)
     
     # Build dynamic field list based on includes
     fields_to_include = [
@@ -182,7 +182,7 @@ def get_clients():
         pagination_result = paginate(clients_q)
         
         # Serialize with schema - create instance with 'only' parameter
-        schema_instance = ClientSchema(many=True, only=fields_to_include)
+        schema_instance = AccountSchema(many=True, only=fields_to_include)
         result = schema_instance.dump(pagination_result.items)
         
         # Build response with top-level total for easier access
@@ -195,12 +195,12 @@ def get_clients():
     else:
         # Non-paginated response (all results)
         clients = clients_q.all()
-        schema_instance = ClientSchema(many=True, only=fields_to_include)
+        schema_instance = AccountSchema(many=True, only=fields_to_include)
         result = schema_instance.dump(clients)
         return jsonify({'data': result, 'total': len(result)})
 
 
-@api_bp.route('/clients/search', methods=['GET'])
+@api_bp.route('/accounts/search', methods=['GET'])
 @limiter.limit('120 per hour')
 def search_clients():
     """
@@ -250,37 +250,37 @@ def search_clients():
     normalized_phone = sa.func.replace(
         sa.func.replace(
             sa.func.replace(
-                sa.func.replace(models.Client.phone, '-', ''),
+                sa.func.replace(models.Account.phone, '-', ''),
             ' ', ''),
         '(', ''),
     ')', '')
 
     clients_q = db.session.query(
-        models.Client.customer_code,
-        models.Client.customer_type,
-        models.Client.name,
-        models.Client.contact,
-        models.Client.phone,
-        models.Client.email,
-        models.Client.address,
-        models.Client.address1,
-        models.Client.address2,
-        models.Client.city,
-        models.Client.province,
-        models.Client.postal_code,
-        models.Client.active,
-        models.Client.created_at,
-        models.Client.updated_at,
-        models.Client._version
+        models.Account.customer_code,
+        models.Account.customer_type,
+        models.Account.name,
+        models.Account.contact,
+        models.Account.phone,
+        models.Account.email,
+        models.Account.address,
+        models.Account.address1,
+        models.Account.address2,
+        models.Account.city,
+        models.Account.province,
+        models.Account.postal_code,
+        models.Account.active,
+        models.Account.created_at,
+        models.Account.updated_at,
+        models.Account._version
     ).filter(
         db.or_(
-            models.Client.name.ilike(search_term),
-            models.Client.customer_code.ilike(search_term),
-            models.Client.phone.ilike(search_term),
-            models.Client.email.ilike(search_term),
+            models.Account.name.ilike(search_term),
+            models.Account.customer_code.ilike(search_term),
+            models.Account.phone.ilike(search_term),
+            models.Account.email.ilike(search_term),
             # New JSON fields (phones/emails) - cast to text for broad substring match
-            sa.cast(models.Client.phones, sa.Text).ilike(search_term),
-            sa.cast(models.Client.emails, sa.Text).ilike(search_term),
+            sa.cast(models.Account.phones, sa.Text).ilike(search_term),
+            sa.cast(models.Account.emails, sa.Text).ilike(search_term),
             # Digit-normalised phone: allows "5194444444" to match "519-444-4444"
             *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
         )
@@ -288,22 +288,22 @@ def search_clients():
     
     # Also search by policy number
     policy_clients = db.session.query(
-        models.Client.customer_code,
-        models.Client.customer_type,
-        models.Client.name,
-        models.Client.contact,
-        models.Client.phone,
-        models.Client.email,
-        models.Client.address,
-        models.Client.address1,
-        models.Client.address2,
-        models.Client.city,
-        models.Client.province,
-        models.Client.postal_code,
-        models.Client.active,
-        models.Client.created_at,
-        models.Client.updated_at,
-        models.Client._version
+        models.Account.customer_code,
+        models.Account.customer_type,
+        models.Account.name,
+        models.Account.contact,
+        models.Account.phone,
+        models.Account.email,
+        models.Account.address,
+        models.Account.address1,
+        models.Account.address2,
+        models.Account.city,
+        models.Account.province,
+        models.Account.postal_code,
+        models.Account.active,
+        models.Account.created_at,
+        models.Account.updated_at,
+        models.Account._version
     ).join(models.Policy).filter(
         models.Policy.policy_number.ilike(search_term)
     ).distinct()
@@ -316,7 +316,7 @@ def search_clients():
     customer_codes = [row[0] for row in result_tuples]  # First column is customer_code
     
     # Now fetch full client objects (including JSON fields) using the customer codes
-    all_clients = models.Client.query.filter(models.Client.customer_code.in_(customer_codes)).all()
+    all_clients = models.Account.query.filter(models.Account.customer_code.in_(customer_codes)).all()
     
     results = []
     for client in all_clients:
@@ -342,7 +342,7 @@ def search_clients():
     return jsonify(results)
 
 
-@api_bp.route('/clients/<customer_code>', methods=['GET'])
+@api_bp.route('/accounts/<customer_code>', methods=['GET'])
 @limiter.limit('300 per hour')
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def get_client(customer_code):
@@ -367,17 +367,17 @@ def get_client(customer_code):
     include_quotes = 'quotes' in include_param or 'quote' in include_param
     
     # Build query with eager loading for requested includes
-    query = models.Client.query
+    query = models.Account.query
     if include_policies:
         query = query.options(
-            joinedload(models.Client.policies)
+            joinedload(models.Account.policies)
             .joinedload(models.Policy.line_of_business_rel),
-            joinedload(models.Client.policies)
+            joinedload(models.Account.policies)
             .joinedload(models.Policy.insurance_company_rel)
         )
         if include_events:
             query = query.options(
-                joinedload(models.Client.policies)
+                joinedload(models.Account.policies)
                 .joinedload(models.Policy.events)
             )
     
@@ -406,16 +406,16 @@ def get_client(customer_code):
         fields_to_include.append('quotes')
     
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
-    schema_instance = ClientSchema(only=fields_to_include)
+    schema_instance = AccountSchema(only=fields_to_include)
     return jsonify(schema_instance.dump(client))
 
 
-@api_bp.route('/clients/generate-code', methods=['GET'])
+@api_bp.route('/accounts/generate-code', methods=['GET'])
 @limiter.limit('120 per hour')
 def generate_customer_code():
     """Generate a unique 6-digit customer code that doesn't already exist."""
     import random
-    existing = {row[0] for row in db.session.query(models.Client.customer_code).all()}
+    existing = {row[0] for row in db.session.query(models.Account.customer_code).all()}
     for _ in range(50):
         code = f'{random.randint(100000, 999999)}'
         if code not in existing:
@@ -423,7 +423,7 @@ def generate_customer_code():
     return jsonify({'success': False, 'error': 'Could not generate unique code'}), 500
 
 
-@api_bp.route('/clients', methods=['POST'])
+@api_bp.route('/accounts', methods=['POST'])
 @limiter.limit('60 per hour')
 @body(client_schema)
 @response(client_schema, 201)
@@ -435,7 +435,7 @@ def create_client(client):
     return client
 
 
-@api_bp.route('/clients/<customer_code>', methods=['PUT'])
+@api_bp.route('/accounts/<customer_code>', methods=['PUT'])
 @limiter.limit('120 per hour')
 @other_responses({400: 'Invalid request data', 404: 'Client not found', 409: 'Version conflict', 500: 'Internal server error'})
 def update_client(customer_code):
@@ -445,7 +445,7 @@ def update_client(customer_code):
     Include 'version' in request body for optimistic locking.
     Returns 409 Conflict if version mismatch.
     """
-    existing_client = models.Client.query.get_or_404(customer_code)
+    existing_client = models.Account.query.get_or_404(customer_code)
     
     # Get and validate request data using the schema
     request_data = request.get_json() or {}
@@ -532,12 +532,12 @@ def update_client(customer_code):
     return jsonify(client_schema.dump(existing_client))
 
 
-@api_bp.route('/clients/<customer_code>', methods=['DELETE'])
+@api_bp.route('/accounts/<customer_code>', methods=['DELETE'])
 @limiter.limit('30 per hour')
 @other_responses({404: 'Client not found', 500: 'Internal server error'})
 def delete_client(customer_code):
     """Delete a client"""
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     
     # Log the deletion
     create_audit_log(
@@ -558,7 +558,7 @@ def delete_client(customer_code):
     return '', 204
 
 
-@api_bp.route('/clients/<customer_code>/policies', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/policies', methods=['POST'])
 @other_responses({404: 'Client not found', 400: 'Invalid policy data'})
 def create_client_policy(customer_code):
     """
@@ -581,7 +581,7 @@ def create_client_policy(customer_code):
     - transaction_date: Transaction date (defaults to start_date)
     """
     # Verify client exists
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     
     # Get request data
     data = request.get_json()
@@ -598,7 +598,7 @@ def create_client_policy(customer_code):
     return create_policy_event()
 
 
-@api_bp.route('/clients/<customer_code>/merge/<other_code>', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/merge/<other_code>', methods=['POST'])
 @other_responses({404: 'Client not found', 400: 'Invalid merge', 500: 'Merge failed'})
 def merge_clients(customer_code, other_code):
     """
@@ -619,8 +619,8 @@ def merge_clients(customer_code, other_code):
     - Preview if dry_run=true
     - Merge result if executed
     """
-    target = models.Client.query.get_or_404(customer_code)
-    other = models.Client.query.get_or_404(other_code)
+    target = models.Account.query.get_or_404(customer_code)
+    other = models.Account.query.get_or_404(other_code)
     
     # Check for dry_run flag
     dry_run = False
@@ -720,7 +720,7 @@ def merge_clients(customer_code, other_code):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@api_bp.route('/clients/<old_customer_code>/change-code', methods=['POST'])
+@api_bp.route('/accounts/<old_customer_code>/change-code', methods=['POST'])
 @other_responses({404: 'Client not found', 400: 'Invalid request', 409: 'Customer code already exists'})
 def change_customer_code(old_customer_code):
     """
@@ -758,7 +758,7 @@ def change_customer_code(old_customer_code):
     }
     """
     # Get the existing client
-    client = models.Client.query.get_or_404(old_customer_code)
+    client = models.Account.query.get_or_404(old_customer_code)
     
     # Get request data
     data = request.get_json() or {}
@@ -772,7 +772,7 @@ def change_customer_code(old_customer_code):
         return jsonify({'error': 'new_customer_code must be exactly 6 digits'}), 400
     
     # Check if new code already exists
-    if models.Client.query.get(new_customer_code):
+    if models.Account.query.get(new_customer_code):
         return jsonify({'error': f'Customer code {new_customer_code} already exists'}), 409
     
     # Can't change to the same code
@@ -885,7 +885,7 @@ def change_customer_code(old_customer_code):
         db.session.flush()  # write all FK re-assignments to DB
         db.session.expunge(client)  # remove old client from identity map
         db.session.execute(
-            sa.delete(models.Client).where(models.Client.customer_code == old_customer_code)
+            sa.delete(models.Account).where(models.Account.customer_code == old_customer_code)
         )
 
         # Step 4: Rename client document directories on disk.
@@ -922,7 +922,7 @@ def change_customer_code(old_customer_code):
 
 # ── Client Financials ────────────────────────────────────────────────────────
 
-@api_bp.route('/clients/<customer_code>/financials', methods=['GET'])
+@api_bp.route('/accounts/<customer_code>/financials', methods=['GET'])
 def get_client_financials(customer_code):
     """
     Return financial history for a client.
@@ -943,7 +943,7 @@ def get_client_financials(customer_code):
     from decimal import Decimal
 
     # Verify client exists
-    models.Client.query.filter_by(customer_code=customer_code).first_or_404()
+    models.Account.query.filter_by(customer_code=customer_code).first_or_404()
 
     events = (
         models.PolicyEvent.query

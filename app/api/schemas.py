@@ -84,9 +84,9 @@ class PolicyInsuredSchema(ma.SQLAlchemySchema):
     member    = fields.Nested(AccountMemberSchema, dump_only=True)
 
 
-class ClientSchema(ma.SQLAlchemySchema):
+class AccountSchema(ma.SQLAlchemySchema):
     class Meta:
-        model = models.Client
+        model = models.Account
         load_instance = True
         unknown = EXCLUDE
 
@@ -228,7 +228,7 @@ class PolicySchema(ma.SQLAlchemySchema):
     def get_client_name(self, obj):
         """Client name — only populated when the query eager-loads client_rel
         (include=client), otherwise this triggers a per-row lazy load."""
-        return obj.client_rel.name if obj.client_rel else None
+        return obj.account_rel.name if obj.account_rel else None
 
     def get_named_insureds_display(self, obj):
         """Single formatted string of all named insureds for document generation.
@@ -1100,9 +1100,9 @@ class PaginationQuerySchema(Schema):
     order = fields.String(load_default='asc', validate=validate.OneOf(['asc', 'desc']))
 
 
-class ClientListResponseSchema(Schema):
+class AccountListResponseSchema(Schema):
     """Response schema for list of clients"""
-    clients = fields.List(fields.Nested(ClientSchema))
+    clients = fields.List(fields.Nested(AccountSchema))
     total = fields.Integer()
     page = fields.Integer()
     limit = fields.Integer()
@@ -2030,5 +2030,181 @@ class AdminResetPasswordSchema(Schema):
     def validate_strength(self, data, **kwargs):
         if data.get('new_password'):
             _check_password_strength(data['new_password'], 'new_password')
+
+
+# ---------------------------------------------------------------------------
+# Document / Template input schemas
+# ---------------------------------------------------------------------------
+
+class DocumentCategoryInputSchema(Schema):
+    name             = fields.Str(required=True, validate=validate.Length(min=1, max=255))
+    description      = fields.Str(load_default='')
+    category_type    = fields.Str(load_default='client_document',
+                                  validate=validate.OneOf(['client_document', 'tax_document', 'general']))
+    requires_policy  = fields.Bool(load_default=False)
+    sort_order       = fields.Int(load_default=None, allow_none=True)
+    is_active        = fields.Bool(load_default=True)
+
+
+class DocumentCategoryUpdateSchema(Schema):
+    name             = fields.Str(validate=validate.Length(min=1, max=255))
+    description      = fields.Str(allow_none=True)
+    category_type    = fields.Str(validate=validate.OneOf(['client_document', 'tax_document', 'general']))
+    requires_policy  = fields.Bool()
+    sort_order       = fields.Int()
+    is_active        = fields.Bool()
+
+
+class _CategoryOrderItemSchema(Schema):
+    id         = fields.Int(required=True)
+    sort_order = fields.Int(required=True)
+
+
+class ReorderCategoriesSchema(Schema):
+    categories = fields.List(
+        fields.Nested(_CategoryOrderItemSchema()),
+        required=True,
+        validate=validate.Length(min=1),
+    )
+
+
+class MergeDocumentsSchema(Schema):
+    document_ids         = fields.List(fields.Int(), required=True,
+                                       validate=validate.Length(min=2,
+                                                                error='At least 2 documents are required for merging.'))
+    client_customer_code = fields.Str(required=True, validate=validate.Length(min=1))
+    output_filename      = fields.Str(load_default='Merged_Document.pdf')
+    policy_id            = fields.Int(load_default=None, allow_none=True)
+    category_id          = fields.Int(load_default=None, allow_none=True)
+    notes                = fields.Str(load_default='')
+    uploaded_by          = fields.Str(load_default='system')
+
+
+class DocumentUpdateSchema(Schema):
+    document_category_id = fields.Int(load_default=None, allow_none=True)
+    notes                = fields.Str(load_default=None, allow_none=True)
+    policy_id            = fields.Int(load_default=None, allow_none=True)
+
+
+class DocumentReassignSchema(Schema):
+    policy_id = fields.Int(load_default=None, allow_none=True)
+
+
+class _ImportFileItemSchema(Schema):
+    file_path            = fields.Str(required=True)
+    filename             = fields.Str(required=True)
+    document_category_id = fields.Int(required=True)
+    policy_id            = fields.Int(load_default=None, allow_none=True)
+    mime_type            = fields.Str(load_default='application/octet-stream')
+    notes                = fields.Str(load_default='Imported from filesystem')
+
+
+class DocumentImportSchema(Schema):
+    files = fields.List(
+        fields.Nested(_ImportFileItemSchema()),
+        required=True,
+        validate=validate.Length(min=1),
+    )
+
+
+class TemplateUpdateSchema(Schema):
+    name                     = fields.Str(validate=validate.Length(min=1, max=255))
+    description              = fields.Str(allow_none=True)
+    category                 = fields.Str(allow_none=True)
+    is_active                = fields.Bool()
+    requires_policy          = fields.Bool()
+    default_filename_pattern = fields.Str(allow_none=True)
+    show_coverages           = fields.Bool()
+    show_certificate_holder  = fields.Bool()
+    show_named_insured       = fields.Bool()
+    policy_type              = fields.Str(allow_none=True)
+
+
+class FieldMappingsSchema(Schema):
+    database_fields = fields.List(fields.Dict(), load_default=list)
+    custom_fields   = fields.List(fields.Dict(), load_default=list)
+
+
+# ---------------------------------------------------------------------------
+# Migration input schemas
+# ---------------------------------------------------------------------------
+
+class _AgreementOverrideItemSchema(Schema):
+    insurance_company_id = fields.Int(required=True)
+    line_of_business_id  = fields.Int(required=True)
+    agreement_id         = fields.Int(allow_none=True, load_default=None)
+
+
+class AssignUserSchema(Schema):
+    user_id            = fields.Int(required=True)
+    dry_run            = fields.Bool(load_default=False)
+    overwrite_existing = fields.Bool(load_default=False)
+
+
+class UpdatePolicyLobSchema(Schema):
+    line_of_business_id = fields.Int(required=True)
+
+
+class UpdatePolicyAgreementSchema(Schema):
+    # Key must be present; value may be null (means clear the agreement)
+    agreement_id = fields.Int(required=True, allow_none=True)
+
+
+class AssignAgreementsSchema(Schema):
+    dry_run   = fields.Bool(load_default=False)
+    overrides = fields.List(fields.Nested(_AgreementOverrideItemSchema()), load_default=list)
+
+
+class RunAllSchema(Schema):
+    user_id             = fields.Int(required=True)
+    dry_run             = fields.Bool(load_default=False)
+    overwrite_existing  = fields.Bool(load_default=False)
+    agreement_overrides = fields.List(fields.Nested(_AgreementOverrideItemSchema()), load_default=list)
+
+
+# ---------------------------------------------------------------------------
+# Statement input schemas
+# ---------------------------------------------------------------------------
+
+class InsurerStatementInputSchema(Schema):
+    insurance_company_id = fields.Int(required=True)
+    # YYYY-MM format
+    statement_month      = fields.Str(required=True,
+                                      validate=validate.Regexp(r'^\d{4}-\d{2}$',
+                                                               error='Format must be YYYY-MM.'))
+    statement_date       = fields.Date(load_default=None, allow_none=True)
+    reported_premium     = fields.Decimal(load_default=None, allow_none=True)
+    reported_commission  = fields.Decimal(load_default=None, allow_none=True)
+    file_name            = fields.Str(load_default=None, allow_none=True)
+    notes                = fields.Str(load_default=None, allow_none=True)
+
+
+class StatementItemInputSchema(Schema):
+    raw_policy_number    = fields.Str(required=True, validate=validate.Length(min=1))
+    raw_commission       = fields.Decimal(required=True)
+    raw_transaction_type = fields.Str(load_default=None, allow_none=True)
+    raw_premium          = fields.Decimal(load_default=None, allow_none=True)
+    raw_commission_rate  = fields.Decimal(load_default=None, allow_none=True)
+    raw_insured_name     = fields.Str(load_default=None, allow_none=True)
+    notes                = fields.Str(load_default=None, allow_none=True)
+
+
+class StatementItemUpdateSchema(Schema):
+    raw_policy_number    = fields.Str(validate=validate.Length(min=1))
+    raw_transaction_type = fields.Str(allow_none=True)
+    raw_premium          = fields.Decimal(allow_none=True)
+    raw_commission_rate  = fields.Decimal(allow_none=True)
+    raw_commission       = fields.Decimal(allow_none=True)
+    raw_insured_name     = fields.Str(allow_none=True)
+    notes                = fields.Str(allow_none=True)
+
+
+class ManualMatchSchema(Schema):
+    policy_event_id = fields.Int(required=True)
+    notes           = fields.Str(load_default=None, allow_none=True)
+
+
+class ReconcileSchema(Schema):
+    allow_unmatched = fields.Bool(load_default=False)
 
 

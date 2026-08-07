@@ -55,7 +55,7 @@ def _send_client_email(to_email: str, subject: str, body: str) -> None:
 def get_templates():
     """Get all email templates with pagination."""
     page = request.args.get("page", 1, type=int)
-    per_page = request.args.get("per_page", 25, type=int)
+    per_page = min(request.args.get("per_page", 25, type=int), 500)
     
     query = EmailTemplate.query.order_by(EmailTemplate.is_system.desc(), EmailTemplate.name)
     

@@ -55,10 +55,10 @@ const router = createRouter({
           meta: { title: "New Tab", icon: "pi-plus" },
         },
         {
-          path: "clients",
-          name: "clients",
-          component: () => import("@/pages/clients/ClientsPage.vue"),
-          meta: { title: "Clients", icon: "pi-users" },
+          path: "accounts",
+          name: "accounts",
+          component: () => import("@/pages/accounts/AccountsPage.vue"),
+          meta: { title: "Accounts", icon: "pi-users" },
         },
         {
           path: "prospects",
@@ -73,10 +73,10 @@ const router = createRouter({
           meta: { title: "X-Dates", icon: "pi-calendar" },
         },
         {
-          path: "clients/:id",
-          name: "client-detail",
-          component: () => import("@/pages/clients/ClientDetailPage.vue"),
-          meta: { title: "Client Detail", icon: "pi-user" },
+          path: "accounts/:id",
+          name: "account-detail",
+          component: () => import("@/pages/accounts/AccountDetailPage.vue"),
+          meta: { title: "Account Detail", icon: "pi-user" },
         },
         {
           path: "contacts",
@@ -107,12 +107,6 @@ const router = createRouter({
           name: "activities",
           component: () => import("@/pages/activities/ActivitiesPage.vue"),
           meta: { title: "Activities", icon: "pi-list-check" },
-        },
-        {
-          path: "policies",
-          name: "policies",
-          component: () => import("@/pages/policies/PoliciesPage.vue"),
-          meta: { title: "Policies", icon: "pi-file" },
         },
         {
           path: "renewals",
@@ -319,7 +313,7 @@ const router = createRouter({
           meta: { title: "Data Cleanup", requiresAdmin: true },
         },
         {
-          path: "clients/:clientCode/commercial-applications/:id",
+          path: "accounts/:clientCode/commercial-applications/:id",
           name: "commercial-application-wizard",
           component: () =>
             import("@/pages/commercial-applications/CommercialApplicationWizardPage.vue"),

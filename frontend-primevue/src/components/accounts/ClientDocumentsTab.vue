@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
-import { api } from "@/services/api";
 import type { Policy } from "@/services/clientsApi";
+import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import { viewNative, downloadNative } from "@/utils/native";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import UploadDocumentDialog from "@/components/documents/UploadDocumentDialog.vue";
@@ -13,18 +13,7 @@ import { formatDate } from "@/utils/formatters";
 const props = defineProps<{ customerCode: string; policies: Policy[] }>();
 const toast = useToast();
 
-interface ClientDocument {
-  id: number;
-  filename: string;
-  file_path: string | null;
-  uploaded_at: string | null;
-  created_at: string | null;
-  notes: string | null;
-  policy_id: number | null;
-  category?: { name: string } | null;
-  document_category?: { name: string } | null;
-  policy?: { policy_number: string } | null;
-}
+// ClientDocument is imported from documentsApi
 
 const documents = ref<ClientDocument[]>([]);
 const loading = ref(false);
@@ -37,8 +26,7 @@ async function load() {
   if (!props.customerCode) return;
   loading.value = true;
   try {
-    const { data } = await api.get(`/clients/${props.customerCode}/documents`);
-    documents.value = data.data ?? [];
+    documents.value = await documentsApi.list(props.customerCode);
   } catch {
     documents.value = [];
   } finally {
@@ -57,8 +45,8 @@ function fileIcon(filename: string): string {
 
 async function viewDocument(d: ClientDocument) {
   try {
-    const response = await api.get(`/documents/${d.id}/view`, { responseType: "blob" });
-    await viewNative(d.filename, response.data as Blob);
+    const blob = await documentsApi.view(d.id);
+    await viewNative(d.filename, blob);
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not open file", life: 3000 });
   }
@@ -77,8 +65,8 @@ function policyLabel(doc: ClientDocument): string {
 
 async function downloadDocument(d: ClientDocument) {
   try {
-    const response = await api.get(`/documents/${d.id}/download`, { responseType: "blob" });
-    const savedMsg = await downloadNative(d.filename, response.data as Blob);
+    const blob = await documentsApi.download(d.id);
+    const savedMsg = await downloadNative(d.filename, blob);
     if (savedMsg) {
       toast.add({ severity: "success", summary: "Saved", detail: savedMsg, life: 4000 });
     }

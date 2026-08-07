@@ -28,7 +28,7 @@ def get_vehicle_expenses():
     user_id = get_current_user_id()
     year = request.args.get('year')
     page = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 25, type=int)
+    per_page = min(request.args.get('per_page', 25, type=int), 500)
     
     query = models.VehicleExpense.query.filter_by(user_id=user_id)
     

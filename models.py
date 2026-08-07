@@ -454,7 +454,7 @@ class ClientActivity(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships (backrefs)
-    client = db.relationship('Client', backref='activities', foreign_keys=[client_customer_code])
+    client = db.relationship('Account', backref='activities', foreign_keys=[client_customer_code])
     policy = db.relationship('Policy', backref='activities', foreign_keys=[related_policy_id])
     document = db.relationship('Document', backref='activities', foreign_keys=[related_document_id])
     created_by = db.relationship('User', foreign_keys=[created_by_user_id], backref='created_activities')
@@ -480,8 +480,8 @@ class Referral(db.Model):
     converted_customer_code = db.Column(db.String(10), db.ForeignKey("account.customer_code"), nullable=True)
     
     # Relationships
-    referrer = db.relationship("Client", foreign_keys=[referrer_customer_code], backref="referrals_given")
-    converted_client = db.relationship("Client", foreign_keys=[converted_customer_code], backref="referral_source")
+    referrer = db.relationship("Account", foreign_keys=[referrer_customer_code], backref="referrals_given")
+    converted_client = db.relationship("Account", foreign_keys=[converted_customer_code], backref="referral_source")
     
     def __repr__(self):
         return f"<Referral {self.prospect_name} from {self.referrer_customer_code}>"
@@ -531,8 +531,8 @@ class EmailTemplate(db.Model):
         }
 
 
-class Client(db.Model):
-    __tablename__ = 'account'  # renamed from 'client' — model class kept as Client for backward compat
+class Account(db.Model):
+    __tablename__ = 'account'
     # Make customer_code the single primary key (exactly 6 digits)
     customer_code = db.Column(db.String(6), primary_key=True, nullable=False)
     customer_type = db.Column(db.String(16))  # 'personal' or 'commercial'
@@ -583,7 +583,7 @@ class Client(db.Model):
     writing_user_rel = db.relationship('User',      foreign_keys=[writing_user_id])
 
     # Relationships
-    policies = db.relationship("Policy", backref="client_rel", foreign_keys="Policy.client_customer_code")
+    policies = db.relationship("Policy", backref="account_rel", foreign_keys="Policy.client_customer_code")
 
     __table_args__ = (
         CheckConstraint("length(customer_code) = 6 AND customer_code >= '000000' AND customer_code <= '999999'", name="chk_customer_code_digits"),
@@ -628,7 +628,7 @@ class Client(db.Model):
 
         while True:
             code = str(random.randint(100000, 999999))
-            if not Client.query.filter_by(customer_code=code).first():
+            if not Account.query.filter_by(customer_code=code).first():
                 return code
 
     @validates('customer_code')
@@ -640,7 +640,7 @@ class Client(db.Model):
         return value
 
     def __repr__(self):
-        return f"<Client {self.name} ({self.customer_code})>"
+        return f"<Account {self.name} ({self.customer_code})>"
 
     # DEPRECATED — legacy 1:1 members relationship via the deprecated
     # AccountMember.customer_code column. No longer authoritative; use
@@ -650,10 +650,14 @@ class Client(db.Model):
     # since it may still be linked elsewhere (FK is ondelete='SET NULL').
     account_members = db.relationship(
         'AccountMember',
-        backref='client',
+        backref='account_link',
         order_by='AccountMember.is_primary.desc(), AccountMember.created_at',
         lazy='dynamic',
     )
+
+
+# Backward-compat alias — remove once all code uses Account directly
+Client = Account
 
 
 
@@ -794,7 +798,7 @@ class AccountMemberLink(db.Model):
         ),
     )
 
-    client = db.relationship('Client', foreign_keys=[customer_code])
+    client = db.relationship('Account', foreign_keys=[customer_code])
     member = db.relationship('AccountMember', back_populates='account_links')
 
     def __repr__(self):

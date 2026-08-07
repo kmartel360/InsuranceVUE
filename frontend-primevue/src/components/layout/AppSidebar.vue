@@ -153,7 +153,7 @@ onMounted(loadXDateCount);
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
-  { label: "Clients", to: "/clients", icon: "pi-users" },
+  { label: "Accounts", to: "/accounts", icon: "pi-users" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
   { label: "X-Dates", to: "/prospects/x-dates", icon: "pi-calendar-clock" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },

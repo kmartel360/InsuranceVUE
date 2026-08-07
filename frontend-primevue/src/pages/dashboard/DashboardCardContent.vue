@@ -123,7 +123,7 @@
                 <div class="min-w-0">
                   <RouterLink
                     v-if="p.client_customer_code"
-                    :to="`/clients/${p.client_customer_code}`"
+                    :to="`/accounts/${p.client_customer_code}`"
                     class="text-sm font-semibold text-primary hover:underline truncate block"
                   >
                     {{ p.client_name || p.client_customer_code }}
@@ -173,7 +173,7 @@
               class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
             >
               <RouterLink
-                :to="`/clients/${c.customer_code}`"
+                :to="`/accounts/${c.customer_code}`"
                 class="text-sm font-semibold text-primary hover:underline truncate"
               >
                 {{ c.name }}
@@ -181,7 +181,7 @@
               <span class="text-xs text-surface-500 shrink-0">{{ c.city || "—" }}</span>
             </div>
           </div>
-          <RouterLink to="/clients" class="text-xs text-primary hover:underline mt-3 block">
+          <RouterLink to="/accounts" class="text-xs text-primary hover:underline mt-3 block">
             View all clients →
           </RouterLink>
         </template>
@@ -215,7 +215,7 @@
                 class="flex items-center justify-between gap-2 py-1.5 border-b border-surface-100 last:border-0"
               >
                 <RouterLink
-                  :to="`/clients/${c.customer_code}`"
+                  :to="`/accounts/${c.customer_code}`"
                   class="text-sm font-semibold text-primary hover:underline truncate"
                 >
                   {{ c.name }}
@@ -223,7 +223,7 @@
                 <span class="text-xs text-surface-500 shrink-0">{{ c.city || "—" }}</span>
               </div>
             </div>
-            <RouterLink to="/clients" class="text-xs text-primary hover:underline mt-3 block">
+            <RouterLink to="/accounts" class="text-xs text-primary hover:underline mt-3 block">
               View all clients →
             </RouterLink>
           </PageLoadState>
@@ -264,7 +264,7 @@
                     <span v-if="a.client_customer_code">
                       ·
                       <RouterLink
-                        :to="`/clients/${a.client_customer_code}`"
+                        :to="`/accounts/${a.client_customer_code}`"
                         class="text-primary hover:underline"
                         >{{ a.client_name || a.client_customer_code }}</RouterLink
                       ></span
@@ -339,7 +339,7 @@
                   <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ a.title }}</p>
                   <p v-if="a.client_customer_code" class="text-xs text-surface-500 m-0">
                     <RouterLink
-                      :to="`/clients/${a.client_customer_code}`"
+                      :to="`/accounts/${a.client_customer_code}`"
                       class="text-primary hover:underline"
                     >
                       {{ a.client_name || a.client_customer_code }}
@@ -709,7 +709,7 @@
               >
                 <div class="min-w-0">
                   <RouterLink
-                    :to="`/clients/${app.client_customer_code}`"
+                    :to="`/accounts/${app.client_customer_code}`"
                     class="text-sm font-semibold text-primary hover:underline truncate block"
                   >
                     {{ app.client_name || app.client_customer_code }}

@@ -18,3 +18,4 @@ from .commission_calculations import commission_calculations_bp
 
 commissions_bp.register_blueprint(commission_structures_bp)
 commissions_bp.register_blueprint(commission_agreements_bp)
+commissions_bp.register_blueprint(commission_calculations_bp)

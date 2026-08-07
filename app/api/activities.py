@@ -131,7 +131,7 @@ def create_activity(activity):
         activity.created_by_user_id = current_user.id
     
     # Validate client exists
-    client = models.Client.query.filter_by(customer_code=activity.client_customer_code).first()
+    client = models.Account.query.filter_by(customer_code=activity.client_customer_code).first()
     if not client:
         return jsonify({'error': 'Client not found'}), 404
     

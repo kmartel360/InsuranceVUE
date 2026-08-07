@@ -230,7 +230,7 @@
               <!-- Approved: show linked client as link -->
               <RouterLink
                 v-if="data.matched_client_id"
-                :to="`/clients/${data.matched_client_id}`"
+                :to="`/accounts/${data.matched_client_id}`"
                 class="text-sm text-primary hover:underline font-semibold"
               >
                 {{ data.matched_client_name }}

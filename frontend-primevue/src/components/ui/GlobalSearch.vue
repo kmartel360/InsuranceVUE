@@ -303,11 +303,11 @@ function onSelect(event: { value: AnyResult }) {
   clear();
 
   if (item._type === "client" || item._type === "recent") {
-    void router.push(`/clients/${item.customer_code}`);
+    void router.push(`/accounts/${item.customer_code}`);
   } else if (item._type === "policy") {
-    void router.push(`/clients/${item.customer_code}?tab=policies`);
+    void router.push(`/accounts/${item.customer_code}?tab=policies`);
   } else if (item._type === "activity") {
-    void router.push(`/clients/${item.customer_code}?tab=activities`);
+    void router.push(`/accounts/${item.customer_code}?tab=activities`);
   }
 }
 

@@ -126,7 +126,7 @@ export const activitiesApi = {
 
   listByClient(customerCode: string, params: ActivityListParams = {}): Promise<ClientActivity[]> {
     return api
-      .get(`/clients/${customerCode}/activities`, { params })
+      .get(`/accounts/${customerCode}/activities`, { params })
       .then((r) => (Array.isArray(r.data) ? r.data : (r.data?.data ?? [])));
   },
 

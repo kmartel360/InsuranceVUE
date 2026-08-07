@@ -189,7 +189,7 @@ async function searchClients(event: { query: string }) {
   }
   searching.value = true;
   try {
-    const { data } = await api.get("/clients", { params: { search: q, per_page: 10 } });
+    const { data } = await api.get("/accounts", { params: { search: q, per_page: 10 } });
     const clients = data.clients ?? data.data ?? [];
     suggestions.value = (clients as Array<{ customer_code: string; name: string }>)
       .filter((c) => c.customer_code !== props.targetCode)
@@ -215,7 +215,7 @@ async function loadPreview() {
   searchError.value = "";
   try {
     const { data } = await api.post(
-      `/clients/${props.targetCode}/merge/${selectedSourceCode.value}`,
+      `/accounts/${props.targetCode}/merge/${selectedSourceCode.value}`,
       { dry_run: true },
     );
     preview.value = data.preview as MergePreview;
@@ -233,7 +233,7 @@ async function executeMerge() {
   merging.value = true;
   mergeError.value = "";
   try {
-    await api.post(`/clients/${props.targetCode}/merge/${selectedSourceCode.value}`);
+    await api.post(`/accounts/${props.targetCode}/merge/${selectedSourceCode.value}`);
     emit("update:visible", false);
     emit("merged");
   } catch (err) {

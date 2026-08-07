@@ -1,8 +1,12 @@
 # v2026.08.06
+import logging
+
 from flask import Flask, request
 from .config import Config
 from .extensions import db, migrate, ma, cors, admin, sess, apifairy, limiter
 import click
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(config_object=Config):
@@ -10,8 +14,8 @@ def create_app(config_object=Config):
     app.config.from_object(config_object)
     
     # Log configuration
-    print(f"[CONFIG] MAX_CONTENT_LENGTH: {app.config.get('MAX_CONTENT_LENGTH')}")
-    print(f"[CONFIG] TEMPLATE_FOLDER: {app.config.get('TEMPLATE_FOLDER')}")
+    logger.debug("[CONFIG] MAX_CONTENT_LENGTH: %s", app.config.get('MAX_CONTENT_LENGTH'))
+    logger.debug("[CONFIG] TEMPLATE_FOLDER: %s", app.config.get('TEMPLATE_FOLDER'))
 
     # initialize extensions
     db.init_app(app)
@@ -198,35 +202,35 @@ def create_app(config_object=Config):
         """Create all database tables."""
         with app.app_context():
             db.create_all()
-            print('Database tables created.')
+            click.echo('Database tables created.')
             
             if seed:
-                print('Seeding reference data...')
+                click.echo('Seeding reference data...')
                 app_models.seed_tax_categories()
-                print('  - Tax categories seeded')
+                click.echo('  - Tax categories seeded')
                 app_models.seed_insurance_companies()
-                print('  - Insurance companies seeded')
+                click.echo('  - Insurance companies seeded')
                 app_models.seed_contacts()
-                print('  - Contacts seeded')
+                click.echo('  - Contacts seeded')
                 app_models.seed_lines_of_business()
-                print('  - Lines of business seeded')
-                print('Reference data seeding complete.')
+                click.echo('  - Lines of business seeded')
+                click.echo('Reference data seeding complete.')
 
     # CLI helper: seed reference data
     @app.cli.command('seed-data')
     def seed_data():
         """Seed reference data (tax categories, insurance companies, contacts, policy types)."""
         with app.app_context():
-            print('Seeding reference data...')
+            click.echo('Seeding reference data...')
             app_models.seed_tax_categories()
-            print('  - Tax categories seeded')
+            click.echo('  - Tax categories seeded')
             app_models.seed_insurance_companies()
-            print('  - Insurance companies seeded')
+            click.echo('  - Insurance companies seeded')
             app_models.seed_contacts()
-            print('  - Contacts seeded')
+            click.echo('  - Contacts seeded')
             app_models.seed_lines_of_business()
-            print('  - Lines of business seeded')
-            print('Reference data seeding complete.')
+            click.echo('  - Lines of business seeded')
+            click.echo('Reference data seeding complete.')
 
     # CLI helper: create an admin user
     @app.cli.command('create-admin')
@@ -245,7 +249,7 @@ def create_app(config_object=Config):
 
             user = app_models.User.query.filter_by(email=email).first()
             if user:
-                print('User already exists; updating password and ensuring admin role.')
+                click.echo('User already exists; updating password and ensuring admin role.')
                 user.password = hash_password(password)
             else:
                 user = app_models.User(email=email, password=hash_password(password), active=True)
@@ -255,7 +259,7 @@ def create_app(config_object=Config):
                 user.roles.append(admin_role)
 
             db.session.commit()
-            print(f'Admin user {email} created/updated.')
+            click.echo(f'Admin user {email} created/updated.')
 
     # CLI helper: purge expired token blacklist rows
     @app.cli.command('purge-token-blacklist')
@@ -267,7 +271,7 @@ def create_app(config_object=Config):
                 app_models.TokenBlacklist.expires_at < _dt.utcnow()
             ).delete()
             db.session.commit()
-            print(f'Purged {count} expired token blacklist entries.')
+            click.echo(f'Purged {count} expired token blacklist entries.')
 
     # CLI helper: update expired policies
     @app.cli.command('update-expired-policies')
@@ -276,10 +280,10 @@ def create_app(config_object=Config):
         from datetime import date
         with app.app_context():
             today = date.today()
-            print(f"Checking for expired policies as of {today}...")
+            click.echo(f"Checking for expired policies as of {today}...")
             
             # Find all active, *issued* policies with expiry_date in the past.
-            # Exclude unissued quotes (issued_at IS NULL) \u2014 they have no expiry meaning.
+            # Exclude unissued quotes (issued_at IS NULL) — they have no expiry meaning.
             expired_policies = app_models.Policy.query.filter(
                 app_models.Policy.is_active == True,
                 app_models.Policy.issued_at != None,
@@ -287,22 +291,22 @@ def create_app(config_object=Config):
             ).all()
             
             if not expired_policies:
-                print("No expired policies found.")
+                click.echo("No expired policies found.")
                 return
             
-            print(f"Found {len(expired_policies)} expired policies to mark as inactive:")
+            click.echo(f"Found {len(expired_policies)} expired policies to mark as inactive:")
             
             for policy in expired_policies:
-                print(f"  Policy {policy.policy_number} (Client {policy.client_customer_code}): "
-                      f"Expired on {policy.expiry_date}")
+                click.echo(f"  Policy {policy.policy_number} (Client {policy.client_customer_code}): "
+                           f"Expired on {policy.expiry_date}")
                 policy.is_active = False
                 policy.policy_status = 'expired'
             
             try:
                 db.session.commit()
-                print(f"\n✓ Successfully marked {len(expired_policies)} policies as inactive.")
+                click.echo(f"\n✓ Successfully marked {len(expired_policies)} policies as inactive.")
             except Exception as e:
                 db.session.rollback()
-                print(f"\n✗ Error updating policies: {e}")
+                click.echo(f"\n✗ Error updating policies: {e}", err=True)
 
     return app

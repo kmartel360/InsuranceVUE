@@ -17,11 +17,16 @@ logger = logging.getLogger(__name__)
 import json
 from flask import Blueprint, request, jsonify, g, send_file, current_app
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
+from marshmallow import ValidationError
 
 from app.extensions import db
 from models import DocumentTemplate, DocumentGenerationLog, Document
 from app.utils.template_service import TemplateService
 from app.utils.field_resolver import FieldResolver
+from .schemas import TemplateUpdateSchema, FieldMappingsSchema
+
+_template_update_schema = TemplateUpdateSchema()
+_field_mappings_schema  = FieldMappingsSchema()
 
 
 document_template_bp = Blueprint('document_template', __name__, url_prefix='/api')
@@ -67,7 +72,7 @@ def list_templates():
         is_active = request.args.get('is_active')
         search = request.args.get('search')
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 25, type=int)
+        per_page = min(request.args.get('per_page', 25, type=int), 500)
         
         # Build query
         query = DocumentTemplate.query
@@ -345,56 +350,39 @@ def update_template(template_id):
     """
     if request.method == 'OPTIONS':
         return '', 200
-    
+
     try:
         template = DocumentTemplate.query.get(template_id)
         if not template:
             return jsonify({'error': 'Template not found'}), 404
-        
-        data = request.get_json()
-        
-        # Update fields
+
+        try:
+            data = _template_update_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
         if 'name' in data:
-            # Check uniqueness
             existing = DocumentTemplate.query.filter(
                 DocumentTemplate.name == data['name'],
                 DocumentTemplate.id != template_id
             ).first()
             if existing:
-                return jsonify({'error': f"Template with name '{data['name']}' already exists"}), 400
-            template.name = data['name']
-        
-        if 'description' in data:
-            template.description = data['description']
-        
-        if 'category' in data:
-            template.category = data['category']
-        
-        if 'is_active' in data:
-            template.is_active = data['is_active']
-        
-        if 'requires_policy' in data:
-            template.requires_policy = data['requires_policy']
-        
-        if 'default_filename_pattern' in data:
-            template.default_filename_pattern = data['default_filename_pattern']
-        
-        if 'show_coverages' in data:
-            template.show_coverages = data['show_coverages']
-        
-        if 'show_certificate_holder' in data:
-            template.show_certificate_holder = data['show_certificate_holder']
-        
-        if 'show_named_insured' in data:
-            template.show_named_insured = data['show_named_insured']
+                return jsonify({'error': f"Template with name '{data['name']}' already exists"}), 409
 
+        _TEMPLATE_FIELDS = (
+            'name', 'description', 'category', 'is_active', 'requires_policy',
+            'default_filename_pattern', 'show_coverages', 'show_certificate_holder',
+            'show_named_insured',
+        )
+        for field in _TEMPLATE_FIELDS:
+            if field in data:
+                setattr(template, field, data[field])
         if 'policy_type' in data:
             template.policy_type = data['policy_type'] or None
-        
+
         template.version += 1
-        
         db.session.commit()
-        
+
         return jsonify({
             'message': 'Template updated successfully',
             'template': {
@@ -404,10 +392,10 @@ def update_template(template_id):
                 'category': template.category,
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
-                'version': template.version
+                'version': template.version,
             }
         }), 200
-        
+
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -461,64 +449,48 @@ def update_field_mappings(template_id):
     """
     if request.method == 'OPTIONS':
         return '', 200
-    
+
     try:
         current_app.logger.info(f"=== UPDATE FIELD MAPPINGS for template {template_id} ===")
-        
+
         template = DocumentTemplate.query.get(template_id)
         if not template:
             return jsonify({'error': 'Template not found'}), 404
-        
-        data = request.get_json()
-        current_app.logger.info(f"Received data: {data}")
-        
-        # Validate field mappings
-        if 'database_fields' in data:
-            current_app.logger.info(f"Database fields count: {len(data['database_fields'])}")
-            for mapping in data['database_fields']:
-                table = mapping.get('source_table')
-                field = mapping.get('source_field')
-                if table and field:
-                    is_valid, error = FieldResolver.validate_mapping(table, field)
-                    if not is_valid:
-                        return jsonify({'error': error}), 400
-        
-        if 'custom_fields' in data:
-            current_app.logger.info(f"Custom fields count: {len(data['custom_fields'])}")
-            current_app.logger.info(f"Custom fields: {data['custom_fields']}")
-        
-        # Get existing extracted variables
+
+        try:
+            data = _field_mappings_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+        current_app.logger.info(f"Database fields count: {len(data['database_fields'])}, custom: {len(data['custom_fields'])}")
+
+        for mapping in data['database_fields']:
+            table = mapping.get('source_table')
+            field = mapping.get('source_field')
+            if table and field:
+                is_valid, error = FieldResolver.validate_mapping(table, field)
+                if not is_valid:
+                    return jsonify({'error': error}), 400
+
         try:
             existing_mappings = json.loads(template.field_mappings)
             extracted_vars = existing_mappings.get('extracted_variables', [])
-            current_app.logger.info(f"Existing extracted_vars: {extracted_vars}")
-        except:
+        except Exception:
             extracted_vars = []
-        
-        # Update field mappings
-        new_mappings = {
-            'database_fields': data.get('database_fields', []),
-            'custom_fields': data.get('custom_fields', []),
-            'extracted_variables': extracted_vars
-        }
-        current_app.logger.info(f"New mappings: {new_mappings}")
-        
-        template.field_mappings = json.dumps(new_mappings)
-        
-        # Also update custom fields in separate column for backward compatibility
-        if 'custom_fields' in data:
+
+        template.field_mappings = json.dumps({
+            'database_fields': data['database_fields'],
+            'custom_fields':   data['custom_fields'],
+            'extracted_variables': extracted_vars,
+        })
+        if data['custom_fields']:
             template.custom_fields = json.dumps({'fields': data['custom_fields']})
-        
         template.version += 1
-        
+
         db.session.commit()
-        current_app.logger.info(f"Field mappings updated successfully, new version: {template.version}")
-        
-        return jsonify({
-            'message': 'Field mappings updated successfully',
-            'version': template.version
-        }), 200
-        
+        current_app.logger.info(f"Field mappings updated, new version: {template.version}")
+        return jsonify({'message': 'Field mappings updated successfully', 'version': template.version}), 200
+
     except Exception as e:
         current_app.logger.error(f"Error updating field mappings: {e}")
         current_app.logger.error(traceback.format_exc())
@@ -638,7 +610,7 @@ def get_generation_history(template_id):
     
     try:
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 25, type=int)
+        per_page = min(request.args.get('per_page', 25, type=int), 500)
         
         query = DocumentGenerationLog.query.filter_by(template_id=template_id).order_by(
             DocumentGenerationLog.generated_at.desc()

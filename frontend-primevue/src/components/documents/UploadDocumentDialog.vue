@@ -134,7 +134,7 @@ import Select from "primevue/select";
 import Textarea from "primevue/textarea";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
-import { api } from "@/services/api";
+import { documentsApi } from "@/services/documentsApi";
 import type { Policy } from "@/services/clientsApi";
 
 // ─── Props / Emits ────────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ async function upload() {
     if (policyId.value) form.append("policy_id", String(policyId.value));
     if (notes.value.trim()) form.append("notes", notes.value.trim());
 
-    await api.post(`/clients/${props.clientCode}/documents`, form);
+    await documentsApi.upload(props.clientCode, form);
 
     toast.add({
       severity: "success",

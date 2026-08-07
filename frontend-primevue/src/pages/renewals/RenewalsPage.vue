@@ -129,7 +129,7 @@
         <Column header="Client" sortable sort-field="client_name" style="min-width: 160px">
           <template #body="{ data }: { data: RenewalTerm }">
             <RouterLink
-              :to="`/clients/${data.customer_code}`"
+              :to="`/accounts/${data.customer_code}`"
               class="text-sm font-semibold text-primary hover:underline"
             >
               {{ data.client_name || data.customer_code }}

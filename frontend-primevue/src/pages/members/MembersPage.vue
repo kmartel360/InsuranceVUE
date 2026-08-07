@@ -127,7 +127,7 @@
                   <RouterLink
                     v-for="a in data.accounts"
                     :key="a.customer_code"
-                    :to="`/clients/${a.customer_code}`"
+                    :to="`/accounts/${a.customer_code}`"
                     class="text-xs px-1.5 py-0.5 rounded bg-surface-100 text-surface-700 hover:bg-surface-200 no-underline"
                     :class="{ 'opacity-60': !a.active }"
                     @click.stop

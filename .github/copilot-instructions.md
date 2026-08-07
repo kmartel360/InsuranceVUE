@@ -54,7 +54,22 @@ except ValidationError as err:
 
 **This is the active frontend.** All new pages and components must use PrimeVue 4 + Tailwind CSS v4. Never introduce Vuetify (`VCard`, `VBtn`, etc.) or new `mdi-*` icons in this frontend.
 
-**API client**: All HTTP calls go through `frontend-primevue/src/services/api.ts` (shared Axios instance). It auto-attaches `Authorization: Bearer <token>` and `X-Operator` on every request. Domain-specific service modules wrap it (e.g., `clientsApi.ts`, `commissionsApi.ts`). Always import `api` from `@/services/api` — never create a second Axios instance.
+**API client**: All HTTP calls go through `frontend-primevue/src/services/api.ts` (shared Axios instance). It auto-attaches `Authorization: Bearer <token>` and `X-Operator` on every request. Domain-specific service modules wrap it. Always import `api` from `@/services/api` — never create a second Axios instance.
+
+**Service modules** (one file per domain — always use these, never call `api.get/post` directly from a component):
+
+| File | Domain |
+|---|---|
+| `accountsApi.ts` | Account CRUD + all shared types (Account, Policy, PolicyEvent, PolicyInsured, AccountMember, and all member types) |
+| `membersApi.ts` | Member search, audit, merge, link/unlink |
+| `policiesApi.ts` | Policy + event CRUD, issue, actions, insureds |
+| `commissionsApi.ts` | Structures, agreements, calculations |
+| `documentsApi.ts` | Client document upload/download/merge/scan/import |
+| `documentCategoriesApi.ts` | Document category CRUD |
+| `budgetApi.ts` | Business receipts, tax summary (these are budget-domain, not client docs) |
+| `clientsApi.ts` | **Backward-compat shim only** — re-exports everything from accountsApi + membersApi + policiesApi. Do not add new code here. |
+
+**Why types live in `accountsApi.ts`**: `Account` has `policies?: Policy[]`, `PolicyInsured` has `member?: AccountMember` — all three domains share types. Moving them to `policiesApi.ts` would create circular imports. All types are re-exported from `policiesApi.ts` and `membersApi.ts` for convenience.
 
 **Icons**: Use `pi pi-*` (PrimeIcons) for sidebar nav and PrimeVue component icon props. Use `lucide:*` for inline icons inside page content via `<i class="pi pi-*">` or `<span class="...">`. Never use `mdi-*`.
 
@@ -94,7 +109,7 @@ except ValidationError as err:
 <Button icon="pi pi-pencil" text rounded size="small" />
 ```
 
-**Types**: Shared interfaces live in each service file (e.g., `clientsApi.ts` exports `Client`, `Policy`). The `types/` folder is currently empty — do not create a separate types file; export types from the relevant service.
+**Types**: All shared types live in the domain service file they belong to (e.g., `accountsApi.ts` exports `Account`, `Policy`, `PolicyEvent`). The `types/` folder is empty — do not create a separate types file; export types from the relevant service.
 
 **Stores**: Pinia stores in `frontend-primevue/src/stores/`. Auth state via `useAuthStore()`.
 
@@ -116,37 +131,43 @@ Common mappings: `pi-pencil` (edit), `pi-trash` (delete), `pi-plus` (add), `pi-t
 ## Key Data Model Relationships
 
 ```
-Client → Policy → PolicyEvent
+Account → Policy → PolicyEvent
 Policy.commission_agreement_id → CommissionCompanyAgreement
 PolicyEvent.commission_agreement_id → CommissionCompanyAgreement
 CommissionCompanyAgreement → InsuranceCompany + LineOfBusiness + CommissionStructure
 Brokerage → Branch → User (writing agent)
 CommissionCalculation → PolicyEvent + CommissionStructure
+AccountMemberLink → Account + AccountMember (many-to-many with role/relationship)
 ```
 
 All models are in `models.py` (root). `db` is imported from `app/extensions.py`.
+
+> **Rename note**: The `Client` model was renamed to `Account` (DB table `account`). `Client = Account` alias exists at the bottom of `models.py` for any legacy code. The customer identifier column is still named `client_customer_code` in the DB (migration deferred). All routes use `/accounts/...`.
 
 ## Developer Workflows
 
 **Backend dev**:
 
-```powershell
-.\.venv\Scripts\Activate.ps1
+```bash
+source .venv/bin/activate   # Linux/Mac
+# or on Windows: .\.venv\Scripts\Activate.ps1
 python run.py
 # Migrations
-$env:FLASK_APP = 'run.py'
+export FLASK_APP=run.py
 python -m flask db migrate -m "description"
 python -m flask db upgrade
 # Syntax check a file
-.\.venv\Scripts\python.exe -m py_compile app/api/commissions.py
+python -m py_compile app/api/account.py
 ```
 
 **Frontend dev**:
 
-```powershell
-cd frontend-new
+```bash
+cd frontend-primevue
 pnpm install
 pnpm dev
+# Type check only (no emit)
+pnpm run type-check
 ```
 
 **Docker (production)**:
@@ -157,16 +178,55 @@ pnpm dev
 docker compose pull && docker compose up -d
 ```
 
-## Commissions System (most complex domain)
+## Commissions Module
 
-`app/api/commissions.py` (~1100 lines) owns structures, calculations, and company agreements. Sub-domains:
+The commissions system calculates how premium income is split between brokerage, branch, and writing agent. It is split across three sub-blueprints registered in `app/api/commissions.py`:
 
-- **CommissionStructure**: percentage split (brokerage / branch / user must total 100%)
-- **CommissionCompanyAgreement**: per-insurer, per-LOB rate agreements with `effective_date` / `end_date`
-- **CommissionCalculation**: per-PolicyEvent ledger entries
-- **Migration routes**: `app/api/migration.py` — bulk reassignment of writing users and agreements
+| File | Routes | Purpose |
+|---|---|---|
+| `app/api/commission_structures.py` | `/commissions/structures/*` | 3-way split definitions (brokerage% + branch% + user% = 100) |
+| `app/api/commission_agreements.py` | `/commissions/agreements/*` | Per-insurer, per-LOB rate agreements with `effective_date` / `end_date` |
+| `app/api/commission_calculations.py` | `/commissions/calculate`, `/commissions/recalculate`, `/commissions/calculations/*` | Per-event calculation engine + audit records |
 
-`app/services/commission_calculator.py` and `app/services/company_agreement_service.py` hold all calculation/agreement logic. API routes in `commissions.py` delegate to these services.
+**Services** (in `app/services/commissions/`):
+- `commission_calculator.py` — `CommissionCalculator` — main engine; `calculate_for_policy_event()`, `recalculate_for_date_range()`, `preview_calculation()`
+- `company_agreement_service.py` — `CompanyAgreementService` — agreement CRUD + conflict detection
+
+**Required agreement tiers** (all three must exist or calculation raises `CommissionCalculationError`):
+1. `CommissionCompanyAgreement` — insurer rate (matched by company + LOB + transaction type + date + priority)
+2. `BrokerageBranchAgreement` — brokerage → branch split
+3. `UserCommissionAgreement` — user's % within the branch
+
+**Frontend service**: `commissionsApi.ts` — wraps all structures, agreements, and calculations endpoints.
+
+**Migration routes**: `app/api/migration.py` — bulk reassignment of writing users and agreements.
+
+## Policy Services
+
+Policy business logic lives in `app/services/policy/` (a sub-package):
+
+| File | Class | Purpose |
+|---|---|---|
+| `policy_lifecycle_service.py` | `PolicyLifecycleService` | Status transitions: issue, cancel, reinstate, renew, reactivate |
+| `policy_event_service.py` | `PolicyEventService` | Event creation and validation |
+| `policy_event_handler.py` | `PolicyEventHandler` | Post-event side-effects (commission recalc, ledger entries) |
+| `ledger_service.py` | — | Commission ledger write operations |
+
+Import directly from the subpackage:
+```python
+from app.services.policy.policy_lifecycle_service import PolicyLifecycleService
+from app.services.policy.policy_event_service import PolicyEventService
+```
+
+## Module Documentation
+
+Detailed per-module reference (data model, all routes, frontend files, key workflows) lives in `docs/modules/`:
+- [docs/modules/accounts.md](../docs/modules/accounts.md)
+- [docs/modules/members.md](../docs/modules/members.md)
+- [docs/modules/policies.md](../docs/modules/policies.md)
+- [docs/modules/commissions.md](../docs/modules/commissions.md)
+
+When working on a module, **read the doc first** — it contains the exact route list, model field names, and known gaps.
 
 ## Commercial Application Wizard
 
@@ -201,7 +261,7 @@ Two distinct but related systems:
 
 - **Models**: `InsurerStatement` → `StatementItem` (individual line items per policy event)
 - **Service**: `app/services/statement_service.py` handles reconciliation between statement items and `CommissionCalculation` ledger entries
-- **Frontend service**: `frontend-new/src/services/statementsApi.ts`
+- **Frontend service**: `frontend-primevue/src/services/` — not yet implemented; statements UI is planned
 
 ## frontend-primevue Typography Standard (MANDATORY — apply to every page)
 

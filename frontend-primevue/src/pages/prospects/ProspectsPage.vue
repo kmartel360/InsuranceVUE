@@ -96,7 +96,7 @@
       <Column header="Name">
         <template #body="{ data }: { data: Prospect }">
           <RouterLink
-            :to="`/clients/${data.customer_code}`"
+            :to="`/accounts/${data.customer_code}`"
             class="text-sm font-semibold text-primary hover:underline"
           >
             {{ data.display_name }}
@@ -202,7 +202,7 @@
               rounded
               size="small"
               v-tooltip.top="'View / Edit'"
-              @click="router.push(`/clients/${data.customer_code}`)"
+              @click="router.push(`/accounts/${data.customer_code}`)"
             />
             <Button
               v-if="data.status !== 'won' && data.status !== 'lost'"
@@ -277,7 +277,7 @@ import Select from "primevue/select";
 import Tag from "primevue/tag";
 import Dialog from "primevue/dialog";
 import ProspectPdfImportDialog from "@/components/prospects/ProspectPdfImportDialog.vue";
-import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
+import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import type { Client } from "@/services/clientsApi";
 import {
   prospectsApi,
@@ -301,7 +301,7 @@ const showPdfImport = ref(false);
 const showNewProspectDialog = ref(false);
 
 function onProspectCreated(newClient: Client) {
-  router.push(`/clients/${newClient.customer_code}`);
+  router.push(`/accounts/${newClient.customer_code}`);
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -462,7 +462,7 @@ async function doConvert() {
       life: 5000,
     });
     convertDialog.value.show = false;
-    router.push(`/clients/${res.customer_code}`);
+    router.push(`/accounts/${res.customer_code}`);
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Conversion failed", life: 3000 });
   } finally {

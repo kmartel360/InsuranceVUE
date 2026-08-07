@@ -304,7 +304,7 @@
               <template #body="{ data }">
                 <RouterLink
                   v-if="data.client_customer_code"
-                  :to="`/clients/${data.client_customer_code}`"
+                  :to="`/accounts/${data.client_customer_code}`"
                   class="text-sm font-semibold text-primary hover:underline"
                   @click.stop
                 >

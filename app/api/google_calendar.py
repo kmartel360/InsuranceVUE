@@ -160,6 +160,7 @@ def oauth_callback():
     state = request.args.get('state', '')
 
     if not code or not state:
+        logger.warning('Google OAuth callback missing code or state params')
         return redirect('https://insure.kmartel.com/account-settings?google_error=invalid_response')
 
     # Verify state token and recover user identity

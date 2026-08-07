@@ -69,7 +69,7 @@
                   severity="secondary"
                   size="small"
                   v-tooltip="'View client'"
-                  @click="router.push(`/clients/${data.customer_code}`)"
+                  @click="router.push(`/accounts/${data.customer_code}`)"
                 />
               </template>
             </Column>
@@ -97,7 +97,7 @@ import { useRouter } from "vue-router";
 import { useDebounceFn } from "@vueuse/core";
 import { api } from "@/services/api";
 import Button from "primevue/button";
-import ClientFormDialog from "@/components/clients/ClientFormDialog.vue";
+import ClientFormDialog from "@/components/accounts/ClientFormDialog.vue";
 import { type Client } from "@/services/clientsApi";
 
 interface SearchResult {
@@ -139,6 +139,6 @@ const onSearch = useDebounceFn(doSearch, 300);
 const showNewClientDialog = ref(false);
 
 function onClientCreated(newClient: Client) {
-  router.push(`/clients/${newClient.customer_code}`);
+  router.push(`/accounts/${newClient.customer_code}`);
 }
 </script>

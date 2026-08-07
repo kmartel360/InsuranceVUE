@@ -161,7 +161,7 @@
                 <RouterLink
                   v-for="a in member.accounts"
                   :key="a.link_id"
-                  :to="`/clients/${a.customer_code}`"
+                  :to="`/accounts/${a.customer_code}`"
                   class="rounded-lg border border-surface-200 hover:border-surface-300 px-3 py-2 no-underline transition-colors"
                   :class="a.end_date ? 'opacity-60' : ''"
                 >
@@ -397,7 +397,7 @@
             <Column header="Client" style="min-width: 160px">
               <template #body="{ data }: { data: MemberPolicyRole }">
                 <RouterLink
-                  :to="`/clients/${data.customer_code}`"
+                  :to="`/accounts/${data.customer_code}`"
                   class="text-sm text-primary hover:underline"
                 >
                   {{ data.client_name ?? data.customer_code }}

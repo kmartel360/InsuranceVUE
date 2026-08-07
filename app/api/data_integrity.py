@@ -42,12 +42,12 @@ def get_policies_with_missing_data():
     
     # Join with client for display
     query = query.join(
-        models.Client,
-        models.Policy.client_customer_code == models.Client.customer_code
+        models.Account,
+        models.Policy.client_customer_code == models.Account.customer_code
     ).add_columns(
-        models.Client.name,
-        models.Client.customer_code,
-        models.Client.customer_type
+        models.Account.name,
+        models.Account.customer_code,
+        models.Account.customer_type
     )
     
     # Order by most recent first

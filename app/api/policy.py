@@ -113,10 +113,10 @@ def _parse_iso_date(value):
         return None
 
 
-@api_bp.route('/clients/<customer_code>/quotes/import-pdf', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/quotes/import-pdf', methods=['POST'])
 def import_quote_preview(customer_code):
     """Extract quote data from an uploaded PDF and return a preview payload without saving."""
-    client = models.Client.query.filter_by(customer_code=customer_code).first()
+    client = models.Account.query.filter_by(customer_code=customer_code).first()
     if not client:
         return jsonify({'success': False, 'error': 'Client not found'}), 404
 
@@ -195,10 +195,10 @@ def import_quote_preview(customer_code):
             os.remove(temp_path)
 
 
-@api_bp.route('/clients/<customer_code>/quotes/import', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/quotes/import', methods=['POST'])
 def import_quote(customer_code):
     """Create an unissued quote policy from extracted quote data."""
-    client = models.Client.query.filter_by(customer_code=customer_code).first()
+    client = models.Account.query.filter_by(customer_code=customer_code).first()
     if not client:
         return jsonify({'success': False, 'error': 'Client not found'}), 404
 
@@ -395,7 +395,7 @@ def create_policy(policy):
     
     # Create directory structure for the new policy
     try:
-        client = models.Client.query.filter_by(customer_code=policy.client_customer_code).first()
+        client = models.Account.query.filter_by(customer_code=policy.client_customer_code).first()
         if client:
             # Use client.name field directly
             client_name = client.name or policy.client_customer_code
@@ -406,7 +406,7 @@ def create_policy(policy):
             )
     except Exception as e:
         # Log error but don't fail policy creation
-        print(f"Warning: Could not create policy directory: {e}")
+        logger.warning("Could not create policy directory: %s", e)
     
     return policy
 
@@ -457,7 +457,7 @@ def update_policy(id):
         and old_policy_number != new_policy_number
     ):
         try:
-            client = models.Client.query.filter_by(
+            client = models.Account.query.filter_by(
                 customer_code=existing_policy.client_customer_code
             ).first()
             client_name = client.name if client else existing_policy.client_customer_code
@@ -487,7 +487,7 @@ def issue_policy(id):
     Sets issued_at, syncs the NBS event fields from current policy state,
     runs the commission calculator, and writes ledger entries.
     """
-    from app.services.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     policy = models.Policy.query.get_or_404(id)
 
@@ -516,7 +516,7 @@ def issue_policy(id):
     # This is a best-effort operation — a failure does NOT roll back the issue.
     if pre_issue_policy_number and policy.policy_number != pre_issue_policy_number:
         try:
-            client = models.Client.query.filter_by(
+            client = models.Account.query.filter_by(
                 customer_code=policy.client_customer_code
             ).first()
             client_name = client.name if client else policy.client_customer_code
@@ -575,7 +575,7 @@ def admin_hard_delete_policy(id):
     Permanently purge a policy and all associated records.
     Admin-only. Deletes all events, commission calculations, ledger entries, and the policy itself.
     """
-    from app.services.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     current_user = get_current_user()
     if not current_user or not current_user.is_admin:
@@ -657,7 +657,7 @@ def perform_policy_action(id):
     - transaction_date: Transaction date (optional)
     - activity: Optional activity tracking parameters
     """
-    from app.services.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
 
     policy = models.Policy.query.get_or_404(id)
 

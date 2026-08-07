@@ -540,13 +540,13 @@ def get_month_earnings_details():
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
         models.InsuranceCompany.name.label('company_name'),
-        models.Client.name.label('client_name')
+        models.Account.name.label('client_name')
     ).join(
         models.Policy,
         models.PolicyEvent.policy_id == models.Policy.id
     ).outerjoin(
-        models.Client,
-        models.Policy.client_customer_code == models.Client.customer_code
+        models.Account,
+        models.Policy.client_customer_code == models.Account.customer_code
     ).outerjoin(
         models.Policy_Type,
         models.PolicyEvent.line_of_business_id == models.Policy_Type.id
@@ -793,8 +793,8 @@ def get_client_acquisition():
     ).count()
     
     # Total active clients
-    total_active = db.session.query(models.Client).filter(
-        models.Client.active == True
+    total_active = db.session.query(models.Account).filter(
+        models.Account.active == True
     ).count()
     
     return jsonify({

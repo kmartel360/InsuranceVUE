@@ -67,7 +67,7 @@
             <Column field="client_name" header="Client" sortable>
               <template #body="{ data: tx }: { data: EarningsTransaction }">
                 <RouterLink
-                  :to="`/clients/${tx.client_customer_code}`"
+                  :to="`/accounts/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.client_name }}</RouterLink
                 >
@@ -77,7 +77,7 @@
             <Column field="policy_number" header="Policy #" sortable style="width: 140px">
               <template #body="{ data: tx }: { data: EarningsTransaction }">
                 <RouterLink
-                  :to="`/clients/${tx.client_customer_code}`"
+                  :to="`/accounts/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.policy_number }}</RouterLink
                 >

@@ -84,7 +84,7 @@ def create_commercial_application():
         return jsonify({'error': 'application_type_id is required'}), 400
     
     # Verify client exists
-    client = models.Client.query.get(data['client_customer_code'])
+    client = models.Account.query.get(data['client_customer_code'])
     if not client:
         return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
     
@@ -242,11 +242,11 @@ def generate_commercial_application_document(id):
         }), 500
 
 
-@api_bp.route('/clients/<customer_code>/commercial-applications', methods=['GET'])
+@api_bp.route('/accounts/<customer_code>/commercial-applications', methods=['GET'])
 def get_client_commercial_applications(customer_code):
     """Get all commercial applications for a specific client."""
     # Verify client exists
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     
     applications = models.CommercialApplication.query.filter_by(
         client_customer_code=customer_code

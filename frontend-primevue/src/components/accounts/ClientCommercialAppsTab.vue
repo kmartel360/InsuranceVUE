@@ -25,7 +25,7 @@ const loading = ref(false);
 async function load() {
   loading.value = true;
   try {
-    const { data } = await api.get(`/clients/${props.customerCode}/commercial-applications`);
+    const { data } = await api.get(`/accounts/${props.customerCode}/commercial-applications`);
     apps.value = data.data ?? [];
   } catch {
     apps.value = [];

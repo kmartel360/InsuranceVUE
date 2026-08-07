@@ -27,7 +27,7 @@ from typing import Optional, Tuple
 
 import models
 from app.extensions import db
-from app.services.policy_event_handler import PolicyEventHandler
+from app.services.policy.policy_event_handler import PolicyEventHandler
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from app.services import ledger_service
 # PolicySchema is imported here rather than inside _renew() to keep imports

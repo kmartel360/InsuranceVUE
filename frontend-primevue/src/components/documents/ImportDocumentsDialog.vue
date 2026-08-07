@@ -145,16 +145,8 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
-import { api } from "@/services/api";
+import { documentsApi, type UntrackedFile } from "@/services/documentsApi";
 import type { Policy } from "@/services/clientsApi";
-
-interface UntrackedFile {
-  filename: string;
-  file_path: string;
-  file_size: number;
-  mime_type: string;
-  policy_id: number | null;
-}
 
 interface Assignment {
   category_id: number | null;
@@ -228,8 +220,7 @@ async function scan() {
   selected.value = [];
   assignments.value = {};
   try {
-    const { data } = await api.get(`/clients/${props.clientCode}/documents/scan`);
-    const found: UntrackedFile[] = data.files ?? [];
+    const { files: found } = await documentsApi.scan(props.clientCode);
     files.value = found;
     // Pre-populate assignments from scan suggestions
     for (const f of found) {
@@ -275,10 +266,8 @@ async function doImport() {
 
   importing.value = true;
   try {
-    const { data } = await api.post(`/clients/${props.clientCode}/documents/import`, {
-      files: filesToImport,
-    });
-    const count = data.imported_count ?? filesToImport.length;
+    const { imported_count } = await documentsApi.import(props.clientCode, filesToImport);
+    const count = imported_count ?? filesToImport.length;
     toast.add({
       severity: "success",
       summary: "Import Complete",

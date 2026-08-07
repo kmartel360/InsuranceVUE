@@ -81,7 +81,7 @@
         rounded
         size="small"
         v-tooltip.bottom="'Back to client'"
-        @click="router.push(`/clients/${clientCode}`)"
+        @click="router.push(`/accounts/${clientCode}`)"
       />
       <div class="flex-1 min-w-0">
         <h2 class="text-2xl font-bold text-surface-900 m-0 truncate">
@@ -183,7 +183,7 @@
       label="Back to Client"
       size="small"
       severity="secondary"
-      @click="router.push(`/clients/${clientCode}`)"
+      @click="router.push(`/accounts/${clientCode}`)"
     />
   </div>
 </template>
@@ -439,7 +439,7 @@ async function submitApplication() {
       }
     }
 
-    router.push(`/clients/${clientCode.value}`);
+    router.push(`/accounts/${clientCode.value}`);
   } catch {
     showError("Failed to submit application");
   } finally {

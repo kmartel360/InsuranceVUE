@@ -197,7 +197,7 @@ def init_admin(app, admin_ext, db):
     secure_admin.add_view(TokenBlacklistAdminView(app_models.TokenBlacklist, db.session, category='Auth'))
 
     # Core
-    secure_admin.add_view(ClientAdminView(app_models.Client, db.session, category='Core'))
+    secure_admin.add_view(ClientAdminView(app_models.Account, db.session, category='Core'))
     secure_admin.add_view(PolicyAdminView(app_models.Policy, db.session, category='Core'))
     secure_admin.add_view(PolicyEventAdminView(app_models.PolicyEvent, db.session, category='Core'))
     # TodoItem removed — replaced by ClientActivity

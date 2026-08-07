@@ -221,18 +221,10 @@ import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import { useToast } from "primevue/usetoast";
 import { templateApi } from "@/services/templateApi";
-import { api } from "@/services/api";
+import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import type { Policy } from "@/services/clientsApi";
 
-interface DocumentItem {
-  id: number;
-  filename: string;
-  mime_type?: string | null;
-  policy_id?: number | null;
-  policy?: { policy_number: string } | null;
-  category?: { name: string } | null;
-  document_category?: { name: string } | null;
-}
+type DocumentItem = ClientDocument;
 
 interface Props {
   clientCode: string;
@@ -318,8 +310,7 @@ async function onOpen() {
 async function loadDocs() {
   loadingDocs.value = true;
   try {
-    const { data } = await api.get(`/clients/${props.clientCode}/documents`);
-    allDocs.value = data.data ?? [];
+    allDocs.value = await documentsApi.list(props.clientCode);
   } catch {
     allDocs.value = [];
   } finally {
@@ -371,14 +362,15 @@ async function doMerge() {
 
   merging.value = true;
   try {
-    const { data } = await api.post("/documents/merge", {
+    const { message } = await documentsApi.merge({
       document_ids: orderedDocs.value.map((d) => d.id),
       output_filename: filename,
       client_customer_code: props.clientCode,
       policy_id: policyId.value ?? null,
       category_id: categoryId.value,
-      notes: notes.value.trim() || undefined,
+      ...(notes.value.trim() ? { notes: notes.value.trim() } : {}),
     });
+    const data = { message };
 
     toast.add({
       severity: "success",

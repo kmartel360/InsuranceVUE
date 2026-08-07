@@ -3,15 +3,29 @@ from flask import jsonify, request, send_file, g
 from werkzeug.exceptions import BadRequest
 from werkzeug.utils import secure_filename
 from datetime import date
+from marshmallow import ValidationError
 import os
 import logging
 from app.extensions import db, limiter
 from app.utils.document_service import DocumentService
 from app.utils.audit import create_audit_log
 from . import api_bp
+from .schemas import (
+    DocumentCategoryInputSchema, DocumentCategoryUpdateSchema,
+    ReorderCategoriesSchema, MergeDocumentsSchema,
+    DocumentUpdateSchema, DocumentReassignSchema, DocumentImportSchema,
+)
 from models import Document, DocumentCategory, Client, Policy
 
 logger = logging.getLogger(__name__)
+
+_doc_cat_create_schema  = DocumentCategoryInputSchema()
+_doc_cat_update_schema  = DocumentCategoryUpdateSchema()
+_reorder_schema         = ReorderCategoriesSchema()
+_merge_schema           = MergeDocumentsSchema()
+_doc_update_schema      = DocumentUpdateSchema()
+_doc_reassign_schema    = DocumentReassignSchema()
+_doc_import_schema      = DocumentImportSchema()
 
 # Allowed upload extensions — only known safe document/image formats.
 _ALLOWED_EXTENSIONS = {
@@ -60,7 +74,7 @@ def list_all_documents():
     """
     try:
         page = int(request.args.get('page', 1))
-        per_page = int(request.args.get('per_page', 10))
+        per_page = min(int(request.args.get('per_page', 10)), 500)
         sort_field = request.args.get('sort', 'upload_date')
         sort_order = request.args.get('order', 'desc')
         
@@ -159,42 +173,33 @@ def create_document_category():
     user = getattr(g, 'current_user', None)
     if not user or not (user.is_admin or any(r.name.lower() == 'admin' for r in user.roles)):
         return jsonify({'error': 'Admin access required'}), 403
+
     try:
-        data = request.get_json()
-        
-        # Validate required fields
-        if not data.get('name'):
-            return jsonify({'error': 'Category name is required'}), 400
-        
-        # Check for duplicate name
-        existing = DocumentCategory.query.filter_by(name=data['name']).first()
-        if existing:
+        data = _doc_cat_create_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    try:
+        if DocumentCategory.query.filter_by(name=data['name']).first():
             return jsonify({'error': f'Category "{data["name"]}" already exists'}), 409
-        
-        # Auto-assign sort_order if not provided
-        if 'sort_order' not in data:
+
+        if data['sort_order'] is None:
             max_order = db.session.query(db.func.max(DocumentCategory.sort_order)).scalar() or 0
             data['sort_order'] = max_order + 1
-        
-        # Create category
+
         category = DocumentCategory(
             name=data['name'],
-            description=data.get('description', ''),
-            category_type=data.get('category_type', 'client_document'),
-            requires_policy=data.get('requires_policy', False),
-            sort_order=data.get('sort_order', 0),
-            is_active=data.get('is_active', True)
+            description=data['description'],
+            category_type=data['category_type'],
+            requires_policy=data['requires_policy'],
+            sort_order=data['sort_order'],
+            is_active=data['is_active'],
         )
-        
         db.session.add(category)
         db.session.commit()
-        
-        return jsonify({
-            'message': 'Category created successfully',
-            'category': category.to_dict()
-        }), 201
-    
-    except Exception as e:
+        return jsonify({'message': 'Category created successfully', 'category': category.to_dict()}), 201
+
+    except Exception:
         logger.exception('Error creating document category')
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -218,37 +223,23 @@ def update_document_category(category_id):
         category = DocumentCategory.query.get(category_id)
         if not category:
             return jsonify({'error': 'Category not found'}), 404
-        
-        data = request.get_json()
-        
-        # Check for duplicate name if changing name
+
+        try:
+            data = _doc_cat_update_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
         if 'name' in data and data['name'] != category.name:
-            existing = DocumentCategory.query.filter_by(name=data['name']).first()
-            if existing:
+            if DocumentCategory.query.filter_by(name=data['name']).first():
                 return jsonify({'error': f'Category "{data["name"]}" already exists'}), 409
-        
-        # Update fields
-        if 'name' in data:
-            category.name = data['name']
-        if 'description' in data:
-            category.description = data['description']
-        if 'category_type' in data:
-            category.category_type = data['category_type']
-        if 'requires_policy' in data:
-            category.requires_policy = data['requires_policy']
-        if 'sort_order' in data:
-            category.sort_order = data['sort_order']
-        if 'is_active' in data:
-            category.is_active = data['is_active']
-        
+
+        for field, value in data.items():
+            setattr(category, field, value)
+
         db.session.commit()
-        
-        return jsonify({
-            'message': 'Category updated successfully',
-            'category': category.to_dict()
-        }), 200
-    
-    except Exception as e:
+        return jsonify({'message': 'Category updated successfully', 'category': category.to_dict()}), 200
+
+    except Exception:
         logger.exception('Error updating document category %s', category_id)
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -310,36 +301,24 @@ def reorder_categories():
     # Handle preflight OPTIONS request
     if request.method == 'OPTIONS':
         return '', 204
-    
+
     try:
-        data = request.get_json()
-        if not data or 'categories' not in data:
-            return jsonify({'error': 'categories array is required'}), 400
-        
-        categories_data = data['categories']
-        if not isinstance(categories_data, list):
-            return jsonify({'error': 'categories must be an array'}), 400
-        
-        # Update each category's sort order
-        for item in categories_data:
-            category_id = item.get('id')
-            sort_order = item.get('sort_order')
-            
-            if category_id is None or sort_order is None:
-                continue
-            
-            category = DocumentCategory.query.get(category_id)
-            if category:
-                category.sort_order = sort_order
-        
+        data = _reorder_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    try:
+        for item in data['categories']:
+            cat = DocumentCategory.query.get(item['id'])
+            if cat:
+                cat.sort_order = item['sort_order']
         db.session.commit()
-        
         return jsonify({
-            'message': f'Updated sort order for {len(categories_data)} categories',
-            'updated_count': len(categories_data)
+            'message': f"Updated sort order for {len(data['categories'])} categories",
+            'updated_count': len(data['categories']),
         }), 200
-    
-    except Exception as e:
+
+    except Exception:
         logger.exception('Failed to reorder document categories')
         db.session.rollback()
         return jsonify({'error': 'An unexpected error occurred'}), 500
@@ -379,7 +358,7 @@ def toggle_category_active(category_id):
 # CLIENT DOCUMENTS
 # =============================================================================
 
-@api_bp.route('/clients/<customer_code>/documents', methods=['GET'])
+@api_bp.route('/accounts/<customer_code>/documents', methods=['GET'])
 def get_client_documents(customer_code):
     """
     Get all documents for a client.
@@ -419,7 +398,7 @@ def get_client_documents(customer_code):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@api_bp.route('/clients/<customer_code>/documents', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/documents', methods=['POST'])
 @limiter.limit('60 per hour')
 def upload_client_document(customer_code):
     """
@@ -649,7 +628,7 @@ def view_document(document_id):
                         try:
                             os.remove(temp_pdf.name)
                         except Exception as e:
-                            print(f"Failed to cleanup temp file: {e}")
+                            logger.warning("Failed to cleanup temp file: %s", e)
                     return response
                 except Exception as e:
                     os.remove(temp_pdf.name)
@@ -732,8 +711,12 @@ def update_document(document_id):
         Updated document metadata
     """
     try:
-        data = request.get_json()
-        
+        from marshmallow import ValidationError
+        try:
+            data = _doc_update_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
         document = DocumentService.update_document_metadata(
             document_id=document_id,
             document_category_id=data.get('document_category_id'),
@@ -828,9 +811,13 @@ def reassign_document_to_policy(document_id):
         Updated document with new file path
     """
     try:
-        data = request.get_json()
+        from marshmallow import ValidationError
+        try:
+            data = _doc_reassign_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
         policy_id = data.get('policy_id')
-        
         # Convert 0 to None for general folder
         if policy_id == 0:
             policy_id = None
@@ -952,7 +939,7 @@ def business_documents():
             tax_year = request.args.get('tax_year', type=int)
             tax_category_id = request.args.get('tax_category_id', type=int)
             page = request.args.get('page', 1, type=int)
-            per_page = request.args.get('per_page', 50, type=int)
+            per_page = min(request.args.get('per_page', 50, type=int), 500)
             
             # Query documents
             query = Document.query.filter_by(
@@ -1208,7 +1195,7 @@ def get_tax_export_data():
 # DOCUMENT IMPORT (Scan for untracked files)
 # =============================================================================
 
-@api_bp.route('/clients/<customer_code>/documents/scan', methods=['GET'])
+@api_bp.route('/accounts/<customer_code>/documents/scan', methods=['GET'])
 def scan_client_documents(customer_code):
     """
     Scan client's document directory for files not in database.
@@ -1262,21 +1249,16 @@ def scan_client_documents(customer_code):
                 pass  # Skip if path is not relative to project_root
         
         # Debug logging
-        print(f"Scanning for client {customer_code}")
-        print(f"Client name: {client_name}")
-        print(f"Sanitized: {client_name_part}")
-        print(f"Looking in directories: {dir_names}")
-        print(f"Base dir: {base_dir}")
-        print(f"Tracked files: {len(tracked_paths)}")
+        logger.debug("Scanning for client %s (name=%s sanitized=%s)", customer_code, client_name, client_name_part)
+        logger.debug("Looking in directories: %s | base_dir: %s | tracked_files: %d", dir_names, base_dir, len(tracked_paths))
         if tracked_paths:
-            print(f"Sample tracked paths: {list(tracked_paths)[:3]}")
+            logger.debug("Sample tracked paths: %s", list(tracked_paths)[:3])
         
         # Scan all possible directories
         for dir_name in dir_names:
             client_dir = base_dir / dir_name
             
-            print(f"Checking directory: {client_dir}")
-            print(f"Directory exists: {client_dir.exists()}")
+            logger.debug("Checking directory: %s (exists=%s)", client_dir, client_dir.exists())
             
             if not client_dir.exists():
                 continue
@@ -1285,8 +1267,7 @@ def scan_client_documents(customer_code):
             for root, dirs, files in os.walk(client_dir):
                 root_path = Path(root)
                 
-                print(f"Scanning directory: {root_path}")
-                print(f"Found {len(files)} files")
+                logger.debug("Scanning directory: %s (%d files)", root_path, len(files))
                 
                 # Determine policy_id from directory structure
                 policy_id = None
@@ -1299,7 +1280,7 @@ def scan_client_documents(customer_code):
                     # Try to find policy by policy_number (new system) or policy_id (old system)
                     policy_folder = parts[0]
                     
-                    print(f"Policy folder detected: {policy_folder}")
+                    logger.debug("Policy folder detected: %s", policy_folder)
                     
                     # First try as policy_number
                     policy = Policy.query.filter_by(
@@ -1313,9 +1294,9 @@ def scan_client_documents(customer_code):
                     
                     if policy:
                         policy_id = policy.id
-                        print(f"Matched to policy ID: {policy_id}")
+                        logger.debug("Matched to policy ID: %d", policy_id)
                     else:
-                        print(f"No policy match found for folder: {policy_folder}")
+                        logger.debug("No policy match found for folder: %s", policy_folder)
                 
                 for filename in files:
                     file_path = root_path / filename
@@ -1328,9 +1309,7 @@ def scan_client_documents(customer_code):
                         # If file is outside project root (e.g., on different drive), use absolute path
                         relative_path_str = str(file_path).replace('\\', '/')
                     
-                    print(f"Checking file: {filename}")
-                    print(f"  Relative path: {relative_path_str}")
-                    print(f"  Is tracked: {relative_path_str in tracked_paths}")
+                    logger.debug("Checking file: %s | relative: %s | tracked: %s", filename, relative_path_str, relative_path_str in tracked_paths)
                     
                     # Check if file is tracked
                     if relative_path_str not in tracked_paths:
@@ -1349,7 +1328,7 @@ def scan_client_documents(customer_code):
                         }
                         mime_type = mime_map.get(ext, 'application/octet-stream')
                         
-                        print(f"  -> UNTRACKED! Adding to list")
+                        logger.debug("  -> UNTRACKED: %s", filename)
                         
                         untracked_files.append({
                             'filename': filename,
@@ -1360,7 +1339,7 @@ def scan_client_documents(customer_code):
                             'suggested_category': None
                         })
         
-        print(f"Total untracked files found: {len(untracked_files)}")
+        logger.debug("Total untracked files found: %d", len(untracked_files))
         
         return jsonify({
             'success': True,
@@ -1373,7 +1352,7 @@ def scan_client_documents(customer_code):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@api_bp.route('/clients/<customer_code>/documents/import', methods=['POST'])
+@api_bp.route('/accounts/<customer_code>/documents/import', methods=['POST'])
 def import_client_documents(customer_code):
     """
     Import (register) manually saved documents into database.
@@ -1403,11 +1382,13 @@ def import_client_documents(customer_code):
         if not client:
             return jsonify({'error': 'Client not found'}), 404
         
-        data = request.get_json()
+        from marshmallow import ValidationError
+        try:
+            data = _doc_import_schema.load(request.get_json() or {})
+        except ValidationError as err:
+            return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
         files_to_import = data.get('files', [])
-        
-        if not files_to_import:
-            return jsonify({'error': 'No files specified'}), 400
         
         imported_count = 0
         errors = []
@@ -1539,7 +1520,7 @@ def _convert_image_to_pdf(image_path, output_pdf_path):
         
         return True
     except Exception as e:
-        print(f"Image to PDF conversion failed: {e}")
+        logger.error("Image to PDF conversion failed: %s", e)
         return False
 
 
@@ -1568,7 +1549,7 @@ def _convert_docx_to_pdf(docx_path, output_pdf_path):
                 convert(docx_path, output_pdf_path)
                 return True
             except Exception as e:
-                print(f"docx2pdf conversion failed: {e}")
+                logger.error("docx2pdf conversion failed: %s", e)
                 return False
         else:
             # Linux/Docker: Use LibreOffice
@@ -1599,19 +1580,19 @@ def _convert_docx_to_pdf(docx_path, output_pdf_path):
                         os.rename(temp_pdf, output_pdf_path)
                     return os.path.exists(output_pdf_path)
                 else:
-                    print(f"LibreOffice conversion failed: {result.stderr}")
+                    logger.error("LibreOffice conversion failed: %s", result.stderr)
                     return False
             except FileNotFoundError:
-                print("LibreOffice not found")
+                logger.error("LibreOffice not found")
                 return False
             except subprocess.TimeoutExpired:
-                print("PDF conversion timed out")
+                logger.error("PDF conversion timed out")
                 return False
             except Exception as e:
-                print(f"LibreOffice conversion error: {e}")
+                logger.error("LibreOffice conversion error: %s", e)
                 return False
     except Exception as e:
-        print(f"DOCX to PDF conversion error: {e}")
+        logger.error("DOCX to PDF conversion error: %s", e)
         return False
 
 
@@ -1638,34 +1619,30 @@ def merge_documents():
         Document record of merged PDF
     """
     temp_files = []  # Track temporary files for cleanup
-    
+
+    try:
+        data = _merge_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
     try:
         from pypdf import PdfWriter, PdfReader
         from pathlib import Path
         from datetime import date
         import uuid
         import tempfile
-        
-        data = request.get_json()
-        document_ids = data.get('document_ids', [])
-        output_filename = data.get('output_filename', 'Merged_Document.pdf')
-        client_customer_code = data.get('client_customer_code')
-        policy_id = data.get('policy_id')
-        category_id = data.get('category_id')
-        notes = data.get('notes', '')
-        uploaded_by = data.get('uploaded_by', 'system')
-        
-        if not document_ids or len(document_ids) < 2:
-            return jsonify({'error': 'At least 2 documents are required for merging'}), 400
-        
-        if not client_customer_code:
-            return jsonify({'error': 'client_customer_code is required'}), 400
-        
-        # Ensure filename ends with .pdf
+
+        document_ids         = data['document_ids']
+        output_filename      = data['output_filename']
+        client_customer_code = data['client_customer_code']
+        policy_id            = data['policy_id']
+        category_id          = data['category_id']
+        notes                = data['notes']
+        uploaded_by          = data['uploaded_by']
+
         if not output_filename.lower().endswith('.pdf'):
             output_filename += '.pdf'
-        
-        # Get all documents and verify they exist
+
         documents = []
         base_dir = Path(__file__).parent.parent.parent
         supported_types = ['pdf', 'jpg', 'jpeg', 'png', 'docx', 'doc']
@@ -1818,8 +1795,7 @@ def merge_documents():
                     if os.path.exists(temp_file):
                         os.remove(temp_file)
                 except Exception as e:
-                    print(f"Failed to delete temp file {temp_file}: {e}")
-        
+                    logger.warning("Failed to delete temp file %s: %s", temp_file, e)
         # Get file size
         file_size = output_path.stat().st_size
         
@@ -1889,7 +1865,7 @@ def merge_documents():
                 note=f'Merged {len(documents)} documents into {output_filename}'
             )
         except Exception as e:
-            print(f"Failed to create audit log: {e}")
+            logger.warning("Failed to create audit log: %s", e)
         
         return jsonify({
             'success': True,

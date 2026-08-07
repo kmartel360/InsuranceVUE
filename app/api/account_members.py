@@ -94,7 +94,7 @@ def _serialize_member(member: models.AccountMember, link: models.AccountMemberLi
     return data
 
 
-def _auto_name(client: models.Client) -> str:
+def _auto_name(client: models.Account) -> str:
     """Generate display name from members that *define* this account's identity.
 
     Personal / farm accounts
@@ -149,7 +149,7 @@ def _auto_name(client: models.Client) -> str:
     return ' & '.join(parts) if parts else (client.name or '').strip()
 
 
-def _sync_client_name(client: models.Client) -> str | None:
+def _sync_client_name(client: models.Account) -> str | None:
     """Recompute and persist Client.name from members.
 
     Returns the old name if it changed, otherwise None.
@@ -214,7 +214,7 @@ def _rename_client_dir_if_changed(customer_code: str, old_name: str | None, new_
         )
 
 
-def _sync_client_address(client: models.Client) -> None:
+def _sync_client_address(client: models.Account) -> None:
     """Mirror the primary member's primary address back to Client flat address fields."""
     if client.customer_type == 'commercial':
         link = (
@@ -309,7 +309,7 @@ def search_members():
 
     members = (
         query.order_by(models.AccountMember.last_name, models.AccountMember.first_name)
-        .options(selectinload(models.AccountMember.account_links).selectinload(models.AccountMemberLink.client))
+        .options(selectinload(models.AccountMember.account_links).selectinload(models.AccountMemberLink.account_link))
         .limit(limit)
         .all()
     )
@@ -553,7 +553,7 @@ def get_member_detail(member_id: int):
             'policy_id': p.id,
             'policy_number': p.policy_number,
             'customer_code': p.client_customer_code,
-            'client_name': p.client_rel.name if p.client_rel else None,
+            'client_name': p.account_rel.name if p.account_rel else None,
             'line_of_business': p.line_of_business_rel.name if p.line_of_business_rel else None,
             'role_type': 'insured',
             'role': pi.role,
@@ -567,7 +567,7 @@ def get_member_detail(member_id: int):
             'policy_id': p.id,
             'policy_number': p.policy_number,
             'customer_code': p.client_customer_code,
-            'client_name': p.client_rel.name if p.client_rel else None,
+            'client_name': p.account_rel.name if p.account_rel else None,
             'line_of_business': p.line_of_business_rel.name if p.line_of_business_rel else None,
             'role_type': 'driver',
             'role': pd_row.role,
@@ -604,7 +604,7 @@ def update_member_global(member_id: int):
     affected_codes = {l.customer_code for l in member.account_links if l.end_date is None}
     touched_clients = []
     for code in affected_codes:
-        client = models.Client.query.get(code)
+        client = models.Account.query.get(code)
         if client:
             old_name = _sync_client_name(client)
             _sync_client_address(client)
@@ -777,7 +777,7 @@ def merge_member(survivor_id: int):
     # then hard-delete the now-empty duplicate.
     touched_clients = []
     for code in affected_codes:
-        client = models.Client.query.get(code)
+        client = models.Account.query.get(code)
         if client:
             old_name = _sync_client_name(client)
             _sync_client_address(client)
@@ -810,7 +810,7 @@ def delete_member_global(member_id: int):
 
     touched_clients = []
     for code in affected_codes:
-        client = models.Client.query.get(code)
+        client = models.Account.query.get(code)
         if client:
             old_name = _sync_client_name(client)
             _sync_client_address(client)
@@ -826,19 +826,19 @@ def delete_member_global(member_id: int):
 
 # ── Member CRUD ───────────────────────────────────────────────────────────────
 
-@member_bp.route('/clients/<string:customer_code>/members', methods=['GET'])
+@member_bp.route('/accounts/<string:customer_code>/members', methods=['GET'])
 def list_members(customer_code: str):
-    models.Client.query.get_or_404(customer_code)
+    models.Account.query.get_or_404(customer_code)
     rows = _active_links_with_members(customer_code)
     return jsonify({'success': True, 'data': [_serialize_member(m, l) for l, m in rows]})
 
 
-@member_bp.route('/clients/<string:customer_code>/members', methods=['POST'])
+@member_bp.route('/accounts/<string:customer_code>/members', methods=['POST'])
 def create_member(customer_code: str):
     """Link an existing member (pass `member_id`) or create a brand new one
     and link it to this account. Reactivates a previously soft-deleted link
     for the same member/account pair instead of duplicating it."""
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     body = request.get_json() or {}
 
     try:
@@ -915,12 +915,12 @@ def create_member(customer_code: str):
     return jsonify({'success': True, 'data': _serialize_member(member, link)}), 201
 
 
-@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['PUT'])
+@member_bp.route('/accounts/<string:customer_code>/members/<int:member_id>', methods=['PUT'])
 def update_member(customer_code: str, member_id: int):
     """Updates global Member profile fields and/or this account's link fields
     (member_type/relationship/is_primary), depending on which keys are present
     in the request body."""
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     link = (
         models.AccountMemberLink.query
         .filter_by(customer_code=customer_code, member_id=member_id)
@@ -956,14 +956,14 @@ def update_member(customer_code: str, member_id: int):
     return jsonify({'success': True, 'data': _serialize_member(member, link)})
 
 
-@member_bp.route('/clients/<string:customer_code>/members/<int:member_id>', methods=['DELETE'])
+@member_bp.route('/accounts/<string:customer_code>/members/<int:member_id>', methods=['DELETE'])
 def delete_member(customer_code: str, member_id: int):
     """Removes a member from this account's Contacts list — soft-deletes the
     AccountMemberLink (sets end_date). Never touches the global Member record
     or any of their PolicyDriver/PolicyInsured roles (which are independent of
     account links), so the member can be re-linked to this or any other
     account later without losing history."""
-    client = models.Client.query.get_or_404(customer_code)
+    client = models.Account.query.get_or_404(customer_code)
     link = (
         models.AccountMemberLink.query
         .filter_by(customer_code=customer_code, member_id=member_id)

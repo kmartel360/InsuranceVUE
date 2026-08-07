@@ -32,7 +32,7 @@ from typing import Optional, Tuple
 import models
 from app.extensions import db
 from app.services import ledger_service
-from app.services.policy_event_handler import (  # noqa: F401 — re-exported for backward compat
+from app.services.policy.policy_event_handler import (  # noqa: F401 — re-exported for backward compat
     PolicyEventHandler,
     create_activity_for_policy_event,
     rebuild_policy_state,
@@ -126,7 +126,7 @@ class PolicyEventService:
         if missing_nbs:
             raise PolicyEventError(f"NBS requires: {', '.join(missing_nbs)}")
 
-        client = models.Client.query.get(data['client_customer_code'])
+        client = models.Account.query.get(data['client_customer_code'])
         if not client:
             raise PolicyEventError(
                 f"Client {data['client_customer_code']} not found",

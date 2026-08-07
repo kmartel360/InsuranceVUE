@@ -21,6 +21,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from flask import Blueprint, jsonify, request
+from marshmallow import ValidationError
 from sqlalchemy import func
 
 from app.extensions import db
@@ -37,8 +38,18 @@ from models import (
     UserCommissionAgreement,
 )
 from app.services.commission_calculator import CommissionCalculator
+from .schemas import (
+    AssignUserSchema, UpdatePolicyLobSchema, UpdatePolicyAgreementSchema,
+    AssignAgreementsSchema, RunAllSchema,
+)
 
 migration_bp = Blueprint("migration", __name__, url_prefix="/migration")
+
+_assign_user_schema       = AssignUserSchema()
+_update_lob_schema        = UpdatePolicyLobSchema()
+_update_agreement_schema  = UpdatePolicyAgreementSchema()
+_assign_agreements_schema = AssignAgreementsSchema()
+_run_all_schema           = RunAllSchema()
 
 
 # ---------------------------------------------------------------------------
@@ -248,13 +259,14 @@ def assign_user():
 
     Body:  { "user_id": 1, "dry_run": true, "overwrite_existing": false }
     """
-    data = request.get_json() or {}
-    user_id = data.get("user_id")
-    dry_run = bool(data.get("dry_run", False))
-    overwrite = bool(data.get("overwrite_existing", False))
+    try:
+        data = _assign_user_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
 
-    if not user_id:
-        return jsonify({"error": "user_id is required"}), 400
+    user_id  = data['user_id']
+    dry_run  = data['dry_run']
+    overwrite = data['overwrite_existing']
 
     user = db.session.get(User, user_id)
     if not user:
@@ -426,7 +438,7 @@ def policies_by_company():
 
         ic = ic_cache.get(ic_id)
         lob = lob_cache.get(lob_id)
-        client = p.client_rel
+        client = p.account_rel
 
         lob_name = lob.name if lob else "(unknown)"
         mismatch = _is_suspected_mismatch(client, lob_name)
@@ -477,14 +489,12 @@ def update_policy_lob(policy_id: int):
 
     Body: { "line_of_business_id": 15 }
     """
-    data = request.get_json() or {}
-    raw_lob = data.get("line_of_business_id")
-    if not raw_lob:
-        return jsonify({"error": "line_of_business_id is required"}), 400
     try:
-        new_lob_id = int(raw_lob)
-    except (ValueError, TypeError):
-        return jsonify({"error": f"Invalid line_of_business_id: {raw_lob!r}"}), 400
+        data = _update_lob_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    new_lob_id = data['line_of_business_id']
 
     lob = db.session.get(LineOfBusiness, new_lob_id)
     if not lob:
@@ -521,11 +531,12 @@ def update_policy_agreement(policy_id: int):
 
     Body: { "agreement_id": 12 }   or  { "agreement_id": null }
     """
-    data = request.get_json() or {}
-    if "agreement_id" not in data:
-        return jsonify({"error": "agreement_id is required (send null to clear)"}), 400
+    try:
+        data = _update_agreement_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
 
-    agreement_id = data["agreement_id"]
+    agreement_id = data['agreement_id']
 
     policy = db.session.get(Policy, policy_id)
     if not policy:
@@ -668,14 +679,17 @@ def assign_agreements():
         ]
     }
     """
-    data = request.get_json() or {}
-    dry_run = bool(data.get("dry_run", False))
-    overrides_raw: list[dict] = data.get("overrides", [])
+    try:
+        data = _assign_agreements_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
+
+    dry_run       = data['dry_run']
+    overrides_raw = data['overrides']
 
     override_map: dict[tuple, int | None] = {
-        (o.get("insurance_company_id"), o.get("line_of_business_id")): o.get("agreement_id")
+        (o['insurance_company_id'], o['line_of_business_id']): o['agreement_id']
         for o in overrides_raw
-        if o.get("insurance_company_id") and o.get("line_of_business_id")
     }
 
     def _resolve(ic_id, lob_id, tx_type, on_date) -> int | None:
@@ -1308,14 +1322,15 @@ def run_all():
         ]
     }
     """
-    data = request.get_json() or {}
-    user_id = data.get("user_id")
-    dry_run = bool(data.get("dry_run", False))
-    overwrite = bool(data.get("overwrite_existing", False))
-    agreement_overrides: list[dict] = data.get("agreement_overrides", [])
+    try:
+        data = _run_all_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'error': 'Validation failed', 'details': err.messages}), 422
 
-    if not user_id:
-        return jsonify({"error": "user_id is required"}), 400
+    user_id             = data['user_id']
+    dry_run             = data['dry_run']
+    overwrite           = data['overwrite_existing']
+    agreement_overrides = data['agreement_overrides']
 
     user = db.session.get(User, user_id)
     if not user:

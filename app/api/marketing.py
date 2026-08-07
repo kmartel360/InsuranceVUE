@@ -287,7 +287,7 @@ def preview_segment(seg_id: int):
 @marketing_bp.route('/campaigns', methods=['GET'])
 def list_campaigns():
     page     = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 25, type=int)
+    per_page = min(request.args.get('per_page', 25, type=int), 500)
     q = MarketingCampaign.query.order_by(MarketingCampaign.created_at.desc())
     paginated = q.paginate(page=page, per_page=per_page, error_out=False)
     return jsonify({
@@ -436,7 +436,7 @@ def send_campaign(campaign_id: int):
 def list_campaign_sends(campaign_id: int):
     MarketingCampaign.query.get_or_404(campaign_id)  # 404 guard
     page     = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 50, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 500)
     q = (
         MarketingEmailSend.query
         .filter_by(campaign_id=campaign_id)

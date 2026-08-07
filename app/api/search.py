@@ -35,21 +35,21 @@ def global_search():
     normalized_phone = sa.func.replace(
         sa.func.replace(
             sa.func.replace(
-                sa.func.replace(models.Client.phone, '-', ''),
+                sa.func.replace(models.Account.phone, '-', ''),
             ' ', ''),
         '(', ''),
     ')', '')
 
     client_rows = (
-        models.Client.query
+        models.Account.query
         .filter(
             sa.or_(
-                models.Client.name.ilike(search_term),
-                models.Client.customer_code.ilike(search_term),
-                models.Client.phone.ilike(search_term),
-                models.Client.email.ilike(search_term),
-                sa.cast(models.Client.phones, sa.Text).ilike(search_term),
-                sa.cast(models.Client.emails, sa.Text).ilike(search_term),
+                models.Account.name.ilike(search_term),
+                models.Account.customer_code.ilike(search_term),
+                models.Account.phone.ilike(search_term),
+                models.Account.email.ilike(search_term),
+                sa.cast(models.Account.phones, sa.Text).ilike(search_term),
+                sa.cast(models.Account.emails, sa.Text).ilike(search_term),
                 *([normalized_phone.ilike(f'%{digits_only}%')] if len(digits_only) >= 4 else []),
             )
         )
@@ -74,8 +74,8 @@ def global_search():
     policy_clients: dict[str, str] = {}
     if policy_client_codes:
         rows = (
-            db.session.query(models.Client.customer_code, models.Client.name)
-            .filter(models.Client.customer_code.in_(policy_client_codes))
+            db.session.query(models.Account.customer_code, models.Account.name)
+            .filter(models.Account.customer_code.in_(policy_client_codes))
             .all()
         )
         policy_clients = {r.customer_code: r.name for r in rows}
@@ -92,8 +92,8 @@ def global_search():
     activity_clients: dict[str, str] = {}
     if activity_client_codes:
         rows2 = (
-            db.session.query(models.Client.customer_code, models.Client.name)
-            .filter(models.Client.customer_code.in_(activity_client_codes))
+            db.session.query(models.Account.customer_code, models.Account.name)
+            .filter(models.Account.customer_code.in_(activity_client_codes))
             .all()
         )
         activity_clients = {r.customer_code: r.name for r in rows2}

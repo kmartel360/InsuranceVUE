@@ -18,16 +18,16 @@ def optimize_client_query(query, include_policies=False, include_events=False):
     if include_policies:
         # Use selectinload for one-to-many relationships (more efficient than joinedload)
         query = query.options(
-            selectinload(models.Client.policies)
+            selectinload(models.Account.policies)
             .selectinload(models.Policy.line_of_business_rel)
         )
         query = query.options(
-            selectinload(models.Client.policies)
+            selectinload(models.Account.policies)
             .selectinload(models.Policy.insurance_company_rel)
         )
         # Always load named insureds + member details so named_insureds_display populates
         query = query.options(
-            selectinload(models.Client.policies)
+            selectinload(models.Account.policies)
             .selectinload(models.Policy.policy_insureds)
             .joinedload(models.PolicyInsured.member)
         )
@@ -35,7 +35,7 @@ def optimize_client_query(query, include_policies=False, include_events=False):
         if include_events:
             # Load events for each policy
             query = query.options(
-                selectinload(models.Client.policies)
+                selectinload(models.Account.policies)
                 .selectinload(models.Policy.events)
             )
     
@@ -55,7 +55,7 @@ def optimize_policy_query(query, include_events=False, include_client=False):
         Optimized query with eager loading applied
     """
     if include_client:
-        query = query.options(joinedload(models.Policy.client_rel))
+        query = query.options(joinedload(models.Policy.account_rel))
         
     if include_events:
         query = query.options(selectinload(models.Policy.events))

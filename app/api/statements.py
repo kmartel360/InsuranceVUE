@@ -24,11 +24,23 @@ GET    /api/statements/<id>/summary         stats for display
 """
 from flask import Blueprint, request, jsonify
 from datetime import date, datetime
+from marshmallow import ValidationError
 
 from app.extensions import db
 from app.services import statement_service
+from .schemas import (
+    InsurerStatementInputSchema, StatementItemInputSchema,
+    StatementItemUpdateSchema, ManualMatchSchema, ReconcileSchema,
+)
 
 statements_bp = Blueprint('statements', __name__, url_prefix='/statements')
+
+_create_stmt_schema  = InsurerStatementInputSchema()
+_item_schema         = StatementItemInputSchema()
+_items_schema        = StatementItemInputSchema(many=True)
+_item_update_schema  = StatementItemUpdateSchema()
+_manual_match_schema = ManualMatchSchema()
+_reconcile_schema    = ReconcileSchema()
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -57,24 +69,20 @@ def create_statement():
         file_name             string (optional)
         notes                 string (optional)
     """
-    data = request.get_json() or {}
-    if not data.get('insurance_company_id'):
-        return _bad('insurance_company_id is required')
-    if not data.get('statement_month'):
-        return _bad('statement_month is required (YYYY-MM)')
+    try:
+        data = _create_stmt_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     try:
         stmt = statement_service.create_statement(
             insurance_company_id=data['insurance_company_id'],
             statement_month=data['statement_month'],
-            statement_date=(
-                date.fromisoformat(data['statement_date'])
-                if data.get('statement_date') else None
-            ),
-            reported_premium=data.get('reported_premium'),
-            reported_commission=data.get('reported_commission'),
-            file_name=data.get('file_name'),
-            notes=data.get('notes'),
+            statement_date=data['statement_date'],
+            reported_premium=data['reported_premium'],
+            reported_commission=data['reported_commission'],
+            file_name=data['file_name'],
+            notes=data['notes'],
         )
         db.session.commit()
         return _ok({'statement': stmt.to_dict()}, 201)
@@ -116,7 +124,7 @@ def list_statements():
                    InsurerStatement.id.desc())
 
     page     = request.args.get('page', 1, type=int)
-    per_page = request.args.get('per_page', 20, type=int)
+    per_page = min(request.args.get('per_page', 20, type=int), 500)
     paged    = q.paginate(page=page, per_page=per_page, error_out=False)
 
     return _ok({
@@ -159,20 +167,18 @@ def add_items(statement_id):
         raw_transaction_type, raw_premium, raw_commission_rate,
         raw_insured_name, notes  (all optional)
     """
-    data = request.get_json() or {}
-    items = data if isinstance(data, list) else [data]
+    raw = request.get_json() or {}
+    raw_list = raw if isinstance(raw, list) else [raw]
 
-    for i, row in enumerate(items):
-        if not row.get('raw_policy_number'):
-            return _bad(f'Item {i}: raw_policy_number is required')
-        if row.get('raw_commission') is None:
-            return _bad(f'Item {i}: raw_commission is required')
+    try:
+        items = _items_schema.load(raw_list)
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     try:
         created = statement_service.add_items(statement_id, items)
         db.session.commit()
-        return _ok({'added': len(created),
-                    'items': [i.to_dict() for i in created]}, 201)
+        return _ok({'added': len(created), 'items': [i.to_dict() for i in created]}, 201)
     except ValueError as e:
         db.session.rollback()
         return _bad(str(e))
@@ -204,12 +210,13 @@ def update_item(statement_id, item_id):
     if item.statement.status == 'reconciled':
         return _bad('Cannot edit an item on a reconciled statement')
 
-    data = request.get_json() or {}
-    editable = ['raw_policy_number', 'raw_transaction_type', 'raw_premium',
-                'raw_commission_rate', 'raw_commission', 'raw_insured_name', 'notes']
-    for field in editable:
-        if field in data:
-            setattr(item, field, data[field])
+    try:
+        data = _item_update_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    for field, value in data.items():
+        setattr(item, field, value)
 
     db.session.commit()
     return _ok({'item': item.to_dict()})
@@ -241,15 +248,16 @@ def manual_match(statement_id, item_id):
         policy_event_id  (required)
         notes            (optional)
     """
-    data = request.get_json() or {}
-    if not data.get('policy_event_id'):
-        return _bad('policy_event_id is required')
+    try:
+        data = _manual_match_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     try:
         item = statement_service.manual_match_item(
             item_id=item_id,
             policy_event_id=data['policy_event_id'],
-            notes=data.get('notes'),
+            notes=data['notes'],
         )
         db.session.commit()
         return _ok({'item': item.to_dict()})
@@ -287,8 +295,12 @@ def reconcile(statement_id):
     Body:
         allow_unmatched  bool, default false
     """
-    data = request.get_json() or {}
-    allow_unmatched = bool(data.get('allow_unmatched', False))
+    try:
+        data = _reconcile_schema.load(request.get_json() or {})
+    except ValidationError as err:
+        return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
+
+    allow_unmatched = data['allow_unmatched']
 
     try:
         result = statement_service.reconcile_statement(

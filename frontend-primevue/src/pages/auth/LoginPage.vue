@@ -167,7 +167,7 @@ async function handleLogin() {
     }
 
     await hapticSuccess();
-    const redirect = (route.query.redirect as string) ?? "/clients";
+    const redirect = (route.query.redirect as string) ?? "/accounts";
     await router.push(redirect);
   } catch (err: any) {
     await hapticError();
@@ -194,7 +194,7 @@ async function handleBiometricLogin() {
     }
     await auth.login(creds.email, creds.password);
     await hapticSuccess();
-    const redirect = (route.query.redirect as string) ?? "/clients";
+    const redirect = (route.query.redirect as string) ?? "/accounts";
     await router.push(redirect);
   } catch (err: any) {
     await hapticError();

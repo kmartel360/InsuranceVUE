@@ -21,7 +21,7 @@ def get_referrals():
     """Get all referrals with pagination."""
     try:
         page = request.args.get("page", 1, type=int)
-        per_page = request.args.get("per_page", 25, type=int)
+        per_page = min(request.args.get("per_page", 25, type=int), 500)
         
         # Build query
         query = Referral.query

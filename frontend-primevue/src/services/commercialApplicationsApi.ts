@@ -78,7 +78,7 @@ export const commercialApplicationsApi = {
 
   /** Get all commercial applications for a specific client. */
   listByClient(clientCode: string) {
-    return api.get<ClientListResponse>(`/clients/${clientCode}/commercial-applications`);
+    return api.get<ClientListResponse>(`/accounts/${clientCode}/commercial-applications`);
   },
 
   /** Get a single application with form_data. Pass includeDocument=true to embed document metadata. */

@@ -454,7 +454,7 @@ async function create() {
     });
 
     visible.value = false;
-    router.push(`/clients/${prospect.id}`);
+    router.push(`/accounts/${prospect.id}`);
   } catch {
     toast.add({
       severity: "error",

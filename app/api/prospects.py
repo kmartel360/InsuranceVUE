@@ -6,11 +6,11 @@ from flask import jsonify, request
 from app.extensions import db
 from app.utils.audit import get_operator
 from . import api_bp
-from .schemas import ClientQuoteSchema, ClientSchema
+from .schemas import ClientQuoteSchema, AccountSchema
 from marshmallow import ValidationError
 import models
 
-_client_schema = ClientSchema()
+_client_schema = AccountSchema()
 _client_quote_schema = ClientQuoteSchema()
 _client_quotes_schema = ClientQuoteSchema(many=True)
 
@@ -26,8 +26,8 @@ def _get_client(identifier):
         return None
     identifier_text = str(identifier)
     if identifier_text.isdigit() and len(identifier_text) == 6:
-        return models.Client.query.get(identifier_text)
-    return models.Client.query.filter_by(customer_code=identifier_text).first()
+        return models.Account.query.get(identifier_text)
+    return models.Account.query.filter_by(customer_code=identifier_text).first()
 
 
 def _assigned_user_name(client):
@@ -91,41 +91,41 @@ def _serialize_client_quote(quote):
 def list_prospects():
     """List prospects backed by Client rows where is_prospect = true."""
     try:
-        q = models.Client.query.filter(models.Client.is_prospect.is_(True))
+        q = models.Account.query.filter(models.Account.is_prospect.is_(True))
 
         status = request.args.get('status')
         if status:
-            q = q.filter(models.Client.lifecycle_status == status)
+            q = q.filter(models.Account.lifecycle_status == status)
 
         source = request.args.get('source')
         if source:
-            q = q.filter(models.Client.source == source)
+            q = q.filter(models.Account.source == source)
 
         assigned_user_id = request.args.get('assigned_user_id', type=int)
         if assigned_user_id:
-            q = q.filter(models.Client.writing_user_id == assigned_user_id)
+            q = q.filter(models.Account.writing_user_id == assigned_user_id)
 
         brokerage_id = request.args.get('brokerage_id', type=int)
         if brokerage_id:
-            q = q.filter(models.Client.brokerage_id == brokerage_id)
+            q = q.filter(models.Account.brokerage_id == brokerage_id)
 
         branch_id = request.args.get('branch_id', type=int)
         if branch_id:
-            q = q.filter(models.Client.branch_id == branch_id)
+            q = q.filter(models.Account.branch_id == branch_id)
 
         search = (request.args.get('search') or '').strip()
         if search:
             like = f'%{search}%'
             q = q.filter(
                 db.or_(
-                    models.Client.name.ilike(like),
-                    models.Client.contact.ilike(like),
-                    models.Client.address.ilike(like),
+                    models.Account.name.ilike(like),
+                    models.Account.contact.ilike(like),
+                    models.Account.address.ilike(like),
                 )
             )
 
-        q = q.order_by(models.Client.created_at.desc())
-        q = q.options(db.joinedload(models.Client.quotes))
+        q = q.order_by(models.Account.created_at.desc())
+        q = q.options(db.joinedload(models.Account.quotes))
 
         page = request.args.get('page', type=int)
         per_page = min(request.args.get('per_page', 50, type=int), 500)
@@ -169,8 +169,8 @@ def create_prospect():
                 'message': 'At least one of name, company_name or first_name/last_name is required.',
             }), 422
 
-        client = models.Client(
-            customer_code=models.Client.generate_customer_code(),
+        client = models.Account(
+            customer_code=models.Account.generate_customer_code(),
             customer_type=customer_type,
             name=display_name,
             contact=data.get('contact'),
@@ -506,18 +506,18 @@ def list_x_dates():
         # is done in Python so we don't need complex SQL date arithmetic.
         q = (
             db.session.query(models.ClientQuote)
-            .join(models.Client, models.ClientQuote.client_customer_code == models.Client.customer_code)
+            .join(models.Account, models.ClientQuote.client_customer_code == models.Account.customer_code)
             .filter(models.ClientQuote.x_date.isnot(None))
-            .filter(models.Client.is_prospect.is_(True))
+            .filter(models.Account.is_prospect.is_(True))
         )
 
         if lob_filter:
             q = q.filter(models.ClientQuote.lob == lob_filter)
 
         if prospect_status:
-            q = q.filter(models.Client.lifecycle_status == prospect_status)
+            q = q.filter(models.Account.lifecycle_status == prospect_status)
         else:
-            q = q.filter(models.Client.lifecycle_status.notin_(['won', 'lost']))
+            q = q.filter(models.Account.lifecycle_status.notin_(['won', 'lost']))
 
         all_quotes = q.all()
 

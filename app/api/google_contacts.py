@@ -134,7 +134,7 @@ def _fuzzy_match_clients(contact: models.GoogleContact, limit: int = 8) -> list:
     contact_phones.discard('')
 
     # Load all active accounts
-    clients = models.Client.query.filter_by(active=True).all()
+    clients = models.Account.query.filter_by(active=True).all()
     if not clients:
         return []
 
@@ -299,11 +299,11 @@ def _contact_to_dict(c: models.GoogleContact) -> dict:
     best_candidate_name: str | None = None
 
     if c.matched_client_id:
-        mc = models.Client.query.get(c.matched_client_id)
+        mc = models.Account.query.get(c.matched_client_id)
         matched_client_name = mc.name if mc else None
 
     if c.best_candidate_id:
-        bc = models.Client.query.get(c.best_candidate_id)
+        bc = models.Account.query.get(c.best_candidate_id)
         best_candidate_name = bc.name if bc else None
 
     matched_member_id: int | None = None
@@ -831,7 +831,7 @@ def approve_match(contact_id: int):
     if not customer_code:
         return jsonify({'error': 'customer_code is required'}), 422
 
-    client = models.Client.query.get(customer_code)
+    client = models.Account.query.get(customer_code)
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 
@@ -1003,7 +1003,7 @@ def sync_update(contact_id: int):
     if contact.match_status != 'approved' or not contact.matched_client_id:
         return jsonify({'error': 'Contact is not linked to a client'}), 400
 
-    client = models.Client.query.get(contact.matched_client_id)
+    client = models.Account.query.get(contact.matched_client_id)
     if not client:
         return jsonify({'error': 'Linked client not found'}), 404
 
@@ -1280,7 +1280,7 @@ def create_and_link():
     )
     if not active_link:
         return jsonify({'error': 'Member is not linked to any account'}), 404
-    client = models.Client.query.get(active_link.customer_code)
+    client = models.Account.query.get(active_link.customer_code)
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 

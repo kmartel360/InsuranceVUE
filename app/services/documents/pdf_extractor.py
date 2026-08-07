@@ -8,11 +8,14 @@ Supports both:
 - Scanned PDFs (OCR using Tesseract)
 """
 
+import logging
 import re
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from pypdf import PdfReader
 import os
+
+logger = logging.getLogger(__name__)
 
 
 class InsurancePDFExtractor:
@@ -85,7 +88,7 @@ class InsurancePDFExtractor:
             
             # If no text extracted and OCR is enabled, try OCR
             if not self.text_content.strip() and self.use_ocr:
-                print(f"[PDF Extractor] No text found in PDF, attempting OCR...")
+                logger.info("No text found in PDF, attempting OCR...")
                 self.text_content = self._extract_text_with_ocr()
                 self.used_ocr = True
             
@@ -121,13 +124,13 @@ class InsurancePDFExtractor:
             # Extract text from each image
             ocr_text = []
             for i, image in enumerate(images):
-                print(f"[PDF Extractor] OCR processing page {i + 1}/{len(images)}...")
+                logger.debug("OCR processing page %d/%d...", i + 1, len(images))
                 page_text = pytesseract.image_to_string(image, lang='eng')
                 ocr_text.append(page_text)
                 self.pages_text.append(page_text)
             
             combined_text = "\n\n".join(ocr_text)
-            print(f"[PDF Extractor] OCR extracted {len(combined_text)} characters")
+            logger.info("OCR extracted %d characters", len(combined_text))
             
             return combined_text
             

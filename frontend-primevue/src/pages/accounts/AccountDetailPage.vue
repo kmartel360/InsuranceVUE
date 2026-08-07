@@ -440,19 +440,19 @@ import {
 } from "@/services/clientsApi";
 import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
-import ClientEditDrawer from "@/components/clients/ClientEditDrawer.vue";
-import MemberEditDrawer from "@/components/clients/MemberEditDrawer.vue";
-import MemberLinkEditDialog from "@/components/clients/MemberLinkEditDialog.vue";
+import ClientEditDrawer from "@/components/accounts/ClientEditDrawer.vue";
+import MemberEditDrawer from "@/components/accounts/MemberEditDrawer.vue";
+import MemberLinkEditDialog from "@/components/accounts/MemberLinkEditDialog.vue";
 import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
 import SendEmailDialog from "@/components/client/SendEmailDialog.vue";
-import ClientMembersCard from "@/components/clients/ClientMembersCard.vue";
-import ClientPoliciesTab from "@/components/clients/ClientPoliciesTab.vue";
-import ClientQuotesTab from "@/components/clients/ClientQuotesTab.vue";
-import ClientActivitiesTab from "@/components/clients/ClientActivitiesTab.vue";
-import ClientDocumentsTab from "@/components/clients/ClientDocumentsTab.vue";
-import ClientFinancialsTab from "@/components/clients/ClientFinancialsTab.vue";
-import ClientCommercialAppsTab from "@/components/clients/ClientCommercialAppsTab.vue";
-import MergeClientDialog from "@/components/clients/MergeClientDialog.vue";
+import ClientMembersCard from "@/components/accounts/ClientMembersCard.vue";
+import ClientPoliciesTab from "@/components/accounts/ClientPoliciesTab.vue";
+import ClientQuotesTab from "@/components/accounts/ClientQuotesTab.vue";
+import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
+import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
+import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
+import ClientCommercialAppsTab from "@/components/accounts/ClientCommercialAppsTab.vue";
+import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
 import Tab from "primevue/tab";
@@ -891,7 +891,7 @@ async function submitChangeCode() {
   if (!client.value) return;
   changeCodeLoading.value = true;
   try {
-    const { data } = await api.post(`/clients/${client.value.customer_code}/change-code`, {
+    const { data } = await api.post(`/accounts/${client.value.customer_code}/change-code`, {
       new_customer_code: trimmed,
     });
     showChangeCodeDialog.value = false;

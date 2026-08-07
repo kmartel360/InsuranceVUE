@@ -6,7 +6,7 @@ from . import api_bp
 from .schemas import PolicyEventSchema, PolicySchema
 from app.utils.business.event_handler import PolicyEventHandler
 from app.utils.document_service import DocumentService
-from app.services.policy_event_service import PolicyEventService, PolicyEventError
+from app.services.policy.policy_event_service import PolicyEventService, PolicyEventError
 from app.auth import get_current_user
 import models
 import logging
@@ -44,7 +44,7 @@ def get_policy_events():
     if policy_id:
         query = query.filter(models.PolicyEvent.policy_id == policy_id)
 
-    per_page = request.args.get('per_page', 100, type=int)
+    per_page = min(request.args.get('per_page', 100, type=int), 500)
     events = query.order_by(models.PolicyEvent.transaction_date.desc()).limit(per_page).all()
     return events
 
@@ -94,7 +94,7 @@ def create_policy_event():
 
             # Post-commit side-effect: create the client/policy directory tree.
             # Failures are logged but must not affect the committed transaction.
-            client = models.Client.query.get(policy.client_customer_code)
+            client = models.Account.query.get(policy.client_customer_code)
             if client:
                 try:
                     directory = DocumentService.create_policy_directory(
@@ -200,9 +200,9 @@ def update_policy_event(id):
         if policy_number_changed and old_policy_number and event.policy_number and old_policy_number != event.policy_number:
             try:
                 from app.utils.document_service import DocumentService
-                client = models.Client.query.get(event.policy.client_customer_code if event.policy else None)
+                client = models.Account.query.get(event.policy.client_customer_code if event.policy else None)
                 if client is None and policy:
-                    client = models.Client.query.get(policy.client_customer_code)
+                    client = models.Account.query.get(policy.client_customer_code)
                 if client:
                     _, files_moved = DocumentService.rename_policy_folder(
                         client_customer_code=client.customer_code,

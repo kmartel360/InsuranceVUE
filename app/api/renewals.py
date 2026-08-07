@@ -81,7 +81,7 @@ def get_renewals():
             return jsonify({'error': 'window must be 30, 60, or 90'}), 400
 
         page = request.args.get('page', 1, type=int)
-        per_page = request.args.get('per_page', 25, type=int)
+        per_page = min(request.args.get('per_page', 25, type=int), 500)
 
         window_days = int(window_str) if window_str else None
         range_start, range_end, label = _build_date_range(month_str, window_days)

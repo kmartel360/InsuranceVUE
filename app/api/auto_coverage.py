@@ -393,7 +393,7 @@ def confirm_import_members():
     if not customer_code:
         return jsonify({'error': 'customer_code is required'}), 400
 
-    client = models.Client.query.filter_by(customer_code=customer_code).first()
+    client = models.Account.query.filter_by(customer_code=customer_code).first()
     if not client:
         return jsonify({'error': 'Client not found'}), 404
 
