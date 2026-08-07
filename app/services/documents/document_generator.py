@@ -386,13 +386,13 @@ class CommercialApplicationGenerator:
         
         # Use the template file path from the database
         template_path = Path(template.file_path)
-        
-        if not template_path.exists():
-            # Try relative to base_dir if not absolute
+        if not template_path.is_absolute():
             template_path = self.base_dir / template.file_path
-            
+
         if not template_path.exists():
             raise FileNotFoundError(f"Template file not found: {template.file_path}")
+
+        template_path = template_path.resolve()  # absolute path required by pdftk subprocess
         
         # Build replacements dynamically from database fields
         replacements = self._build_replacements_from_database(application.application_type_id, form_data)

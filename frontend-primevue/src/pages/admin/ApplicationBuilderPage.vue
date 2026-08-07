@@ -628,7 +628,7 @@ onMounted(loadData);
           No steps are included in this application type.
         </div>
         <template v-else>
-          <Stepper v-model:value="previewCurrentStep" class="w-full" linear>
+          <Stepper v-model:value="previewCurrentStep" class="w-full">
             <StepList>
               <Step v-for="(step, idx) in includedSteps" :key="step.id" :value="String(idx)">
                 <span class="text-sm">{{ step.name }}</span>

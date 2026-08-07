@@ -102,7 +102,7 @@
     </div>
 
     <template v-else>
-      <Stepper v-model:value="currentStep" class="w-full" linear>
+      <Stepper v-model:value="currentStep" class="w-full">
         <StepList>
           <Step v-for="(step, idx) in wizardSteps" :key="step.step_id" :value="String(idx)">
             <span class="text-sm">{{ step.name }}</span>
