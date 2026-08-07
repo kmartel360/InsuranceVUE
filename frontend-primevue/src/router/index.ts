@@ -235,6 +235,12 @@ const router = createRouter({
           meta: { title: "Visual Builder", requiresAdmin: true },
         },
         {
+          path: "admin/visual-builder/:stepId",
+          name: "admin-visual-builder-step",
+          component: () => import("@/pages/admin/VisualBuilderStepPage.vue"),
+          meta: { title: "Visual Builder — Step", requiresAdmin: true },
+        },
+        {
           path: "admin/application-builder",
           name: "admin-application-builder",
           component: () => import("@/pages/admin/ApplicationBuilderPage.vue"),
