@@ -2095,7 +2095,7 @@ class Document(db.Model):
     
     # Relationships
     category = db.relationship('DocumentCategory', back_populates='documents')
-    client = db.relationship('Client', foreign_keys=[client_customer_code])
+    client = db.relationship('Account', foreign_keys=[client_customer_code])
     policy = db.relationship('Policy', foreign_keys=[policy_id])
     user = db.relationship('User', foreign_keys=[user_id])
     tax_category = db.relationship('TaxCategory', foreign_keys=[tax_category_id])
@@ -2521,7 +2521,7 @@ class CommercialApplication(db.Model):
     submitted_at = db.Column(db.DateTime, nullable=True)
     
     # Relationships
-    client = db.relationship("Client", backref=sa_backref("commercial_applications", passive_deletes=True))
+    client = db.relationship("Account", backref=sa_backref("commercial_applications", passive_deletes=True))
     document = db.relationship("Document", foreign_keys=[generated_document_id])
     app_type = db.relationship("ApplicationType", foreign_keys=[application_type_id], backref="applications")
     template = db.relationship("CommAppDocumentTemplate", foreign_keys=[template_id])
@@ -3629,7 +3629,7 @@ class Prospect(db.Model):
     brokerage_rel       = db.relationship('Brokerage', foreign_keys=[brokerage_id])
     branch_rel          = db.relationship('Branch',    foreign_keys=[branch_id])
     assigned_user_rel   = db.relationship('User',      foreign_keys=[assigned_user_id])
-    converted_client_rel = db.relationship('Client',   foreign_keys=[converted_client_code])
+    converted_client_rel = db.relationship('Account',  foreign_keys=[converted_client_code])
     quotes              = db.relationship(
         'ProspectQuote',
         back_populates='prospect',
@@ -3897,7 +3897,7 @@ class MarketingEmailSend(db.Model):
     created_at            = db.Column(db.DateTime, default=datetime.utcnow)
 
     campaign  = db.relationship('MarketingCampaign',   foreign_keys=[campaign_id],  backref='sends')
-    client    = db.relationship('Client',              foreign_keys=[client_customer_code])
+    client    = db.relationship('Account',             foreign_keys=[client_customer_code])
 
     def to_dict(self):
         return {
