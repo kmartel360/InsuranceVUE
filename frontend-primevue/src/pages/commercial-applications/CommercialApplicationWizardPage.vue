@@ -203,10 +203,10 @@ import ProgressSpinner from "primevue/progressspinner";
 import { useAuthStore } from "@/stores/auth";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
 import {
-  templateManagementApi,
+  commercialWizardApi,
   type ApplicationType,
   type WizardConfigStep,
-} from "@/services/templateManagementApi";
+} from "@/services/commercialWizardApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 
 // ─── Router / route ──────────────────────────────────────────────────────────
@@ -277,7 +277,7 @@ function showError(msg: string) {
 
 async function loadApplicationTypes() {
   try {
-    const { data } = await templateManagementApi.getApplicationTypes({ is_active: true });
+    const { data } = await commercialWizardApi.getApplicationTypes({ is_active: true });
     applicationTypes.value = data.application_types ?? [];
   } catch {
     showError("Failed to load application types");
@@ -299,7 +299,7 @@ async function confirmTypeSelection() {
 async function loadWizardConfiguration(appTypeId: number) {
   configLoading.value = true;
   try {
-    const { data: appType } = await templateManagementApi.getApplicationType(appTypeId);
+    const { data: appType } = await commercialWizardApi.getApplicationType(appTypeId);
     selectedApplicationType.value = appType;
 
     const steps = appType.wizard_config?.steps;

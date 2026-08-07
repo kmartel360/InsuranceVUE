@@ -168,7 +168,7 @@ export interface UpdateApplicationTypePayload {
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 
-export const templateManagementApi = {
+export const commercialWizardApi = {
   getApplicationTypes(params: { is_active?: boolean } = {}) {
     return api.get<GetApplicationTypesResponse>("/template-management/application-types", {
       params,

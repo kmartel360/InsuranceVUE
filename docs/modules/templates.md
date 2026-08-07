@@ -1,0 +1,409 @@
+# Templates & Document Generation Module
+
+The system provides two distinct but related template systems:
+
+1. **Client Document Templates** — admins upload `.docx` or `.pdf` template files, map Jinja2/AcroForm variables to database fields, and generate client-specific documents on demand (pink slips, certificates, renewal letters, etc.).
+2. **Commercial Application Template Management** — manages the section library, wizard steps, and application types that power the 8-step commercial insurance application wizard (separate from client document generation).
+
+This document covers both.
+
+---
+
+## Part 1 — Client Document Templates
+
+### Data Model
+
+#### DocumentTemplate
+
+**DB table:** `document_templates`
+
+| Column | Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `id` | `INTEGER PK` | NO | — | |
+| `name` | `VARCHAR(200)` | NO | — | `UNIQUE` |
+| `description` | `TEXT` | YES | NULL | |
+| `category` | `VARCHAR(100)` | YES | NULL | Indexed. Free-form (e.g. "Auto", "Home", "Commercial") |
+| `template_filename` | `VARCHAR(255)` | NO | — | Original upload filename |
+| `template_path` | `TEXT` | NO | — | Absolute path to file on disk |
+| `file_size` | `INTEGER` | YES | NULL | Bytes |
+| `template_type` | `VARCHAR(20)` | NO | `'docx'` | `'docx'` (Word/Jinja2) or `'pdf_form'` (AcroForm PDF) |
+| `field_mappings` | `TEXT` | NO | — | JSON blob — see structure below |
+| `custom_fields` | `TEXT` | YES | NULL | JSON blob — deprecated, now lives inside `field_mappings` |
+| `is_active` | `BOOLEAN` | NO | `True` | Indexed. Soft disable flag |
+| `requires_policy` | `BOOLEAN` | NO | `False` | Whether `policy_id` is mandatory at generation time |
+| `show_coverages` | `BOOLEAN` | NO | `False` | Show commercial coverage picker in generation UI |
+| `show_certificate_holder` | `BOOLEAN` | NO | `False` | Show certificate holder contact picker |
+| `show_named_insured` | `BOOLEAN` | NO | `False` | Show named insured contact picker |
+| `policy_type` | `VARCHAR(50)` | YES | NULL | Optional LOB filter (e.g. `'auto'`, `'home'`, `'commercial'`) |
+| `default_filename_pattern` | `VARCHAR(255)` | YES | NULL | Output filename template |
+| `uploaded_at` | `DATETIME` | NO | `utcnow()` | |
+| `uploaded_by` | `VARCHAR(128)` | YES | NULL | Email/username of uploader |
+| `created_at` / `updated_at` | `DATETIME` | NO | `utcnow()` | |
+| `version` | `INTEGER` | NO | `1` | Optimistic locking |
+
+**`field_mappings` JSON structure:**
+```json
+{
+  "extracted_variables": ["policy_number", "vehicle_1_make", "chk_collision"],
+  "database_fields": [
+    {
+      "variable_name": "policy_number",
+      "source_table": "policy",
+      "source_field": "policy_number"
+    }
+  ],
+  "custom_fields": [
+    {
+      "name": "certificate_holder_name",
+      "field_type": "text",
+      "default_value": null,
+      "options": []
+    }
+  ]
+}
+```
+
+`extracted_variables` is populated automatically on upload. `database_fields` and `custom_fields` are configured by the admin in the field mapping UI.
+
+**Relationships:**
+- `documents` → `Document` (back_populates) — generated output files
+- `generation_logs` → `DocumentGenerationLog` (cascade delete on template delete)
+
+---
+
+#### DocumentGenerationLog
+
+**DB table:** `document_generation_log`
+
+Immutable audit record for every generation attempt (success or failure).
+
+| Column | Type | Nullable | Notes |
+|---|---|---|---|
+| `id` | `INTEGER PK` | NO | |
+| `template_id` | `FK → document_templates` | NO | Indexed |
+| `document_id` | `FK → documents` | YES | `SET NULL` on document delete |
+| `client_customer_code` | `VARCHAR(6)` | YES | |
+| `policy_id` | `INTEGER` | YES | |
+| `generated_by` | `VARCHAR(128)` | YES | Email/username |
+| `generated_at` | `DATETIME` | NO | Indexed |
+| `field_values_snapshot` | `TEXT` | YES | JSON dump of the full resolved context at generation time |
+| `success` | `BOOLEAN` | NO | |
+| `error_message` | `TEXT` | YES | Populated on failure |
+
+---
+
+### Backend
+
+**Blueprint:** `document_template_bp` in `app/api/template.py`  
+**url_prefix:** `/api` (unusual — routes are `/api/document-templates/*` and `/api/template-fields/*`)  
+**Registered:** directly on the Flask `app` in `app/__init__.py` (not on `api_bp`)
+
+**Services:**
+- `app/utils/documents/template_service.py` — `TemplateService` — upload, context build, rendering
+- `app/utils/documents/field_resolver.py` — `FieldResolver` — resolves DB values at generation time
+- `app/utils/field_resolver.py` — shim re-exporting from the above (backward compat)
+- `app/utils/documents/field_catalog.json` — curated field lists for JSON-backed columns
+
+#### Routes — `app/api/template.py`
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/document-templates` | List templates. Query: `category`, `is_active`, `search`, `page`, `per_page`. Returns paginated `{data, total, page, per_page, pages}`. |
+| `POST` | `/api/document-templates/upload` | Upload a new template (multipart). Form fields: `file`, `name`, `description`, `category`, `requires_policy`, `policy_type`, `show_coverages`, `show_certificate_holder`, `show_named_insured`. Returns `{template, message}` 201. |
+| `GET` | `/api/document-templates/<id>` | Single template with full `field_mappings` JSON. |
+| `PUT` | `/api/document-templates/<id>` | Update template metadata. Body: any subset of top-level fields. |
+| `DELETE` | `/api/document-templates/<id>` | Hard delete template and cascade-delete generation logs. |
+| `POST` | `/api/document-templates/<id>/field-mappings` | Save field mapping config. Body: `{database_fields: [{variable_name, source_table, source_field}], custom_fields: [{name, field_type, default_value, options}]}`. Validates every mapping via `FieldResolver.validate_mapping()`. Increments `version`. |
+| `GET` | `/api/template-fields/available-tables` | List all resolvable source tables. Returns `{tables: [{name, label, description, requires}]}`. |
+| `GET` | `/api/template-fields/table/<table_name>/fields` | Fields for a given table. Returns `{fields: [{name, label, type}]}`. |
+| `POST` | `/api/document-templates/<id>/generate` | Generate document. Body: `{client_code, policy_id?, custom_values?, certificate_holder?, named_insured?, selected_vehicle_indices?, activity_params?}`. Returns `{document: {id, filename, download_url, ...}}` 201. |
+| `GET` | `/api/document-templates/<id>/generations` | Generation history for a template. Returns paginated log records. |
+
+---
+
+### Services Deep-Dive
+
+#### TemplateService (`app/utils/documents/template_service.py`)
+
+| Method | Purpose |
+|---|---|
+| `extract_variables(docx_path)` | Extract Jinja2 `{{ var }}` placeholders from `.docx` via `docxtpl.get_undeclared_template_variables()` |
+| `extract_pdf_fields(pdf_path)` | Extract AcroForm field names from `.pdf` via `pdftk dump_data_fields_utf8` |
+| `validate_file(file)` | Check extension (`.docx`/`.pdf`), size (≤ `SettingsService` limit, default 10 MB), non-empty |
+| `save_template(file, metadata)` | Save file to `instance/document_templates/{uuid}.docx`, extract variables, create `DocumentTemplate` DB record |
+| `build_context(template, client_code, policy_id, custom_values, ...)` | Resolve all `database_fields` via `FieldResolver`, apply `custom_values` override, add system fields (`current_date`, `current_year`, `today`), convert `chk_*` booleans → `☑`/`☐` symbols |
+| `fill_pdf_form(template_path, context, output_path)` | Fill AcroForm using `fdfgen` + `pdftk`. Type-aware: Button fields matched to their export value (e.g. `'Yes'`/`'On'`); Choice fields set to option string |
+| `generate_document(template_id, client_code, policy_id, custom_values, ...)` | Main entry point: validate → build context → render (docxtpl for `.docx`, pdftk for `.pdf`) → save to `docs/clientdocuments/{customer_code}/{policy_id_or_general}/{uuid}.pdf` → create `Document` + `DocumentGenerationLog` records → return `Document` |
+
+#### FieldResolver (`app/utils/documents/field_resolver.py`)
+
+Resolves database field values at generation time. Uses two strategies:
+
+**1. ORM introspection** — for standard DB columns. Tables and their SQLAlchemy models:
+
+| Pseudo-table name | Model | Notes |
+|---|---|---|
+| `client` | `Client` (= `Account`) | Account fields (name, address, etc.) |
+| `policy` | `Policy` | Policy fields |
+| `account_member` | `AccountMember` | Primary personal member linked to account |
+| `contact` | `AdditionalInterest` | Policy's primary additional interest |
+| `named_insured_contact` | `AdditionalInterest` | Named insured contact (fallback to primary if no ID provided) |
+| `insurance_company` | `InsuranceCompany` | The policy's insurer |
+| `commercial_coverage` | `CommercialCoverage` | Commercial policy's coverage record |
+| `policy_type` | `LineOfBusiness` | LOB name |
+| `user` | `User` | Writing agent on the policy |
+| `home_coverage` | `HomeCoverage` | Home policy's coverage record |
+| `auto_coverage` | `AutoCoverage` | Auto policy's coverage record |
+| `auto_vehicle_1` … `auto_vehicle_8` | `AutoCoverage` | Fixed vehicle slot — always uses vehicle at index N−1 in the vehicles array |
+| `auto_vehicle_selected_1` … `auto_vehicle_selected_8` | `AutoCoverage` | User-chosen vehicle slot — index resolved from `selected_vehicle_indices[N−1]` at generation time |
+
+**2. Field catalog** (`app/utils/documents/field_catalog.json`) — for fields inside JSON columns that can't be introspected from the ORM schema:
+
+| Catalog key | # fields | Coverage |
+|---|---|---|
+| `commercial_coverage` | 67 | Liability limits, property limits, deductibles, excess, endorsements, checkboxes |
+| `home_coverage` | 46 | Dwelling, contents, water, deductibles, insured info |
+| `auto_vehicle` | 50 | Vehicle info, liability, OPCF endorsements, computed display fields |
+
+The catalog is loaded once from disk and cached in memory. To add/remove fields from JSON-backed tables, edit `field_catalog.json` — no Python changes required.
+
+**Key resolver methods:**
+
+| Method | Purpose |
+|---|---|
+| `resolve(table, field_path, ...)` | Main entry: validate table → query DB → get field value. Supports dot-notation paths for nested JSON (e.g. `liability_data.general_aggregate`) |
+| `_compute_endorsements_summary(v)` | Format vehicle endorsements as newline-separated list for templates |
+| `_compute_endorsement_display(v, key)` | Single endorsement display string (e.g. `OPCF 20 – Loss of Use ($1,500)`) |
+| `_compute_vehicle_formatted(v, field_path)` | Format deductible as `$500` or `Included` |
+| `_compute_vehicle_flag(v, field_path)` | Boolean flag for `chk_*` checkbox variables |
+| `validate_mapping(table, field)` | Called at save time — returns `(True, None)` or `(False, error_str)` |
+| `get_available_tables()` | Returns all pseudo-table names with labels for the field picker UI |
+| `get_table_fields(table_name)` | Returns all visible fields for a table (ORM columns filtered by blocklist + catalog fields) |
+
+**ORM field blocklist** — columns never shown in the field picker: `id`, `version`, timestamps, security fields (`password_hash`, `token`, etc.), raw JSON blobs (`coverage_data`, `vehicles`, `form_data`), and all `*_id` FK columns.
+
+---
+
+### Checkbox Handling
+
+**Word (`.docx`) templates:**
+- Variables named `chk_*` (e.g. `chk_collision`, `chk_opcf_43`) are converted by `build_context()` before Jinja2 rendering:
+  - Truthy → `☑` (U+2612)
+  - Falsy → `☐` (U+2610)
+- Templates must use a font that renders Unicode box characters (e.g. DejaVu Sans, Arial Unicode).
+
+**PDF AcroForms:**
+- Booleans are **not** pre-converted. `fill_pdf_form()` handles type-awareness:
+  - `Button` fields: truthy values are matched to the field's export value (`'Yes'`, `'On'`, etc.) via `pdftk dump_data_fields_utf8` metadata.
+  - `Choice` / `Text` fields: values are passed through as strings.
+
+---
+
+### End-to-End Workflow
+
+```
+1. Upload
+   User → DocumentTemplatesPage → TemplateUploadDialog
+     → POST /api/document-templates/upload (multipart: file + metadata)
+     → Backend extracts Jinja2/AcroForm variable names from file
+     → DocumentTemplate record created with extracted_variables list
+     → File stored: instance/document_templates/{uuid}.docx
+
+2. Configure Field Mappings
+   User → DocumentTemplatesPage → click template → "Field Mappings"
+     → GET /api/document-templates/<id>  (load current mappings)
+     → GET /api/template-fields/available-tables  (load table choices)
+     → For each variable: select source_table → GET /api/template-fields/table/<name>/fields
+     → Add custom fields (free-text, checkbox, date, radio)
+     → POST /api/document-templates/<id>/field-mappings
+     → Backend validates every mapping via FieldResolver.validate_mapping()
+     → template.field_mappings JSON updated, version incremented
+
+3. Generate Document
+   User → DocumentTemplatesPage → click template → generate icon
+     → [Generation Dialog]
+       - Select client code (required)
+       - Select policy (if requires_policy or LOB filter set)
+       - Select certificate holder / named insured contacts (if show_* flags set)
+       - For auto policies: optionally reorder vehicle slots (selected_vehicle_indices)
+       - Fill in custom field values
+     → POST /api/document-templates/<id>/generate
+     → Backend: FieldResolver.resolve() for each database_field mapping
+     → custom_values override applied
+     → System fields injected: current_date, current_year, today
+     → Rendered: docxtpl (Word) or pdftk + fdfgen (PDF AcroForm)
+     → Output saved: docs/clientdocuments/{customer_code}/{general|policy_id}/{uuid}.pdf
+     → Document record created (linked to client/policy, searchable)
+     → DocumentGenerationLog record written (success + field_values_snapshot)
+     → download_url returned to frontend
+```
+
+---
+
+### Frontend
+
+**Pages:**
+- `frontend-primevue/src/pages/admin/DocumentTemplatesPage.vue` — main template management UI: list, upload, edit, configure field mappings, generate, view generation history.
+
+**Components:**
+- `frontend-primevue/src/components/templates/TemplateUploadDialog.vue` — modal for uploading new `.docx`/`.pdf` templates. Props: `modelValue: boolean`. Emits: `update:modelValue`, `upload-complete`.
+
+**Service:** `frontend-primevue/src/services/templateApi.ts`
+
+```typescript
+// Key types
+interface DocumentTemplate {
+  id: number;
+  name: string;
+  description?: string;
+  category?: string;
+  template_filename: string;
+  file_size?: number;
+  template_type: 'docx' | 'pdf_form';
+  is_active: boolean;
+  requires_policy: boolean;
+  show_coverages: boolean;
+  show_certificate_holder: boolean;
+  show_named_insured: boolean;
+  policy_type?: string;
+  version: number;
+  field_mappings?: {
+    extracted_variables: string[];
+    database_fields: Array<{ variable_name: string; source_table: string; source_field: string }>;
+    custom_fields: CustomFieldDef[];
+  };
+}
+
+interface GeneratePayload {
+  client_code: string;
+  policy_id?: number;
+  custom_values?: Record<string, string | boolean>;
+  certificate_holder?: { id: number };
+  named_insured?: { id: number };
+  selected_vehicle_indices?: number[];  // 0-based, maps to auto_vehicle_selected_N slots
+  activity_params?: { description?: string; status?: string; priority?: string };
+}
+
+interface CustomFieldDef {
+  name: string;
+  field_type: 'text' | 'checkbox' | 'date' | 'radio';
+  default_value: string | boolean | null;
+  options?: string[];  // Radio options only
+}
+
+// API methods
+templateApi.list(params?)                           // GET /api/document-templates
+templateApi.get(id)                                 // GET /api/document-templates/<id>
+templateApi.upload(file, metadata)                  // POST /api/document-templates/upload (multipart)
+templateApi.update(id, payload)                     // PUT /api/document-templates/<id>
+templateApi.delete(id)                              // DELETE /api/document-templates/<id>
+templateApi.saveFieldMappings(id, mappings)         // POST /api/document-templates/<id>/field-mappings
+templateApi.getAvailableTables()                    // GET /api/template-fields/available-tables
+templateApi.getTableFields(tableName)               // GET /api/template-fields/table/<name>/fields
+templateApi.generate(templateId, payload)           // POST /api/document-templates/<id>/generate
+templateApi.downloadBlob(documentId)                // GET /api/documents/<id>/download (via documentsApi)
+templateApi.listCategories()                        // GET /api/document-categories
+```
+
+---
+
+## Part 2 — Commercial Application Template Management
+
+This system manages the building blocks of the **8-step commercial insurance application wizard**. It is architecturally separate from the client document template system above — it does not use `FieldResolver` or `TemplateService`.
+
+### Blueprint
+
+**Blueprint:** `template_mgmt_bp` in `app/api/template_management.py`  
+**url_prefix:** `/api/template-management`  
+**Registered:** directly on the Flask `app` in `app/__init__.py`
+
+### Concepts
+
+| Concept | Model | Description |
+|---|---|---|
+| Application Type | `CommAppDocumentTemplate` | Top-level application type (e.g. "Commercial General Liability"). References a `.docx` template file with Jinja2 placeholders for the final generated Word export. |
+| Wizard Step | `ApplicationComponent` | A step in the 8-step wizard (e.g. "Business Info", "Coverage Details"). Has an order, name, and links to form components. |
+| Form Component | `ApplicationFormComponent` (section library) | A reusable form section (e.g. "General Liability Limits"). Can be linked to multiple wizard steps. |
+
+### Routes — `app/api/template_management.py`
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/template-management/templates` | List commercial application templates. Query: `category`, `is_active`, `page`, `limit`. |
+| `GET` | `/api/template-management/templates/<id>` | Single application type template. |
+| `POST` | `/api/template-management/templates` | Upload new commercial template (multipart: `file`, `name`, `description`, `category`). |
+| `PUT` | `/api/template-management/templates/<id>` | Update template metadata. |
+| `POST` | `/api/template-management/templates/<id>/placeholders` | Re-scan template file and extract Jinja2 placeholders. Returns `{template, extracted_count, placeholders}`. |
+| `DELETE` | `/api/template-management/templates/<id>` | Soft delete (`is_active = False`). |
+| `GET` | `/api/template-management/section-library` | List form components. Query: `section_type`, `is_active`, `page`, `limit`. |
+| `GET/POST/PUT/DELETE` | `/api/template-management/section-library/<id>` | Form component CRUD. |
+| `GET` | `/api/template-management/section-library/<id>/usage` | How many wizard steps use this component. |
+| `GET/POST/PUT/DELETE` | `/api/template-management/components` | Wizard step CRUD. |
+| `GET` | `/api/template-management/components/<id>/components` | Form components linked to a wizard step. |
+| `POST` | `/api/template-management/components/<step_id>/sections/<section_id>` | Link a form component to a wizard step. Body: `{order_position?, is_required?, conditional_logic?}`. |
+| `DELETE` | `/api/template-management/components/<step_id>/sections/<section_id>` | Unlink component from step. |
+| `GET/POST/PUT/DELETE` | `/api/template-management/coverages` | Coverage type CRUD. |
+| `GET/POST/PUT/DELETE` | `/api/template-management/application-types` | Application type CRUD (multipart for file upload). |
+| `GET` | `/api/template-management/application-types/<id>/placeholder-reference` | Download a Word doc listing all Jinja2 placeholders in this application type (admin reference). Returns binary `.docx`. |
+
+### Frontend
+
+**Pages:**
+- `frontend-primevue/src/pages/admin/TemplateManagementDashboardPage.vue` — overview dashboard with stats (template count, component count, wizard steps, application types) and navigation cards to each sub-section.
+
+**Service:** `frontend-primevue/src/services/commercialWizardApi.ts`
+
+```typescript
+templateManagementApi.getTemplates(params?)                    // GET /api/template-management/templates
+templateManagementApi.getTemplate(id)
+templateManagementApi.getSectionLibraryList(params?)           // GET /api/template-management/section-library
+templateManagementApi.getSectionLibraryItem(id)
+templateManagementApi.createSectionLibraryItem(data)
+templateManagementApi.updateSectionLibraryItem(id, data)
+templateManagementApi.deleteSectionLibraryItem(id)
+templateManagementApi.getSections(params?)                     // GET /api/template-management/components (wizard steps)
+templateManagementApi.createSection(data)
+templateManagementApi.getSectionComponents(stepId)             // GET /api/template-management/components/<id>/components
+templateManagementApi.linkComponent(stepId, sectionId, config?)
+templateManagementApi.unlinkComponent(stepId, sectionId)
+templateManagementApi.getApplicationTypes(params?)             // GET /api/template-management/application-types
+templateManagementApi.getApplicationType(id)
+templateManagementApi.updateApplicationType(id, data)
+```
+
+---
+
+## Key Design Decisions
+
+### Why JSON blob for field_mappings (not a normalized table)
+
+Each template has its own set of Jinja2 variable names (extracted from the `.docx` file). The mappings are template-specific configuration — they don't have entity relationships with other tables. A normalized `document_template_field` table would produce 50–200 rows per template, but those rows would still be read and written as a unit every time (no individual row is ever queried in isolation). The JSON blob approach is therefore the correct pragmatic choice here.
+
+The downside — "which templates use field X?" can't be answered by SQL — is not a current operational need.
+
+### Why blueprint is on app, not api_bp
+
+Both template blueprints carry their own `/api/` prefix and were registered directly on the Flask app. This works correctly but is inconsistent with sub-blueprints (commissions, organizations, etc.) that are registered on `api_bp`. If these are ever moved to `api_bp`, the `url_prefix='/api'` on the blueprint would need to be removed to avoid double-prefixing.
+
+### Vehicle slot pseudo-tables
+
+The `auto_vehicle_1`–`auto_vehicle_8` pseudo-tables always map to fixed index positions in the vehicles JSON array (0-based). The `auto_vehicle_selected_1`–`auto_vehicle_selected_8` tables instead read from the `selected_vehicle_indices` array passed at generation time — allowing the UI to let the user choose which vehicles appear in which template slots (e.g. "top 3 vehicles for certificate").
+
+### field_catalog.json decouples field picker from Python
+
+Fields inside JSON columns (commercial coverage liability limits, vehicle endorsements, etc.) cannot be discovered via ORM introspection. `field_catalog.json` provides the curated list. Adding or removing catalog fields requires only editing the JSON file — no Python deployment.
+
+### `show_*` feature flags as columns
+
+`show_coverages`, `show_certificate_holder`, `show_named_insured` are stored as individual boolean columns rather than a JSON feature-flags object. This is appropriate for the current three flags but would require a migration per new flag. If the number of per-template UI flags grows significantly, consolidating into a `features: JSON` column would reduce migrations.
+
+---
+
+## Known Gaps
+
+| Gap | Severity | Notes |
+|---|---|---|
+| No Marshmallow validation on template upload or field-mapping save routes | Medium | Field mapping save validates via `FieldResolver.validate_mapping()` but the outer request body is not schema-validated |
+| `show_*` columns not extensible without migrations | Low | Not a current problem |
+| No generation retry or partial-failure recovery | Low | `DocumentGenerationLog.success=False` records the failure but no retry mechanism exists |
+| `commercialWizardApi.ts` and `templateApi.ts` are distinct services — ensure new contributors don't conflate client-document templates with commercial wizard config | Low | Names are now clear; keep the distinction noted in copilot-instructions |

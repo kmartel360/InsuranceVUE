@@ -96,7 +96,7 @@ import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Button from "primevue/button";
-import type { FormField, FormComponent } from "@/services/templateManagementApi";
+import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 

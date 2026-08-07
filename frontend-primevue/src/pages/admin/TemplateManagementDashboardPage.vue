@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { templateManagementApi } from "@/services/templateManagementApi";
+import { commercialWizardApi } from "@/services/commercialWizardApi";
 
 const router = useRouter();
 
@@ -12,10 +12,10 @@ const loadStats = async () => {
   loading.value = true;
   try {
     const [templatesRes, componentsRes, sectionsRes, appTypesRes] = await Promise.all([
-      templateManagementApi.getTemplates({ per_page: 1 }),
-      templateManagementApi.getComponents({ per_page: 1 }),
-      templateManagementApi.getSections(),
-      templateManagementApi.getApplicationTypes(),
+      commercialWizardApi.getTemplates({ per_page: 1 }),
+      commercialWizardApi.getComponents({ per_page: 1 }),
+      commercialWizardApi.getSections(),
+      commercialWizardApi.getApplicationTypes(),
     ]);
     stats.value = {
       templates: (templatesRes.data as { pagination?: { total?: number } }).pagination?.total ?? 0,

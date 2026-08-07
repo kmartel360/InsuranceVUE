@@ -18,13 +18,13 @@ import Message from "primevue/message";
 import Skeleton from "primevue/skeleton";
 import Checkbox from "primevue/checkbox";
 import {
-  templateManagementApi,
+  commercialWizardApi,
   type RawStep,
   type RawComponent,
   type FormComponent,
   type LibraryComponent,
   type FieldDef,
-} from "@/services/templateManagementApi";
+} from "@/services/commercialWizardApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 
 const toast = useToast();
@@ -127,8 +127,8 @@ const loadData = async () => {
   loading.value = true;
   try {
     const [stepsRes, libRes] = await Promise.all([
-      templateManagementApi.getSections(),
-      templateManagementApi.getComponents(),
+      commercialWizardApi.getSections(),
+      commercialWizardApi.getComponents(),
     ]);
 
     const rawSteps = (stepsRes.data.steps ?? []).sort(
@@ -138,7 +138,7 @@ const loadData = async () => {
     const hydrated: HydratedStep[] = await Promise.all(
       rawSteps.map(async (step) => {
         try {
-          const childRes = await templateManagementApi.getSectionComponents(step.id);
+          const childRes = await commercialWizardApi.getSectionComponents(step.id);
           return { ...step, children: childRes.data.components ?? [] };
         } catch {
           return { ...step, children: [] };
@@ -196,7 +196,7 @@ const linkComponent = async (comp: LibraryComponent, step: HydratedStep | null) 
   const target = step ?? activeStep.value;
   if (!target) return;
   try {
-    await templateManagementApi.linkComponent(target.id, comp.id, {
+    await commercialWizardApi.linkComponent(target.id, comp.id, {
       order_position: (target.children?.length ?? 0) + 1,
       is_required: false,
     });
@@ -220,7 +220,7 @@ const linkComponent = async (comp: LibraryComponent, step: HydratedStep | null) 
 
 const unlinkComponent = async (step: HydratedStep, comp: LibraryComponent) => {
   try {
-    await templateManagementApi.unlinkComponent(step.id, comp.id);
+    await commercialWizardApi.unlinkComponent(step.id, comp.id);
     await loadData();
     toast.add({
       severity: "success",
@@ -264,7 +264,7 @@ const saveStep = async () => {
   const payload = { ...stepData.value };
 
   if (stepEditMode.value) {
-    await templateManagementApi.updateSection(stepData.value.id!, payload);
+    await commercialWizardApi.updateSection(stepData.value.id!, payload);
     toast.add({ severity: "success", summary: "Saved", detail: "Step updated.", life: 2500 });
   } else {
     const sorted = [...steps.value].sort((a, b) => a.order_priority - b.order_priority);
@@ -273,7 +273,7 @@ const saveStep = async () => {
     } else {
       payload.order_priority = (sorted[sorted.length - 1]?.order_priority ?? 0) + 10;
     }
-    await templateManagementApi.createSection(payload);
+    await commercialWizardApi.createSection(payload);
     toast.add({ severity: "success", summary: "Created", detail: "New step added.", life: 2500 });
   }
 
@@ -288,7 +288,7 @@ const confirmDeleteStep = (step: HydratedStep) => {
 
 const doDeleteStep = async () => {
   if (!stepToDelete.value) return;
-  await templateManagementApi.deleteSection(stepToDelete.value.id);
+  await commercialWizardApi.deleteSection(stepToDelete.value.id);
   deleteStepDialog.value = false;
   toast.add({ severity: "success", summary: "Deleted", detail: "Step removed.", life: 2500 });
   if (currentTab.value === String(stepToDelete.value.id)) {
@@ -380,7 +380,7 @@ const saveComponent = async () => {
 
   try {
     if (componentData.value.id) {
-      await templateManagementApi.updateComponent(componentData.value.id, payload);
+      await commercialWizardApi.updateComponent(componentData.value.id, payload);
       toast.add({
         severity: "success",
         summary: "Saved",
@@ -388,7 +388,7 @@ const saveComponent = async () => {
         life: 2500,
       });
     } else {
-      await templateManagementApi.createComponent(payload);
+      await commercialWizardApi.createComponent(payload);
       toast.add({
         severity: "success",
         summary: "Created",

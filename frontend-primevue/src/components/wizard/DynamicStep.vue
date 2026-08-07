@@ -80,7 +80,7 @@ import { ref, watch, onMounted } from "vue";
 import ProgressSpinner from "primevue/progressspinner";
 import Divider from "primevue/divider";
 import Message from "primevue/message";
-import { templateManagementApi, type FormComponent } from "@/services/templateManagementApi";
+import { commercialWizardApi, type FormComponent } from "@/services/commercialWizardApi";
 import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
 import CoverageStep from "./CoverageStep.vue";
@@ -117,7 +117,7 @@ async function loadSections(): Promise<void> {
     // The /components/{stepId}/components endpoint already returns full FormComponent
     // data (serialized by FormComponentSchema), including field_schema.
     // No need for a second round of individual getSectionLibraryItem calls.
-    const { data: listResp } = await templateManagementApi.getSectionComponents(
+    const { data: listResp } = await commercialWizardApi.getSectionComponents(
       props.stepConfig.id,
     );
     const rawComponents = listResp.components ?? [];

@@ -9,11 +9,11 @@ import StepPanels from "primevue/steppanels";
 import StepPanel from "primevue/steppanel";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import {
-  templateManagementApi,
+  commercialWizardApi,
   type ApplicationType,
   type WizardStep,
   type WizardComponent,
-} from "@/services/templateManagementApi";
+} from "@/services/commercialWizardApi";
 
 const toast = useToast();
 
@@ -136,8 +136,8 @@ const loadData = async () => {
   loading.value = true;
   try {
     const [appRes, stepsRes] = await Promise.all([
-      templateManagementApi.getApplicationTypes({ is_active: true }),
-      templateManagementApi.getSections(),
+      commercialWizardApi.getApplicationTypes({ is_active: true }),
+      commercialWizardApi.getSections(),
     ]);
 
     applicationTypes.value = appRes.data.application_types ?? [];
@@ -149,7 +149,7 @@ const loadData = async () => {
     const hydrated = await Promise.all(
       rawSteps.map(async (step) => {
         try {
-          const childRes = await templateManagementApi.getSectionComponents(step.id);
+          const childRes = await commercialWizardApi.getSectionComponents(step.id);
           return {
             ...step,
             included: true,
@@ -226,7 +226,7 @@ const createApplication = async () => {
     formData.append("enabled_components", JSON.stringify([]));
     formData.append("template_file", selectedFile.value);
 
-    const response = await templateManagementApi.createApplicationType(formData);
+    const response = await commercialWizardApi.createApplicationType(formData);
     newApplicationDialog.value = false;
     await loadData();
 
@@ -386,7 +386,7 @@ const saveConfiguration = async () => {
   const availableCoverages = getCoverageConfiguration();
 
   try {
-    await templateManagementApi.updateApplicationType(editingApplication.value.id, {
+    await commercialWizardApi.updateApplicationType(editingApplication.value.id, {
       enabled_components: enabledComponents,
       wizard_config: wizardConfig,
       available_coverages: availableCoverages,
@@ -414,7 +414,7 @@ const saveConfiguration = async () => {
 
 const generatePlaceholderReference = async (app: ApplicationType) => {
   try {
-    const response = await templateManagementApi.generatePlaceholderReference(app.id);
+    const response = await commercialWizardApi.generatePlaceholderReference(app.id);
     const blob = new Blob([response.data], {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
@@ -447,7 +447,7 @@ const deleteApplication = (app: ApplicationType) => {
 const confirmDelete = async () => {
   if (!applicationToDelete.value) return;
   try {
-    await templateManagementApi.deleteApplicationType(applicationToDelete.value.id);
+    await commercialWizardApi.deleteApplicationType(applicationToDelete.value.id);
     deleteConfirmDialog.value = false;
     applicationToDelete.value = null;
     await loadData();
@@ -478,7 +478,7 @@ const saveStepOrder = async () => {
   try {
     await Promise.all(
       availableSteps.value.map((step, index) =>
-        templateManagementApi.updateSection(step.id, { order_priority: (index + 1) * 10 }),
+        commercialWizardApi.updateSection(step.id, { order_priority: (index + 1) * 10 }),
       ),
     );
     reorderDialog.value = false;

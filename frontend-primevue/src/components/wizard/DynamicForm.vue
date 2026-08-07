@@ -278,7 +278,7 @@ import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import ToggleSwitch from "primevue/toggleswitch";
-import type { FormField, FormComponent } from "@/services/templateManagementApi";
+import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 
