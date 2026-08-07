@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
-import ToggleSwitch from "primevue/toggleswitch";
 import Drawer from "primevue/drawer";
 import Select from "primevue/select";
 import InputText from "primevue/inputtext";
@@ -20,7 +19,6 @@ import {
   type LibraryComponent,
   type FieldDef,
 } from "@/services/commercialWizardApi";
-import DynamicStep from "@/components/wizard/DynamicStep.vue";
 
 const toast = useToast();
 
@@ -32,8 +30,6 @@ const libraryComponents = ref<LibraryComponent[]>([]);
 // tracks which top-level component is the target for library quick-add
 const selectedStepId = ref<number | null>(null);
 
-const previewMode = ref(false);
-const previewFormData = ref<Record<string, any>>({});
 const drawerOpen = ref(false);
 const isDragOver = ref<number | null>(null); // step id being hovered
 const searchQuery = ref("");
@@ -121,9 +117,33 @@ const filteredSteps = computed(() => {
   if (!gridSearch.value) return steps.value;
   const q = gridSearch.value.toLowerCase();
   return steps.value.filter(
-    (s) => s.name.toLowerCase().includes(q) || (s.description ?? "").toLowerCase().includes(q),
+    (s) =>
+      s.name.toLowerCase().includes(q) ||
+      (s.description ?? "").toLowerCase().includes(q) ||
+      (s.category ?? "").toLowerCase().includes(q),
   );
 });
+
+// Steps grouped by category for the left panel
+const groupedSteps = computed(() => {
+  const groups: Record<string, HydratedStep[]> = {};
+  for (const step of filteredSteps.value) {
+    const key = step.category?.trim() || "Uncategorized";
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(step);
+  }
+  // Sort groups alphabetically, Uncategorized last
+  return Object.entries(groups).sort(([a], [b]) => {
+    if (a === "Uncategorized") return 1;
+    if (b === "Uncategorized") return -1;
+    return a.localeCompare(b);
+  });
+});
+
+// All distinct categories (for autocomplete)
+const allCategories = computed(() =>
+  [...new Set(steps.value.map((s) => s.category).filter(Boolean) as string[])].sort(),
+);
 
 const activeStep = computed(
   () => steps.value.find((s) => s.id === selectedStepId.value) ?? null,
@@ -251,7 +271,7 @@ const unlinkComponent = async (step: HydratedStep, comp: LibraryComponent) => {
 
 const openStepDialog = (step?: HydratedStep) => {
   stepEditMode.value = !!step;
-  stepData.value = step ? { ...step } : { name: "", description: "", code: "", order_priority: 0 };
+  stepData.value = step ? { ...step } : { name: "", description: "", category: "", code: "", order_priority: 0 };
   stepDialog.value = true;
 };
 
@@ -500,12 +520,6 @@ onMounted(loadData);
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-surface-200">
-          <ToggleSwitch v-model="previewMode" inputId="preview-mode" size="small" />
-          <label for="preview-mode" class="text-sm text-surface-700 cursor-pointer select-none">
-            Preview mode
-          </label>
-        </div>
         <Button
           label="Section Library"
           icon="pi pi-book"
@@ -550,35 +564,40 @@ onMounted(loadData);
           <InputText v-model="gridSearch" placeholder="Search components..." class="w-full pl-8!" size="small" />
         </div>
 
-        <div class="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
-          <div
-            v-for="step in filteredSteps"
-            :key="step.id"
-            :class="[
-              'group flex items-start gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition-colors',
-              selectedStepId === step.id
-                ? 'border-primary-300 bg-primary-50'
-                : 'border-surface-200 bg-white hover:bg-surface-50',
-            ]"
-            @click="selectedStepId = step.id"
-          >
-            <i class="pi pi-th-large text-surface-400 text-sm shrink-0 mt-0.5" />
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
-              <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 truncate">{{ step.description }}</p>
-              <Tag
-                :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
-                severity="secondary"
-                class="mt-1.5"
-              />
+        <div class="flex-1 overflow-y-auto pr-0.5">
+          <template v-for="([group, groupSteps]) in groupedSteps" :key="group">
+            <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider px-1 mt-3 mb-1.5 first:mt-0">{{ group }}</p>
+            <div class="space-y-1.5 mb-1">
+              <div
+                v-for="step in groupSteps"
+                :key="step.id"
+                :class="[
+                  'group flex items-start gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer transition-colors',
+                  selectedStepId === step.id
+                    ? 'border-primary-300 bg-primary-50'
+                    : 'border-surface-200 bg-white hover:bg-surface-50',
+                ]"
+                @click="selectedStepId = step.id"
+              >
+                <i class="pi pi-th-large text-surface-400 text-sm shrink-0 mt-0.5" />
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
+                  <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 truncate">{{ step.description }}</p>
+                  <Tag
+                    :value="`${step.children.length} section${step.children.length !== 1 ? 's' : ''}`"
+                    severity="secondary"
+                    class="mt-1.5"
+                  />
+                </div>
+                <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                  <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit'" @click.stop="openStepDialog(step)" />
+                  <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDeleteStep(step)" />
+                </div>
+              </div>
             </div>
-            <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit'" @click.stop="openStepDialog(step)" />
-              <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDeleteStep(step)" />
-            </div>
-          </div>
+          </template>
 
-          <div v-if="filteredSteps.length === 0" class="text-center py-8 text-surface-400">
+          <div v-if="groupedSteps.length === 0" class="text-center py-8 text-surface-400">
             <i class="pi pi-search text-2xl block mb-2 opacity-40" />
             <p class="text-xs m-0">No components match</p>
           </div>
@@ -609,14 +628,6 @@ onMounted(loadData);
               <Button icon="pi pi-pencil" severity="secondary" outlined size="small" label="Edit" @click="openStepDialog(activeStep)" />
               <Button icon="pi pi-trash" severity="danger" outlined size="small" label="Delete" @click="confirmDeleteStep(activeStep)" />
             </div>
-          </div>
-
-          <!-- Preview mode -->
-          <div v-if="previewMode" class="rounded-lg border border-surface-200 bg-white p-4 overflow-y-auto flex-1">
-            <DynamicStep
-              :step-config="{ id: activeStep.id, ...(activeStep.name ? { name: activeStep.name } : {}), ...(activeStep.description ? { description: activeStep.description } : {}) }"
-              v-model="previewFormData"
-            />
           </div>
 
           <!-- Edit mode: drop zone + section cards -->
@@ -782,8 +793,19 @@ onMounted(loadData);
 
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Description
+            Category
           </label>
+          <AutoComplete
+            v-model="stepData.category"
+            :suggestions="allCategories.filter(c => !stepData.category || c.toLowerCase().includes((stepData.category as string).toLowerCase()))"
+            placeholder="e.g. Customer Information, Coverage, Location"
+            class="w-full"
+            :pt="{ root: { class: 'w-full' }, input: { class: 'w-full' } }"
+          />
+          <p class="text-xs text-surface-400 mt-1">Groups components in the library for easier browsing</p>
+        </div>
+
+        <div>
           <Textarea
             v-model="stepData.description"
             placeholder="Optional description of this step"

@@ -101,6 +101,7 @@ export interface RawStep {
   name: string;
   code?: string;
   description?: string;
+  category?: string;
   order_priority: number;
   is_active?: boolean;
 }

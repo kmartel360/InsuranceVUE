@@ -1268,7 +1268,7 @@ class WizardStepSchema(ma.SQLAlchemySchema):
     code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
-    category = ma.auto_field(validate=validate.OneOf(['core', 'coverage', 'exposure']))
+    category = ma.auto_field(validate=validate.Length(max=100))
     placeholder_map = fields.Raw()  # JSON object
     depends_on_components = fields.Raw()  # JSON array of step codes
     icon = ma.auto_field()

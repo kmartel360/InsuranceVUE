@@ -52,6 +52,31 @@ const availableToAdd = computed(() => {
   return librarySteps.value.filter((s) => !usedIds.has(s.id));
 });
 
+const addStepSearch = ref("");
+
+// Available steps filtered + grouped by category for the Add Step dialog
+const availableToAddGrouped = computed(() => {
+  const q = addStepSearch.value.toLowerCase();
+  const list = q
+    ? availableToAdd.value.filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          (s.category ?? "").toLowerCase().includes(q),
+      )
+    : availableToAdd.value;
+  const groups: Record<string, WizardStep[]> = {};
+  for (const step of list) {
+    const key = step.category?.trim() || "Uncategorized";
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(step);
+  }
+  return Object.entries(groups).sort(([a], [b]) => {
+    if (a === "Uncategorized") return 1;
+    if (b === "Uncategorized") return -1;
+    return a.localeCompare(b);
+  });
+});
+
 function getStepFormData(stepId: number): Record<string, any> {
   if (!previewFormData.value[stepId]) previewFormData.value[stepId] = {};
   return previewFormData.value[stepId];
@@ -640,23 +665,47 @@ onMounted(loadData);
     </template>
 
     <!-- ── Add Step Dialog ────────────────────────────────────────────────── -->
-    <Dialog v-model:visible="addStepDialog" header="Add Step" :style="{ width: '520px' }" modal>
+    <Dialog
+      v-model:visible="addStepDialog"
+      header="Add Step"
+      :style="{ width: '560px' }"
+      modal
+      :pt="{ content: { style: 'overflow-y: auto; max-height: 60vh' } }"
+    >
       <div v-if="availableToAdd.length === 0" class="text-center py-8 text-surface-400 text-sm">
         All available steps have already been added to this application.
       </div>
-      <div v-else class="flex flex-col gap-2 py-1">
-        <div
-          v-for="step in availableToAdd"
-          :key="step.id"
-          class="flex items-center gap-3 px-4 py-3 rounded-lg border border-surface-200 bg-white"
-        >
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-semibold text-surface-900 m-0">{{ step.name }}</p>
-            <p class="text-xs text-surface-400 m-0">{{ step.children.length }} section{{ step.children.length !== 1 ? 's' : '' }}</p>
-          </div>
-          <Button label="Add" icon="pi pi-plus" size="small" @click="addStepToApp(step)" />
+      <template v-else>
+        <!-- Search -->
+        <div class="relative mb-4">
+          <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
+          <InputText v-model="addStepSearch" placeholder="Search by name or category..." class="w-full pl-8!" size="small" />
         </div>
-      </div>
+
+        <div v-if="availableToAddGrouped.length === 0" class="text-center py-6 text-surface-400 text-sm">
+          No steps match your search.
+        </div>
+
+        <template v-for="([group, groupSteps]) in availableToAddGrouped" :key="group">
+          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2 mt-4 first:mt-0">{{ group }}</p>
+          <div class="flex flex-col gap-1.5 mb-2">
+            <div
+              v-for="step in groupSteps"
+              :key="step.id"
+              class="flex items-center gap-3 px-4 py-3 rounded-lg border border-surface-200 bg-white hover:bg-surface-50 transition-colors"
+            >
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ step.name }}</p>
+                <p class="text-xs text-surface-400 m-0 mt-0.5">
+                  {{ step.children.length }} section{{ step.children.length !== 1 ? 's' : '' }}
+                  <template v-if="step.description"> &middot; {{ step.description }}</template>
+                </p>
+              </div>
+              <Button label="Add" icon="pi pi-plus" size="small" @click="addStepToApp(step)" />
+            </div>
+          </div>
+        </template>
+      </template>
       <template #footer>
         <Button label="Close" severity="secondary" text @click="addStepDialog = false" />
       </template>
