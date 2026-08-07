@@ -725,8 +725,11 @@ def create_application_type():
                 current_app.logger.info(f"Template file found: {file.filename}")
                 
                 if file and file.filename:
-                    # Save file to instance/document_templates/
-                    filename = secure_filename(file.filename)
+                    # Suffix the filename with the app code to prevent collisions
+                    from pathlib import Path as _Path
+                    _orig = secure_filename(file.filename)
+                    _stem, _suf = _Path(_orig).stem, _Path(_orig).suffix
+                    filename = f"{_stem}_{secure_filename(code)}{_suf}"
                     from pathlib import Path
                     from app.utils.document_service import DocumentService
                     template_dir = Path('instance/document_templates')
