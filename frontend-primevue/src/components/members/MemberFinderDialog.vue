@@ -68,56 +68,13 @@
 
       <div v-if="allowCreate" class="pt-2 border-t border-surface-100">
         <Button
-          v-if="!showCreate"
           label="Can't find them? Create a new member"
           icon="pi pi-user-plus"
           text
           size="small"
           severity="secondary"
-          @click="showCreate = true"
+          @click="confirmCreate"
         />
-        <div v-else class="space-y-2">
-          <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">
-            New Member
-          </p>
-          <div class="grid grid-cols-2 gap-2">
-            <InputText
-              v-model="createDraft.first_name"
-              placeholder="First name"
-              class="w-full"
-              size="small"
-            />
-            <InputText
-              v-model="createDraft.last_name"
-              placeholder="Last name"
-              class="w-full"
-              size="small"
-            />
-          </div>
-          <DatePicker
-            v-model="createDraft.dob"
-            dateFormat="yy-mm-dd"
-            placeholder="Date of birth (optional)"
-            class="w-full"
-            showButtonBar
-          />
-          <div class="flex justify-end gap-2">
-            <Button
-              label="Cancel"
-              text
-              size="small"
-              severity="secondary"
-              @click="showCreate = false"
-            />
-            <Button
-              label="Continue"
-              icon="pi pi-arrow-right"
-              size="small"
-              :disabled="!createDraft.first_name.trim()"
-              @click="confirmCreate"
-            />
-          </div>
-        </div>
       </div>
     </div>
   </Dialog>
@@ -127,7 +84,6 @@
 import { ref, watch } from "vue";
 import Dialog from "primevue/dialog";
 import InputText from "primevue/inputtext";
-import DatePicker from "primevue/datepicker";
 import Button from "primevue/button";
 import Tag from "primevue/tag";
 import { clientsApi, type MemberSearchResult } from "@/services/clientsApi";
@@ -172,16 +128,11 @@ const query = ref("");
 const loading = ref(false);
 const searchDone = ref(false);
 const results = ref<MemberSearchResult[]>([]);
-const showCreate = ref(false);
-const createDraft = ref({ first_name: "", last_name: "", dob: null as Date | null });
-
 function reset() {
   query.value = "";
   loading.value = false;
   searchDone.value = false;
   results.value = [];
-  showCreate.value = false;
-  createDraft.value = { first_name: "", last_name: "", dob: null };
 }
 
 function displayName(m: MemberSearchResult): string {
@@ -211,11 +162,7 @@ async function runSearch() {
 }
 
 function confirmCreate() {
-  emit("create-new", {
-    first_name: createDraft.value.first_name.trim(),
-    last_name: createDraft.value.last_name.trim(),
-    dob: createDraft.value.dob ? createDraft.value.dob.toISOString().slice(0, 10) : null,
-  });
+  emit("create-new", { first_name: "", last_name: "", dob: null });
 }
 
 function onHide() {

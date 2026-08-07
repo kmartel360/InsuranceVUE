@@ -167,7 +167,7 @@ function populateForNew() {
     : "insured";
 
   form.value = { ...emptyForm(), member_type: defaultType };
-  if (!isCommercial && props.createSeed) {
+  if (props.createSeed) {
     form.value.first_name = props.createSeed.first_name;
     form.value.last_name = props.createSeed.last_name;
     form.value.dob = props.createSeed.dob ? new Date(props.createSeed.dob) : null;

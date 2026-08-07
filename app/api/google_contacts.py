@@ -1062,6 +1062,24 @@ def sync_update(contact_id: int):
             if field in app_data:
                 setattr(client, field, app_data[field] or None)
 
+        # Mirror address fields into member.addresses so the sync dialog reads
+        # the updated value next time (it prefers member.addresses over client flat fields)
+        addr_fields = ('address1', 'city', 'province', 'postal_code')
+        if member and any(f in app_data for f in addr_fields):
+            existing = list(member.addresses or [])
+            primary_idx = next((i for i, a in enumerate(existing) if a.get('is_primary')), 0)
+            entry = dict(existing[primary_idx]) if existing else {
+                'type': 'mailing', 'is_primary': True, 'address2': None,
+            }
+            for f in addr_fields:
+                if f in app_data:
+                    entry[f] = app_data[f] or None
+            if existing:
+                existing[primary_idx] = entry
+                member.addresses = existing
+            else:
+                member.addresses = [entry]
+
         # Account-level emails/phones only when there's no linked member
         # (for commercial clients with a linked member, emails/phones live on the member, not the client)
         if not member:
