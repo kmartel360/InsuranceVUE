@@ -429,13 +429,20 @@ async function submitApplication() {
       await commercialApplicationsApi.generate(submittedId, auth.user?.username);
       showSuccess("Application submitted and document generated successfully");
     } catch (genErr: any) {
-      const msg: string = genErr?.response?.data?.error ?? genErr?.message ?? "Unknown error";
+      const data = genErr?.response?.data ?? {};
+      const msg: string = data?.error ?? genErr?.message ?? "Unknown error";
+      const logPath: string = data?.error_log ? ` (log: ${data.error_log})` : "";
       if (msg.includes("No template configured")) {
         showError(
           "Submitted, but no Word template is configured. Upload one in Application Builder.",
         );
       } else {
-        toast.add({ severity: "error", summary: "Document Generation Failed", detail: msg, life: 12000 });
+        toast.add({
+          severity: "error",
+          summary: "Document Generation Failed",
+          detail: `${msg}${logPath}`,
+          life: 12000,
+        });
       }
     }
 

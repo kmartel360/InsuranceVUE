@@ -6,6 +6,8 @@ from app.extensions import db
 from app.utils.settings_service import SettingsService
 from . import api_bp
 from datetime import datetime
+from pathlib import Path
+import traceback
 import models
 
 
@@ -237,9 +239,31 @@ def generate_commercial_application_document(id):
         })
     except Exception as e:
         db.session.rollback()
+        tb = traceback.format_exc()
+
+        # Write full traceback to a file next to where the generated doc would live
+        error_log_path = None
+        try:
+            base_dir = Path(__file__).parent.parent.parent  # project root
+            error_dir = base_dir / 'docs' / 'clientdocuments' / str(application.client_customer_code)
+            error_dir.mkdir(parents=True, exist_ok=True)
+            ts = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
+            error_file = error_dir / f'generate_error_app{application.id}_{ts}.txt'
+            error_file.write_text(
+                f"Application ID : {application.id}\n"
+                f"Client         : {application.client_customer_code}\n"
+                f"Timestamp      : {ts}\n"
+                f"Error          : {e}\n\n"
+                f"Traceback:\n{tb}"
+            )
+            error_log_path = str(error_file.relative_to(base_dir))
+        except Exception:
+            pass  # don't let error logging itself cause a failure
+
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': str(e),
+            'error_log': error_log_path,
         }), 500
 
 
