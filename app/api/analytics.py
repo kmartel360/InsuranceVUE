@@ -531,6 +531,7 @@ def get_month_earnings_details():
         models.PolicyEvent.id,
         models.PolicyEvent.policy_number,
         models.PolicyEvent.client_customer_code,
+        models.Policy.client_customer_code.label('policy_customer_code'),
         models.PolicyEvent.transaction_type,
         models.PolicyEvent.statement_month,
         models.PolicyEvent.premium,
@@ -588,7 +589,7 @@ def get_month_earnings_details():
         transactions.append({
             'id': event.id,
             'policy_number': event.policy_number,
-            'client_customer_code': event.client_customer_code,
+            'client_customer_code': event.client_customer_code or event.policy_customer_code,
             'client_name': event.client_name,
             'company_name': event.company_name,
             'lob_name': event.event_lob_name or event.policy_lob_name,

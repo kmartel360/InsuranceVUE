@@ -67,20 +67,24 @@
             <Column field="client_name" header="Client" sortable>
               <template #body="{ data: tx }: { data: EarningsTransaction }">
                 <RouterLink
+                  v-if="tx.client_customer_code"
                   :to="`/accounts/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.client_name }}</RouterLink
                 >
+                <span v-else class="text-sm font-semibold text-surface-900">{{ tx.client_name }}</span>
               </template>
             </Column>
 
             <Column field="policy_number" header="Policy #" sortable style="width: 140px">
               <template #body="{ data: tx }: { data: EarningsTransaction }">
                 <RouterLink
+                  v-if="tx.client_customer_code"
                   :to="`/accounts/${tx.client_customer_code}`"
                   class="text-primary hover:underline text-sm font-semibold"
                   >{{ tx.policy_number }}</RouterLink
                 >
+                <span v-else class="text-sm font-semibold text-surface-900">{{ tx.policy_number }}</span>
               </template>
             </Column>
 
