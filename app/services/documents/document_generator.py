@@ -16,7 +16,7 @@ class CommercialApplicationGenerator:
     """Generate filled commercial application documents using database-driven field mappings"""
     
     def __init__(self):
-        self.base_dir = Path(__file__).parent.parent.parent
+        self.base_dir = Path(__file__).parent.parent.parent.parent  # project root (4 levels up from app/services/documents/)
         self.template_dir = self.base_dir / 'docs' / 'commercialapplication'
         # Documents are saved to client-specific folders, not a global generated_documents folder
         self.client_docs_base = self.base_dir / 'docs' / 'clientdocuments'
