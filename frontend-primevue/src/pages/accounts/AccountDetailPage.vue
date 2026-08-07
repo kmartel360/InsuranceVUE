@@ -31,8 +31,8 @@
             rounded
             severity="secondary"
             class="h-9 w-9 shrink-0 mt-0.5"
-            aria-label="Back to clients"
-            @click="router.push({ name: 'clients' })"
+            aria-label="Back"
+            @click="router.back()"
           />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">

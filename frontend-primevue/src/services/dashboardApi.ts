@@ -140,7 +140,7 @@ export const dashboardApi = {
 
   getRecentClients: (limit = 5): Promise<DashClient[]> =>
     api
-      .get("/clients", {
+      .get("/accounts", {
         params: { sort: "created_at", order: "desc", per_page: limit },
       })
       .then((r) => (r.data.clients ?? r.data.data ?? r.data) as DashClient[]),
