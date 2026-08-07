@@ -84,7 +84,7 @@ def create_commercial_application():
         return jsonify({'error': 'application_type_id is required'}), 400
     
     # Verify client exists
-    client = models.Account.query.get(data['client_customer_code'])
+    client = models.Account.query.filter_by(customer_code=data['client_customer_code']).first()
     if not client:
         return jsonify({'error': f'Client {data["client_customer_code"]} not found'}), 404
     
@@ -198,9 +198,10 @@ def duplicate_commercial_application(id):
     duplicate = models.CommercialApplication(
         client_customer_code=original.client_customer_code,
         application_type=original.application_type,
+        application_type_id=original.application_type_id,
         form_data=original.form_data.copy() if original.form_data else {},
         created_by=request.get_json().get('created_by') if request.get_json() else None,
-        status='draft'
+        status='draft',
     )
     
     db.session.add(duplicate)
