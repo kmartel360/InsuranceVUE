@@ -390,7 +390,28 @@ class CommercialApplicationGenerator:
             template_path = self.base_dir / template.file_path
 
         if not template_path.exists():
-            raise FileNotFoundError(f"Template file not found: {template.file_path}")
+            # Fallback: if stored as absolute path from another host, try relative to base_dir
+            fallback = self.base_dir / Path(template.file_path).name
+            fallback2 = self.base_dir / 'instance' / 'document_templates' / Path(template.file_path).name
+            if fallback.exists():
+                template_path = fallback
+            elif fallback2.exists():
+                template_path = fallback2
+            else:
+                import logging
+                logger = logging.getLogger(__name__)
+                # List the template directory to help diagnose filename mismatches
+                template_dir = self.base_dir / 'instance' / 'document_templates'
+                dir_contents = sorted(str(p.name) for p in template_dir.iterdir()) if template_dir.exists() else ['<directory missing>']
+                logger.error(
+                    "Template not found. stored=%r resolved=%r base_dir=%r dir=%r contents=%r",
+                    template.file_path, str(template_path), str(self.base_dir), str(template_dir), dir_contents,
+                )
+                raise FileNotFoundError(
+                    f"Template file not found: {template_path.name!r}. "
+                    f"base_dir={self.base_dir}. "
+                    f"Files in template dir: {dir_contents}"
+                )
 
         template_path = template_path.resolve()  # absolute path required by pdftk subprocess
         

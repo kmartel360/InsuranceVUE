@@ -435,7 +435,7 @@ async function submitApplication() {
           "Submitted, but no Word template is configured. Upload one in Application Builder.",
         );
       } else {
-        showError(`Submitted, but document generation failed: ${msg}`);
+        toast.add({ severity: "error", summary: "Document Generation Failed", detail: msg, life: 12000 });
       }
     }
 
