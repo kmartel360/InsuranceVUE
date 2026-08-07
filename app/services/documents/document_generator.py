@@ -357,7 +357,26 @@ class CommercialApplicationGenerator:
             pass
 
         return replaced_count
-    
+
+    def _replace_text_in_paragraph(self, paragraph, placeholder: str, value: str) -> bool:
+        """Replace a placeholder that may be split across multiple runs in a paragraph.
+
+        Consolidates all run text, replaces the placeholder, then redistributes the
+        result back into the runs preserving the formatting of the first matching run.
+        Returns True if a replacement was made.
+        """
+        full_text = ''.join(run.text for run in paragraph.runs)
+        if placeholder not in full_text:
+            return False
+
+        new_text = full_text.replace(placeholder, value)
+
+        # Clear all runs and put the entire replaced text into the first run
+        for i, run in enumerate(paragraph.runs):
+            run.text = new_text if i == 0 else ''
+
+        return True
+
     def generate(self, application, uploaded_by='system'):
         """
         Generate a filled Word document from application data by filling template
