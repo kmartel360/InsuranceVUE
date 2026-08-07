@@ -3555,7 +3555,7 @@ class ClientQuote(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     client = db.relationship(
-        'Client',
+        'Account',
         backref=db.backref('quotes', cascade='all, delete-orphan', passive_deletes=True),
         passive_deletes=True,
     )

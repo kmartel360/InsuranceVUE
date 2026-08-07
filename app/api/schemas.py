@@ -485,7 +485,7 @@ class UserSchema(ma.SQLAlchemySchema):
         model = models.User
         load_instance = True
         unknown = EXCLUDE  # ignore extra fields sent by the frontend
-        exclude = ('password',)  # never serialize the password hash
+        # password_hash is never declared as auto_field — it is never serialized
 
     id = ma.auto_field(dump_only=True)
     email = ma.auto_field(required=True, validate=validate.Email())
