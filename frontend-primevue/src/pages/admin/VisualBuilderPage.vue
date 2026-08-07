@@ -630,49 +630,47 @@ onMounted(loadData);
             </div>
           </div>
 
-          <!-- Edit mode: drop zone + section cards -->
-          <template v-else>
+          <!-- Drop zone + section cards -->
+          <div
+            class="flex-1 min-h-0 overflow-y-auto rounded-xl border-2 border-dashed transition-colors p-3 space-y-2"
+            :class="isDragOver === activeStep.id ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'"
+            @dragover="onDragOver($event, activeStep.id)"
+            @dragleave="onDragLeave"
+            @drop="onDrop($event, activeStep)"
+          >
             <div
-              class="flex-1 min-h-0 overflow-y-auto rounded-xl border-2 border-dashed transition-colors p-3 space-y-2"
-              :class="isDragOver === activeStep.id ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'"
-              @dragover="onDragOver($event, activeStep.id)"
-              @dragleave="onDragLeave"
-              @drop="onDrop($event, activeStep)"
+              v-for="comp in activeStep.children"
+              :key="comp.id"
+              class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
             >
-              <div
-                v-for="comp in activeStep.children"
-                :key="comp.id"
-                class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
-              >
-                <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
-                  <p class="text-xs text-surface-500 m-0 mt-0.5">
-                    {{ comp.section_type ?? "form" }}
-                    <template v-if="(comp as any).field_schema?.fields?.length">
-                      &middot; {{ (comp as any).field_schema.fields.length }} field(s)
-                    </template>
-                  </p>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit section definition'" @click="openComponentDialog(comp as LibraryComponent)" />
-                  <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from component'" @click="unlinkComponent(activeStep, comp as LibraryComponent)" />
-                </div>
-              </div>
-
-              <div v-if="activeStep.children.length === 0" class="flex flex-col items-center justify-center py-10 text-surface-400">
-                <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
-                <p class="text-xs m-0">
-                  Drag a section here or
-                  <button class="text-primary cursor-pointer underline border-none bg-transparent p-0" @click="drawerOpen = true">open library</button>
+              <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
+                <p class="text-xs text-surface-500 m-0 mt-0.5">
+                  {{ comp.section_type ?? "form" }}
+                  <template v-if="(comp as any).field_schema?.fields?.length">
+                    &middot; {{ (comp as any).field_schema.fields.length }} field(s)
+                  </template>
                 </p>
               </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit section definition'" @click="openComponentDialog(comp as LibraryComponent)" />
+                <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from component'" @click="unlinkComponent(activeStep, comp as LibraryComponent)" />
+              </div>
             </div>
 
-            <div class="mt-3 flex justify-end shrink-0">
-              <Button label="Add Section" icon="pi pi-plus" severity="secondary" size="small" text @click="drawerOpen = true" />
+            <div v-if="activeStep.children.length === 0" class="flex flex-col items-center justify-center py-10 text-surface-400">
+              <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
+              <p class="text-xs m-0">
+                Drag a section here or
+                <button class="text-primary cursor-pointer underline border-none bg-transparent p-0" @click="drawerOpen = true">open library</button>
+              </p>
             </div>
-          </template>
+          </div>
+
+          <div class="mt-3 flex justify-end shrink-0">
+            <Button label="Add Section" icon="pi pi-plus" severity="secondary" size="small" text @click="drawerOpen = true" />
+          </div>
         </template>
       </div>
     </div>
