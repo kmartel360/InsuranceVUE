@@ -2253,6 +2253,7 @@ class CommAppDocumentTemplate(db.Model):
     # Auto-detected metadata
     placeholder_count = db.Column(db.Integer, default=0)
     placeholders = db.Column(db.JSON)  # List of all {{placeholders}} found
+    template_type = db.Column(db.String(20), default='docx')  # 'docx' or 'pdf_form'
     
     # Audit
     uploaded_by = db.Column(db.String(100))

@@ -429,12 +429,85 @@ class CommercialApplicationGenerator:
         if not template_path.exists():
             raise FileNotFoundError(f"Template file not found: {template.file_path}")
         
-        # Open the template document
-        doc = DocxDocument(str(template_path))
-        
         # Build replacements dynamically from database fields
         replacements = self._build_replacements_from_database(application.application_type_id, form_data)
-        
+
+        # ── PDF AcroForm path ─────────────────────────────────────────────────
+        is_pdf = getattr(template, 'template_type', 'docx') == 'pdf_form'
+        if is_pdf:
+            from app.utils.documents.template_service import TemplateService
+
+            # Strip {{...}} wrappers → bare AcroForm field names
+            context = {
+                k[2:-2]: v
+                for k, v in replacements.items()
+                if k.startswith('{{') and k.endswith('}}')
+            }
+
+            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+            client_code = application.client_customer_code
+
+            from models import Client
+            from app.utils.document_service import DocumentService
+
+            client_name = None
+            client = Client.query.filter_by(customer_code=client_code).first()
+            if client:
+                client_name = client.name or client_code
+
+            sanitized_client_name = DocumentService.sanitize_client_name(client_name) if client_name else None
+            filename_parts = ['CommercialApp']
+            if sanitized_client_name:
+                filename_parts.append(sanitized_client_name)
+            filename_parts.append(client_code)
+            filename_parts.append(timestamp)
+            filename_parts.append(str(uuid.uuid4())[:8])
+
+            output_filename = '_'.join(filename_parts) + '.pdf'
+            output_dir = DocumentService.build_client_directory_path(
+                client_customer_code=client_code,
+                client_name=client_name,
+                policy_number=None,
+            )
+            DocumentService.ensure_directory(output_dir)
+            output_path = output_dir / output_filename
+
+            TemplateService.fill_pdf_form(str(template_path), context, str(output_path))
+            DocumentService.set_file_permissions(output_path)
+
+            file_size = os.path.getsize(str(output_path))
+            category = self._get_or_create_document_category()
+            relative_path = output_path.relative_to(self.base_dir)
+
+            metadata = {
+                'application_id': application.id,
+                'application_type': readable_type,
+                'generated_from': 'commercial_application_wizard',
+                'template_used': template.name,
+            }
+            document = Document(
+                document_type='client',
+                client_customer_code=client_code,
+                policy_id=None,
+                document_category_id=category.id,
+                filename=output_filename,
+                stored_filename=output_filename,
+                file_path=str(relative_path),
+                file_size=file_size,
+                mime_type='application/pdf',
+                uploaded_by=uploaded_by,
+                uploaded_at=date.today(),
+                notes=f'Generated from {readable_type} application',
+                metadata_json=json.dumps(metadata),
+            )
+            db.session.add(document)
+            db.session.commit()
+            return str(output_path), document
+
+        # ── DOCX path (original) ──────────────────────────────────────────────
+        # Open the template document
+        doc = DocxDocument(str(template_path))
+
         # Replace all placeholders in the document
         self._replace_placeholders_in_document(doc, replacements)
         

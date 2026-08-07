@@ -121,8 +121,11 @@ def upload_template():
     if file.filename == '':
         return jsonify({'error': 'No file selected'}), 400
     
-    if not file.filename.endswith('.docx'):
-        return jsonify({'error': 'Only .docx files are supported'}), 400
+    allowed_extensions = ('.docx', '.pdf')
+    if not file.filename.lower().endswith(allowed_extensions):
+        return jsonify({'error': 'Only .docx or .pdf files are supported'}), 400
+    
+    is_pdf = file.filename.lower().endswith('.pdf')
     
     # Get form data
     name = request.form.get('name')
@@ -146,8 +149,19 @@ def upload_template():
     file_size = os.path.getsize(file_path)
     
     try:
-        # Extract placeholders
-        placeholders = extract_placeholders_from_file(file_path)
+        if is_pdf:
+            from app.utils.documents.template_service import TemplateService
+            acroform_fields = TemplateService.extract_pdf_fields(file_path)
+            placeholders = acroform_fields
+            placeholder_count = len(acroform_fields)
+            template_type = 'pdf_form'
+            mime = 'application/pdf'
+        else:
+            # Extract placeholders
+            placeholders = extract_placeholders_from_file(file_path)
+            placeholder_count = len(placeholders)
+            template_type = 'docx'
+            mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         
         # Create template record
         template = models.CommAppDocumentTemplate(
@@ -156,9 +170,10 @@ def upload_template():
             category=category,
             file_path=file_path,
             file_size=file_size,
-            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            mime_type=mime,
             placeholders=placeholders,
-            placeholder_count=len(placeholders),
+            placeholder_count=placeholder_count,
+            template_type=template_type,
             uploaded_by=request.headers.get('X-User-Email', 'system'),
             is_active=True
         )
