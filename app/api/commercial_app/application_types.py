@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import jsonify, request, current_app
 from marshmallow import ValidationError
 import logging
 logger = logging.getLogger(__name__)
