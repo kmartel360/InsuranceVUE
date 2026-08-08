@@ -71,11 +71,12 @@
                 v-model="componentData.field_schema.fields"
                 handle=".field-drag-handle"
                 :animation="150"
+                :item-key="(field: any) => field._uid"
                 class="flex flex-col divide-y divide-surface-100"
               >
                 <div
                   v-for="(field, idx) in componentData.field_schema.fields"
-                  :key="idx"
+                  :key="(field as any)._uid"
                   class="bg-white"
                 >
                   <!-- Main field row -->
@@ -289,7 +290,8 @@ onMounted(async () => {
     const res = await commercialWizardApi.getSectionLibraryItem(Number(componentId.value));
     const raw = res.data as LibraryComponent;
     if (!raw.field_schema) raw.field_schema = { fields: [] };
-    (raw.field_schema.fields ?? []).forEach((f: FieldDef & { optionsStr?: string }) => {
+    (raw.field_schema.fields ?? []).forEach((f: FieldDef & { optionsStr?: string; _uid?: string }) => {
+      if (!f._uid) f._uid = genUid();
       if (Array.isArray(f.options)) {
         f.optionsStr = f.options.map((o) => (typeof o === "string" ? o : (o.value ?? o.label ?? ""))).join(", ");
       }
@@ -305,8 +307,10 @@ onMounted(async () => {
 
 // ─── Field management ─────────────────────────────────────────────────────────
 
+const genUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
 const addField = () => {
-  componentData.value.field_schema.fields.push({ key: "", name: "", label: "", type: "text", required: false, md: 12 } as FieldDef);
+  (componentData.value.field_schema.fields as any[]).push({ _uid: genUid(), key: "", name: "", label: "", type: "text", required: false, md: 12 });
 };
 
 // Track initialized contenteditable elements to avoid resetting cursor on re-render
@@ -368,12 +372,13 @@ const save = async () => {
   }
 
   const processedFields = componentData.value.field_schema.fields.map((f) => {
-    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean };
+    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean; _uid?: string };
     if (clean.optionsStr) {
       clean.options = clean.optionsStr.split(",").map((s) => s.trim()).filter(Boolean).map((v) => ({ label: v, value: v }));
     }
     delete clean.optionsStr;
     delete clean.showConditions;
+    delete clean._uid;
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean as FieldDef;
   });
