@@ -83,12 +83,12 @@
                     <i class="field-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab active:cursor-grabbing" />
                     <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 min-w-0">
                       <div>
-                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Label</p>
-                        <div class="flex items-center gap-1">
-                          <InputText v-model="field.label" class="flex-1 text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
-                          <button class="px-1.5 h-8 text-xs font-bold border border-surface-300 rounded text-surface-600 hover:bg-surface-100 shrink-0" @mousedown.prevent="wrapLabelTag(field, 'strong')">B</button>
-                          <button class="px-1.5 h-8 text-xs italic border border-surface-300 rounded text-surface-600 hover:bg-surface-100 shrink-0" @mousedown.prevent="wrapLabelTag(field, 'em')">I</button>
+                        <div class="flex items-center gap-1 mb-0.5">
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 flex-1">Label</p>
+                          <button class="px-1 text-[10px] font-bold border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'strong')">B</button>
+                          <button class="px-1 text-[10px] italic border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'em')">I</button>
                         </div>
+                        <InputText v-model="field.label" class="w-full text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Name (key)</p>
