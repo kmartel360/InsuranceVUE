@@ -85,10 +85,18 @@
                       <div>
                         <div class="flex items-center gap-1 mb-0.5">
                           <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 flex-1">Label</p>
-                          <button class="px-1 text-[10px] font-bold border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'strong')">B</button>
-                          <button class="px-1 text-[10px] italic border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'em')">I</button>
+                          <button class="px-1 text-[10px] font-bold border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'bold')">B</button>
+                          <button class="px-1 text-[10px] italic border border-surface-200 rounded text-surface-500 hover:bg-surface-100 leading-4" @mousedown.prevent="wrapLabelTag(field, 'italic')">I</button>
                         </div>
-                        <InputText v-model="field.label" class="w-full text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
+                        <div class="relative">
+                          <div
+                            contenteditable="true"
+                            :ref="(el) => initLabelEl(el, field)"
+                            class="w-full text-xs border border-surface-200 rounded px-2 py-1.5 min-h-7 focus:outline-none focus:border-primary bg-white cursor-text"
+                            @input="(e) => { field.label = (e.target as HTMLElement).innerHTML; autoFillFieldName(field); }"
+                          />
+                          <span v-if="!field.label" class="absolute top-1.5 left-2 text-xs text-surface-300 pointer-events-none select-none">Label</span>
+                        </div>
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Name (key)</p>
@@ -301,21 +309,31 @@ const addField = () => {
   componentData.value.field_schema.fields.push({ key: "", name: "", label: "", type: "text", required: false, md: 12 } as FieldDef);
 };
 
-// Wraps selected text in the label input with an HTML tag (bold/italic)
-const wrapLabelTag = (field: FieldDef, tag: "strong" | "em") => {
-  const el = document.activeElement as HTMLInputElement | null;
-  const text = field.label ?? "";
-  const start = el?.selectionStart ?? text.length;
-  const end = el?.selectionEnd ?? text.length;
-  const selected = text.slice(start, end);
-  field.label = text.slice(0, start) + `<${tag}>${selected || tag}</${tag}>` + text.slice(end);
+// Track initialized contenteditable elements to avoid resetting cursor on re-render
+const initializedLabels = new WeakSet<HTMLElement>();
+
+const initLabelEl = (el: unknown, field: FieldDef) => {
+  if (!el) return;
+  const e = el as HTMLElement;
+  if (!initializedLabels.has(e)) {
+    e.innerHTML = field.label ?? "";
+    initializedLabels.add(e);
+  }
+};
+
+// Uses execCommand so the user sees bold/italic rendered, never raw HTML tags
+const wrapLabelTag = (field: FieldDef, command: "bold" | "italic") => {
+  document.execCommand(command);
+  const el = document.activeElement as HTMLElement;
+  if (el?.isContentEditable) field.label = el.innerHTML;
 };
 
 const removeField = (idx: number) => { componentData.value.field_schema.fields.splice(idx, 1); };
 
 const autoFillFieldName = (field: FieldDef) => {
   if (!field.name) {
-    const slug = field.label.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
+    const plain = (field.label ?? "").replace(/<[^>]*>/g, "");
+    const slug = plain.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "");
     field.name = slug;
     field.key = slug;
   }
