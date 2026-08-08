@@ -1,10 +1,10 @@
 <template>
   <div class="grid grid-cols-12 gap-4">
     <template v-for="(field, idx) in visibleFields" :key="fieldKey(field) || `${field.type}-${idx}`">
-      <div :class="fieldColClass(field)">
-        <!-- Label: informational text only -->
+      <div :class="[fieldColClass(field), field.type === 'label' ? 'flex items-end' : '']">
+        <!-- Label: informational text only — flex+items-end aligns it with adjacent inputs -->
         <template v-if="field.type === 'label'">
-          <p class="text-sm text-surface-500 mt-1" v-html="field.label" />
+          <p class="text-sm text-surface-500 pb-1.5 m-0" v-html="field.label" />
         </template>
 
         <!-- Switch (ToggleSwitch) -->
