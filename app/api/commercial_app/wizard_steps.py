@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import jsonify, request, current_app
 from marshmallow import ValidationError
 import logging
 logger = logging.getLogger(__name__)
@@ -111,6 +111,7 @@ def create_component():
         return jsonify(schema.dump(section)), 201
     
     except ValidationError as err:
+        current_app.logger.error(f"[create_component] ValidationError: {err.messages}")
         return jsonify({'errors': err.messages}), 400
 
 
@@ -119,14 +120,17 @@ def update_component(id):
     """Update section."""
     section = models.WizardStep.query.get_or_404(id)
     schema = WizardStepSchema()
-    
+
     try:
-        schema.load(request.get_json(), instance=section, partial=True)
+        data = request.get_json()
+        current_app.logger.info(f"[update_component] id={id} payload={data}")
+        schema.load(data, instance=section, partial=True)
         db.session.commit()
-        
+
         return jsonify(schema.dump(section))
-    
+
     except ValidationError as err:
+        current_app.logger.error(f"[update_component] ValidationError id={id}: {err.messages}")
         return jsonify({'errors': err.messages}), 400
 
 
