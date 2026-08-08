@@ -481,6 +481,14 @@ onMounted(loadData);
         </div>
         <div class="ml-auto flex items-center gap-2">
           <Button
+            label="Add Step"
+            icon="pi pi-plus"
+            severity="secondary"
+            outlined
+            :disabled="previewMode"
+            @click="addStepDialog = true"
+          />
+          <Button
             :label="previewMode ? 'Exit Preview' : 'Preview Mode'"
             :icon="previewMode ? 'pi pi-times' : 'pi pi-eye'"
             severity="secondary"
@@ -550,8 +558,7 @@ onMounted(loadData);
         <!-- Empty state -->
         <div v-if="applicationSteps.length === 0" class="text-center py-16 text-surface-400">
           <i class="pi pi-list-check text-4xl block mb-3 opacity-40" />
-          <p class="text-sm m-0 mb-4">No steps added yet. Add steps from the library to build the wizard.</p>
-          <Button label="Add Step" icon="pi pi-plus" @click="addStepDialog = true" />
+          <p class="text-sm m-0">No steps added yet. Use "Add Step" above to build the wizard.</p>
         </div>
 
         <template v-else>
@@ -649,9 +656,8 @@ onMounted(loadData);
 
           <!-- Builder footer -->
           <div class="flex items-center justify-between pt-4 border-t border-surface-200 mt-4">
-            <div class="flex items-center gap-2">
+            <div>
               <Button label="Close" severity="secondary" text @click="closeWizard" />
-              <Button label="Add Step" icon="pi pi-plus" severity="secondary" outlined @click="addStepDialog = true" />
             </div>
             <div class="flex items-center gap-2">
               <Button v-if="builderCurrentStepIndex > 0" label="Previous" icon="pi pi-arrow-left" severity="secondary" outlined size="small" @click="builderCurrentStep = String(builderCurrentStepIndex - 1)" />
