@@ -1263,6 +1263,7 @@ class WizardStepSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.WizardStep
         load_instance = True
+        unknown = EXCLUDE
     
     id = ma.auto_field(dump_only=True)
     code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))

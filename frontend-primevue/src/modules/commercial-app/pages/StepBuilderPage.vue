@@ -99,9 +99,13 @@ const loadData = async () => {
 
 const openStepDialog = (step?: HydratedStep) => {
   stepEditMode.value = !!step;
-  stepData.value = step
-    ? { ...step }
-    : { name: "", description: "", category: "", code: "", order_priority: 0 };
+  if (step) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { children: _c, ...rest } = step;
+    stepData.value = rest;
+  } else {
+    stepData.value = { name: "", description: "", category: "", code: "", order_priority: 0 };
+  }
   stepDialog.value = true;
 };
 
