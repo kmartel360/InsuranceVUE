@@ -291,12 +291,12 @@ export const commercialWizardApi = {
     return api.delete(`/template-management/components/${stepId}/sections/${sectionId}`);
   },
 
-  /** Alias for updateSectionLibraryItem — used by VisualBuilder. */
+  /** Alias for updateSectionLibraryItem — used by StepBuilder. */
   updateComponent(id: number, data: Partial<FormComponent>) {
     return api.put<FormComponent>(`/template-management/section-library/${id}`, data);
   },
 
-  /** Alias for createSectionLibraryItem — used by VisualBuilder. */
+  /** Alias for createSectionLibraryItem — used by StepBuilder. */
   createComponent(data: Partial<FormComponent>) {
     return api.post<FormComponent>("/template-management/section-library", data);
   },

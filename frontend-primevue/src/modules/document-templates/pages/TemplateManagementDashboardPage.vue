@@ -80,12 +80,12 @@ interface NavCard {
 
 const navCards: NavCard[] = [
   {
-    title: "Visual Builder",
+    title: "Step Builder",
     subtitle: "Create & arrange form components for wizard steps",
     icon: "pi-pen-to-square",
     bg: "bg-violet-50 hover:bg-violet-100",
     iconColor: "text-violet-600",
-    to: "/admin/visual-builder",
+    to: "/admin/step-builder",
   },
   {
     title: "Application Builder",

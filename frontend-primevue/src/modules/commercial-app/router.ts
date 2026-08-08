@@ -20,14 +20,14 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Edit Component", requiresAdmin: true },
   },
   {
-    path: "admin/visual-builder",
-    name: "admin-visual-builder",
+    path: "admin/step-builder",
+    name: "admin-step-builder",
     component: () => import("./pages/StepBuilderPage.vue"),
     meta: { title: "Step Builder", requiresAdmin: true },
   },
   {
-    path: "admin/visual-builder/:stepId",
-    name: "admin-visual-builder-step",
+    path: "admin/step-builder/:stepId",
+    name: "admin-step-builder-step",
     component: () => import("./pages/StepBuilderStepPage.vue"),
     meta: { title: "Step Builder — Step", requiresAdmin: true },
   },

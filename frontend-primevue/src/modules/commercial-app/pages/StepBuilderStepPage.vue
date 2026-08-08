@@ -135,8 +135,7 @@ const loadData = async () => {
     const raw = (stepsRes.data.steps ?? []).find((s) => s.id === stepId.value);
     if (!raw) {
       toast.add({ severity: "error", summary: "Not found", detail: "Step not found.", life: 3000 });
-      router.push({ name: "admin-visual-builder" });
-      return;
+      router.push({ name: "admin-step-builder" });      return;
     }
     const childRes = await commercialWizardApi.getSectionComponents(raw.id);
     step.value = { ...raw, children: childRes.data.components ?? [] };
@@ -220,7 +219,7 @@ const doDeleteStep = async () => {
   if (!step.value) return;
   await commercialWizardApi.deleteSection(step.value.id);
   toast.add({ severity: "success", summary: "Deleted", detail: "Component deleted.", life: 2500 });
-  router.push({ name: "admin-visual-builder" });
+  router.push({ name: "admin-step-builder" });
 };
 
 // ─── Component CRUD ────────────────────────────────────────────────────────────
@@ -374,7 +373,7 @@ onMounted(loadData);
     <!-- ── Page header ──────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 shrink-0">
       <div class="flex items-center gap-3">
-        <Button icon="pi pi-arrow-left" severity="secondary" text rounded @click="router.push({ name: 'admin-visual-builder' })" />
+        <Button icon="pi pi-arrow-left" severity="secondary" text rounded @click="router.push({ name: 'admin-step-builder' })" />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
             {{ loading ? '…' : (step?.name ?? 'Step') }}

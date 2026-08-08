@@ -123,20 +123,30 @@ const autoGenerateStepCode = () => {
 const saveStep = async () => {
   if (!stepData.value.name?.trim()) return;
   const payload = { ...stepData.value };
-  if (stepEditMode.value) {
-    await commercialWizardApi.updateSection(stepData.value.id!, payload);
-    toast.add({ severity: "success", summary: "Saved", detail: "Step updated.", life: 2500 });
-  } else {
-    const sorted = [...steps.value].sort((a, b) => a.order_priority - b.order_priority);
-    payload.order_priority =
-      sorted.length >= 2
-        ? sorted[sorted.length - 2].order_priority - 5
-        : (sorted[sorted.length - 1]?.order_priority ?? 0) + 10;
-    await commercialWizardApi.createSection(payload);
-    toast.add({ severity: "success", summary: "Created", detail: "New step added.", life: 2500 });
+  try {
+    if (stepEditMode.value) {
+      await commercialWizardApi.updateSection(stepData.value.id!, payload);
+      toast.add({ severity: "success", summary: "Saved", detail: "Step updated.", life: 2500 });
+    } else {
+      const sorted = [...steps.value].sort((a, b) => a.order_priority - b.order_priority);
+      payload.order_priority =
+        sorted.length >= 2
+          ? sorted[sorted.length - 2].order_priority - 5
+          : (sorted[sorted.length - 1]?.order_priority ?? 0) + 10;
+      await commercialWizardApi.createSection(payload);
+      toast.add({ severity: "success", summary: "Created", detail: "New step added.", life: 2500 });
+    }
+    stepDialog.value = false;
+    await loadData();
+  } catch (err: unknown) {
+    const e = err as { response?: { data?: { errors?: unknown; message?: string } }; message?: string };
+    const detail = e.response?.data?.errors
+      ? JSON.stringify(e.response.data.errors)
+      : e.response?.data?.message ?? e.message ?? "Unknown error";
+    console.error("[saveStep] 400 payload sent:", JSON.stringify(payload, null, 2));
+    console.error("[saveStep] Server errors:", e.response?.data);
+    toast.add({ severity: "error", summary: "Save failed", detail, life: 8000 });
   }
-  stepDialog.value = false;
-  await loadData();
 };
 
 const confirmDeleteStep = (step: HydratedStep) => {
@@ -162,7 +172,7 @@ onMounted(loadData);
     <!-- ── Page header ──────────────────────────────────────────────────────── -->
     <div class="flex items-start justify-between gap-4 shrink-0">
       <div>
-        <h2 class="text-2xl font-bold text-surface-900 m-0">Visual Builder</h2>
+        <h2 class="text-2xl font-bold text-surface-900 m-0">Step Builder</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
           Manage top-level wizard steps and the sections inside them
         </p>
@@ -206,7 +216,7 @@ onMounted(loadData);
             v-for="step in groupSteps"
             :key="step.id"
             class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 cursor-pointer hover:border-primary-300 hover:shadow-md transition-all"
-            @click="router.push({ name: 'admin-visual-builder-step', params: { stepId: step.id } })"
+            @click="router.push({ name: 'admin-step-builder-step', params: { stepId: step.id } })"
           >
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1 min-w-0">
