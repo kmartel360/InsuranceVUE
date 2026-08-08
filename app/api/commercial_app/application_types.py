@@ -90,7 +90,15 @@ def create_application_type():
             
             if not name or not code:
                 return jsonify({'error': 'name and code are required'}), 400
-            
+
+            # Make code unique by appending _2, _3, etc. if it already exists
+            unique_code = code
+            suffix = 2
+            while models.ApplicationType.query.filter_by(code=unique_code).first():
+                unique_code = f"{code}_{suffix}"
+                suffix += 1
+            code = unique_code
+
             # Create application type
             app_type = models.ApplicationType(
                 name=name,
