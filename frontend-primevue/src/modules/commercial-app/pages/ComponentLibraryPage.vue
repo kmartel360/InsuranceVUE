@@ -283,7 +283,8 @@ onMounted(loadData);
         <div
           v-for="comp in filtered"
           :key="comp.id"
-          class="group relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 hover:border-surface-300 hover:shadow-sm transition-all"
+          class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
+          @click="openEdit(comp)"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1 min-w-0">
@@ -291,10 +292,7 @@ onMounted(loadData);
               <p v-if="comp.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ comp.description }}</p>
               <p v-else class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
             </div>
-            <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" >
-              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit'" @click="openEdit(comp)" />
-              <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click="confirmDelete(comp)" />
-            </div>
+            <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDelete(comp)" />
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <Tag :value="comp.section_type ?? 'form'" severity="secondary" />
