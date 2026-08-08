@@ -624,7 +624,7 @@ onMounted(loadData);
 
                 <!-- Sections list -->
                 <div class="flex items-center justify-between mb-3">
-                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Sections</p>
+                  <p class="text-xs font-semibold text-surface-500 uppercase tracking-wider m-0">Components</p>
                   <div class="flex gap-2">
                     <Button label="Select All" size="small" text @click="selectAllComponents(step, true)" />
                     <Button label="Deselect All" size="small" text severity="secondary" @click="selectAllComponents(step, false)" />

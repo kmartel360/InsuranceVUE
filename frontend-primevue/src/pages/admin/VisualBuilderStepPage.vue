@@ -185,7 +185,7 @@ const linkComponent = async (comp: LibraryComponent) => {
     await loadData();
     toast.add({ severity: "success", summary: "Added", detail: `"${comp.name}" added.`, life: 2500 });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not add section.", life: 3000 });
+    toast.add({ severity: "error", summary: "Error", detail: "Could not add component.", life: 3000 });
   }
 };
 
@@ -196,7 +196,7 @@ const unlinkComponent = async (comp: RawComponent) => {
     await loadData();
     toast.add({ severity: "success", summary: "Removed", detail: `"${comp.name}" removed.`, life: 2500 });
   } catch {
-    toast.add({ severity: "error", summary: "Error", detail: "Could not remove section.", life: 3000 });
+    toast.add({ severity: "error", summary: "Error", detail: "Could not remove component.", life: 3000 });
   }
 };
 
@@ -297,7 +297,7 @@ const saveComponent = async () => {
   try {
     if (componentData.value.id) {
       await commercialWizardApi.updateComponent(componentData.value.id, payload);
-      toast.add({ severity: "success", summary: "Saved", detail: "Section updated.", life: 2500 });
+      toast.add({ severity: "success", summary: "Saved", detail: "Component updated.", life: 2500 });
     } else {
       const res = await commercialWizardApi.createComponent(payload);
       // auto-link newly created section to this step
@@ -307,7 +307,7 @@ const saveComponent = async () => {
           is_required: false,
         });
       }
-      toast.add({ severity: "success", summary: "Created", detail: "Section created and added.", life: 2500 });
+      toast.add({ severity: "success", summary: "Created", detail: "Component created and added.", life: 2500 });
     }
     componentDialog.value = false;
     await loadData();
@@ -427,15 +427,15 @@ onMounted(loadData);
       <div class="flex items-center justify-between shrink-0">
         <p class="text-sm text-surface-500 m-0">
           <span class="font-semibold text-surface-900">{{ step?.children.length ?? 0 }}</span>
-          section{{ (step?.children.length ?? 0) !== 1 ? 's' : '' }} in this step
+          component{{ (step?.children.length ?? 0) !== 1 ? 's' : '' }} in this step
         </p>
         <div class="flex items-center gap-2">
-          <Button label="Add Existing Section" icon="pi pi-book" severity="secondary" outlined size="small" @click="drawerOpen = true" />
-          <Button label="Create New Section" icon="pi pi-plus" size="small" @click="openComponentDialog()" />
+          <Button label="Add Existing Component" icon="pi pi-book" severity="secondary" outlined size="small" @click="drawerOpen = true" />
+          <Button label="Create New Component" icon="pi pi-plus" size="small" @click="openComponentDialog()" />
         </div>
       </div>
 
-      <!-- Sections list -->
+      <!-- Components list -->
       <div
         class="flex-1 overflow-y-auto rounded-xl border-2 border-dashed transition-colors p-3"
         :class="isDragOver ? 'border-primary-400 bg-primary-50' : 'border-surface-200 bg-surface-50'"
@@ -449,7 +449,7 @@ onMounted(loadData);
           class="flex flex-col items-center justify-center h-full min-h-32 text-surface-400"
         >
           <i class="pi pi-inbox text-3xl mb-2 opacity-40" />
-          <p class="text-sm font-semibold m-0">No sections yet</p>
+          <p class="text-sm font-semibold m-0">No components yet</p>
           <p class="text-xs m-0 mt-1">
             Drag from the library, or
             <button class="text-primary underline border-none bg-transparent cursor-pointer p-0" @click="drawerOpen = true">open the library</button>
@@ -481,7 +481,7 @@ onMounted(loadData);
               </p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit section definition'" @click="openComponentDialog(comp as LibraryComponent)" />
+              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit component definition'" @click="openComponentDialog(comp as LibraryComponent)" />
               <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from step'" @click="unlinkComponent(comp)" />
             </div>
           </div>
@@ -490,11 +490,11 @@ onMounted(loadData);
     </template>
 
     <!-- ── Section Library Drawer ─────────────────────────────────────────── -->
-    <Drawer v-model:visible="drawerOpen" position="right" :style="{ width: '360px' }" header="Section Library">
+    <Drawer v-model:visible="drawerOpen" position="right" :style="{ width: '360px' }" header="Component Library">
       <div class="flex flex-col gap-3 h-full">
         <div class="relative shrink-0">
           <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
-          <InputText v-model="searchQuery" placeholder="Search sections..." class="w-full pl-8!" size="small" />
+          <InputText v-model="searchQuery" placeholder="Search components..." class="w-full pl-8!" size="small" />
         </div>
 
         <div class="flex-1 overflow-y-auto space-y-2">
@@ -519,11 +519,11 @@ onMounted(loadData);
 
           <div v-if="availableLibrary.length === 0" class="text-center py-8 text-surface-400">
             <i class="pi pi-check-circle text-2xl block mb-2 opacity-40" />
-            <p class="text-xs m-0">All sections already added</p>
+            <p class="text-xs m-0">All components already added</p>
           </div>
         </div>
 
-        <Button label="Create New Section" icon="pi pi-plus" class="w-full shrink-0" severity="secondary" outlined @click="openComponentDialog()" />
+        <Button label="Create New Component" icon="pi pi-plus" class="w-full shrink-0" severity="secondary" outlined @click="openComponentDialog()" />
       </div>
     </Drawer>
 
@@ -557,7 +557,7 @@ onMounted(loadData);
     <Dialog v-model:visible="deleteStepDialog" header="Delete Step" :style="{ width: '400px' }" modal :draggable="false">
       <p class="text-sm text-surface-700 m-0">
         Are you sure you want to delete <strong>{{ step?.name }}</strong>?
-        This will remove all section assignments but will not delete the sections themselves.
+        This will remove all component assignments from this step, but will not delete the components themselves.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteStepDialog = false" />
@@ -565,10 +565,10 @@ onMounted(loadData);
       </template>
     </Dialog>
 
-    <!-- ── Section (Component) Dialog ───────────────────────────────────── -->
+    <!-- ── Component Dialog ───────────────────────────────────── -->
     <Dialog
       v-model:visible="componentDialog"
-      :header="componentData.id ? 'Edit Section' : 'Create Section'"
+      :header="componentData.id ? 'Edit Component' : 'Create Component'"
       :style="{ width: '900px', maxWidth: '95vw' }"
       modal
       :draggable="false"
@@ -577,7 +577,7 @@ onMounted(loadData);
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
-            <InputText v-model="componentData.name" class="w-full" placeholder="Section name" />
+            <InputText v-model="componentData.name" class="w-full" placeholder="Component name" />
           </div>
           <div>
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code</label>
@@ -668,7 +668,7 @@ onMounted(loadData);
 
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="componentDialog = false" />
-        <Button :label="componentData.id ? 'Save Changes' : 'Create Section'" icon="pi pi-check" severity="success" @click="saveComponent" />
+        <Button :label="componentData.id ? 'Save Changes' : 'Create Component'" icon="pi pi-check" severity="success" @click="saveComponent" />
       </template>
     </Dialog>
   </div>

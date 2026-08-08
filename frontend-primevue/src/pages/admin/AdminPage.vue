@@ -142,10 +142,21 @@ const sections: AdminSection[] = [
     iconBgClass: "bg-violet-100",
     iconClass: "text-violet-600",
     links: [
-      { label: "Visual Builder", to: "/admin/visual-builder", icon: "pi-pen-to-square" },
-      { label: "Application Builder", to: "/admin/application-builder", icon: "pi-sliders-h" },
       { label: "Document Templates", to: "/admin/document-templates", icon: "pi-file-word" },
       { label: "Document Categories", to: "/admin/document-categories", icon: "pi-folder" },
+    ],
+  },
+  {
+    title: "Commercial Applications",
+    description: "Build custom wizard-driven commercial insurance application forms.",
+    icon: "pi-building-columns",
+    headerClass: "bg-orange-50 border-orange-100",
+    iconBgClass: "bg-orange-100",
+    iconClass: "text-orange-600",
+    links: [
+      { label: "Component Library", to: "/admin/component-library", icon: "pi-objects-column" },
+      { label: "Step Builder", to: "/admin/visual-builder", icon: "pi-th-large" },
+      { label: "Application Builder", to: "/admin/application-builder", icon: "pi-sitemap" },
     ],
   },
   {
