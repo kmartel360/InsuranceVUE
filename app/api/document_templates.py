@@ -25,27 +25,17 @@ from pathlib import Path
 from app.extensions import db
 from app.api.schemas import (
     CommAppDocumentTemplateSchema,
-    FormComponentSchema,
-    WizardStepSchema,
-    StepComponentsSchema,
-    CoverageTypeSchema,
-    ApplicationTypeSchema,
     CommAppDocumentTemplateListSchema,
-    FormComponentListSchema,
-    WizardStepListSchema,
-    CoverageTypeListSchema,
-    ApplicationTypeListSchema
 )
 import models
 from app.services.template_engine import TemplateEngine, extract_placeholders_from_file
-from app.services.section_processor import SectionProcessor, ApplicationProcessor
 
 
 # Create blueprint
-template_mgmt_bp = Blueprint('template_management', __name__, url_prefix='/api/template-management')
+document_templates_bp = Blueprint('document_templates', __name__, url_prefix='/api/template-management')
 
 
-@template_mgmt_bp.before_request
+@document_templates_bp.before_request
 def _guard_writes():
     """Require admin for all mutating requests; reads require only authentication."""
     from flask import g, request as _req
@@ -59,7 +49,7 @@ def _guard_writes():
 # COMMERCIAL DOCUMENT TEMPLATES
 # ============================================================================
 
-@template_mgmt_bp.route('/templates', methods=['GET'])
+@document_templates_bp.route('/templates', methods=['GET'])
 def list_templates():
     """
     List all commercial document templates.
@@ -100,7 +90,7 @@ def list_templates():
     }))
 
 
-@template_mgmt_bp.route('/templates/<int:id>', methods=['GET'])
+@document_templates_bp.route('/templates/<int:id>', methods=['GET'])
 def get_template(id):
     """Get single template by ID."""
     template = models.CommAppDocumentTemplate.query.get_or_404(id)
@@ -108,7 +98,7 @@ def get_template(id):
     return jsonify(schema.dump(template))
 
 
-@template_mgmt_bp.route('/templates', methods=['POST'])
+@document_templates_bp.route('/templates', methods=['POST'])
 def upload_template():
     """
     Upload new Word template.
@@ -201,7 +191,7 @@ def upload_template():
         return jsonify({'error': f'Failed to process template: {str(e)}'}), 500
 
 
-@template_mgmt_bp.route('/templates/<int:id>', methods=['PUT'])
+@document_templates_bp.route('/templates/<int:id>', methods=['PUT'])
 def update_template(id):
     """Update template metadata."""
     template = models.CommAppDocumentTemplate.query.get_or_404(id)
@@ -218,7 +208,7 @@ def update_template(id):
         return jsonify({'errors': err.messages}), 400
 
 
-@template_mgmt_bp.route('/templates/<int:id>/placeholders', methods=['POST'])
+@document_templates_bp.route('/templates/<int:id>/placeholders', methods=['POST'])
 def refresh_placeholders(id):
     """
     Re-extract placeholders from template file.
@@ -243,7 +233,7 @@ def refresh_placeholders(id):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
-@template_mgmt_bp.route('/templates/<int:id>', methods=['DELETE'])
+@document_templates_bp.route('/templates/<int:id>', methods=['DELETE'])
 def delete_template(id):
     """Soft delete template (set is_active=False)."""
     template = models.CommAppDocumentTemplate.query.get_or_404(id)

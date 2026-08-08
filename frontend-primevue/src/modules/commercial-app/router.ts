@@ -8,6 +8,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "Component Library", requiresAdmin: true },
   },
   {
+    path: "admin/component-library/new",
+    name: "admin-component-library-new",
+    component: () => import("./pages/ComponentEditorPage.vue"),
+    meta: { title: "New Component", requiresAdmin: true },
+  },
+  {
+    path: "admin/component-library/:componentId",
+    name: "admin-component-library-edit",
+    component: () => import("./pages/ComponentEditorPage.vue"),
+    meta: { title: "Edit Component", requiresAdmin: true },
+  },
+  {
     path: "admin/visual-builder",
     name: "admin-visual-builder",
     component: () => import("./pages/StepBuilderPage.vue"),

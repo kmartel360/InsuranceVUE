@@ -183,7 +183,7 @@ const createApplication = async () => {
     return;
   }
   if (!selectedFile.value) {
-    toast.add({ severity: "warn", summary: "Required", detail: "Please upload a Word template (.docx) — required for document generation.", life: 4000 });
+    toast.add({ severity: "warn", summary: "Required", detail: "Please upload a template (.docx or .pdf) — required for document generation.", life: 4000 });
     return;
   }
 
@@ -757,7 +757,7 @@ onMounted(loadData);
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
-            Word Template (.docx) <span class="text-red-500">*</span>
+            Word Template (.docx / .pdf) <span class="text-red-500">*</span>
           </label>
           <div class="flex items-center gap-3">
             <Button label="Choose File" icon="pi pi-upload" severity="secondary" @click="fileInputRef?.click()" />
@@ -765,7 +765,7 @@ onMounted(loadData);
               {{ selectedFile ? selectedFile.name : "No file chosen" }}
             </span>
           </div>
-          <input ref="fileInputRef" type="file" accept=".docx" class="hidden" @change="onFileSelected" />
+          <input ref="fileInputRef" type="file" accept=".docx,.pdf" class="hidden" @change="onFileSelected" />
           <p class="text-xs text-surface-400 mt-1">Required for document generation</p>
         </div>
       </div>

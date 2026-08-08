@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
@@ -16,6 +17,7 @@ import {
 } from "@/services/commercialWizardApi";
 
 const toast = useToast();
+const router = useRouter();
 
 // ─── State ─────────────────────────────────────────────────────────────────────
 
@@ -103,34 +105,12 @@ const loadData = async () => {
 
 // ─── Component CRUD ────────────────────────────────────────────────────────────
 
-const resetComponentData = () => {
-  componentData.value = {
-    name: "",
-    code: "",
-    description: "",
-    section_type: "form",
-    field_schema: { version: "1.0", fields: [] },
-  };
-};
-
 const openCreate = () => {
-  resetComponentData();
-  componentDialog.value = true;
+  router.push({ name: "admin-component-library-new" });
 };
 
 const openEdit = (comp: LibraryComponent) => {
-  const copy = JSON.parse(JSON.stringify(comp)) as LibraryComponent & {
-    field_schema: { fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[] };
-  };
-  if (!copy.field_schema) copy.field_schema = { fields: [] };
-  copy.field_schema.fields.forEach((f) => {
-    if (Array.isArray(f.options))
-      (f as FieldDef & { optionsStr?: string }).optionsStr = f.options
-        .map((o) => (typeof o === "string" ? o : (o.value ?? o.label ?? "")))
-        .join(", ");
-  });
-  componentData.value = copy as typeof componentData.value;
-  componentDialog.value = true;
+  router.push({ name: "admin-component-library-edit", params: { componentId: String(comp.id) } });
 };
 
 const saveComponent = async () => {
