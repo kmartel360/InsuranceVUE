@@ -234,7 +234,6 @@ const sectionTypes = [
   { label: "Form", value: "form" },
   { label: "Form Group", value: "form_group" },
   { label: "Checkbox Group", value: "checkbox_group" },
-  { label: "Textarea", value: "textarea" },
   { label: "Repeater", value: "repeater" },
   { label: "Table", value: "table" },
 ];
@@ -242,18 +241,18 @@ const sectionTypes = [
 const fieldTypes = [
   { label: "Text", value: "text" },
   { label: "Number", value: "number" },
+  { label: "Currency", value: "currency" },
+  { label: "Date", value: "date" },
   { label: "Email", value: "email" },
   { label: "Phone", value: "tel" },
-  { label: "Date", value: "date" },
-  { label: "Textarea", value: "textarea" },
-  { label: "Select", value: "select" },
-  { label: "Radio", value: "radio" },
   { label: "Checkbox", value: "checkbox" },
-  { label: "Currency", value: "currency" },
-  { label: "Percentage", value: "percentage" },
-  { label: "Year", value: "year" },
-  { label: "Heading", value: "heading" },
-  { label: "Paragraph", value: "paragraph" },
+  { label: "Switch", value: "switch" },
+  { label: "Select", value: "select" },
+  { label: "Radio Group", value: "radio" },
+  { label: "Textarea", value: "textarea" },
+  { label: "Label (Display Only)", value: "label" },
+  { label: "Line Break", value: "break" },
+  { label: "Divider (—)", value: "divider" },
 ];
 
 const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));
