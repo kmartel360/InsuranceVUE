@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import commercialAppRoutes from "@/modules/commercial-app/router";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -228,30 +229,7 @@ const router = createRouter({
           component: () => import("@/pages/admin/TemplateManagementDashboardPage.vue"),
           meta: { title: "Template Management", requiresAdmin: true },
         },
-        {
-          path: "admin/visual-builder",
-          name: "admin-visual-builder",
-          component: () => import("@/pages/admin/VisualBuilderPage.vue"),
-          meta: { title: "Visual Builder", requiresAdmin: true },
-        },
-        {
-          path: "admin/visual-builder/:stepId",
-          name: "admin-visual-builder-step",
-          component: () => import("@/pages/admin/VisualBuilderStepPage.vue"),
-          meta: { title: "Visual Builder — Step", requiresAdmin: true },
-        },
-        {
-          path: "admin/component-library",
-          name: "admin-component-library",
-          component: () => import("@/pages/admin/ComponentLibraryPage.vue"),
-          meta: { title: "Component Library", requiresAdmin: true },
-        },
-        {
-          path: "admin/application-builder",
-          name: "admin-application-builder",
-          component: () => import("@/pages/admin/ApplicationBuilderPage.vue"),
-          meta: { title: "Application Builder", requiresAdmin: true },
-        },
+        ...commercialAppRoutes,
         {
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",

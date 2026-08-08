@@ -106,6 +106,7 @@ def create_app(config_object=Config):
     from .api import api_bp
     from .api.template import document_template_bp
     from .api.template_management import template_mgmt_bp  # Phase 2: Modular Document System
+    from .api.commercial_app import commercial_app_bp
     from .api.google_calendar import google_calendar_oauth_bp
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -113,6 +114,7 @@ def create_app(config_object=Config):
     app.register_blueprint(google_calendar_oauth_bp)
     app.register_blueprint(document_template_bp)
     app.register_blueprint(template_mgmt_bp)  # Phase 2: Modular Document System
+    app.register_blueprint(commercial_app_bp)  # Commercial Application Builder module
     
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
