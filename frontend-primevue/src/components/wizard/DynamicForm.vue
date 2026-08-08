@@ -4,7 +4,7 @@
       <div :class="fieldColClass(field)">
         <!-- Label: informational text only -->
         <template v-if="field.type === 'label'">
-          <p class="text-sm text-surface-500 mt-1">{{ field.label }}</p>
+          <p class="text-sm text-surface-500 mt-1" v-html="field.label" />
         </template>
 
         <!-- Switch (ToggleSwitch) -->
@@ -19,7 +19,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-sm text-surface-700 cursor-pointer"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
           <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
@@ -40,7 +40,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-sm text-surface-700 cursor-pointer"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
           <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
@@ -53,7 +53,7 @@
           <div class="flex flex-col gap-2">
             <fieldset v-if="field.options?.length" class="border-0 p-0 m-0">
               <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+                <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
               </legend>
               <div class="flex flex-wrap gap-3">
                 <div
@@ -87,7 +87,7 @@
                 :for="`field-${fieldKey(field)}`"
                 class="text-sm text-surface-700 cursor-pointer"
               >
-                {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
               </label>
             </div>
           </div>
@@ -100,7 +100,7 @@
         <template v-else-if="field.type === 'radio'">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <div class="flex flex-wrap gap-4 mt-1">
               <div
@@ -135,7 +135,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <Select
               :inputId="`field-${fieldKey(field)}`"
@@ -160,7 +160,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <Textarea
               :id="`field-${fieldKey(field)}`"
@@ -183,7 +183,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <DatePicker
               :inputId="`field-${fieldKey(field)}`"
@@ -207,7 +207,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <InputNumber
               :inputId="`field-${fieldKey(field)}`"
@@ -251,7 +251,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              {{ field.label }}<span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
             </label>
             <div v-if="field.prefix || field.suffix" class="p-inputgroup w-full">
               <span v-if="field.prefix" class="p-inputgroup-addon">{{ field.prefix }}</span>
