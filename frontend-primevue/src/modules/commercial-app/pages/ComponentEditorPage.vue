@@ -60,83 +60,86 @@
             </div>
 
             <div class="border border-surface-200 rounded-lg overflow-hidden">
-              <table class="w-full text-xs">
-                <thead class="bg-surface-50 border-b border-surface-200">
-                  <tr>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[20%]">Label</th>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[15%]">Name (key)</th>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[13%]">Type</th>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Options (CSV)</th>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[9%]">Width</th>
-                    <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]">Req.</th>
-                    <th class="text-left px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[14%]">Visibility</th>
-                    <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[8%]">Sort</th>
-                    <th class="text-center px-2 py-2 font-semibold text-surface-500 uppercase tracking-wider w-[7%]"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template v-for="(field, idx) in componentData.field_schema.fields" :key="idx">
-                    <tr class="border-b border-surface-100 hover:bg-surface-50">
-                      <td class="px-1 py-1">
+              <!-- Empty state -->
+              <div v-if="componentData.field_schema.fields.length === 0" class="text-center text-surface-400 py-6 text-xs">
+                No fields yet. Click "Add Field" to start.
+              </div>
+
+              <!-- Draggable field list -->
+              <VueDraggable
+                v-else
+                v-model="componentData.field_schema.fields"
+                handle=".field-drag-handle"
+                :animation="150"
+                class="flex flex-col divide-y divide-surface-100"
+              >
+                <div
+                  v-for="(field, idx) in componentData.field_schema.fields"
+                  :key="idx"
+                  class="bg-white"
+                >
+                  <!-- Main field row -->
+                  <div class="flex items-center gap-2 px-2 py-2">
+                    <i class="field-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab active:cursor-grabbing" />
+                    <div class="flex-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 min-w-0">
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Label</p>
                         <InputText v-model="field.label" class="w-full text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
-                      </td>
-                      <td class="px-1 py-1">
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Name (key)</p>
                         <InputText v-model="field.name" class="w-full text-xs!" size="small" placeholder="field_name" />
-                      </td>
-                      <td class="px-1 py-1">
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Type</p>
                         <Select v-model="field.type" :options="fieldTypes" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
-                      </td>
-                      <td class="px-1 py-1">
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Options (CSV)</p>
                         <InputText
                           v-if="['select', 'radio'].includes(field.type)"
                           v-model="(field as FieldDef & { optionsStr?: string }).optionsStr"
                           class="w-full text-xs!" size="small" placeholder="Yes, No"
                         />
-                        <span v-else class="text-surface-300 text-xs px-1">—</span>
-                      </td>
-                      <td class="px-1 py-1">
+                        <span v-else class="text-surface-300 text-xs flex items-center h-8">—</span>
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Width</p>
                         <Select v-model="field.md" :options="widthOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
-                      </td>
-                      <td class="px-1 py-1 text-center">
-                        <Checkbox v-model="field.required" :binary="true" />
-                      </td>
-                      <td class="px-1 py-1">
-                        <Tag
-                          v-if="field.conditional"
-                          value="Cond."
-                          severity="warn"
-                          class="cursor-pointer text-[10px]"
-                          @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions"
-                        />
-                        <Button v-else label="Add rule" severity="secondary" text size="small" @click="addCondition(field)" />
-                      </td>
-                      <td class="px-1 py-1 text-center whitespace-nowrap">
-                        <Button icon="pi pi-chevron-up" severity="secondary" text rounded size="small" :disabled="idx === 0" @click="moveFieldUp(idx)" />
-                        <Button icon="pi pi-chevron-down" severity="secondary" text rounded size="small" :disabled="idx === componentData.field_schema.fields.length - 1" @click="moveFieldDown(idx)" />
-                      </td>
-                      <td class="px-1 py-1 text-center">
-                        <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeField(idx)" />
-                      </td>
-                    </tr>
-                    <!-- Conditional rule row -->
-                    <tr v-if="field.conditional && (field as FieldDef & { showConditions?: boolean }).showConditions" class="bg-amber-50 border-b border-amber-100">
-                      <td colspan="9" class="px-3 py-2">
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <i class="pi pi-eye-slash text-amber-500 text-xs" />
-                          <span class="text-xs font-semibold text-amber-700">Show only when:</span>
-                          <Select v-model="field.conditional.field" :options="getFieldsBeforeIndex(idx)" option-label="label" option-value="value" placeholder="Field…" class="text-xs!" size="small" style="width: 160px" />
-                          <Select v-model="field.conditional.operator" :options="operatorOptions" option-label="label" option-value="value" class="text-xs!" size="small" style="width: 130px" />
-                          <InputText v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')" v-model="field.conditional.value" placeholder="e.g. Yes" class="text-xs!" size="small" style="width: 120px" />
-                          <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeCondition(field)" />
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Required</p>
+                        <div class="flex items-center h-8">
+                          <Checkbox v-model="field.required" :binary="true" />
                         </div>
-                      </td>
-                    </tr>
-                  </template>
-                  <tr v-if="componentData.field_schema.fields.length === 0">
-                    <td colspan="9" class="text-center text-surface-400 py-6 text-xs">No fields yet. Click "Add Field" to start.</td>
-                  </tr>
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-0.5 shrink-0">
+                      <Tag
+                        v-if="field.conditional"
+                        value="Cond."
+                        severity="warn"
+                        class="cursor-pointer text-[10px]"
+                        @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions"
+                      />
+                      <Button v-else icon="pi pi-eye" severity="secondary" text rounded size="small" v-tooltip.top="'Add visibility rule'" @click="addCondition(field)" />
+                      <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeField(idx)" />
+                    </div>
+                  </div>
+
+                  <!-- Conditional rule row -->
+                  <div v-if="field.conditional && (field as FieldDef & { showConditions?: boolean }).showConditions" class="bg-amber-50 border-t border-amber-100 px-8 py-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <i class="pi pi-eye-slash text-amber-500 text-xs" />
+                      <span class="text-xs font-semibold text-amber-700">Show only when:</span>
+                      <Select v-model="field.conditional.field" :options="getFieldsBeforeIndex(idx)" option-label="label" option-value="value" placeholder="Field…" class="text-xs!" size="small" style="width: 160px" />
+                      <Select v-model="field.conditional.operator" :options="operatorOptions" option-label="label" option-value="value" class="text-xs!" size="small" style="width: 130px" />
+                      <InputText v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')" v-model="field.conditional.value" placeholder="e.g. Yes" class="text-xs!" size="small" style="width: 120px" />
+                      <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeCondition(field)" />
+                    </div>
+                  </div>
+                </div>
+              </VueDraggable>
             </div>
           </div>
         </div>
@@ -176,6 +179,7 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
 import ProgressSpinner from "primevue/progressspinner";
+import { VueDraggable } from "vue-draggable-plus";
 import DynamicForm from "@/components/wizard/DynamicForm.vue";
 import {
   commercialWizardApi,
@@ -294,18 +298,6 @@ const addField = () => {
 };
 
 const removeField = (idx: number) => { componentData.value.field_schema.fields.splice(idx, 1); };
-
-const moveFieldUp = (idx: number) => {
-  if (idx === 0) return;
-  const arr = componentData.value.field_schema.fields;
-  [arr[idx], arr[idx - 1]] = [arr[idx - 1], arr[idx]];
-};
-
-const moveFieldDown = (idx: number) => {
-  const arr = componentData.value.field_schema.fields;
-  if (idx === arr.length - 1) return;
-  [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
-};
 
 const autoFillFieldName = (field: FieldDef) => {
   if (!field.name) {
