@@ -406,7 +406,7 @@ onMounted(loadData);
 
     <!-- ── Preview mode ────────────────────────────────────────────────────── -->
     <div v-else-if="previewMode" class="flex-1 overflow-y-auto">
-      <div class="max-w-3xl mx-auto">
+      <div>
         <div class="mb-3 flex items-center gap-2">
           <Tag severity="warn" value="Preview" />
           <span class="text-xs text-surface-500">This is a live render of the step using real form components.</span>
