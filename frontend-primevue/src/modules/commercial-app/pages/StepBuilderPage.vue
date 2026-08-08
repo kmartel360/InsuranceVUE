@@ -201,7 +201,7 @@ onMounted(loadData);
           <div
             v-for="step in groupSteps"
             :key="step.id"
-            class="group relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 cursor-pointer hover:border-primary-300 hover:shadow-md transition-all"
+            class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 cursor-pointer hover:border-primary-300 hover:shadow-md transition-all"
             @click="router.push({ name: 'admin-visual-builder-step', params: { stepId: step.id } })"
           >
             <div class="flex items-start justify-between gap-2">
@@ -209,7 +209,7 @@ onMounted(loadData);
                 <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ step.name }}</p>
                 <p v-if="step.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ step.description }}</p>
               </div>
-              <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" @click.stop>
+              <div class="flex items-center gap-0.5 shrink-0" @click.stop>
                 <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit step'" @click="openStepDialog(step)" />
                 <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete step'" @click="confirmDeleteStep(step)" />
               </div>
