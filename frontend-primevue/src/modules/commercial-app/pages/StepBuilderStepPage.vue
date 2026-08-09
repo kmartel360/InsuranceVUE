@@ -224,7 +224,7 @@ const getSectionConditional = (comp: RawComponent) => {
 const saveSectionConditional = async (comp: RawComponent) => {
   if (!step.value) return;
   try {
-    await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: comp.conditional_logic });
+    await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: comp.conditional_logic ?? null });
     (comp as any)._showConditional = false;
     toast.add({ severity: "success", summary: "Saved", detail: "Section condition saved.", life: 2500 });
   } catch {
