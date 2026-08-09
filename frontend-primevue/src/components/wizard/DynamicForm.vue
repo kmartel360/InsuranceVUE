@@ -5,11 +5,13 @@
         <!-- Label: informational text only — flex+items-end aligns it with adjacent inputs -->
         <template v-if="field.type === 'label'">
           <p class="text-sm text-surface-500 pb-1.5 m-0" v-html="field.label" />
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">{{ fieldHint(field) }}</p>
         </template>
 
         <!-- Heading -->
         <template v-else-if="field.type === 'heading'">
           <h3 class="text-base font-semibold text-surface-800 m-0" v-html="field.label" />
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">{{ fieldHint(field) }}</p>
         </template>
 
         <!-- Switch (ToggleSwitch) -->
