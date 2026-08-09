@@ -7,7 +7,6 @@ import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { PrimeVueResolver } from "unplugin-vue-components/resolvers";
 import { defineConfig } from "vite-plus";
-import vueformBuilder from "@vueform/builder/vite";
 
 // Resolve the VueUse function list directly from the local metadata file using
 // an absolute path. This avoids unplugin-auto-import's use of local-pkg's
@@ -44,8 +43,6 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       tailwindcss(),
-      vueformBuilder(),
-
       // Auto-import Vue/Router/Pinia composables
       AutoImport({
         imports: ["vue", "vue-router", { "@vueuse/core": vueuseFunctions() }, "pinia"],
@@ -69,6 +66,7 @@ export default defineConfig(({ mode }) => {
 
     server: {
       port: isRustMode ? 5175 : 5174,
+      host: true, // bind to 0.0.0.0 so other devices on the LAN can reach it
       proxy: {
         "/api": {
           target: isRustMode ? "http://127.0.0.1:5001" : "http://127.0.0.1:5000",
