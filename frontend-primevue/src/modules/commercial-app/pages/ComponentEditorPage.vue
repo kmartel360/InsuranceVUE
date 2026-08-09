@@ -286,6 +286,7 @@
                 </div>
               </VueDraggable>
             </div>
+            <Button label="Add Field" icon="pi pi-plus" size="small" severity="secondary" class="w-full mt-2" @click="addField" />
           </div>
         </div>
       </div>
