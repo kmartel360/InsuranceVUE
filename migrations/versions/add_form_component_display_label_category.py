@@ -1,6 +1,6 @@
 """add display_label and category to commapp_form_components
 
-Revision ID: add_form_component_display_label_category
+Revision ID: a1b2c3d4e5f6
 Revises: 
 Create Date: 2026-08-08
 
@@ -8,7 +8,7 @@ Create Date: 2026-08-08
 from alembic import op
 import sqlalchemy as sa
 
-revision = 'add_form_component_display_label_category'
+revision = 'a1b2c3d4e5f6'
 down_revision = None
 branch_labels = None
 depends_on = None
