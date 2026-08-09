@@ -6,6 +6,9 @@
 /* PrimeVue icons */
 @import "primeicons/primeicons.css";
 
+/* Vueform tailwind theme — scanned for utility classes */
+@source "../node_modules/@vueform/vueform/themes/tailwind/templates";
+
 /* Dark mode variant — must match darkModeSelector in main.ts */
 @custom-variant dark (&:where(.app-dark, .app-dark *));
 

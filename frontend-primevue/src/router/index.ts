@@ -293,6 +293,12 @@ const router = createRouter({
           meta: { title: "Data Cleanup", requiresAdmin: true },
         },
         {
+          path: "admin/vueform-sandbox",
+          name: "admin-vueform-sandbox",
+          component: () => import("@/pages/admin/VueformSandboxPage.vue"),
+          meta: { title: "Vueform Sandbox", requiresAdmin: true },
+        },
+        {
           path: "accounts/:clientCode/commercial-applications/:id",
           name: "commercial-application-wizard",
           component: () =>

@@ -38,6 +38,7 @@
     "@fullcalendar/list": "^6.1.21",
     "@fullcalendar/vue3": "^6.1.21",
     "@primeuix/themes": "^2.0.3",
+    "@vueform/vueform": "^1.13.13",
     "@vueuse/core": "^14.4.0",
     "@vueuse/math": "^14.4.0",
     "apexcharts": "^5.16.0",
