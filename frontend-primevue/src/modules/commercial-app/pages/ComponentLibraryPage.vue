@@ -92,6 +92,18 @@ const filtered = computed(() => {
   });
 });
 
+// Group filtered components by category for sectioned display
+const groupedFiltered = computed(() => {
+  const groups: Array<{ category: string; items: LibraryComponent[] }> = [];
+  const seen = new Map<string, LibraryComponent[]>();
+  for (const c of filtered.value) {
+    const key = c.category || "Uncategorised";
+    if (!seen.has(key)) { seen.set(key, []); groups.push({ category: key, items: seen.get(key)! }); }
+    seen.get(key)!.push(c);
+  }
+  return groups;
+});
+
 // ─── Data loading ──────────────────────────────────────────────────────────────
 
 const loadData = async () => {
@@ -269,7 +281,6 @@ onMounted(loadData);
         placeholder="All Categories"
         class="w-48"
         size="small"
-        show-clear
       />
     </div>
 
@@ -296,13 +307,16 @@ onMounted(loadData);
         <p class="text-xs m-0">No components match your search</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div
-          v-for="comp in filtered"
-          :key="comp.id"
-          class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
-          @click="openEdit(comp)"
-        >
+      <div v-else class="space-y-6">
+        <div v-for="group in groupedFiltered" :key="group.category">
+          <h3 class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2 px-0.5">{{ group.category }}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div
+              v-for="comp in group.items"
+              :key="comp.id"
+              class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
+              @click="openEdit(comp)"
+            >
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1 min-w-0">
               <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ comp.name }}</p>
@@ -321,6 +335,7 @@ onMounted(loadData);
               severity="info"
             />
             <Tag v-if="comp.is_active === false" value="Inactive" severity="warn" />
+          </div>
           </div>
         </div>
       </div>
