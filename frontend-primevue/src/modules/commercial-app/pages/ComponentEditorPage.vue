@@ -151,22 +151,22 @@
                         value="Cond."
                         severity="warn"
                         class="cursor-pointer text-[10px]"
-                        @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions"
+                        @click="fieldUi(field).showConditions = !fieldUi(field).showConditions"
                       />
                       <Button v-else icon="pi pi-eye" severity="secondary" text rounded size="small" v-tooltip.top="'Add visibility rule'" @click="addCondition(field)" />
                       <Button
                         icon="pi pi-sliders-h"
-                        :severity="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced ? 'primary' : 'secondary'"
+                        :severity="fieldUi(field).showAdvanced ? 'primary' : 'secondary'"
                         text rounded size="small"
                         v-tooltip.top="'Advanced options'"
-                        @click="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced = !(field as FieldDef & { showAdvanced?: boolean }).showAdvanced"
+                        @click="fieldUi(field).showAdvanced = !fieldUi(field).showAdvanced"
                       />
                       <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeField(idx)" />
                     </div>
                   </div>
 
                   <!-- Conditional rule row -->
-                  <div v-if="field.conditional && (field as FieldDef & { showConditions?: boolean }).showConditions" class="bg-amber-50 border-t border-amber-100 px-8 py-2">
+                  <div v-if="field.conditional && fieldUi(field).showConditions" class="bg-amber-50 border-t border-amber-100 px-8 py-2">
                     <div class="flex items-center gap-2 flex-wrap">
                       <i class="pi pi-eye-slash text-amber-500 text-xs" />
                       <span class="text-xs font-semibold text-amber-700">Show only when:</span>
@@ -178,7 +178,7 @@
                   </div>
 
                   <!-- Advanced options panel -->
-                  <div v-if="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced" class="bg-blue-50 border-t border-blue-100 px-8 py-3">
+                  <div v-if="fieldUi(field).showAdvanced" class="bg-blue-50 border-t border-blue-100 px-8 py-3">
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-3">
                       <!-- Placeholder -->
                       <div>
@@ -348,7 +348,7 @@ const saving = ref(false);
 const previewVisible = ref(true);
 const previewData = ref<Record<string, any>>({});
 
-const componentData = ref<LibraryComponent & { field_schema: { version?: string; type?: string; fields: (FieldDef & { optionsStr?: string; showConditions?: boolean })[] } }>({
+const componentData = ref<LibraryComponent & { field_schema: { version?: string; type?: string; fields: (FieldDef & { optionsStr?: string })[] } }>({
   name: "",
   code: "",
   description: "",
@@ -361,7 +361,7 @@ const componentData = ref<LibraryComponent & { field_schema: { version?: string;
 
 const previewSchema = computed(() => {
   const fields = componentData.value.field_schema.fields.map((f) => {
-    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean };
+    const clean = { ...f } as FieldDef & { optionsStr?: string };
     if (clean.optionsStr) {
       clean.options = clean.optionsStr
         .split(",")
@@ -369,7 +369,7 @@ const previewSchema = computed(() => {
         .filter(Boolean)
         .map((v) => ({ label: v, value: v }));
     }
-    const { optionsStr: _o, showConditions: _s, ...rest } = clean;
+    const { optionsStr: _o, ...rest } = clean;
     return rest as FieldDef;
   });
   return {
@@ -433,6 +433,14 @@ const requiredIfOperatorOptions = [
 
 const allCategories = ref<string[]>([]);
 const categorySuggestions = ref<string[]>([]);
+
+// UI-only open/close state per field — kept out of the draggable array to prevent Sortable duplication
+const fieldUiState = ref<Record<string, { showConditions?: boolean; showAdvanced?: boolean }>>({});
+const fieldUi = (field: FieldDef) => {
+  const uid = (field as any)._uid as string;
+  if (!fieldUiState.value[uid]) fieldUiState.value[uid] = {};
+  return fieldUiState.value[uid];
+};
 
 const filterCategories = (e: { query: string }) => {
   const q = e.query.toLowerCase();
@@ -509,12 +517,12 @@ const autoFillFieldName = (field: FieldDef) => {
 
 const addCondition = (field: FieldDef) => {
   field.conditional = { field: "", operator: "equals", value: "" };
-  (field as FieldDef & { showConditions: boolean }).showConditions = true;
+  fieldUi(field).showConditions = true;
 };
 
 const removeCondition = (field: FieldDef) => {
   delete field.conditional;
-  delete (field as FieldDef & { showConditions?: boolean }).showConditions;
+  fieldUi(field).showConditions = false;
 };
 
 // ─── Dependent options helpers ─────────────────────────────────────────────
@@ -556,13 +564,11 @@ const save = async () => {
   }
 
   const processedFields = componentData.value.field_schema.fields.map((f) => {
-    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean; showAdvanced?: boolean; _uid?: string };
+    const clean = { ...f } as FieldDef & { optionsStr?: string; _uid?: string };
     if (clean.optionsStr) {
       clean.options = clean.optionsStr.split(",").map((s) => s.trim()).filter(Boolean).map((v) => ({ label: v, value: v }));
     }
     delete clean.optionsStr;
-    delete clean.showConditions;
-    delete clean.showAdvanced;
     delete clean._uid;
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean as FieldDef;

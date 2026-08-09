@@ -214,8 +214,17 @@ const doDelete = async () => {
   }
 };
 
-const permanentlyDelete = async () => {
-  if (!componentToDelete.value) return;
+const reactivate = async (comp: LibraryComponent) => {
+  try {
+    await commercialWizardApi.updateSectionLibraryItem(comp.id!, { is_active: true });
+    toast.add({ severity: "success", summary: "Reactivated", detail: `"${comp.name}" is now active.`, life: 2500 });
+    await loadData();
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Could not reactivate component.", life: 3000 });
+  }
+};
+
+const permanentlyDelete = async () => {  if (!componentToDelete.value) return;
   try {
     await commercialWizardApi.permanentlyDeleteSectionLibraryItem(componentToDelete.value.id!);
     toast.add({ severity: "success", summary: "Deleted", detail: "Component permanently deleted.", life: 2500 });
@@ -361,7 +370,8 @@ onMounted(loadData);
                   severity="info"
                 />
               </div>
-              <div v-if="comp.is_active === false" class="border-t border-surface-100 pt-2 flex justify-end">
+              <div v-if="comp.is_active === false" class="border-t border-surface-100 pt-2 flex items-center justify-between gap-2">
+                <Button label="Reactivate" icon="pi pi-check-circle" severity="success" size="small" outlined @click.stop="reactivate(comp)" />
                 <Button label="Permanently Delete" icon="pi pi-trash" severity="danger" size="small" outlined @click.stop="confirmPermanentDelete(comp)" />
               </div>
             </div>
