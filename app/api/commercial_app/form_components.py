@@ -118,8 +118,16 @@ def delete_section_from_library(id):
     component = models.FormComponent.query.get_or_404(id)
     component.is_active = False
     db.session.commit()
-    
     return jsonify({'message': 'Component deactivated successfully'})
+
+
+@commercial_app_bp.route('/section-library/<int:id>/permanent', methods=['DELETE'])
+def permanently_delete_section(id):
+    """Hard delete — removes the component and all step links."""
+    component = models.FormComponent.query.get_or_404(id)
+    db.session.delete(component)
+    db.session.commit()
+    return jsonify({'message': 'Component permanently deleted'})
 
 
 @commercial_app_bp.route('/section-library/<int:id>/usage', methods=['GET'])

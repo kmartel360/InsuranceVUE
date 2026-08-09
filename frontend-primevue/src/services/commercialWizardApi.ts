@@ -296,6 +296,11 @@ export const commercialWizardApi = {
     return api.delete(`/template-management/section-library/${id}`);
   },
 
+  /** Hard-delete a form component — permanent, removes all step links. */
+  permanentlyDeleteSectionLibraryItem(id: number) {
+    return api.delete(`/template-management/section-library/${id}/permanent`);
+  },
+
   /** Alias for getSectionLibraryList — used by admin dashboard stats. */
   getComponents(
     params: { section_type?: string; is_active?: boolean; page?: number; per_page?: number } = {},

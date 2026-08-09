@@ -9,6 +9,7 @@ import Dialog from "primevue/dialog";
 import Tag from "primevue/tag";
 import Skeleton from "primevue/skeleton";
 import Checkbox from "primevue/checkbox";
+import ToggleSwitch from "primevue/toggleswitch";
 import {
   commercialWizardApi,
   type LibraryComponent,
@@ -25,9 +26,11 @@ const components = ref<LibraryComponent[]>([]);
 const search = ref("");
 const categoryFilter = ref<string | null>(null);
 const allCategories = ref<string[]>([]);
+const showInactive = ref(false);
 
 const componentDialog = ref(false);
 const deleteDialog = ref(false);
+const permanentDeleteDialog = ref(false);
 const componentToDelete = ref<LibraryComponent | null>(null);
 
 const componentData = ref<
@@ -109,7 +112,8 @@ const groupedFiltered = computed(() => {
 const loadData = async () => {
   loading.value = true;
   try {
-    const res = await commercialWizardApi.getComponents();
+    const params = showInactive.value ? {} : { is_active: true };
+    const res = await commercialWizardApi.getComponents(params);
     components.value = (res.data.components ?? []).sort((a, b) =>
       (a.category ?? "").localeCompare(b.category ?? "") || a.name.localeCompare(b.name),
     );
@@ -193,6 +197,11 @@ const confirmDelete = (comp: LibraryComponent) => {
   deleteDialog.value = true;
 };
 
+const confirmPermanentDelete = (comp: LibraryComponent) => {
+  componentToDelete.value = comp;
+  permanentDeleteDialog.value = true;
+};
+
 const doDelete = async () => {
   if (!componentToDelete.value) return;
   try {
@@ -202,6 +211,18 @@ const doDelete = async () => {
     await loadData();
   } catch {
     toast.add({ severity: "error", summary: "Error", detail: "Could not delete component.", life: 3000 });
+  }
+};
+
+const permanentlyDelete = async () => {
+  if (!componentToDelete.value) return;
+  try {
+    await commercialWizardApi.permanentlyDeleteSectionLibraryItem(componentToDelete.value.id!);
+    toast.add({ severity: "success", summary: "Deleted", detail: "Component permanently deleted.", life: 2500 });
+    permanentDeleteDialog.value = false;
+    await loadData();
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Could not permanently delete component.", life: 3000 });
   }
 };
 
@@ -282,6 +303,10 @@ onMounted(loadData);
         class="w-48"
         size="small"
       />
+      <div class="flex items-center gap-2 ml-auto">
+        <ToggleSwitch v-model="showInactive" inputId="show-inactive" @update:modelValue="loadData" />
+        <label for="show-inactive" class="text-sm text-surface-600 cursor-pointer select-none">Show inactive</label>
+      </div>
     </div>
 
     <!-- ── Loading ─────────────────────────────────────────────────────────── -->
@@ -317,25 +342,29 @@ onMounted(loadData);
               class="relative flex flex-col gap-2 bg-white border border-surface-200 rounded-xl p-4 hover:border-primary hover:shadow-sm transition-all cursor-pointer"
               @click="openEdit(comp)"
             >
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ comp.name }}</p>
-              <p v-if="comp.display_label" class="text-xs text-primary m-0 mt-0.5 truncate">{{ comp.display_label }}</p>
-              <p v-if="comp.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ comp.description }}</p>
-              <p v-else-if="!comp.display_label" class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ comp.name }}</p>
+                  <p v-if="comp.display_label" class="text-xs text-primary m-0 mt-0.5 truncate">{{ comp.display_label }}</p>
+                  <p v-if="comp.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ comp.description }}</p>
+                  <p v-else-if="!comp.display_label" class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
+                </div>
+                <Button icon="pi pi-eye-slash" severity="warn" text rounded size="small" v-tooltip.top="'Deactivate'" @click.stop="confirmDelete(comp)" />
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <Tag v-if="comp.is_active === false" value="Inactive" severity="warn" />
+                <Tag v-if="comp.category" :value="comp.category" severity="secondary" class="text-[10px]!" />
+                <Tag :value="comp.section_type ?? 'form'" severity="secondary" />
+                <Tag
+                  v-if="comp.field_schema?.fields?.length"
+                  :value="`${comp.field_schema.fields.length} field${comp.field_schema.fields.length !== 1 ? 's' : ''}`"
+                  severity="info"
+                />
+              </div>
+              <div v-if="comp.is_active === false" class="border-t border-surface-100 pt-2 flex justify-end">
+                <Button label="Permanently Delete" icon="pi pi-trash" severity="danger" size="small" outlined @click.stop="confirmPermanentDelete(comp)" />
+              </div>
             </div>
-            <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDelete(comp)" />
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <Tag v-if="comp.category" :value="comp.category" severity="secondary" class="text-[10px]!" />
-            <Tag :value="comp.section_type ?? 'form'" severity="secondary" />
-            <Tag
-              v-if="comp.field_schema?.fields?.length"
-              :value="`${comp.field_schema.fields.length} field${comp.field_schema.fields.length !== 1 ? 's' : ''}`"
-              severity="info"
-            />
-            <Tag v-if="comp.is_active === false" value="Inactive" severity="warn" />
-          </div>
           </div>
         </div>
       </div>
@@ -454,14 +483,23 @@ onMounted(loadData);
     </Dialog>
 
     <!-- ── Delete Confirm ──────────────────────────────────────────────────── -->
-    <Dialog v-model:visible="deleteDialog" header="Delete Component" :style="{ width: '400px' }" modal :draggable="false">
+    <Dialog v-model:visible="deleteDialog" header="Deactivate Component" :style="{ width: '400px' }" modal :draggable="false">
       <p class="text-sm text-surface-700 m-0">
-        Are you sure you want to delete <strong>{{ componentToDelete?.name }}</strong>?
-        Any steps that include this component will lose it.
+        Deactivate <strong>{{ componentToDelete?.name }}</strong>? It will be hidden from the library but not removed. You can permanently delete it afterwards.
       </p>
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="deleteDialog = false" />
-        <Button label="Delete" icon="pi pi-trash" severity="danger" @click="doDelete" />
+        <Button label="Deactivate" icon="pi pi-eye-slash" severity="warn" @click="doDelete" />
+      </template>
+    </Dialog>
+
+    <Dialog v-model:visible="permanentDeleteDialog" header="Permanently Delete Component" :style="{ width: '420px' }" modal :draggable="false">
+      <p class="text-sm text-surface-700 m-0">
+        Permanently delete <strong>{{ componentToDelete?.name }}</strong>? This cannot be undone and will remove all step links.
+      </p>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" text @click="permanentDeleteDialog = false" />
+        <Button label="Permanently Delete" icon="pi pi-trash" severity="danger" @click="permanentlyDelete" />
       </template>
     </Dialog>
   </div>
