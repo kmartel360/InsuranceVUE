@@ -28,9 +28,18 @@
   --color-navy-300: #909eae;
   --color-navy-200: #c9d4dc;
   --color-navy-100: #e8ecf1;
+  /* Vueform Builder code syntax highlight colors (required by @vueform/builder CSS) */
+  --color-code-base: #abb2bf;
+  --color-code-comment: #7f848e;
+  --color-code-green: #98c379;
+  --color-code-blue: #61afef;
+  --color-code-light-purple: #c678dd;
+  --color-code-teal: #56b6c2;
+  --color-code-yellow: #e5c07b;
+  --color-code-orange: #d19a66;
 }
 
-/* ─── App-level custom properties ──────────────────────────────── */
+ ──────────────────────────────── */
 :root {
   --app-sidebar-width: 260px;
   --app-header-height: 64px;

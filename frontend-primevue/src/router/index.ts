@@ -299,6 +299,12 @@ const router = createRouter({
           meta: { title: "Vueform Sandbox", requiresAdmin: true },
         },
         {
+          path: "admin/form-builder",
+          name: "admin-form-builder",
+          component: () => import("@/pages/admin/VueformBuilderPage.vue"),
+          meta: { title: "Form Builder", requiresAdmin: true },
+        },
+        {
           path: "accounts/:clientCode/commercial-applications/:id",
           name: "commercial-application-wizard",
           component: () =>

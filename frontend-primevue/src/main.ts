@@ -8,6 +8,7 @@ import Tooltip from "primevue/tooltip";
 import VueApexCharts from "vue3-apexcharts";
 import Vueform from "@vueform/vueform";
 import vueformConfig from "./vueform.config";
+import VueformBuilder from "@vueform/builder";
 // PrimeVue v4 components not handled by PrimeVueResolver (which still maps v3 names)
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
@@ -48,6 +49,7 @@ app.use(ToastService);
 app.use(ConfirmationService);
 app.use(VueApexCharts);
 app.use(Vueform, vueformConfig);
+app.use(VueformBuilder, {});
 app.directive("tooltip", Tooltip);
 
 // Register PrimeVue v4 components globally (resolver doesn't handle v4 renames)
