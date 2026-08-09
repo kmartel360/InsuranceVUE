@@ -199,6 +199,51 @@ const unlinkComponent = async (comp: RawComponent) => {
   }
 };
 
+// ─── Section-level conditional logic ─────────────────────────────────────────
+
+const sectionCondOperatorOptions = [
+  { label: "Equals", value: "equals" },
+  { label: "Not Equals", value: "not_equals" },
+  { label: "Is True/Yes", value: "truthy" },
+  { label: "Is False/No", value: "falsy" },
+];
+
+const toggleSectionConditional = (comp: RawComponent) => {
+  const c = comp as any;
+  if (!c._showConditional && !comp.conditional_logic) {
+    comp.conditional_logic = { field: "", operator: "equals", value: "" };
+  }
+  c._showConditional = !c._showConditional;
+};
+
+const getSectionConditional = (comp: RawComponent) => {
+  if (!comp.conditional_logic) comp.conditional_logic = { field: "", operator: "equals", value: "" };
+  return comp.conditional_logic!;
+};
+
+const saveSectionConditional = async (comp: RawComponent) => {
+  if (!step.value) return;
+  try {
+    await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: comp.conditional_logic });
+    (comp as any)._showConditional = false;
+    toast.add({ severity: "success", summary: "Saved", detail: "Section condition saved.", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Could not save condition.", life: 3000 });
+  }
+};
+
+const removeSectionConditional = async (comp: RawComponent) => {
+  if (!step.value) return;
+  try {
+    await commercialWizardApi.linkComponent(step.value.id, comp.id, { conditional_logic: null });
+    comp.conditional_logic = null;
+    (comp as any)._showConditional = false;
+    toast.add({ severity: "success", summary: "Removed", detail: "Section condition removed.", life: 2500 });
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Could not remove condition.", life: 3000 });
+  }
+};
+
 // ─── Step edit ─────────────────────────────────────────────────────────────────
 
 const openStepEditDialog = () => {
@@ -289,7 +334,6 @@ const saveComponent = async () => {
     description: componentData.value.description ?? "",
     field_schema: { ...componentData.value.field_schema, fields: processedFields },
     default_props: componentData.value.default_props ?? {},
-    placeholder_map: componentData.value.placeholder_map ?? {},
     is_active: componentData.value.is_active !== false,
   };
 
@@ -466,22 +510,65 @@ onMounted(loadData);
           <div
             v-for="comp in step.children"
             :key="comp.id"
-            class="flex items-center gap-3 bg-white border border-surface-200 rounded-lg px-3 py-2.5 shadow-sm"
+            class="bg-white border border-surface-200 rounded-lg shadow-sm overflow-hidden"
           >
-            <i class="section-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab" />
-            <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
-              <p class="text-xs text-surface-500 m-0 mt-0.5">
-                {{ comp.section_type ?? "form" }}
-                <template v-if="(comp as any).field_schema?.fields?.length">
-                  &middot; {{ (comp as any).field_schema.fields.length }} field(s)
-                </template>
-              </p>
+            <div class="flex items-center gap-3 px-3 py-2.5">
+              <i class="section-drag-handle pi pi-bars text-surface-300 text-sm shrink-0 cursor-grab" />
+              <i class="pi pi-file-edit text-surface-400 text-sm shrink-0" />
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-surface-900 m-0">{{ comp.name }}</p>
+                <p class="text-xs text-surface-500 m-0 mt-0.5">
+                  {{ comp.section_type ?? "form" }}
+                  <template v-if="(comp as any).field_schema?.fields?.length">
+                    &middot; {{ (comp as any).field_schema.fields.length }} field(s)
+                  </template>
+                  <Tag v-if="comp.conditional_logic" value="Conditional" severity="warn" class="ml-1 text-[10px]" />
+                </p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <Button
+                  icon="pi pi-eye"
+                  :severity="comp.conditional_logic ? 'warn' : 'secondary'"
+                  text rounded size="small"
+                  v-tooltip.top="comp.conditional_logic ? 'Edit section condition' : 'Add section condition'"
+                  @click="toggleSectionConditional(comp)"
+                />
+                <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit component definition'" @click="openComponentDialog(comp as LibraryComponent)" />
+                <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from step'" @click="unlinkComponent(comp)" />
+              </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <Button icon="pi pi-pencil" severity="secondary" text rounded size="small" v-tooltip.top="'Edit component definition'" @click="openComponentDialog(comp as LibraryComponent)" />
-              <Button icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Remove from step'" @click="unlinkComponent(comp)" />
+            <!-- Section conditional row -->
+            <div v-if="(comp as any)._showConditional" class="bg-amber-50 border-t border-amber-100 px-4 py-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <i class="pi pi-eye-slash text-amber-500 text-xs" />
+                <span class="text-xs font-semibold text-amber-700">Show section only when:</span>
+                <InputText
+                  v-model="getSectionConditional(comp).field"
+                  placeholder="Field key…"
+                  class="text-xs!"
+                  size="small"
+                  style="width: 160px"
+                />
+                <Select
+                  v-model="getSectionConditional(comp).operator"
+                  :options="sectionCondOperatorOptions"
+                  option-label="label"
+                  option-value="value"
+                  class="text-xs!"
+                  size="small"
+                  style="width: 130px"
+                />
+                <InputText
+                  v-if="!['truthy', 'falsy'].includes(getSectionConditional(comp).operator ?? '')"
+                  v-model="getSectionConditional(comp).value"
+                  placeholder="e.g. Yes"
+                  class="text-xs!"
+                  size="small"
+                  style="width: 120px"
+                />
+                <Button label="Save" icon="pi pi-check" size="small" @click="saveSectionConditional(comp)" />
+                <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeSectionConditional(comp)" />
+              </div>
             </div>
           </div>
         </VueDraggable>

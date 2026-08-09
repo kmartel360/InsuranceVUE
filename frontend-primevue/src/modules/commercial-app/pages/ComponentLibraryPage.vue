@@ -3,7 +3,6 @@ import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import InputText from "primevue/inputtext";
-import Textarea from "primevue/textarea";
 import Select from "primevue/select";
 import Button from "primevue/button";
 import Dialog from "primevue/dialog";
@@ -24,6 +23,8 @@ const router = useRouter();
 const loading = ref(true);
 const components = ref<LibraryComponent[]>([]);
 const search = ref("");
+const categoryFilter = ref<string | null>(null);
+const allCategories = ref<string[]>([]);
 
 const componentDialog = ref(false);
 const deleteDialog = ref(false);
@@ -78,13 +79,17 @@ const operatorOptions = [
 
 const filtered = computed(() => {
   const q = search.value.toLowerCase();
-  if (!q) return components.value;
-  return components.value.filter(
-    (c) =>
+  return components.value.filter((c) => {
+    if (categoryFilter.value && c.category !== categoryFilter.value) return false;
+    if (!q) return true;
+    return (
       c.name.toLowerCase().includes(q) ||
+      (c.display_label ?? "").toLowerCase().includes(q) ||
       (c.code ?? "").toLowerCase().includes(q) ||
-      (c.section_type ?? "").toLowerCase().includes(q),
-  );
+      (c.category ?? "").toLowerCase().includes(q) ||
+      (c.section_type ?? "").toLowerCase().includes(q)
+    );
+  });
 });
 
 // ─── Data loading ──────────────────────────────────────────────────────────────
@@ -94,8 +99,9 @@ const loadData = async () => {
   try {
     const res = await commercialWizardApi.getComponents();
     components.value = (res.data.components ?? []).sort((a, b) =>
-      a.name.localeCompare(b.name),
+      (a.category ?? "").localeCompare(b.category ?? "") || a.name.localeCompare(b.name),
     );
+    allCategories.value = (res.data as any).categories ?? [];
   } catch {
     toast.add({ severity: "error", summary: "Load failed", detail: "Could not load components.", life: 4000 });
   } finally {
@@ -146,7 +152,6 @@ const saveComponent = async () => {
     description: componentData.value.description ?? "",
     field_schema: { ...componentData.value.field_schema, fields: processedFields },
     default_props: componentData.value.default_props ?? {},
-    placeholder_map: componentData.value.placeholder_map ?? {},
     is_active: componentData.value.is_active !== false,
   };
 
@@ -250,10 +255,22 @@ onMounted(loadData);
       <Button label="New Component" icon="pi pi-plus" size="small" @click="openCreate" />
     </div>
 
-    <!-- ── Search ──────────────────────────────────────────────────────────── -->
-    <div class="relative shrink-0 max-w-sm">
-      <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
-      <InputText v-model="search" placeholder="Search components..." class="w-full pl-8!" size="small" />
+    <!-- ── Search + Filter ──────────────────────────────────────────────────── -->
+    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+      <div class="relative flex-1 min-w-48 max-w-sm">
+        <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-400 text-xs z-10" />
+        <InputText v-model="search" placeholder="Search components..." class="w-full pl-8!" size="small" />
+      </div>
+      <Select
+        v-model="categoryFilter"
+        :options="[{ label: 'All Categories', value: null }, ...allCategories.map(c => ({ label: c, value: c }))]"
+        option-label="label"
+        option-value="value"
+        placeholder="All Categories"
+        class="w-48"
+        size="small"
+        show-clear
+      />
     </div>
 
     <!-- ── Loading ─────────────────────────────────────────────────────────── -->
@@ -289,12 +306,14 @@ onMounted(loadData);
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1 min-w-0">
               <p class="text-sm font-semibold text-surface-900 m-0 truncate">{{ comp.name }}</p>
+              <p v-if="comp.display_label" class="text-xs text-primary m-0 mt-0.5 truncate">{{ comp.display_label }}</p>
               <p v-if="comp.description" class="text-xs text-surface-500 m-0 mt-0.5 line-clamp-2">{{ comp.description }}</p>
-              <p v-else class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
+              <p v-else-if="!comp.display_label" class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
             </div>
             <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Delete'" @click.stop="confirmDelete(comp)" />
           </div>
           <div class="flex items-center gap-2 flex-wrap">
+            <Tag v-if="comp.category" :value="comp.category" severity="secondary" class="text-[10px]!" />
             <Tag :value="comp.section_type ?? 'form'" severity="secondary" />
             <Tag
               v-if="comp.field_schema?.fields?.length"

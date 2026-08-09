@@ -1,3 +1,5 @@
+import { showApiError } from "@/utils/globalErrorHandler";
+
 import axios, { type AxiosInstance, type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { Capacitor } from "@capacitor/core";
 
@@ -97,7 +99,7 @@ type RetryConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
 api.interceptors.response.use(
   (res) => res,
-  async (error: AxiosError<{ error?: string; message?: string }>) => {
+  async (error: AxiosError<{ error?: string; message?: string; errors?: unknown }>) => {
     if (error.response?.status === 409) {
       return Promise.reject({ type: "VERSION_CONFLICT", ...error.response.data });
     }
@@ -114,7 +116,20 @@ api.interceptors.response.use(
       url.includes("/auth/verify") ||
       url.includes("/auth/refresh");
 
-    if (skipRefresh) return Promise.reject(error);
+    if (skipRefresh) {
+      // Log + toast every non-auth, non-conflict error so they surface in the UI
+      const status = error.response?.status;
+      if (status !== 401) {
+        const data = error.response?.data as Record<string, unknown> | undefined;
+        const detail: string =
+          data?.errors
+            ? JSON.stringify(data.errors)
+            : (data?.message as string) ?? (data?.error as string) ?? error.message ?? "Unknown error";
+        console.error(`[API ${status ?? "network"} error]`, url, error.response?.data ?? error.message);
+        showApiError(status, url, detail, error.response?.data);
+      }
+      return Promise.reject(error);
+    }
 
     // Another refresh is already in-flight — queue this request
     if (_isRefreshing) {

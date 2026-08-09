@@ -21,37 +21,33 @@ from app.api.commercial_app import commercial_app_bp
 
 @commercial_app_bp.route('/section-library', methods=['GET'])
 def list_sections_library():
-    """
-    List all components in the library.
-    
-    Query Parameters:
-    - section_type: Filter by type (form, table, repeater, conditional)
-    - is_active: Filter by active status
-    - page, limit: Pagination
-    """
     section_type = request.args.get('section_type')
+    category = request.args.get('category')
     is_active = request.args.get('is_active')
     page = request.args.get('page', 1, type=int)
-    limit = request.args.get('limit', 50, type=int)
-    
+    limit = request.args.get('limit', 200, type=int)
+
     query = models.FormComponent.query
-    
+
     if section_type:
         query = query.filter_by(section_type=section_type)
-    
+    if category:
+        query = query.filter_by(category=category)
     if is_active is not None:
         query = query.filter_by(is_active=is_active.lower() == 'true')
-    
+
     total = query.count()
-    components = query.order_by(models.FormComponent.code).offset((page - 1) * limit).limit(limit).all()
-    
+    components = query.order_by(models.FormComponent.category, models.FormComponent.name).offset((page - 1) * limit).limit(limit).all()
+
+    # Return distinct categories for the filter UI
+    all_categories = [r[0] for r in db.session.query(models.FormComponent.category).filter(
+        models.FormComponent.category.isnot(None)
+    ).distinct().order_by(models.FormComponent.category).all()]
+
     schema = FormComponentListSchema()
-    return jsonify(schema.dump({
-        'components': components,
-        'total': total,
-        'page': page,
-        'limit': limit
-    }))
+    result = schema.dump({'components': components, 'total': total, 'page': page, 'limit': limit})
+    result['categories'] = all_categories
+    return jsonify(result)
 
 
 @commercial_app_bp.route('/section-library/<int:id>', methods=['GET'])
@@ -70,6 +66,16 @@ def create_section_in_library():
     try:
         data = request.get_json()
         current_app.logger.info(f"[create_section_in_library] payload keys: {list(data.keys()) if data else None}")
+
+        # Ensure code uniqueness by appending _2, _3, etc.
+        base_code = (data.get('code') or '').strip()
+        unique_code = base_code
+        suffix = 2
+        while models.FormComponent.query.filter_by(code=unique_code).first():
+            unique_code = f"{base_code}_{suffix}"
+            suffix += 1
+        data['code'] = unique_code
+
         component = schema.load(data)
         db.session.add(component)
         db.session.commit()

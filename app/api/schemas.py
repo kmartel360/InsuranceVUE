@@ -1211,28 +1211,28 @@ class FormComponentSchema(ma.SQLAlchemySchema):
     class Meta:
         model = models.FormComponent
         load_instance = True
-    
+        unknown = EXCLUDE
+
     id = ma.auto_field(dump_only=True)
     code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
+    display_label = ma.auto_field(allow_none=True)
+    category = ma.auto_field(allow_none=True)
     description = ma.auto_field()
-    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional']))
+    section_type = ma.auto_field(validate=validate.OneOf(['form', 'form_group', 'table', 'repeater', 'conditional', 'checkbox_group']))
     vue_component_name = ma.auto_field()
-    field_schema = fields.Raw(required=True)  # JSON object defining fields
-    placeholder_map = fields.Raw()  # JSON object mapping fields to placeholders
+    field_schema = fields.Raw(required=True)
     usage_count = ma.auto_field(dump_only=True)
-    used_in_components = fields.Raw(dump_only=True)  # JSON array of section codes
+    used_in_components = fields.Raw(dump_only=True)
     icon = ma.auto_field()
-    default_props = fields.Raw()  # JSON object
+    default_props = fields.Raw(allow_none=True)
     is_active = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
-    
-    # Calculated field for component reusability info
+
     reusability_info = fields.Method('get_reusability_info', dump_only=True)
-    
+
     def get_reusability_info(self, obj):
-        """Return information about where this component is used"""
         return {
             'usage_count': obj.usage_count or 0,
             'is_reusable': (obj.usage_count or 0) > 1,
@@ -1270,7 +1270,6 @@ class WizardStepSchema(ma.SQLAlchemySchema):
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
     category = ma.auto_field(validate=validate.Length(max=100))
-    placeholder_map = fields.Raw(allow_none=True)  # JSON object
     depends_on_components = fields.Raw(allow_none=True)  # JSON array of step codes
     icon = ma.auto_field()
     order_priority = ma.auto_field()

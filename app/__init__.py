@@ -119,6 +119,16 @@ def create_app(config_object=Config):
     # Register auth middleware to load user from JWT token on every request
     app.before_request(load_user_from_token)
 
+    from werkzeug.exceptions import HTTPException
+    from flask import jsonify as _jsonify
+
+    @app.errorhandler(Exception)
+    def handle_unhandled_exception(e):
+        if isinstance(e, HTTPException):
+            return e
+        app.logger.error("Unhandled exception: %s", str(e), exc_info=True)
+        return _jsonify({'success': False, 'error': 'Internal Server Error', 'message': str(e)}), 500
+
     @app.before_request
     def handle_api_preflight():
         """Return a successful CORS preflight response for API requests before route resolution."""

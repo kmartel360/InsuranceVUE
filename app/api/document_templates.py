@@ -29,10 +29,12 @@ from app.api.schemas import (
 )
 import models
 from app.services.template_engine import TemplateEngine, extract_placeholders_from_file
+from app.api.utils import register_error_handlers
 
 
 # Create blueprint
 document_templates_bp = Blueprint('document_templates', __name__, url_prefix='/api/template-management')
+register_error_handlers(document_templates_bp)
 
 
 @document_templates_bp.before_request

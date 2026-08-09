@@ -56,6 +56,9 @@
     <!-- Global toast -->
     <Toast position="bottom-right" />
 
+    <!-- Global error dialog -->
+    <ApiErrorDialog />
+
     <!-- Global confirm dialog -->
     <ConfirmDialog />
   </div>
@@ -66,6 +69,7 @@ import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Toast from "primevue/toast";
 import ConfirmDialog from "primevue/confirmdialog";
+import ApiErrorDialog from "@/components/ApiErrorDialog.vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import AppTabBar from "@/components/layout/AppTabBar.vue";

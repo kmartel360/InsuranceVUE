@@ -7,19 +7,25 @@
           <p class="text-sm text-surface-500 pb-1.5 m-0" v-html="field.label" />
         </template>
 
+        <!-- Heading -->
+        <template v-else-if="field.type === 'heading'">
+          <h3 class="text-base font-semibold text-surface-800 m-0" v-html="field.label" />
+        </template>
+
         <!-- Switch (ToggleSwitch) -->
         <template v-else-if="(field as any).type === 'switch'">
           <div class="flex items-center gap-2 mt-1">
             <ToggleSwitch
               :inputId="`field-${fieldKey(field)}`"
               :modelValue="getFieldValue(field)"
+              :disabled="(field as any).readonly"
               @update:modelValue="setFieldValue(field, $event)"
             />
             <label
               :for="`field-${fieldKey(field)}`"
               class="text-sm text-surface-700 cursor-pointer"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
           <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
@@ -34,13 +40,14 @@
               :inputId="`field-${fieldKey(field)}`"
               :modelValue="getFieldValue(field)"
               binary
+              :disabled="(field as any).readonly"
               @update:modelValue="setFieldValue(field, $event)"
             />
             <label
               :for="`field-${fieldKey(field)}`"
               class="text-sm text-surface-700 cursor-pointer"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
           <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
@@ -53,7 +60,7 @@
           <div class="flex flex-col gap-2">
             <fieldset v-if="field.options?.length" class="border-0 p-0 m-0">
               <legend class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-                <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+                <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
               </legend>
               <div class="flex flex-wrap gap-3">
                 <div
@@ -87,7 +94,7 @@
                 :for="`field-${fieldKey(field)}`"
                 class="text-sm text-surface-700 cursor-pointer"
               >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
               </label>
             </div>
           </div>
@@ -100,11 +107,11 @@
         <template v-else-if="field.type === 'radio'">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
             <div class="flex flex-wrap gap-4 mt-1">
               <div
-                v-for="opt in normalizeOptions(field.options ?? [])"
+                v-for="opt in getFieldOptions(field)"
                 :key="opt.value"
                 class="flex items-center gap-2"
               >
@@ -112,6 +119,7 @@
                   :inputId="`field-${fieldKey(field)}-${opt.value}`"
                   :modelValue="getFieldValue(field)"
                   :value="opt.value"
+                  :disabled="(field as any).readonly"
                   @update:modelValue="setFieldValue(field, $event)"
                 />
                 <label
@@ -135,15 +143,16 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
             <Select
               :inputId="`field-${fieldKey(field)}`"
               :modelValue="getFieldValue(field)"
-              :options="normalizeOptions(field.options ?? [])"
+              :options="getFieldOptions(field)"
               optionLabel="label"
               optionValue="value"
               :placeholder="field.placeholder ?? 'Select…'"
+              :disabled="(field as any).readonly"
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
             />
@@ -160,12 +169,13 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
             <Textarea
               :id="`field-${fieldKey(field)}`"
               :modelValue="getFieldValue(field)"
               :placeholder="field.placeholder ?? ''"
+              :disabled="(field as any).readonly"
               rows="4"
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
@@ -183,13 +193,14 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
             <DatePicker
               :inputId="`field-${fieldKey(field)}`"
               :modelValue="getFieldValue(field)"
               dateFormat="yy-mm-dd"
               :placeholder="field.placeholder ?? 'YYYY-MM-DD'"
+              :disabled="(field as any).readonly"
               showIcon
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
@@ -207,7 +218,7 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
             <InputNumber
               :inputId="`field-${fieldKey(field)}`"
@@ -218,6 +229,7 @@
               :useGrouping="field.type === 'currency'"
               :minFractionDigits="field.type === 'currency' ? 2 : 0"
               :maxFractionDigits="field.type === 'currency' ? 2 : 0"
+              :disabled="(field as any).readonly"
               class="w-full"
               inputClass="w-full"
               @update:modelValue="setFieldValue(field, $event)"
@@ -251,29 +263,60 @@
               :for="`field-${fieldKey(field)}`"
               class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
             >
-              <span v-html="field.label" /><span v-if="field.required" class="text-red-500 ml-0.5">*</span>
+              <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
-            <div v-if="field.prefix || field.suffix" class="p-inputgroup w-full">
-              <span v-if="field.prefix" class="p-inputgroup-addon">{{ field.prefix }}</span>
+            <!-- Masked input (phone / postal) -->
+            <template v-if="(field as any).mask === 'phone' || (field as any).mask === 'postal'">
+              <div v-if="field.prefix || field.suffix" class="p-inputgroup w-full">
+                <span v-if="field.prefix" class="p-inputgroup-addon">{{ field.prefix }}</span>
+                <InputMask
+                  :id="`field-${fieldKey(field)}`"
+                  :modelValue="getFieldValue(field)"
+                  :mask="(field as any).mask === 'phone' ? '(999) 999-9999' : 'a9a 9a9'"
+                  :placeholder="field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')"
+                  :disabled="(field as any).readonly"
+                  class="w-full"
+                  @update:modelValue="setFieldValue(field, $event)"
+                />
+                <span v-if="field.suffix" class="p-inputgroup-addon">{{ field.suffix }}</span>
+              </div>
+              <InputMask
+                v-else
+                :id="`field-${fieldKey(field)}`"
+                :modelValue="getFieldValue(field)"
+                :mask="(field as any).mask === 'phone' ? '(999) 999-9999' : 'a9a 9a9'"
+                :placeholder="field.placeholder ?? ((field as any).mask === 'phone' ? '(999) 999-9999' : 'A9A 9A9')"
+                :disabled="(field as any).readonly"
+                class="w-full"
+                @update:modelValue="setFieldValue(field, $event)"
+              />
+            </template>
+            <!-- Standard input -->
+            <template v-else>
+              <div v-if="field.prefix || field.suffix" class="p-inputgroup w-full">
+                <span v-if="field.prefix" class="p-inputgroup-addon">{{ field.prefix }}</span>
+                <InputText
+                  :id="`field-${fieldKey(field)}`"
+                  :modelValue="getFieldValue(field)"
+                  :type="fieldInputType(field)"
+                  :placeholder="field.placeholder ?? ''"
+                  :disabled="(field as any).readonly"
+                  class="w-full"
+                  @update:modelValue="setFieldValue(field, $event)"
+                />
+                <span v-if="field.suffix" class="p-inputgroup-addon">{{ field.suffix }}</span>
+              </div>
               <InputText
+                v-else
                 :id="`field-${fieldKey(field)}`"
                 :modelValue="getFieldValue(field)"
                 :type="fieldInputType(field)"
                 :placeholder="field.placeholder ?? ''"
+                :disabled="(field as any).readonly"
                 class="w-full"
                 @update:modelValue="setFieldValue(field, $event)"
               />
-              <span v-if="field.suffix" class="p-inputgroup-addon">{{ field.suffix }}</span>
-            </div>
-            <InputText
-              v-else
-              :id="`field-${fieldKey(field)}`"
-              :modelValue="getFieldValue(field)"
-              :type="fieldInputType(field)"
-              :placeholder="field.placeholder ?? ''"
-              class="w-full"
-              @update:modelValue="setFieldValue(field, $event)"
-            />
+            </template>
             <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
@@ -293,6 +336,7 @@ import Textarea from "primevue/textarea";
 import DatePicker from "primevue/datepicker";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
+import InputMask from "primevue/inputmask";
 import ToggleSwitch from "primevue/toggleswitch";
 import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 
@@ -330,29 +374,27 @@ function fieldHint(field: FormField): string | undefined {
   return (field as any).hint ?? (field as any).helper;
 }
 
-// ─── Grid column classes  ────────────────────────────────────────────────────
-// Static map — Tailwind v4 can't detect dynamically interpolated class names.
+// ─── Grid column + offset classes ───────────────────────────────────────────
+// All class names must be static strings — Tailwind v4 cannot detect interpolated names.
 
-const SPAN_CLASS: Record<number, string> = {
-  1: "col-span-12 sm:col-span-1",
-  2: "col-span-12 sm:col-span-2",
-  3: "col-span-12 sm:col-span-3",
-  4: "col-span-12 sm:col-span-4",
-  5: "col-span-12 sm:col-span-5",
-  6: "col-span-12 sm:col-span-6",
-  7: "col-span-12 sm:col-span-7",
-  8: "col-span-12 sm:col-span-8",
-  9: "col-span-12 sm:col-span-9",
-  10: "col-span-12 sm:col-span-10",
-  11: "col-span-12 sm:col-span-11",
-  12: "col-span-12",
-};
+const SM:   Record<number, string> = { 1:"sm:col-span-1",2:"sm:col-span-2",3:"sm:col-span-3",4:"sm:col-span-4",5:"sm:col-span-5",6:"sm:col-span-6",7:"sm:col-span-7",8:"sm:col-span-8",9:"sm:col-span-9",10:"sm:col-span-10",11:"sm:col-span-11",12:"sm:col-span-12" };
+const MD:   Record<number, string> = { 1:"md:col-span-1",2:"md:col-span-2",3:"md:col-span-3",4:"md:col-span-4",5:"md:col-span-5",6:"md:col-span-6",7:"md:col-span-7",8:"md:col-span-8",9:"md:col-span-9",10:"md:col-span-10",11:"md:col-span-11",12:"md:col-span-12" };
+const LG:   Record<number, string> = { 1:"lg:col-span-1",2:"lg:col-span-2",3:"lg:col-span-3",4:"lg:col-span-4",5:"lg:col-span-5",6:"lg:col-span-6",7:"lg:col-span-7",8:"lg:col-span-8",9:"lg:col-span-9",10:"lg:col-span-10",11:"lg:col-span-11",12:"lg:col-span-12" };
+const OFFSET: Record<number, string> = { 1:"col-start-1",2:"col-start-2",3:"col-start-3",4:"col-start-4",5:"col-start-5",6:"col-start-6",7:"col-start-7",8:"col-start-8",9:"col-start-9",10:"col-start-10",11:"col-start-11",12:"col-start-12" };
 
 function fieldColClass(field: FormField): string {
   if (field.type === "break" || field.type === "divider") return "col-span-12";
-  // DB uses 'cols' on some records, 'md' on others; 'width' is a further alias
-  const span = field.md ?? field.width ?? (field as any).cols ?? 12;
-  return SPAN_CLASS[span] ?? "col-span-12";
+  const f = field as any;
+  const md = field.md ?? field.width ?? f.cols ?? 12;
+  const sm = f.sm as number | undefined;
+  const lg = f.lg as number | undefined;
+  const offset = f.offset as number | undefined;
+  const parts: string[] = ["col-span-12"];
+  if (sm) parts.push(SM[sm] ?? "");
+  if (md < 12 || sm || lg) parts.push(MD[md] ?? "");
+  if (lg) parts.push(LG[lg] ?? "");
+  if (offset) parts.push(OFFSET[offset] ?? "");
+  return parts.filter(Boolean).join(" ");
 }
 
 // ─── Field visibility ────────────────────────────────────────────────────────
@@ -371,6 +413,31 @@ function isFieldVisible(field: FormField): boolean {
   if (op === "truthy") return !!controlValue && controlValue !== "No" && controlValue !== "no";
   if (op === "falsy") return !controlValue || controlValue === "No" || controlValue === "no";
   return true;
+}
+
+// ─── Required-if ────────────────────────────────────────────────────────────
+
+function isFieldRequired(field: FormField): boolean {
+  if (field.required) return true;
+  const ri = field.required_if;
+  if (!ri) return false;
+  const controlValue = getValue(ri.field);
+  const op = ri.operator ?? "equals";
+  if (op === "equals") return String(controlValue) === String(ri.value);
+  if (op === "truthy") return !!controlValue && controlValue !== "No";
+  if (op === "falsy") return !controlValue || controlValue === "No";
+  return false;
+}
+
+// ─── Dependent options ───────────────────────────────────────────────────────
+
+function getFieldOptions(field: FormField): Array<{ label: string; value: string }> {
+  const dep = field.dependent_options;
+  if (dep?.control_field && dep?.map) {
+    const ctrlVal = String(getValue(dep.control_field) ?? "");
+    if (ctrlVal && dep.map[ctrlVal]) return normalizeOptions(dep.map[ctrlVal]);
+  }
+  return normalizeOptions(field.options ?? []);
 }
 
 const visibleFields = computed(() => (props.schema.fields ?? []).filter(isFieldVisible));

@@ -2275,10 +2275,12 @@ class FormComponent(db.Model):
     Renamed from SectionLibrary for clarity.
     """
     __tablename__ = "commapp_form_components"
-    
+
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(100), unique=True, nullable=False, index=True)
     name = db.Column(db.String(200), nullable=False)
+    display_label = db.Column(db.String(200))  # label shown inside the application form
+    category = db.Column(db.String(100), index=True)  # for grouping in the library
     description = db.Column(db.Text)
     section_type = db.Column(db.String(50), index=True)  # 'form', 'table', 'repeater', 'conditional'
     

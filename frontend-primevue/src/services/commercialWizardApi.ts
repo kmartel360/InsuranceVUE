@@ -38,17 +38,35 @@ export interface FormField {
     | "radio"
     | "textarea"
     | "select"
+    | "switch"
     | "label"
+    | "heading"
     | "break"
     | "divider";
   required?: boolean;
-  md?: number; // column span 1–12 (primary — matches backend storage)
+  /** Column span at the sm breakpoint (≥640 px). Mobile is always col-span-12. */
+  sm?: number;
+  /** Column span at the md breakpoint (≥768 px) — primary width used by the builder. */
+  md?: number;
+  /** Column span at the lg breakpoint (≥1024 px). */
+  lg?: number;
+  /** col-start offset (1–12). Shifts field right by N columns. */
+  offset?: number;
   width?: number; // alias for md
   name?: string; // backend alias for key
   placeholder?: string;
+  helper?: string; // caption below the field
+  default?: any; // pre-filled value; use "{{current_date}}" for today's date
+  readonly?: boolean; // disables input
+  mask?: "phone" | "date" | "postal"; // input mask for tel/text fields
   options?: Array<{ label: string; value: string }>;
-  conditional?: { field: string; operator?: string; value: string }; // primary — matches backend storage
+  /** Conditional visibility rule for this field. */
+  conditional?: { field: string; operator?: string; value: string };
   visible_if?: { field: string; value: any }; // alias for conditional
+  /** Field is only required when this condition is met. */
+  required_if?: { field: string; operator?: string; value: string };
+  /** Dynamic options — options change based on another field's value. */
+  dependent_options?: { control_field: string; map: Record<string, Array<{ label: string; value: string }>> };
   prefix?: string;
   suffix?: string;
 }
@@ -58,6 +76,8 @@ export interface FormComponent {
   id: number;
   code: string;
   name: string;
+  display_label?: string;
+  category?: string;
   description?: string;
   section_type:
     | "form"
@@ -79,7 +99,6 @@ export interface FormComponent {
     columns?: FormField[];
   };
   default_props?: Record<string, unknown>;
-  placeholder_map?: Record<string, string>;
   icon?: string;
   is_active: boolean;
 }
@@ -87,6 +106,7 @@ export interface FormComponent {
 /** Paginated list response from GET /section-library */
 interface SectionLibraryListResponse {
   components: FormComponent[];
+  categories: string[];
   total: number;
   page: number;
   limit: number;
@@ -106,12 +126,20 @@ export interface RawStep {
   is_active?: boolean;
 }
 
+/** A section-level conditional: show the entire component only when this is satisfied. */
+export interface ConditionalLogic {
+  field: string;
+  operator?: "equals" | "not_equals" | "truthy" | "falsy";
+  value?: string;
+}
+
 export interface RawComponent {
   id: number;
   name: string;
   section_type?: string;
   code?: string;
   is_active?: boolean;
+  conditional_logic?: ConditionalLogic | null;
 }
 
 export interface WizardConfigStep {
@@ -281,7 +309,7 @@ export const commercialWizardApi = {
   linkComponent(
     stepId: number,
     sectionId: number,
-    config: { order_position?: number; is_required?: boolean } = {},
+    config: { order_position?: number; is_required?: boolean; conditional_logic?: ConditionalLogic | null } = {},
   ) {
     return api.post(`/template-management/components/${stepId}/sections/${sectionId}`, config);
   },

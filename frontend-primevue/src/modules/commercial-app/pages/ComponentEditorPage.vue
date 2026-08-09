@@ -35,8 +35,26 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
-              <InputText v-model="componentData.name" class="w-full" placeholder="Component name" />
+              <InputText v-model="componentData.name" class="w-full" placeholder="Internal name (for organizing the library)" />
             </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Application Label</label>
+              <InputText v-model="componentData.display_label" class="w-full" placeholder="Label shown in the form (e.g. Liability Coverage)" />
+              <p class="text-[10px] text-surface-400 mt-0.5 m-0">Shown as the section header in the actual application</p>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
+              <AutoComplete
+                v-model="componentData.category"
+                :suggestions="categorySuggestions"
+                @complete="filterCategories"
+                placeholder="e.g. Liability, Property, General"
+                class="w-full"
+                :pt="{ root: { class: 'w-full' }, input: { class: 'w-full' } }"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Code</label>
               <InputText v-model="componentData.code" class="w-full" placeholder="auto-generated" :disabled="!isNew" />
@@ -136,6 +154,13 @@
                         @click="(field as FieldDef & { showConditions?: boolean }).showConditions = !(field as FieldDef & { showConditions?: boolean }).showConditions"
                       />
                       <Button v-else icon="pi pi-eye" severity="secondary" text rounded size="small" v-tooltip.top="'Add visibility rule'" @click="addCondition(field)" />
+                      <Button
+                        icon="pi pi-sliders-h"
+                        :severity="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced ? 'primary' : 'secondary'"
+                        text rounded size="small"
+                        v-tooltip.top="'Advanced options'"
+                        @click="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced = !(field as FieldDef & { showAdvanced?: boolean }).showAdvanced"
+                      />
                       <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="removeField(idx)" />
                     </div>
                   </div>
@@ -149,6 +174,113 @@
                       <Select v-model="field.conditional.operator" :options="operatorOptions" option-label="label" option-value="value" class="text-xs!" size="small" style="width: 130px" />
                       <InputText v-if="!['truthy', 'falsy'].includes(field.conditional.operator ?? '')" v-model="field.conditional.value" placeholder="e.g. Yes" class="text-xs!" size="small" style="width: 120px" />
                       <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove condition'" @click="removeCondition(field)" />
+                    </div>
+                  </div>
+
+                  <!-- Advanced options panel -->
+                  <div v-if="(field as FieldDef & { showAdvanced?: boolean }).showAdvanced" class="bg-blue-50 border-t border-blue-100 px-8 py-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-3">
+                      <!-- Placeholder -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Placeholder</p>
+                        <InputText v-model="(field as any).placeholder" class="w-full text-xs!" size="small" placeholder="e.g. Enter name…" />
+                      </div>
+                      <!-- Helper text -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Helper Text</p>
+                        <InputText v-model="(field as any).helper" class="w-full text-xs!" size="small" placeholder="Caption below field" />
+                      </div>
+                      <!-- Default value -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Default Value</p>
+                        <InputText v-model="(field as any).default" class="w-full text-xs!" size="small" placeholder="e.g. Yes or {{current_date}}" />
+                      </div>
+                      <!-- Input mask (text/tel only) -->
+                      <div v-if="['text', 'tel'].includes(field.type)">
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Input Mask</p>
+                        <Select v-model="(field as any).mask" :options="maskOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      </div>
+                      <!-- Read-only -->
+                      <div class="flex flex-col justify-between">
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Read-only</p>
+                        <div class="flex items-center h-8">
+                          <Checkbox v-model="(field as any).readonly" :binary="true" />
+                        </div>
+                      </div>
+                      <!-- sm width -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Width sm (mobile)</p>
+                        <Select v-model="(field as any).sm" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      </div>
+                      <!-- lg width -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Width lg (desktop)</p>
+                        <Select v-model="(field as any).lg" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      </div>
+                      <!-- Offset -->
+                      <div>
+                        <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Offset (col-start)</p>
+                        <Select v-model="(field as any).offset" :options="offsetOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                      </div>
+                    </div>
+
+                    <!-- Required-if -->
+                    <div class="border-t border-blue-100 pt-2">
+                      <div class="flex items-center gap-2 mb-1">
+                        <i class="pi pi-asterisk text-blue-500 text-xs" />
+                        <span class="text-xs font-semibold text-blue-700">Required when:</span>
+                        <Button
+                          v-if="!(field as any).required_if"
+                          label="Add"
+                          icon="pi pi-plus"
+                          severity="secondary"
+                          text
+                          size="small"
+                          @click="(field as any).required_if = { field: '', operator: 'equals', value: '' }"
+                        />
+                      </div>
+                      <div v-if="(field as any).required_if" class="flex items-center gap-2 flex-wrap">
+                        <Select v-model="(field as any).required_if.field" :options="getFieldsBeforeIndex(idx)" option-label="label" option-value="value" placeholder="Field…" class="text-xs!" size="small" style="width: 160px" />
+                        <Select v-model="(field as any).required_if.operator" :options="requiredIfOperatorOptions" option-label="label" option-value="value" class="text-xs!" size="small" style="width: 130px" />
+                        <InputText v-if="!['truthy', 'falsy'].includes((field as any).required_if?.operator ?? '')" v-model="(field as any).required_if.value" placeholder="e.g. Yes" class="text-xs!" size="small" style="width: 120px" />
+                        <Button icon="pi pi-trash" severity="danger" text rounded size="small" v-tooltip.top="'Remove required-if'" @click="delete (field as any).required_if" />
+                      </div>
+                    </div>
+
+                    <!-- Dependent options (select / radio) -->
+                    <div v-if="['select', 'radio'].includes(field.type)" class="border-t border-blue-100 pt-2 mt-2">
+                      <div class="flex items-center gap-2 mb-1">
+                        <i class="pi pi-list text-blue-500 text-xs" />
+                        <span class="text-xs font-semibold text-blue-700">Dependent options:</span>
+                        <span class="text-[10px] text-surface-400">(options change based on another field)</span>
+                      </div>
+                      <div class="flex items-start gap-3 flex-wrap">
+                        <div>
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Control field</p>
+                          <Select
+                            :modelValue="(field as any).dependent_options?.control_field"
+                            :options="getFieldsBeforeIndex(idx)"
+                            option-label="label"
+                            option-value="value"
+                            placeholder="Field…"
+                            class="text-xs!"
+                            size="small"
+                            style="width: 160px"
+                            @update:modelValue="setDependentControlField(field, $event)"
+                          />
+                        </div>
+                        <div class="flex-1">
+                          <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Options map (JSON)</p>
+                          <Textarea
+                            :modelValue="getDependentOptionsJson(field)"
+                            rows="4"
+                            placeholder='{"Ontario": ["Toronto", "Ottawa"], "Quebec": ["Montreal"]}'
+                            class="w-full text-xs font-mono!"
+                            @update:modelValue="setDependentOptionsJson(field, $event as string)"
+                          />
+                          <p class="text-[10px] text-surface-400 m-0 mt-0.5">Keys = option values of control field. Values = array of options (strings or {label, value}).</p>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -189,6 +321,7 @@ import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import Textarea from "primevue/textarea";
 import Select from "primevue/select";
+import AutoComplete from "primevue/autocomplete";
 import Checkbox from "primevue/checkbox";
 import Tag from "primevue/tag";
 import ProgressSpinner from "primevue/progressspinner";
@@ -268,11 +401,19 @@ const fieldTypes = [
   { label: "Radio Group", value: "radio" },
   { label: "Textarea", value: "textarea" },
   { label: "Label (Display Only)", value: "label" },
+  { label: "Heading", value: "heading" },
   { label: "Line Break", value: "break" },
   { label: "Divider (—)", value: "divider" },
 ];
 
 const widthOptions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ label: `${n}/12`, value: n }));
+const widthOptionsNullable = [{ label: "— (inherit md)", value: null }, ...widthOptions];
+const offsetOptions = [{ label: "None", value: null }, ...[1,2,3,4,5,6,7,8,9,10,11,12].map((n) => ({ label: `col ${n}`, value: n }))];
+const maskOptions = [
+  { label: "None", value: null },
+  { label: "Phone: (999) 999-9999", value: "phone" },
+  { label: "Postal Code: A9A 9A9", value: "postal" },
+];
 
 const operatorOptions = [
   { label: "Equals", value: "equals" },
@@ -281,9 +422,31 @@ const operatorOptions = [
   { label: "Is False/No", value: "falsy" },
 ];
 
+const requiredIfOperatorOptions = [
+  { label: "Equals", value: "equals" },
+  { label: "Is True/Yes", value: "truthy" },
+  { label: "Is False/No", value: "falsy" },
+];
+
+// ─── Category autocomplete ────────────────────────────────────────────────────
+
+const allCategories = ref<string[]>([]);
+const categorySuggestions = ref<string[]>([]);
+
+const filterCategories = (e: { query: string }) => {
+  const q = e.query.toLowerCase();
+  categorySuggestions.value = allCategories.value.filter((c) => c.toLowerCase().includes(q));
+};
+
 // ─── Load ─────────────────────────────────────────────────────────────────────
 
 onMounted(async () => {
+  // Load existing categories for autocomplete
+  try {
+    const res = await commercialWizardApi.getComponents();
+    allCategories.value = (res.data as any).categories ?? [];
+  } catch { /* non-fatal */ }
+
   if (isNew.value) return;
   loadingComponent.value = true;
   try {
@@ -353,6 +516,26 @@ const removeCondition = (field: FieldDef) => {
   delete (field as FieldDef & { showConditions?: boolean }).showConditions;
 };
 
+// ─── Dependent options helpers ─────────────────────────────────────────────
+
+const setDependentControlField = (field: FieldDef, value: string) => {
+  const f = field as any;
+  if (!f.dependent_options) f.dependent_options = { control_field: "", map: {} };
+  f.dependent_options.control_field = value;
+};
+
+const getDependentOptionsJson = (field: FieldDef): string => {
+  const dep = (field as any).dependent_options;
+  if (!dep?.map) return "";
+  try { return JSON.stringify(dep.map, null, 2); } catch { return ""; }
+};
+
+const setDependentOptionsJson = (field: FieldDef, raw: string) => {
+  const f = field as any;
+  if (!f.dependent_options) f.dependent_options = { control_field: "", map: {} };
+  try { f.dependent_options.map = JSON.parse(raw); } catch { /* ignore parse errors while typing */ }
+};
+
 const getFieldsBeforeIndex = (idx: number) =>
   componentData.value.field_schema.fields
     .slice(0, idx)
@@ -372,12 +555,13 @@ const save = async () => {
   }
 
   const processedFields = componentData.value.field_schema.fields.map((f) => {
-    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean; _uid?: string };
+    const clean = { ...f } as FieldDef & { optionsStr?: string; showConditions?: boolean; showAdvanced?: boolean; _uid?: string };
     if (clean.optionsStr) {
       clean.options = clean.optionsStr.split(",").map((s) => s.trim()).filter(Boolean).map((v) => ({ label: v, value: v }));
     }
     delete clean.optionsStr;
     delete clean.showConditions;
+    delete clean.showAdvanced;
     delete clean._uid;
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean as FieldDef;
@@ -386,6 +570,8 @@ const save = async () => {
   const payload: Partial<LibraryComponent> = {
     name: componentData.value.name,
     code: componentData.value.code,
+    ...(componentData.value.display_label ? { display_label: componentData.value.display_label } : {}),
+    ...(componentData.value.category ? { category: componentData.value.category } : {}),
     section_type: componentData.value.section_type ?? "form",
     description: componentData.value.description ?? "",
     field_schema: {
@@ -394,7 +580,6 @@ const save = async () => {
       fields: processedFields,
     },
     default_props: componentData.value.default_props ?? {},
-    placeholder_map: componentData.value.placeholder_map ?? {},
     is_active: componentData.value.is_active !== false,
   };
 
