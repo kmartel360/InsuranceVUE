@@ -1,5 +1,5 @@
 allowBuilds:
-  '@parcel/watcher': set this to true or false
+  '@parcel/watcher': false
 catalog:
   # Matched set per viteplus.dev/guide/test manual-migration instructions: alias `vite` to
   # vite-plus-core, and pin `vitest` to the exact real Vitest version vite-plus itself bundles
