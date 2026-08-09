@@ -112,12 +112,15 @@ onMounted(load);
         icon="pi pi-plus"
         label="New Application"
         size="small"
-        @click="
+        @click="() => {
+          console.log('[NewApp] customerCode:', customerCode);
+          console.log('[NewApp] navigating to commercial-application-wizard');
           router.push({
             name: 'commercial-application-wizard',
             params: { clientCode: customerCode, id: 'new' },
-          })
-        "
+          }).then(() => console.log('[NewApp] navigation resolved, current route:', router.currentRoute.value.fullPath))
+            .catch((e: unknown) => console.error('[NewApp] navigation error:', e));
+        }"
       />
     </div>
 
