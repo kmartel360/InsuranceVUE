@@ -183,12 +183,12 @@
                       <!-- Placeholder -->
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Placeholder</p>
-                        <InputText v-model="(field as any).placeholder" class="w-full text-xs!" size="small" placeholder="e.g. Enter name…" />
+                        <InputText v-model="field.placeholder" class="w-full text-xs!" size="small" placeholder="e.g. Enter name…" />
                       </div>
                       <!-- Helper text -->
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Helper Text</p>
-                        <InputText v-model="(field as any).helper" class="w-full text-xs!" size="small" placeholder="Caption below field" />
+                        <InputText v-model="field.helper" class="w-full text-xs!" size="small" placeholder="Caption below field" />
                       </div>
                       <!-- Default value -->
                       <div>
@@ -198,29 +198,29 @@
                       <!-- Input mask (text/tel only) -->
                       <div v-if="['text', 'tel'].includes(field.type)">
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Input Mask</p>
-                        <Select v-model="(field as any).mask" :options="maskOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                        <Select v-model="field.mask" :options="maskOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
                       <!-- Read-only -->
                       <div class="flex flex-col justify-between">
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Read-only</p>
                         <div class="flex items-center h-8">
-                          <Checkbox v-model="(field as any).readonly" :binary="true" />
+                          <Checkbox v-model="field.readonly" :binary="true" />
                         </div>
                       </div>
                       <!-- sm width -->
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Width sm (mobile)</p>
-                        <Select v-model="(field as any).sm" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                        <Select v-model="field.sm" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
                       <!-- lg width -->
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Width lg (desktop)</p>
-                        <Select v-model="(field as any).lg" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                        <Select v-model="field.lg" :options="widthOptionsNullable" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
                       <!-- Offset -->
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Offset (col-start)</p>
-                        <Select v-model="(field as any).offset" :options="offsetOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
+                        <Select v-model="field.offset" :options="offsetOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
                     </div>
 

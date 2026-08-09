@@ -28,7 +28,7 @@
               <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
-          <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
             {{ fieldHint(field) }}
           </p>
         </template>
@@ -50,7 +50,7 @@
               <span v-html="field.label" /><span v-if="isFieldRequired(field)" class="text-red-500 ml-0.5">*</span>
             </label>
           </div>
-          <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
             {{ fieldHint(field) }}
           </p>
         </template>
@@ -98,7 +98,7 @@
               </label>
             </div>
           </div>
-          <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
             {{ fieldHint(field) }}
           </p>
         </template>
@@ -131,7 +131,7 @@
               </div>
             </div>
           </div>
-          <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
             {{ fieldHint(field) }}
           </p>
         </template>
@@ -156,7 +156,7 @@
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
             />
-            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
           </div>
@@ -180,7 +180,7 @@
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
             />
-            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
           </div>
@@ -205,7 +205,7 @@
               class="w-full"
               @update:modelValue="setFieldValue(field, $event)"
             />
-            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
           </div>
@@ -234,7 +234,7 @@
               inputClass="w-full"
               @update:modelValue="setFieldValue(field, $event)"
             />
-            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
           </div>
@@ -317,7 +317,7 @@
                 @update:modelValue="setFieldValue(field, $event)"
               />
             </template>
-            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">
               {{ fieldHint(field) }}
             </p>
           </div>
@@ -371,7 +371,7 @@ function normalizeOptions(opts: any[]): { label: string; value: string }[] {
 // ─── Hint / helper text ───────────────────────────────────────────────────────
 
 function fieldHint(field: FormField): string | undefined {
-  return (field as any).hint ?? (field as any).helper;
+  return field.helper ?? (field as any).hint;
 }
 
 // ─── Grid column + offset classes ───────────────────────────────────────────
