@@ -1,4 +1,4 @@
-from flask import jsonify, request
+from flask import jsonify, request, current_app
 from marshmallow import ValidationError
 import logging
 logger = logging.getLogger(__name__)
@@ -66,16 +66,22 @@ def get_section_from_library(id):
 def create_section_in_library():
     """Create new component."""
     schema = FormComponentSchema()
-    
+
     try:
-        component = schema.load(request.get_json())
+        data = request.get_json()
+        current_app.logger.info(f"[create_section_in_library] payload keys: {list(data.keys()) if data else None}")
+        component = schema.load(data)
         db.session.add(component)
         db.session.commit()
-        
+
         return jsonify(schema.dump(component)), 201
-    
+
     except ValidationError as err:
+        current_app.logger.error(f"[create_section_in_library] ValidationError: {err.messages}")
         return jsonify({'errors': err.messages}), 400
+    except Exception as e:
+        current_app.logger.error(f"[create_section_in_library] Exception: {str(e)}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
 
 
 @commercial_app_bp.route('/section-library/<int:id>', methods=['PUT'])
@@ -83,15 +89,21 @@ def update_section_in_library(id):
     """Update component."""
     component = models.FormComponent.query.get_or_404(id)
     schema = FormComponentSchema()
-    
+
     try:
-        schema.load(request.get_json(), instance=component, partial=True)
+        data = request.get_json()
+        current_app.logger.info(f"[update_section_in_library] id={id} payload keys: {list(data.keys()) if data else None}")
+        schema.load(data, instance=component, partial=True)
         db.session.commit()
-        
+
         return jsonify(schema.dump(component))
-    
+
     except ValidationError as err:
+        current_app.logger.error(f"[update_section_in_library] ValidationError id={id}: {err.messages}")
         return jsonify({'errors': err.messages}), 400
+    except Exception as e:
+        current_app.logger.error(f"[update_section_in_library] Exception id={id}: {str(e)}", exc_info=True)
+        return jsonify({'error': str(e)}), 500
 
 
 @commercial_app_bp.route('/section-library/<int:id>', methods=['DELETE'])

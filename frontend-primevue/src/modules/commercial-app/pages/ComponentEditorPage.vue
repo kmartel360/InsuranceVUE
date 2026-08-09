@@ -204,8 +204,8 @@ const router = useRouter();
 const route = useRoute();
 const toast = useToast();
 
-const componentId = computed(() => route.params.componentId as string);
-const isNew = computed(() => componentId.value === "new");
+const componentId = computed(() => route.params.componentId as string | undefined);
+const isNew = computed(() => !componentId.value || componentId.value === "new");
 
 // ─── State ───────────────────────────────────────────────────────────────────
 
