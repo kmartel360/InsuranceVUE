@@ -506,7 +506,8 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const activeTab = ref("policies");
 
-const customerCode = computed(() => route.params["id"] as string);
+// Stable ref — only updated when on account-detail to prevent mid-navigation remounts of child components
+const customerCode = ref(route.params["id"] as string);
 const dialogWidth = "min(420px, calc(100vw - 2rem))";
 
 // Template refs
@@ -948,9 +949,12 @@ async function loadSupportingData() {
   }
 }
 
-// Re-fetch when navigating between clients (guard against wizard route's :id = "new")
-watch(customerCode, () => {
-  if (route.name === "account-detail") void load();
+// Only sync customerCode and reload when actually navigating between client detail pages
+watch(() => route.params["id"] as string, (newId) => {
+  if (route.name === "account-detail" && newId) {
+    customerCode.value = newId;
+    void load();
+  }
 });
 
 onMounted(() => {
