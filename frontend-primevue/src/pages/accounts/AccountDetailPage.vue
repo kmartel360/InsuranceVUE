@@ -948,9 +948,9 @@ async function loadSupportingData() {
   }
 }
 
-// Re-fetch when navigating between clients
+// Re-fetch when navigating between clients (guard against wizard route's :id = "new")
 watch(customerCode, () => {
-  void load();
+  if (route.name === "account-detail") void load();
 });
 
 onMounted(() => {

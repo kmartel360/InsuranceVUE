@@ -276,13 +276,10 @@ function showError(msg: string) {
 // ─── Load application types (new-app type selection) ─────────────────────────
 
 async function loadApplicationTypes() {
-  console.log('[Wizard] loadApplicationTypes called');
   try {
     const { data } = await commercialWizardApi.getApplicationTypes({ is_active: true });
-    console.log('[Wizard] application types loaded:', data.application_types?.length ?? 0);
     applicationTypes.value = data.application_types ?? [];
-  } catch (err: any) {
-    console.error('[Wizard] loadApplicationTypes error:', err?.response?.status, err?.response?.data ?? err?.message);
+  } catch {
     showError("Failed to load application types");
   }
 }
@@ -460,7 +457,6 @@ async function submitApplication() {
 // ─── Lifecycle ───────────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  console.log('[Wizard] mounted — isNew:', isNew.value, '| clientCode:', clientCode.value, '| applicationId:', applicationId.value);
   if (isNew.value) {
     await loadApplicationTypes();
   } else {
