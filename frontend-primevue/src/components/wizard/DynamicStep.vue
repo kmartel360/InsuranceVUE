@@ -43,6 +43,14 @@
             @update:modelValue="$emit('update:modelValue', $event)"
           />
 
+          <!-- Vueform Builder-designed form -->
+          <VueformSection
+            v-else-if="section.section_type === 'vueform'"
+            :field-schema="section.field_schema"
+            :modelValue="modelValue"
+            @update:modelValue="$emit('update:modelValue', $event)"
+          />
+
           <!-- Dynamic Form (form / form_group / textarea / checkbox_group) -->
           <DynamicForm
             v-else-if="
@@ -84,6 +92,7 @@ import { commercialWizardApi, type FormComponent } from "@/services/commercialWi
 import DynamicForm from "./DynamicForm.vue";
 import DynamicRepeater from "./DynamicRepeater.vue";
 import CoverageStep from "./CoverageStep.vue";
+import VueformSection from "./VueformSection.vue";
 
 // ─── Props / emits ──────────────────────────────────────────────────────────
 

@@ -87,7 +87,8 @@ export interface FormComponent {
     | "hardcoded_coverage"
     | "form_group"
     | "textarea"
-    | "checkbox_group";
+    | "checkbox_group"
+    | "vueform";
   vue_component_name?: string;
   field_schema: {
     type?: string;

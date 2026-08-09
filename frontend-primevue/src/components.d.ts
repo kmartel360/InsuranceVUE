@@ -89,5 +89,6 @@ declare module 'vue' {
     Textarea: typeof import('primevue/textarea')['default']
     UploadDocumentDialog: typeof import('./components/documents/UploadDocumentDialog.vue')['default']
     VehiclesSection: typeof import('./components/coverage/VehiclesSection.vue')['default']
+    VueformSection: typeof import('./components/wizard/VueformSection.vue')['default']
   }
 }
