@@ -387,6 +387,7 @@ const sectionTypes = [
   { label: "Checkbox Group", value: "checkbox_group" },
   { label: "Repeater", value: "repeater" },
   { label: "Table", value: "table" },
+  { label: "Vueform", value: "vueform" },
 ];
 
 const fieldTypes = [
