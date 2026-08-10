@@ -61,3 +61,7 @@ api_bp.register_blueprint(email_template_bp)
 # User management (admin CRUD)
 from .user_management import bp as user_management_bp
 api_bp.register_blueprint(user_management_bp)
+
+# Doc Wizard (independent document template + wizard system)
+from .doc_wizard import doc_wizard_bp
+api_bp.register_blueprint(doc_wizard_bp)

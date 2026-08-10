@@ -2004,6 +2004,31 @@ class DocumentTemplate(db.Model):
         return f"<DocumentTemplate {self.name}>"
 
 
+# ─── Doc Wizard (independent system) ─────────────────────────────────────────
+
+class DocWizardTemplate(db.Model):
+    """Self-contained document template with a user-defined wizard for collecting fill-in data."""
+    __tablename__ = "doc_wizard_templates"
+
+    id               = db.Column(db.Integer, primary_key=True)
+    name             = db.Column(db.String(200), nullable=False, unique=True)
+    description      = db.Column(db.Text)
+    original_filename = db.Column(db.String(255), nullable=False)
+    stored_path      = db.Column(db.Text, nullable=False)
+    file_size        = db.Column(db.Integer)
+    # List of {{placeholder}} keys extracted from the docx
+    placeholders     = db.Column(db.JSON, default=list)
+    # { steps: [{ title, fields: [{ key, label, type, required, options, placeholder, helper }] }] }
+    wizard_config    = db.Column(db.JSON, default=dict)
+    is_active        = db.Column(db.Boolean, default=True, nullable=False)
+    uploaded_by      = db.Column(db.String(128))
+    created_at       = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at       = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<DocWizardTemplate {self.name}>"
+
+
 class DocumentGenerationLog(db.Model):
     """Log of all document generation attempts."""
     __tablename__ = "document_generation_log"
