@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import type { Policy } from "@/services/clientsApi";
 import { documentsApi, type ClientDocument } from "@/services/documentsApi";
 import { viewNative, downloadNative } from "@/utils/native";
@@ -12,6 +13,7 @@ import { formatDate } from "@/utils/formatters";
 
 const props = defineProps<{ customerCode: string; policies: Policy[] }>();
 const toast = useToast();
+const confirm = useConfirm();
 
 // ClientDocument is imported from documentsApi
 
@@ -78,6 +80,25 @@ async function downloadDocument(d: ClientDocument) {
       life: 3000,
     });
   }
+}
+
+function deleteDocument(d: ClientDocument) {
+  confirm.require({
+    message: `Permanently delete "${d.filename}"? This cannot be undone.`,
+    header: "Delete Document",
+    icon: "pi pi-trash",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Delete", severity: "danger" },
+    accept: async () => {
+      try {
+        await documentsApi.delete(d.id);
+        toast.add({ severity: "success", summary: "Deleted", detail: "Document deleted", life: 3000 });
+        await load();
+      } catch {
+        toast.add({ severity: "error", summary: "Error", detail: "Delete failed", life: 3000 });
+      }
+    },
+  });
 }
 
 // Exposed for parent actions menu
@@ -210,6 +231,15 @@ const emit = defineEmits<{
               severity="secondary"
               v-tooltip.left="'Send Email'"
               @click="emit('send-email', { id: d.id, filename: d.filename })"
+            />
+            <Button
+              icon="pi pi-trash"
+              text
+              rounded
+              size="small"
+              severity="danger"
+              v-tooltip.left="'Delete'"
+              @click="deleteDocument(d)"
             />
           </div>
         </template>

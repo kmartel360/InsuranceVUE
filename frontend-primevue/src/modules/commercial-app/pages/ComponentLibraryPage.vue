@@ -176,6 +176,8 @@ const saveComponent = async () => {
     }
     delete clean.optionsStr;
     delete clean.showConditions;
+    // Always keep key in sync with name
+    if (clean.name) (clean as any).key = clean.name;
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean;
   });

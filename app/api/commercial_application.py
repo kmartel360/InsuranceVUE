@@ -18,7 +18,7 @@ def get_commercial_applications():
     
     Query Parameters:
     - client_code: Filter by client customer code
-    - status: Filter by status (draft, completed, submitted, bound)
+    - status: Filter by status (draft, completed, submitted)
     - application_type: Filter by type
     - limit: Number of results (default 50)
     - offset: Pagination offset
@@ -161,7 +161,7 @@ def update_commercial_application(id):
     
     # Update status
     if 'status' in data:
-        valid_statuses = ['draft', 'completed', 'submitted', 'bound']
+        valid_statuses = ['draft', 'completed', 'submitted']
         if data['status'] not in valid_statuses:
             return jsonify({'error': f'Invalid status. Must be one of: {", ".join(valid_statuses)}'}), 400
         application.status = data['status']
@@ -180,10 +180,6 @@ def update_commercial_application(id):
 def delete_commercial_application(id):
     """Delete a commercial application."""
     application = models.CommercialApplication.query.get_or_404(id)
-    
-    # Only allow deleting draft applications
-    if application.status != 'draft':
-        return jsonify({'error': 'Can only delete draft applications'}), 400
     
     db.session.delete(application)
     db.session.commit()

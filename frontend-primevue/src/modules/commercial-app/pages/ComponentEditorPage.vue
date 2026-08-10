@@ -638,6 +638,8 @@ const save = async () => {
     }
     delete clean.optionsStr;
     delete clean._uid;
+    // Always keep key in sync with name
+    if (clean.name) (clean as any).key = clean.name;
     if (clean.conditional && !clean.conditional.operator) clean.conditional.operator = "equals";
     return clean as FieldDef;
   });

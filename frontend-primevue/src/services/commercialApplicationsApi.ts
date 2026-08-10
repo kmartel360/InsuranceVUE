@@ -10,7 +10,7 @@ export interface CommercialApp {
   template_id: number | null;
   enabled_components: string[] | null;
   enabled_coverages: string[] | null;
-  status: "draft" | "completed" | "submitted" | "bound";
+  status: "draft" | "completed" | "submitted";
   generated_document_id: number | null;
   created_by: string | null;
   created_at: string;
@@ -56,7 +56,7 @@ export interface CreateCommercialAppPayload {
 
 export interface UpdateCommercialAppPayload {
   form_data?: Record<string, any>;
-  status?: "draft" | "completed" | "submitted" | "bound";
+  status?: "draft" | "completed" | "submitted";
   application_type_id?: number;
 }
 

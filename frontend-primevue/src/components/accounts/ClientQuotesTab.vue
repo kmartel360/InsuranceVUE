@@ -3,19 +3,21 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
-import { clientsApi, type ImportedQuotePreview, type Policy } from "@/services/clientsApi";
+import { clientsApi, type ImportedQuotePreview, type Policy, type Client, type AccountMember } from "@/services/clientsApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
+import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { useTabStore } from "@/stores/tabs";
 import { formatDate, formatCurrency } from "@/utils/formatters";
 
-const props = defineProps<{ quotes: Policy[]; customerCode: string }>();
+const props = defineProps<{ quotes: Policy[]; customerCode: string; client?: Client; accountMembers?: AccountMember[] }>();
 const emit = defineEmits<{ reload: [switchTo?: string] }>();
 const toast = useToast();
 const router = useRouter();
 const tabStore = useTabStore();
 
+const showNewQuoteDialog = ref(false);
 const showEditQuoteDialog = ref(false);
 const editingQuote = ref<Policy | null>(null);
 const showIssueDialog = ref(false);
@@ -269,6 +271,13 @@ async function confirmQuoteImport() {
     <div class="flex items-center justify-between gap-3 mb-3">
       <div class="text-sm text-surface-500">Imported quotes appear here as pending policies.</div>
       <div class="flex items-center gap-2">
+        <Button
+          v-if="client"
+          label="New Quote"
+          icon="pi pi-plus"
+          size="small"
+          @click="showNewQuoteDialog = true"
+        />
         <Select
           v-model="quoteImportType"
           :options="quoteTypeOptions"
@@ -377,6 +386,13 @@ async function confirmQuoteImport() {
       </Column>
     </DataTable>
 
+    <NewPolicyDialog
+      v-if="client"
+      v-model="showNewQuoteDialog"
+      :client="client"
+      v-bind="accountMembers ? { members: accountMembers } : {}"
+      @success="emit('reload')"
+    />
     <EditQuoteDialog
       v-if="editingQuote"
       v-model="showEditQuoteDialog"

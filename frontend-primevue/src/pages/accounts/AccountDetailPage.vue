@@ -245,6 +245,8 @@
                   <ClientQuotesTab
                     :quotes="quotePolicies"
                     :customer-code="customerCode"
+                    :client="client"
+                    :account-members="accountMembers"
                     @reload="onQuotesReload"
                   />
                 </TabPanel>

@@ -42,11 +42,10 @@ function appTypeLabel(t: string): string {
 
 function appStatusSeverity(status: string): "secondary" | "info" | "success" {
   switch (status) {
-    case "completed":
     case "submitted":
-      return "info";
-    case "bound":
       return "success";
+    case "completed":
+      return "info";
     default:
       return "secondary";
   }
@@ -198,7 +197,6 @@ onMounted(load);
               @click="duplicateApp(a)"
             />
             <Button
-              v-if="a.status === 'draft'"
               icon="pi pi-trash"
               text
               rounded
