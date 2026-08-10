@@ -457,7 +457,7 @@ onMounted(loadData);
                       <InputText v-model="field.label" class="w-full text-xs!" size="small" placeholder="Label" @update:model-value="autoFillFieldName(field)" />
                     </td>
                     <td class="px-1 py-1">
-                      <InputText v-model="field.name" class="w-full text-xs!" size="small" placeholder="field_name" />
+                      <InputText :modelValue="field.name" class="w-full text-xs!" size="small" placeholder="field_name" @update:modelValue="(v) => { const s = v ?? ''; field.name = s; (field as any).key = s; }" />
                     </td>
                     <td class="px-1 py-1">
                       <Select v-model="field.type" :options="fieldTypes" option-label="label" option-value="value" class="w-full text-xs!" size="small" />

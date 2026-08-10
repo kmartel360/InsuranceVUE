@@ -143,7 +143,7 @@
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Name (key)</p>
-                        <InputText v-model="field.name" class="w-full text-xs!" size="small" placeholder="field_name" />
+                        <InputText :modelValue="field.name" class="w-full text-xs!" size="small" placeholder="field_name" @update:modelValue="(v) => { const s = v ?? ''; field.name = s; (field as any).key = s; }" />
                       </div>
                       <div>
                         <p class="text-[10px] font-semibold text-surface-400 uppercase tracking-wider m-0 mb-0.5">Type</p>
