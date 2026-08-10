@@ -135,6 +135,25 @@ const openEdit = (comp: LibraryComponent) => {
   router.push({ name: "admin-component-library-edit", params: { componentId: String(comp.id) } });
 };
 
+const duplicateComponent = async (comp: LibraryComponent) => {
+  try {
+    const payload: Partial<LibraryComponent> = {
+      name: `Copy of ${comp.name}`,
+      code: "",
+      section_type: comp.section_type,
+      description: comp.description ?? "",
+      field_schema: comp.field_schema,
+      default_props: comp.default_props ?? {},
+      is_active: true,
+    };
+    await commercialWizardApi.createComponent(payload);
+    toast.add({ severity: "success", summary: "Duplicated", detail: `"${comp.name}" copied.`, life: 2500 });
+    await loadData();
+  } catch {
+    toast.add({ severity: "error", summary: "Error", detail: "Could not duplicate component.", life: 3000 });
+  }
+};
+
 const saveComponent = async () => {
   if (!componentData.value.name?.trim()) return;
 
@@ -359,6 +378,7 @@ onMounted(loadData);
                   <p v-else-if="!comp.display_label" class="text-xs text-surface-400 m-0 mt-0.5 font-mono">{{ comp.code }}</p>
                 </div>
                 <Button icon="pi pi-eye-slash" severity="warn" text rounded size="small" v-tooltip.top="'Deactivate'" @click.stop="confirmDelete(comp)" />
+                <Button icon="pi pi-copy" severity="secondary" text rounded size="small" v-tooltip.top="'Duplicate'" @click.stop="duplicateComponent(comp)" />
               </div>
               <div class="flex items-center gap-2 flex-wrap">
                 <Tag v-if="comp.is_active === false" value="Inactive" severity="warn" />
