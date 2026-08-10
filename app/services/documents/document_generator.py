@@ -48,6 +48,17 @@ class CommercialApplicationGenerator:
         if isinstance(value, str):
             return '\u2612' if value.lower() in ['true', 'yes', '1'] else '\u2610'
         return '\u2610'  # Default to unchecked
+
+    def _format_date(self, value):
+        """Format an ISO date string to a human-readable date for documents"""
+        if not value:
+            return ''
+        try:
+            s = str(value).rstrip('Z').split('+')[0]  # strip timezone suffix
+            dt = datetime.fromisoformat(s) if 'T' in s else datetime.strptime(s, '%Y-%m-%d')
+            return dt.strftime('%B %d, %Y')
+        except (ValueError, AttributeError):
+            return str(value)
     
     def _build_replacements_from_database(self, application_type_id, form_data):
         """
@@ -139,7 +150,10 @@ class CommercialApplicationGenerator:
                             if not value and isinstance(row, dict):
                                 value = row.get(clean_field_name, '')
                         
-                        replacements[placeholder] = str(value) if value else ''
+                        if field.get('type') == 'date':
+                            replacements[placeholder] = self._format_date(value)
+                        else:
+                            replacements[placeholder] = str(value) if value else ''
 
                 continue  # Skip normal field processing for repeaters
             
@@ -223,6 +237,8 @@ class CommercialApplicationGenerator:
                     # Regular field - convert to string
                     if value is None:
                         replacements[placeholder] = ''
+                    elif field_type == 'date':
+                        replacements[placeholder] = self._format_date(value)
                     elif isinstance(value, (list, dict)):
                         # Handle complex types - convert to JSON string or empty
                         replacements[placeholder] = json.dumps(value) if value else ''
