@@ -212,6 +212,22 @@ def duplicate_commercial_application(id):
     return jsonify(duplicate.to_dict(include_form_data=True)), 201
 
 
+@api_bp.route('/commercial-applications/<int:id>/debug-fields', methods=['GET'])
+def debug_commercial_application_fields(id):
+    """Return form_data structure and built replacements — for debugging missing fields."""
+    from app.services.document_generator import CommercialApplicationGenerator
+    application = models.CommercialApplication.query.get_or_404(id)
+    generator = CommercialApplicationGenerator()
+    replacements = generator._build_replacements_from_database(
+        application.application_type_id, application.form_data or {}
+    )
+    return jsonify({
+        'form_data': application.form_data,
+        'replacements': replacements,
+        'replacement_count': len(replacements),
+    })
+
+
 @api_bp.route('/commercial-applications/<int:id>/generate', methods=['POST'])
 def generate_commercial_application_document(id):
     """Generate a filled Word document from the application data."""

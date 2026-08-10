@@ -6,11 +6,14 @@ Creates filled commercial application documents from wizard data using database-
 from docx import Document as DocxDocument
 from docx.text.paragraph import Paragraph
 from datetime import datetime, date
+import logging
 import os
 import uuid
 from pathlib import Path
 from models import db, Document, DocumentCategory, ApplicationType, FormComponent
 import json
+
+log = logging.getLogger(__name__)
 
 class CommercialApplicationGenerator:
     """Generate filled commercial application documents using database-driven field mappings"""
@@ -80,6 +83,8 @@ class CommercialApplicationGenerator:
             logging.getLogger(__name__).warning("No wizard_config found for ApplicationType %s", application_type_id)
             return replacements
         
+        log.debug("[docgen] form_data keys: %s", list(form_data.keys()))
+        
         wizard_config = app_type.wizard_config
         steps = wizard_config.get('steps', [])
         
@@ -94,6 +99,7 @@ class CommercialApplicationGenerator:
         
         for section in sections:
             if not section.field_schema:
+                log.debug("[docgen] section %s (%s): no field_schema — skipped", section.code, section.section_type)
                 continue
             
             section_code = section.code
@@ -108,6 +114,9 @@ class CommercialApplicationGenerator:
             else:
                 pass  # unknown field_schema format — skip
                 continue
+            
+            log.debug("[docgen] section %s (%s): %d fields, form_data key present: %s",
+                      section_code, section.section_type, len(fields), section_code in form_data)
             
             # Get the section data from form_data
             # Handle both old (flat) and new (nested) structures:
@@ -194,13 +203,14 @@ class CommercialApplicationGenerator:
                     if not value:
                         value = form_data.get(clean_field_name, '')
                 
+                log.debug("[docgen]   field %s (%s) -> placeholder %s -> value %r", field_name, field_type, placeholder, value)
+                
                 # Handle checkbox fields - convert to checkbox symbols
                 if field_type == 'checkbox':
                     # For checkbox fields, create chk_ prefix with clean name
                     chk_placeholder = f'{{{{chk_{clean_field_name}}}}}'
                     replacements[chk_placeholder] = self._format_checkbox(value)
                 elif field_type == 'switch':
-                    # Switch fields are boolean but need Yes/No text AND checkbox symbols
                     # Add text placeholder (for {{field_name}})
                     replacements[placeholder] = 'Yes' if value else 'No'
                     # Also add checkbox placeholders for yes/no options
@@ -259,10 +269,7 @@ class CommercialApplicationGenerator:
             if placeholder not in replacements:
                 replacements[placeholder] = str(data_value) if data_value else ''
         
-        # DEBUG: Show first 20 replacements built
-        for i, (placeholder, value) in enumerate(list(replacements.items())[:20]):
-            display_value = value[:50] if len(str(value)) > 50 else value
-        
+        log.debug("[docgen] total replacements built: %d", len(replacements))
         return replacements
     
     def _replace_placeholders_in_document(self, doc, replacements):
