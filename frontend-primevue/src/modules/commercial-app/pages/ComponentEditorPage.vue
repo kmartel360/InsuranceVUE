@@ -550,7 +550,7 @@ onMounted(async () => {
 const genUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 
 const addField = () => {
-  (componentData.value.field_schema.fields as any[]).push({ _uid: genUid(), key: "", name: "", label: "", type: "text", required: false, md: 12 });
+  (componentData.value.field_schema.fields as any[]).push({ _uid: genUid(), name: "", label: "", type: "text", required: false, md: 12 });
 };
 
 // Track initialized contenteditable elements to avoid resetting cursor on re-render

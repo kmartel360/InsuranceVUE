@@ -27,7 +27,7 @@ class FileStorageService:
     """Filesystem utilities for the document storage hierarchy."""
 
     # Fallback defaults — overridden at runtime via SettingsService
-    PROJECT_ROOT: Path = Path(__file__).parent.parent.parent
+    PROJECT_ROOT: Path = Path(__file__).parent.parent.parent.parent
     BASE_UPLOAD_DIR: Path = PROJECT_ROOT / 'docs' / 'clientdocuments'
 
     # ------------------------------------------------------------------

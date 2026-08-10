@@ -102,7 +102,7 @@ import type { FormField, FormComponent } from "@/services/commercialWizardApi";
 
 /** Resolve the model key for a column — DB stores 'name', TypeScript type prefers 'key'. */
 function colKey(col: FormField): string {
-  return col.key ?? (col as any).name ?? "";
+  return col.key || (col as any).name || "";
 }
 
 /** Normalize options to always be {label, value} objects. */

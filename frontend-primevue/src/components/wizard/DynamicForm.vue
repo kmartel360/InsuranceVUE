@@ -356,7 +356,7 @@ const emit = defineEmits<{
 // ─── Field key — DB stores 'name', TypeScript type has 'key' ────────────────
 
 function fieldKey(field: FormField): string {
-  return field.key ?? (field as any).name ?? "";
+  return field.key || (field as any).name || "";
 }
 
 // ─── Options normalization — DB may store plain strings e.g. ["AB","BC"] ────
