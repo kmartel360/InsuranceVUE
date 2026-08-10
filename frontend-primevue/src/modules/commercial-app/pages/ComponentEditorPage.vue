@@ -70,8 +70,22 @@
             <Textarea v-model="componentData.description" class="w-full" rows="2" auto-resize placeholder="Optional description" />
           </div>
 
+          <!-- Vueform JSON schema editor -->
+          <div v-if="componentData.section_type === 'vueform'">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Vueform Schema (JSON)</label>
+            <p class="text-xs text-surface-400 m-0 mb-2">Paste the schema object from <a href="https://vueform.com/builder" target="_blank" class="text-primary hover:underline">vueform.com/builder</a>. Accepts the full exported object or just the inner <code>schema</code> key.</p>
+            <Textarea
+              :model-value="vueformSchemaJson"
+              rows="20"
+              class="w-full text-xs font-mono!"
+              placeholder='{&#10;  "schema": {&#10;    "first_name": { "type": "text", "label": "First Name" }&#10;  }&#10;}'
+              @update:model-value="handleVueformJsonChange"
+            />
+            <p v-if="vueformJsonError" class="text-xs text-red-500 m-0 mt-1">{{ vueformJsonError }}</p>
+          </div>
+
           <!-- Fields table -->
-          <div>
+          <div v-else>
             <div class="flex items-center justify-between mb-2">
               <span class="text-sm font-semibold text-surface-700">Fields</span>
               <Button label="Add Field" icon="pi pi-plus" size="small" severity="secondary" @click="addField" />
@@ -300,7 +314,16 @@
           <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Live Preview</span>
         </div>
         <div class="p-5">
-          <div v-if="previewSchema.fields.length === 0" class="text-center py-10 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl">
+          <!-- Vueform live preview -->
+          <div v-if="componentData.section_type === 'vueform'" class="bg-white rounded-xl border border-surface-200 p-5 shadow-sm">
+            <h4 v-if="componentData.name" class="text-base font-semibold text-surface-800 m-0 mb-4">{{ componentData.name }}</h4>
+            <div v-if="Object.keys(vueformPreviewSchema).length === 0" class="text-center py-6 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl">
+              <p class="text-sm m-0">Paste a valid schema to preview</p>
+            </div>
+            <Vueform v-else :schema="vueformPreviewSchema" />
+          </div>
+          <!-- Standard field preview -->
+          <div v-else-if="previewSchema.fields.length === 0" class="text-center py-10 text-surface-400 border-2 border-dashed border-surface-200 rounded-xl">
             <i class="pi pi-eye text-3xl mb-3 opacity-40 block" />
             <p class="text-sm m-0">Add fields to see the preview</p>
           </div>
@@ -347,6 +370,8 @@ const loadingComponent = ref(false);
 const saving = ref(false);
 const previewVisible = ref(true);
 const previewData = ref<Record<string, any>>({});
+const vueformSchemaJson = ref("");
+const vueformJsonError = ref("");
 
 const componentData = ref<LibraryComponent & { field_schema: { version?: string; type?: string; fields: (FieldDef & { optionsStr?: string })[] } }>({
   name: "",
@@ -357,8 +382,25 @@ const componentData = ref<LibraryComponent & { field_schema: { version?: string;
 } as any);
 
 // ─── Preview schema ───────────────────────────────────────────────────────────
-// Build a clean schema without UI-only properties for DynamicForm
 
+const vueformPreviewSchema = computed(() => {
+  try {
+    const parsed = JSON.parse(vueformSchemaJson.value || "{}");
+    return parsed.schema ?? parsed;
+  } catch { return {}; }
+});
+
+const handleVueformJsonChange = (val: string) => {
+  vueformSchemaJson.value = val;
+  try {
+    componentData.value.field_schema = JSON.parse(val);
+    vueformJsonError.value = "";
+  } catch {
+    vueformJsonError.value = "Invalid JSON — preview will not update until fixed";
+  }
+};
+
+// Build a clean schema without UI-only properties for DynamicForm
 const previewSchema = computed(() => {
   const fields = componentData.value.field_schema.fields.map((f) => {
     const clean = { ...f } as FieldDef & { optionsStr?: string };
@@ -463,6 +505,9 @@ onMounted(async () => {
     const res = await commercialWizardApi.getSectionLibraryItem(Number(componentId.value));
     const raw = res.data as LibraryComponent;
     if (!raw.field_schema) raw.field_schema = { fields: [] };
+    if (raw.section_type === 'vueform') {
+      vueformSchemaJson.value = JSON.stringify(raw.field_schema, null, 2);
+    }
     (raw.field_schema.fields ?? []).forEach((f: FieldDef & { optionsStr?: string; _uid?: string }) => {
       if (!f._uid) f._uid = genUid();
       if (Array.isArray(f.options)) {
@@ -582,11 +627,13 @@ const save = async () => {
     ...(componentData.value.category ? { category: componentData.value.category } : {}),
     section_type: componentData.value.section_type ?? "form",
     description: componentData.value.description ?? "",
-    field_schema: {
-      ...componentData.value.field_schema,
-      type: componentData.value.section_type === "checkbox_group" ? "checkbox_group" : "form_group",
-      fields: processedFields,
-    },
+    field_schema: componentData.value.section_type === 'vueform'
+      ? componentData.value.field_schema
+      : {
+          ...componentData.value.field_schema,
+          type: componentData.value.section_type === "checkbox_group" ? "checkbox_group" : "form_group",
+          fields: processedFields,
+        },
     default_props: componentData.value.default_props ?? {},
     is_active: componentData.value.is_active !== false,
   };
