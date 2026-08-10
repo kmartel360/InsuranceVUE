@@ -65,3 +65,7 @@ api_bp.register_blueprint(user_management_bp)
 # Doc Wizard (independent document template + wizard system)
 from .doc_wizard import doc_wizard_bp
 api_bp.register_blueprint(doc_wizard_bp)
+
+# Commercial app sign-off library
+from .commapp_signoffs import commapp_signoffs_bp
+api_bp.register_blueprint(commapp_signoffs_bp)

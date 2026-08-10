@@ -37,6 +37,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import("./pages/ApplicationBuilderPage.vue"),
     meta: { title: "Application Builder", requiresAdmin: true },
   },
+  {
+    path: "admin/signoff-library",
+    name: "admin-signoff-library",
+    component: () => import("./pages/SignoffLibraryPage.vue"),
+    meta: { title: "Sign-off Library", requiresAdmin: true },
+  },
 ];
 
 export default routes;

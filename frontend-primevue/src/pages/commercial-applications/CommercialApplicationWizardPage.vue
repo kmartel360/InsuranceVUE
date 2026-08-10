@@ -116,7 +116,13 @@
             :value="String(idx)"
             class="p-0 pt-6"
           >
+            <CommAppSignoffPicker
+              v-if="step.step_id === SIGNOFF_STEP_ID"
+              :model-value="formData.selected_signoffs ?? []"
+              @update:model-value="formData = { ...formData, selected_signoffs: $event }"
+            />
             <DynamicStep
+              v-else
               :stepConfig="stepConfigs[idx]"
               :modelValue="formData"
               :enabled-coverages="selectedApplicationType.available_coverages ?? null"
@@ -208,6 +214,7 @@ import {
   type WizardConfigStep,
 } from "@/services/commercialWizardApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
+import CommAppSignoffPicker from "@/components/wizard/CommAppSignoffPicker.vue";
 
 // ─── Router / route ──────────────────────────────────────────────────────────
 
@@ -231,6 +238,9 @@ const saving = ref(false);
 const applicationTypes = ref<ApplicationType[]>([]);
 const selectedTypeId = ref<number | null>(null);
 const selectedApplicationType = ref<ApplicationType | null>(null);
+// Synthetic step_id for the always-last sign-off step (never from DB)
+const SIGNOFF_STEP_ID = -1;
+
 const wizardSteps = ref<WizardConfigStep[]>([]);
 
 const currentStep = ref("0");
@@ -308,7 +318,7 @@ async function loadWizardConfiguration(appTypeId: number) {
       wizardSteps.value = [];
       return;
     }
-    wizardSteps.value = steps;
+    wizardSteps.value = [...steps, { step_id: SIGNOFF_STEP_ID, name: "Sign-offs & Restrictions", components: [] }];
     currentStep.value = "0";
   } catch (err: any) {
     showError(

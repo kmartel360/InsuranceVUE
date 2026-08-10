@@ -308,6 +308,13 @@ const router = createRouter({
           meta: { title: "Commercial Application", icon: "pi-briefcase" },
         },
         {
+          path: "accounts/:clientCode/commercial-applications/:id/summary",
+          name: "commercial-application-summary",
+          component: () =>
+            import("@/pages/commercial-applications/CommercialApplicationSummaryPage.vue"),
+          meta: { title: "Application Summary", icon: "pi-briefcase" },
+        },
+        {
           path: "policies/:policyId/auto-coverage",
           name: "auto-coverage",
           component: () => import("@/pages/coverage/AutoCoveragePage.vue"),

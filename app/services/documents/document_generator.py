@@ -541,6 +541,11 @@ class CommercialApplicationGenerator:
 
         # Replace all placeholders in the document
         self._replace_placeholders_in_document(doc, replacements)
+
+        # Append any selected sign-off documents
+        signoff_ids = form_data.get('selected_signoffs') or []
+        if signoff_ids:
+            self._append_signoffs(doc, signoff_ids, replacements)
         
         # Generate output filename with client name
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -610,6 +615,28 @@ class CommercialApplicationGenerator:
         db.session.commit()
 
         return str(output_path), document
+
+    def _append_signoffs(self, master_doc, signoff_ids: list, replacements: dict) -> None:
+        """Merge selected sign-off docxs into master_doc in-place using docxcompose."""
+        try:
+            from docxcompose.composer import Composer
+            from models import CommAppSignOff
+        except ImportError as e:
+            log.warning("docxcompose not available, sign-offs skipped: %s", e)
+            return
+
+        composer = Composer(master_doc)
+        for sid in signoff_ids:
+            try:
+                signoff = CommAppSignOff.query.get(sid)
+                if not signoff or not os.path.exists(signoff.stored_path):
+                    log.warning("Sign-off ID %s not found or file missing, skipping", sid)
+                    continue
+                so_doc = DocxDocument(signoff.stored_path)
+                self._replace_placeholders_in_document(so_doc, replacements)
+                composer.append(so_doc)
+            except Exception as e:
+                log.warning("Failed to append sign-off %s: %s", sid, e)
 
     def _record_activity(self, application, document, readable_type, template):
         """Create a ClientActivity record for document generation; failures are non-fatal."""

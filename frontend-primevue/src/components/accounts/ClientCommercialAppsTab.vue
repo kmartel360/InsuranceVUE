@@ -172,7 +172,7 @@ onMounted(load);
               v-tooltip="'Open Application'"
               @click="
                 router.push({
-                  name: 'commercial-application-wizard',
+                  name: a.status === 'submitted' ? 'commercial-application-summary' : 'commercial-application-wizard',
                   params: { clientCode: customerCode, id: String(a.id) },
                 })
               "
