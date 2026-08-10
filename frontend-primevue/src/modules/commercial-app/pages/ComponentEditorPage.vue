@@ -72,13 +72,23 @@
 
           <!-- Vueform JSON schema editor -->
           <div v-if="componentData.section_type === 'vueform'">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Vueform Schema (JSON)</label>
-            <p class="text-xs text-surface-400 m-0 mb-2">Paste the schema object from <a href="https://vueform.com/builder" target="_blank" class="text-primary hover:underline">vueform.com/builder</a>. Accepts the full exported object or just the inner <code>schema</code> key.</p>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Vueform Schema</label>
+              <Button
+                label="Convert JS → JSON"
+                icon="pi pi-sync"
+                size="small"
+                severity="secondary"
+                v-tooltip.top="'Paste the Schema Object export from the builder, then click to convert JS syntax to JSON'"
+                @click="convertJsToJson"
+              />
+            </div>
+            <p class="text-xs text-surface-400 m-0 mb-2">Paste the <strong>Schema Object</strong> export from <a href="https://vueform.com/builder" target="_blank" class="text-primary hover:underline">vueform.com/builder</a>, then click Convert. Accepts JS or JSON.</p>
             <Textarea
               :model-value="vueformSchemaJson"
               rows="20"
               class="w-full text-xs font-mono!"
-              placeholder='{&#10;  "schema": {&#10;    "first_name": { "type": "text", "label": "First Name" }&#10;  }&#10;}'
+              placeholder='{&#10;  schema: {&#10;    first_name: { type: &apos;text&apos;, label: &apos;First Name&apos; }&#10;  }&#10;}'
               @update:model-value="handleVueformJsonChange"
             />
             <p v-if="vueformJsonError" class="text-xs text-red-500 m-0 mt-1">{{ vueformJsonError }}</p>
@@ -397,6 +407,18 @@ const handleVueformJsonChange = (val: string) => {
     vueformJsonError.value = "";
   } catch {
     vueformJsonError.value = "Invalid JSON — preview will not update until fixed";
+  }
+};
+
+// Evaluates the pasted JS object (single quotes, trailing commas etc.) and re-serialises as JSON
+const convertJsToJson = () => {
+  try {
+    // eslint-disable-next-line no-new-func
+    const parsed = new Function(`return (${vueformSchemaJson.value})`)() as Record<string, unknown>;
+    const asJson = JSON.stringify(parsed, null, 2);
+    handleVueformJsonChange(asJson);
+  } catch (e) {
+    vueformJsonError.value = `Could not parse as JavaScript: ${(e as Error).message}`;
   }
 };
 
