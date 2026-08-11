@@ -213,12 +213,6 @@ const router = createRouter({
           component: () => import("@/pages/admin/AdminPage.vue"),
           meta: { title: "Admin", icon: "pi-cog", requiresAdmin: true },
         },
-        {
-          path: "admin/document-categories",
-          name: "admin-document-categories",
-          component: () => import("@/pages/admin/DocumentCategoriesPage.vue"),
-          meta: { title: "Document Categories", requiresAdmin: true },
-        },
         ...documentTemplatesRoutes,
         ...commercialAppRoutes,
         ...docWizardRoutes,
