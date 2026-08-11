@@ -78,24 +78,25 @@ def create_template():
         return jsonify({"success": False, "error": "Empty filename"}), 400
 
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-    if ext not in ("docx",):
-        return jsonify({"success": False, "error": "Only .docx files are supported"}), 400
+    if ext not in ("docx", "pdf"):
+        return jsonify({"success": False, "error": "Only .docx or .pdf files are supported"}), 400
 
     if models.DocWizardTemplate.query.filter_by(name=name).first():
         return jsonify({"success": False, "error": f"A template named '{name}' already exists"}), 409
 
     safe_base = secure_filename(file.filename).rsplit(".", 1)[0]
-    stored_filename = f"{safe_base}_{uuid.uuid4().hex[:8]}.docx"
+    stored_filename = f"{safe_base}_{uuid.uuid4().hex[:8]}.{ext}"
     stored_path = str(_template_dir() / stored_filename)
     file.save(stored_path)
     file_size = os.path.getsize(stored_path)
 
-    try:
-        from app.services.doc_wizard.doc_wizard_generator import extract_placeholders
-        placeholders = extract_placeholders(stored_path)
-    except Exception as e:
-        log.warning("Placeholder extraction failed: %s", e)
-        placeholders = []
+    placeholders: list = []
+    if ext == "docx":
+        try:
+            from app.services.doc_wizard.doc_wizard_generator import extract_placeholders
+            placeholders = extract_placeholders(stored_path)
+        except Exception as e:
+            log.warning("Placeholder extraction failed: %s", e)
 
     t = models.DocWizardTemplate(
         name=name,
@@ -178,6 +179,17 @@ def generate(template_id: int):
 
     data = request.get_json(silent=True) or {}
     form_data: dict = data.get("form_data", {})
+
+    ext = t.stored_path.rsplit(".", 1)[-1].lower()
+
+    if ext == "pdf":
+        download_name = f"{secure_filename(t.name)}.pdf"
+        return send_file(
+            t.stored_path,
+            as_attachment=True,
+            download_name=download_name,
+            mimetype="application/pdf",
+        )
 
     try:
         from app.services.doc_wizard.doc_wizard_generator import generate_document

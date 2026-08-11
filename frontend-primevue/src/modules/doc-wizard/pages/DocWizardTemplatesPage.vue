@@ -32,7 +32,7 @@ function onFileSelected(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   uploadFile.value = f;
-  if (!uploadName.value) uploadName.value = f.name.replace(/\.docx$/i, "");
+  if (!uploadName.value) uploadName.value = f.name.replace(/\.(docx|pdf)$/i, "");
 }
 
 async function submitUpload() {
@@ -87,7 +87,7 @@ onMounted(load);
     <div class="flex items-start justify-between mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Doc Wizard Templates</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Upload .docx templates and configure wizard steps to collect fill-in data.</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Upload .docx or .pdf templates and configure wizard steps to collect fill-in data.</p>
       </div>
       <Button label="Upload Template" icon="pi pi-upload" @click="showUploadDialog = true" />
     </div>
@@ -170,15 +170,15 @@ onMounted(load);
           <Textarea v-model="uploadDescription" rows="2" class="w-full" placeholder="Optional description" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">File (.docx) *</label>
-          <input ref="fileInput" type="file" accept=".docx" class="hidden" @change="onFileSelected" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">File (.docx or .pdf) *</label>
+          <input ref="fileInput" type="file" accept=".docx,.pdf" class="hidden" @change="onFileSelected" />
           <div
             class="border border-dashed border-surface-300 rounded-lg p-4 text-center cursor-pointer hover:border-primary transition-colors"
             @click="fileInput?.click()"
           >
             <i class="pi pi-file-word text-2xl text-surface-400 block mb-1" />
             <span v-if="uploadFile" class="text-sm text-surface-700 font-semibold">{{ uploadFile.name }}</span>
-            <span v-else class="text-sm text-surface-500">Click to select a .docx file</span>
+            <span v-else class="text-sm text-surface-500">Click to select a .docx or .pdf file</span>
           </div>
         </div>
       </div>
