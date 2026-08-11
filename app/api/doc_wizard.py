@@ -19,7 +19,7 @@ import models
 
 log = logging.getLogger(__name__)
 
-doc_wizard_bp = Blueprint("doc_wizard", __name__, url_prefix="/api/doc-wizard")
+doc_wizard_bp = Blueprint("doc_wizard", __name__, url_prefix="/doc-wizard")
 
 _STORAGE_DIR = Path(__file__).parent.parent.parent / "instance" / "doc_wizard_templates"
 _OUTPUT_DIR  = Path(__file__).parent.parent.parent / "instance" / "doc_wizard_generated"

@@ -18,7 +18,7 @@ import models
 
 log = logging.getLogger(__name__)
 
-commapp_signoffs_bp = Blueprint("commapp_signoffs", __name__, url_prefix="/api/commapp-signoffs")
+commapp_signoffs_bp = Blueprint("commapp_signoffs", __name__, url_prefix="/commapp-signoffs")
 
 _STORAGE_DIR = Path(__file__).parent.parent.parent / "instance" / "commapp_signoffs"
 
