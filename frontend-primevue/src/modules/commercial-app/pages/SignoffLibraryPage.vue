@@ -45,10 +45,10 @@ function onFileSelected(e: Event) {
 }
 
 async function submitUpload() {
-  if (!uploadFile.value || !uploadName.value.trim() || !uploadCategory.value.trim()) return;
+  if (!uploadFile.value || !uploadName.value?.trim() || !uploadCategory.value?.trim()) return;
   uploading.value = true;
   try {
-    await commappSignoffsApi.upload(uploadFile.value, uploadName.value.trim(), uploadCategory.value.trim(), uploadDescription.value.trim() || undefined);
+    await commappSignoffsApi.upload(uploadFile.value, uploadName.value.trim(), (uploadCategory.value ?? '').trim(), uploadDescription.value?.trim() || undefined);
     toast.add({ severity: "success", summary: "Uploaded", detail: "Sign-off document uploaded.", life: 3000 });
     showUpload.value = false;
     uploadFile.value = null;
@@ -213,10 +213,9 @@ onMounted(load);
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">Category *</label>
           <AutoComplete
             v-model="uploadCategory"
-            :suggestions="allCategories.filter((c) => c.toLowerCase().includes(uploadCategory.toLowerCase()))"
+            :suggestions="allCategories.filter((c) => c.toLowerCase().includes((uploadCategory ?? '').toLowerCase()))"
             class="w-full"
             placeholder="e.g. Coverage Declinations"
-            force-selection
           />
           <small class="text-surface-400 text-xs">Type a new category or pick an existing one.</small>
         </div>
@@ -243,7 +242,7 @@ onMounted(load);
           label="Upload"
           icon="pi pi-upload"
           :loading="uploading"
-          :disabled="!uploadFile || !uploadName.trim() || !uploadCategory.trim()"
+          :disabled="!uploadFile || !uploadName?.trim() || !uploadCategory?.trim()"
           @click="submitUpload"
         />
       </template>

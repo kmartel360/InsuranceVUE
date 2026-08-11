@@ -59,7 +59,20 @@ async function generate() {
   }
   generating.value = true;
   try {
-    const blob = await docWizardApi.generate(templateId, formData.value);
+    const payload = { ...formData.value };
+    // For each radio field, expand options into per-option boolean keys (e.g. {{type_new_venture}} → ✓/☐)
+    for (const step of steps.value) {
+      for (const field of step.fields ?? []) {
+        if (field.type === "radio" && field.options?.length) {
+          const selected = String(payload[field.key] ?? "");
+          for (const opt of field.options) {
+            const slug = opt.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+            payload[`${field.key}_${slug}`] = selected === opt ? "✓" : "☐";
+          }
+        }
+      }
+    }
+    const blob = await docWizardApi.generate(templateId, payload);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
