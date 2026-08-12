@@ -137,9 +137,10 @@ const openEdit = (comp: LibraryComponent) => {
 
 const duplicateComponent = async (comp: LibraryComponent) => {
   try {
+    const copyName = `Copy of ${comp.name}`;
     const payload: Partial<LibraryComponent> = {
-      name: `Copy of ${comp.name}`,
-      code: "",
+      name: copyName,
+      code: "commercial_" + copyName.toLowerCase().replace(/[^a-z0-9]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "").slice(0, 90),
       section_type: comp.section_type,
       description: comp.description ?? "",
       field_schema: comp.field_schema,
