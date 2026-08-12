@@ -4,8 +4,10 @@
       <div :class="[fieldColClass(field), field.type === 'label' ? 'flex items-end' : '']">
         <!-- Label: informational text only — flex+items-end aligns it with adjacent inputs -->
         <template v-if="field.type === 'label'">
-          <p class="text-sm text-surface-500 pb-1.5 m-0" v-html="field.label" />
-          <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">{{ fieldHint(field) }}</p>
+          <div class="flex flex-col justify-end w-full">
+            <p class="text-sm text-surface-500 pb-1.5 m-0" v-html="field.label" />
+            <p v-if="fieldHint(field)" class="text-xs text-surface-400 mt-0.5 m-0">{{ fieldHint(field) }}</p>
+          </div>
         </template>
 
         <!-- Heading -->
@@ -385,7 +387,8 @@ const LG:   Record<number, string> = { 1:"lg:col-span-1",2:"lg:col-span-2",3:"lg
 const OFFSET: Record<number, string> = { 1:"col-start-1",2:"col-start-2",3:"col-start-3",4:"col-start-4",5:"col-start-5",6:"col-start-6",7:"col-start-7",8:"col-start-8",9:"col-start-9",10:"col-start-10",11:"col-start-11",12:"col-start-12" };
 
 function fieldColClass(field: FormField): string {
-  if (field.type === "break" || field.type === "divider") return "col-span-12";
+  if (field.type === "break") return "[grid-column:1/-1] h-0 min-h-0 overflow-hidden p-0";
+  if (field.type === "divider") return "[grid-column:1/-1]";
   const f = field as any;
   const md = field.md ?? field.width ?? f.cols ?? 12;
   const sm = f.sm as number | undefined;
