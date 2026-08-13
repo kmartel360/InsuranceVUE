@@ -345,7 +345,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import Checkbox from "primevue/checkbox";
 import RadioButton from "primevue/radiobutton";
 import Select from "primevue/select";
@@ -571,13 +571,35 @@ function parseFactor(s: string, ctx: { pos: number }): number {
   return parseFloat(s.slice(start, ctx.pos));
 }
 
+// Write calculated field results into modelValue whenever source values change.
+// Guard: only emit when the stored value actually differs to avoid infinite loops.
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    const calcFields = (props.schema.fields ?? []).filter((f) => f.type === "calculated");
+    if (!calcFields.length) return;
+    let updated = { ...(newVal ?? {}) };
+    let changed = false;
+    for (const field of calcFields) {
+      const formula = (field as any).formula as string | undefined;
+      if (!formula?.trim()) continue;
+      const result = evalFormula(formula, updated);
+      const key = fieldKey(field);
+      if (result !== null && !isNaN(result) && updated[key] !== result) {
+        updated[key] = result;
+        changed = true;
+      }
+    }
+    if (changed) emit("update:modelValue", updated);
+  },
+  { deep: true },
+);
+
 function formatCalc(field: FormField): string {
   const formula = (field as any).formula as string | undefined;
   if (!formula?.trim()) return "—";
   const result = evalFormula(formula, props.modelValue ?? {});
   if (result === null || isNaN(result)) return "Invalid formula";
-  // Write result back so it's included in form submission
-  setValue(fieldKey(field), result);
   const prefix = (field as any).prefix ?? "";
   const suffix = (field as any).suffix ?? "";
   return `${prefix}${result.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix}`;
