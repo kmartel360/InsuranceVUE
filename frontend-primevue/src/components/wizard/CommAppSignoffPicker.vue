@@ -34,7 +34,9 @@ function toggle(id: number) {
   } else {
     current.add(id);
   }
-  emit("update:modelValue", [...current]);
+  const newIds = [...current];
+  console.log("[CommAppSignoffPicker] emitting selected_signoffs:", newIds);
+  emit("update:modelValue", newIds);
 }
 
 async function load() {
