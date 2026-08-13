@@ -41,7 +41,7 @@ function onFileSelected(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (!f) return;
   uploadFile.value = f;
-  if (!uploadName.value) uploadName.value = f.name.replace(/\.docx$/i, "").replace(/_/g, " ");
+  if (!uploadName.value) uploadName.value = f.name.replace(/\.(docx|pdf)$/i, "").replace(/_/g, " ");
 }
 
 async function submitUpload() {
@@ -122,7 +122,7 @@ onMounted(load);
     <div class="flex items-start justify-between mb-6">
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Sign-off Library</h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">Upload .docx sign-off and restriction forms for use in commercial applications.</p>
+        <p class="text-sm text-surface-500 m-0 mt-0.5">Upload .docx or .pdf sign-off and restriction forms for use in commercial applications.</p>
       </div>
       <Button label="Upload Sign-off" icon="pi pi-upload" @click="showUpload = true" />
     </div>
@@ -135,7 +135,7 @@ onMounted(load);
       <template #empty>
         <div class="text-center py-10 text-surface-400 text-sm">
           <i class="pi pi-file-word text-3xl mb-2 block opacity-30" />
-          No sign-offs yet. Upload a .docx to get started.
+          No sign-offs yet. Upload a .docx or .pdf to get started.
         </div>
       </template>
 
@@ -224,15 +224,15 @@ onMounted(load);
           <Textarea v-model="uploadDescription" rows="2" class="w-full" placeholder="Optional description" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">File (.docx) *</label>
-          <input ref="fileInput" type="file" accept=".docx" class="hidden" @change="onFileSelected" />
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">File (.docx or .pdf) *</label>
+          <input ref="fileInput" type="file" accept=".docx,.pdf" class="hidden" @change="onFileSelected" />
           <div
             class="border border-dashed border-surface-300 rounded-lg p-4 text-center cursor-pointer hover:border-primary transition-colors"
             @click="fileInput?.click()"
           >
-            <i class="pi pi-file-word text-2xl text-surface-400 block mb-1" />
+            <i class="pi pi-file text-2xl text-surface-400 block mb-1" />
             <span v-if="uploadFile" class="text-sm font-semibold text-surface-700">{{ uploadFile.name }}</span>
-            <span v-else class="text-sm text-surface-500">Click to select a .docx file</span>
+            <span v-else class="text-sm text-surface-500">Click to select a .docx or .pdf file</span>
           </div>
         </div>
       </div>

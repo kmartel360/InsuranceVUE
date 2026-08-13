@@ -103,6 +103,10 @@ const deleteConfirmDialog = ref(false);
 const reorderDialog = ref(false);
 const addStepDialog = ref(false);
 const applicationToDelete = ref<ApplicationType | null>(null);
+const editDetailsDialog = ref(false);
+const editDetailsTarget = ref<ApplicationType | null>(null);
+const editDetailsData = ref({ name: "", description: "", category: "" });
+const editDetailsSaving = ref(false);
 
 // New application form
 const applicationData = ref({ name: "", code: "", description: "", category: "" });
@@ -219,6 +223,33 @@ const createApplication = async () => {
     toast.add({ severity: "error", summary: "Create failed", detail: e.response?.data?.message ?? e.message ?? "Unknown error", life: 5000 });
   } finally {
     formSaving.value = false;
+  }
+};
+
+// ─── Edit details dialog ──────────────────────────────────────────────────────
+
+const openEditDetails = (app: ApplicationType) => {
+  editDetailsTarget.value = app;
+  editDetailsData.value = { name: app.name, description: app.description ?? "", category: app.category ?? "" };
+  editDetailsDialog.value = true;
+};
+
+const saveEditDetails = async () => {
+  if (!editDetailsTarget.value || !editDetailsData.value.name.trim()) return;
+  editDetailsSaving.value = true;
+  try {
+    await commercialWizardApi.updateApplicationType(editDetailsTarget.value.id, {
+      name: editDetailsData.value.name.trim(),
+      description: editDetailsData.value.description.trim() || undefined,
+      category: editDetailsData.value.category.trim() || undefined,
+    });
+    editDetailsDialog.value = false;
+    await loadData();
+    toast.add({ severity: "success", summary: "Saved", detail: "Application type updated.", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Save failed", detail: "Could not update application type.", life: 4000 });
+  } finally {
+    editDetailsSaving.value = false;
   }
 };
 
@@ -475,6 +506,15 @@ onMounted(loadData);
                     severity="info"
                     v-tooltip.top="'Generate Placeholder Reference'"
                     @click="generatePlaceholderReference(data)"
+                  />
+                  <Button
+                    icon="pi pi-file-edit"
+                    size="small"
+                    text
+                    rounded
+                    severity="secondary"
+                    v-tooltip.top="'Edit Details'"
+                    @click="openEditDetails(data)"
                   />
                   <Button
                     icon="pi pi-pencil"
@@ -819,6 +859,33 @@ onMounted(loadData);
       <template #footer>
         <Button label="Cancel" severity="secondary" text @click="newApplicationDialog = false" :disabled="formSaving" />
         <Button label="Create & Configure" icon="pi pi-check" :loading="formSaving" @click="createApplication" />
+      </template>
+    </Dialog>
+
+    <!-- ── Edit Details Dialog ────────────────────────────────────────────── -->
+    <Dialog v-model:visible="editDetailsDialog" header="Edit Application Type" :style="{ width: '500px' }" modal :closable="!editDetailsSaving">
+      <div class="flex flex-col gap-4 py-2">
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Name <span class="text-red-500">*</span></label>
+          <InputText v-model="editDetailsData.name" class="w-full" placeholder="Application type name" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
+          <Textarea v-model="editDetailsData.description" class="w-full" rows="3" auto-resize />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
+          <AutoComplete
+            v-model="editDetailsData.category"
+            :suggestions="allCategories.filter((c) => c.toLowerCase().includes((editDetailsData.category ?? '').toLowerCase()))"
+            class="w-full"
+            placeholder="e.g. Intact, RSA, Aviva"
+          />
+        </div>
+      </div>
+      <template #footer>
+        <Button label="Cancel" severity="secondary" text @click="editDetailsDialog = false" :disabled="editDetailsSaving" />
+        <Button label="Save" icon="pi pi-check" :loading="editDetailsSaving" @click="saveEditDetails" />
       </template>
     </Dialog>
 

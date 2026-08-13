@@ -501,6 +501,12 @@ class CommercialApplicationGenerator:
             output_path = output_dir / output_filename
 
             TemplateService.fill_pdf_form(str(template_path), context, str(output_path))
+
+            # Merge PDF sign-offs onto the generated PDF
+            signoff_ids = form_data.get('selected_signoffs') or []
+            if signoff_ids:
+                self._append_pdf_signoffs(str(output_path), signoff_ids)
+
             DocumentService.set_file_permissions(output_path)
 
             file_size = os.path.getsize(str(output_path))
@@ -542,11 +548,8 @@ class CommercialApplicationGenerator:
         # Replace all placeholders in the document
         self._replace_placeholders_in_document(doc, replacements)
 
-        # Append any selected sign-off documents
         signoff_ids = form_data.get('selected_signoffs') or []
-        if signoff_ids:
-            self._append_signoffs(doc, signoff_ids, replacements)
-        
+
         # Generate output filename with client name
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         client_code = application.client_customer_code
@@ -566,7 +569,6 @@ class CommercialApplicationGenerator:
         filename_parts.append(client_code)
         filename_parts.append(timestamp)
         filename_parts.append(str(uuid.uuid4())[:8])
-        output_filename = '_'.join(filename_parts) + '.docx'
 
         output_dir = DocumentService.build_client_directory_path(
             client_customer_code=client_code,
@@ -574,9 +576,25 @@ class CommercialApplicationGenerator:
             policy_number=None,
         )
         DocumentService.ensure_directory(output_dir)
-        output_path = output_dir / output_filename
 
-        doc.save(str(output_path))
+        # Always convert to PDF via LibreOffice — consistent output regardless of template format.
+        tmp_docx = output_dir / ('_tmp_' + '_'.join(filename_parts) + '.docx')
+        doc.save(str(tmp_docx))
+        try:
+            pdf_path = self._convert_docx_to_pdf(str(tmp_docx), str(output_dir))
+        finally:
+            try:
+                tmp_docx.unlink()
+            except OSError:
+                pass
+        output_filename = '_'.join(filename_parts) + '.pdf'
+        output_path = output_dir / output_filename
+        if str(pdf_path) != str(output_path):
+            os.replace(pdf_path, str(output_path))
+        if signoff_ids:
+            self._append_pdf_signoffs(str(output_path), signoff_ids)
+        mime_type = 'application/pdf'
+
         DocumentService.set_file_permissions(output_path)
 
         file_size = os.path.getsize(str(output_path))
@@ -599,7 +617,7 @@ class CommercialApplicationGenerator:
             stored_filename=output_filename,
             file_path=str(relative_path),
             file_size=file_size,
-            mime_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            mime_type=mime_type,
             uploaded_by=uploaded_by,
             uploaded_at=date.today(),
             notes=f'Generated from {readable_type} application',
@@ -615,6 +633,59 @@ class CommercialApplicationGenerator:
         db.session.commit()
 
         return str(output_path), document
+
+    def _convert_docx_to_pdf(self, docx_path: str, output_dir: str) -> str:
+        """Convert a docx file to PDF using LibreOffice headless. Returns the pdf path."""
+        import subprocess
+        result = subprocess.run(
+            ['libreoffice', '--headless', '--convert-to', 'pdf', '--outdir', output_dir, docx_path],
+            capture_output=True, text=True, timeout=120,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"LibreOffice conversion failed: {result.stderr or result.stdout}")
+        pdf_path = os.path.splitext(docx_path)[0] + '.pdf'
+        if not os.path.exists(pdf_path):
+            raise RuntimeError(f"LibreOffice did not produce expected output: {pdf_path}")
+        return pdf_path
+
+    def _append_pdf_signoffs(self, output_path: str, signoff_ids: list) -> None:
+        """Merge PDF sign-off files onto an existing PDF in-place using pypdf."""
+        try:
+            from pypdf import PdfWriter, PdfReader
+            from models import CommAppSignOff
+        except ImportError as e:
+            log.warning("pypdf not available, PDF sign-offs skipped: %s", e)
+            return
+
+        writer = PdfWriter()
+        with open(output_path, 'rb') as f:
+            reader = PdfReader(f)
+            for page in reader.pages:
+                writer.add_page(page)
+
+        appended = 0
+        for sid in signoff_ids:
+            try:
+                signoff = CommAppSignOff.query.get(sid)
+                if not signoff or not os.path.exists(signoff.stored_path):
+                    log.warning("Sign-off ID %s not found or file missing, skipping", sid)
+                    continue
+                if not signoff.stored_path.lower().endswith('.pdf'):
+                    log.warning("Sign-off ID %s is not a PDF (%s), cannot merge into PDF output", sid, signoff.stored_path)
+                    continue
+                with open(signoff.stored_path, 'rb') as f:
+                    reader = PdfReader(f)
+                    for page in reader.pages:
+                        writer.add_page(page)
+                appended += 1
+            except Exception as e:
+                log.warning("Failed to append PDF sign-off %s: %s", sid, e)
+
+        if appended:
+            tmp = output_path + '.tmp'
+            with open(tmp, 'wb') as f:
+                writer.write(f)
+            os.replace(tmp, output_path)
 
     def _append_signoffs(self, master_doc, signoff_ids: list, replacements: dict) -> None:
         """Merge selected sign-off docxs into master_doc in-place using docxcompose."""

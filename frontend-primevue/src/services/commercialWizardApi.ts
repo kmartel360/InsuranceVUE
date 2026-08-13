@@ -197,10 +197,12 @@ interface GetSectionComponentsResponse {
 // ─── Request payloads ──────────────────────────────────────────────────────────
 
 export interface UpdateApplicationTypePayload {
+  name?: string;
+  description?: string | undefined;
   enabled_components?: number[];
   wizard_config?: WizardConfig;
   available_coverages?: string[];
-  category?: string;
+  category?: string | undefined;
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────

@@ -80,21 +80,22 @@ def create_signoff():
         return jsonify({"success": False, "error": "Empty filename"}), 400
 
     ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-    if ext not in ("docx",):
-        return jsonify({"success": False, "error": "Only .docx files are supported"}), 400
+    if ext not in ("docx", "pdf"):
+        return jsonify({"success": False, "error": "Only .docx or .pdf files are supported"}), 400
 
     safe_base = secure_filename(file.filename).rsplit(".", 1)[0]
-    stored_filename = f"{safe_base}_{uuid.uuid4().hex[:8]}.docx"
+    stored_filename = f"{safe_base}_{uuid.uuid4().hex[:8]}.{ext}"
     stored_path = str(_storage() / stored_filename)
     file.save(stored_path)
 
-    try:
-        from docxtpl import DocxTemplate
-        doc = DocxTemplate(stored_path)
-        placeholders = sorted(doc.get_undeclared_template_variables())
-    except Exception as e:
-        log.warning("Placeholder extraction failed: %s", e)
-        placeholders = []
+    placeholders = []
+    if ext == "docx":
+        try:
+            from docxtpl import DocxTemplate
+            doc = DocxTemplate(stored_path)
+            placeholders = sorted(doc.get_undeclared_template_variables())
+        except Exception as e:
+            log.warning("Placeholder extraction failed: %s", e)
 
     s = models.CommAppSignOff(
         name=name,

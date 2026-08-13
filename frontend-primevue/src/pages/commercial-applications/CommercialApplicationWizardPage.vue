@@ -365,7 +365,6 @@ async function loadExistingApplication() {
 async function saveAsDraft() {
   if (!selectedApplicationType.value) return;
   saving.value = true;
-  console.log("[saveAsDraft] formData.value:", JSON.parse(JSON.stringify(formData.value)));
   try {
     if (isNew.value) {
       const { data: created } = await commercialApplicationsApi.create({
@@ -415,7 +414,6 @@ function goPrev() {
 async function submitApplication() {
   if (!selectedApplicationType.value) return;
   saving.value = true;
-  console.log("[submitApplication] formData.value:", JSON.parse(JSON.stringify(formData.value)));
   try {
     let submittedId: number;
 
