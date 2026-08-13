@@ -162,6 +162,7 @@ export interface ApplicationType {
   name: string;
   code: string;
   description?: string;
+  category?: string;
   is_active: boolean;
   enabled_components?: number[];
   available_coverages?: string[] | null;
@@ -199,6 +200,7 @@ export interface UpdateApplicationTypePayload {
   enabled_components?: number[];
   wizard_config?: WizardConfig;
   available_coverages?: string[];
+  category?: string;
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────

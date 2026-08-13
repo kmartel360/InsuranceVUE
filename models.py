@@ -2512,6 +2512,7 @@ class ApplicationType(db.Model):
     # UI configuration
     step_order = db.Column(db.JSON)  # Custom step ordering
     wizard_config = db.Column(db.JSON)  # Custom wizard settings
+    category = db.Column(db.String(100), nullable=True, index=True)
     
     # Status
     is_active = db.Column(db.Boolean, default=True, index=True)

@@ -84,6 +84,7 @@ def create_application_type():
             name = request.form.get('name')
             code = request.form.get('code')
             description = request.form.get('description', '')
+            category = request.form.get('category', '')
             enabled_components = json.loads(request.form.get('enabled_components', '[]'))
             
             current_app.logger.info(f"Name: {name}, Code: {code}")
@@ -104,6 +105,7 @@ def create_application_type():
                 name=name,
                 code=code,
                 description=description,
+                category=category or None,
                 enabled_components=enabled_components,
                 is_active=True
             )

@@ -1346,6 +1346,7 @@ class ApplicationTypeSchema(ma.SQLAlchemySchema):
     code = ma.auto_field(required=True, validate=validate.Length(min=1, max=100))
     name = ma.auto_field(required=True, validate=validate.Length(min=1, max=200))
     description = ma.auto_field()
+    category = ma.auto_field()
     template_id = ma.auto_field()
     enabled_components = fields.Raw(required=True)  # JSON array of WizardStep IDs
     required_components = fields.Raw()  # JSON array of WizardStep IDs

@@ -21,6 +21,17 @@ const toast = useToast();
 
 const loading = ref(true);
 const applicationTypes = ref<ApplicationType[]>([]);
+const categoryFilter = ref<string | null>(null);
+
+const allCategories = computed(() =>
+  [...new Set(applicationTypes.value.map((a) => a.category).filter(Boolean) as string[])].sort()
+);
+
+const filteredApplicationTypes = computed(() =>
+  categoryFilter.value
+    ? applicationTypes.value.filter((a) => a.category === categoryFilter.value)
+    : applicationTypes.value
+);
 const librarySteps = ref<WizardStep[]>([]); // all steps from DB — picker source
 
 // Wizard state
@@ -94,7 +105,7 @@ const addStepDialog = ref(false);
 const applicationToDelete = ref<ApplicationType | null>(null);
 
 // New application form
-const applicationData = ref({ name: "", code: "", description: "" });
+const applicationData = ref({ name: "", code: "", description: "", category: "" });
 const selectedFile = ref<File | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const formSaving = ref(false);
@@ -160,7 +171,7 @@ const loadData = async () => {
 // ─── New application dialog ────────────────────────────────────────────────────
 
 const openNewApplicationDialog = () => {
-  applicationData.value = { name: "", code: "", description: "" };
+  applicationData.value = { name: "", code: "", description: "", category: "" };
   selectedFile.value = null;
   newApplicationDialog.value = true;
 };
@@ -193,6 +204,7 @@ const createApplication = async () => {
     formData.append("name", applicationData.value.name);
     formData.append("code", applicationData.value.code);
     if (applicationData.value.description) formData.append("description", applicationData.value.description);
+    if (applicationData.value.category) formData.append("category", applicationData.value.category);
     formData.append("enabled_components", JSON.stringify([]));
     formData.append("template_file", selectedFile.value);
 
@@ -406,10 +418,35 @@ onMounted(loadData);
 
       <Card>
         <template #content>
-          <DataTable :value="applicationTypes" :loading="loading" size="small" row-hover>
+          <div v-if="allCategories.length" class="flex items-center gap-2 mb-3">
+            <span class="text-xs text-surface-500">Filter:</span>
+            <div class="flex flex-wrap gap-1">
+              <Tag
+                :value="'All'"
+                :severity="!categoryFilter ? 'primary' : 'secondary'"
+                class="cursor-pointer text-xs"
+                @click="categoryFilter = null"
+              />
+              <Tag
+                v-for="cat in allCategories"
+                :key="cat"
+                :value="cat"
+                :severity="categoryFilter === cat ? 'primary' : 'secondary'"
+                class="cursor-pointer text-xs"
+                @click="categoryFilter = categoryFilter === cat ? null : cat"
+              />
+            </div>
+          </div>
+          <DataTable :value="filteredApplicationTypes" :loading="loading" size="small" row-hover>
             <Column field="name" header="Name">
               <template #body="{ data }">
                 <span class="text-sm font-semibold text-surface-900">{{ data.name }}</span>
+              </template>
+            </Column>
+            <Column field="category" header="Category" style="width: 150px">
+              <template #body="{ data }">
+                <Tag v-if="data.category" :value="data.category" severity="secondary" class="text-xs" />
+                <span v-else class="text-surface-300">—</span>
               </template>
             </Column>
             <Column field="code" header="Code">
@@ -754,6 +791,16 @@ onMounted(loadData);
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Description</label>
           <Textarea v-model="applicationData.description" class="w-full" rows="3" auto-resize />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">Category</label>
+          <AutoComplete
+            v-model="applicationData.category"
+            :suggestions="allCategories.filter((c) => c.toLowerCase().includes((applicationData.category ?? '').toLowerCase()))"
+            class="w-full"
+            placeholder="e.g. Intact, RSA, Aviva"
+          />
+          <p class="text-xs text-surface-400 mt-1">Optional — used to filter and group application types</p>
         </div>
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block">
