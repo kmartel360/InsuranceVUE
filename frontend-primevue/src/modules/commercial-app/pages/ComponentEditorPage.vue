@@ -247,6 +247,23 @@
                         <Select v-model="field.offset" :options="offsetOptions" option-label="label" option-value="value" class="w-full text-xs!" size="small" />
                       </div>
                     </div>
+                    <!-- Formula (calculated fields only) -->
+                    <div v-if="field.type === 'calculated'" class="border-t border-blue-100 pt-2 mb-2">
+                      <div class="flex items-center gap-2 mb-1">
+                        <i class="pi pi-calculator text-blue-500 text-xs" />
+                        <span class="text-xs font-semibold text-blue-700">Formula</span>
+                      </div>
+                      <InputText v-model="(field as any).formula" class="w-full text-xs! font-mono" size="small" placeholder="e.g. {premium} + {fee} + {tax}" />
+                      <p class="text-[10px] text-surface-400 mt-1 mb-0">Use <code>{field_key}</code> tokens. Supports + - * / and parentheses. Result is saved to this field's key.</p>
+                      <div v-if="componentData.field_schema.fields?.length" class="flex flex-wrap gap-1 mt-1.5">
+                        <span
+                          v-for="f in componentData.field_schema.fields.filter((f: FieldDef) => f.key && f.key !== field.key && !['label','heading','break','divider','calculated'].includes(f.type))"
+                          :key="f.key"
+                          class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded cursor-pointer hover:bg-blue-200"
+                          @click="(field as any).formula = ((field as any).formula ?? '') + '{' + f.key + '}'"
+                        >{{ f.key }}</span>
+                      </div>
+                    </div>
 
                     <!-- Required-if -->
                     <div class="border-t border-blue-100 pt-2">
@@ -468,6 +485,7 @@ const fieldTypes = [
   { label: "Textarea", value: "textarea" },
   { label: "Label (Display Only)", value: "label" },
   { label: "Heading", value: "heading" },
+  { label: "Calculated", value: "calculated" },
   { label: "Line Break", value: "break" },
   { label: "Divider (—)", value: "divider" },
 ];

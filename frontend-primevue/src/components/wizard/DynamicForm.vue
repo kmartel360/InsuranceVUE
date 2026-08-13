@@ -244,6 +244,19 @@
           </div>
         </template>
 
+        <!-- Calculated (read-only formula result) -->
+        <template v-else-if="field.type === 'calculated'">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1">
+              <span v-html="field.label" />
+            </label>
+            <div class="flex items-center h-9 px-3 bg-surface-100 border border-surface-200 rounded-md text-sm font-semibold text-primary">
+              {{ formatCalc(field) }}
+            </div>
+            <p v-if="fieldHint(field)" class="text-xs text-surface-500 mt-0.5 m-0">{{ fieldHint(field) }}</p>
+          </div>
+        </template>
+
         <!-- Line break — pushes the next field to a new row with no visible content -->
         <template v-else-if="field.type === 'break'">
           <!-- intentionally empty -->
@@ -509,8 +522,36 @@ function toggleCheckboxOption(path: string, optValue: string, checked: boolean):
   setValue(path, current);
 }
 
-function fieldInputType(field: FormField): string {
-  if (field.type === "email") return "email";
+// ─── Calculated fields ───────────────────────────────────────────────────────
+
+function evalFormula(formula: string, values: Record<string, any>): number | null {
+  const expr = formula.replace(/\{([^}]+)\}/g, (_, key) => {
+    const v = parseFloat(String(values[key] ?? 0));
+    return isNaN(v) ? "0" : String(v);
+  });
+  // Only allow digits, operators, parens, decimal points — no arbitrary code
+  if (!/^[\d\s+\-*/().]+$/.test(expr)) return null;
+  try {
+    // eslint-disable-next-line no-new-func
+    return Function('"use strict"; return (' + expr + ")")() as number;
+  } catch {
+    return null;
+  }
+}
+
+function formatCalc(field: FormField): string {
+  const formula = (field as any).formula as string | undefined;
+  if (!formula?.trim()) return "—";
+  const result = evalFormula(formula, props.modelValue ?? {});
+  if (result === null || isNaN(result)) return "Invalid formula";
+  // Write result back so it's included in form submission
+  setValue(fieldKey(field), result);
+  const prefix = (field as any).prefix ?? "";
+  const suffix = (field as any).suffix ?? "";
+  return `${prefix}${result.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${suffix}`;
+}
+
+function fieldInputType(field: FormField): string {  if (field.type === "email") return "email";
   if (field.type === "tel") return "tel";
   if (field.type === "password") return "password";
   return "text";

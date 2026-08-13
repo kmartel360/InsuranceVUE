@@ -42,7 +42,8 @@ export interface FormField {
     | "label"
     | "heading"
     | "break"
-    | "divider";
+    | "divider"
+    | "calculated";
   required?: boolean;
   /** Column span at the sm breakpoint (≥640 px). Mobile is always col-span-12. */
   sm?: number;
@@ -69,6 +70,8 @@ export interface FormField {
   dependent_options?: { control_field: string; map: Record<string, Array<{ label: string; value: string }>> };
   prefix?: string;
   suffix?: string;
+  /** Arithmetic formula for calculated fields. Use {field_key} tokens, e.g. "{premium} + {fee}". */
+  formula?: string;
 }
 
 /** A reusable form component from the section library (commapp_form_components). */
