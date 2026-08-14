@@ -1,0 +1,71 @@
+from datetime import date, datetime
+from flask import request, jsonify
+from app.extensions import db
+from app.api.auto_policy import auto_policy_bp
+from app.services.auto_policy.state_service import AutoPolicyStateService
+import models
+
+
+def _serialize_log(log):
+    return {
+        "id": log.id,
+        "auto_policy_id": log.auto_policy_id,
+        "effective_date": log.effective_date.isoformat() if log.effective_date else None,
+        "change_types": log.change_types or [],
+        "change_summary": log.change_summary or [],
+        "notes": log.notes,
+        "requested_by": log.requested_by,
+        "change_document_id": log.change_document_id,
+        "created_at": log.created_at.isoformat() if log.created_at else None,
+    }
+
+
+@auto_policy_bp.route("/<int:policy_id>/changes/start", methods=["POST"])
+def start_change(policy_id):
+    """Return a snapshot of the current policy state — no DB writes."""
+    models.AutoPolicy.query.get_or_404(policy_id)
+    snapshot = AutoPolicyStateService.snapshot(policy_id)
+    return jsonify({"success": True, "data": snapshot})
+
+
+@auto_policy_bp.route("/<int:policy_id>/changes/commit", methods=["POST"])
+def commit_change(policy_id):
+    """Apply after_state, compute diff, persist AutoChangeLog, optionally generate letter."""
+    models.AutoPolicy.query.get_or_404(policy_id)
+    data = request.get_json() or {}
+
+    after_state = data.get("after_state")
+    if not after_state:
+        return jsonify({"success": False, "error": "after_state is required"}), 400
+
+    effective_date_str = data.get("effective_date")
+    if not effective_date_str:
+        return jsonify({"success": False, "error": "effective_date is required"}), 400
+
+    log = AutoPolicyStateService.commit_change(
+        policy_id=policy_id,
+        after_state=after_state,
+        effective_date=date.fromisoformat(effective_date_str),
+        notes=data.get("notes"),
+        requested_by=data.get("requested_by"),
+        generate_document=data.get("generate_document", True),
+    )
+    return jsonify({"success": True, "data": _serialize_log(log)})
+
+
+@auto_policy_bp.route("/<int:policy_id>/changes", methods=["GET"])
+def list_changes(policy_id):
+    models.AutoPolicy.query.get_or_404(policy_id)
+    logs = models.AutoChangeLog.query.filter_by(auto_policy_id=policy_id).order_by(
+        models.AutoChangeLog.effective_date.desc(), models.AutoChangeLog.created_at.desc()
+    ).all()
+    return jsonify({"success": True, "data": [_serialize_log(l) for l in logs]})
+
+
+@auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>", methods=["GET"])
+def get_change(policy_id, log_id):
+    log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
+    full = _serialize_log(log)
+    full["before_state"] = log.before_state
+    full["after_state"] = log.after_state
+    return jsonify({"success": True, "data": full})

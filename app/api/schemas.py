@@ -125,6 +125,7 @@ class AccountSchema(ma.SQLAlchemySchema):
     do_not_solicit = ma.auto_field()
     follow_up_date = ma.auto_field()
     estimated_annual_premium = ma.auto_field()
+    is_test_auto_account = ma.auto_field()
     created_at = ma.auto_field(dump_only=True)
     updated_at = ma.auto_field(dump_only=True)
 

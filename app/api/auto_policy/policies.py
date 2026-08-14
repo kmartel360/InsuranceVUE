@@ -1,0 +1,116 @@
+from datetime import date, datetime
+from flask import request, jsonify
+from app.extensions import db
+from app.api.auto_policy import auto_policy_bp
+import models
+
+
+def _serialize_policy(p, include_vehicles=False, include_drivers=False):
+    data = {
+        "id": p.id,
+        "policy_number": p.policy_number,
+        "insured_name": p.insured_name,
+        "insurer_name": p.insurer_name,
+        "broker_name": p.broker_name,
+        "broker_branch": p.broker_branch,
+        "start_date": p.start_date.isoformat() if p.start_date else None,
+        "expiry_date": p.expiry_date.isoformat() if p.expiry_date else None,
+        "premium": float(p.premium) if p.premium is not None else None,
+        "policy_status": p.policy_status,
+        "notes": p.notes,
+        "linked_policy_id": p.linked_policy_id,
+        "client_customer_code": p.client_customer_code,
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+        "updated_at": p.updated_at.isoformat() if p.updated_at else None,
+    }
+    if include_vehicles:
+        from app.api.auto_policy.vehicles import _serialize_vehicle
+        active = models.AutoVehicle.query.filter_by(auto_policy_id=p.id, removed_date=None).all()
+        data["vehicles"] = [_serialize_vehicle(v) for v in active]
+    if include_drivers:
+        from app.api.auto_policy.drivers import _serialize_driver
+        active = models.AutoDriver.query.filter_by(auto_policy_id=p.id, removed_date=None).all()
+        data["drivers"] = [_serialize_driver(d) for d in active]
+    return data
+
+
+@auto_policy_bp.route("/", methods=["GET"])
+def list_policies():
+    status = request.args.get("status")
+    search = request.args.get("search", "").strip()
+    page = int(request.args.get("page", 1))
+    per_page = int(request.args.get("per_page", 25))
+
+    q = models.AutoPolicy.query
+    if status:
+        q = q.filter_by(policy_status=status)
+    if search:
+        like = f"%{search}%"
+        q = q.filter(
+            models.AutoPolicy.policy_number.ilike(like) |
+            models.AutoPolicy.insured_name.ilike(like)
+        )
+    q = q.order_by(models.AutoPolicy.updated_at.desc())
+    total = q.count()
+    items = q.offset((page - 1) * per_page).limit(per_page).all()
+    return jsonify({"success": True, "data": [_serialize_policy(p) for p in items], "total": total, "page": page})
+
+
+@auto_policy_bp.route("/", methods=["POST"])
+def create_policy():
+    data = request.get_json() or {}
+    required = ("policy_number", "insured_name", "start_date")
+    missing = [f for f in required if not data.get(f)]
+    if missing:
+        return jsonify({"success": False, "error": f"Missing required fields: {', '.join(missing)}"}), 400
+
+    p = models.AutoPolicy(
+        policy_number=data["policy_number"].strip(),
+        insured_name=data["insured_name"].strip(),
+        insurer_name=data.get("insurer_name", "").strip() or None,
+        broker_name=data.get("broker_name", "").strip() or None,
+        broker_branch=data.get("broker_branch", "").strip() or None,
+        start_date=date.fromisoformat(data["start_date"]),
+        expiry_date=date.fromisoformat(data["expiry_date"]) if data.get("expiry_date") else None,
+        premium=data.get("premium"),
+        policy_status=data.get("policy_status", "active"),
+        notes=data.get("notes"),
+        linked_policy_id=data.get("linked_policy_id"),
+        client_customer_code=data.get("client_customer_code"),
+    )
+    db.session.add(p)
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_policy(p)}), 201
+
+
+@auto_policy_bp.route("/<int:policy_id>", methods=["GET"])
+def get_policy(policy_id):
+    p = models.AutoPolicy.query.get_or_404(policy_id)
+    return jsonify({"success": True, "data": _serialize_policy(p, include_vehicles=True, include_drivers=True)})
+
+
+@auto_policy_bp.route("/<int:policy_id>", methods=["PUT"])
+def update_policy(policy_id):
+    p = models.AutoPolicy.query.get_or_404(policy_id)
+    data = request.get_json() or {}
+    fields = ("policy_number", "insured_name", "insurer_name", "broker_name", "broker_branch",
+              "premium", "policy_status", "notes", "linked_policy_id", "client_customer_code")
+    for f in fields:
+        if f in data:
+            setattr(p, f, data[f])
+    if "start_date" in data:
+        p.start_date = date.fromisoformat(data["start_date"])
+    if "expiry_date" in data:
+        p.expiry_date = date.fromisoformat(data["expiry_date"]) if data["expiry_date"] else None
+    p.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_policy(p)})
+
+
+@auto_policy_bp.route("/<int:policy_id>", methods=["DELETE"])
+def delete_policy(policy_id):
+    p = models.AutoPolicy.query.get_or_404(policy_id)
+    p.policy_status = "cancelled"
+    p.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"success": True})

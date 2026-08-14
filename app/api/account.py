@@ -169,6 +169,7 @@ def get_clients():
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
         'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
+        'is_test_auto_account',
         'created_at', 'updated_at', 'version'
     ]
     
@@ -389,6 +390,7 @@ def get_client(customer_code):
         'phone', 'email', 'phones', 'emails',
         'address', 'address1', 'address2', 'city', 'province', 'postal_code',
         'active', 'is_prospect', 'lifecycle_status', 'source', 'prospect_stage',
+        'is_test_auto_account',
         'created_at', 'updated_at', 'version'
     ]
     
@@ -408,6 +410,14 @@ def get_client(customer_code):
     # Serialize using schema with dynamic field selection - create instance with 'only' parameter
     schema_instance = AccountSchema(only=fields_to_include)
     return jsonify(schema_instance.dump(client))
+
+
+@api_bp.route('/accounts/<string:customer_code>/toggle-test-auto', methods=['POST'])
+def toggle_test_auto(customer_code):
+    client = models.Account.query.filter_by(customer_code=customer_code).first_or_404()
+    client.is_test_auto_account = not client.is_test_auto_account
+    db.session.commit()
+    return jsonify({'success': True, 'is_test_auto_account': client.is_test_auto_account})
 
 
 @api_bp.route('/accounts/generate-code', methods=['GET'])

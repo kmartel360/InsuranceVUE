@@ -1,0 +1,361 @@
+"""
+AutoPolicyStateService — snapshot, diff, apply, and commit policy changes.
+
+snapshot()   → full current state dict (vehicles + coverages + drivers)
+diff()       → structured list of human-readable changes between two snapshots
+apply_state()→ writes an after_state dict back to DB rows
+commit_change() → atomic: capture before, apply after, diff, persist AutoChangeLog
+"""
+import uuid
+import logging
+from datetime import date, datetime
+from app.extensions import db
+import models
+
+log = logging.getLogger(__name__)
+
+
+def _fmt_cov_val(field: str, val) -> str:
+    """Format a coverage field value for display in diff output."""
+    if val is None:
+        return "—"
+    if field in ("limit_amount", "deductible"):
+        try:
+            return f"${float(val):,.0f}"
+        except (TypeError, ValueError):
+            pass
+    return str(val)
+
+# Coverage label map for human-readable diff output
+COVERAGE_LABELS = {
+    "tpl": "Third Party Liability",
+    "accident_benefits": "Accident Benefits",
+    "dcpd": "Direct Compensation – Property Damage",
+    "uninsured": "Uninsured Automobile",
+    "collision": "Collision",
+    "comprehensive": "Comprehensive",
+    "all_perils": "All Perils",
+    "specified_perils": "Specified Perils",
+    "loss_of_use": "Loss of Use",
+    "opcf27": "Liability for Non-Owned Autos (OPCF 27)",
+}
+
+VEHICLE_FIELD_LABELS = {
+    "year": "Year", "make": "Make", "model": "Model", "trim": "Trim",
+    "vin": "VIN", "plate": "Plate Number", "use_code": "Vehicle Use",
+    "annual_km": "Annual KM", "purchase_price": "Purchase Price",
+    "lienholder_name": "Lienholder", "lienholder_address": "Lienholder Address",
+    "lienholder_postal": "Lienholder Postal",
+}
+
+DRIVER_FIELD_LABELS = {
+    "first_name": "First Name", "last_name": "Last Name",
+    "date_of_birth": "Date of Birth", "gender": "Gender",
+    "marital_status": "Marital Status", "licence_number": "Licence Number",
+    "licence_province": "Licence Province", "licence_class": "Licence Class",
+    "g1_date": "G1 Date", "g2_date": "G2 Date", "g_date": "G Date",
+    "drivers_training": "Driver's Training", "years_licensed": "Years Licensed",
+    "role": "Driver Role",
+}
+
+
+class AutoPolicyStateService:
+
+    @staticmethod
+    def snapshot(policy_id: int) -> dict:
+        """Build a full serializable state dict for the given policy."""
+        vehicles = models.AutoVehicle.query.filter_by(
+            auto_policy_id=policy_id, removed_date=None
+        ).order_by(models.AutoVehicle.id).all()
+
+        drivers = models.AutoDriver.query.filter_by(
+            auto_policy_id=policy_id, removed_date=None
+        ).order_by(models.AutoDriver.id).all()
+
+        return {
+            "vehicles": [AutoPolicyStateService._serialize_vehicle_snapshot(v) for v in vehicles],
+            "drivers": [AutoPolicyStateService._serialize_driver_snapshot(d) for d in drivers],
+        }
+
+    @staticmethod
+    def _serialize_vehicle_snapshot(v) -> dict:
+        return {
+            "id": v.id,
+            "vehicle_uuid": v.vehicle_uuid,
+            "year": v.year, "make": v.make, "model": v.model, "trim": v.trim,
+            "vin": v.vin, "plate": v.plate, "use_code": v.use_code,
+            "annual_km": v.annual_km,
+            "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
+            "lienholder_name": v.lienholder_name,
+            "lienholder_address": v.lienholder_address,
+            "lienholder_postal": v.lienholder_postal,
+            "added_date": v.added_date.isoformat() if v.added_date else None,
+            "coverages": [
+                {
+                    "coverage_code": c.coverage_code,
+                    "limit_amount": float(c.limit_amount) if c.limit_amount is not None else None,
+                    "deductible": float(c.deductible) if c.deductible is not None else None,
+                    "is_waived": c.is_waived,
+                    "endorsements": c.endorsements or [],
+                    "notes": c.notes,
+                }
+                for c in v.coverages
+            ],
+        }
+
+    @staticmethod
+    def _serialize_driver_snapshot(d) -> dict:
+        return {
+            "id": d.id,
+            "first_name": d.first_name, "last_name": d.last_name,
+            "date_of_birth": d.date_of_birth.isoformat() if d.date_of_birth else None,
+            "gender": d.gender, "marital_status": d.marital_status,
+            "licence_number": d.licence_number, "licence_province": d.licence_province,
+            "licence_class": d.licence_class,
+            "g1_date": d.g1_date.isoformat() if d.g1_date else None,
+            "g2_date": d.g2_date.isoformat() if d.g2_date else None,
+            "g_date": d.g_date.isoformat() if d.g_date else None,
+            "drivers_training": d.drivers_training, "years_licensed": d.years_licensed,
+            "role": d.role,
+            "principal_vehicle_id": d.principal_vehicle_id,
+            "added_date": d.added_date.isoformat() if d.added_date else None,
+        }
+
+    @staticmethod
+    def diff(before: dict, after: dict) -> list:
+        """Return a human-readable list of changes between two snapshots."""
+        summary = []
+
+        before_vehicles = {v["vehicle_uuid"]: v for v in before.get("vehicles", [])}
+        after_vehicles = {v["vehicle_uuid"]: v for v in after.get("vehicles", [])}
+
+        for vuuid, av in after_vehicles.items():
+            label = f"{av['year']} {av['make']} {av['model']}"
+            if vuuid not in before_vehicles:
+                summary.append({"section": label, "field": "Status", "before": "—", "after": "Added to policy"})
+                for cov in av.get("coverages", []):
+                    cov_label = COVERAGE_LABELS.get(cov["coverage_code"], cov["coverage_code"])
+                    parts = []
+                    if cov.get("limit_amount"):
+                        parts.append(f"${cov['limit_amount']:,.0f}")
+                    if cov.get("deductible"):
+                        parts.append(f"${cov['deductible']:,.0f} ded.")
+                    if cov.get("is_waived"):
+                        parts.append("Waived")
+                    if parts:
+                        summary.append({"section": label, "field": cov_label, "before": "—", "after": ", ".join(parts)})
+            else:
+                bv = before_vehicles[vuuid]
+                for field, field_label in VEHICLE_FIELD_LABELS.items():
+                    b_val = str(bv.get(field) or "—")
+                    a_val = str(av.get(field) or "—")
+                    if b_val != a_val:
+                        summary.append({"section": label, "field": field_label, "before": b_val, "after": a_val})
+                # diff coverages
+                b_covs = {c["coverage_code"]: c for c in bv.get("coverages", [])}
+                a_covs = {c["coverage_code"]: c for c in av.get("coverages", [])}
+                for code, ac in a_covs.items():
+                    cov_label = COVERAGE_LABELS.get(code, code)
+                    if code not in b_covs:
+                        summary.append({"section": label, "field": cov_label, "before": "—", "after": "Added"})
+                    else:
+                        bc = b_covs[code]
+                        for sub_f, sub_label in [("limit_amount", "Limit"), ("deductible", "Deductible"), ("is_waived", "Waived")]:
+                            bv2 = _fmt_cov_val(sub_f, bc.get(sub_f))
+                            av2 = _fmt_cov_val(sub_f, ac.get(sub_f))
+                            if bv2 != av2:
+                                summary.append({"section": f"{label} — {cov_label}", "field": sub_label, "before": bv2, "after": av2})
+                        # endorsement diff
+                        b_endc = {e.get("code") for e in (bc.get("endorsements") or [])}
+                        a_endc = {e.get("code") for e in (ac.get("endorsements") or [])}
+                        for added_e in a_endc - b_endc:
+                            summary.append({"section": f"{label} — {cov_label}", "field": added_e, "before": "—", "after": "Added endorsement"})
+                        for removed_e in b_endc - a_endc:
+                            summary.append({"section": f"{label} — {cov_label}", "field": removed_e, "before": "Endorsement active", "after": "Removed"})
+
+        for vuuid, bv in before_vehicles.items():
+            if vuuid not in after_vehicles:
+                label = f"{bv['year']} {bv['make']} {bv['model']}"
+                summary.append({"section": label, "field": "Status", "before": "On policy", "after": "Removed from policy"})
+
+        # driver diff (match by id when present, else by name)
+        before_drivers = {d.get("id") or f"{d['first_name']}_{d['last_name']}": d for d in before.get("drivers", [])}
+        after_drivers = {d.get("id") or f"{d['first_name']}_{d['last_name']}": d for d in after.get("drivers", [])}
+        for dk, ad in after_drivers.items():
+            full_name = f"{ad['first_name']} {ad['last_name']}"
+            if dk not in before_drivers:
+                summary.append({"section": f"Driver: {full_name}", "field": "Status", "before": "—", "after": "Added to policy"})
+            else:
+                bd = before_drivers[dk]
+                for field, field_label in DRIVER_FIELD_LABELS.items():
+                    b_val = str(bd.get(field) or "—")
+                    a_val = str(ad.get(field) or "—")
+                    if b_val != a_val:
+                        summary.append({"section": f"Driver: {full_name}", "field": field_label, "before": b_val, "after": a_val})
+        for dk, bd in before_drivers.items():
+            if dk not in after_drivers:
+                full_name = f"{bd['first_name']} {bd['last_name']}"
+                summary.append({"section": f"Driver: {full_name}", "field": "Status", "before": "On policy", "after": "Removed from policy"})
+
+        return summary
+
+    @staticmethod
+    def _infer_change_types(summary: list) -> list:
+        types = set()
+        for item in summary:
+            section = item.get("section", "")
+            field = item.get("field", "")
+            after = item.get("after", "")
+            if "Driver:" in section:
+                if after == "Added to policy":
+                    types.add("driver_add")
+                elif after == "Removed from policy":
+                    types.add("driver_remove")
+                else:
+                    types.add("driver_role_change" if field == "Driver Role" else "driver_add")
+            elif after == "Added to policy":
+                types.add("vehicle_add")
+            elif after == "Removed from policy":
+                types.add("vehicle_remove")
+            elif "endorsement" in after.lower():
+                types.add("coverage_change")
+            elif field in ("Lienholder", "Lienholder Address", "Lienholder Postal"):
+                types.add("lienholder_change")
+            elif field == "Status":
+                pass
+            else:
+                types.add("coverage_change" if any(k in section for k in COVERAGE_LABELS.values()) else "vehicle_change")
+        return sorted(types) or ["general_change"]
+
+    @staticmethod
+    def apply_state(policy_id: int, after_state: dict, effective_date: date) -> None:
+        """Write after_state vehicles and drivers back to DB rows atomically."""
+        after_vehicles = after_state.get("vehicles", [])
+        after_drivers = after_state.get("drivers", [])
+
+        # ── Vehicles ──────────────────────────────────────────────────────────
+        existing_vehicles = {
+            v.vehicle_uuid: v
+            for v in models.AutoVehicle.query.filter_by(auto_policy_id=policy_id, removed_date=None).all()
+        }
+        seen_uuids = set()
+        for vd in after_vehicles:
+            vuuid = vd.get("vehicle_uuid") or str(uuid.uuid4())
+            seen_uuids.add(vuuid)
+            if vuuid in existing_vehicles:
+                v = existing_vehicles[vuuid]
+            else:
+                v = models.AutoVehicle(
+                    auto_policy_id=policy_id,
+                    vehicle_uuid=vuuid,
+                    year=vd["year"], make=vd["make"], model=vd["model"],
+                    added_date=effective_date,
+                )
+                db.session.add(v)
+                db.session.flush()
+
+            for f in ("year", "make", "model", "trim", "vin", "plate", "use_code",
+                      "annual_km", "purchase_price", "lienholder_name",
+                      "lienholder_address", "lienholder_postal"):
+                if f in vd:
+                    setattr(v, f, vd[f])
+            v.updated_at = datetime.utcnow()
+
+            # replace coverages
+            existing_covs = {c.coverage_code: c for c in v.coverages}
+            incoming_covs = {c["coverage_code"]: c for c in vd.get("coverages", [])}
+            for code, cdata in incoming_covs.items():
+                if code in existing_covs:
+                    c = existing_covs[code]
+                    c.limit_amount = cdata.get("limit_amount")
+                    c.deductible = cdata.get("deductible")
+                    c.is_waived = cdata.get("is_waived", False)
+                    c.endorsements = cdata.get("endorsements", [])
+                    c.notes = cdata.get("notes")
+                else:
+                    db.session.add(models.AutoVehicleCoverage(
+                        auto_vehicle_id=v.id,
+                        coverage_code=code,
+                        limit_amount=cdata.get("limit_amount"),
+                        deductible=cdata.get("deductible"),
+                        is_waived=cdata.get("is_waived", False),
+                        endorsements=cdata.get("endorsements", []),
+                        notes=cdata.get("notes"),
+                    ))
+            for code, c in existing_covs.items():
+                if code not in incoming_covs:
+                    db.session.delete(c)
+
+        # mark removed vehicles
+        for vuuid, v in existing_vehicles.items():
+            if vuuid not in seen_uuids:
+                v.removed_date = effective_date
+                v.updated_at = datetime.utcnow()
+
+        # ── Drivers ───────────────────────────────────────────────────────────
+        existing_drivers = {
+            d.id: d
+            for d in models.AutoDriver.query.filter_by(auto_policy_id=policy_id, removed_date=None).all()
+        }
+        seen_driver_ids = set()
+        for dd in after_drivers:
+            did = dd.get("id")
+            if did and did in existing_drivers:
+                d = existing_drivers[did]
+                seen_driver_ids.add(did)
+            else:
+                d = models.AutoDriver(
+                    auto_policy_id=policy_id,
+                    first_name=dd["first_name"], last_name=dd["last_name"],
+                    added_date=effective_date,
+                )
+                db.session.add(d)
+                db.session.flush()
+                seen_driver_ids.add(d.id)
+
+            for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
+                      "licence_province", "licence_class", "drivers_training", "years_licensed",
+                      "role", "principal_vehicle_id", "linked_member_id"):
+                if f in dd:
+                    setattr(d, f, dd[f])
+            for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date"):
+                if date_f in dd:
+                    setattr(d, date_f, date.fromisoformat(dd[date_f]) if dd[date_f] else None)
+            d.updated_at = datetime.utcnow()
+
+        for did, d in existing_drivers.items():
+            if did not in seen_driver_ids:
+                d.removed_date = effective_date
+                d.updated_at = datetime.utcnow()
+
+    @staticmethod
+    def commit_change(policy_id: int, after_state: dict, effective_date: date,
+                      notes: str = None, requested_by: str = None,
+                      generate_document: bool = True) -> "models.AutoChangeLog":
+        before_state = AutoPolicyStateService.snapshot(policy_id)
+        AutoPolicyStateService.apply_state(policy_id, after_state, effective_date)
+
+        summary = AutoPolicyStateService.diff(before_state, after_state)
+        change_types = AutoPolicyStateService._infer_change_types(summary)
+
+        change_log = models.AutoChangeLog(
+            auto_policy_id=policy_id,
+            effective_date=effective_date,
+            change_types=change_types,
+            before_state=before_state,
+            after_state=after_state,
+            change_summary=summary,
+            notes=notes,
+            requested_by=requested_by,
+        )
+        db.session.add(change_log)
+        db.session.commit()
+
+        if generate_document and summary:
+            try:
+                from app.services.auto_policy.change_doc_service import AutoChangeDocumentService
+                AutoChangeDocumentService.generate(change_log.id)
+            except Exception as e:
+                log.warning("Change letter generation failed for log %s: %s", change_log.id, e)
+
+        return change_log

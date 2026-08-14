@@ -3,6 +3,7 @@ import { useAuthStore } from "@/stores/auth";
 import commercialAppRoutes from "@/modules/commercial-app/router";
 import documentTemplatesRoutes from "@/modules/document-templates/router";
 import docWizardRoutes from "@/modules/doc-wizard/router";
+import autoPolicyRoutes from "@/modules/auto-policy/router";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -216,6 +217,7 @@ const router = createRouter({
         ...documentTemplatesRoutes,
         ...commercialAppRoutes,
         ...docWizardRoutes,
+        ...autoPolicyRoutes,
         {
           path: "admin/insurance-companies",
           name: "admin-insurance-companies",

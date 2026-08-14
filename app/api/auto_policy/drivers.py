@@ -1,0 +1,90 @@
+from datetime import date, datetime
+from flask import request, jsonify
+from app.extensions import db
+from app.api.auto_policy import auto_policy_bp
+import models
+
+
+def _serialize_driver(d):
+    return {
+        "id": d.id,
+        "first_name": d.first_name,
+        "last_name": d.last_name,
+        "full_name": f"{d.first_name} {d.last_name}",
+        "date_of_birth": d.date_of_birth.isoformat() if d.date_of_birth else None,
+        "gender": d.gender,
+        "marital_status": d.marital_status,
+        "licence_number": d.licence_number,
+        "licence_province": d.licence_province,
+        "licence_class": d.licence_class,
+        "g1_date": d.g1_date.isoformat() if d.g1_date else None,
+        "g2_date": d.g2_date.isoformat() if d.g2_date else None,
+        "g_date": d.g_date.isoformat() if d.g_date else None,
+        "drivers_training": d.drivers_training,
+        "years_licensed": d.years_licensed,
+        "role": d.role,
+        "principal_vehicle_id": d.principal_vehicle_id,
+        "added_date": d.added_date.isoformat() if d.added_date else None,
+        "removed_date": d.removed_date.isoformat() if d.removed_date else None,
+        "linked_member_id": d.linked_member_id,
+    }
+
+
+def _apply_driver_data(d, data):
+    for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
+              "licence_province", "licence_class", "drivers_training", "years_licensed",
+              "role", "principal_vehicle_id", "linked_member_id"):
+        if f in data:
+            setattr(d, f, data[f])
+    for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date", "added_date"):
+        if date_f in data:
+            setattr(d, date_f, date.fromisoformat(data[date_f]) if data[date_f] else None)
+    d.updated_at = datetime.utcnow()
+
+
+@auto_policy_bp.route("/<int:policy_id>/drivers", methods=["GET"])
+def list_drivers(policy_id):
+    models.AutoPolicy.query.get_or_404(policy_id)
+    include_removed = request.args.get("include_removed") == "true"
+    q = models.AutoDriver.query.filter_by(auto_policy_id=policy_id)
+    if not include_removed:
+        q = q.filter_by(removed_date=None)
+    return jsonify({"success": True, "data": [_serialize_driver(d) for d in q.all()]})
+
+
+@auto_policy_bp.route("/<int:policy_id>/drivers", methods=["POST"])
+def add_driver(policy_id):
+    models.AutoPolicy.query.get_or_404(policy_id)
+    data = request.get_json() or {}
+    for f in ("first_name", "last_name"):
+        if not data.get(f):
+            return jsonify({"success": False, "error": f"Missing required field: {f}"}), 400
+
+    d = models.AutoDriver(
+        auto_policy_id=policy_id,
+        first_name=data["first_name"].strip(),
+        last_name=data["last_name"].strip(),
+        added_date=date.fromisoformat(data["added_date"]) if data.get("added_date") else date.today(),
+    )
+    _apply_driver_data(d, data)
+    db.session.add(d)
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_driver(d)}), 201
+
+
+@auto_policy_bp.route("/<int:policy_id>/drivers/<int:driver_id>", methods=["PUT"])
+def update_driver(policy_id, driver_id):
+    d = models.AutoDriver.query.filter_by(id=driver_id, auto_policy_id=policy_id).first_or_404()
+    _apply_driver_data(d, request.get_json() or {})
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_driver(d)})
+
+
+@auto_policy_bp.route("/<int:policy_id>/drivers/<int:driver_id>", methods=["DELETE"])
+def remove_driver(policy_id, driver_id):
+    d = models.AutoDriver.query.filter_by(id=driver_id, auto_policy_id=policy_id).first_or_404()
+    data = request.get_json() or {}
+    d.removed_date = date.fromisoformat(data["removed_date"]) if data.get("removed_date") else date.today()
+    d.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"success": True})

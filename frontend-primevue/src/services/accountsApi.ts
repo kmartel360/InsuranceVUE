@@ -259,6 +259,7 @@ export interface Account {
   do_not_solicit: boolean;
   follow_up_date: string | null;
   estimated_annual_premium: number | null;
+  is_test_auto_account: boolean;
   created_at: string | null;
   updated_at: string | null;
   version: number;
@@ -425,5 +426,13 @@ export const accountsApi = {
         payload,
       )
       .then((r) => r.data.data);
+  },
+
+  toggleTestAutoAccount(customerCode: string): Promise<{ is_test_auto_account: boolean }> {
+    return api
+      .post<{ success: boolean; is_test_auto_account: boolean }>(
+        `/accounts/${customerCode}/toggle-test-auto`,
+      )
+      .then((r) => r.data);
   },
 };

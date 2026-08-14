@@ -1,0 +1,154 @@
+import uuid
+from datetime import date, datetime
+from flask import request, jsonify
+from app.extensions import db
+from app.api.auto_policy import auto_policy_bp
+import models
+
+
+def _serialize_coverage(c):
+    return {
+        "id": c.id,
+        "coverage_code": c.coverage_code,
+        "limit_amount": float(c.limit_amount) if c.limit_amount is not None else None,
+        "deductible": float(c.deductible) if c.deductible is not None else None,
+        "is_waived": c.is_waived,
+        "endorsements": c.endorsements or [],
+        "notes": c.notes,
+    }
+
+
+def _serialize_vehicle(v):
+    return {
+        "id": v.id,
+        "vehicle_uuid": v.vehicle_uuid,
+        "year": v.year,
+        "make": v.make,
+        "model": v.model,
+        "trim": v.trim,
+        "vin": v.vin,
+        "plate": v.plate,
+        "use_code": v.use_code,
+        "annual_km": v.annual_km,
+        "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
+        "lienholder_name": v.lienholder_name,
+        "lienholder_address": v.lienholder_address,
+        "lienholder_postal": v.lienholder_postal,
+        "added_date": v.added_date.isoformat() if v.added_date else None,
+        "removed_date": v.removed_date.isoformat() if v.removed_date else None,
+        "coverages": [_serialize_coverage(c) for c in v.coverages],
+    }
+
+
+def _apply_vehicle_data(v, data):
+    for f in ("year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
+              "lienholder_name", "lienholder_address", "lienholder_postal"):
+        if f in data:
+            setattr(v, f, data[f])
+    if "purchase_price" in data:
+        v.purchase_price = data["purchase_price"]
+    if "added_date" in data:
+        v.added_date = date.fromisoformat(data["added_date"])
+    v.updated_at = datetime.utcnow()
+
+
+@auto_policy_bp.route("/<int:policy_id>/vehicles", methods=["GET"])
+def list_vehicles(policy_id):
+    models.AutoPolicy.query.get_or_404(policy_id)
+    include_removed = request.args.get("include_removed") == "true"
+    q = models.AutoVehicle.query.filter_by(auto_policy_id=policy_id)
+    if not include_removed:
+        q = q.filter_by(removed_date=None)
+    vehicles = q.all()
+    return jsonify({"success": True, "data": [_serialize_vehicle(v) for v in vehicles]})
+
+
+@auto_policy_bp.route("/<int:policy_id>/vehicles", methods=["POST"])
+def add_vehicle(policy_id):
+    models.AutoPolicy.query.get_or_404(policy_id)
+    data = request.get_json() or {}
+    for f in ("year", "make", "model"):
+        if not data.get(f):
+            return jsonify({"success": False, "error": f"Missing required field: {f}"}), 400
+
+    v = models.AutoVehicle(
+        auto_policy_id=policy_id,
+        vehicle_uuid=str(uuid.uuid4()),
+        year=data["year"],
+        make=data["make"],
+        model=data["model"],
+        added_date=date.fromisoformat(data["added_date"]) if data.get("added_date") else date.today(),
+    )
+    _apply_vehicle_data(v, data)
+    db.session.add(v)
+    db.session.flush()
+
+    for cov in data.get("coverages", []):
+        c = models.AutoVehicleCoverage(
+            auto_vehicle_id=v.id,
+            coverage_code=cov["coverage_code"],
+            limit_amount=cov.get("limit_amount"),
+            deductible=cov.get("deductible"),
+            is_waived=cov.get("is_waived", False),
+            endorsements=cov.get("endorsements", []),
+            notes=cov.get("notes"),
+        )
+        db.session.add(c)
+
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_vehicle(v)}), 201
+
+
+@auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>", methods=["PUT"])
+def update_vehicle(policy_id, vehicle_id):
+    v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
+    data = request.get_json() or {}
+    _apply_vehicle_data(v, data)
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_vehicle(v)})
+
+
+@auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>", methods=["DELETE"])
+def remove_vehicle(policy_id, vehicle_id):
+    v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
+    data = request.get_json() or {}
+    v.removed_date = date.fromisoformat(data["removed_date"]) if data.get("removed_date") else date.today()
+    v.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"success": True})
+
+
+@auto_policy_bp.route("/<int:policy_id>/vehicles/<int:vehicle_id>/coverages", methods=["PUT"])
+def replace_coverages(policy_id, vehicle_id):
+    """Replace the full coverage set for a vehicle (upsert by coverage_code)."""
+    v = models.AutoVehicle.query.filter_by(id=vehicle_id, auto_policy_id=policy_id).first_or_404()
+    data = request.get_json() or {}
+    incoming = {c["coverage_code"]: c for c in data.get("coverages", [])}
+
+    existing = {c.coverage_code: c for c in v.coverages}
+    for code, cov_data in incoming.items():
+        if code in existing:
+            c = existing[code]
+            c.limit_amount = cov_data.get("limit_amount")
+            c.deductible = cov_data.get("deductible")
+            c.is_waived = cov_data.get("is_waived", False)
+            c.endorsements = cov_data.get("endorsements", [])
+            c.notes = cov_data.get("notes")
+        else:
+            db.session.add(models.AutoVehicleCoverage(
+                auto_vehicle_id=v.id,
+                coverage_code=code,
+                limit_amount=cov_data.get("limit_amount"),
+                deductible=cov_data.get("deductible"),
+                is_waived=cov_data.get("is_waived", False),
+                endorsements=cov_data.get("endorsements", []),
+                notes=cov_data.get("notes"),
+            ))
+    # remove coverages not in incoming
+    for code, c in existing.items():
+        if code not in incoming:
+            db.session.delete(c)
+
+    db.session.commit()
+    db.session.refresh(v)
+    return jsonify({"success": True, "data": _serialize_vehicle(v)})

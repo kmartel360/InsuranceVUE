@@ -560,6 +560,8 @@ class Account(db.Model):
     do_not_solicit = db.Column(db.Boolean, nullable=False, default=False)
     follow_up_date = db.Column(db.Date, nullable=True)
     estimated_annual_premium = db.Column(db.Numeric(12, 2), nullable=True)
+    # Gates access to the standalone auto policy module during development
+    is_test_auto_account = db.Column(db.Boolean, nullable=False, default=False)
     # Timestamps
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
@@ -3981,3 +3983,130 @@ class MarketingAutomationLog(db.Model):
     created_at           = db.Column(db.DateTime, default=datetime.utcnow)
 
     automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])
+
+
+# =============================================================================
+# AUTO POLICY MODULE (standalone — integration with Policy/Account is future)
+# =============================================================================
+
+class AutoPolicy(db.Model):
+    __tablename__ = 'auto_policy'
+
+    id               = db.Column(db.Integer, primary_key=True)
+    policy_number    = db.Column(db.String(64), nullable=False, index=True)
+    insured_name     = db.Column(db.String(255), nullable=False)
+    insurer_name     = db.Column(db.String(255))
+    broker_name      = db.Column(db.String(255))
+    broker_branch    = db.Column(db.String(100))
+    start_date       = db.Column(db.Date, nullable=False)
+    expiry_date      = db.Column(db.Date)
+    premium          = db.Column(db.Numeric(12, 2))
+    policy_status    = db.Column(db.String(20), nullable=False, default='active')  # active | cancelled | expired
+    notes            = db.Column(db.Text)
+    # nullable stubs for future integration
+    linked_policy_id       = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='SET NULL'), nullable=True)
+    client_customer_code   = db.Column(db.String(6), nullable=True)
+    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    vehicles     = db.relationship('AutoVehicle', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
+    drivers      = db.relationship('AutoDriver', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
+    change_logs  = db.relationship('AutoChangeLog', back_populates='policy', cascade='all, delete-orphan', lazy='dynamic')
+
+
+class AutoVehicle(db.Model):
+    __tablename__ = 'auto_vehicle'
+
+    id               = db.Column(db.Integer, primary_key=True)
+    auto_policy_id   = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    vehicle_uuid     = db.Column(db.String(36), nullable=False, default=lambda: str(__import__('uuid').uuid4()))
+    year             = db.Column(db.Integer, nullable=False)
+    make             = db.Column(db.String(100), nullable=False)
+    model            = db.Column(db.String(100), nullable=False)
+    trim             = db.Column(db.String(100))
+    vin              = db.Column(db.String(17))
+    plate            = db.Column(db.String(15))
+    use_code         = db.Column(db.String(20))  # pleasure | commute | business | farm
+    annual_km        = db.Column(db.Integer)
+    purchase_price   = db.Column(db.Numeric(12, 2))
+    lienholder_name    = db.Column(db.String(255))
+    lienholder_address = db.Column(db.String(255))
+    lienholder_postal  = db.Column(db.String(10))
+    added_date       = db.Column(db.Date, nullable=False)
+    removed_date     = db.Column(db.Date)  # null = still active
+    created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    policy    = db.relationship('AutoPolicy', back_populates='vehicles')
+    coverages = db.relationship('AutoVehicleCoverage', back_populates='vehicle', cascade='all, delete-orphan')
+
+    __table_args__ = (db.Index('ix_auto_vehicle_policy_active', 'auto_policy_id', 'removed_date'),)
+
+
+class AutoVehicleCoverage(db.Model):
+    __tablename__ = 'auto_vehicle_coverage'
+
+    id               = db.Column(db.Integer, primary_key=True)
+    auto_vehicle_id  = db.Column(db.Integer, db.ForeignKey('auto_vehicle.id', ondelete='CASCADE'), nullable=False, index=True)
+    # coverage_code: tpl | accident_benefits | dcpd | uninsured | collision | comprehensive | all_perils | specified_perils | loss_of_use | opcf27
+    coverage_code    = db.Column(db.String(30), nullable=False)
+    limit_amount     = db.Column(db.Numeric(12, 2))
+    deductible       = db.Column(db.Numeric(10, 2))
+    is_waived        = db.Column(db.Boolean, nullable=False, default=False)
+    endorsements     = db.Column(db.JSON)  # [{"code":"OPCF43","label":"Waiver of Depreciation"}, ...]
+    notes            = db.Column(db.String(255))
+
+    vehicle = db.relationship('AutoVehicle', back_populates='coverages')
+
+    __table_args__ = (db.UniqueConstraint('auto_vehicle_id', 'coverage_code', name='uq_auto_vehicle_coverage'),)
+
+
+class AutoDriver(db.Model):
+    __tablename__ = 'auto_driver'
+
+    id                    = db.Column(db.Integer, primary_key=True)
+    auto_policy_id        = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    first_name            = db.Column(db.String(100), nullable=False)
+    last_name             = db.Column(db.String(100), nullable=False)
+    date_of_birth         = db.Column(db.Date)
+    gender                = db.Column(db.String(16))
+    marital_status        = db.Column(db.String(20))
+    licence_number        = db.Column(db.String(20))
+    licence_province      = db.Column(db.String(5), default='ON')
+    licence_class         = db.Column(db.String(10))  # G | G2 | G1 | M
+    g1_date               = db.Column(db.Date)
+    g2_date               = db.Column(db.Date)
+    g_date                = db.Column(db.Date)
+    drivers_training      = db.Column(db.Boolean, nullable=False, default=False)
+    years_licensed        = db.Column(db.Integer)
+    role                  = db.Column(db.String(20))  # principal | occasional | excluded
+    principal_vehicle_id  = db.Column(db.Integer, db.ForeignKey('auto_vehicle.id', ondelete='SET NULL'), nullable=True)
+    added_date            = db.Column(db.Date, nullable=False)
+    removed_date          = db.Column(db.Date)  # null = still on policy
+    # nullable stub for future integration
+    linked_member_id      = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='SET NULL'), nullable=True)
+    created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    policy            = db.relationship('AutoPolicy', back_populates='drivers')
+    principal_vehicle = db.relationship('AutoVehicle', foreign_keys=[principal_vehicle_id])
+
+
+class AutoChangeLog(db.Model):
+    __tablename__ = 'auto_change_log'
+
+    id                      = db.Column(db.Integer, primary_key=True)
+    auto_policy_id          = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    effective_date          = db.Column(db.Date, nullable=False)
+    change_types            = db.Column(db.JSON)  # list of strings, e.g. ["vehicle_add", "coverage_change"]
+    before_state            = db.Column(db.JSON)  # full snapshot before change
+    after_state             = db.Column(db.JSON)  # full snapshot after change
+    change_summary          = db.Column(db.JSON)  # [{"section":"...", "field":"...", "before":"...", "after":"..."}]
+    notes                   = db.Column(db.Text)
+    requested_by            = db.Column(db.String(255))
+    change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
+    # nullable stub for future integration
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True)
+    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    policy = db.relationship('AutoPolicy', back_populates='change_logs')

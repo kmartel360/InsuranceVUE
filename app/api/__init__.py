@@ -69,3 +69,7 @@ api_bp.register_blueprint(doc_wizard_bp)
 # Commercial app sign-off library
 from .commapp_signoffs import commapp_signoffs_bp
 api_bp.register_blueprint(commapp_signoffs_bp)
+
+# Standalone auto policy module
+from .auto_policy import auto_policy_bp
+api_bp.register_blueprint(auto_policy_bp)
