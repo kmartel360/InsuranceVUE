@@ -234,6 +234,9 @@
                 <Tab v-if="client.customer_type === 'commercial'" value="commercial-apps">
                   <i class="pi pi-briefcase mr-1.5" />Commercial Applications
                 </Tab>
+                <Tab v-if="client.is_test_auto_account" value="auto-policies">
+                  <i class="pi pi-car mr-1.5" />Auto Policies
+                </Tab>
               </TabList>
 
               <TabPanels>
@@ -277,6 +280,13 @@
                 </TabPanel>
                 <TabPanel v-if="client.customer_type === 'commercial'" value="commercial-apps">
                   <ClientCommercialAppsTab :key="customerCode" :customer-code="customerCode" />
+                </TabPanel>
+                <TabPanel v-if="client.is_test_auto_account" value="auto-policies">
+                  <ClientAutoPoliciesTab
+                    :key="customerCode"
+                    :customer-code="customerCode"
+                    :insured-name="client.name"
+                  />
                 </TabPanel>
               </TabPanels>
             </Tabs>
@@ -461,6 +471,7 @@ import ClientActivitiesTab from "@/components/accounts/ClientActivitiesTab.vue";
 import ClientDocumentsTab from "@/components/accounts/ClientDocumentsTab.vue";
 import ClientFinancialsTab from "@/components/accounts/ClientFinancialsTab.vue";
 import ClientCommercialAppsTab from "@/components/accounts/ClientCommercialAppsTab.vue";
+import ClientAutoPoliciesTab from "@/components/accounts/ClientAutoPoliciesTab.vue";
 import MergeClientDialog from "@/components/accounts/MergeClientDialog.vue";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";

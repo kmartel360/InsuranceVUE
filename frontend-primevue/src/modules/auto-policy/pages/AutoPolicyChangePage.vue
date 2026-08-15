@@ -130,11 +130,53 @@
               :vehicle="v"
               :vehicle-idx="i"
               @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
+              @update:vehicle="vehicles[i] = $event"
             />
           </div>
         </TabPanel>
       </TabPanels>
     </Tabs>
+
+    <!-- Optional premium impact -->
+    <Card class="mt-4">
+      <template #title>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
+          Premium Impact
+          <span class="text-xs text-surface-400 font-normal ml-2 normal-case">optional — fill now or update later</span>
+        </span>
+      </template>
+      <template #content>
+        <div class="flex flex-wrap items-end gap-4">
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
+            <Select
+              v-model="premiumType"
+              :options="[...PREMIUM_TYPES]"
+              option-label="label"
+              option-value="value"
+              placeholder="Select type…"
+              style="width: 180px"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Amount (+/-)</label>
+            <InputNumber
+              v-model="premiumChange"
+              mode="currency"
+              currency="CAD"
+              locale="en-CA"
+              :min-fraction-digits="2"
+              placeholder="0.00"
+              style="width: 160px"
+            />
+          </div>
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Premium Notes</label>
+            <InputText v-model="premiumNotes" placeholder="e.g. added Civic, Pembridge conf. #8821" fluid />
+          </div>
+        </div>
+      </template>
+    </Card>
 
     <!-- Commit footer -->
     <div class="flex items-center justify-between gap-3 pt-4 mt-4 border-t border-surface-200">
@@ -165,6 +207,8 @@ import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
 import ProgressSpinner from "primevue/progressspinner";
 import Tabs from "primevue/tabs";
@@ -180,6 +224,7 @@ import {
   newVehicle,
   newDriver,
   defaultCoverages,
+  PREMIUM_TYPES,
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
@@ -199,6 +244,9 @@ const activeTab = ref("vehicles");
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
 const requestedBy = ref("");
+const premiumChange = ref<number | null>(null);
+const premiumType = ref<string | null>(null);
+const premiumNotes = ref("");
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
@@ -238,6 +286,11 @@ async function commit() {
     };
     if (notes.value) payload.notes = notes.value;
     if (requestedBy.value) payload.requested_by = requestedBy.value;
+    if (premiumChange.value != null) {
+      payload.premium_change = premiumChange.value;
+      if (premiumType.value) payload.premium_type = premiumType.value;
+      if (premiumNotes.value) payload.premium_notes = premiumNotes.value;
+    }
     await autoApi.commitChange(policyId, payload);
     toast.add({ severity: "success", summary: "Change committed", life: 3000 });
     router.push(`/auto-policies/${policyId}`);

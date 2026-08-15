@@ -1,4 +1,5 @@
 from datetime import date, datetime
+import os, tempfile
 from flask import request, jsonify
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
@@ -44,6 +45,9 @@ def list_policies():
     q = models.AutoPolicy.query
     if status:
         q = q.filter_by(policy_status=status)
+    customer_code = request.args.get("customer_code")
+    if customer_code:
+        q = q.filter_by(client_customer_code=customer_code)
     if search:
         like = f"%{search}%"
         q = q.filter(
@@ -114,3 +118,24 @@ def delete_policy(policy_id):
     p.updated_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"success": True})
+
+
+@auto_policy_bp.route("/parse-quote", methods=["POST"])
+def parse_quote():
+    """Parse an Applied Rating Services quote PDF and return extracted data without saving."""
+    if "file" not in request.files:
+        return jsonify({"success": False, "error": "No file uploaded"}), 400
+    f = request.files["file"]
+    if not f.filename or not f.filename.lower().endswith(".pdf"):
+        return jsonify({"success": False, "error": "File must be a PDF"}), 400
+
+    from app.services.auto_policy.applied_quote_parser import parse_applied_quote
+    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+    try:
+        f.save(tmp.name)
+        tmp.close()
+        result = parse_applied_quote(tmp.name)
+    finally:
+        os.unlink(tmp.name)
+
+    return jsonify({"success": True, "data": result})

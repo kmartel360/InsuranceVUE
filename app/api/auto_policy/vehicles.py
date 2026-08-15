@@ -36,6 +36,10 @@ def _serialize_vehicle(v):
         "lienholder_postal": v.lienholder_postal,
         "added_date": v.added_date.isoformat() if v.added_date else None,
         "removed_date": v.removed_date.isoformat() if v.removed_date else None,
+        "class_rating": v.class_rating,
+        "liability_star": v.liability_star,
+        "collision_star": v.collision_star,
+        "quoted_premium": float(v.quoted_premium) if v.quoted_premium is not None else None,
         "coverages": [_serialize_coverage(c) for c in v.coverages],
     }
 
@@ -49,6 +53,11 @@ def _apply_vehicle_data(v, data):
         v.purchase_price = data["purchase_price"]
     if "added_date" in data:
         v.added_date = date.fromisoformat(data["added_date"])
+    for f in ("class_rating", "liability_star", "collision_star"):
+        if f in data:
+            setattr(v, f, data[f])
+    if "quoted_premium" in data:
+        v.quoted_premium = data["quoted_premium"]
     v.updated_at = datetime.utcnow()
 
 

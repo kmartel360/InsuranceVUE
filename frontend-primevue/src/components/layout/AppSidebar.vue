@@ -163,7 +163,7 @@ const navItems = [
   { label: "Renewals", to: "/renewals", icon: "pi-refresh" },
   { label: "Marketing", to: "/marketing", icon: "pi-megaphone" },
   { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
-  { label: "Auto Policies", to: "/auto-policies", icon: "pi-car" },
+
   { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
   { label: "Book of Business", to: "/book-of-business", icon: "pi-briefcase" },

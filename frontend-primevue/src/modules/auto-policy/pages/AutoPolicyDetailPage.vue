@@ -33,6 +33,14 @@
         size="small"
         @click="router.push(`/auto-policies/${policy.id}/change`)"
       />
+      <Button
+        icon="pi pi-dollar"
+        label="Record Transaction"
+        size="small"
+        severity="secondary"
+        outlined
+        @click="showTxnDialog = true"
+      />
     </div>
 
     <!-- KPI strip -->
@@ -148,7 +156,9 @@
     <!-- Change History -->
     <Card>
       <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Change History</span>
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Change &amp; Transaction History</span>
+        </div>
       </template>
       <template #content>
         <div v-if="changesLoading" class="py-6 text-center text-surface-400 text-sm">Loading…</div>
@@ -167,6 +177,8 @@
             </div>
             <div class="flex-1">
               <div class="flex flex-wrap gap-1 mb-1">
+                <!-- financial-only entry has no change_types -->
+                <Tag v-if="log.change_types.length === 0" value="transaction" severity="info" class="text-xs" />
                 <Tag
                   v-for="ct in log.change_types"
                   :key="ct"
@@ -176,8 +188,17 @@
                 />
               </div>
               <p v-if="log.notes" class="text-xs text-surface-500 m-0">{{ log.notes }}</p>
+              <p v-if="log.premium_notes" class="text-xs text-surface-400 m-0 mt-0.5 italic">{{ log.premium_notes }}</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-3 shrink-0">
+              <!-- premium amount -->
+              <span
+                v-if="log.premium_change != null"
+                :class="log.premium_change >= 0 ? 'text-sm font-semibold text-emerald-700' : 'text-sm font-semibold text-red-600'"
+              >
+                {{ log.premium_change >= 0 ? '+' : '' }}{{ fmtCurrency(log.premium_change) }}
+              </span>
+              <span v-else class="text-xs text-surface-300 italic">no premium</span>
               <span class="text-xs text-surface-400">{{ log.requested_by ?? '' }}</span>
               <a
                 v-if="log.change_document_id"
@@ -187,13 +208,41 @@
               >
                 <i class="pi pi-file-pdf text-primary text-sm" />
               </a>
-              <i v-else class="pi pi-clock text-surface-300 text-xs" v-tooltip="'Letter generating…'" />
+              <i v-else-if="log.change_types.length > 0" class="pi pi-clock text-surface-300 text-xs" v-tooltip="'Letter generating…'" />
             </div>
           </div>
         </div>
       </template>
     </Card>
   </div>
+
+  <!-- Record Transaction dialog -->
+  <Dialog v-model:visible="showTxnDialog" header="Record Premium Transaction" :style="{ width: '520px' }" modal @hide="resetTxn">
+    <div class="space-y-4 pt-1">
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+          <DatePicker v-model="txnDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
+          <Select v-model="txnType" :options="[...PREMIUM_TYPES]" option-label="label" option-value="value" placeholder="Select type…" class="w-full" />
+        </div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Amount (+/-) *</label>
+        <InputNumber v-model="txnAmount" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+        <InputText v-model="txnNotes" placeholder="e.g. multi-vehicle discount applied" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showTxnDialog = false" />
+      <Button label="Save" icon="pi pi-check" :loading="txnSaving" @click="saveTransaction" />
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -203,10 +252,15 @@ import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
+import Dialog from "primevue/dialog";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import InputText from "primevue/inputtext";
+import InputNumber from "primevue/inputnumber";
+import Select from "primevue/select";
+import DatePicker from "primevue/datepicker";
 import ProgressSpinner from "primevue/progressspinner";
-import { autoApi, type AutoPolicy, type AutoChangeLog, type AutoVehicleCoverage } from "@/services/autoApi";
+import { autoApi, PREMIUM_TYPES, type AutoPolicy, type AutoChangeLog, type AutoVehicleCoverage } from "@/services/autoApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -218,6 +272,43 @@ const policy = ref<AutoPolicy | null>(null);
 const loading = ref(true);
 const changes = ref<AutoChangeLog[]>([]);
 const changesLoading = ref(false);
+
+const showTxnDialog = ref(false);
+const txnDate = ref<Date | null>(null);
+const txnType = ref<string | null>(null);
+const txnAmount = ref<number | null>(null);
+const txnNotes = ref("");
+const txnSaving = ref(false);
+
+function resetTxn() {
+  txnDate.value = null;
+  txnType.value = null;
+  txnAmount.value = null;
+  txnNotes.value = "";
+}
+
+async function saveTransaction() {
+  if (!txnDate.value || txnAmount.value == null) {
+    toast.add({ severity: "warn", summary: "Date and amount are required", life: 3000 });
+    return;
+  }
+  txnSaving.value = true;
+  try {
+    const entry = await autoApi.recordTransaction(policyId, {
+      effective_date: txnDate.value.toISOString().slice(0, 10),
+      premium_change: txnAmount.value,
+      ...(txnType.value ? { premium_type: txnType.value } : {}),
+      ...(txnNotes.value ? { notes: txnNotes.value } : {}),
+    });
+    changes.value.unshift(entry);
+    showTxnDialog.value = false;
+    toast.add({ severity: "success", summary: "Transaction recorded", life: 3000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to save transaction", life: 4000 });
+  } finally {
+    txnSaving.value = false;
+  }
+}
 
 const SHORT_LABELS: Record<string, string> = {
   tpl: "TPL", accident_benefits: "AB", dcpd: "DCPD", uninsured: "Unins.",

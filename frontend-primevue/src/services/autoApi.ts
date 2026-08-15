@@ -35,6 +35,11 @@ export interface AutoVehicle {
   lienholder_postal?: string | null;
   added_date?: string | null;
   removed_date?: string | null;
+  // Applied Rating Services class/star rating
+  class_rating?: string | null;
+  liability_star?: string | null;
+  collision_star?: string | null;
+  quoted_premium?: number | null;
   coverages: AutoVehicleCoverage[];
 }
 
@@ -89,6 +94,7 @@ export interface AutoPolicyPayload {
   premium?: number | null;
   policy_status?: string;
   notes?: string | null;
+  client_customer_code?: string | null;
 }
 
 export interface AutoChangeLog {
@@ -99,13 +105,69 @@ export interface AutoChangeLog {
   change_summary: Array<{ section: string; field: string; before: string; after: string }>;
   notes?: string | null;
   requested_by?: string | null;
+  premium_change?: number | null;
+  premium_type?: string | null;
+  premium_notes?: string | null;
   change_document_id?: number | null;
   created_at: string;
   before_state?: object;
   after_state?: object;
 }
 
-// ─── Coverage metadata (shared across components) ────────────────────────────
+export const PREMIUM_TYPES = [
+  { label: "Endorsement", value: "endorsement" },
+  { label: "Renewal", value: "renewal" },
+  { label: "New Business", value: "new_business" },
+  { label: "Discount", value: "discount" },
+  { label: "Surcharge", value: "surcharge" },
+  { label: "Correction", value: "correction" },
+] as const;
+
+export type PremiumType = typeof PREMIUM_TYPES[number]["value"];
+
+// ─── Accident Benefits sub-options ───────────────────────────────────────────
+
+export interface AccidentBenefitsOptions {
+  med_rehab_upgrade: "none" | "130k" | "1m";
+  med_rehab_catastrophic: boolean;
+  income_replacement: "none" | "400" | "600" | "800" | "1000";
+  non_earner: "none" | "185";
+  caregiver: "none" | "250_50";
+  caregiver_condition: "catastrophic_only" | "impairment" | null;
+  lost_education: "none" | "15k";
+  visitors_expenses: boolean;
+  housekeeping: "none" | "100";
+  housekeeping_condition: "catastrophic_only" | "impairment" | null;
+  personal_items: boolean;
+  death_benefit: "none" | "20k_10k" | "50k_10k";
+  funeral: "none" | "6000" | "8000";
+  dependant_care: "none" | "150";
+  indexation: boolean;
+  opcf48: boolean;
+}
+
+export function defaultAccidentBenefits(): AccidentBenefitsOptions {
+  return {
+    med_rehab_upgrade: "none",
+    med_rehab_catastrophic: false,
+    income_replacement: "400",
+    non_earner: "none",
+    caregiver: "none",
+    caregiver_condition: null,
+    lost_education: "none",
+    visitors_expenses: false,
+    housekeeping: "none",
+    housekeeping_condition: null,
+    personal_items: false,
+    death_benefit: "20k_10k",
+    funeral: "6000",
+    dependant_care: "none",
+    indexation: false,
+    opcf48: false,
+  };
+}
+
+// ─── Coverage metadata (shared across components) ─────────────────────────────
 
 export const COVERAGE_META: Array<{
   code: string;
@@ -122,8 +184,9 @@ export const COVERAGE_META: Array<{
   { code: "comprehensive",     label: "Comprehensive",                            hasLimit: false, hasDeductible: true,  mandatory: false },
   { code: "all_perils",        label: "All Perils",                               hasLimit: false, hasDeductible: true,  mandatory: false },
   { code: "specified_perils",  label: "Specified Perils",                         hasLimit: false, hasDeductible: true,  mandatory: false },
-  { code: "loss_of_use",       label: "Loss of Use",                              hasLimit: true,  hasDeductible: false, mandatory: false },
+  { code: "loss_of_use",       label: "Loss of Use (OPCF 20)",                   hasLimit: true,  hasDeductible: false, mandatory: false },
   { code: "opcf27",            label: "Liability for Non-Owned Autos (OPCF 27)", hasLimit: true,  hasDeductible: false, mandatory: false },
+  { code: "opcf44",            label: "Family Protection (OPCF 44)",             hasLimit: true,  hasDeductible: false, mandatory: false },
 ];
 
 export function defaultCoverages(): AutoVehicleCoverage[] {
@@ -133,7 +196,7 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
     deductible: m.code === "collision" ? 500 : m.code === "comprehensive" ? 300 : null,
     is_waived: !m.mandatory && !["collision", "comprehensive"].includes(m.code),
     endorsements: [],
-    notes: null,
+    notes: m.code === "accident_benefits" ? JSON.stringify(defaultAccidentBenefits()) : null,
   }));
 }
 
@@ -183,6 +246,7 @@ async function listPolicies(params?: {
   search?: string;
   page?: number;
   per_page?: number;
+  customer_code?: string;
 }) {
   const { data } = await api.get("/auto-policy/", { params });
   return data as { data: AutoPolicy[]; total: number; page: number };
@@ -231,6 +295,9 @@ async function commitChange(
     notes?: string;
     requested_by?: string;
     generate_document?: boolean;
+    premium_change?: number | null;
+    premium_type?: string | null;
+    premium_notes?: string | null;
   },
 ): Promise<AutoChangeLog> {
   const { data } = await api.post(`/auto-policy/${policyId}/changes/commit`, payload);
@@ -239,6 +306,30 @@ async function commitChange(
 
 async function listChanges(policyId: number): Promise<AutoChangeLog[]> {
   const { data } = await api.get(`/auto-policy/${policyId}/changes`);
+  return data.data;
+}
+
+async function recordTransaction(
+  policyId: number,
+  payload: {
+    effective_date: string;
+    premium_change: number;
+    premium_type?: string;
+    premium_notes?: string;
+    notes?: string;
+    requested_by?: string;
+  },
+): Promise<AutoChangeLog> {
+  const { data } = await api.post(`/auto-policy/${policyId}/transactions`, payload);
+  return data.data;
+}
+
+async function patchChangeFinancials(
+  policyId: number,
+  logId: number,
+  payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null },
+): Promise<AutoChangeLog> {
+  const { data } = await api.patch(`/auto-policy/${policyId}/changes/${logId}/financials`, payload);
   return data.data;
 }
 
@@ -258,6 +349,29 @@ async function createFull(
   return getPolicy(policy.id);
 }
 
+// ─── Applied quote import ─────────────────────────────────────────────────────
+
+export interface AppliedQuoteVehicle {
+  class_rating: string | null;
+  liability_star: string | null;
+  collision_star: string | null;
+  vehicle_premium: number | null;
+}
+
+export interface AppliedQuoteResult {
+  carrier: string | null;
+  vehicles: AppliedQuoteVehicle[];
+}
+
+async function parseQuote(file: File): Promise<AppliedQuoteResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post("/auto-policy/parse-quote", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data.data as AppliedQuoteResult;
+}
+
 export const autoApi = {
   listPolicies,
   createPolicy,
@@ -269,5 +383,8 @@ export const autoApi = {
   startChange,
   commitChange,
   listChanges,
+  recordTransaction,
+  patchChangeFinancials,
   createFull,
+  parseQuote,
 };

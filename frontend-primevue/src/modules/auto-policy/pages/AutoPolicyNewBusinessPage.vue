@@ -150,6 +150,7 @@
               :vehicle="v"
               :vehicle-idx="i"
               @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
+              @update:vehicle="vehicles[i] = $event"
             />
           </div>
         </StepPanel>
@@ -274,7 +275,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
@@ -304,6 +305,11 @@ import {
 const router = useRouter();
 const toast = useToast();
 
+// Pre-populate from account detail page query params
+const route = useRoute();
+
+const linkedCustomerCode = route.query.customer_code as string | undefined;
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 const currentStep = ref("0");
@@ -311,7 +317,7 @@ const saving = ref(false);
 
 const policy = ref<AutoPolicyPayload & { notes?: string | null; broker_name?: string | null; broker_branch?: string | null }>({
   policy_number: "",
-  insured_name: "",
+  insured_name: (route.query.insured_name as string) ?? "",
   insurer_name: null,
   broker_name: null,
   broker_branch: null,
@@ -401,12 +407,16 @@ async function submit() {
   saving.value = true;
   try {
     const created = await autoApi.createFull(
-      { ...policy.value },
+      { ...policy.value, client_customer_code: linkedCustomerCode ?? null } as AutoPolicyPayload,
       vehicles.value,
       drivers.value,
     );
     toast.add({ severity: "success", summary: "Policy bound successfully", life: 3000 });
-    router.push(`/auto-policies/${created.id}`);
+    if (linkedCustomerCode) {
+      router.push(`/accounts/${linkedCustomerCode}?tab=auto-policies`);
+    } else {
+      router.push(`/auto-policies/${created.id}`);
+    }
   } catch (err: unknown) {
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to create policy.";
     toast.add({ severity: "error", summary: msg, life: 5000 });

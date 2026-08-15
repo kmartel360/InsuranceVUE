@@ -4034,6 +4034,11 @@ class AutoVehicle(db.Model):
     lienholder_postal  = db.Column(db.String(10))
     added_date       = db.Column(db.Date, nullable=False)
     removed_date     = db.Column(db.Date)  # null = still active
+    # Applied Rating Services class/star rating from the carrier quote
+    class_rating     = db.Column(db.String(10))   # e.g. "01"
+    liability_star   = db.Column(db.String(5))    # e.g. "2"
+    collision_star   = db.Column(db.String(5))    # e.g. "2"
+    quoted_premium   = db.Column(db.Numeric(12, 2))  # vehicle total from last Applied quote; allowed to go stale
     created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -4054,7 +4059,7 @@ class AutoVehicleCoverage(db.Model):
     deductible       = db.Column(db.Numeric(10, 2))
     is_waived        = db.Column(db.Boolean, nullable=False, default=False)
     endorsements     = db.Column(db.JSON)  # [{"code":"OPCF43","label":"Waiver of Depreciation"}, ...]
-    notes            = db.Column(db.String(255))
+    notes            = db.Column(db.Text)   # JSON for accident_benefits options; free text otherwise
 
     vehicle = db.relationship('AutoVehicle', back_populates='coverages')
 
@@ -4104,6 +4109,10 @@ class AutoChangeLog(db.Model):
     change_summary          = db.Column(db.JSON)  # [{"section":"...", "field":"...", "before":"...", "after":"..."}]
     notes                   = db.Column(db.Text)
     requested_by            = db.Column(db.String(255))
+    # financial fields — nullable, filled at change time or updated later
+    premium_change          = db.Column(db.Numeric(10, 2), nullable=True)
+    premium_type            = db.Column(db.String(20), nullable=True)  # endorsement|discount|surcharge|correction|renewal|new_business
+    premium_notes           = db.Column(db.Text, nullable=True)
     change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
     # nullable stub for future integration
     linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True)

@@ -15,6 +15,9 @@ def _serialize_log(log):
         "change_summary": log.change_summary or [],
         "notes": log.notes,
         "requested_by": log.requested_by,
+        "premium_change": float(log.premium_change) if log.premium_change is not None else None,
+        "premium_type": log.premium_type,
+        "premium_notes": log.premium_notes,
         "change_document_id": log.change_document_id,
         "created_at": log.created_at.isoformat() if log.created_at else None,
     }
@@ -50,6 +53,11 @@ def commit_change(policy_id):
         requested_by=data.get("requested_by"),
         generate_document=data.get("generate_document", True),
     )
+    if data.get("premium_change") is not None:
+        log.premium_change = data["premium_change"]
+        log.premium_type = data.get("premium_type")
+        log.premium_notes = data.get("premium_notes")
+        db.session.commit()
     return jsonify({"success": True, "data": _serialize_log(log)})
 
 
@@ -69,3 +77,46 @@ def get_change(policy_id, log_id):
     full["before_state"] = log.before_state
     full["after_state"] = log.after_state
     return jsonify({"success": True, "data": full})
+
+
+@auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>/financials", methods=["PATCH"])
+def patch_change_financials(policy_id, log_id):
+    """Update financial fields on an existing change log entry."""
+    log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
+    data = request.get_json() or {}
+    log.premium_change = data.get("premium_change")
+    log.premium_type = data.get("premium_type")
+    log.premium_notes = data.get("premium_notes")
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_log(log)})
+
+
+@auto_policy_bp.route("/<int:policy_id>/transactions", methods=["POST"])
+def record_transaction(policy_id):
+    """Create a financial-only log entry with no structural change."""
+    models.AutoPolicy.query.get_or_404(policy_id)
+    data = request.get_json() or {}
+
+    effective_date_str = data.get("effective_date")
+    premium_change = data.get("premium_change")
+    if not effective_date_str:
+        return jsonify({"success": False, "error": "effective_date is required"}), 400
+    if premium_change is None:
+        return jsonify({"success": False, "error": "premium_change is required"}), 400
+
+    log = models.AutoChangeLog(
+        auto_policy_id=policy_id,
+        effective_date=date.fromisoformat(effective_date_str),
+        change_types=[],
+        before_state=None,
+        after_state=None,
+        change_summary=[],
+        notes=data.get("notes"),
+        requested_by=data.get("requested_by"),
+        premium_change=premium_change,
+        premium_type=data.get("premium_type"),
+        premium_notes=data.get("premium_notes"),
+    )
+    db.session.add(log)
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_log(log)}), 201
