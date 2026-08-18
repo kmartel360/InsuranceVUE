@@ -29,6 +29,20 @@
       <StepPanels>
         <!-- ── Step 1: Policy Details ───────────────────────────────────── -->
         <StepPanel value="0" class="p-0 pt-6">
+          <!-- PDF import banner -->
+          <div class="flex items-center gap-3 mb-4 p-3 rounded-lg bg-surface-50 border border-surface-200">
+            <i class="pi pi-file-pdf text-primary text-lg" />
+            <div class="flex-1">
+              <p class="text-sm font-semibold text-surface-900 m-0">Import from Applied PDF</p>
+              <p class="text-xs text-surface-500 m-0">Pre-fills vehicles, drivers, coverages, insured name, and effective date</p>
+            </div>
+            <label class="cursor-pointer">
+              <Button label="Choose PDF" icon="pi pi-upload" size="small" severity="secondary" outlined as="span" />
+              <input type="file" accept=".pdf" class="hidden" :disabled="importing" @change="onImportPolicy" />
+            </label>
+            <ProgressSpinner v-if="importing" style="width:24px;height:24px" stroke-width="4" />
+          </div>
+
           <Card>
             <template #content>
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -42,7 +56,20 @@
                 </div>
                 <div class="flex flex-col gap-1">
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurer *</label>
-                  <InputText v-model="policy.insurer_name" placeholder="Intact Insurance" fluid />
+                  <AutoComplete
+                    v-model="selectedInsurer"
+                    :suggestions="filteredInsurers"
+                    option-label="name"
+                    placeholder="Search insurer…"
+                    fluid
+                    force-selection
+                    @complete="searchInsurers"
+                    @item-select="onInsurerSelect"
+                    @clear="onInsurerClear"
+                  />
+                  <p v-if="insurerCommissionRate != null" class="text-xs text-emerald-600 m-0 mt-0.5">
+                    Commission rate: {{ (insurerCommissionRate * 100).toFixed(1) }}%
+                  </p>
                 </div>
                 <div class="flex flex-col gap-1">
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Annual Premium</label>
@@ -76,12 +103,12 @@
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Broker Name</label>
-                  <InputText v-model="policy.broker_name" placeholder="Kevin Broker" fluid />
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Broker</label>
+                  <InputText :model-value="policy.broker_name ?? ''" disabled fluid />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Broker Branch</label>
-                  <InputText v-model="policy.broker_branch" placeholder="Toronto Main" fluid />
+                  <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Branch</label>
+                  <InputText :model-value="policy.broker_branch ?? ''" disabled fluid />
                 </div>
                 <div class="flex flex-col gap-1 md:col-span-2">
                   <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
@@ -274,15 +301,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
+import AutoComplete from "primevue/autocomplete";
 import Textarea from "primevue/textarea";
 import DatePicker from "primevue/datepicker";
+import ProgressSpinner from "primevue/progressspinner";
 import Tag from "primevue/tag";
 import Message from "primevue/message";
 import Stepper from "primevue/stepper";
@@ -297,10 +326,16 @@ import {
   autoApi,
   newVehicle,
   newDriver,
+  defaultCoverages,
   type AutoPolicyPayload,
   type AutoVehicle,
   type AutoDriver,
+  type AppliedQuoteResult,
+  type OpcfEndorsement,
 } from "@/services/autoApi";
+import { insuranceCompaniesApi, type InsuranceCompany } from "@/services/insuranceCompaniesApi";
+import { commissionsApi } from "@/services/commissionsApi";
+import { api } from "@/services/api";
 
 const router = useRouter();
 const toast = useToast();
@@ -314,8 +349,39 @@ const linkedCustomerCode = route.query.customer_code as string | undefined;
 
 const currentStep = ref("0");
 const saving = ref(false);
+const importing = ref(false);
 
-const policy = ref<AutoPolicyPayload & { notes?: string | null; broker_name?: string | null; broker_branch?: string | null }>({
+// Insurer autocomplete
+const allInsurers = ref<InsuranceCompany[]>([]);
+const filteredInsurers = ref<InsuranceCompany[]>([]);
+const selectedInsurer = ref<InsuranceCompany | string | null>(null);
+const insurerCommissionRate = ref<number | null>(null);
+
+function searchInsurers(event: { query: string }) {
+  const q = event.query.toLowerCase();
+  filteredInsurers.value = allInsurers.value.filter((c) => c.name.toLowerCase().includes(q));
+}
+
+async function onInsurerSelect(event: { value: InsuranceCompany }) {
+  const company = event.value;
+  policy.value.insurer_name = company.name;
+  policy.value.insurance_company_id = company.id;
+  insurerCommissionRate.value = null;
+  try {
+    const agreements = await commissionsApi.getAgreements({ insurance_company_id: company.id, is_active: true });
+    if (agreements?.length) {
+      insurerCommissionRate.value = agreements[0].commission_rate ?? null;
+    }
+  } catch { /* non-fatal */ }
+}
+
+function onInsurerClear() {
+  policy.value.insurer_name = null;
+  policy.value.insurance_company_id = null;
+  insurerCommissionRate.value = null;
+}
+
+const policy = ref<AutoPolicyPayload & { notes?: string | null; broker_name?: string | null; broker_branch?: string | null; insurance_company_id?: number | null }>({
   policy_number: "",
   insured_name: (route.query.insured_name as string) ?? "",
   insurer_name: null,
@@ -399,6 +465,87 @@ function goPrev() {
 
 // ─── Submit ───────────────────────────────────────────────────────────────────
 
+async function onImportPolicy(evt: Event) {
+  const file = (evt.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  importing.value = true;
+  try {
+    const result: AppliedQuoteResult = await autoApi.parseQuote(file);
+
+    if (result.insured_name && !policy.value.insured_name)
+      policy.value.insured_name = result.insured_name;
+    if (result.effective_date && !policy.value.start_date)
+      policy.value.start_date = result.effective_date;
+
+    // Match carrier to insurance company list
+    if (result.carrier) {
+      const match = allInsurers.value.find(
+        (c) => c.name.toLowerCase().includes(result.carrier!.toLowerCase()) ||
+               result.carrier!.toLowerCase().includes(c.name.toLowerCase())
+      );
+      if (match) {
+        selectedInsurer.value = match;
+        policy.value.insurer_name = match.name;
+        policy.value.insurance_company_id = match.id;
+      } else {
+        policy.value.insurer_name = result.carrier;
+      }
+    }
+
+    if (result.vehicles.length) {
+      vehicles.value = result.vehicles.map((v) => ({
+        ...newVehicle(),
+        year: v.year ?? 0,
+        make: v.make ?? '',
+        model: v.model ?? '',
+        trim: v.trim ?? null,
+        vin: v.vin ?? null,
+        use_code: (v.use_code as AutoVehicle['use_code']) ?? 'pleasure',
+        annual_km: v.annual_km ?? null,
+        class_rating: v.class_rating ?? null,
+        liability_star: v.liability_star ?? null,
+        collision_star: v.collision_star ?? null,
+        quoted_premium: v.vehicle_premium ?? null,
+        coverages: v.coverages.length ? v.coverages.map((c) => ({
+          coverage_code: c.coverage_code,
+          limit_amount: c.limit_amount ?? null,
+          deductible: c.deductible ?? null,
+          is_waived: c.is_waived,
+          endorsements: (c.endorsements ?? []) as OpcfEndorsement[],
+          notes: c.notes ?? null,
+        })) : defaultCoverages(),
+      }));
+      if (result.vehicles[0].vehicle_premium != null && policy.value.premium == null)
+        policy.value.premium = result.vehicles[0].vehicle_premium;
+    }
+
+    if (result.drivers.length) {
+      drivers.value = result.drivers.map((d) => ({
+        ...newDriver(),
+        first_name: d.first_name,
+        last_name: d.last_name,
+        date_of_birth: d.date_of_birth ?? null,
+        gender: d.gender ?? null,
+        marital_status: d.marital_status ?? null,
+        licence_number: d.licence_number ?? null,
+        licence_province: d.licence_province ?? 'ON',
+        licence_class: d.licence_class ?? null,
+        g_date: d.g_date ?? null,
+        g2_date: d.g2_date ?? null,
+        g1_date: d.g1_date ?? null,
+        role: (d.role as AutoDriver['role']) ?? 'occasional',
+      }));
+    }
+
+    toast.add({ severity: "success", summary: "PDF imported", detail: `${result.vehicles.length} vehicle(s), ${result.drivers.length} driver(s)`, life: 4000 });
+    (evt.target as HTMLInputElement).value = '';
+  } catch {
+    toast.add({ severity: "error", summary: "Failed to parse PDF", life: 4000 });
+  } finally {
+    importing.value = false;
+  }
+}
+
 async function submit() {
   if (validationErrors.value.length) {
     toast.add({ severity: "warn", summary: "Please fix the errors before submitting.", life: 4000 });
@@ -424,4 +571,22 @@ async function submit() {
     saving.value = false;
   }
 }
+
+onMounted(async () => {
+  // Load insurer list
+  try {
+    allInsurers.value = await insuranceCompaniesApi.list();
+  } catch { /* non-fatal */ }
+
+  // Pre-fill broker name and branch from current user
+  try {
+    const { data } = await api.get("/users/me");
+    const user = data;
+    const pi = user.personal_info;
+    if (pi?.full_name) policy.value.broker_name = pi.full_name;
+    else if (pi?.first_name || pi?.last_name)
+      policy.value.broker_name = [pi.first_name, pi.last_name].filter(Boolean).join(' ');
+    if (user.branch_name) policy.value.broker_branch = user.branch_name;
+  } catch { /* non-fatal */ }
+});
 </script>

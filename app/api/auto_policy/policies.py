@@ -12,6 +12,7 @@ def _serialize_policy(p, include_vehicles=False, include_drivers=False):
         "policy_number": p.policy_number,
         "insured_name": p.insured_name,
         "insurer_name": p.insurer_name,
+        "insurance_company_id": p.insurance_company_id,
         "broker_name": p.broker_name,
         "broker_branch": p.broker_branch,
         "start_date": p.start_date.isoformat() if p.start_date else None,
@@ -72,6 +73,7 @@ def create_policy():
         policy_number=data["policy_number"].strip(),
         insured_name=data["insured_name"].strip(),
         insurer_name=data.get("insurer_name", "").strip() or None,
+        insurance_company_id=data.get("insurance_company_id"),
         broker_name=data.get("broker_name", "").strip() or None,
         broker_branch=data.get("broker_branch", "").strip() or None,
         start_date=date.fromisoformat(data["start_date"]),
@@ -97,7 +99,7 @@ def get_policy(policy_id):
 def update_policy(policy_id):
     p = models.AutoPolicy.query.get_or_404(policy_id)
     data = request.get_json() or {}
-    fields = ("policy_number", "insured_name", "insurer_name", "broker_name", "broker_branch",
+    fields = ("policy_number", "insured_name", "insurer_name", "insurance_company_id", "broker_name", "broker_branch",
               "premium", "policy_status", "notes", "linked_policy_id", "client_customer_code")
     for f in fields:
         if f in data:

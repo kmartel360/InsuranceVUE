@@ -3996,6 +3996,7 @@ class AutoPolicy(db.Model):
     policy_number    = db.Column(db.String(64), nullable=False, index=True)
     insured_name     = db.Column(db.String(255), nullable=False)
     insurer_name     = db.Column(db.String(255))
+    insurance_company_id = db.Column(db.Integer, db.ForeignKey('insurance_company.id', ondelete='SET NULL'), nullable=True)
     broker_name      = db.Column(db.String(255))
     broker_branch    = db.Column(db.String(100))
     start_date       = db.Column(db.Date, nullable=False)

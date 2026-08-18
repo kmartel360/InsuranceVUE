@@ -510,6 +510,10 @@ class UserSchema(ma.SQLAlchemySchema):
 
     # Nested personal_info relationship
     personal_info = fields.Nested(PersonalInfoSchema, dump_only=True)
+    branch_name = fields.Method('get_branch_name', dump_only=True)
+
+    def get_branch_name(self, obj):
+        return obj.branch_rel.name if obj.branch_rel else None
 
 
 class BudgetMonthSchema(ma.SQLAlchemySchema):

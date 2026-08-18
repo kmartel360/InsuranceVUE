@@ -68,6 +68,7 @@ export interface AutoPolicy {
   policy_number: string;
   insured_name: string;
   insurer_name?: string | null;
+  insurance_company_id?: number | null;
   broker_name?: string | null;
   broker_branch?: string | null;
   start_date: string;
@@ -87,6 +88,7 @@ export interface AutoPolicyPayload {
   policy_number: string;
   insured_name: string;
   insurer_name?: string | null;
+  insurance_company_id?: number | null;
   broker_name?: string | null;
   broker_branch?: string | null;
   start_date: string;
@@ -351,16 +353,52 @@ async function createFull(
 
 // ─── Applied quote import ─────────────────────────────────────────────────────
 
+export interface AppliedQuoteCoverage {
+  coverage_code: string;
+  limit_amount?: number | null;
+  deductible?: number | null;
+  is_waived: boolean;
+  endorsements: unknown[];
+  notes?: string | null;
+}
+
+export interface AppliedQuoteDriver {
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: string | null;
+  marital_status: string | null;
+  licence_number: string | null;
+  licence_province: string | null;
+  licence_class: string | null;
+  g_date: string | null;
+  g2_date: string | null;
+  g1_date: string | null;
+  role: string;
+}
+
 export interface AppliedQuoteVehicle {
+  year: number | null;
+  make: string | null;
+  model: string | null;
+  trim: string | null;
+  vin: string | null;
+  use_code: string;
+  annual_km: number | null;
   class_rating: string | null;
   liability_star: string | null;
   collision_star: string | null;
   vehicle_premium: number | null;
+  coverages: AppliedQuoteCoverage[];
+  driver_roles: Array<{ name: string; role: string }>;
 }
 
 export interface AppliedQuoteResult {
+  insured_name: string | null;
+  effective_date: string | null;
   carrier: string | null;
   vehicles: AppliedQuoteVehicle[];
+  drivers: AppliedQuoteDriver[];
 }
 
 async function parseQuote(file: File): Promise<AppliedQuoteResult> {
