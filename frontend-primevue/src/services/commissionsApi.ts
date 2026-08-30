@@ -89,13 +89,44 @@ export interface StructurePreviewResult {
   commission_rate: number;
 }
 
-// ─── Commission Calculations ──────────────────────────────────────────────────
+// ─── Commission Calculations (new: 3 allocations per transaction) ────────────
 
+export interface CommissionAllocation {
+  id: number;
+  transaction_id: number;
+  recipient_type: 'brokerage' | 'branch' | 'agent';
+  recipient_id: number | null;
+  percentage: number;
+  amount: number;
+  allow_chargeback: boolean;
+  agreement_snapshot: Record<string, unknown> | null;
+  calculated_at: string;
+  calculated_by: number | null;
+}
+
+export interface TransactionCalculation {
+  transaction_id: number;
+  policy_id: number;
+  policy_number: string;
+  transaction_type: string;
+  transaction_date: string | null;
+  statement_month: string | null;
+  premium: number | null;
+  commission_rate: number | null;
+  gross_commission: number | null;
+  actual_commission: number | null;
+  status: string;
+  allocations: Record<'brokerage' | 'branch' | 'agent', CommissionAllocation>;
+  brokerage_amount: number | null;
+  branch_amount: number | null;
+  agent_amount: number | null;
+}
+
+/** @deprecated Use TransactionCalculation — kept for components not yet migrated */
 export interface CommissionCalculation {
   id: number;
   policy_event_id: number;
   policy_id: number;
-  commission_structure_id: number | null;
   premium: number;
   commission_rate: number;
   total_commission: number;
@@ -103,16 +134,13 @@ export interface CommissionCalculation {
   branch_amount: number;
   user_amount: number;
   calculated_at: string;
-  calculated_by: string | null;
-  notes: string | null;
 }
 
 export interface CalculationSummary {
+  total_policies: number;
+  total_premium: number;
   total_commission: number;
-  brokerage_amount: number;
-  branch_amount: number;
-  user_amount: number;
-  calculation_count: number;
+  total_agent_share: number;
 }
 
 export interface RecalculationResult {
@@ -214,9 +242,9 @@ export const commissionsApi = {
 
   // ── Calculations ───────────────────────────────────────────────────────────
 
-  async calculate(policy_event_id: number, user_id?: number): Promise<CommissionCalculation> {
-    const res = await api.post("/commissions/calculate", { policy_event_id, user_id });
-    return res.data.data ?? res.data;
+  async calculate(transaction_id: number, user_id?: number): Promise<TransactionCalculation> {
+    const res = await api.post("/commissions/calculate", { transaction_id, user_id });
+    return res.data.calculation ?? res.data.data ?? res.data;
   },
 
   async recalculate(params: {
@@ -230,23 +258,23 @@ export const commissionsApi = {
     return res.data.data ?? res.data;
   },
 
-  async getCalculation(id: number): Promise<CommissionCalculation> {
+  async getCalculation(id: number): Promise<TransactionCalculation> {
     const res = await api.get(`/commissions/calculations/${id}`);
-    return res.data.data ?? res.data;
+    return res.data.calculation ?? res.data.data ?? res.data;
   },
 
   async getCalculationsByUser(
     userId: number,
     params: { start_date?: string; end_date?: string } = {},
-  ): Promise<{ calculations: CommissionCalculation[]; summary: CalculationSummary }> {
+  ): Promise<{ calculations: CommissionAllocation[]; summary: CalculationSummary }> {
     const res = await api.get(`/commissions/calculations/by-user/${userId}`, { params });
     return res.data.data ?? res.data;
   },
 
   async getCalculationsByBranch(
     branchId: number,
-    params: { start_date?: string; end_date?: string } = {},
-  ): Promise<{ calculations: CommissionCalculation[]; summary: CalculationSummary }> {
+    params: { period?: string } = {},
+  ): Promise<{ calculations: TransactionCalculation[]; summary: CalculationSummary }> {
     const res = await api.get(`/commissions/calculations/by-branch/${branchId}`, { params });
     return res.data.data ?? res.data;
   },

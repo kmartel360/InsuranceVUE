@@ -226,6 +226,7 @@ export interface Policy {
   created_at: string | null;
   updated_at: string | null;
   version: number;
+  auto_policy_id?: number | null;
 }
 
 // ─── Account (DB table: account; was Client) ─────────────────────────────────

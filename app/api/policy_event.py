@@ -166,18 +166,37 @@ def update_policy_event(id):
         db.session.flush()
 
         # Re-run commission calculator when the event has an agreement tied to it.
-        # This ensures actual_commission reflects any premium change.
-        # Skip for unissued policies — commission runs at issue time.
         policy = models.Policy.query.get(event.policy_id)
         _policy_is_issued = getattr(policy, 'issued_at', None) is not None
         if event.commission_agreement_id and _policy_is_issued:
-            from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
+            from app.services.commissions.commission_calculator import CommissionCalculator, CommissionCalculationError
+            from models import PolicyTransaction as _PT
             _uid = policy.writing_user_id if policy else None
-            try:
-                CommissionCalculator.calculate_for_policy_event(event=event, user_id=_uid, commit=False)
-            except CommissionCalculationError as _ce:
-                db.session.rollback()
-                return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
+            # Sync updated values into the mirror PolicyTransaction before recalculating
+            _tx = _PT.query.get(event.id)
+            if _tx:
+                _tx.premium = event.premium
+                _tx.commission_rate = event.commission_rate
+                _tx.commission_agreement_id = event.commission_agreement_id
+                _tx.insurance_company_id = event.insurance_company_id
+                _tx.line_of_business_id = event.line_of_business_id
+                _tx.transaction_date = event.transaction_date
+                _tx.statement_month = event.statement_month
+                _tx.notes = event.notes
+                db.session.flush()
+                try:
+                    CommissionCalculator.calculate_for_transaction(transaction=_tx, user_id=_uid, commit=False)
+                    event.actual_commission = _tx.actual_commission
+                    event.processed_by_user_id = _tx.processed_by_user_id
+                except CommissionCalculationError as _ce:
+                    db.session.rollback()
+                    return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
+            else:
+                try:
+                    CommissionCalculator.calculate_for_policy_event(event=event, user_id=_uid, commit=False)
+                except CommissionCalculationError as _ce:
+                    db.session.rollback()
+                    return jsonify({'error': f'Commission recalculation failed: {str(_ce)}'}), 400
 
         # Refresh ledger entries for this event — delete stale rows and rewrite so
         # the ledger reflects any premium or commission change made in this edit.

@@ -1,13 +1,14 @@
 """
 Commission Calculation endpoints
-Calculate, recalculate, and report on CommissionCalculation records.
+Calculate, recalculate, and report on CommissionAllocation records.
 """
 from flask import Blueprint, request, jsonify
 from datetime import datetime, date
 from marshmallow import ValidationError
+from sqlalchemy import or_
 
 from app.extensions import db
-from models import CommissionCalculation, PolicyEvent, Policy, User, Branch
+from models import CommissionAllocation, PolicyTransaction, Policy, User, Branch
 from app.services.commission_calculator import CommissionCalculator, CommissionCalculationError
 from .schemas import CalculationRequestSchema, RecalculationRequestSchema
 from .utils import register_error_handlers
@@ -19,13 +20,50 @@ commission_calculations_bp = Blueprint('commission_calculations', __name__)
 register_error_handlers(commission_calculations_bp)
 
 
+def _alloc_to_dict(alloc: CommissionAllocation) -> dict:
+    return {
+        'id': alloc.id,
+        'transaction_id': alloc.transaction_id,
+        'recipient_type': alloc.recipient_type,
+        'recipient_id': alloc.recipient_id,
+        'percentage': float(alloc.percentage),
+        'amount': float(alloc.amount),
+        'allow_chargeback': alloc.allow_chargeback,
+        'agreement_snapshot': alloc.agreement_snapshot,
+        'calculated_at': alloc.calculated_at.isoformat() if alloc.calculated_at else None,
+        'calculated_by': alloc.calculated_by,
+    }
+
+
+def _transaction_calculation_dict(tx: PolicyTransaction) -> dict:
+    """Return a transaction with its three allocation rows as a unified dict."""
+    allocs = {a.recipient_type: a for a in tx.allocations}
+    return {
+        'transaction_id': tx.id,
+        'policy_id': tx.policy_id,
+        'policy_number': tx.policy_number,
+        'transaction_type': tx.transaction_type,
+        'transaction_date': tx.transaction_date.isoformat() if tx.transaction_date else None,
+        'statement_month': tx.statement_month,
+        'premium': float(tx.premium) if tx.premium is not None else None,
+        'commission_rate': float(tx.commission_rate) if tx.commission_rate is not None else None,
+        'gross_commission': float(tx.gross_commission) if tx.gross_commission is not None else None,
+        'actual_commission': float(tx.actual_commission) if tx.actual_commission is not None else None,
+        'status': tx.status,
+        'allocations': {k: _alloc_to_dict(v) for k, v in allocs.items()},
+        'brokerage_amount': float(allocs['brokerage'].amount) if 'brokerage' in allocs else None,
+        'branch_amount': float(allocs['branch'].amount) if 'branch' in allocs else None,
+        'agent_amount': float(allocs['agent'].amount) if 'agent' in allocs else None,
+    }
+
+
 @commission_calculations_bp.route('/calculate', methods=['POST'])
 def calculate_commission():
     """
-    Calculate commission for a policy event.
+    Calculate commission for a policy transaction.
 
     POST /api/commissions/calculate
-    Required: policy_event_id
+    Accepts: transaction_id (preferred) or policy_event_id (backward compat)
     """
     try:
         data = _calc_schema.load(request.get_json() or {})
@@ -33,19 +71,20 @@ def calculate_commission():
         return jsonify({'success': False, 'error': 'Validation failed', 'details': err.messages}), 422
 
     try:
-        event = PolicyEvent.query.get(data['policy_event_id'])
-        if not event:
-            return jsonify({'success': False, 'error': 'Policy event not found'}), 404
+        tx_id = data.get('transaction_id') or data.get('policy_event_id')
+        transaction = PolicyTransaction.query.get(tx_id)
+        if not transaction:
+            return jsonify({'success': False, 'error': 'Policy transaction not found'}), 404
 
-        calculation = CommissionCalculator.calculate_for_policy_event(
-            event=event,
-            user_id=data['user_id'],
-            commit=True
+        CommissionCalculator.calculate_for_transaction(
+            transaction=transaction,
+            user_id=data.get('user_id'),
+            commit=True,
         )
         return jsonify({
             'success': True,
-            'calculation': calculation.to_dict(),
-            'message': 'Commission calculated successfully'
+            'calculation': _transaction_calculation_dict(transaction),
+            'message': 'Commission calculated successfully',
         })
     except CommissionCalculationError as e:
         return jsonify({'success': False, 'error': str(e)}), 400
@@ -71,9 +110,9 @@ def recalculate_commissions():
         results = CommissionCalculator.recalculate_for_date_range(
             start_date=data['start_date'],
             end_date=data['end_date'],
-            user_id=data['user_id'],
-            branch_id=data['branch_id'],
-            force=data['force']
+            user_id=data.get('user_id'),
+            branch_id=data.get('branch_id'),
+            force=data.get('force', False),
         )
         return jsonify({
             'success': True,
@@ -81,21 +120,21 @@ def recalculate_commissions():
             'message': (
                 f"Recalculation complete: {results['success']} succeeded, "
                 f"{results['failed']} failed, {results['skipped']} skipped"
-            )
+            ),
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-@commission_calculations_bp.route('/calculations/<int:calculation_id>', methods=['GET'])
-def get_calculation(calculation_id):
-    """Get calculation details."""
+@commission_calculations_bp.route('/calculations/<int:transaction_id>', methods=['GET'])
+def get_calculation(transaction_id):
+    """Get calculation details for a transaction (by transaction_id)."""
     try:
-        calculation = CommissionCalculation.query.get(calculation_id)
-        if not calculation:
-            return jsonify({'success': False, 'error': 'Calculation not found'}), 404
+        transaction = PolicyTransaction.query.get(transaction_id)
+        if not transaction:
+            return jsonify({'success': False, 'error': 'Transaction not found'}), 404
 
-        return jsonify({'success': True, 'calculation': calculation.to_dict()})
+        return jsonify({'success': True, 'calculation': _transaction_calculation_dict(transaction)})
 
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -113,30 +152,36 @@ def get_user_commissions(user_id):
         if not user:
             return jsonify({'success': False, 'error': 'User not found'}), 404
 
-        query = CommissionCalculation.query.filter_by(calculated_by=user_id)
+        query = CommissionAllocation.query.filter_by(
+            recipient_type='agent',
+            recipient_id=user_id,
+        )
 
         start_date = request.args.get('start_date')
         end_date = request.args.get('end_date')
-
         if start_date:
-            query = query.filter(CommissionCalculation.calculated_at >= date.fromisoformat(start_date))
+            query = query.filter(CommissionAllocation.calculated_at >= date.fromisoformat(start_date))
         if end_date:
-            query = query.filter(CommissionCalculation.calculated_at <= date.fromisoformat(end_date))
+            query = query.filter(CommissionAllocation.calculated_at <= date.fromisoformat(end_date))
 
-        calculations = query.order_by(CommissionCalculation.calculated_at.desc()).all()
+        allocs = query.order_by(CommissionAllocation.calculated_at.desc()).all()
+
+        # Fetch corresponding transactions for premium/rate context
+        tx_ids = [a.transaction_id for a in allocs]
+        txs = {tx.id: tx for tx in PolicyTransaction.query.filter(PolicyTransaction.id.in_(tx_ids)).all()}
 
         summary = {
-            'total_policies': len(calculations),
-            'total_premium': float(sum(c.premium for c in calculations)),
-            'total_commission': float(sum(c.total_commission for c in calculations)),
-            'total_agent_share': float(sum(c.user_amount for c in calculations))
+            'total_policies': len(allocs),
+            'total_premium': float(sum(txs[a.transaction_id].premium or 0 for a in allocs if a.transaction_id in txs)),
+            'total_commission': float(sum(txs[a.transaction_id].gross_commission or 0 for a in allocs if a.transaction_id in txs)),
+            'total_agent_share': float(sum(a.amount for a in allocs)),
         }
 
         return jsonify({
             'success': True,
             'user_id': user_id,
-            'calculations': [c.to_dict() for c in calculations],
-            'summary': summary
+            'calculations': [_alloc_to_dict(a) for a in allocs],
+            'summary': summary,
         })
 
     except Exception as e:
@@ -157,31 +202,34 @@ def get_branch_commissions(branch_id):
 
         period = request.args.get('period', datetime.now().strftime('%Y-%m'))
 
-        events = db.session.query(PolicyEvent).join(Policy).filter(
-            Policy.branch_id == branch_id,
-            PolicyEvent.statement_month == period
+        transactions = PolicyTransaction.query.filter(
+            PolicyTransaction.branch_id == branch_id,
+            PolicyTransaction.statement_month == period,
         ).all()
 
-        event_ids = [e.id for e in events]
-        calculations = CommissionCalculation.query.filter(
-            CommissionCalculation.policy_event_id.in_(event_ids)
+        tx_ids = [tx.id for tx in transactions]
+        allocs = CommissionAllocation.query.filter(
+            CommissionAllocation.transaction_id.in_(tx_ids),
         ).all()
+
+        def _sum_type(rtype):
+            return float(sum(a.amount for a in allocs if a.recipient_type == rtype))
 
         summary = {
-            'total_policies': len(calculations),
-            'total_premium': float(sum(c.premium for c in calculations)),
-            'total_commission': float(sum(c.total_commission for c in calculations)),
-            'brokerage_share': float(sum(c.brokerage_amount for c in calculations)),
-            'branch_share': float(sum(c.branch_amount for c in calculations)),
-            'agents_share': float(sum(c.user_amount for c in calculations))
+            'total_policies': len(transactions),
+            'total_premium': float(sum(tx.premium or 0 for tx in transactions)),
+            'total_commission': float(sum(tx.gross_commission or 0 for tx in transactions)),
+            'brokerage_share': _sum_type('brokerage'),
+            'branch_share': _sum_type('branch'),
+            'agents_share': _sum_type('agent'),
         }
 
         return jsonify({
             'success': True,
             'branch_id': branch_id,
             'period': period,
-            'calculations': [c.to_dict() for c in calculations],
-            'summary': summary
+            'calculations': [_transaction_calculation_dict(tx) for tx in transactions],
+            'summary': summary,
         })
 
     except Exception as e:

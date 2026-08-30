@@ -145,6 +145,12 @@ function onCoverage(p: Policy) {
   const lob = (p.line_of_business ?? "").toLowerCase();
   const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
   if (isAuto) {
+    // If linked to an AutoPolicy, open the structured auto policy detail page
+    if (p.auto_policy_id) {
+      tabStore.pendingNewTab = true;
+      router.push({ path: `/auto-policies/${p.auto_policy_id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      return;
+    }
     openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });
     return;
   }
@@ -155,7 +161,9 @@ function onCoverage(p: Policy) {
     lob.includes("dwelling") ||
     lob.includes("property");
   if (isHome) {
-    openCoverageTab({ name: "home-coverage", params: { policyId: p.id } });
+    // Use the structured home policy module (always, since HomePolicyDetail is linked to Policy.id)
+    tabStore.pendingNewTab = true;
+    router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
   openCoverageTab({ name: "commercial-coverage", params: { policyId: p.id } });

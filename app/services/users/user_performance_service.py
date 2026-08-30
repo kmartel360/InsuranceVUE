@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Optional
 
 from app.extensions import db
-from models import User, CommissionCalculation, PolicyEvent
+from models import User, CommissionAllocation, PolicyTransaction
 
 
 class UserPerformanceService:
@@ -48,44 +48,44 @@ class UserPerformanceService:
             period_filter = datetime.now().strftime('%Y-%m')
             period_display = period_filter
 
-        calculations = (
-            CommissionCalculation.query
-            .filter(CommissionCalculation.calculated_by == user_id)
-            .join(PolicyEvent)
-            .filter(PolicyEvent.statement_month.like(period_filter))
-            .all()
-        )
+        def _agent_allocs_for_period(uid: int, pf: str):
+            """Return agent CommissionAllocation rows for a user filtered by statement_month."""
+            q = (
+                db.session.query(CommissionAllocation, PolicyTransaction)
+                .join(PolicyTransaction, PolicyTransaction.id == CommissionAllocation.transaction_id)
+                .filter(
+                    CommissionAllocation.recipient_type == 'agent',
+                    CommissionAllocation.recipient_id == uid,
+                    PolicyTransaction.statement_month.like(pf),
+                )
+            )
+            return q.all()
 
-        total_policies = len(calculations)
-        total_premium = sum(c.premium for c in calculations)
-        agent_share = sum(c.user_amount for c in calculations)
+        rows = _agent_allocs_for_period(user_id, period_filter)
+
+        total_policies = len(rows)
+        total_premium = sum(tx.premium or Decimal('0') for _, tx in rows)
+        agent_share = sum(alloc.amount for alloc, _ in rows)
 
         by_transaction_type: dict = {}
-        for calc in calculations:
-            event = calc.policy_event
-            if event and event.transaction_type:
-                tx = event.transaction_type
-                by_transaction_type[tx] = by_transaction_type.get(tx, 0) + 1
+        for _, tx in rows:
+            if tx.transaction_type:
+                t = tx.transaction_type
+                by_transaction_type[t] = by_transaction_type.get(t, 0) + 1
 
         ytd_total = 0.0
         ytd_policies = 0
         if not year:
             current_year = datetime.now().year if not period else int(period.split('-')[0])
-            ytd_calcs = (
-                CommissionCalculation.query
-                .filter(CommissionCalculation.calculated_by == user_id)
-                .join(PolicyEvent)
-                .filter(PolicyEvent.statement_month.like(f'{current_year}-%'))
-                .all()
-            )
-            ytd_total = float(sum(c.user_amount for c in ytd_calcs))
-            ytd_policies = len(ytd_calcs)
+            ytd_rows = _agent_allocs_for_period(user_id, f'{current_year}-%')
+            ytd_total = float(sum(a.amount for a, _ in ytd_rows))
+            ytd_policies = len(ytd_rows)
 
         summary = {
             'total_policies': total_policies,
             'by_transaction_type': by_transaction_type,
             'total_premium': float(total_premium),
-            'total_commission_earned': float(sum(c.total_commission for c in calculations)),
+            'total_commission_earned': float(sum(tx.gross_commission or Decimal('0') for _, tx in rows)),
             'agent_share': float(agent_share),
             'average_commission_per_policy': (
                 float(agent_share / total_policies) if total_policies > 0 else 0
@@ -144,16 +144,19 @@ class UserPerformanceService:
 
         for month in range(1, 13):
             period = f'{year}-{month:02d}'
-            calcs = (
-                CommissionCalculation.query
-                .filter(CommissionCalculation.calculated_by == user_id)
-                .join(PolicyEvent)
-                .filter(PolicyEvent.statement_month == period)
+            month_rows = (
+                db.session.query(CommissionAllocation, PolicyTransaction)
+                .join(PolicyTransaction, PolicyTransaction.id == CommissionAllocation.transaction_id)
+                .filter(
+                    CommissionAllocation.recipient_type == 'agent',
+                    CommissionAllocation.recipient_id == user_id,
+                    PolicyTransaction.statement_month == period,
+                )
                 .all()
             )
 
-            month_policies = len(calcs)
-            month_revenue = sum(c.premium for c in calcs)
+            month_policies = len(month_rows)
+            month_revenue = sum(tx.premium or Decimal('0') for _, tx in month_rows)
             ytd_policies += month_policies
             ytd_revenue += month_revenue
 

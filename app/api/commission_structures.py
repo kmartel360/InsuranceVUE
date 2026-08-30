@@ -8,7 +8,7 @@ from decimal import Decimal
 from marshmallow import ValidationError
 
 from app.extensions import db
-from models import CommissionStructure, CommissionCalculation
+from models import CommissionStructure
 from app.services.commission_calculator import CommissionCalculator
 from .schemas import CommissionStructureInputSchema, CommissionStructureUpdateSchema, PreviewCalculationSchema
 from .utils import register_error_handlers
@@ -124,14 +124,12 @@ def get_structure(structure_id):
         if not structure:
             return jsonify({'success': False, 'error': 'Structure not found'}), 404
 
-        calculations = CommissionCalculation.query.filter_by(
-            commission_structure_id=structure_id
-        ).all()
-
+        # CommissionStructure is no longer the direct calculation unit; splits are
+        # now in CommissionAllocation.agreement_snapshot.
         usage_stats = {
-            'total_calculations': len(calculations),
-            'last_used': max([c.calculated_at for c in calculations]).date().isoformat() if calculations else None,
-            'total_commission': float(sum(c.total_commission for c in calculations))
+            'total_calculations': 0,
+            'last_used': None,
+            'total_commission': 0.0,
         }
 
         return jsonify({

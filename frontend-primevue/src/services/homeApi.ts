@@ -1,0 +1,119 @@
+import { api } from "@/services/api";
+
+export interface HomePolicyEndorsement {
+  code: string;
+  label: string;
+  limit?: number | null;
+  deductible?: number | null;
+}
+
+export interface HomePolicyDetail {
+  id?: number;
+  policy_id: number;
+  policy_type: "homeowner" | "condo" | "tenant" | "";
+  risk_address?: string | null;
+  risk_city?: string | null;
+  risk_province?: string | null;
+  risk_postal_code?: string | null;
+  year_built?: number | null;
+  construction_type?: string | null;
+  roof_type?: string | null;
+  roof_year?: number | null;
+  square_footage?: number | null;
+  num_stories?: number | null;
+  occupancy_type?: string | null;
+  dwelling_limit?: number | null;
+  detached_structures?: number | null;
+  improvements_limit?: number | null;
+  loss_assessment?: number | null;
+  unit_owners_protection?: boolean | null;
+  contents_limit?: number | null;
+  contents_deductible?: number | null;
+  liability_limit?: number | null;
+  additional_living?: number | null;
+  all_risk_contents?: boolean;
+  all_peril_deductible?: number | null;
+  mortgagee_name?: string | null;
+  mortgagee_address?: string | null;
+  endorsements?: HomePolicyEndorsement[];
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface HomePolicyInsured {
+  id: number;
+  member_id: number;
+  name: string;
+  role: string;
+}
+
+export interface HomePolicyRecord {
+  policy: {
+    id: number;
+    policy_number: string;
+    policy_status: string;
+    insurance_company: string | null;
+    insurance_company_id: number | null;
+    line_of_business: string | null;
+    start_date: string | null;
+    expiry_date: string | null;
+    premium: number | null;
+    client_customer_code: string;
+    policy_insureds: HomePolicyInsured[];
+    commission_agreement_id: number | null;
+  };
+  detail: HomePolicyDetail | null;
+}
+
+export const POLICY_TYPES = [
+  { label: "Homeowner", value: "homeowner" },
+  { label: "Condo", value: "condo" },
+  { label: "Tenant", value: "tenant" },
+];
+
+export const CONSTRUCTION_TYPES = [
+  { label: "Frame", value: "frame" },
+  { label: "Brick", value: "brick" },
+  { label: "Concrete", value: "concrete" },
+  { label: "Stone", value: "stone" },
+  { label: "Stucco", value: "stucco" },
+];
+
+export const ROOF_TYPES = [
+  { label: "Asphalt Shingle", value: "asphalt_shingle" },
+  { label: "Metal", value: "metal" },
+  { label: "Flat / EPDM", value: "flat" },
+  { label: "Clay Tile", value: "clay_tile" },
+  { label: "Cedar Shake", value: "cedar_shake" },
+];
+
+export const OCCUPANCY_TYPES = [
+  { label: "Owner Occupied", value: "owner_occupied" },
+  { label: "Tenant Occupied", value: "tenant_occupied" },
+  { label: "Seasonal / Vacant", value: "seasonal" },
+];
+
+export const COMMON_ENDORSEMENTS: { code: string; label: string }[] = [
+  { code: "SEWER_BU", label: "Sewer Backup" },
+  { code: "OVERLAND", label: "Overland Water" },
+  { code: "EARTHQUAKE", label: "Earthquake" },
+  { code: "HOME_BIZ", label: "Home Business" },
+  { code: "JEWELRY", label: "Jewelry Floater" },
+  { code: "BICYCLE", label: "Bicycle Floater" },
+  { code: "IDENTITY", label: "Identity Theft" },
+  { code: "EQUIP_BREAK", label: "Equipment Breakdown" },
+];
+
+export const homeApi = {
+  get(policyId: number): Promise<HomePolicyRecord> {
+    return api
+      .get<{ success: boolean; data: HomePolicyRecord }>(`/home-policy/${policyId}`)
+      .then((r) => r.data.data);
+  },
+
+  save(policyId: number, payload: Partial<HomePolicyDetail>): Promise<HomePolicyDetail> {
+    return api
+      .put<{ success: boolean; data: HomePolicyDetail }>(`/home-policy/${policyId}`, payload)
+      .then((r) => r.data.data);
+  },
+};

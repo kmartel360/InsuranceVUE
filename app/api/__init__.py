@@ -73,3 +73,6 @@ api_bp.register_blueprint(commapp_signoffs_bp)
 # Standalone auto policy module
 from .auto_policy import auto_policy_bp
 api_bp.register_blueprint(auto_policy_bp)
+
+from .home_policy import home_policy_bp
+api_bp.register_blueprint(home_policy_bp)

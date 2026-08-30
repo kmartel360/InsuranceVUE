@@ -31,12 +31,12 @@ from sqlalchemy import or_
 from app.extensions import db
 from models import (
     CommissionStructure,
-    CommissionCalculation,
+    CommissionAllocation,
     CommissionCompanyAgreement,
     BrokerageBranchAgreement,
     UserCommissionAgreement,
     Policy,
-    PolicyEvent,
+    PolicyTransaction,
     Branch,
     User
 )
@@ -74,154 +74,153 @@ class _SyntheticStructure:
 class CommissionCalculator:
     """
     Core commission calculation engine
-    
+
     Methods:
-        calculate_for_policy_event: Main entry point for calculating commissions
-        recalculate_for_date_range: Bulk recalculation for historical events
+        calculate_for_transaction: Main entry point — creates 3 CommissionAllocation rows
+        calculate_for_policy_event: Backward-compat shim (delegates to calculate_for_transaction)
+        recalculate_for_date_range: Bulk recalculation for historical transactions
         preview_calculation: Calculate without saving (for UI preview)
     """
-    
+
     @staticmethod
-    def calculate_for_policy_event(
-        event: PolicyEvent, 
+    def calculate_for_transaction(
+        transaction: PolicyTransaction,
         user_id: Optional[int] = None,
         commit: bool = True
-    ) -> CommissionCalculation:
+    ) -> list:
         """
-        Main entry point for commission calculation
-        
-        Args:
-            event: PolicyEvent that triggered calculation
-            user_id: User who created/processed the policy (agent)
-            commit: Whether to commit to database (default True)
-            
-        Returns:
-            CommissionCalculation record with breakdown
-            
-        Raises:
-            CommissionCalculationError: If calculation fails
-        
-        Example:
-            >>> event = PolicyEvent.query.get(123)
-            >>> calc = CommissionCalculator.calculate_for_policy_event(event, user_id=5)
-            >>> print(f"Agent gets: ${calc.user_amount}")
-            Agent gets: $162.50
+        Calculate commissions for a PolicyTransaction and create/replace its
+        CommissionAllocation rows (one each for brokerage, branch, agent).
+
+        Returns the list of three CommissionAllocation instances.
+        Raises CommissionCalculationError on any missing agreement.
         """
         try:
-            # Get policy for additional context
-            policy = event.policy
-            
-            # Determine user_id if not provided
+            policy = transaction.policy
+
             if not user_id:
-                # Try to get from policy first
-                user_id = policy.writing_user_id or policy.servicing_user_id
-            
-            # Get branch_id for structure lookup.
-            # If NULL on the policy (e.g. created before the auto-fill fix was deployed),
-            # resolve from the user's most-recent active UserCommissionAgreement.
-            branch_id = policy.branch_id
+                user_id = (
+                    transaction.writing_user_id
+                    or policy.writing_user_id
+                    or policy.servicing_user_id
+                )
+
+            branch_id = transaction.branch_id or policy.branch_id
             if not branch_id and user_id:
                 uca_fallback = UserCommissionAgreement.query.filter_by(
                     user_id=user_id, is_active=True
                 ).order_by(UserCommissionAgreement.id.desc()).first()
                 if uca_fallback:
                     branch_id = uca_fallback.branch_id
-                    # Back-fill the policy so future calculations don't need this fallback
                     policy.branch_id = branch_id
-            
-            # Calculate transaction date (use transaction_date or start_date)
-            transaction_date = event.transaction_date or event.start_date or date.today()
 
-            # PCH / XLC / REI / RII / RNN etc. are derived from the parent term's origin
-            # transaction type (NBS for new business, RWL for renewals).  Use that origin
-            # type for commission structure lookup so the split percentages are correct.
-            _ORIGIN_TYPES = {'NBS', 'RWL', 'REW'}   # these look up themselves
-            # Use the explicit term_type field; fall back to deriving from is_renewal
-            # for policies not yet backfilled by the migration.
+            transaction_date = transaction.transaction_date or transaction.start_date or date.today()
+
+            _ORIGIN_TYPES = {'NBS', 'RWL', 'REW'}
             _policy_term = policy.term_type or ('RWL' if policy.is_renewal else 'NBS')
             _origin_tx_type = (
-                event.transaction_type
-                if event.transaction_type in _ORIGIN_TYPES
+                transaction.transaction_type
+                if transaction.transaction_type in _ORIGIN_TYPES
                 else _policy_term
             )
 
-            # 1. Get commission rate — use explicit per-policy agreement first, else auto-match
+            # 1. Commission rate
             _explicit_agreement_id = (
-                event.commission_agreement_id
+                transaction.commission_agreement_id
                 or policy.commission_agreement_id
             )
             commission_rate = CommissionCalculator._get_commission_rate(
-                insurance_company_id=event.insurance_company_id or policy.insurance_company_id,
-                line_of_business_id=event.line_of_business_id or policy.line_of_business_id,
-                transaction_type=event.transaction_type,
+                insurance_company_id=transaction.insurance_company_id or policy.insurance_company_id,
+                line_of_business_id=transaction.line_of_business_id or policy.line_of_business_id,
+                transaction_type=transaction.transaction_type,
                 date=transaction_date,
                 commission_agreement_id=_explicit_agreement_id
             )
-            
-            # 2. Calculate total commission
-            premium = event.premium or Decimal('0')
+
+            # 2. Total commission
+            premium = transaction.premium or Decimal('0')
             total_commission = premium * commission_rate
-            
-            # 3. Find applicable commission structure (use origin type for split lookup)
-            structure = CommissionCalculator._find_structure(
+
+            # 3. Three-way split
+            structure, uca = CommissionCalculator._find_structure(
                 user_id=user_id,
                 branch_id=branch_id,
                 transaction_type=_origin_tx_type,
                 effective_date=transaction_date
             )
-            
-            # 4. Apply three-way split
+
+            # 4. Apply split; suppress agent chargeback on negative premiums if flagged
             split = structure.calculate_for_premium(total_commission)
-            
-            # 5. Create calculation record
-            calculation = CommissionCalculation(
-                policy_event_id=event.id,
-                policy_id=event.policy_id,
-                commission_structure_id=structure.id,  # None for _SyntheticStructure
-                premium=premium,
-                commission_rate=commission_rate,
-                total_commission=total_commission,
-                brokerage_amount=split['brokerage_amount'],
-                branch_amount=split['branch_amount'],
-                user_amount=split['user_amount'],
-                calculated_at=datetime.utcnow(),
-                calculated_by=user_id,
-                notes=(
-                    (
-                        f"Calculated using dynamic agreements "
-                        f"(brokerage={structure.brokerage_percentage}% "
-                        f"branch={structure.branch_percentage}% "
-                        f"user={structure.user_percentage}%)"
-                        + (f"; structure resolved via parent term type {_origin_tx_type}"
-                           if _origin_tx_type != event.transaction_type else "")
-                    )
-                    if structure.id is None
-                    else (
-                        f"Calculated using structure: {structure.code}"
-                        + (f" (resolved via parent term type {_origin_tx_type})"
-                           if _origin_tx_type != event.transaction_type else "")
-                    )
+            if premium < Decimal('0') and not getattr(uca, 'allow_chargeback', True):
+                split['branch_amount'] += split['user_amount']
+                split['user_amount'] = Decimal('0')
+
+            # 5. Create/replace 3 CommissionAllocation rows
+            CommissionAllocation.query.filter_by(transaction_id=transaction.id).delete()
+
+            branch_obj = Branch.query.get(branch_id) if branch_id else None
+            brokerage_id = branch_obj.brokerage_id if branch_obj else None
+
+            _snapshot = {
+                'commission_structure': structure.code if structure.id else 'DYNAMIC',
+                'brokerage_pct': float(structure.brokerage_percentage),
+                'branch_pct': float(structure.branch_percentage),
+                'user_pct': float(structure.user_percentage),
+                'commission_rate': float(commission_rate),
+                'resolved_via_type': _origin_tx_type,
+            }
+
+            allocations = [
+                CommissionAllocation(
+                    transaction_id=transaction.id,
+                    recipient_type='brokerage',
+                    recipient_id=brokerage_id,
+                    percentage=structure.brokerage_percentage,
+                    amount=split['brokerage_amount'],
+                    allow_chargeback=True,
+                    agreement_snapshot=_snapshot,
+                    calculated_by=user_id,
                 ),
-            )
-            
-            db.session.add(calculation)
-            
-            # Always flush so calculation.id is populated (caller controls the commit)
+                CommissionAllocation(
+                    transaction_id=transaction.id,
+                    recipient_type='branch',
+                    recipient_id=branch_id,
+                    percentage=structure.branch_percentage,
+                    amount=split['branch_amount'],
+                    allow_chargeback=True,
+                    agreement_snapshot=_snapshot,
+                    calculated_by=user_id,
+                ),
+                CommissionAllocation(
+                    transaction_id=transaction.id,
+                    recipient_type='agent',
+                    recipient_id=user_id,
+                    percentage=structure.user_percentage,
+                    amount=split['user_amount'],
+                    allow_chargeback=getattr(uca, 'allow_chargeback', True),
+                    agreement_snapshot=_snapshot,
+                    calculated_by=user_id,
+                ),
+            ]
+            for alloc in allocations:
+                db.session.add(alloc)
+
             db.session.flush()
-            
-            # 6. Update event with user amount and link to calculation
-            event.actual_commission = split['user_amount']
-            event.commission_calculation_id = calculation.id
-            event.processed_by_user_id = user_id
-            # Propagate the explicit agreement ID from policy → event if not already set
-            if _explicit_agreement_id and not event.commission_agreement_id:
-                event.commission_agreement_id = _explicit_agreement_id
-            
+
+            # 6. Denormalise agent amount onto the transaction
+            transaction.actual_commission = split['user_amount']
+            transaction.gross_commission = total_commission
+            transaction.processed_by_user_id = user_id
+            if transaction.status == 'pending':
+                transaction.status = 'confirmed'
+            if _explicit_agreement_id and not transaction.commission_agreement_id:
+                transaction.commission_agreement_id = _explicit_agreement_id
+
             if commit:
                 db.session.commit()
-            
-            return calculation
-            
+
+            return allocations
+
         except CommissionCalculationError:
             if commit:
                 db.session.rollback()
@@ -230,6 +229,17 @@ class CommissionCalculator:
             if commit:
                 db.session.rollback()
             raise CommissionCalculationError(f"Unexpected error during commission calculation: {str(e)}")
+
+    @staticmethod
+    def calculate_for_policy_event(event, user_id: Optional[int] = None, commit: bool = True):
+        """Backward-compat shim — looks up the matching PolicyTransaction by id."""
+        transaction = PolicyTransaction.query.get(event.id)
+        if transaction is None:
+            raise CommissionCalculationError(
+                f"No PolicyTransaction found for policy_event id={event.id}. "
+                "Ensure the policy_transaction_rewrite migration has run."
+            )
+        return CommissionCalculator.calculate_for_transaction(transaction, user_id=user_id, commit=commit)
     
     @staticmethod
     def _get_commission_rate(
@@ -416,7 +426,7 @@ class CommissionCalculator:
         brokerage_pct = bba.brokerage_percentage
         user_pct = uca.user_percentage
         branch_pct = Decimal('100') - brokerage_pct - user_pct
-        return _SyntheticStructure(brokerage_pct, branch_pct, user_pct)
+        return _SyntheticStructure(brokerage_pct, branch_pct, user_pct), uca
     
     @staticmethod
     def preview_calculation(
@@ -519,62 +529,64 @@ class CommissionCalculator:
                 'errors': [...]
             }
         """
-        # Build query for events in date range
-        query = PolicyEvent.query.filter(
+        query = PolicyTransaction.query.filter(
             or_(
-                PolicyEvent.transaction_date.between(start_date, end_date),
-                PolicyEvent.start_date.between(start_date, end_date)
+                PolicyTransaction.transaction_date.between(start_date, end_date),
+                PolicyTransaction.start_date.between(start_date, end_date)
             )
         )
-        
-        # Filter by user if specified
+
         if user_id:
             query = query.join(Policy).filter(
                 or_(
                     Policy.writing_user_id == user_id,
-                    Policy.servicing_user_id == user_id
+                    PolicyTransaction.writing_user_id == user_id,
                 )
             )
-        
-        # Filter by branch if specified
+
         if branch_id:
-            query = query.join(Policy).filter(Policy.branch_id == branch_id)
-        
-        events = query.all()
-        
+            query = query.filter(
+                or_(
+                    PolicyTransaction.branch_id == branch_id,
+                )
+            )
+
+        transactions = query.all()
+
         results = {
             'success': 0,
             'failed': 0,
             'skipped': 0,
             'errors': []
         }
-        
-        for event in events:
+
+        for transaction in transactions:
             try:
-                # Skip if already has calculation (unless force=True)
-                if event.commission_calculation_id and not force:
+                if transaction.allocations and not force:
                     results['skipped'] += 1
                     continue
-                
-                # Get user_id from policy
-                policy = event.policy
-                calc_user_id = policy.writing_user_id or policy.servicing_user_id
-                
-                # Calculate
-                CommissionCalculator.calculate_for_policy_event(
-                    event=event,
+
+                policy = transaction.policy
+                calc_user_id = (
+                    transaction.writing_user_id
+                    or policy.writing_user_id
+                    or policy.servicing_user_id
+                )
+
+                CommissionCalculator.calculate_for_transaction(
+                    transaction=transaction,
                     user_id=calc_user_id,
                     commit=True
                 )
-                
+
                 results['success'] += 1
-                
+
             except Exception as e:
                 results['failed'] += 1
                 results['errors'].append({
-                    'event_id': event.id,
-                    'policy_number': event.policy_number,
+                    'transaction_id': transaction.id,
+                    'policy_number': transaction.policy_number,
                     'error': str(e)
                 })
-        
+
         return results

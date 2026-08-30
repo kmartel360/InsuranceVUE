@@ -35,14 +35,16 @@ def get_book_of_business():
     twelve_months_ago = today.replace(year=today.year - 1)
 
     # ------------------------------------------------------------------
-    # Subquery: sum all CommissionCalculation.user_amount per policy.
-    # This is the agent's actual earned commission across all events
-    # (NBS + any CHG endorsements) rather than a gross rate estimate.
-    # ------------------------------------------------------------------
+    # Subquery: sum agent CommissionAllocation.amount per policy.
     cc_sq = db.session.query(
-        models.CommissionCalculation.policy_id,
-        func.sum(models.CommissionCalculation.user_amount).label('user_commission')
-    ).group_by(models.CommissionCalculation.policy_id).subquery('cc')
+        models.PolicyTransaction.policy_id,
+        func.sum(models.CommissionAllocation.amount).label('user_commission')
+    ).join(
+        models.CommissionAllocation,
+        models.CommissionAllocation.transaction_id == models.PolicyTransaction.id
+    ).filter(
+        models.CommissionAllocation.recipient_type == 'agent'
+    ).group_by(models.PolicyTransaction.policy_id).subquery('cc')
 
     # ------------------------------------------------------------------
     # Helper: apply the standard policy scope to any query that already

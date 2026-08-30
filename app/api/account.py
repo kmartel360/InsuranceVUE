@@ -689,6 +689,12 @@ def merge_clients(customer_code, other_code):
                 where(models.PolicyEvent.id.in_(event_ids)).
                 values(client_customer_code=target.customer_code)
             )
+            # Keep mirror PolicyTransaction in sync
+            db.session.execute(
+                db.update(models.PolicyTransaction).
+                where(models.PolicyTransaction.id.in_(event_ids)).
+                values(client_customer_code=target.customer_code)
+            )
         
         # Update activities
         if activity_ids:

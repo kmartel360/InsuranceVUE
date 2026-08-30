@@ -140,13 +140,34 @@ class PolicyLifecycleService:
                 nbs_event.statement_month = stmt_month
             if body_notes is not None:
                 nbs_event.notes = body_notes
+
+            # Sync the same values into the mirror PolicyTransaction
+            nbs_tx = models.PolicyTransaction.query.get(nbs_event.id)
+            if nbs_tx:
+                nbs_tx.premium = nbs_event.premium
+                nbs_tx.commission_agreement_id = nbs_event.commission_agreement_id
+                nbs_tx.insurance_company_id = nbs_event.insurance_company_id
+                nbs_tx.line_of_business_id = nbs_event.line_of_business_id
+                if tx_date:
+                    nbs_tx.transaction_date = tx_date
+                if stmt_month:
+                    nbs_tx.statement_month = stmt_month
+                if body_notes is not None:
+                    nbs_tx.notes = body_notes
+
             db.session.flush()
 
             if policy.commission_agreement_id:
                 try:
-                    CommissionCalculator.calculate_for_policy_event(
-                        event=nbs_event, user_id=_uid, commit=False
-                    )
+                    if nbs_tx:
+                        CommissionCalculator.calculate_for_transaction(
+                            transaction=nbs_tx, user_id=_uid, commit=False
+                        )
+                        nbs_event.actual_commission = nbs_tx.actual_commission
+                    else:
+                        CommissionCalculator.calculate_for_policy_event(
+                            event=nbs_event, user_id=_uid, commit=False
+                        )
                 except CommissionCalculationError as ce:
                     raise PolicyLifecycleError(
                         f'Commission calculation failed: {ce}'
@@ -465,7 +486,10 @@ class PolicyLifecycleService:
         events = models.PolicyEvent.query.filter_by(policy_id=policy_id).all()
         event_ids = [e.id for e in events]
 
-        calc_count   = models.CommissionCalculation.query.filter_by(policy_id=policy_id).count()
+        alloc_count  = models.CommissionAllocation.query.join(
+            models.PolicyTransaction,
+            models.PolicyTransaction.id == models.CommissionAllocation.transaction_id
+        ).filter(models.PolicyTransaction.policy_id == policy_id).count()
         ledger_count = models.BillingLedger.query.filter_by(policy_id=policy_id).count()
 
         # Look for a prior term with the same policy_number marked 'renewed'
@@ -492,16 +516,13 @@ class PolicyLifecycleService:
                 models.StatementItem.policy_id == policy_id
             ).update({'policy_id': None}, synchronize_session=False)
 
-            # 2. NULL commission_calculation_id on events to break the FK
+            # 2. Delete PolicyTransaction rows (cascade-deletes CommissionAllocations)
             if event_ids:
-                models.PolicyEvent.query.filter(
-                    models.PolicyEvent.id.in_(event_ids)
-                ).update({'commission_calculation_id': None}, synchronize_session=False)
+                models.PolicyTransaction.query.filter(
+                    models.PolicyTransaction.id.in_(event_ids)
+                ).delete(synchronize_session=False)
 
-            # 3. Delete commission calculations, ledger entries, and activities
-            models.CommissionCalculation.query.filter_by(
-                policy_id=policy_id
-            ).delete(synchronize_session=False)
+            # 3. Delete ledger entries and activities
             models.BillingLedger.query.filter_by(
                 policy_id=policy_id
             ).delete(synchronize_session=False)
@@ -545,7 +566,7 @@ class PolicyLifecycleService:
                 'policy_number': policy.policy_number,
                 'term_type': policy.term_type,
                 'events': len(event_ids),
-                'commission_calculations': calc_count,
+                'commission_allocations': alloc_count,
                 'ledger_entries': ledger_count,
             },
             'prior_term_restored': prior_term_info,

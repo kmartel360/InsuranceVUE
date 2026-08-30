@@ -871,7 +871,11 @@ class Policy(db.Model):
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id'), nullable=True, index=True)
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     servicing_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
-    
+
+    # Link to the AutoPolicy quote this policy was issued from (set at issue time)
+    auto_policy_id = db.Column(db.Integer, db.ForeignKey('auto_policy.id', ondelete='SET NULL'), nullable=True, index=True)
+    auto_policy_rel = db.relationship('AutoPolicy', foreign_keys=[auto_policy_id], backref=db.backref('issued_policy', uselist=False))
+
     insurance_company_rel = db.relationship("InsuranceCompany", foreign_keys=[insurance_company_id])
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
     # FK to the specific commission agreement used for this policy (nullable for migration)
@@ -3164,6 +3168,8 @@ class UserCommissionAgreement(db.Model):
     effective_date   = db.Column(db.Date, nullable=True)
     end_date         = db.Column(db.Date, nullable=True)
     is_active        = db.Column(db.Boolean, nullable=False, default=True)
+    # False = negative commission on cancellation is absorbed by branch/brokerage, not clawed back from agent
+    allow_chargeback = db.Column(db.Boolean, nullable=False, default=True)
     notes            = db.Column(db.String(512), nullable=True)
     created_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     created_by       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'),
@@ -3197,6 +3203,7 @@ class UserCommissionAgreement(db.Model):
             'effective_date': self.effective_date.isoformat() if self.effective_date else None,
             'end_date': self.end_date.isoformat() if self.end_date else None,
             'is_active': self.is_active,
+            'allow_chargeback': self.allow_chargeback,
             'notes': self.notes,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
@@ -3287,6 +3294,251 @@ class BillingLedger(db.Model):
 
     def __repr__(self):
         return f'<BillingLedger {self.entry_type} {self.amount} policy={self.policy_id}>'
+
+
+# =============================================================================
+# POLICY TRANSACTION + COMMISSION ALLOCATION + POLICY CHANGE LOG
+# Replaces: PolicyEvent, CommissionCalculation, BillingLedger (COMMISSION_EARNED)
+# =============================================================================
+
+class PolicyTransaction(db.Model):
+    """
+    Immutable financial ledger entry for a policy. One row per premium-bearing event.
+    Replaces PolicyEvent as the canonical financial record.
+
+    status lifecycle:
+      pending   → asset change recorded, premium not yet confirmed from insurer
+      confirmed → premium + statement_date received; commission allocations created
+      paid      → commission paid out to agent (future payroll integration)
+    """
+    __tablename__ = 'policy_transactions'
+
+    # Transaction type codes mirror legacy PolicyEvent
+    TRANSACTION_TYPES = ('NBS', 'RWL', 'PCH', 'XLC', 'REI', 'RII', 'REW', 'NRW', 'LAP', 'PAD')
+
+    id                      = db.Column(db.Integer, primary_key=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    client_customer_code    = db.Column(db.String(6), db.ForeignKey('account.customer_code', ondelete='SET NULL'), nullable=True, index=True)
+    policy_number           = db.Column(db.String(64), index=True)
+    transaction_type        = db.Column(db.String(32), nullable=False)
+    transaction_category    = db.Column(db.String(20), nullable=True, index=True)  # inception|endorsement|reinstatement|cancellation|non_renewal
+    transaction_date        = db.Column(db.Date, nullable=True)   # when the broker actioned the change
+    start_date              = db.Column(db.Date, nullable=True)
+    expiry_date             = db.Column(db.Date, nullable=True)
+
+    # Financial fields — nullable when status='pending' (asset change, awaiting insurer premium)
+    premium                 = db.Column(db.Numeric(12, 2), nullable=True)
+    commission_rate         = db.Column(db.Numeric(5, 4), nullable=True)
+    gross_commission        = db.Column(db.Numeric(12, 2), nullable=True)  # premium × commission_rate
+    actual_commission       = db.Column(db.Numeric(12, 2), nullable=True)  # agent's share (denormalised from allocation)
+
+    # Statement reconciliation
+    statement_date          = db.Column(db.Date, nullable=True)   # when insurer confirmed/paid
+    statement_month         = db.Column(db.String(7), nullable=True, index=True)  # YYYY-MM
+
+    # Lifecycle status
+    status                  = db.Column(db.String(20), nullable=False, default='confirmed', index=True)
+    # pending   = asset change recorded, no premium yet
+    # confirmed = premium + statement received, commissions allocated
+    # paid      = agent commission paid out
+
+    # Structural change link (set when this transaction was triggered by an asset change)
+    policy_change_log_id    = db.Column(db.Integer, db.ForeignKey('policy_change_logs.id', ondelete='SET NULL'), nullable=True, index=True)
+
+    # Agreement and context
+    line_of_business_id     = db.Column(db.Integer, db.ForeignKey('policy_type.id'), nullable=True)
+    insurance_company_id    = db.Column(db.Integer, db.ForeignKey('insurance_company.id'), nullable=True)
+    commission_agreement_id = db.Column(db.Integer, db.ForeignKey('commission_company_agreements.id', ondelete='SET NULL'), nullable=True)
+    branch_id               = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
+    writing_user_id         = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    processed_by_user_id    = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+
+    notes                   = db.Column(db.Text, nullable=True)
+    deleted_at              = db.Column(db.Date, nullable=True)
+    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    policy                  = db.relationship('Policy', backref=sa_backref('transactions', passive_deletes=True), foreign_keys=[policy_id])
+    policy_change_log_rel   = db.relationship('PolicyChangeLog', foreign_keys=[policy_change_log_id], backref='transactions')
+    line_of_business_rel    = db.relationship('LineOfBusiness', foreign_keys=[line_of_business_id])
+    insurance_company_rel   = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
+    commission_agreement_rel = db.relationship('CommissionCompanyAgreement', foreign_keys=[commission_agreement_id])
+    branch_rel              = db.relationship('Branch', foreign_keys=[branch_id])
+    writing_user_rel        = db.relationship('User', foreign_keys=[writing_user_id])
+
+    allocations             = db.relationship('CommissionAllocation', back_populates='transaction', cascade='all, delete-orphan')
+
+    @property
+    def is_pending(self):
+        return self.status == 'pending'
+
+    def agent_allocation(self):
+        return next((a for a in self.allocations if a.recipient_type == 'agent'), None)
+
+    def __repr__(self):
+        return f'<PolicyTransaction {self.policy_number} {self.transaction_type} {self.status}>'
+
+
+class CommissionAllocation(db.Model):
+    """
+    One row per recipient per PolicyTransaction: brokerage, branch, agent.
+    Replaces the single-row CommissionCalculation (which baked all three
+    amounts into columns on one row).
+
+    agreement_snapshot freezes the rates at calculation time so the audit
+    record is immutable even if agreements change later.
+    """
+    __tablename__ = 'commission_allocations'
+
+    RECIPIENT_TYPES = ('brokerage', 'branch', 'agent')
+
+    id                  = db.Column(db.Integer, primary_key=True)
+    transaction_id      = db.Column(db.Integer, db.ForeignKey('policy_transactions.id', ondelete='CASCADE'), nullable=False, index=True)
+    recipient_type      = db.Column(db.String(20), nullable=False)   # brokerage | branch | agent
+    recipient_id        = db.Column(db.Integer, nullable=True)       # brokerage_id | branch_id | user_id
+    percentage          = db.Column(db.Numeric(5, 2), nullable=False)
+    amount              = db.Column(db.Numeric(12, 2), nullable=False)  # signed — negative on chargeback
+    allow_chargeback    = db.Column(db.Boolean, nullable=False, default=True)
+    # Immutable snapshot of agreement rates at calculation time
+    agreement_snapshot  = db.Column(db.JSON, nullable=True)
+    calculated_at       = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    calculated_by       = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    notes               = db.Column(db.Text, nullable=True)
+
+    transaction         = db.relationship('PolicyTransaction', back_populates='allocations')
+
+    __table_args__ = (
+        db.UniqueConstraint('transaction_id', 'recipient_type', name='uq_commission_allocation_recipient'),
+    )
+
+    def __repr__(self):
+        return f'<CommissionAllocation {self.recipient_type} {self.amount} tx={self.transaction_id}>'
+
+
+class PolicyChangeLog(db.Model):
+    """
+    Structural layer: records what changed on a policy (assets, coverage, drivers).
+    Decoupled from the financial ledger — a change log can exist with no transaction
+    (pending premium) or be linked to a PolicyTransaction once premium is confirmed.
+
+    Document generation: generate a change request letter via PolicyChangeDocumentService
+    (mirrors AutoChangeDocumentService) and link the result to change_document_id.
+    The template engine resolves {{change_effective_date}}, {{vehicles_added}},
+    {{drivers_removed}}, etc. from the changes JSON.
+    """
+    __tablename__ = 'policy_change_logs'
+
+    id                          = db.Column(db.Integer, primary_key=True)
+    policy_id                   = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    effective_date              = db.Column(db.Date, nullable=False)
+
+    # What type(s) of changes: ["vehicle_added", "driver_removed", "coverage_change", ...]
+    change_types                = db.Column(db.JSON, nullable=True)
+
+    # Structured diff of what changed: [{action, type, data}, ...]
+    changes                     = db.Column(db.JSON, nullable=True)
+    # Example:
+    # [
+    #   {"action": "added",   "type": "vehicle",  "data": {"vin": "...", "make": "Honda", "year": 2023, "lienholder": "TD Bank"}},
+    #   {"action": "removed", "type": "driver",   "data": {"license": "...", "name": "John Smith"}},
+    #   {"action": "added",   "type": "coverage", "data": {"coverage_type": "collision", "deductible": 500}}
+    # ]
+
+    # Full policy asset snapshot AFTER this change (for document generation + audit)
+    after_state                 = db.Column(db.JSON, nullable=True)
+
+    # Financial reconciliation
+    awaiting_premium_confirmation = db.Column(db.Boolean, nullable=False, default=False)
+    # True = changes recorded but insurer hasn't confirmed the premium delta yet
+
+    # Generated change document (letter/PDF showing what changed)
+    change_document_id          = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
+
+    requested_by                = db.Column(db.String(255), nullable=True)
+    notes                       = db.Column(db.Text, nullable=True)
+    created_at                  = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    updated_at                  = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    policy                      = db.relationship('Policy', backref=sa_backref('change_logs', passive_deletes=True), foreign_keys=[policy_id])
+    change_document_rel         = db.relationship('Document', foreign_keys=[change_document_id])
+
+    def __repr__(self):
+        pending = ' [PENDING]' if self.awaiting_premium_confirmation else ''
+        return f'<PolicyChangeLog policy={self.policy_id} {self.effective_date}{pending}>'
+
+
+# =============================================================================
+# HOME POLICY DETAIL
+# Replaces: HomeCoverage (JSON blob) with structured relational model.
+# Supports three Ontario residential policy types with carrier-specific endorsements.
+# =============================================================================
+
+class HomePolicyDetail(db.Model):
+    """
+    Structured home insurance coverage record. One-to-one with Policy.
+
+    policy_type drives which coverage sections are applicable:
+      homeowner  → dwelling + detached structures + contents + liability + additional living
+      condo      → contents + improvements + loss assessment + liability + additional living
+      tenant     → contents + liability + additional living (no dwelling)
+
+    Carrier-specific endorsements (sewer backup, overland water, earthquake, etc.)
+    are stored as a JSON array since availability varies by insurer.
+    """
+    __tablename__ = 'home_policy_details'
+
+    id                      = db.Column(db.Integer, primary_key=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, unique=True, index=True)
+    policy_type             = db.Column(db.String(20), nullable=False)  # homeowner | condo | tenant
+
+    # Risk location
+    risk_address            = db.Column(db.String(256), nullable=True)
+    risk_city               = db.Column(db.String(100), nullable=True)
+    risk_province           = db.Column(db.String(2), nullable=True, default='ON')
+    risk_postal_code        = db.Column(db.String(10), nullable=True)
+    year_built              = db.Column(db.Integer, nullable=True)
+    construction_type       = db.Column(db.String(50), nullable=True)   # frame | brick | concrete
+    roof_type               = db.Column(db.String(50), nullable=True)
+    roof_year               = db.Column(db.Integer, nullable=True)
+    square_footage          = db.Column(db.Integer, nullable=True)
+    num_stories             = db.Column(db.Integer, nullable=True)
+    occupancy_type          = db.Column(db.String(30), nullable=True)   # owner_occupied | tenant_occupied | seasonal
+
+    # Dwelling (homeowner only)
+    dwelling_limit          = db.Column(db.Numeric(12, 2), nullable=True)
+    detached_structures     = db.Column(db.Numeric(12, 2), nullable=True)
+
+    # Condo-specific
+    improvements_limit      = db.Column(db.Numeric(12, 2), nullable=True)
+    loss_assessment         = db.Column(db.Numeric(12, 2), nullable=True)
+    unit_owners_protection  = db.Column(db.Boolean, nullable=True)
+
+    # Common to all three types
+    contents_limit          = db.Column(db.Numeric(12, 2), nullable=True)
+    contents_deductible     = db.Column(db.Numeric(10, 2), nullable=True)
+    liability_limit         = db.Column(db.Numeric(12, 2), nullable=True)
+    additional_living       = db.Column(db.Numeric(12, 2), nullable=True)
+    all_risk_contents       = db.Column(db.Boolean, nullable=False, default=False)  # True = all-risk, False = named perils
+
+    # Deductibles
+    all_peril_deductible    = db.Column(db.Numeric(10, 2), nullable=True)
+
+    # Mortgagee / loss payee
+    mortgagee_name          = db.Column(db.String(255), nullable=True)
+    mortgagee_address       = db.Column(db.String(255), nullable=True)
+
+    # Carrier-specific endorsements (varies by insurer)
+    # [{"code": "SEWER_BU", "label": "Sewer Backup", "limit": 50000, "deductible": 500}, ...]
+    endorsements            = db.Column(db.JSON, nullable=True, default=list)
+
+    created_at              = db.Column(db.Date, default=date.today)
+    updated_at              = db.Column(db.Date, default=date.today, onupdate=date.today)
+
+    policy                  = db.relationship('Policy', backref=db.backref('home_policy_detail', uselist=False, cascade='all, delete-orphan'))
+
+    def __repr__(self):
+        return f'<HomePolicyDetail {self.policy_type} policy={self.policy_id}>'
 
 
 # ---------------------------------------------------------------------------

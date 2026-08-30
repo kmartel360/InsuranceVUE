@@ -13,7 +13,7 @@ from datetime import datetime, date
 from decimal import Decimal
 
 from app.extensions import db
-from models import Brokerage, Branch, User, Policy, CommissionStructure, CommissionCalculation, BrokerageBranchAgreement, UserCommissionAgreement
+from models import Brokerage, Branch, User, Policy, CommissionStructure, CommissionAllocation, PolicyTransaction, BrokerageBranchAgreement, UserCommissionAgreement
 from app.services.validation_helpers import (
     validate_office_code, validate_percentage_range, ValidationError
 )
@@ -656,13 +656,14 @@ def get_branch_performance(branch_id):
         month = request.args.get('month', type=int, default=datetime.now().month)
         period = f"{year}-{month:02d}"
         
-        # Query policy events for this branch in the period
+        # Query policy transactions for this branch in the period
         from models import PolicyEvent
         events = db.session.query(PolicyEvent).join(Policy).filter(
             Policy.branch_id == branch_id,
             PolicyEvent.statement_month == period
         ).all()
-        
+        tx_ids = [e.id for e in events]
+
         # Calculate metrics
         metrics = {
             'total_policies': len(events),
@@ -675,32 +676,37 @@ def get_branch_performance(branch_id):
             'branch_share': 0,
             'agents_share': 0
         }
-        
-        # Sum commission splits from calculations
-        calculations = CommissionCalculation.query.filter(
-            CommissionCalculation.policy_event_id.in_([e.id for e in events])
-        ).all()
-        
-        for calc in calculations:
-            metrics['total_commission'] += float(calc.total_commission)
-            metrics['brokerage_share'] += float(calc.brokerage_amount)
-            metrics['branch_share'] += float(calc.branch_amount)
-            metrics['agents_share'] += float(calc.user_amount)
-        
-        # Get top agents
+
+        allocs = CommissionAllocation.query.filter(
+            CommissionAllocation.transaction_id.in_(tx_ids)
+        ).all() if tx_ids else []
+
+        for alloc in allocs:
+            if alloc.recipient_type == 'brokerage':
+                metrics['brokerage_share'] += float(alloc.amount)
+            elif alloc.recipient_type == 'branch':
+                metrics['branch_share'] += float(alloc.amount)
+            elif alloc.recipient_type == 'agent':
+                metrics['agents_share'] += float(alloc.amount)
+        metrics['total_commission'] = (
+            metrics['brokerage_share'] + metrics['branch_share'] + metrics['agents_share']
+        )
+
+        # Top agents: group agent allocations by recipient_id
         agent_performance = {}
-        for calc in calculations:
-            user_id = calc.calculated_by
-            if user_id:
-                if user_id not in agent_performance:
-                    agent_performance[user_id] = {
-                        'policies': 0,
-                        'premium': 0,
-                        'commission': 0
-                    }
-                agent_performance[user_id]['policies'] += 1
-                agent_performance[user_id]['premium'] += float(calc.premium)
-                agent_performance[user_id]['commission'] += float(calc.user_amount)
+        txs_by_id = {tx.id: tx for tx in PolicyTransaction.query.filter(
+            PolicyTransaction.id.in_(tx_ids)
+        ).all()} if tx_ids else {}
+        for alloc in allocs:
+            if alloc.recipient_type != 'agent' or not alloc.recipient_id:
+                continue
+            uid = alloc.recipient_id
+            tx = txs_by_id.get(alloc.transaction_id)
+            if uid not in agent_performance:
+                agent_performance[uid] = {'policies': 0, 'premium': 0.0, 'commission': 0.0}
+            agent_performance[uid]['policies'] += 1
+            agent_performance[uid]['premium'] += float(tx.premium or 0) if tx else 0.0
+            agent_performance[uid]['commission'] += float(alloc.amount)
         
         # Build top agents list
         top_agents = []

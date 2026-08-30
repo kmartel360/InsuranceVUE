@@ -137,48 +137,7 @@
       </TabPanels>
     </Tabs>
 
-    <!-- Optional premium impact -->
-    <Card class="mt-4">
-      <template #title>
-        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
-          Premium Impact
-          <span class="text-xs text-surface-400 font-normal ml-2 normal-case">optional — fill now or update later</span>
-        </span>
-      </template>
-      <template #content>
-        <div class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Type</label>
-            <Select
-              v-model="premiumType"
-              :options="[...PREMIUM_TYPES]"
-              option-label="label"
-              option-value="value"
-              placeholder="Select type…"
-              style="width: 180px"
-            />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Amount (+/-)</label>
-            <InputNumber
-              v-model="premiumChange"
-              mode="currency"
-              currency="CAD"
-              locale="en-CA"
-              :min-fraction-digits="2"
-              placeholder="0.00"
-              style="width: 160px"
-            />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Premium Notes</label>
-            <InputText v-model="premiumNotes" placeholder="e.g. added Civic, Pembridge conf. #8821" fluid />
-          </div>
-        </div>
-      </template>
-    </Card>
-
-    <!-- Commit footer -->
+    <!-- Footer -->
     <div class="flex items-center justify-between gap-3 pt-4 mt-4 border-t border-surface-200">
       <Button
         label="Cancel"
@@ -188,16 +147,120 @@
         :disabled="committing"
         @click="router.push(`/auto-policies/${policy.id}`)"
       />
-      <Button
-        label="Commit Change"
-        icon="pi pi-check"
-        icon-pos="right"
-        size="small"
-        :loading="committing"
-        @click="commit"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          label="Save as Draft"
+          severity="secondary"
+          size="small"
+          :loading="committing"
+          v-tooltip="'Save coverage changes without creating a financial record — can be bound later'"
+          @click="commitStructural"
+        />
+        <Button
+          label="Bind Changes"
+          icon="pi pi-dollar"
+          icon-pos="right"
+          size="small"
+          :loading="committing"
+          v-tooltip="'Save changes and record a financial transaction'"
+          @click="showBindDialog = true"
+        />
+      </div>
     </div>
   </div>
+
+  <!-- Bind Changes dialog — collects financial details then commits both structural + financial -->
+  <Dialog
+    v-model:visible="showBindDialog"
+    header="Bind Changes"
+    :style="{ width: '520px' }"
+    modal
+    @hide="resetBind"
+  >
+    <div class="space-y-4 pt-1">
+      <p v-if="!policy?.linked_policy_id" class="text-sm text-orange-600 m-0">
+        <i class="pi pi-exclamation-triangle mr-1" />
+        No linked policy found. Structural changes will be saved but no financial transaction will be recorded.
+      </p>
+
+      <!-- Defer toggle -->
+      <div class="flex items-center gap-2 pb-3 border-b border-surface-200">
+        <Checkbox v-model="deferFinancials" binary input-id="defer-financials" />
+        <label for="defer-financials" class="text-sm text-surface-700 cursor-pointer select-none">
+          Premium pending — bind now, confirm amount later
+        </label>
+      </div>
+
+      <p v-if="deferFinancials" class="text-sm text-surface-500 m-0">
+        The change will be bound and recorded. Premium amount can be confirmed when the insurer statement arrives.
+      </p>
+
+      <template v-if="!deferFinancials">
+        <div class="flex gap-4">
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
+            <Select
+              v-model="bindTxnType"
+              :options="TXN_TYPES"
+              option-label="label"
+              option-value="value"
+              class="w-full"
+            />
+          </div>
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
+            <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" disabled class="w-full" />
+          </div>
+        </div>
+
+        <div class="flex gap-4">
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
+            <InputNumber
+              v-model="bindPremium"
+              mode="currency"
+              currency="CAD"
+              locale="en-CA"
+              :min-fraction-digits="2"
+              class="w-full"
+            />
+          </div>
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
+            <InputText v-model="bindStatementMonth" placeholder="YYYY-MM" class="w-full" />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
+          <InputNumber
+            v-model="bindCommissionRate"
+            :min-fraction-digits="4"
+            :max-fraction-digits="4"
+            :min="0"
+            :max="1"
+            placeholder="leave blank to use agreement default"
+            class="w-full"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Financial Notes</label>
+          <InputText v-model="bindNotes" placeholder="e.g. added vehicle, Pembridge conf. #8821" class="w-full" />
+        </div>
+      </template>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showBindDialog = false" />
+      <Button
+        :label="deferFinancials ? 'Bind — Premium Pending' : 'Bind'"
+        icon="pi pi-check"
+        :loading="committing"
+        :disabled="!deferFinancials && policy?.linked_policy_id != null && bindPremium == null"
+        @click="commitWithBind"
+      />
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -206,10 +269,12 @@ import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
+import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import DatePicker from "primevue/datepicker";
+import Dialog from "primevue/dialog";
 import ProgressSpinner from "primevue/progressspinner";
 import Tabs from "primevue/tabs";
 import TabList from "primevue/tablist";
@@ -224,11 +289,11 @@ import {
   newVehicle,
   newDriver,
   defaultCoverages,
-  PREMIUM_TYPES,
   type AutoPolicy,
   type AutoVehicle,
   type AutoDriver,
 } from "@/services/autoApi";
+import { policiesApi } from "@/services/policiesApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -244,58 +309,103 @@ const activeTab = ref("vehicles");
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
 const requestedBy = ref("");
-const premiumChange = ref<number | null>(null);
-const premiumType = ref<string | null>(null);
-const premiumNotes = ref("");
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
+
+// Bind dialog state
+const showBindDialog = ref(false);
+const deferFinancials = ref(false);
+const bindTxnType = ref("PCH");
+const bindPremium = ref<number | null>(null);
+const bindStatementMonth = ref("");
+const bindCommissionRate = ref<number | null>(null);
+const bindNotes = ref("");
+
+const TXN_TYPES = [
+  { label: "Policy Change (PCH)", value: "PCH" },
+  { label: "Endorsement (END)", value: "END" },
+  { label: "Reinstatement (REI)", value: "REI" },
+];
 
 function toIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function addVehicle() {
-  vehicles.value.push(newVehicle());
+function addVehicle() { vehicles.value.push(newVehicle()); }
+function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
+function addDriver() { drivers.value.push(newDriver()); }
+function removeDriver(i: number) { drivers.value.splice(i, 1); }
+
+function resetBind() {
+  deferFinancials.value = false;
+  bindPremium.value = null;
+  bindNotes.value = "";
+  bindCommissionRate.value = null;
 }
 
-function removeVehicle(i: number) {
-  vehicles.value.splice(i, 1);
+async function _doStructuralCommit() {
+  if (!effectiveDate.value) {
+    toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
+    return false;
+  }
+  const payload: Parameters<typeof autoApi.commitChange>[1] = {
+    after_state: { vehicles: vehicles.value, drivers: drivers.value },
+    effective_date: toIso(effectiveDate.value),
+    generate_document: false,
+  };
+  if (notes.value) payload.notes = notes.value;
+  if (requestedBy.value) payload.requested_by = requestedBy.value;
+  await autoApi.commitChange(policyId, payload);
+  return true;
 }
 
-function addDriver() {
-  drivers.value.push(newDriver());
+/** Save structural changes only, no financial transaction. */
+async function commitStructural() {
+  committing.value = true;
+  try {
+    if (!await _doStructuralCommit()) return;
+    toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
+    router.push(`/auto-policies/${policyId}`);
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save changes.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    committing.value = false;
+  }
 }
 
-function removeDriver(i: number) {
-  drivers.value.splice(i, 1);
-}
-
-async function commit() {
+/** Save structural changes AND record a PolicyEvent on the linked policy. */
+async function commitWithBind() {
   if (!effectiveDate.value) {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
     return;
   }
-
   committing.value = true;
   try {
-    const payload: Parameters<typeof autoApi.commitChange>[1] = {
-      after_state: { vehicles: vehicles.value, drivers: drivers.value },
-      effective_date: toIso(effectiveDate.value),
-      generate_document: true,
-    };
-    if (notes.value) payload.notes = notes.value;
-    if (requestedBy.value) payload.requested_by = requestedBy.value;
-    if (premiumChange.value != null) {
-      payload.premium_change = premiumChange.value;
-      if (premiumType.value) payload.premium_type = premiumType.value;
-      if (premiumNotes.value) payload.premium_notes = premiumNotes.value;
+    await _doStructuralCommit();
+
+    const linkedId = policy.value?.linked_policy_id;
+    if (!deferFinancials.value && linkedId) {
+      await policiesApi.action(linkedId, {
+        action: "policy_change",
+        effective_date: toIso(effectiveDate.value),
+        premium: bindPremium.value,
+        statement_month: bindStatementMonth.value || toIso(effectiveDate.value).slice(0, 7),
+        commission_rate: bindCommissionRate.value ?? undefined,
+        notes: bindNotes.value || notes.value || undefined,
+      });
+      toast.add({ severity: "success", summary: "Changes bound", life: 3000 });
+    } else if (deferFinancials.value) {
+      toast.add({ severity: "info", summary: "Change bound — premium pending confirmation", life: 4000 });
+    } else {
+      toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     }
-    await autoApi.commitChange(policyId, payload);
-    toast.add({ severity: "success", summary: "Change committed", life: 3000 });
+
+    showBindDialog.value = false;
     router.push(`/auto-policies/${policyId}`);
   } catch (err: unknown) {
-    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to commit change.";
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to bind changes.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     committing.value = false;
@@ -304,7 +414,6 @@ async function commit() {
 
 onMounted(async () => {
   try {
-    // Load current state snapshot
     const [p, snapshot] = await Promise.all([
       autoApi.getPolicy(policyId),
       autoApi.startChange(policyId),

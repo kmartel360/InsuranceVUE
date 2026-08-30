@@ -71,10 +71,11 @@ export const policiesApi = {
     action: string;
     effective_date?: string | null;
     reason?: string | null;
-    notes?: string | null;
-    commission_rate?: number | null;
-    commission_agreement_id?: number | null;
-    premium?: number | null;
+    notes?: string | null | undefined;
+    commission_rate?: number | null | undefined;
+    commission_agreement_id?: number | null | undefined;
+    premium?: number | null | undefined;
+    statement_month?: string | null | undefined;
     policy_number?: string | null;
     start_date?: string | null;
     expiry_date?: string | null;

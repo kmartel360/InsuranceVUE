@@ -30,7 +30,7 @@ from decimal import Decimal
 from datetime import date, datetime
 from typing import Dict, List, Optional, Tuple
 
-from models import db, Policy, PolicyEvent, CommissionCalculation, BillingLedger, StatementItem
+from models import db, Policy, PolicyEvent, PolicyTransaction, CommissionCalculation, BillingLedger, StatementItem
 
 logger = logging.getLogger(__name__)
 
@@ -239,6 +239,33 @@ class PolicyEventHandler:
         db.session.add(event)
         db.session.flush()  # Materialise event.id
 
+        # Mirror to policy_transactions with the same ID so commission allocations
+        # have a valid FK target. IDs are kept in sync during the transition period.
+        transaction = PolicyTransaction(
+            id=event.id,
+            policy_id=event.policy_id,
+            client_customer_code=event.client_customer_code,
+            policy_number=event.policy_number,
+            transaction_type=event.transaction_type,
+            transaction_category=event.transaction_category,
+            start_date=event.start_date,
+            expiry_date=event.expiry_date,
+            transaction_date=event.transaction_date,
+            premium=event.premium,
+            commission_rate=event.commission_rate,
+            actual_commission=event.actual_commission,
+            statement_month=event.statement_month,
+            line_of_business_id=event.line_of_business_id,
+            insurance_company_id=event.insurance_company_id,
+            commission_agreement_id=event.commission_agreement_id,
+            branch_id=event.branch_id,
+            writing_user_id=event.writing_user_id,
+            notes=event.notes,
+            status='pending' if not policy.issued_at else 'confirmed',
+        )
+        db.session.add(transaction)
+        db.session.flush()
+
         # 9. Run the three-way commission calculator.
         #    NRW/LAP carry no premium — skip the calculator entirely.
         #    Unissued NBS (quotes) also skip — commission runs at issue() time.
@@ -246,18 +273,21 @@ class PolicyEventHandler:
             transaction_type == 'NBS' and getattr(policy, 'issued_at', None) is None
         )
         if transaction_type not in self.NO_COMMISSION_TYPES and not _is_unissued_nbs:
-            from app.services.commission_calculator import CommissionCalculator
+            from app.services.commissions.commission_calculator import CommissionCalculator
             _calc_user_id = (
                 event_data.get('user_id')
                 or event_data.get('writing_user_id')
                 or policy.writing_user_id
                 or policy.servicing_user_id
             )
-            CommissionCalculator.calculate_for_policy_event(
-                event=event,
+            CommissionCalculator.calculate_for_transaction(
+                transaction=transaction,
                 user_id=_calc_user_id,
                 commit=False,
             )
+            # Keep PolicyEvent in sync with the calculated amounts
+            event.actual_commission = transaction.actual_commission
+            event.processed_by_user_id = transaction.processed_by_user_id
 
         # 10. Create activity for this policy event.
         try:
@@ -501,10 +531,7 @@ class PolicyEventHandler:
         return False
 
     def _nullify_event_fk_references(self, event_id: int) -> None:
-        """NULL all FK references to a PolicyEvent before deleting it.
-
-        Guards against databases where ``ON DELETE SET NULL`` DDL was not applied.
-        """
+        """NULL / delete all FK references to a PolicyEvent and its mirror PolicyTransaction."""
         db.session.query(CommissionCalculation).filter_by(
             policy_event_id=event_id
         ).update({'policy_event_id': None}, synchronize_session=False)
@@ -514,6 +541,10 @@ class PolicyEventHandler:
         db.session.query(StatementItem).filter_by(
             policy_event_id=event_id
         ).update({'policy_event_id': None}, synchronize_session=False)
+        # CommissionAllocations cascade-delete with the PolicyTransaction
+        pt = PolicyTransaction.query.get(event_id)
+        if pt:
+            db.session.delete(pt)
 
     def _rebuild_events_json(self, policy: Policy) -> None:
         """Rebuild ``policy.events_json`` cache from all events.

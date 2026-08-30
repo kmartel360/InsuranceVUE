@@ -218,6 +218,8 @@ class PolicySchema(ma.SQLAlchemySchema):
     commission_agreement_id = ma.auto_field()
     billing_type = ma.auto_field()
 
+    auto_policy_id = ma.auto_field(dump_only=True)
+
     # Optional nested events - only included when explicitly requested
     events = fields.Nested('PolicyEventSchema', many=True, dump_only=True)
 
@@ -1653,6 +1655,7 @@ class UserCommissionAgreementSchema(ma.SQLAlchemySchema):
     effective_date = ma.auto_field()
     end_date = ma.auto_field()
     is_active = ma.auto_field()
+    allow_chargeback = ma.auto_field(load_default=True)
     notes = ma.auto_field(validate=validate.Length(max=512))
     created_at = ma.auto_field(dump_only=True)
     created_by = ma.auto_field(dump_only=True)

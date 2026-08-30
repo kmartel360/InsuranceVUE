@@ -28,15 +28,17 @@ from app.extensions import db
 from models import (
     Branch,
     Brokerage,
-    CommissionCalculation,
+    CommissionAllocation,
     CommissionCompanyAgreement,
     InsuranceCompany,
     LineOfBusiness,
     Policy,
     PolicyEvent,
+    PolicyTransaction,
     User,
     UserCommissionAgreement,
 )
+import models
 from app.services.commission_calculator import CommissionCalculator
 from .schemas import (
     AssignUserSchema, UpdatePolicyLobSchema, UpdatePolicyAgreementSchema,
@@ -123,9 +125,12 @@ def migration_status():
 
     total_events = PolicyEvent.query.filter(PolicyEvent.deleted_at.is_(None)).count()
     events_no_calc = (
-        PolicyEvent.query
-        .filter(PolicyEvent.deleted_at.is_(None))
-        .filter(PolicyEvent.commission_calculation_id.is_(None))
+        db.session.query(PolicyTransaction)
+        .outerjoin(
+            CommissionAllocation,
+            CommissionAllocation.transaction_id == PolicyTransaction.id
+        )
+        .filter(CommissionAllocation.id.is_(None))
         .count()
     )
     events_no_agreement = (
@@ -748,11 +753,16 @@ def recalculate_commissions():
     dry_run = bool(data.get("dry_run", False))
     override_user_id = data.get("user_id")
 
+    # Transactions without any allocations are the recalculation targets
     events = (
-        PolicyEvent.query
-        .filter(PolicyEvent.deleted_at.is_(None))
-        .filter(PolicyEvent.commission_calculation_id.is_(None))
-        .order_by(PolicyEvent.id)
+        db.session.query(PolicyTransaction)
+        .outerjoin(
+            CommissionAllocation,
+            CommissionAllocation.transaction_id == PolicyTransaction.id
+        )
+        .filter(CommissionAllocation.id.is_(None))
+        .filter(PolicyTransaction.premium.isnot(None))
+        .order_by(PolicyTransaction.id)
         .all()
     )
 
@@ -767,13 +777,14 @@ def recalculate_commissions():
                 skipped_zero += 1; continue
             if dry_run:
                 calculated += 1; continue
-            uid = override_user_id or (ev.policy.writing_user_id if ev.policy else None)
-            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
-            if calc:
+            uid = override_user_id or ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
+            allocs = CommissionCalculator.calculate_for_transaction(transaction=ev, user_id=uid, commit=False)
+            if allocs:
                 calculated += 1
-                total_commission += calc.user_amount or Decimal("0")
+                agent_alloc = next((a for a in allocs if a.recipient_type == 'agent'), None)
+                total_commission += (agent_alloc.amount if agent_alloc else Decimal("0"))
         except Exception as exc:
-            errors.append({"event_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
+            errors.append({"transaction_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
 
     if not dry_run and calculated > 0:
         db.session.commit()
@@ -1117,16 +1128,19 @@ def data_reconciliation():
     })
 
     # ─────────────────────────────────────────────────────────────────────────
-    # STEP 7 – Recalculate CommissionCalculation records
+    # STEP 7 – Recalculate CommissionAllocation records
     # ─────────────────────────────────────────────────────────────────────────
     events_for_calc = (
-        PolicyEvent.query
-        .join(Policy, Policy.id == PolicyEvent.policy_id)
-        .filter(PolicyEvent.deleted_at.is_(None))
+        db.session.query(PolicyTransaction)
+        .join(Policy, Policy.id == PolicyTransaction.policy_id)
+        .outerjoin(
+            CommissionAllocation,
+            CommissionAllocation.transaction_id == PolicyTransaction.id
+        )
+        .filter(CommissionAllocation.id.is_(None))
         .filter(Policy.issued_at.isnot(None))
-        .filter(PolicyEvent.commission_calculation_id.is_(None))
-        .filter(PolicyEvent.premium.isnot(None))
-        .order_by(PolicyEvent.id)
+        .filter(PolicyTransaction.premium.isnot(None))
+        .order_by(PolicyTransaction.id)
         .all()
     )
 
@@ -1203,9 +1217,10 @@ def data_reconciliation():
                     continue
                 try:
                     uid = ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
-                    calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
-                    if calc:
-                        ua = calc.user_amount or Decimal("0")
+                    allocs = CommissionCalculator.calculate_for_transaction(transaction=ev, user_id=uid, commit=False)
+                    if allocs:
+                        agent_alloc = next((a for a in allocs if a.recipient_type == 'agent'), None)
+                        ua = (agent_alloc.amount if agent_alloc else Decimal("0")) or Decimal("0")
                         s7_dry_run_user_commission += ua
                         pid = ev.policy_id
                         s7_dry_run_policy_after[pid] = s7_dry_run_policy_after.get(pid, Decimal("0")) + ua
@@ -1239,20 +1254,21 @@ def data_reconciliation():
                 s7_calculated += 1
                 continue
             uid = ev.writing_user_id or (ev.policy.writing_user_id if ev.policy else None)
-            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
-            if calc:
+            allocs = CommissionCalculator.calculate_for_transaction(transaction=ev, user_id=uid, commit=False)
+            if allocs:
                 s7_calculated += 1
-                s7_new_commission += calc.user_amount or Decimal("0")
+                agent_alloc = next((a for a in allocs if a.recipient_type == 'agent'), None)
+                s7_new_commission += (agent_alloc.amount if agent_alloc else Decimal("0")) or Decimal("0")
         except Exception as exc:
-            s7_errors.append({"event_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
+            s7_errors.append({"transaction_id": ev.id, "policy_number": ev.policy_number, "error": str(exc)})
 
     if not dry_run and s7_calculated > 0:
         db.session.flush()
         # After flush: collect per-policy after totals for drift
         for pid in policy_before:
             after_amt = db.session.query(
-                func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
-            ).filter(PolicyEvent.policy_id == pid, PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+                func.coalesce(func.sum(PolicyTransaction.actual_commission), 0)
+            ).filter(PolicyTransaction.policy_id == pid).scalar() or Decimal("0")
             delta = after_amt - policy_before[pid]
             if abs(delta) > Decimal("0.01"):
                 pol = db.session.get(Policy, pid)
@@ -1272,8 +1288,8 @@ def data_reconciliation():
         after_commission = (before_commission - s7_current_commission_on_targets) + s7_dry_run_user_commission
     else:
         after_commission = db.session.query(
-            func.coalesce(func.sum(PolicyEvent.actual_commission), 0)
-        ).filter(PolicyEvent.deleted_at.is_(None)).scalar() or Decimal("0")
+            func.coalesce(func.sum(PolicyTransaction.actual_commission), 0)
+        ).scalar() or Decimal("0")
 
     steps.append({
         "step": 7,
@@ -1416,11 +1432,15 @@ def run_all():
         db.session.flush()
 
     # Step 3 — recalculate commissions -----------------------------------
-    all_events = (
-        PolicyEvent.query
-        .filter(PolicyEvent.deleted_at.is_(None))
-        .filter(PolicyEvent.commission_calculation_id.is_(None))
-        .order_by(PolicyEvent.id)
+    all_txs = (
+        db.session.query(PolicyTransaction)
+        .outerjoin(
+            CommissionAllocation,
+            CommissionAllocation.transaction_id == PolicyTransaction.id
+        )
+        .filter(CommissionAllocation.id.is_(None))
+        .filter(PolicyTransaction.premium.isnot(None))
+        .order_by(PolicyTransaction.id)
         .all()
     )
 
@@ -1428,22 +1448,23 @@ def run_all():
     cerr: list[dict] = []
     total_uc = Decimal("0")
 
-    for ev in all_events:
+    for tx in all_txs:
         try:
-            if (ev.premium or Decimal("0")) == 0:
+            if (tx.premium or Decimal("0")) == 0:
                 cs += 1; continue
             if dry_run:
                 cd += 1; continue
-            uid = (ev.policy.writing_user_id if ev.policy else None) or user_id
-            calc = CommissionCalculator.calculate_for_policy_event(event=ev, user_id=uid, commit=False)
-            if calc:
+            uid = tx.writing_user_id or (tx.policy.writing_user_id if tx.policy else None) or user_id
+            allocs = CommissionCalculator.calculate_for_transaction(transaction=tx, user_id=uid, commit=False)
+            if allocs:
                 cd += 1
-                total_uc += calc.user_amount or Decimal("0")
+                agent = next((a for a in allocs if a.recipient_type == 'agent'), None)
+                total_uc += (agent.amount if agent else Decimal("0")) or Decimal("0")
         except Exception as exc:
-            cerr.append({"event_id": ev.id, "error": str(exc)})
+            cerr.append({"transaction_id": tx.id, "error": str(exc)})
 
     results["steps"]["recalculate_commissions"] = {
-        "events_evaluated": len(all_events),
+        "transactions_evaluated": len(all_txs),
         "calculated": cd,
         "skipped_zero_premium": cs,
         "errors": len(cerr),
@@ -1458,10 +1479,10 @@ def run_all():
         "policies_null_branch": Policy.query.filter(Policy.branch_id.is_(None)).count(),
         "policies_null_writing_user": Policy.query.filter(Policy.writing_user_id.is_(None)).count(),
         "policies_null_agreement": Policy.query.filter(Policy.commission_agreement_id.is_(None)).count(),
-        "events_no_calc": (
-            PolicyEvent.query
-            .filter(PolicyEvent.deleted_at.is_(None))
-            .filter(PolicyEvent.commission_calculation_id.is_(None))
+        "transactions_no_allocations": (
+            db.session.query(PolicyTransaction)
+            .outerjoin(CommissionAllocation, CommissionAllocation.transaction_id == PolicyTransaction.id)
+            .filter(CommissionAllocation.id.is_(None))
             .count()
         ),
     }
