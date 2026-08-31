@@ -93,15 +93,13 @@ export const OCCUPANCY_TYPES = [
   { label: "Seasonal / Vacant", value: "seasonal" },
 ];
 
-export const COMMON_ENDORSEMENTS: { code: string; label: string }[] = [
-  { code: "SEWER_BU", label: "Sewer Backup" },
-  { code: "OVERLAND", label: "Overland Water" },
-  { code: "EARTHQUAKE", label: "Earthquake" },
-  { code: "HOME_BIZ", label: "Home Business" },
-  { code: "JEWELRY", label: "Jewelry Floater" },
-  { code: "BICYCLE", label: "Bicycle Floater" },
-  { code: "IDENTITY", label: "Identity Theft" },
-  { code: "EQUIP_BREAK", label: "Equipment Breakdown" },
+export const COMMON_ENDORSEMENTS: { code: string; label: string; limitOptions?: number[]; noLimitDeductible?: boolean }[] = [
+  { code: "SEWER_BU",      label: "Sewer Backup" },
+  { code: "OVERLAND",      label: "Overland Water" },
+  { code: "GROUND_WATER",  label: "Ground Water" },
+  { code: "ABOVE_GROUND",  label: "Above Ground Water Damage" },
+  { code: "SERVICE_LINE",  label: "Service Line Coverage", limitOptions: [10_000, 15_000, 20_000] },
+  { code: "CLAIMS_FORGIVE", label: "Claims Forgiveness", noLimitDeductible: true },
 ];
 
 export const homeApi = {
