@@ -85,6 +85,15 @@ class AutoPolicyStateService:
             "year": v.year, "make": v.make, "model": v.model, "trim": v.trim,
             "vin": v.vin, "plate": v.plate, "use_code": v.use_code,
             "annual_km": v.annual_km,
+            "km_one_way": v.km_one_way,
+            "ownership": v.ownership,
+            "is_commercial": v.is_commercial,
+            "use_class": v.use_class,
+            "pleasure_pct": float(v.pleasure_pct) if v.pleasure_pct is not None else None,
+            "business_pct": float(v.business_pct) if v.business_pct is not None else None,
+            "normal_radius": v.normal_radius,
+            "max_radius": v.max_radius,
+            "gvw": v.gvw,
             "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
             "lienholder_name": v.lienholder_name,
             "lienholder_address": v.lienholder_address,
@@ -119,6 +128,15 @@ class AutoPolicyStateService:
             "role": d.role,
             "principal_vehicle_id": d.principal_vehicle_id,
             "added_date": d.added_date.isoformat() if d.added_date else None,
+            "occupation": d.occupation,
+            "relationship": d.relationship,
+            "retired": d.retired,
+            "continuously_insured_since": d.continuously_insured_since.isoformat() if d.continuously_insured_since else None,
+            "current_company_since": d.current_company_since.isoformat() if d.current_company_since else None,
+            "current_carrier": d.current_carrier,
+            "convictions": d.convictions or [],
+            "claims": d.claims or [],
+            "lapses": d.lapses or [],
         }
 
     @staticmethod
@@ -255,7 +273,10 @@ class AutoPolicyStateService:
                 db.session.flush()
 
             for f in ("year", "make", "model", "trim", "vin", "plate", "use_code",
-                      "annual_km", "purchase_price", "lienholder_name",
+                      "annual_km", "km_one_way", "ownership", "is_commercial",
+                      "use_class", "pleasure_pct", "business_pct",
+                      "normal_radius", "max_radius", "gvw",
+                      "purchase_price", "lienholder_name",
                       "lienholder_address", "lienholder_postal"):
                 if f in vd:
                     setattr(v, f, vd[f])
@@ -315,10 +336,13 @@ class AutoPolicyStateService:
 
             for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
                       "licence_province", "licence_class", "drivers_training", "years_licensed",
-                      "role", "principal_vehicle_id", "linked_member_id"):
+                      "role", "principal_vehicle_id", "linked_member_id",
+                      "occupation", "relationship", "retired", "current_carrier",
+                      "convictions", "claims", "lapses"):
                 if f in dd:
                     setattr(d, f, dd[f])
-            for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date"):
+            for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date",
+                            "continuously_insured_since", "current_company_since"):
                 if date_f in dd:
                     setattr(d, date_f, date.fromisoformat(dd[date_f]) if dd[date_f] else None)
             d.updated_at = datetime.utcnow()

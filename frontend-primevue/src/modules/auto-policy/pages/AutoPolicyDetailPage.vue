@@ -261,7 +261,7 @@
           <Column field="created_at" header="Saved" style="width: 160px">
             <template #body="{ data }"><span class="text-sm text-surface-500">{{ fmtDateTime(data.created_at) }}</span></template>
           </Column>
-          <Column style="width: 200px">
+          <Column style="width: 240px">
             <template #body="{ data }">
               <div class="flex gap-2 justify-end">
                 <Button
@@ -277,6 +277,16 @@
                   icon="pi pi-check"
                   size="small"
                   @click="openBindDraft(data)"
+                />
+                <Button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'Discard draft'"
+                  :loading="deletingDraft === data.id"
+                  @click="discardDraft(data)"
                 />
               </div>
             </template>
@@ -348,6 +358,7 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
@@ -366,6 +377,7 @@ import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesA
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 
 const policyId = Number(route.params.id);
 
@@ -387,6 +399,7 @@ const draftBindDefer = ref(false);
 const draftBindPremium = ref<number | null>(null);
 const draftBindMonth = ref<Date | null>(null);
 const draftBindNotes = ref("");
+const deletingDraft = ref<number | null>(null);
 
 const TXN_TYPES = [
   { label: "Policy Change (PCH)", value: "PCH" },
@@ -459,8 +472,7 @@ function resetBindDraft() {
   draftBindDefer.value = false;
 }
 
-async function bindDraft() {
-  if (!draftBindEffective.value || !bindingLog.value) return;
+async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value) return;
   const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
   binding.value = true;
   try {
@@ -492,6 +504,29 @@ async function bindDraft() {
   } finally {
     binding.value = false;
   }
+}
+
+function discardDraft(log: AutoChangeLog) {
+  confirm.require({
+    message: `Discard the draft change from ${log.effective_date}? This will restore the policy to its previous state.`,
+    header: "Discard Draft",
+    icon: "pi pi-exclamation-triangle",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Discard", severity: "danger" },
+    accept: async () => {
+      deletingDraft.value = log.id;
+      try {
+        await autoApi.deleteChange(policy.value!.id, log.id);
+        changeLogs.value = await autoApi.listChanges(policy.value!.id);
+        toast.add({ severity: "success", summary: "Draft discarded", life: 3000 });
+      } catch (err: unknown) {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to discard.";
+        toast.add({ severity: "error", summary: msg, life: 5000 });
+      } finally {
+        deletingDraft.value = null;
+      }
+    },
+  });
 }
 
 onMounted(async () => {

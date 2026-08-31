@@ -80,6 +80,20 @@ def get_change(policy_id, log_id):
     return jsonify({"success": True, "data": full})
 
 
+@auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>", methods=["DELETE"])
+def delete_change(policy_id, log_id):
+    """Delete an unbound draft change and restore the before_state."""
+    log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
+    if log.linked_policy_event_id is not None:
+        return jsonify({"success": False, "error": "Cannot delete a bound change log. Delete the linked policy event instead."}), 409
+    if log.before_state:
+        from app.services.auto_policy.state_service import AutoPolicyStateService
+        AutoPolicyStateService.apply_state(policy_id, log.before_state, log.effective_date)
+    db.session.delete(log)
+    db.session.commit()
+    return jsonify({"success": True})
+
+
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>/financials", methods=["PATCH"])
 def patch_change_financials(policy_id, log_id):
     """Update financial or linkage fields on an existing change log entry."""

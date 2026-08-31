@@ -4287,6 +4287,16 @@ class AutoVehicle(db.Model):
     lienholder_postal  = db.Column(db.String(10))
     added_date       = db.Column(db.Date, nullable=False)
     removed_date     = db.Column(db.Date)  # null = still active
+    # ownership / usage
+    km_one_way       = db.Column(db.Integer)          # km one-way to work
+    ownership        = db.Column(db.String(20))       # owned | leased | financed
+    is_commercial    = db.Column(db.Boolean, nullable=False, default=False)
+    use_class        = db.Column(db.Integer)          # 35 | 36 | 44
+    pleasure_pct     = db.Column(db.Numeric(5, 2))
+    business_pct     = db.Column(db.Numeric(5, 2))
+    normal_radius    = db.Column(db.Integer)
+    max_radius       = db.Column(db.Integer)
+    gvw              = db.Column(db.Integer)          # gross vehicle weight kg
     # Applied Rating Services class/star rating from the carrier quote
     class_rating     = db.Column(db.String(10))   # e.g. "01"
     liability_star   = db.Column(db.String(5))    # e.g. "2"
@@ -4341,6 +4351,16 @@ class AutoDriver(db.Model):
     principal_vehicle_id  = db.Column(db.Integer, db.ForeignKey('auto_vehicle.id', ondelete='SET NULL'), nullable=True)
     added_date            = db.Column(db.Date, nullable=False)
     removed_date          = db.Column(db.Date)  # null = still on policy
+    # history / background
+    convictions           = db.Column(db.JSON)   # [{date, conviction_type, severity}]
+    claims                = db.Column(db.JSON)   # [{date, at_fault, description}]
+    lapses                = db.Column(db.JSON)   # [{date, duration_months, description, reinstate_date}]
+    occupation            = db.Column(db.String(100))
+    relationship          = db.Column(db.String(50))  # Self | Spouse | Child | Parent | Other
+    retired               = db.Column(db.Boolean, nullable=False, default=False)
+    continuously_insured_since = db.Column(db.Date)
+    current_company_since = db.Column(db.Date)
+    current_carrier       = db.Column(db.String(255))
     # nullable stub for future integration
     linked_member_id      = db.Column(db.Integer, db.ForeignKey('account_members.id', ondelete='SET NULL'), nullable=True)
     created_at            = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

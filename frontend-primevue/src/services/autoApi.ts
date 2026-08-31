@@ -29,6 +29,15 @@ export interface AutoVehicle {
   plate?: string | null;
   use_code?: string | null;
   annual_km?: number | null;
+  km_one_way?: number | null;
+  ownership?: string | null;  // owned | leased | financed
+  is_commercial?: boolean;
+  use_class?: number | null;  // 35 | 36 | 44
+  pleasure_pct?: number | null;
+  business_pct?: number | null;
+  normal_radius?: number | null;
+  max_radius?: number | null;
+  gvw?: number | null;
   purchase_price?: number | null;
   lienholder_name?: string | null;
   lienholder_address?: string | null;
@@ -61,6 +70,16 @@ export interface AutoDriver {
   role?: string | null;
   principal_vehicle_id?: number | null;
   added_date?: string | null;
+  // background
+  occupation?: string | null;
+  relationship?: string | null;
+  retired?: boolean;
+  continuously_insured_since?: string | null;
+  current_company_since?: string | null;
+  current_carrier?: string | null;
+  convictions?: Array<{ id?: string; date?: string | null; conviction_type?: string | null; severity?: string | null }>;
+  claims?: Array<{ id?: string; date?: string | null; at_fault?: boolean | null; description?: string | null }>;
+  lapses?: Array<{ id?: string; date?: string | null; duration_months?: number | null; description?: string | null; reinstate_date?: string | null }>;
 }
 
 export interface AutoPolicy {
@@ -172,32 +191,49 @@ export function defaultAccidentBenefits(): AccidentBenefitsOptions {
 
 // ─── Coverage metadata (shared across components) ─────────────────────────────
 
-export const COVERAGE_META: Array<{
+export interface CoverageMeta {
   code: string;
   label: string;
   hasLimit: boolean;
   hasDeductible: boolean;
   mandatory: boolean;
-}> = [
-  { code: "tpl",               label: "Third Party Liability",                   hasLimit: true,  hasDeductible: false, mandatory: true  },
-  { code: "accident_benefits", label: "Accident Benefits",                        hasLimit: false, hasDeductible: false, mandatory: true  },
-  { code: "dcpd",              label: "Direct Compensation – Property Damage",    hasLimit: false, hasDeductible: false, mandatory: true  },
-  { code: "uninsured",         label: "Uninsured Automobile",                     hasLimit: false, hasDeductible: false, mandatory: true  },
-  { code: "collision",         label: "Collision",                                hasLimit: false, hasDeductible: true,  mandatory: false },
-  { code: "comprehensive",     label: "Comprehensive",                            hasLimit: false, hasDeductible: true,  mandatory: false },
-  { code: "all_perils",        label: "All Perils",                               hasLimit: false, hasDeductible: true,  mandatory: false },
-  { code: "specified_perils",  label: "Specified Perils",                         hasLimit: false, hasDeductible: true,  mandatory: false },
-  { code: "loss_of_use",       label: "Loss of Use (OPCF 20)",                   hasLimit: true,  hasDeductible: false, mandatory: false },
-  { code: "opcf27",            label: "Liability for Non-Owned Autos (OPCF 27)", hasLimit: true,  hasDeductible: false, mandatory: false },
-  { code: "opcf44",            label: "Family Protection (OPCF 44)",             hasLimit: true,  hasDeductible: false, mandatory: false },
+  limitOptions?: number[];
+  deductibleOptions?: number[];
+  group?: string;
+  endorsement?: boolean;
+  autoRequiredWhen?: string; // ownership value that auto-enables (e.g. 'leased')
+  monthsOptions?: number[];  // OPCF 43 months selector
+}
+
+const DEDUCTIBLE_OPTIONS = [0, 500, 1000, 2000, 2500, 5000];
+
+export const COVERAGE_META: CoverageMeta[] = [
+  { code: "tpl",                   label: "Third Party Liability",                     hasLimit: true,  hasDeductible: false, mandatory: true,  limitOptions: [1_000_000, 2_000_000, 5_000_000] },
+  { code: "accident_benefits",     label: "Accident Benefits",                         hasLimit: false, hasDeductible: false, mandatory: true  },
+  { code: "dcpd",                  label: "Direct Compensation – Property Damage",     hasLimit: false, hasDeductible: true,  mandatory: true,  deductibleOptions: DEDUCTIBLE_OPTIONS },
+  { code: "uninsured",             label: "Uninsured Automobile",                      hasLimit: false, hasDeductible: false, mandatory: true  },
+  // physical damage — all_perils is mutually exclusive with collision/comprehensive/specified
+  { code: "all_perils",            label: "All Perils",                                hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
+  { code: "collision",             label: "Collision",                                 hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
+  { code: "comprehensive",         label: "Comprehensive",                             hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
+  { code: "specified_perils",      label: "Specified Perils",                          hasLimit: false, hasDeductible: true,  mandatory: false, deductibleOptions: DEDUCTIBLE_OPTIONS },
+  // endorsements
+  { code: "loss_of_use",           label: "Loss of Use (OPCF 20)",                    hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [1000, 1500, 2500, 3000, 5000], endorsement: true },
+  { code: "opcf27",                label: "OPCF 27 – Non-Owned Auto Liability",       hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [50_000, 75_000, 100_000], endorsement: true },
+  { code: "opcf_44",               label: "OPCF 44 – Family Protection",              hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
+  { code: "opcf_5a",               label: "OPCF 5A – Permission to Rent or Lease",    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "leased" },
+  { code: "opcf_43",               label: "OPCF 43 – Waiver of Depreciation",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, monthsOptions: [24, 36, 48, 60] },
+  { code: "opcf_28a",              label: "OPCF 28A – Excluded Driver",               hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
+  { code: "conviction_protection", label: "Conviction Protection",                    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
+  { code: "accident_forgiveness",  label: "Accident Forgiveness",                     hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
 ];
 
 export function defaultCoverages(): AutoVehicleCoverage[] {
   return COVERAGE_META.map((m) => ({
     coverage_code: m.code,
-    limit_amount: m.code === "tpl" ? 2000000 : null,
-    deductible: m.code === "collision" ? 500 : m.code === "comprehensive" ? 300 : null,
-    is_waived: !m.mandatory && !["collision", "comprehensive"].includes(m.code),
+    limit_amount: m.code === "tpl" ? 2_000_000 : m.code === "loss_of_use" ? 1500 : m.code === "opcf27" ? 100_000 : null,
+    deductible: m.code === "dcpd" ? 0 : (m.deductibleOptions ? 500 : null),
+    is_waived: m.mandatory ? false : !["collision", "comprehensive"].includes(m.code),
     endorsements: [],
     notes: m.code === "accident_benefits" ? JSON.stringify(defaultAccidentBenefits()) : null,
   }));
@@ -213,6 +249,15 @@ export function newVehicle(): AutoVehicle {
     plate: null,
     use_code: "pleasure",
     annual_km: null,
+    km_one_way: null,
+    ownership: "owned",
+    is_commercial: false,
+    use_class: null,
+    pleasure_pct: null,
+    business_pct: null,
+    normal_radius: null,
+    max_radius: null,
+    gvw: null,
     purchase_price: null,
     lienholder_name: null,
     lienholder_address: null,
@@ -239,6 +284,15 @@ export function newDriver(): AutoDriver {
     years_licensed: null,
     role: "principal",
     principal_vehicle_id: null,
+    occupation: null,
+    relationship: "Self",
+    retired: false,
+    continuously_insured_since: null,
+    current_company_since: null,
+    current_carrier: null,
+    convictions: [],
+    claims: [],
+    lapses: [],
   };
 }
 
@@ -342,6 +396,10 @@ async function patchChangeFinancials(
   return data.data;
 }
 
+async function deleteChange(policyId: number, logId: number): Promise<void> {
+  await api.delete(`/auto-policy/${policyId}/changes/${logId}`);
+}
+
 /** Creates policy then sequentially adds all vehicles (with coverages) and drivers. */
 async function createFull(
   policyPayload: AutoPolicyPayload,
@@ -431,6 +489,7 @@ export const autoApi = {
   listChanges,
   recordTransaction,
   patchChangeFinancials,
+  deleteChange,
   createFull,
   parseQuote,
 };
