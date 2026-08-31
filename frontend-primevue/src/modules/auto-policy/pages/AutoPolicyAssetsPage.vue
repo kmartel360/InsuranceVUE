@@ -19,15 +19,27 @@
           </div>
         </div>
         <p class="text-sm text-surface-400 m-0 mt-2 ml-11">
-          Changes here update the policy's vehicles and drivers directly — no change log or transaction is created.
+          Changes here update the policy's vehicles and drivers directly —
+          {{ policy.policy_status === 'quote' ? 'no change log is created (issue the policy when ready).' : 'no change log or transaction is created.' }}
         </p>
       </div>
-      <Button
-        label="Save"
-        icon="pi pi-check"
-        :loading="saving"
-        @click="save"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          v-if="policy.policy_status === 'quote'"
+          label="Issue Policy"
+          icon="pi pi-check-circle"
+          severity="secondary"
+          outlined
+          size="small"
+          @click="router.push(`/auto-policies/${policyId}`)"
+        />
+        <Button
+          label="Save"
+          icon="pi pi-check"
+          :loading="saving"
+          @click="save"
+        />
+      </div>
     </div>
 
     <!-- Tabs -->

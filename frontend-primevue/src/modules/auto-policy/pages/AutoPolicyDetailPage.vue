@@ -25,27 +25,26 @@
       </div>
       <div class="flex items-center gap-2">
         <Button
+          icon="pi pi-database"
+          label="Edit Assets"
+          size="small"
+          severity="secondary"
+          @click="router.push(`/auto-policies/${policy.id}/assets`)"
+        />
+        <Button
           v-if="policy.policy_status === 'quote'"
           icon="pi pi-check-circle"
           label="Issue Policy"
           size="small"
-          @click="showBindDialog = true"
+          @click="showIssueDialog = true"
         />
-        <template v-else>
-          <Button
-            icon="pi pi-database"
-            label="Edit Assets"
-            size="small"
-            severity="secondary"
-            @click="router.push(`/auto-policies/${policy.id}/assets`)"
-          />
-          <Button
-            icon="pi pi-pencil"
-            label="Make a Change"
-            size="small"
-            @click="router.push(`/auto-policies/${policy.id}/change`)"
-          />
-        </template>
+        <Button
+          v-else
+          icon="pi pi-pencil"
+          label="Make a Change"
+          size="small"
+          @click="router.push(`/auto-policies/${policy.id}/change`)"
+        />
       </div>
     </div>
 
@@ -562,6 +561,8 @@ import InputText from "primevue/inputtext";
 import Checkbox from "primevue/checkbox";
 import { autoApi, type AutoPolicy, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
+import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
+import { api } from "@/services/api";
 
 const route = useRoute();
 const router = useRouter();
@@ -784,12 +785,12 @@ async function issueQuote() {
 onMounted(async () => {
   // Load lookup lists needed by the Issue Quote dialog
   try {
-    const [ins, lobs] = await Promise.all([
-      import("@/services/api").then(({ api: a }) => a.get("/insurance-companies/").then((r: { data: { data?: LookupItem[] } & LookupItem[] }) => (r.data as { data?: LookupItem[] }).data ?? r.data as unknown as LookupItem[])),
-      import("@/services/api").then(({ api: a }) => a.get("/policy-types/").then((r: { data: { data?: LookupItem[] } & LookupItem[] }) => (r.data as { data?: LookupItem[] }).data ?? r.data as unknown as LookupItem[])),
+    const [ins, lobRes] = await Promise.all([
+      insuranceCompaniesApi.list(),
+      api.get("/policy-types"),
     ]);
     issueInsurers.value = ins;
-    issueLobs.value = lobs;
+    issueLobs.value = lobRes.data.data ?? lobRes.data;
   } catch { /* non-fatal */ }
 
   try {
