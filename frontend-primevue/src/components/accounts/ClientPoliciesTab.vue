@@ -14,7 +14,7 @@ import EditEventDialog from "@/components/policies/EditEventDialog.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
-import { autoApi } from "@/services/autoApi";
+import { policiesApi } from "@/services/policiesApi";
 
 const props = defineProps<{
   policies: Policy[];
@@ -152,7 +152,14 @@ async function onCoverage(p: Policy) {
     lobName.includes("fleet") ||
     lobName.includes("garage");
   if (isAuto) {
-    const autoId = p.auto_policy_id ?? (await autoApi.getByPolicy(p.id))?.id ?? null;
+    // p.auto_policy_id may be stale — fetch fresh if null
+    let autoId: number | null = p.auto_policy_id ?? null;
+    if (!autoId) {
+      try {
+        const fresh = await policiesApi.get(p.id);
+        autoId = fresh.auto_policy_id ?? null;
+      } catch { /* fall through */ }
+    }
     if (autoId) {
       tabStore.pendingNewTab = true;
       router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
