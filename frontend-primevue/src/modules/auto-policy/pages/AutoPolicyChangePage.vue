@@ -30,31 +30,6 @@
       </div>
     </div>
 
-    <!-- Effective date + notes bar -->
-    <Card class="mb-6">
-      <template #content>
-        <div class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-            <DatePicker
-              v-model="effectiveDate"
-              date-format="yy-mm-dd"
-              placeholder="YYYY-MM-DD"
-              style="width: 180px"
-            />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
-            <InputText v-model="notes" placeholder="Describe the change…" fluid />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Requested By</label>
-            <InputText v-model="requestedBy" placeholder="Broker name" style="width: 180px" />
-          </div>
-        </div>
-      </template>
-    </Card>
-
     <!-- Tabs: Vehicles / Drivers / Coverages -->
     <Tabs v-model:value="activeTab">
       <TabList>
@@ -153,8 +128,8 @@
           severity="secondary"
           size="small"
           :loading="committing"
-          v-tooltip="'Save coverage changes without creating a financial record — can be bound later'"
-          @click="commitStructural"
+          v-tooltip="'Save coverage changes without creating a financial record'"
+          @click="showDraftDialog = true"
         />
         <Button
           label="Bind Changes"
@@ -169,11 +144,45 @@
     </div>
   </div>
 
+  <!-- Save as Draft dialog -->
+  <Dialog
+    v-model:visible="showDraftDialog"
+    header="Save as Draft"
+    :style="{ width: '420px' }"
+    modal
+    @hide="resetDraft"
+  >
+    <div class="space-y-4 pt-1">
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+        <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Requested By</label>
+        <InputText v-model="requestedBy" placeholder="Broker name" class="w-full" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
+        <InputText v-model="notes" placeholder="Describe the change…" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showDraftDialog = false" />
+      <Button
+        label="Save Draft"
+        icon="pi pi-check"
+        :loading="committing"
+        :disabled="!effectiveDate"
+        @click="commitStructural"
+      />
+    </template>
+  </Dialog>
+
   <!-- Bind Changes dialog — collects financial details then commits both structural + financial -->
   <Dialog
     v-model:visible="showBindDialog"
     header="Bind Changes"
-    :style="{ width: '520px' }"
+    :style="{ width: '540px' }"
     modal
     @hide="resetBind"
   >
@@ -183,8 +192,20 @@
         No linked policy found. Structural changes will be saved but no financial transaction will be recorded.
       </p>
 
+      <!-- Effective date + requested by -->
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+          <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Requested By</label>
+          <InputText v-model="requestedBy" placeholder="Broker name" class="w-full" />
+        </div>
+      </div>
+
       <!-- Defer toggle -->
-      <div class="flex items-center gap-2 pb-3 border-b border-surface-200">
+      <div class="flex items-center gap-2 py-3 border-y border-surface-200">
         <Checkbox v-model="deferFinancials" binary input-id="defer-financials" />
         <label for="defer-financials" class="text-sm text-surface-700 cursor-pointer select-none">
           Premium pending — bind now, confirm amount later
@@ -208,8 +229,8 @@
             />
           </div>
           <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
-            <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" disabled class="w-full" />
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
+            <InputText v-model="bindStatementMonth" placeholder="YYYY-MM" class="w-full" />
           </div>
         </div>
 
@@ -226,26 +247,21 @@
             />
           </div>
           <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
-            <InputText v-model="bindStatementMonth" placeholder="YYYY-MM" class="w-full" />
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
+            <InputNumber
+              v-model="bindCommissionRate"
+              :min-fraction-digits="4"
+              :max-fraction-digits="4"
+              :min="0"
+              :max="1"
+              placeholder="default"
+              class="w-full"
+            />
           </div>
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
-          <InputNumber
-            v-model="bindCommissionRate"
-            :min-fraction-digits="4"
-            :max-fraction-digits="4"
-            :min="0"
-            :max="1"
-            placeholder="leave blank to use agreement default"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Financial Notes</label>
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
           <InputText v-model="bindNotes" placeholder="e.g. added vehicle, Pembridge conf. #8821" class="w-full" />
         </div>
       </template>
@@ -256,7 +272,7 @@
         :label="deferFinancials ? 'Bind — Premium Pending' : 'Bind'"
         icon="pi pi-check"
         :loading="committing"
-        :disabled="!deferFinancials && policy?.linked_policy_id != null && bindPremium == null"
+        :disabled="!effectiveDate || (!deferFinancials && policy?.linked_policy_id != null && bindPremium == null)"
         @click="commitWithBind"
       />
     </template>
@@ -268,7 +284,6 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
-import Card from "primevue/card";
 import Checkbox from "primevue/checkbox";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
@@ -314,6 +329,7 @@ const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
 
 // Bind dialog state
+const showDraftDialog = ref(false);
 const showBindDialog = ref(false);
 const deferFinancials = ref(false);
 const bindTxnType = ref("PCH");
@@ -344,6 +360,12 @@ function resetBind() {
   bindCommissionRate.value = null;
 }
 
+function resetDraft() {
+  effectiveDate.value = null;
+  notes.value = "";
+  requestedBy.value = "";
+}
+
 async function _doStructuralCommit() {
   if (!effectiveDate.value) {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
@@ -365,6 +387,7 @@ async function commitStructural() {
   committing.value = true;
   try {
     if (!await _doStructuralCommit()) return;
+    showDraftDialog.value = false;
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     router.push(`/auto-policies/${policyId}`);
   } catch (err: unknown) {

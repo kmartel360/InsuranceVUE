@@ -30,22 +30,6 @@
       </div>
     </div>
 
-    <!-- Effective date + notes bar -->
-    <Card class="mb-6">
-      <template #content>
-        <div class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-            <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" style="width: 180px" />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
-            <InputText v-model="notes" placeholder="Describe the change…" fluid />
-          </div>
-        </div>
-      </template>
-    </Card>
-
     <!-- Tabs -->
     <Tabs v-model:value="activeTab">
       <TabList>
@@ -245,8 +229,8 @@
           severity="secondary"
           size="small"
           :loading="saving"
-          v-tooltip="'Save coverage changes without creating a financial record — can be bound later'"
-          @click="saveOnly"
+          v-tooltip="'Save coverage changes without creating a financial record'"
+          @click="showDraftDialog = true"
         />
         <Button
           label="Bind Changes"
@@ -261,17 +245,59 @@
     </div>
   </div>
 
+  <!-- Save as Draft dialog -->
+  <Dialog
+    v-model:visible="showDraftDialog"
+    header="Save as Draft"
+    :style="{ width: '420px' }"
+    modal
+    @hide="resetDraft"
+  >
+    <div class="space-y-4 pt-1">
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+        <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
+        <InputText v-model="notes" placeholder="Describe the change…" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showDraftDialog = false" />
+      <Button
+        label="Save Draft"
+        icon="pi pi-check"
+        :loading="saving"
+        :disabled="!effectiveDate"
+        @click="saveOnly"
+      />
+    </template>
+  </Dialog>
+
   <!-- Bind Changes dialog -->
   <Dialog
     v-model:visible="showBindDialog"
     header="Bind Changes"
-    :style="{ width: '520px' }"
+    :style="{ width: '540px' }"
     modal
     @hide="resetBind"
   >
     <div class="space-y-4 pt-1">
+      <!-- Effective date -->
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+          <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
+          <Select v-model="bindTxnType" :options="TXN_TYPES" option-label="label" option-value="value" class="w-full" />
+        </div>
+      </div>
+
       <!-- Defer toggle -->
-      <div class="flex items-center gap-2 pb-3 border-b border-surface-200">
+      <div class="flex items-center gap-2 py-3 border-y border-surface-200">
         <Checkbox v-model="deferFinancials" binary input-id="defer-financials" />
         <label for="defer-financials" class="text-sm text-surface-700 cursor-pointer select-none">
           Premium pending — bind now, confirm amount later
@@ -285,17 +311,6 @@
       <template v-if="!deferFinancials">
         <div class="flex gap-4">
           <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Type</label>
-            <Select v-model="bindTxnType" :options="TXN_TYPES" option-label="label" option-value="value" class="w-full" />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
-            <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" disabled class="w-full" />
-          </div>
-        </div>
-
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
             <InputNumber v-model="bindPremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
           </div>
@@ -305,22 +320,23 @@
           </div>
         </div>
 
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
-          <InputNumber
-            v-model="bindCommissionRate"
-            :min-fraction-digits="4"
-            :max-fraction-digits="4"
-            :min="0"
-            :max="1"
-            placeholder="leave blank to use agreement default"
-            class="w-full"
-          />
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Financial Notes</label>
-          <InputText v-model="bindNotes" placeholder="e.g. updated dwelling limit" class="w-full" />
+        <div class="flex gap-4">
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
+            <InputNumber
+              v-model="bindCommissionRate"
+              :min-fraction-digits="4"
+              :max-fraction-digits="4"
+              :min="0"
+              :max="1"
+              placeholder="default"
+              class="w-full"
+            />
+          </div>
+          <div class="flex flex-col gap-1 flex-1">
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+            <InputText v-model="bindNotes" placeholder="e.g. updated dwelling limit" class="w-full" />
+          </div>
         </div>
       </template>
     </div>
@@ -330,7 +346,7 @@
         :label="deferFinancials ? 'Bind — Premium Pending' : 'Bind'"
         icon="pi pi-check"
         :loading="saving"
-        :disabled="!deferFinancials && bindPremium == null"
+        :disabled="!effectiveDate || (!deferFinancials && bindPremium == null)"
         @click="commitWithBind"
       />
     </template>
@@ -342,7 +358,6 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
-import Card from "primevue/card";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
@@ -390,6 +405,7 @@ const form = ref<Partial<HomePolicyDetail>>({
 });
 
 // Bind dialog state
+const showDraftDialog = ref(false);
 const showBindDialog = ref(false);
 const deferFinancials = ref(false);
 const bindTxnType = ref("PCH");
@@ -445,6 +461,11 @@ function resetBind() {
   bindCommissionRate.value = null;
 }
 
+function resetDraft() {
+  effectiveDate.value = null;
+  notes.value = "";
+}
+
 async function _doSave(): Promise<boolean> {
   try {
     await homeApi.save(policyId, form.value);
@@ -460,6 +481,7 @@ async function saveOnly() {
   saving.value = true;
   try {
     if (!await _doSave()) return;
+    showDraftDialog.value = false;
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     router.push(`/home-policy/${policyId}`);
   } finally {
