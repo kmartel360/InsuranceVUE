@@ -143,8 +143,7 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
 }
 
 async function onCoverage(p: Policy) {
-  const lob = (p.line_of_business ?? "").toLowerCase();
-  const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
+  const isAuto = p.lob_coverage_type === "auto";
   if (isAuto) {
     // Prefer auto_policy_id on the Policy itself; fall back to reverse lookup via linked_policy_id
     const autoId = p.auto_policy_id ?? (await autoApi.getByPolicy(p.id))?.id ?? null;
@@ -156,6 +155,7 @@ async function onCoverage(p: Policy) {
     openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });
     return;
   }
+  const lob = (p.line_of_business ?? "").toLowerCase();
   const isHome =
     lob.includes("home") ||
     lob.includes("tenant") ||
@@ -163,7 +163,6 @@ async function onCoverage(p: Policy) {
     lob.includes("dwelling") ||
     lob.includes("property");
   if (isHome) {
-    // Use the structured home policy module (always, since HomePolicyDetail is linked to Policy.id)
     tabStore.pendingNewTab = true;
     router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
