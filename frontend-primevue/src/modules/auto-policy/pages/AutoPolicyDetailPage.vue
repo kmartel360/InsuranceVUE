@@ -130,19 +130,7 @@
           <Column header="Ownership">
             <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.ownership ?? '—' }}</span></template>
           </Column>
-          <Column header="Active Coverages">
-            <template #body="{ data }">
-              <div class="flex flex-wrap gap-1">
-                <Tag
-                  v-for="c in activeCoverages(data)"
-                  :key="c.coverage_code"
-                  :value="coverageShortLabel(c.coverage_code)"
-                  severity="secondary"
-                  class="text-xs"
-                />
-              </div>
-            </template>
-          </Column>
+
           <template #expansion="{ data }">
             <div class="px-4 py-3 bg-surface-50 space-y-4">
               <!-- Vehicle details grid -->
@@ -616,34 +604,29 @@ const TXN_TYPES = [
 ];
 
 const pendingChanges = computed(() =>
-  changeLogs.value.filter((l) => l.linked_policy_event_id == null),
+  changeLogs.value.filter(
+    (l) => l.linked_policy_event_id == null && l.premium_type !== "deferred",
+  ),
 );
 
 const COVERAGE_LABELS: Record<string, string> = {
   tpl: "Third Party Liability", accident_benefits: "Accident Benefits",
   dcpd: "Direct Compensation – Property Damage", uninsured: "Uninsured Automobile",
   collision: "Collision", comprehensive: "Comprehensive", all_perils: "All Perils",
-  specified_perils: "Specified Perils", loss_of_use: "Loss of Use", opcf27: "OPCF 27",
+  specified_perils: "Specified Perils", loss_of_use: "Loss of Use (OPCF 20)",
+  opcf27: "OPCF 27 – Non-Owned Auto Liability",
+  opcf_44: "OPCF 44 – Family Protection",
+  opcf_5a: "OPCF 5A – Permission to Rent or Lease",
+  opcf_43: "OPCF 43 – Waiver of Depreciation",
+  opcf_28a: "OPCF 28A – Excluded Driver",
+  conviction_protection: "Conviction Protection",
+  accident_forgiveness: "Accident Forgiveness",
 };
 
 const premiumDisplay = computed(() => {
   const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium ?? policy.value?.premium;
   return p != null ? fmtCurrency(Number(p)) : '—';
 });
-
-const SHORT_LABELS: Record<string, string> = {
-  tpl: "TPL", accident_benefits: "AB", dcpd: "DCPD", uninsured: "Unins.",
-  collision: "Coll.", comprehensive: "Comp.", all_perils: "All Perils",
-  specified_perils: "Spec. Perils", loss_of_use: "LOU", opcf27: "OPCF27",
-};
-
-function activeCoverages(vehicle: { coverages: AutoVehicleCoverage[] }) {
-  return (vehicle.coverages ?? []).filter((c) => !c.is_waived);
-}
-
-function coverageShortLabel(code: string) {
-  return SHORT_LABELS[code] ?? code;
-}
 
 function statusSeverity(s: string) {
   if (s === "active") return "success";
@@ -685,7 +668,12 @@ async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value
   const linkedId = mainPolicy.value?.id ?? policy.value?.linked_policy_id;
   binding.value = true;
   try {
-    if (!draftBindDefer.value && linkedId) {
+    if (draftBindDefer.value) {
+      // Mark as deferred so it leaves the pending list without a financial event
+      await autoApi.patchChangeFinancials(policy.value!.id, bindingLog.value.id, {
+        premium_type: "deferred",
+      });
+    } else if (linkedId) {
       const statementMonth = draftBindMonth.value
         ? toIso(draftBindMonth.value).slice(0, 7)
         : toIso(draftBindEffective.value).slice(0, 7);
@@ -708,6 +696,7 @@ async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value
     changeLogs.value = await autoApi.listChanges(policy.value!.id);
     if (linkedId) events.value = await policiesApi.listEvents({ policy_id: linkedId, per_page: 50 });
   } catch (err: unknown) {
+    console.error("[AutoPolicyDetailPage] bindDraft failed", err);
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to bind.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {

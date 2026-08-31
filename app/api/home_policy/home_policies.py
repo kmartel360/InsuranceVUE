@@ -1,4 +1,4 @@
-from flask import request, jsonify
+from flask import current_app, request, jsonify
 from datetime import date
 from app.extensions import db
 from app.api.home_policy import home_policy_bp
@@ -157,7 +157,12 @@ def bind_quote(policy_id):
         PolicyLifecycleService.issue(p, data, current_user)
     except PolicyLifecycleError as exc:
         db.session.rollback()
+        current_app.logger.warning("bind_quote policy=%s lifecycle error: %s", policy_id, exc)
         return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("bind_quote policy=%s unexpected error", policy_id)
+        return jsonify({"success": False, "error": "An unexpected error occurred while issuing the policy"}), 500
 
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_policy(p)})

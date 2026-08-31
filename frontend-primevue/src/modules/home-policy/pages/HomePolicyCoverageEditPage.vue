@@ -392,7 +392,8 @@ async function save() {
     await homeApi.save(policyId, form.value);
     toast.add({ severity: "success", summary: "Saved", life: 2000 });
     router.back();
-  } catch {
+  } catch (err: unknown) {
+    console.error("[HomePolicyCoverageEditPage] save failed", err);
     toast.add({ severity: "error", summary: "Save failed", life: 4000 });
   } finally {
     saving.value = false;
@@ -406,7 +407,8 @@ onMounted(async () => {
       form.value = { ...record.value.detail };
       mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
     }
-  } catch {
+  } catch (err: unknown) {
+    console.error("[HomePolicyCoverageEditPage] load failed", err);
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {
     loading.value = false;

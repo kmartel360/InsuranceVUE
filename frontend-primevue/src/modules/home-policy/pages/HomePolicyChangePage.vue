@@ -580,6 +580,7 @@ async function _doSave(): Promise<boolean> {
     await homeApi.save(policyId, form.value);
     return true;
   } catch (err: unknown) {
+    console.error("[HomePolicyChangePage] save coverage failed", err);
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save coverage.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
     return false;
@@ -625,6 +626,7 @@ async function commitWithBind() {
     showBindDialog.value = false;
     router.push(`/home-policy/${policyId}`);
   } catch (err: unknown) {
+    console.error("[HomePolicyChangePage] commitWithBind failed", err);
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to bind changes.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
@@ -642,7 +644,8 @@ onMounted(async () => {
       form.value = { ...record.value.detail };
       mortgageeQuery.value = record.value.detail.mortgagee_name ?? "";
     }
-  } catch {
+  } catch (err: unknown) {
+    console.error("[HomePolicyChangePage] load failed", err);
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {
     loading.value = false;

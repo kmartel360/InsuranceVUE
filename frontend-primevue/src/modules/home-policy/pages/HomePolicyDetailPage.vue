@@ -421,6 +421,7 @@ async function issueQuote() {
     toast.add({ severity: "success", summary: "Policy issued successfully", life: 3000 });
     events.value = await policiesApi.listEvents({ policy_id: policyId, per_page: 50 });
   } catch (err: unknown) {
+    console.error("[HomePolicyDetailPage] issueQuote failed", err);
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to issue policy.";
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
@@ -450,7 +451,8 @@ onMounted(async () => {
       if (record.value.policy.expiry_date)
         issueExpiry.value = new Date(record.value.policy.expiry_date + "T00:00:00");
     }
-  } catch {
+  } catch (err: unknown) {
+    console.error("[HomePolicyDetailPage] load failed", err);
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {
     loading.value = false;
