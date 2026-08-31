@@ -3,6 +3,7 @@ import os, tempfile
 from flask import request, jsonify
 from app.extensions import db
 from app.api.auto_policy import auto_policy_bp
+from app.auth import get_current_user
 import models
 
 
@@ -127,6 +128,191 @@ def delete_policy(policy_id):
     p.updated_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"success": True})
+
+
+@auto_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])
+def bind_quote(policy_id):
+    """Convert a quote AutoPolicy into an active bound policy.
+
+    Creates (or re-uses) the linked main Policy, then calls the NBS
+    issue lifecycle which stamps issued_at, creates the NBS PolicyEvent,
+    and runs commission calculations.
+    """
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+
+    auto_policy = models.AutoPolicy.query.get_or_404(policy_id)
+    if auto_policy.policy_status != "quote":
+        return jsonify({"success": False, "error": "Policy is not a quote"}), 400
+
+    data = request.get_json() or {}
+    current_user = get_current_user()
+
+    # Resolve branch / writing user from the current user
+    resolved_branch_id = None
+    resolved_user_id = None
+    if current_user:
+        resolved_branch_id = current_user.branch_id
+        resolved_user_id = current_user.id
+
+    main_policy = None
+    if auto_policy.linked_policy_id:
+        main_policy = models.Policy.query.get(auto_policy.linked_policy_id)
+
+    if not main_policy:
+        start = (date.fromisoformat(data["start_date"]) if data.get("start_date")
+                 else auto_policy.start_date or date.today())
+        expiry = (date.fromisoformat(data["expiry_date"]) if data.get("expiry_date")
+                  else auto_policy.expiry_date)
+        premium_val = (data.get("premium") if data.get("premium") is not None
+                       else auto_policy.premium)
+
+        main_policy = models.Policy(
+            client_customer_code=auto_policy.client_customer_code,
+            policy_number=auto_policy.policy_number,
+            policy_status="pending",
+            insurance_company_id=data.get("insurance_company_id") or auto_policy.insurance_company_id,
+            line_of_business_id=data.get("line_of_business_id"),
+            commission_agreement_id=data.get("commission_agreement_id"),
+            billing_type=data.get("billing_type", "company_bill"),
+            premium=premium_val,
+            latest_premium=premium_val,
+            start_date=start,
+            expiry_date=expiry,
+            term_type="NBS",
+            branch_id=resolved_branch_id,
+            writing_user_id=resolved_user_id,
+            auto_policy_id=auto_policy.id,
+        )
+        db.session.add(main_policy)
+        db.session.flush()
+        auto_policy.linked_policy_id = main_policy.id
+        db.session.flush()
+
+        # Add named insureds if provided
+        for mid in (data.get("named_insured_ids") or []):
+            db.session.add(models.PolicyInsured(
+                policy_id=main_policy.id,
+                member_id=mid,
+                role="named_insured",
+            ))
+        db.session.flush()
+
+    else:
+        # Update any provided fields onto the existing pending Policy
+        for field in ("insurance_company_id", "line_of_business_id",
+                      "commission_agreement_id", "billing_type"):
+            if data.get(field) is not None:
+                setattr(main_policy, field, data[field])
+        if data.get("premium") is not None:
+            main_policy.premium = data["premium"]
+            main_policy.latest_premium = data["premium"]
+        db.session.flush()
+
+    try:
+        PolicyLifecycleService.issue(main_policy, data, current_user)
+    except PolicyLifecycleError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": "Issue failed", "message": str(exc)}), 500
+
+    auto_policy.policy_status = "active"
+    auto_policy.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    return jsonify({"success": True, "data": _serialize_policy(auto_policy, include_vehicles=True, include_drivers=True)})
+
+
+@auto_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])
+def bind_quote(policy_id):
+    """Convert a quote AutoPolicy into an active bound policy.
+
+    Creates the linked main Policy record (if none exists), then runs the
+    NBS issue lifecycle to stamp issued_at, create the NBS event, and
+    calculate commission.  The AutoPolicy status is set to 'active'.
+    """
+    auto_p = models.AutoPolicy.query.get_or_404(policy_id)
+    if auto_p.policy_status != "quote":
+        return jsonify({"success": False, "error": "Policy is not a quote"}), 400
+
+    data = request.get_json() or {}
+    current_user = get_current_user()
+
+    # Resolve main Policy — create one if the quote has no linked Policy yet
+    main_policy = None
+    if auto_p.linked_policy_id:
+        main_policy = models.Policy.query.get(auto_p.linked_policy_id)
+
+    if not main_policy:
+        branch_id = current_user.branch_id if current_user else None
+        writing_user_id = current_user.id if current_user else None
+        if not branch_id and current_user:
+            from app.models import UserCommissionAgreement
+            uca = models.UserCommissionAgreement.query.filter_by(
+                user_id=current_user.id, is_active=True
+            ).order_by(models.UserCommissionAgreement.id.desc()).first()
+            if uca:
+                branch_id = uca.branch_id
+
+        start_date = date.fromisoformat(data["start_date"]) if data.get("start_date") else auto_p.start_date
+        expiry_date = date.fromisoformat(data["expiry_date"]) if data.get("expiry_date") else auto_p.expiry_date
+        premium = data.get("premium") if data.get("premium") is not None else auto_p.premium
+
+        main_policy = models.Policy(
+            client_customer_code=auto_p.client_customer_code,
+            policy_number=auto_p.policy_number,
+            policy_status="pending",
+            insurance_company_id=data.get("insurance_company_id") or auto_p.insurance_company_id,
+            line_of_business_id=data.get("line_of_business_id"),
+            commission_agreement_id=data.get("commission_agreement_id"),
+            premium=premium,
+            latest_premium=premium,
+            start_date=start_date,
+            expiry_date=expiry_date,
+            billing_type=data.get("billing_type", "company_bill"),
+            term_type="NBS",
+            branch_id=branch_id,
+            writing_user_id=writing_user_id,
+            # Link back to the AutoPolicy so the auto-create guard skips
+            auto_policy_id=auto_p.id,
+        )
+        db.session.add(main_policy)
+        db.session.flush()
+        auto_p.linked_policy_id = main_policy.id
+        db.session.flush()
+    else:
+        # Update mutable fields from the bind request
+        for field in ("insurance_company_id", "line_of_business_id", "commission_agreement_id", "billing_type"):
+            if data.get(field) is not None:
+                setattr(main_policy, field, data[field])
+        if data.get("premium") is not None:
+            main_policy.premium = data["premium"]
+            main_policy.latest_premium = data["premium"]
+        db.session.flush()
+
+    # Add named insureds when provided
+    named_insured_ids = data.get("named_insured_ids") or []
+    for mid in named_insured_ids:
+        if not models.PolicyInsured.query.filter_by(policy_id=main_policy.id, member_id=mid).first():
+            db.session.add(models.PolicyInsured(
+                policy_id=main_policy.id, member_id=mid, role="named_insured"
+            ))
+    db.session.flush()
+
+    # Issue the policy (creates NBS event, runs commission)
+    from app.services.policy.policy_lifecycle_service import PolicyLifecycleService, PolicyLifecycleError
+    try:
+        PolicyLifecycleService.issue(main_policy, data, current_user)
+    except PolicyLifecycleError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    auto_p.policy_status = "active"
+    auto_p.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    return jsonify({"success": True, "data": _serialize_policy(auto_p, include_vehicles=True, include_drivers=True)})
 
 
 @auto_policy_bp.route("/parse-quote", methods=["POST"])

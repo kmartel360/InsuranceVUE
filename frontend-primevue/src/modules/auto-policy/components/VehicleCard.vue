@@ -4,8 +4,8 @@
       <div class="flex items-center justify-between">
         <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">
           Vehicle {{ index + 1 }}
-          <span v-if="vehicle.year && vehicle.make && vehicle.model" class="text-xs text-surface-400 font-normal ml-2">
-            {{ vehicle.year }} {{ vehicle.make }} {{ vehicle.model }}
+          <span v-if="props.modelValue.year && props.modelValue.make && props.modelValue.model" class="text-xs text-surface-400 font-normal ml-2">
+            {{ props.modelValue.year }} {{ props.modelValue.make }} {{ props.modelValue.model }}
           </span>
         </span>
         <Button icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove vehicle'" @click="emit('remove')" />
@@ -17,35 +17,33 @@
       <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Year *</label>
-          <InputNumber :model-value="vehicle.year" :use-grouping="false" :min="1900" :max="2100" placeholder="2024" fluid @update:model-value="update('year', $event)" />
+          <InputNumber :model-value="props.modelValue.year" :use-grouping="false" :min="1900" :max="2100" placeholder="2024" fluid @update:model-value="update('year', $event)" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Make *</label>
-          <InputText :model-value="vehicle.make" placeholder="Honda" fluid @update:model-value="update('make', $event as string)" />
+          <InputText :model-value="props.modelValue.make" placeholder="Honda" fluid @update:model-value="update('make', $event as string)" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Model *</label>
-          <InputText :model-value="vehicle.model" placeholder="Civic" fluid @update:model-value="update('model', $event as string)" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Trim</label>
-          <InputText :model-value="vehicle.trim ?? ''" placeholder="EX-L" fluid @update:model-value="update('trim', $event || null)" />
+          <InputText :model-value="props.modelValue.model" placeholder="Civic" fluid @update:model-value="update('model', $event as string)" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">VIN</label>
-          <InputText :model-value="vehicle.vin ?? ''" placeholder="1HGBH41JXMN109186" fluid @update:model-value="update('vin', $event || null)" />
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Plate</label>
-          <InputText :model-value="vehicle.plate ?? ''" placeholder="ABCD 123" fluid @update:model-value="update('plate', $event || null)" />
+          <InputText
+            :model-value="props.modelValue.vin ?? ''"
+            placeholder="1HGBH41JXMN109186"
+            :maxlength="17"
+            fluid
+            @update:model-value="update('vin', ($event as string).slice(0, 17) || null)"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Ownership</label>
-          <Select :model-value="vehicle.ownership" :options="OWNERSHIP_OPTIONS" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="onOwnershipChange" />
+          <Select :model-value="props.modelValue.ownership" :options="OWNERSHIP_OPTIONS" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="onOwnershipChange" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Price</label>
-          <InputNumber :model-value="vehicle.purchase_price" mode="currency" currency="CAD" locale="en-CA" placeholder="$0.00" fluid @update:model-value="update('purchase_price', $event)" />
+          <InputNumber :model-value="props.modelValue.purchase_price" mode="currency" currency="CAD" locale="en-CA" placeholder="$0.00" fluid @update:model-value="update('purchase_price', $event)" />
         </div>
       </div>
 
@@ -53,57 +51,57 @@
       <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4 mb-4">
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Vehicle Use</label>
-          <Select :model-value="vehicle.use_code" :options="USE_CODES" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="update('use_code', $event)" />
+          <Select :model-value="props.modelValue.use_code" :options="USE_CODES" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="update('use_code', $event)" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Annual KM</label>
-          <InputNumber :model-value="vehicle.annual_km" :use-grouping="true" placeholder="20 000" fluid @update:model-value="update('annual_km', $event)" />
+          <InputNumber :model-value="props.modelValue.annual_km" :use-grouping="true" placeholder="20 000" fluid @update:model-value="update('annual_km', $event)" />
         </div>
         <div class="flex flex-col gap-1">
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">KM One-Way to Work</label>
-          <InputNumber :model-value="vehicle.km_one_way" :use-grouping="true" placeholder="25" fluid @update:model-value="update('km_one_way', $event)" />
+          <InputNumber :model-value="props.modelValue.km_one_way" :use-grouping="true" placeholder="25" fluid @update:model-value="update('km_one_way', $event)" />
         </div>
         <div class="flex items-center gap-2 pt-5">
-          <Checkbox :input-id="`comm-${uid}`" :model-value="vehicle.is_commercial ?? false" binary @update:model-value="update('is_commercial', $event)" />
+          <Checkbox :input-id="`comm-${uid}`" :model-value="props.modelValue.is_commercial ?? false" binary @update:model-value="update('is_commercial', $event)" />
           <label :for="`comm-${uid}`" class="text-sm text-surface-700 cursor-pointer select-none">Commercial Vehicle</label>
         </div>
       </div>
 
       <!-- Commercial details -->
-      <div v-if="vehicle.is_commercial" class="mb-4 p-3 bg-amber-50 rounded-lg border border-amber-200">
+      <div v-if="props.modelValue.is_commercial" class="mb-4 p-3 bg-amber-50 rounded-lg border border-amber-200">
         <p class="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-3">Commercial Details</p>
         <div class="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Use / Class</label>
-            <Select :model-value="vehicle.use_class" :options="USE_CLASS_OPTIONS" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="update('use_class', $event)" />
+            <Select :model-value="props.modelValue.use_class" :options="USE_CLASS_OPTIONS" option-label="label" option-value="value" placeholder="Select" fluid @update:model-value="update('use_class', $event)" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Pleasure Use %</label>
-            <InputNumber :model-value="vehicle.pleasure_pct" :min="0" :max="100" suffix="%" fluid @update:model-value="update('pleasure_pct', $event)" />
+            <InputNumber :model-value="props.modelValue.pleasure_pct" :min="0" :max="100" suffix="%" fluid @update:model-value="update('pleasure_pct', $event)" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Business Use %</label>
-            <InputNumber :model-value="vehicle.business_pct" :min="0" :max="100" suffix="%" fluid @update:model-value="update('business_pct', $event)" />
+            <InputNumber :model-value="props.modelValue.business_pct" :min="0" :max="100" suffix="%" fluid @update:model-value="update('business_pct', $event)" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Normal Radius (km)</label>
-            <InputNumber :model-value="vehicle.normal_radius" :use-grouping="false" placeholder="50" fluid @update:model-value="update('normal_radius', $event)" />
+            <InputNumber :model-value="props.modelValue.normal_radius" :use-grouping="false" placeholder="50" fluid @update:model-value="update('normal_radius', $event)" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Max Radius (km)</label>
-            <InputNumber :model-value="vehicle.max_radius" :use-grouping="false" placeholder="200" fluid @update:model-value="update('max_radius', $event)" />
+            <InputNumber :model-value="props.modelValue.max_radius" :use-grouping="false" placeholder="200" fluid @update:model-value="update('max_radius', $event)" />
           </div>
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">GVW (kg)</label>
-            <InputNumber :model-value="vehicle.gvw" :use-grouping="true" placeholder="3 500" fluid @update:model-value="update('gvw', $event)" />
+            <InputNumber :model-value="props.modelValue.gvw" :use-grouping="true" placeholder="3 500" fluid @update:model-value="update('gvw', $event)" />
           </div>
         </div>
       </div>
 
-      <!-- Lienholder -->
+      <!-- Lienholder / Financing from additional interests -->
       <div class="mt-1">
         <button
-          v-if="vehicle.ownership === 'owned'"
+          v-if="props.modelValue.ownership === 'owned'"
           type="button"
           class="flex items-center gap-1 text-xs text-primary hover:underline mb-2"
           @click="showLienholder = !showLienholder"
@@ -112,21 +110,27 @@
           Lienholder / Financing
         </button>
         <p v-else class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2">
-          {{ vehicle.ownership === 'leased' ? 'Lessor' : 'Lender' }} Details
+          {{ props.modelValue.ownership === 'leased' ? 'Lessor' : 'Lender' }} Details
         </p>
-        <div v-if="showLienholder || vehicle.ownership !== 'owned'" class="grid grid-cols-1 gap-3 md:grid-cols-3 pl-4 border-l-2 border-surface-200">
+        <div v-if="showLienholder || props.modelValue.ownership !== 'owned'" class="pl-4 border-l-2 border-surface-200">
           <div class="flex flex-col gap-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Name</label>
-            <InputText :model-value="vehicle.lienholder_name ?? ''" placeholder="TD Auto Finance" fluid @update:model-value="update('lienholder_name', $event || null)" />
+            <AutoComplete
+              :model-value="lienholderQuery"
+              :suggestions="lienholderSuggestions"
+              option-label="name"
+              placeholder="Search lender / lessor…"
+              fluid
+              force-selection
+              @complete="searchLienholders"
+              @item-select="onLienholderSelect"
+              @clear="clearLienholder"
+              @update:model-value="onLienholderInput"
+            />
           </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Address</label>
-            <InputText :model-value="vehicle.lienholder_address ?? ''" placeholder="123 Main St, Toronto ON" fluid @update:model-value="update('lienholder_address', $event || null)" />
-          </div>
-          <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Postal Code</label>
-            <InputText :model-value="vehicle.lienholder_postal ?? ''" placeholder="M5V 1A1" fluid @update:model-value="update('lienholder_postal', $event || null)" />
-          </div>
+          <p v-if="props.modelValue.lienholder_address" class="text-xs text-surface-500 mt-1 ml-1">
+            {{ props.modelValue.lienholder_address }}<span v-if="props.modelValue.lienholder_postal"> · {{ props.modelValue.lienholder_postal }}</span>
+          </p>
         </div>
       </div>
 
@@ -135,13 +139,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import Card from "primevue/card";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
+import AutoComplete from "primevue/autocomplete";
+import { api } from "@/services/api";
 import type { AutoVehicle } from "@/services/autoApi";
 import { COVERAGE_META } from "@/services/autoApi";
 
@@ -153,7 +159,48 @@ const emit = defineEmits<{
 
 const uid = Math.random().toString(36).slice(2, 8);
 const showLienholder = ref(!!props.modelValue.lienholder_name);
-const vehicle = props.modelValue;
+
+interface LienholderOption { id: number; name: string; address1?: string | null; address2?: string | null; postal_code?: string | null }
+const lienholderSuggestions = ref<LienholderOption[]>([]);
+
+// Show the current lienholder name as the query value
+const lienholderQuery = computed(() => props.modelValue.lienholder_name ?? "");
+
+async function searchLienholders(event: { query: string }) {
+  try {
+    const res = await api.get("/additional-interests", { params: { search: event.query, per_page: 20 } });
+    lienholderSuggestions.value = res.data.data ?? res.data;
+  } catch {
+    lienholderSuggestions.value = [];
+  }
+}
+
+function onLienholderSelect(event: { value: LienholderOption }) {
+  const c = event.value;
+  const addressParts = [c.address1, c.address2].filter(Boolean).join(", ");
+  emit("update:modelValue", {
+    ...props.modelValue,
+    lienholder_name: c.name,
+    lienholder_address: addressParts || null,
+    lienholder_postal: c.postal_code ?? null,
+  });
+}
+
+function clearLienholder() {
+  emit("update:modelValue", {
+    ...props.modelValue,
+    lienholder_name: null,
+    lienholder_address: null,
+    lienholder_postal: null,
+  });
+}
+
+function onLienholderInput(val: unknown) {
+  // Allow free-text entry — store raw string if user types instead of selecting
+  if (typeof val === "string") {
+    emit("update:modelValue", { ...props.modelValue, lienholder_name: val || null });
+  }
+}
 
 const OWNERSHIP_OPTIONS = [
   { value: "owned",    label: "Owned" },
@@ -178,7 +225,6 @@ function update<K extends keyof AutoVehicle>(key: K, val: AutoVehicle[K]) {
 
 function onOwnershipChange(val: string) {
   const updated = { ...props.modelValue, ownership: val };
-  // auto-enable OPCF 5A when leased
   if (updated.coverages) {
     updated.coverages = updated.coverages.map((c) => {
       const meta = COVERAGE_META.find((m) => m.code === c.coverage_code);

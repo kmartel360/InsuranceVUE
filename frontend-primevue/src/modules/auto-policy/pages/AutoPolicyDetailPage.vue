@@ -23,12 +23,22 @@
         </div>
         <Tag :severity="statusSeverity(policy.policy_status)" :value="policy.policy_status" class="ml-2" />
       </div>
-      <Button
-        icon="pi pi-pencil"
-        label="Make a Change"
-        size="small"
-        @click="router.push(`/auto-policies/${policy.id}/change`)"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          v-if="policy.policy_status === 'quote'"
+          icon="pi pi-check-circle"
+          label="Issue Policy"
+          size="small"
+          @click="showBindDialog = true"
+        />
+        <Button
+          v-else
+          icon="pi pi-pencil"
+          label="Make a Change"
+          size="small"
+          @click="router.push(`/auto-policies/${policy.id}/change`)"
+        />
+      </div>
     </div>
 
     <!-- KPI strip: prefer main Policy data when available -->
@@ -94,7 +104,6 @@
           :value="policy.vehicles ?? []"
           size="small"
           class="text-xs"
-          expandable-row-groups
           v-model:expanded-rows="expandedVehicles"
           data-key="vehicle_uuid"
         >
@@ -103,17 +112,16 @@
           <Column header="Vehicle">
             <template #body="{ data }">
               <span class="font-semibold text-surface-900">{{ data.year }} {{ data.make }} {{ data.model }}</span>
-              <span v-if="data.trim" class="text-surface-500 ml-1">{{ data.trim }}</span>
             </template>
           </Column>
-          <Column field="vin" header="VIN">
+          <Column header="VIN">
             <template #body="{ data }"><span class="text-surface-700">{{ data.vin ?? '—' }}</span></template>
           </Column>
-          <Column field="plate" header="Plate">
-            <template #body="{ data }"><span class="text-surface-700">{{ data.plate ?? '—' }}</span></template>
-          </Column>
-          <Column field="use_code" header="Use">
+          <Column header="Use">
             <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.use_code ?? '—' }}</span></template>
+          </Column>
+          <Column header="Ownership">
+            <template #body="{ data }"><span class="text-surface-500 capitalize">{{ data.ownership ?? '—' }}</span></template>
           </Column>
           <Column header="Active Coverages">
             <template #body="{ data }">
@@ -129,14 +137,26 @@
             </template>
           </Column>
           <template #expansion="{ data }">
-            <div class="px-4 py-3 bg-surface-50">
-              <DataTable :value="data.coverages ?? []" size="small" class="text-xs">
+            <div class="px-4 py-3 bg-surface-50 space-y-4">
+              <!-- Vehicle details grid -->
+              <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                <div v-if="data.purchase_price"><span class="text-surface-400">Purchase Price</span><br><span class="font-semibold text-surface-900">{{ fmtCurrency(data.purchase_price) }}</span></div>
+                <div v-if="data.annual_km"><span class="text-surface-400">Annual KM</span><br><span class="text-surface-700">{{ data.annual_km?.toLocaleString() }}</span></div>
+                <div v-if="data.km_one_way"><span class="text-surface-400">KM One-Way</span><br><span class="text-surface-700">{{ data.km_one_way }}</span></div>
+                <div v-if="data.is_commercial"><span class="text-surface-400">Commercial</span><br><Tag value="Yes" severity="warn" /></div>
+                <div v-if="data.use_class"><span class="text-surface-400">Use Class</span><br><span class="text-surface-700">Class {{ data.use_class }}</span></div>
+                <div v-if="data.pleasure_pct != null"><span class="text-surface-400">Pleasure %</span><br><span class="text-surface-700">{{ data.pleasure_pct }}%</span></div>
+                <div v-if="data.business_pct != null"><span class="text-surface-400">Business %</span><br><span class="text-surface-700">{{ data.business_pct }}%</span></div>
+                <div v-if="data.normal_radius"><span class="text-surface-400">Normal Radius</span><br><span class="text-surface-700">{{ data.normal_radius }} km</span></div>
+                <div v-if="data.max_radius"><span class="text-surface-400">Max Radius</span><br><span class="text-surface-700">{{ data.max_radius }} km</span></div>
+                <div v-if="data.gvw"><span class="text-surface-400">GVW</span><br><span class="text-surface-700">{{ data.gvw?.toLocaleString() }} kg</span></div>
+                <div v-if="data.lienholder_name"><span class="text-surface-400">Lender / Lessor</span><br><span class="font-semibold text-surface-900">{{ data.lienholder_name }}</span><span v-if="data.lienholder_postal" class="text-surface-500 ml-1">{{ data.lienholder_postal }}</span></div>
+              </div>
+              <!-- Coverages sub-table -->
+              <DataTable :value="data.coverages?.filter((c: AutoVehicleCoverage) => !c.is_waived) ?? []" size="small" class="text-xs">
                 <Column header="Coverage">
                   <template #body="{ data: c }">
-                    <span :class="c.is_waived ? 'text-surface-400 line-through' : 'font-semibold text-surface-900'">
-                      {{ COVERAGE_LABELS[c.coverage_code] ?? c.coverage_code }}
-                    </span>
-                    <Tag v-if="c.is_waived" value="Waived" severity="secondary" class="ml-2 text-xs" />
+                    <span class="font-semibold text-surface-900">{{ COVERAGE_LABELS[c.coverage_code] ?? c.coverage_code }}</span>
                   </template>
                 </Column>
                 <Column header="Limit">
@@ -165,23 +185,32 @@
         </span>
       </template>
       <template #content>
-        <DataTable :value="policy.drivers ?? []" size="small" class="text-xs">
+        <DataTable
+          :value="policy.drivers ?? []"
+          size="small"
+          class="text-xs"
+          v-model:expanded-rows="expandedDrivers"
+          data-key="id"
+        >
           <template #empty><span class="text-surface-400">No drivers on record. Use Make a Change to add drivers.</span></template>
+          <Column expander style="width: 40px" />
           <Column header="Name">
             <template #body="{ data }">
               <span class="font-semibold text-surface-900">{{ data.first_name }} {{ data.last_name }}</span>
             </template>
           </Column>
-          <Column field="date_of_birth" header="DOB">
+          <Column header="DOB">
             <template #body="{ data }"><span class="text-surface-700">{{ data.date_of_birth ?? '—' }}</span></template>
           </Column>
-          <Column field="licence_class" header="Class">
-            <template #body="{ data }"><span class="text-surface-700">{{ data.licence_class ?? '—' }}</span></template>
+          <Column header="Licence">
+            <template #body="{ data }">
+              <span class="text-surface-700">{{ [data.licence_class, data.licence_province].filter(Boolean).join(' · ') || '—' }}</span>
+            </template>
           </Column>
-          <Column field="licence_number" header="Licence #">
+          <Column header="Licence #">
             <template #body="{ data }"><span class="text-surface-700">{{ data.licence_number ?? '—' }}</span></template>
           </Column>
-          <Column field="role" header="Role">
+          <Column header="Role">
             <template #body="{ data }">
               <Tag
                 :severity="data.role === 'principal' ? 'info' : data.role === 'excluded' ? 'danger' : 'secondary'"
@@ -189,6 +218,68 @@
               />
             </template>
           </Column>
+          <template #expansion="{ data }">
+            <div class="px-4 py-3 bg-surface-50 space-y-4">
+              <!-- Identity & background -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Identity</p>
+                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                  <div v-if="data.gender"><span class="text-surface-400">Gender</span><br><span class="text-surface-700 capitalize">{{ data.gender }}</span></div>
+                  <div v-if="data.marital_status"><span class="text-surface-400">Marital Status</span><br><span class="text-surface-700 capitalize">{{ data.marital_status }}</span></div>
+                  <div v-if="data.relationship"><span class="text-surface-400">Relationship</span><br><span class="text-surface-700">{{ data.relationship }}</span></div>
+                  <div v-if="data.occupation"><span class="text-surface-400">Occupation</span><br><span class="text-surface-700">{{ data.occupation }}</span></div>
+                  <div v-if="data.retired"><span class="text-surface-400">Status</span><br><Tag value="Retired" severity="secondary" /></div>
+                </div>
+              </div>
+              <!-- Licence history -->
+              <div>
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Licence</p>
+                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-4">
+                  <div v-if="data.g1_date"><span class="text-surface-400">G1 Date</span><br><span class="text-surface-700">{{ data.g1_date }}</span></div>
+                  <div v-if="data.g2_date"><span class="text-surface-400">G2 Date</span><br><span class="text-surface-700">{{ data.g2_date }}</span></div>
+                  <div v-if="data.g_date"><span class="text-surface-400">G Date</span><br><span class="text-surface-700">{{ data.g_date }}</span></div>
+                  <div v-if="data.years_licensed"><span class="text-surface-400">Years Licensed</span><br><span class="text-surface-700">{{ data.years_licensed }}</span></div>
+                  <div v-if="data.drivers_training"><span class="text-surface-400">Training</span><br><Tag value="Completed" severity="success" /></div>
+                </div>
+              </div>
+              <!-- Insurance history -->
+              <div v-if="data.current_carrier || data.continuously_insured_since || data.current_company_since">
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Insurance History</p>
+                <div class="grid grid-cols-2 gap-x-6 gap-y-1 md:grid-cols-3">
+                  <div v-if="data.current_carrier"><span class="text-surface-400">Current Carrier</span><br><span class="text-surface-700">{{ data.current_carrier }}</span></div>
+                  <div v-if="data.continuously_insured_since"><span class="text-surface-400">Insured Since</span><br><span class="text-surface-700">{{ data.continuously_insured_since }}</span></div>
+                  <div v-if="data.current_company_since"><span class="text-surface-400">With Current Co. Since</span><br><span class="text-surface-700">{{ data.current_company_since }}</span></div>
+                </div>
+              </div>
+              <!-- Convictions -->
+              <div v-if="data.convictions?.length">
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Convictions</p>
+                <DataTable :value="data.convictions" size="small" class="text-xs">
+                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                  <Column header="Type"><template #body="{ data: r }"><span class="text-surface-700">{{ r.conviction_type ?? '—' }}</span></template></Column>
+                  <Column header="Severity"><template #body="{ data: r }"><span class="text-surface-500">{{ r.severity ?? '—' }}</span></template></Column>
+                </DataTable>
+              </div>
+              <!-- Claims -->
+              <div v-if="data.claims?.length">
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Claims</p>
+                <DataTable :value="data.claims" size="small" class="text-xs">
+                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                  <Column header="At Fault"><template #body="{ data: r }"><Tag :value="r.at_fault ? 'Yes' : 'No'" :severity="r.at_fault ? 'danger' : 'secondary'" /></template></Column>
+                  <Column header="Description"><template #body="{ data: r }"><span class="text-surface-500">{{ r.description ?? '—' }}</span></template></Column>
+                </DataTable>
+              </div>
+              <!-- Lapses -->
+              <div v-if="data.lapses?.length">
+                <p class="text-xs font-semibold text-surface-400 uppercase tracking-wider mb-2">Coverage Lapses</p>
+                <DataTable :value="data.lapses" size="small" class="text-xs">
+                  <Column header="Date"><template #body="{ data: r }"><span class="text-surface-700">{{ r.date ?? '—' }}</span></template></Column>
+                  <Column header="Duration (months)"><template #body="{ data: r }"><span class="text-surface-700">{{ r.duration_months ?? '—' }}</span></template></Column>
+                  <Column header="Reinstated"><template #body="{ data: r }"><span class="text-surface-500">{{ r.reinstate_date ?? '—' }}</span></template></Column>
+                </DataTable>
+              </div>
+            </div>
+          </template>
         </DataTable>
       </template>
     </Card>
@@ -352,6 +443,96 @@
       />
     </template>
   </Dialog>
+
+  <!-- Issue Quote dialog (only shown for policy_status='quote') -->
+  <Dialog
+    v-model:visible="showIssueDialog"
+    header="Issue Policy"
+    :style="{ width: '520px' }"
+    modal
+    @hide="resetIssueDraft"
+  >
+    <div class="space-y-4 pt-1">
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurer *</label>
+          <Select
+            v-model="issueInsurerId"
+            :options="issueInsurers"
+            option-label="name"
+            option-value="id"
+            placeholder="Select insurer"
+            class="w-full"
+          />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Line of Business *</label>
+          <Select
+            v-model="issueLobId"
+            :options="issueLobs"
+            option-label="name"
+            option-value="id"
+            placeholder="Select LOB"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
+          <DatePicker v-model="issueEffective" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expiry Date</label>
+          <DatePicker v-model="issueExpiry" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Annual Premium</label>
+          <InputNumber v-model="issuePremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Billing Type</label>
+          <Select
+            v-model="issueBillingType"
+            :options="[{ label: 'Direct Bill', value: 'company_bill' }, { label: 'Agency Bill', value: 'agency_bill' }]"
+            option-label="label"
+            option-value="value"
+            class="w-full"
+          />
+        </div>
+      </div>
+
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Date</label>
+          <DatePicker v-model="issueTxnDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
+          <DatePicker v-model="issueStmtMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+        <InputText v-model="issueNotes" placeholder="Optional notes" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showIssueDialog = false" />
+      <Button
+        label="Issue Policy"
+        icon="pi pi-check"
+        :loading="issuing"
+        :disabled="!issueInsurerId || !issueLobId"
+        @click="issueQuote"
+      />
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -371,7 +552,7 @@ import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Checkbox from "primevue/checkbox";
-import { autoApi, type AutoPolicy, type AutoVehicleCoverage, type AutoChangeLog } from "@/services/autoApi";
+import { autoApi, type AutoPolicy, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 
 const route = useRoute();
@@ -388,6 +569,7 @@ const eventsLoading = ref(true);
 const events = ref<PolicyEvent[]>([]);
 const changeLogs = ref<AutoChangeLog[]>([]);
 const expandedVehicles = ref<Record<string, boolean>>({});
+const expandedDrivers = ref<Record<string, boolean>>({});
 
 // ── Bind-draft dialog state ────────────────────────────────────────────────
 const showBindDialog = ref(false);
@@ -400,6 +582,23 @@ const draftBindPremium = ref<number | null>(null);
 const draftBindMonth = ref<Date | null>(null);
 const draftBindNotes = ref("");
 const deletingDraft = ref<number | null>(null);
+
+// ── Issue-quote dialog state ──────────────────────────────────────────────────
+const showIssueDialog = ref(false);
+const issuing = ref(false);
+const issueInsurerId = ref<number | null>(null);
+const issueLobId = ref<number | null>(null);
+const issueEffective = ref<Date | null>(null);
+const issueExpiry = ref<Date | null>(null);
+const issuePremium = ref<number | null>(null);
+const issueBillingType = ref("company_bill");
+const issueTxnDate = ref<Date | null>(null);
+const issueStmtMonth = ref<Date | null>(null);
+const issueNotes = ref("");
+
+interface LookupItem { id: number; name: string }
+const issueInsurers = ref<LookupItem[]>([]);
+const issueLobs = ref<LookupItem[]>([]);
 
 const TXN_TYPES = [
   { label: "Policy Change (PCH)", value: "PCH" },
@@ -440,6 +639,7 @@ function coverageShortLabel(code: string) {
 function statusSeverity(s: string) {
   if (s === "active") return "success";
   if (s === "cancelled") return "danger";
+  if (s === "quote") return "warn";
   return "secondary";
 }
 
@@ -529,7 +729,61 @@ function discardDraft(log: AutoChangeLog) {
   });
 }
 
+function resetIssueDraft() {
+  issueInsurerId.value = null;
+  issueLobId.value = null;
+  issueEffective.value = null;
+  issueExpiry.value = null;
+  issuePremium.value = null;
+  issueBillingType.value = "company_bill";
+  issueTxnDate.value = null;
+  issueStmtMonth.value = null;
+  issueNotes.value = "";
+}
+
+async function issueQuote() {
+  if (!policy.value || !issueInsurerId.value || !issueLobId.value) return;
+  issuing.value = true;
+  try {
+    const payload: BindQuotePayload = {
+      insurance_company_id: issueInsurerId.value,
+      line_of_business_id: issueLobId.value,
+      billing_type: issueBillingType.value,
+      premium: issuePremium.value ?? undefined,
+      start_date: issueEffective.value ? toIso(issueEffective.value) : policy.value.start_date,
+      expiry_date: issueExpiry.value ? toIso(issueExpiry.value) : (policy.value.expiry_date ?? undefined),
+      transaction_date: issueTxnDate.value ? toIso(issueTxnDate.value) : undefined,
+      statement_month: issueStmtMonth.value ? toIso(issueStmtMonth.value).slice(0, 7) : undefined,
+      notes: issueNotes.value || undefined,
+    };
+    const updated = await autoApi.bindQuote(policy.value.id, payload);
+    policy.value = updated;
+    // reload main policy record now that it exists
+    if (updated.linked_policy_id) {
+      try { mainPolicy.value = await policiesApi.get(updated.linked_policy_id); } catch { /**/ }
+      try { events.value = await policiesApi.listEvents({ policy_id: updated.linked_policy_id, per_page: 50 }); } catch { /**/ }
+    }
+    showIssueDialog.value = false;
+    toast.add({ severity: "success", summary: "Policy issued successfully", life: 3000 });
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to issue policy.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    issuing.value = false;
+  }
+}
+
 onMounted(async () => {
+  // Load lookup lists needed by the Issue Quote dialog
+  try {
+    const [ins, lobs] = await Promise.all([
+      import("@/services/api").then(({ api: a }) => a.get("/insurance-companies/").then((r: { data: { data?: LookupItem[] } & LookupItem[] }) => (r.data as { data?: LookupItem[] }).data ?? r.data as unknown as LookupItem[])),
+      import("@/services/api").then(({ api: a }) => a.get("/policy-types/").then((r: { data: { data?: LookupItem[] } & LookupItem[] }) => (r.data as { data?: LookupItem[] }).data ?? r.data as unknown as LookupItem[])),
+    ]);
+    issueInsurers.value = ins;
+    issueLobs.value = lobs;
+  } catch { /* non-fatal */ }
+
   try {
     policy.value = await autoApi.getPolicy(policyId);
   } catch {
@@ -537,6 +791,14 @@ onMounted(async () => {
     return;
   } finally {
     loading.value = false;
+  }
+
+  // Pre-fill issue dialog with existing AutoPolicy values
+  if (policy.value) {
+    issueInsurerId.value = policy.value.insurance_company_id ?? null;
+    issuePremium.value = policy.value.premium ?? null;
+    if (policy.value.start_date) issueEffective.value = new Date(policy.value.start_date);
+    if (policy.value.expiry_date) issueExpiry.value = new Date(policy.value.expiry_date);
   }
 
   // Load main Policy for financial data, insureds, transactions

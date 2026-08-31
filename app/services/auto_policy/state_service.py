@@ -144,8 +144,8 @@ class AutoPolicyStateService:
         """Return a human-readable list of changes between two snapshots."""
         summary = []
 
-        before_vehicles = {v["vehicle_uuid"]: v for v in before.get("vehicles", [])}
-        after_vehicles = {v["vehicle_uuid"]: v for v in after.get("vehicles", [])}
+        before_vehicles = {v["vehicle_uuid"]: v for v in before.get("vehicles", []) if v.get("vehicle_uuid")}
+        after_vehicles = {v.get("vehicle_uuid") or str(uuid.uuid4()): v for v in after.get("vehicles", [])}
 
         for vuuid, av in after_vehicles.items():
             label = f"{av['year']} {av['make']} {av['model']}"

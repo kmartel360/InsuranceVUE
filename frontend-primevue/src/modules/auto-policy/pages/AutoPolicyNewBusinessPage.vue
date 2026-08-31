@@ -286,15 +286,24 @@
           size="small"
           @click="goNext"
         />
-        <Button
-          v-else
-          label="Bind Policy"
-          icon="pi pi-check"
-          icon-pos="right"
-          size="small"
-          :loading="saving"
-          @click="submit"
-        />
+        <template v-else>
+          <Button
+            label="Save as Quote"
+            icon="pi pi-bookmark"
+            size="small"
+            severity="secondary"
+            :loading="saving"
+            @click="saveAsQuote"
+          />
+          <Button
+            label="Bind Policy"
+            icon="pi pi-check"
+            icon-pos="right"
+            size="small"
+            :loading="saving"
+            @click="submit"
+          />
+        </template>
       </div>
     </div>
   </div>
@@ -543,6 +552,28 @@ async function onImportPolicy(evt: Event) {
     toast.add({ severity: "error", summary: "Failed to parse PDF", life: 4000 });
   } finally {
     importing.value = false;
+  }
+}
+
+async function saveAsQuote() {
+  if (validationErrors.value.length) {
+    toast.add({ severity: "warn", summary: "Please fix the errors before saving.", life: 4000 });
+    return;
+  }
+  saving.value = true;
+  try {
+    const created = await autoApi.createFull(
+      { ...policy.value, client_customer_code: linkedCustomerCode ?? null, policy_status: "quote" } as AutoPolicyPayload,
+      vehicles.value,
+      drivers.value,
+    );
+    toast.add({ severity: "success", summary: "Quote saved", life: 3000 });
+    router.push(`/auto-policies/${created.id}`);
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save quote.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    saving.value = false;
   }
 }
 

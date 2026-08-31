@@ -140,6 +140,7 @@ const statusFilter = ref<string | null>(null);
 const currentPage = ref(1);
 
 const STATUS_OPTIONS = [
+  { value: "quote",     label: "Quote" },
   { value: "active",    label: "Active" },
   { value: "cancelled", label: "Cancelled" },
   { value: "expired",   label: "Expired" },
@@ -175,6 +176,7 @@ function onPage(e: { page: number }) {
 function statusSeverity(status: string) {
   if (status === "active") return "success";
   if (status === "cancelled") return "danger";
+  if (status === "quote") return "warn";
   return "secondary";
 }
 

@@ -241,6 +241,7 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
 
 export function newVehicle(): AutoVehicle {
   return {
+    vehicle_uuid: crypto.randomUUID(),
     year: null,
     make: "",
     model: "",
@@ -400,6 +401,25 @@ async function deleteChange(policyId: number, logId: number): Promise<void> {
   await api.delete(`/auto-policy/${policyId}/changes/${logId}`);
 }
 
+export interface BindQuotePayload {
+  insurance_company_id?: number | null | undefined;
+  line_of_business_id?: number | null | undefined;
+  commission_agreement_id?: number | null | undefined;
+  billing_type?: string | undefined;
+  premium?: number | null | undefined;
+  start_date?: string | undefined;
+  expiry_date?: string | undefined;
+  transaction_date?: string | undefined;
+  statement_month?: string | undefined;
+  notes?: string | undefined;
+  named_insured_ids?: number[] | undefined;
+}
+
+async function bindQuote(policyId: number, payload: BindQuotePayload): Promise<AutoPolicy> {
+  const { data } = await api.post(`/auto-policy/${policyId}/bind`, payload);
+  return data.data;
+}
+
 /** Creates policy then sequentially adds all vehicles (with coverages) and drivers. */
 async function createFull(
   policyPayload: AutoPolicyPayload,
@@ -490,6 +510,7 @@ export const autoApi = {
   recordTransaction,
   patchChangeFinancials,
   deleteChange,
+  bindQuote,
   createFull,
   parseQuote,
 };
