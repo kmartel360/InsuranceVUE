@@ -1,0 +1,194 @@
+<template>
+  <div v-if="loading" class="flex justify-center py-20"><ProgressSpinner /></div>
+
+  <div v-else-if="!policy" class="text-center py-20 text-surface-400">
+    <i class="pi pi-exclamation-circle text-4xl mb-3 block" />
+    <p class="text-sm m-0">Policy not found.</p>
+    <Button label="Back" size="small" severity="secondary" class="mt-4" @click="router.back()" />
+  </div>
+
+  <div v-else>
+    <!-- Header -->
+    <div class="flex items-start justify-between mb-6">
+      <div>
+        <div class="flex items-center gap-3">
+          <Button icon="pi pi-arrow-left" text rounded severity="secondary" size="small" @click="router.back()" />
+          <div>
+            <h2 class="text-2xl font-bold text-surface-900 m-0">Edit Assets</h2>
+            <p class="text-sm text-surface-500 m-0 mt-0.5">{{ policy.policy_number }} · {{ policy.insured_name }}</p>
+          </div>
+        </div>
+        <p class="text-sm text-surface-400 m-0 mt-2 ml-11">
+          Changes here update the policy's vehicles and drivers directly — no change log or transaction is created.
+        </p>
+      </div>
+      <Button
+        label="Save"
+        icon="pi pi-check"
+        :loading="saving"
+        @click="save"
+      />
+    </div>
+
+    <!-- Tabs -->
+    <Tabs v-model:value="activeTab">
+      <TabList>
+        <Tab value="vehicles">
+          Vehicles
+          <span class="ml-1 text-xs text-surface-400">({{ vehicles.length }})</span>
+        </Tab>
+        <Tab value="drivers">
+          Drivers
+          <span class="ml-1 text-xs text-surface-400">({{ drivers.length }})</span>
+        </Tab>
+        <Tab value="coverages">Coverages</Tab>
+      </TabList>
+
+      <TabPanels>
+        <!-- Vehicles tab -->
+        <TabPanel value="vehicles" class="pt-4">
+          <div class="space-y-4">
+            <VehicleCard
+              v-for="(v, i) in vehicles"
+              :key="v.vehicle_uuid ?? i"
+              :model-value="v"
+              :index="i"
+              @update:model-value="vehicles[i] = $event"
+              @remove="removeVehicle(i)"
+            />
+          </div>
+          <Button
+            label="Add Vehicle"
+            icon="pi pi-plus"
+            severity="secondary"
+            outlined
+            size="small"
+            class="mt-4"
+            @click="addVehicle"
+          />
+        </TabPanel>
+
+        <!-- Drivers tab -->
+        <TabPanel value="drivers" class="pt-4">
+          <div class="space-y-4">
+            <DriverCard
+              v-for="(d, i) in drivers"
+              :key="d.id ?? i"
+              :model-value="d"
+              :index="i"
+              :vehicles="vehicles"
+              @update:model-value="drivers[i] = $event"
+              @remove="removeDriver(i)"
+            />
+          </div>
+          <Button
+            label="Add Driver"
+            icon="pi pi-plus"
+            severity="secondary"
+            outlined
+            size="small"
+            class="mt-4"
+            @click="addDriver"
+          />
+        </TabPanel>
+
+        <!-- Coverages tab -->
+        <TabPanel value="coverages" class="pt-4">
+          <div v-if="vehicles.length === 0" class="text-center py-10 text-surface-400 text-sm">
+            No vehicles on this policy. Add a vehicle first.
+          </div>
+          <div v-else class="space-y-4">
+            <VehicleCoverageGrid
+              v-for="(v, i) in vehicles"
+              :key="v.vehicle_uuid ?? i"
+              :vehicle="v"
+              :vehicle-idx="i"
+              :model-value="v.coverages"
+              @update:model-value="vehicles[i] = { ...vehicles[i], coverages: $event }"
+              @update:vehicle="vehicles[i] = $event"
+            />
+          </div>
+        </TabPanel>
+      </TabPanels>
+    </Tabs>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useToast } from "primevue/usetoast";
+import Button from "primevue/button";
+import ProgressSpinner from "primevue/progressspinner";
+import Tabs from "primevue/tabs";
+import TabList from "primevue/tablist";
+import Tab from "primevue/tab";
+import TabPanels from "primevue/tabpanels";
+import TabPanel from "primevue/tabpanel";
+import VehicleCard from "../components/VehicleCard.vue";
+import DriverCard from "../components/DriverCard.vue";
+import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
+import {
+  autoApi,
+  newVehicle,
+  newDriver,
+  defaultCoverages,
+  type AutoPolicy,
+  type AutoVehicle,
+  type AutoDriver,
+} from "@/services/autoApi";
+
+const route = useRoute();
+const router = useRouter();
+const toast = useToast();
+
+const policyId = Number(route.params.id);
+const policy = ref<AutoPolicy | null>(null);
+const loading = ref(true);
+const saving = ref(false);
+const activeTab = ref("vehicles");
+
+const vehicles = ref<AutoVehicle[]>([]);
+const drivers = ref<AutoDriver[]>([]);
+
+function addVehicle() { vehicles.value.push(newVehicle()); }
+function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
+function addDriver() { drivers.value.push(newDriver()); }
+function removeDriver(i: number) { drivers.value.splice(i, 1); }
+
+async function save() {
+  saving.value = true;
+  try {
+    const updated = await autoApi.updateAssets(policyId, vehicles.value, drivers.value);
+    policy.value = updated;
+    vehicles.value = updated.vehicles?.map((v) => ({
+      ...v,
+      coverages: v.coverages?.length ? v.coverages : defaultCoverages(),
+    })) ?? [];
+    drivers.value = updated.drivers ?? [];
+    toast.add({ severity: "success", summary: "Assets saved", life: 3000 });
+    router.push(`/auto-policies/${policyId}`);
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to save.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    saving.value = false;
+  }
+}
+
+onMounted(async () => {
+  try {
+    const p = await autoApi.getPolicy(policyId);
+    policy.value = p;
+    vehicles.value = p.vehicles?.map((v) => ({
+      ...v,
+      coverages: v.coverages?.length ? v.coverages : defaultCoverages(),
+    })) ?? [];
+    drivers.value = p.drivers ?? [];
+  } catch {
+    toast.add({ severity: "error", summary: "Policy not found", life: 3000 });
+  } finally {
+    loading.value = false;
+  }
+});
+</script>

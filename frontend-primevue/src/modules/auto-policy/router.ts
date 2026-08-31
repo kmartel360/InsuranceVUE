@@ -25,6 +25,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import("./pages/AutoPolicyChangePage.vue"),
     meta: { title: "Policy Change" },
   },
+  {
+    path: "auto-policies/:id/assets",
+    name: "auto-policy-assets",
+    component: () => import("./pages/AutoPolicyAssetsPage.vue"),
+    meta: { title: "Edit Assets" },
+  },
 ];
 
 export default routes;

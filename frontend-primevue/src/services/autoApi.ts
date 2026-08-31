@@ -420,6 +420,15 @@ async function bindQuote(policyId: number, payload: BindQuotePayload): Promise<A
   return data.data;
 }
 
+async function updateAssets(
+  policyId: number,
+  vehicles: AutoVehicle[],
+  drivers: AutoDriver[],
+): Promise<AutoPolicy> {
+  const { data } = await api.put(`/auto-policy/${policyId}/assets`, { vehicles, drivers });
+  return data.data;
+}
+
 /** Creates policy then sequentially adds all vehicles (with coverages) and drivers. */
 async function createFull(
   policyPayload: AutoPolicyPayload,
@@ -511,6 +520,7 @@ export const autoApi = {
   patchChangeFinancials,
   deleteChange,
   bindQuote,
+  updateAssets,
   createFull,
   parseQuote,
 };

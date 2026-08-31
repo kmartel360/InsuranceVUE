@@ -31,13 +31,21 @@
           size="small"
           @click="showBindDialog = true"
         />
-        <Button
-          v-else
-          icon="pi pi-pencil"
-          label="Make a Change"
-          size="small"
-          @click="router.push(`/auto-policies/${policy.id}/change`)"
-        />
+        <template v-else>
+          <Button
+            icon="pi pi-database"
+            label="Edit Assets"
+            size="small"
+            severity="secondary"
+            @click="router.push(`/auto-policies/${policy.id}/assets`)"
+          />
+          <Button
+            icon="pi pi-pencil"
+            label="Make a Change"
+            size="small"
+            @click="router.push(`/auto-policies/${policy.id}/change`)"
+          />
+        </template>
       </div>
     </div>
 
