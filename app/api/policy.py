@@ -407,7 +407,30 @@ def create_policy(policy):
     except Exception as e:
         # Log error but don't fail policy creation
         logger.warning("Could not create policy directory: %s", e)
-    
+
+    # Auto-create a linked AutoPolicy record for any auto LOB policy
+    try:
+        lob = policy.line_of_business_rel
+        if lob and lob.coverage_type == "auto" and not policy.auto_policy_id:
+            insured_name = (client.name if client else None) or policy.client_customer_code
+            auto_policy = models.AutoPolicy(
+                policy_number=policy.policy_number,
+                insured_name=insured_name,
+                insurance_company_id=policy.insurance_company_id,
+                start_date=policy.start_date,
+                expiry_date=policy.expiry_date,
+                premium=policy.premium,
+                client_customer_code=policy.client_customer_code,
+                linked_policy_id=policy.id,
+                policy_status="active",
+            )
+            db.session.add(auto_policy)
+            db.session.flush()
+            policy.auto_policy_id = auto_policy.id
+            db.session.commit()
+    except Exception as e:
+        logger.warning("Could not auto-create AutoPolicy for policy %s: %s", policy.id, e)
+
     return policy
 
 

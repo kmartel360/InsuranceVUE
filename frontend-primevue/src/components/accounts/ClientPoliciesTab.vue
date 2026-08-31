@@ -14,6 +14,7 @@ import EditEventDialog from "@/components/policies/EditEventDialog.vue";
 import ShortRateCalculatorDialog from "@/components/insurance/ShortRateCalculatorDialog.vue";
 import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 import { formatDate, formatCurrency } from "@/utils/formatters";
+import { autoApi } from "@/services/autoApi";
 
 const props = defineProps<{
   policies: Policy[];
@@ -141,14 +142,15 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
-function onCoverage(p: Policy) {
+async function onCoverage(p: Policy) {
   const lob = (p.line_of_business ?? "").toLowerCase();
   const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
   if (isAuto) {
-    // If linked to an AutoPolicy, open the structured auto policy detail page
-    if (p.auto_policy_id) {
+    // Prefer auto_policy_id on the Policy itself; fall back to reverse lookup via linked_policy_id
+    const autoId = p.auto_policy_id ?? (await autoApi.getByPolicy(p.id))?.id ?? null;
+    if (autoId) {
       tabStore.pendingNewTab = true;
-      router.push({ path: `/auto-policies/${p.auto_policy_id}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
       return;
     }
     openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });

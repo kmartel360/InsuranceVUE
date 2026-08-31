@@ -264,6 +264,12 @@ async function getPolicy(id: number): Promise<AutoPolicy> {
   return data.data;
 }
 
+/** Find the AutoPolicy linked to a main Policy.id (via linked_policy_id). Returns null if none. */
+async function getByPolicy(policyId: number): Promise<AutoPolicy | null> {
+  const { data } = await api.get(`/auto-policy/by-policy/${policyId}`);
+  return data.data ?? null;
+}
+
 async function updatePolicy(id: number, payload: Partial<AutoPolicyPayload>): Promise<AutoPolicy> {
   const { data } = await api.put(`/auto-policy/${id}`, payload);
   return data.data;
@@ -414,6 +420,7 @@ export const autoApi = {
   listPolicies,
   createPolicy,
   getPolicy,
+  getByPolicy,
   updatePolicy,
   addVehicle,
   replaceCoverages,

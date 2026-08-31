@@ -95,6 +95,13 @@ def get_policy(policy_id):
     return jsonify({"success": True, "data": _serialize_policy(p, include_vehicles=True, include_drivers=True)})
 
 
+@auto_policy_bp.route("/by-policy/<int:policy_id>", methods=["GET"])
+def get_by_linked_policy(policy_id):
+    """Return the AutoPolicy linked to a main Policy record, or null if none."""
+    p = models.AutoPolicy.query.filter_by(linked_policy_id=policy_id).first()
+    return jsonify({"success": True, "data": _serialize_policy(p) if p else None})
+
+
 @auto_policy_bp.route("/<int:policy_id>", methods=["PUT"])
 def update_policy(policy_id):
     p = models.AutoPolicy.query.get_or_404(policy_id)
