@@ -17,6 +17,14 @@
           @click="openCreateCategory"
         />
         <Button
+          label="Download Starter Template"
+          icon="pi pi-download"
+          severity="secondary"
+          size="small"
+          v-tooltip="'Download the Auto Policy Change Letter starter .docx'"
+          @click="downloadStarterTemplate"
+        />
+        <Button
           label="Upload Template"
           icon="pi pi-upload"
           size="small"
@@ -513,6 +521,7 @@ import ConfirmDialog from "primevue/confirmdialog";
 import { useToast } from "primevue/usetoast";
 import { useConfirm } from "primevue/useconfirm";
 import { templateApi, type DocumentTemplate } from "@/services/templateApi";
+import { api } from "@/services/api";
 import {
   getAllCategories,
   createCategory,
@@ -539,6 +548,22 @@ const showInactive = ref(false);
 
 // ─── Dialog flags ─────────────────────────────────────────────────────────────
 const showUploadDialog = ref(false);
+
+async function downloadStarterTemplate() {
+  try {
+    const response = await api.get("/auto-policy/change-letter-template/starter", {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data as Blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "auto_change_letter_template.docx";
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    toast.add({ severity: "error", summary: "Download failed", life: 4000 });
+  }
+}
 const showFieldMappingDialog = ref(false);
 const showEditDialog = ref(false);
 const showCategoryDialog = ref(false);
