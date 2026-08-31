@@ -429,6 +429,14 @@ async function updateAssets(
   return data.data;
 }
 
+async function regenerateLetter(
+  policyId: number,
+  logId: number,
+): Promise<{ change_document_id: number }> {
+  const { data } = await api.post(`/auto-policy/${policyId}/changes/${logId}/regenerate-letter`, {});
+  return data;
+}
+
 /** Creates policy then sequentially adds all vehicles (with coverages) and drivers. */
 async function createFull(
   policyPayload: AutoPolicyPayload,
@@ -523,4 +531,5 @@ export const autoApi = {
   updateAssets,
   createFull,
   parseQuote,
+  regenerateLetter,
 };

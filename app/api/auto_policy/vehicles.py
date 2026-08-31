@@ -30,6 +30,8 @@ def _serialize_vehicle(v):
         "plate": v.plate,
         "use_code": v.use_code,
         "annual_km": v.annual_km,
+        "km_one_way": v.km_one_way,
+        "ownership": v.ownership,
         "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
         "lienholder_name": v.lienholder_name,
         "lienholder_address": v.lienholder_address,
@@ -46,6 +48,7 @@ def _serialize_vehicle(v):
 
 def _apply_vehicle_data(v, data):
     for f in ("year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
+              "km_one_way", "ownership",
               "lienholder_name", "lienholder_address", "lienholder_postal"):
         if f in data:
             setattr(v, f, data[f])

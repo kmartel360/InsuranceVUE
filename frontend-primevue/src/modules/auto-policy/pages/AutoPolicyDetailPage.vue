@@ -156,7 +156,7 @@
                 </Column>
                 <Column header="Limit">
                   <template #body="{ data: c }">
-                    <span class="text-surface-700">{{ c.limit_amount != null ? fmtCurrency(c.limit_amount) : '—' }}</span>
+                    <span class="text-surface-700">{{ fmtLimit(c.coverage_code, c.limit_amount) }}</span>
                   </template>
                 </Column>
                 <Column header="Deductible">
@@ -347,9 +347,9 @@
           <Column field="created_at" header="Saved" style="width: 160px">
             <template #body="{ data }"><span class="text-sm text-surface-500">{{ fmtDateTime(data.created_at) }}</span></template>
           </Column>
-          <Column style="width: 240px">
+          <Column style="width: 290px">
             <template #body="{ data }">
-              <div class="flex gap-2 justify-end">
+              <div class="flex gap-2 justify-end flex-wrap">
                 <Button
                   label="Continue Editing"
                   icon="pi pi-pencil"
@@ -363,6 +363,27 @@
                   icon="pi pi-check"
                   size="small"
                   @click="openBindDraft(data)"
+                />
+                <Button
+                  v-if="data.change_document_id"
+                  icon="pi pi-file-pdf"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  v-tooltip.top="'View change letter'"
+                  @click="openDocument(data.change_document_id)"
+                />
+                <Button
+                  v-else
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text
+                  rounded
+                  size="small"
+                  :loading="regeneratingLetter === data.id"
+                  v-tooltip.top="'Generate change letter'"
+                  @click="regenerateLetter(data)"
                 />
                 <Button
                   icon="pi pi-trash"
@@ -579,6 +600,7 @@ const draftBindPremium = ref<number | null>(null);
 const draftBindMonth = ref<Date | null>(null);
 const draftBindNotes = ref("");
 const deletingDraft = ref<number | null>(null);
+const regeneratingLetter = ref<number | null>(null);
 
 // ── Issue-quote dialog state ──────────────────────────────────────────────────
 const showIssueDialog = ref(false);
@@ -633,6 +655,12 @@ function statusSeverity(s: string) {
   if (s === "cancelled") return "danger";
   if (s === "quote") return "warn";
   return "secondary";
+}
+
+function fmtLimit(code: string, amount: number | null): string {
+  if (amount == null) return '—';
+  if (code === 'opcf_43') return `${amount} months`;
+  return fmtCurrency(amount);
 }
 
 function fmtCurrency(n: number) {
@@ -701,6 +729,29 @@ async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value
     toast.add({ severity: "error", summary: msg, life: 5000 });
   } finally {
     binding.value = false;
+  }
+}
+
+function openDocument(documentId: number) {
+  window.open(`/api/documents/${documentId}/download`, "_blank");
+}
+
+async function regenerateLetter(log: AutoChangeLog) {
+  if (!policy.value) return;
+  regeneratingLetter.value = log.id;
+  try {
+    const result = await autoApi.regenerateLetter(policy.value.id, log.id);
+    const idx = changeLogs.value.findIndex((l) => l.id === log.id);
+    if (idx !== -1) {
+      changeLogs.value[idx] = { ...changeLogs.value[idx], change_document_id: result.change_document_id };
+    }
+    toast.add({ severity: "success", summary: "Change letter generated", life: 3000 });
+  } catch (err: unknown) {
+    console.error("[AutoPolicyDetailPage] regenerateLetter failed", err);
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Letter generation failed.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    regeneratingLetter.value = null;
   }
 }
 
