@@ -1,6 +1,8 @@
 from flask import request, jsonify
+from datetime import date
 from app.extensions import db
 from app.api.home_policy import home_policy_bp
+from app.auth import get_current_user
 import models
 
 
@@ -109,3 +111,53 @@ def upsert_home_policy(policy_id):
 
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_detail(detail)})
+
+
+@home_policy_bp.route("/<int:policy_id>/bind", methods=["POST"])
+def bind_quote(policy_id):
+    """Convert a quote Policy into an active issued policy."""
+    p = models.Policy.query.options(
+        db.joinedload(models.Policy.insurance_company_rel),
+        db.joinedload(models.Policy.line_of_business_rel),
+    ).get_or_404(policy_id)
+
+    if p.policy_status != "quote":
+        return jsonify({"success": False, "error": "Policy is not a quote"}), 400
+
+    data = request.get_json() or {}
+    current_user = get_current_user()
+
+    for field in ("insurance_company_id", "line_of_business_id",
+                  "commission_agreement_id", "billing_type"):
+        if data.get(field) is not None:
+            setattr(p, field, data[field])
+
+    for date_field in ("start_date", "expiry_date"):
+        if data.get(date_field):
+            setattr(p, date_field, date.fromisoformat(data[date_field]))
+
+    if data.get("premium") is not None:
+        p.premium = data["premium"]
+        p.latest_premium = data["premium"]
+
+    for mid in (data.get("named_insured_ids") or []):
+        if not models.PolicyInsured.query.filter_by(
+            policy_id=p.id, member_id=mid
+        ).first():
+            db.session.add(models.PolicyInsured(
+                policy_id=p.id, member_id=mid, role="named_insured"
+            ))
+
+    db.session.flush()
+
+    from app.services.policy.policy_lifecycle_service import (
+        PolicyLifecycleService, PolicyLifecycleError,
+    )
+    try:
+        PolicyLifecycleService.issue(p, data, current_user)
+    except PolicyLifecycleError as exc:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    db.session.commit()
+    return jsonify({"success": True, "data": _serialize_policy(p)})

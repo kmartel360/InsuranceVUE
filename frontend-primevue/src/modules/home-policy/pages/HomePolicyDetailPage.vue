@@ -22,12 +22,29 @@
         </div>
         <Tag :severity="statusSeverity(record.policy.policy_status)" :value="record.policy.policy_status" class="ml-2" />
       </div>
-      <Button
-        icon="pi pi-pencil"
-        label="Make a Change"
-        size="small"
-        @click="router.push(`/home-policy/${policyId}/change`)"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          icon="pi pi-pencil"
+          :label="record.policy.policy_status === 'quote' ? 'Edit Quote' : 'Edit Coverage'"
+          size="small"
+          severity="secondary"
+          @click="router.push(`/home-policy/${policyId}/coverage`)"
+        />
+        <Button
+          v-if="record.policy.policy_status === 'quote'"
+          icon="pi pi-check"
+          label="Issue Policy"
+          size="small"
+          @click="showIssueDialog = true"
+        />
+        <Button
+          v-else
+          icon="pi pi-list-check"
+          label="Make a Change"
+          size="small"
+          @click="router.push(`/home-policy/${policyId}/change`)"
+        />
+      </div>
     </div>
 
     <!-- KPI strip -->
@@ -239,6 +256,66 @@
       </template>
     </Card>
   </div>
+
+  <!-- Issue Policy dialog -->
+  <Dialog
+    v-model:visible="showIssueDialog"
+    header="Issue Policy"
+    :style="{ width: '520px' }"
+    modal
+    @hide="resetIssue"
+  >
+    <div class="space-y-4 pt-1">
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Insurer *</label>
+          <Select v-model="issueInsurerId" :options="issueInsurers" option-label="name" option-value="id" placeholder="Select insurer" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Line of Business *</label>
+          <Select v-model="issueLobId" :options="issueLobs" option-label="name" option-value="id" placeholder="Select LOB" class="w-full" />
+        </div>
+      </div>
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date</label>
+          <DatePicker v-model="issueEffective" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Expiry Date</label>
+          <DatePicker v-model="issueExpiry" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+      </div>
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Annual Premium</label>
+          <InputNumber v-model="issuePremium" mode="currency" currency="CAD" locale="en-CA" :min-fraction-digits="2" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Billing Type</label>
+          <Select v-model="issueBillingType" :options="[{ label: 'Direct Bill', value: 'company_bill' }, { label: 'Agency Bill', value: 'agency_bill' }]" option-label="label" option-value="value" class="w-full" />
+        </div>
+      </div>
+      <div class="flex gap-4">
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Transaction Date</label>
+          <DatePicker v-model="issueTxnDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
+        </div>
+        <div class="flex flex-col gap-1 flex-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
+          <DatePicker v-model="issueStmtMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
+        </div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Notes</label>
+        <InputText v-model="issueNotes" placeholder="Optional notes" class="w-full" />
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Cancel" severity="secondary" outlined @click="showIssueDialog = false" />
+      <Button label="Issue Policy" icon="pi pi-check" :loading="issuing" :disabled="!issueInsurerId || !issueLobId" @click="issueQuote" />
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -248,11 +325,18 @@ import { useToast } from "primevue/usetoast";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
+import Dialog from "primevue/dialog";
+import Select from "primevue/select";
+import DatePicker from "primevue/datepicker";
+import InputNumber from "primevue/inputnumber";
+import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
-import { homeApi, POLICY_TYPES, type HomePolicyRecord, type HomePolicyDetail } from "@/services/homeApi";
+import { homeApi, POLICY_TYPES, type HomePolicyRecord, type HomePolicyDetail, type BindQuotePayload } from "@/services/homeApi";
 import { policiesApi, type PolicyEvent } from "@/services/policiesApi";
+import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
+import { api } from "@/services/api";
 
 const route = useRoute();
 const router = useRouter();
@@ -277,12 +361,95 @@ function fmtCurrency(v: number): string {
 }
 
 function statusSeverity(s: string): "success" | "danger" | "warn" | "secondary" {
-  return s === "active" ? "success" : s === "cancelled" ? "danger" : s === "lapsed" ? "warn" : "secondary";
+  if (s === "active") return "success";
+  if (s === "cancelled") return "danger";
+  if (s === "quote") return "warn";
+  return "secondary";
+}
+
+// ── Issue dialog state ─────────────────────────────────────────────────────
+const showIssueDialog = ref(false);
+const issuing = ref(false);
+const issueInsurerId = ref<number | null>(null);
+const issueLobId = ref<number | null>(null);
+const issueEffective = ref<Date | null>(null);
+const issueExpiry = ref<Date | null>(null);
+const issuePremium = ref<number | null>(null);
+const issueBillingType = ref("company_bill");
+const issueTxnDate = ref<Date | null>(null);
+const issueStmtMonth = ref<Date | null>(null);
+const issueNotes = ref("");
+
+interface LookupItem { id: number; name: string }
+const issueInsurers = ref<LookupItem[]>([]);
+const issueLobs = ref<LookupItem[]>([]);
+
+function toIso(d: Date) { return d.toISOString().slice(0, 10); }
+
+function resetIssue() {
+  issueInsurerId.value = null;
+  issueLobId.value = null;
+  issueEffective.value = null;
+  issueExpiry.value = null;
+  issuePremium.value = null;
+  issueBillingType.value = "company_bill";
+  issueTxnDate.value = null;
+  issueStmtMonth.value = null;
+  issueNotes.value = "";
+}
+
+async function issueQuote() {
+  if (!record.value || !issueInsurerId.value || !issueLobId.value) return;
+  issuing.value = true;
+  try {
+    const payload: BindQuotePayload = {
+      insurance_company_id: issueInsurerId.value,
+      line_of_business_id: issueLobId.value,
+      billing_type: issueBillingType.value,
+      premium: issuePremium.value,
+      ...(issueEffective.value ? { start_date: toIso(issueEffective.value) }
+          : record.value.policy.start_date ? { start_date: record.value.policy.start_date } : {}),
+      ...(issueExpiry.value ? { expiry_date: toIso(issueExpiry.value) }
+          : record.value.policy.expiry_date ? { expiry_date: record.value.policy.expiry_date } : {}),
+      ...(issueTxnDate.value ? { transaction_date: toIso(issueTxnDate.value) } : {}),
+      ...(issueStmtMonth.value ? { statement_month: toIso(issueStmtMonth.value).slice(0, 7) } : {}),
+      ...(issueNotes.value ? { notes: issueNotes.value } : {}),
+    };
+    const updated = await homeApi.bindQuote(policyId, payload);
+    record.value = { ...record.value, policy: updated };
+    showIssueDialog.value = false;
+    toast.add({ severity: "success", summary: "Policy issued successfully", life: 3000 });
+    events.value = await policiesApi.listEvents({ policy_id: policyId, per_page: 50 });
+  } catch (err: unknown) {
+    const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to issue policy.";
+    toast.add({ severity: "error", summary: msg, life: 5000 });
+  } finally {
+    issuing.value = false;
+  }
 }
 
 onMounted(async () => {
+  // Load insurer + LOB lookups for the Issue dialog (non-fatal)
+  try {
+    const [ins, lobRes] = await Promise.all([
+      insuranceCompaniesApi.list(),
+      api.get("/policy-types"),
+    ]);
+    issueInsurers.value = ins;
+    issueLobs.value = lobRes.data.data ?? lobRes.data;
+  } catch { /* non-fatal */ }
+
   try {
     record.value = await homeApi.get(policyId);
+    // Pre-fill issue dialog with existing policy values
+    if (record.value) {
+      issueInsurerId.value = record.value.policy.insurance_company_id;
+      issuePremium.value = record.value.policy.premium;
+      if (record.value.policy.start_date)
+        issueEffective.value = new Date(record.value.policy.start_date + "T00:00:00");
+      if (record.value.policy.expiry_date)
+        issueExpiry.value = new Date(record.value.policy.expiry_date + "T00:00:00");
+    }
   } catch {
     toast.add({ severity: "error", summary: "Failed to load policy", life: 3000 });
   } finally {

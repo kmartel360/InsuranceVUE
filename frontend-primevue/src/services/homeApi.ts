@@ -102,6 +102,20 @@ export const COMMON_ENDORSEMENTS: { code: string; label: string; limitOptions?: 
   { code: "CLAIMS_FORGIVE", label: "Claims Forgiveness", noLimitDeductible: true },
 ];
 
+export interface BindQuotePayload {
+  insurance_company_id?: number | null;
+  line_of_business_id?: number | null;
+  commission_agreement_id?: number | null;
+  billing_type?: string;
+  premium?: number | null;
+  start_date?: string;
+  expiry_date?: string;
+  transaction_date?: string;
+  statement_month?: string;
+  named_insured_ids?: number[];
+  notes?: string;
+}
+
 export const homeApi = {
   get(policyId: number): Promise<HomePolicyRecord> {
     return api
@@ -112,6 +126,12 @@ export const homeApi = {
   save(policyId: number, payload: Partial<HomePolicyDetail>): Promise<HomePolicyDetail> {
     return api
       .put<{ success: boolean; data: HomePolicyDetail }>(`/home-policy/${policyId}`, payload)
+      .then((r) => r.data.data);
+  },
+
+  bindQuote(policyId: number, payload: BindQuotePayload): Promise<HomePolicyRecord["policy"]> {
+    return api
+      .post<{ success: boolean; data: HomePolicyRecord["policy"] }>(`/home-policy/${policyId}/bind`, payload)
       .then((r) => r.data.data);
   },
 };
