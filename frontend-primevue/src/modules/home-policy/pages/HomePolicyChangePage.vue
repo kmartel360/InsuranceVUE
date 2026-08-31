@@ -316,7 +316,7 @@
           </div>
           <div class="flex flex-col gap-1 flex-1">
             <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Statement Month</label>
-            <InputText v-model="bindStatementMonth" placeholder="YYYY-MM" class="w-full" />
+            <DatePicker v-model="bindStatementMonth" view="month" date-format="yy-mm" placeholder="YYYY-MM" class="w-full" />
           </div>
         </div>
 
@@ -410,7 +410,7 @@ const showBindDialog = ref(false);
 const deferFinancials = ref(false);
 const bindTxnType = ref("PCH");
 const bindPremium = ref<number | null>(null);
-const bindStatementMonth = ref("");
+const bindStatementMonth = ref<Date | null>(null);
 const bindCommissionRate = ref<number | null>(null);
 const bindNotes = ref("");
 
@@ -459,6 +459,7 @@ function resetBind() {
   bindPremium.value = null;
   bindNotes.value = "";
   bindCommissionRate.value = null;
+  bindStatementMonth.value = null;
 }
 
 function resetDraft() {
@@ -498,11 +499,14 @@ async function commitWithBind() {
   try {
     await _doSave();
     if (!deferFinancials.value) {
+      const statementMonth = bindStatementMonth.value
+        ? toIso(bindStatementMonth.value).slice(0, 7)
+        : toIso(effectiveDate.value).slice(0, 7);
       await policiesApi.action(policyId, {
         action: "policy_change",
         effective_date: toIso(effectiveDate.value),
         premium: bindPremium.value,
-        statement_month: bindStatementMonth.value || toIso(effectiveDate.value).slice(0, 7),
+        statement_month: statementMonth,
         commission_rate: bindCommissionRate.value ?? undefined,
         notes: bindNotes.value || notes.value || undefined,
       });
