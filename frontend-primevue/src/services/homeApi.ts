@@ -93,6 +93,15 @@ export const OCCUPANCY_TYPES = [
   { label: "Seasonal / Vacant", value: "seasonal" },
 ];
 
+export const DEDUCTIBLE_OPTIONS = [
+  { label: "$500",   value: 500 },
+  { label: "$1,000", value: 1_000 },
+  { label: "$1,500", value: 1_500 },
+  { label: "$2,000", value: 2_000 },
+  { label: "$2,500", value: 2_500 },
+  { label: "$5,000", value: 5_000 },
+];
+
 export const COMMON_ENDORSEMENTS: { code: string; label: string; limitOptions?: number[]; noLimitDeductible?: boolean }[] = [
   { code: "SEWER_BU",      label: "Sewer Backup" },
   { code: "OVERLAND",      label: "Overland Water" },

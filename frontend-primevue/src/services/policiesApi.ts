@@ -82,11 +82,14 @@ export const policiesApi = {
     term_type?: string | null;
   }): Promise<{ policy: Policy; event?: PolicyEvent }> {
     return api
-      .post<{ success: boolean; data: { policy: Policy; event?: PolicyEvent } }>(
+      .post<Policy & { created_event?: PolicyEvent }>(
         `/policies/${policyId}/actions`,
         payload,
       )
-      .then((r) => r.data.data);
+      .then((r) => {
+        const { created_event: event, ...policy } = r.data;
+        return event ? { policy, event } : { policy };
+      });
   },
 
   /** List named insureds on a policy. */
