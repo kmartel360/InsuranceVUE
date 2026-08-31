@@ -487,10 +487,28 @@ class PolicyEventHandler:
                     self.rebuild_policy_state(policy)
 
         else:
+            self._revert_auto_change_if_linked(event)
             db.session.delete(event)
             db.session.flush()
             if policy:
                 self.rebuild_policy_state(policy)
+
+    def _revert_auto_change_if_linked(self, event: PolicyEvent) -> None:
+        """If event has a linked AutoChangeLog, restore before_state and delete the log."""
+        import models as _models
+        log = _models.AutoChangeLog.query.filter_by(linked_policy_event_id=event.id).first()
+        if not log:
+            return
+        if log.before_state:
+            from app.services.auto_policy.state_service import AutoPolicyStateService
+            from datetime import date
+            AutoPolicyStateService.apply_state(
+                log.auto_policy_id,
+                log.before_state,
+                log.effective_date or date.today(),
+            )
+        db.session.delete(log)
+        db.session.flush()
 
     # ------------------------------------------------------------------
     # Private helpers

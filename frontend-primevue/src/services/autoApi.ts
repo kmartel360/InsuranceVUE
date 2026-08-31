@@ -111,6 +111,7 @@ export interface AutoChangeLog {
   premium_type?: string | null;
   premium_notes?: string | null;
   change_document_id?: number | null;
+  linked_policy_event_id?: number | null;
   created_at: string;
   before_state?: object;
   after_state?: object;
@@ -335,7 +336,7 @@ async function recordTransaction(
 async function patchChangeFinancials(
   policyId: number,
   logId: number,
-  payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null },
+  payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null; linked_policy_event_id?: number | null },
 ): Promise<AutoChangeLog> {
   const { data } = await api.patch(`/auto-policy/${policyId}/changes/${logId}/financials`, payload);
   return data.data;

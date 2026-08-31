@@ -158,10 +158,6 @@
         <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
       </div>
       <div class="flex flex-col gap-1">
-        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Requested By</label>
-        <InputText v-model="requestedBy" placeholder="Broker name" class="w-full" />
-      </div>
-      <div class="flex flex-col gap-1">
         <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Change Notes</label>
         <InputText v-model="notes" placeholder="Describe the change…" class="w-full" />
       </div>
@@ -192,16 +188,9 @@
         No linked policy found. Structural changes will be saved but no financial transaction will be recorded.
       </p>
 
-      <!-- Effective date + requested by -->
-      <div class="flex gap-4">
-        <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
-          <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
-        </div>
-        <div class="flex flex-col gap-1 flex-1">
-          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Requested By</label>
-          <InputText v-model="requestedBy" placeholder="Broker name" class="w-full" />
-        </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Effective Date *</label>
+        <DatePicker v-model="effectiveDate" date-format="yy-mm-dd" placeholder="YYYY-MM-DD" class="w-full" />
       </div>
 
       <!-- Defer toggle -->
@@ -234,30 +223,16 @@
           </div>
         </div>
 
-        <div class="flex gap-4">
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
-            <InputNumber
-              v-model="bindPremium"
-              mode="currency"
-              currency="CAD"
-              locale="en-CA"
-              :min-fraction-digits="2"
-              class="w-full"
-            />
-          </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Commission Rate (override)</label>
-            <InputNumber
-              v-model="bindCommissionRate"
-              :min-fraction-digits="4"
-              :max-fraction-digits="4"
-              :min="0"
-              :max="1"
-              placeholder="default"
-              class="w-full"
-            />
-          </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">New Total Premium *</label>
+          <InputNumber
+            v-model="bindPremium"
+            mode="currency"
+            currency="CAD"
+            locale="en-CA"
+            :min-fraction-digits="2"
+            class="w-full"
+          />
         </div>
 
         <div class="flex flex-col gap-1">
@@ -323,7 +298,7 @@ const activeTab = ref("vehicles");
 
 const effectiveDate = ref<Date | null>(null);
 const notes = ref("");
-const requestedBy = ref("");
+
 
 const vehicles = ref<AutoVehicle[]>([]);
 const drivers = ref<AutoDriver[]>([]);
@@ -335,7 +310,7 @@ const deferFinancials = ref(false);
 const bindTxnType = ref("PCH");
 const bindPremium = ref<number | null>(null);
 const bindStatementMonth = ref<Date | null>(null);
-const bindCommissionRate = ref<number | null>(null);
+
 const bindNotes = ref("");
 
 const TXN_TYPES = [
@@ -357,17 +332,15 @@ function resetBind() {
   deferFinancials.value = false;
   bindPremium.value = null;
   bindNotes.value = "";
-  bindCommissionRate.value = null;
   bindStatementMonth.value = null;
 }
 
 function resetDraft() {
   effectiveDate.value = null;
   notes.value = "";
-  requestedBy.value = "";
 }
 
-async function _doStructuralCommit() {
+async function _doStructuralCommit(): Promise<number | false> {
   if (!effectiveDate.value) {
     toast.add({ severity: "warn", summary: "Effective date is required", life: 3000 });
     return false;
@@ -375,19 +348,19 @@ async function _doStructuralCommit() {
   const payload: Parameters<typeof autoApi.commitChange>[1] = {
     after_state: { vehicles: vehicles.value, drivers: drivers.value },
     effective_date: toIso(effectiveDate.value),
-    generate_document: false,
+    generate_document: true,
   };
   if (notes.value) payload.notes = notes.value;
-  if (requestedBy.value) payload.requested_by = requestedBy.value;
-  await autoApi.commitChange(policyId, payload);
-  return true;
+  const changeLog = await autoApi.commitChange(policyId, payload);
+  return changeLog.id;
 }
 
 /** Save structural changes only, no financial transaction. */
 async function commitStructural() {
   committing.value = true;
   try {
-    if (!await _doStructuralCommit()) return;
+    const logId = await _doStructuralCommit();
+    if (logId === false) return;
     showDraftDialog.value = false;
     toast.add({ severity: "success", summary: "Changes saved", life: 3000 });
     router.push(`/auto-policies/${policyId}`);
@@ -407,21 +380,25 @@ async function commitWithBind() {
   }
   committing.value = true;
   try {
-    await _doStructuralCommit();
+    const logId = await _doStructuralCommit();
+    if (logId === false) return;
 
     const linkedId = policy.value?.linked_policy_id;
     if (!deferFinancials.value && linkedId) {
         const statementMonth = bindStatementMonth.value
           ? toIso(bindStatementMonth.value).slice(0, 7)
-          : toIso(effectiveDate.value).slice(0, 7);
-        await policiesApi.action(linkedId, {
+          : toIso(effectiveDate.value!).slice(0, 7);
+        const result = await policiesApi.action(linkedId, {
           action: "policy_change",
-          effective_date: toIso(effectiveDate.value),
+          effective_date: toIso(effectiveDate.value!),
           premium: bindPremium.value,
           statement_month: statementMonth,
-        commission_rate: bindCommissionRate.value ?? undefined,
         notes: bindNotes.value || notes.value || undefined,
       });
+      // link so deleting the event also reverts structural changes
+      if (result.event?.id) {
+        await autoApi.patchChangeFinancials(policyId, logId, { linked_policy_event_id: result.event.id });
+      }
       toast.add({ severity: "success", summary: "Changes bound", life: 3000 });
     } else if (deferFinancials.value) {
       toast.add({ severity: "info", summary: "Change bound — premium pending confirmation", life: 4000 });

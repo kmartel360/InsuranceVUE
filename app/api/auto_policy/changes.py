@@ -19,6 +19,7 @@ def _serialize_log(log):
         "premium_type": log.premium_type,
         "premium_notes": log.premium_notes,
         "change_document_id": log.change_document_id,
+        "linked_policy_event_id": log.linked_policy_event_id,
         "created_at": log.created_at.isoformat() if log.created_at else None,
     }
 
@@ -81,12 +82,17 @@ def get_change(policy_id, log_id):
 
 @auto_policy_bp.route("/<int:policy_id>/changes/<int:log_id>/financials", methods=["PATCH"])
 def patch_change_financials(policy_id, log_id):
-    """Update financial fields on an existing change log entry."""
+    """Update financial or linkage fields on an existing change log entry."""
     log = models.AutoChangeLog.query.filter_by(id=log_id, auto_policy_id=policy_id).first_or_404()
     data = request.get_json() or {}
-    log.premium_change = data.get("premium_change")
-    log.premium_type = data.get("premium_type")
-    log.premium_notes = data.get("premium_notes")
+    if "premium_change" in data:
+        log.premium_change = data["premium_change"]
+    if "premium_type" in data:
+        log.premium_type = data["premium_type"]
+    if "premium_notes" in data:
+        log.premium_notes = data["premium_notes"]
+    if "linked_policy_event_id" in data:
+        log.linked_policy_event_id = data["linked_policy_event_id"]
     db.session.commit()
     return jsonify({"success": True, "data": _serialize_log(log)})
 

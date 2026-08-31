@@ -187,6 +187,7 @@ const agrForm = ref({
   effective_date: new Date().toISOString().slice(0, 10),
   end_date: "",
   notes: "",
+  allow_chargeback: true,
 });
 
 // ─── Data loaders ─────────────────────────────────────────────────────────────
@@ -332,6 +333,7 @@ const openAddAgreement = () => {
     effective_date: new Date().toISOString().slice(0, 10),
     end_date: "",
     notes: "",
+    allow_chargeback: true,
   });
   agrDialog.value = true;
 };
@@ -344,6 +346,7 @@ const openEditAgreement = (agr: any) => {
     effective_date: agr.effective_date || "",
     end_date: agr.end_date || "",
     notes: agr.notes || "",
+    allow_chargeback: agr.allow_chargeback ?? true,
   });
   agrDialog.value = true;
 };
@@ -907,6 +910,15 @@ onMounted(async () => {
                   </template>
                 </Column>
 
+                <Column header="Chargeback" class="w-28">
+                  <template #body="{ data }">
+                    <Tag
+                      :value="data.allow_chargeback ? 'Allowed' : 'No'"
+                      :severity="data.allow_chargeback ? 'success' : 'warn'"
+                    />
+                  </template>
+                </Column>
+
                 <Column header="Notes" class="min-w-32">
                   <template #body="{ data }">
                     <span class="text-sm text-surface-500">{{ data.notes || "—" }}</span>
@@ -1060,6 +1072,12 @@ onMounted(async () => {
           Notes
         </label>
         <Textarea v-model="agrForm.notes" rows="2" class="w-full" />
+      </div>
+      <div class="flex items-center gap-2">
+        <Checkbox v-model="agrForm.allow_chargeback" binary input-id="agr-chargeback" />
+        <label for="agr-chargeback" class="text-sm text-surface-700 cursor-pointer">
+          Allow chargeback
+        </label>
       </div>
     </div>
 
