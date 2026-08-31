@@ -143,9 +143,15 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
 }
 
 async function onCoverage(p: Policy) {
-  const isAuto = p.lob_coverage_type === "auto";
+  // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set (Fleet, Garage, etc.)
+  const lobName = (p.line_of_business ?? "").toLowerCase();
+  const isAuto =
+    p.lob_coverage_type === "auto" ||
+    lobName.includes("auto") ||
+    lobName.includes("automobile") ||
+    lobName.includes("fleet") ||
+    lobName.includes("garage");
   if (isAuto) {
-    // Prefer auto_policy_id on the Policy itself; fall back to reverse lookup via linked_policy_id
     const autoId = p.auto_policy_id ?? (await autoApi.getByPolicy(p.id))?.id ?? null;
     if (autoId) {
       tabStore.pendingNewTab = true;
@@ -155,13 +161,13 @@ async function onCoverage(p: Policy) {
     openCoverageTab({ name: "auto-coverage", params: { policyId: p.id } });
     return;
   }
-  const lob = (p.line_of_business ?? "").toLowerCase();
   const isHome =
-    lob.includes("home") ||
-    lob.includes("tenant") ||
-    lob.includes("condo") ||
-    lob.includes("dwelling") ||
-    lob.includes("property");
+    p.lob_coverage_type === "home" ||
+    lobName.includes("home") ||
+    lobName.includes("tenant") ||
+    lobName.includes("condo") ||
+    lobName.includes("dwelling") ||
+    lobName.includes("property");
   if (isHome) {
     tabStore.pendingNewTab = true;
     router.push({ path: `/home-policy/${p.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
