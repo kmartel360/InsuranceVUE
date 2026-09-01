@@ -292,6 +292,8 @@ class AutoChangeDocumentService:
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(space_before)
             p.paragraph_format.space_after = Pt(space_after)
+            p.paragraph_format.keep_together = False   # override template "Normal" keepLines
+            p.paragraph_format.keep_with_next = False
             if left_indent:
                 p.paragraph_format.left_indent = Inches(left_indent)
             if text:
@@ -483,6 +485,8 @@ class AutoChangeDocumentService:
             p = doc.add_paragraph()
             p.paragraph_format.space_before = Pt(space_before)
             p.paragraph_format.space_after = Pt(space_after)
+            p.paragraph_format.keep_together = False
+            p.paragraph_format.keep_with_next = False
             if left_indent:
                 p.paragraph_format.left_indent = Inches(left_indent)
             if text:
