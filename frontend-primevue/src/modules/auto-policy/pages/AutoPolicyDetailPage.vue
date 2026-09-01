@@ -309,6 +309,29 @@
           <Column field="transaction_date" header="Date" style="width: 110px">
             <template #body="{ data }"><span class="text-sm text-surface-500">{{ data.transaction_date ?? '—' }}</span></template>
           </Column>
+          <Column header="" style="width: 80px">
+            <template #body="{ data }">
+              <div v-if="boundChangeLogByEventId.has(data.id)" class="flex gap-1 justify-end">
+                <Button
+                  v-if="boundChangeLogByEventId.get(data.id)!.change_document_id"
+                  icon="pi pi-file-pdf"
+                  severity="secondary"
+                  text rounded size="small"
+                  v-tooltip.top="'View change letter'"
+                  @click="openDocument(boundChangeLogByEventId.get(data.id)!.change_document_id!)"
+                />
+                <Button
+                  v-else
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  text rounded size="small"
+                  :loading="regeneratingLetter === boundChangeLogByEventId.get(data.id)!.id"
+                  v-tooltip.top="'Generate change letter'"
+                  @click="regenerateLetter(boundChangeLogByEventId.get(data.id)!)"
+                />
+              </div>
+            </template>
+          </Column>
         </DataTable>
       </template>
     </Card>
@@ -630,6 +653,15 @@ const pendingChanges = computed(() =>
     (l) => l.linked_policy_event_id == null && l.premium_type !== "deferred",
   ),
 );
+
+// event_id → bound change log (for reprint buttons in Transaction History)
+const boundChangeLogByEventId = computed(() => {
+  const map = new Map<number, AutoChangeLog>();
+  for (const l of changeLogs.value) {
+    if (l.linked_policy_event_id != null) map.set(l.linked_policy_event_id, l);
+  }
+  return map;
+});
 
 const COVERAGE_LABELS: Record<string, string> = {
   tpl: "Third Party Liability", accident_benefits: "Accident Benefits",
