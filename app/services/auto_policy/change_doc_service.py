@@ -169,12 +169,36 @@ class AutoChangeDocumentService:
     @staticmethod
     def _build_letter_from_template(log_record: Any, policy: Any, template_path: str):
         from docx import Document as DocxDoc
+        import models
+
+        # Resolve insurer name: AutoPolicy field → InsuranceCompany → linked Policy's insurer
+        insurer_name = policy.insurer_name or ""
+        if not insurer_name and policy.insurance_company_id:
+            ic = models.InsuranceCompany.query.get(policy.insurance_company_id)
+            insurer_name = ic.name if ic else ""
+
+        # Resolve brokerage/branch from linked Policy → Branch → Brokerage
+        broker_name = policy.broker_name or ""
+        branch_name = policy.broker_branch or ""
+        if policy.linked_policy_id:
+            linked = models.Policy.query.get(policy.linked_policy_id)
+            if linked:
+                if not insurer_name and linked.insurance_company_rel:
+                    insurer_name = linked.insurance_company_rel.name or ""
+                if linked.branch_id:
+                    branch = models.Branch.query.get(linked.branch_id)
+                    if branch:
+                        if not branch_name:
+                            branch_name = branch.name or ""
+                        if not broker_name and branch.brokerage_id:
+                            brokerage = models.Brokerage.query.get(branch.brokerage_id)
+                            broker_name = brokerage.name if brokerage else ""
 
         context = {
             "date":           datetime.now().strftime("%B %d, %Y"),
-            "to_insurer":     policy.insurer_name or "",
-            "from_broker":    policy.broker_name or "",
-            "from_branch":    policy.broker_branch or "",
+            "to_insurer":     insurer_name,
+            "from_broker":    broker_name,
+            "from_branch":    branch_name,
             "policy_number":  policy.policy_number,
             "named_insured":  policy.insured_name,
             "effective_date": str(log_record.effective_date),
@@ -290,7 +314,9 @@ class AutoChangeDocumentService:
                 r.font.size = Pt(9)
 
         def section_header(title):
-            return normal(title, bold=True, size=11, space_before=8, space_after=3)
+            p = normal(title, bold=True, size=11, space_before=8, space_after=3)
+            p.paragraph_format.keep_with_next = True
+            return p
 
         def fmt_cov_limit(code, amount):
             if amount is None:
@@ -341,8 +367,8 @@ class AutoChangeDocumentService:
                          + (f" {v['trim']}" if v.get("trim") else ""))
                 p = normal(space_before=4, space_after=2, left_indent=0.3)
                 add_run(p, label, bold=True)
+                p.paragraph_format.keep_with_next = True
                 details = []
-                if v.get("vin"):   details.append(f"VIN: {v['vin']}")
                 if v.get("plate"): details.append(f"Plate: {v['plate']}")
                 if details:
                     normal("    " + "    ".join(details), size=10, space_after=1, left_indent=0.3)
@@ -373,6 +399,7 @@ class AutoChangeDocumentService:
                          + (f" {v['trim']}" if v.get("trim") else ""))
                 p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, label, bold=True)
+                p.paragraph_format.keep_with_next = True
                 info = []
                 if v.get("vin"):   info.append(f"VIN: {v['vin']}")
                 if v.get("plate"): info.append(f"Plate: {v['plate']}")
@@ -482,10 +509,31 @@ class AutoChangeDocumentService:
         for r in p.runs:
             r.font.size = Pt(10.5)
 
+        # Resolve insurer / brokerage / branch same way as template path
+        import models as _m
+        insurer_name = policy.insurer_name or ""
+        if not insurer_name and policy.insurance_company_id:
+            ic = _m.InsuranceCompany.query.get(policy.insurance_company_id)
+            insurer_name = ic.name if ic else ""
+        broker_name = policy.broker_name or ""
+        branch_name = policy.broker_branch or ""
+        if policy.linked_policy_id:
+            linked = _m.Policy.query.get(policy.linked_policy_id)
+            if linked:
+                if not insurer_name and linked.insurance_company_rel:
+                    insurer_name = linked.insurance_company_rel.name or ""
+                if linked.branch_id:
+                    branch = _m.Branch.query.get(linked.branch_id)
+                    if branch:
+                        if not branch_name:
+                            branch_name = branch.name or ""
+                        if not broker_name and branch.brokerage_id:
+                            brokerage = _m.Brokerage.query.get(branch.brokerage_id)
+                            broker_name = brokerage.name if brokerage else ""
+
         fields = [
-            ("TO",             policy.insurer_name or "\u2014 Insurer \u2014"),
-            ("FROM",           (f"{policy.broker_name or ''}"
-                                + (f"  \u2014  {policy.broker_branch}" if policy.broker_branch else "")).strip(" \u2014")),
+            ("TO",             insurer_name or "\u2014 Insurer \u2014"),
+            ("FROM",           (f"{broker_name}" + (f"  \u2014  {branch_name}" if branch_name else "")).strip(" \u2014")),
             ("RE",             "Policy Change Request"),
             ("Policy Number",  policy.policy_number),
             ("Named Insured",  policy.insured_name),
@@ -513,10 +561,10 @@ class AutoChangeDocumentService:
 
         normal(space_before=12, space_after=2)
         normal("_" * 40, size=10.5, space_after=1)
-        if policy.broker_name:
-            normal(policy.broker_name, bold=True, size=10.5, space_after=1)
-        if policy.broker_branch:
-            normal(policy.broker_branch, size=10, space_after=0)
+        if broker_name:
+            normal(broker_name, bold=True, size=10.5, space_after=1)
+        if branch_name:
+            normal(branch_name, size=10, space_after=0)
 
         return doc
 
@@ -765,7 +813,6 @@ class AutoChangeDocumentService:
             ("opcf_44",               "OPCF 44 \u2013 Family Protection",            "included"),
             ("opcf_5a",               "OPCF 5A \u2013 Permission to Rent or Lease",  "included"),
             ("opcf_43",               "OPCF 43 \u2013 Waiver of Depreciation",       "months"),
-            ("opcf_28a",              "OPCF 28A \u2013 Excluded Driver",             "included"),
             ("conviction_protection", "Conviction Protection",                        "included"),
             ("accident_forgiveness",  "Accident Forgiveness",                         "included"),
         ]:
