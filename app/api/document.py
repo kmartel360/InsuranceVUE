@@ -656,6 +656,14 @@ def view_document(document_id):
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 
+def _path_is_under(child: 'Path', parent: 'Path') -> bool:
+    try:
+        child.relative_to(parent)
+        return True
+    except ValueError:
+        return False
+
+
 @api_bp.route('/documents/<int:document_id>/download', methods=['GET'])
 def download_document(document_id):
     """
@@ -670,12 +678,14 @@ def download_document(document_id):
         # Resolve file path relative to project root
         from pathlib import Path
         project_root = Path(__file__).parent.parent.parent
-        safe_base = (project_root / 'docs').resolve()
+        # Allow files under docs/ (client uploads) and instance/ (generated documents)
+        allowed_bases = [
+            (project_root / 'docs').resolve(),
+            (project_root / 'instance').resolve(),
+        ]
         file_path = (project_root / document.file_path).resolve()
 
-        try:
-            file_path.relative_to(safe_base)
-        except ValueError:
+        if not any(_path_is_under(file_path, base) for base in allowed_bases):
             return jsonify({'error': 'Access denied'}), 403
         
         if not file_path.exists():

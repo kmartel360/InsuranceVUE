@@ -740,6 +740,7 @@ async function bindDraft() {  if (!draftBindEffective.value || !bindingLog.value
       const result = await policiesApi.action(linkedId, {
         action: draftBindTxnType.value.toLowerCase(),
         effective_date: toIso(draftBindEffective.value),
+        transaction_date: toIso(draftBindEffective.value),
         premium: draftBindPremium.value,
         statement_month: statementMonth,
         notes: draftBindNotes.value || undefined,

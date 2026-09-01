@@ -54,7 +54,9 @@ class AutoChangeDocumentService:
 
     @staticmethod
     def generate(change_log_id: int) -> None:
+        import tempfile
         from app.extensions import db
+        from app.utils.documents.file_storage import FileStorageService
         import models
 
         log_record = models.AutoChangeLog.query.get(change_log_id)
@@ -68,7 +70,6 @@ class AutoChangeDocumentService:
                       log_record.auto_policy_id, change_log_id)
             return
 
-        output_dir = AutoChangeDocumentService._ensure_output_dir()
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_num = policy.policy_number.replace("/", "-").replace(" ", "_")
         base_name = f"AutoChange_{safe_num}_{timestamp}_{uuid.uuid4().hex[:8]}"
@@ -86,19 +87,28 @@ class AutoChangeDocumentService:
                 )
             docx = AutoChangeDocumentService._build_letter_programmatic(log_record, policy)
 
-        tmp_docx = output_dir / f"{base_name}.docx"
-        docx.save(str(tmp_docx))
+        # Convert in a temp dir, then move into the client's policy folder
+        with tempfile.TemporaryDirectory(prefix="auto_change_") as tmp_work:
+            tmp_work_path = Path(tmp_work)
+            tmp_docx = tmp_work_path / f"{base_name}.docx"
+            docx.save(str(tmp_docx))
+            pdf_path = AutoChangeDocumentService._to_pdf(str(tmp_docx), tmp_work)
 
-        try:
-            pdf_path = AutoChangeDocumentService._to_pdf(str(tmp_docx), str(output_dir))
-        finally:
-            try:
-                tmp_docx.unlink()
-            except OSError:
-                pass
+            # Resolve destination: docs/clientdocuments/{name}_{code}/{policy_folder}/
+            customer_code = policy.client_customer_code or None
+            client_name: str | None = None
+            if customer_code:
+                client_obj = models.Account.query.filter_by(customer_code=customer_code).first()
+                client_name = client_obj.name if client_obj else None
 
-        final_pdf = output_dir / f"{base_name}.pdf"
-        if str(pdf_path) != str(final_pdf):
+            dest_dir = FileStorageService.build_client_directory_path(
+                client_customer_code=customer_code or "unknown",
+                client_name=client_name,
+                policy_number=policy.policy_number,
+            )
+            dest_dir.mkdir(parents=True, exist_ok=True)
+
+            final_pdf = dest_dir / f"{base_name}.pdf"
             os.replace(pdf_path, str(final_pdf))
 
         relative_path = final_pdf.relative_to(BASE_DIR)
@@ -106,11 +116,11 @@ class AutoChangeDocumentService:
 
         doc_record = models.Document(
             document_type="client",
-            client_customer_code=policy.client_customer_code or None,
+            client_customer_code=customer_code,
             policy_id=None,
             document_category_id=POLICY_CHANGE_CATEGORY_ID,
-            filename=final_pdf.name,
-            stored_filename=final_pdf.name,
+            filename=f"{base_name}.pdf",
+            stored_filename=f"{base_name}.pdf",
             file_path=str(relative_path),
             file_size=file_size,
             mime_type="application/pdf",
@@ -131,14 +141,27 @@ class AutoChangeDocumentService:
 
     @staticmethod
     def _find_template():
-        """Return first active DocumentTemplate in the Auto Policy Change category."""
+        """Return first active DocumentTemplate whose category contains 'policy change' (case-insensitive)."""
         try:
             import models
-            return (
+            template = (
                 models.DocumentTemplate.query
-                .filter_by(category=TEMPLATE_CATEGORY, is_active=True)
+                .filter(
+                    models.DocumentTemplate.is_active == True,  # noqa: E712
+                    models.DocumentTemplate.category.ilike("%policy change%"),
+                )
+                .order_by(models.DocumentTemplate.id.desc())
                 .first()
             )
+            if template:
+                log.info("Using DocumentTemplate id=%s category=%r for change letter", template.id, template.category)
+            else:
+                log.warning(
+                    "No active DocumentTemplate with category matching 'policy change' found — "
+                    "using programmatic fallback. Upload a .docx template via Template Management "
+                    "and assign it a category containing 'Policy Change'."
+                )
+            return template
         except Exception:
             return None
 
@@ -335,21 +358,9 @@ class AutoChangeDocumentService:
                     if v.get("lienholder_address"): lh += f", {v['lienholder_address']}"
                     if v.get("lienholder_postal"):  lh += f"  {v['lienholder_postal']}"
                     normal(f"    Lienholder: {lh}", size=10, space_after=1, left_indent=0.3)
-                active_covs = [c for c in v.get("coverages", []) if not c.get("is_waived")]
-                if active_covs:
-                    normal("    Coverages:", size=10, space_after=1, left_indent=0.3)
-                    for c in active_covs:
-                        cov_label = COVERAGE_LABELS.get(c["coverage_code"], c["coverage_code"])
-                        parts = []
-                        if c.get("limit_amount") is not None:
-                            parts.append(fmt_cov_limit(c["coverage_code"], c["limit_amount"]))
-                        if c.get("deductible"):
-                            parts.append(f"${c['deductible']:,.0f} deductible")
-                        detail = (": " + ", ".join(parts)) if parts else ": Included"
-                        normal(f"        {cov_label}{detail}", size=10, space_after=1, left_indent=0.6)
-                        for e in c.get("endorsements") or []:
-                            normal(f"          + {e.get('label', e['code'])}", size=9.5,
-                                   space_after=1, left_indent=0.6)
+                if v.get("coverages"):
+                    normal("    Coverages:", size=10, space_after=2, left_indent=0.3)
+                    AutoChangeDocumentService._print_vehicle_coverages(doc, v, normal)
                 normal(space_after=4)
 
         # ── Vehicles removed ──────────────────────────────────────────────────
@@ -359,14 +370,15 @@ class AutoChangeDocumentService:
             for v in removed_vehicles:
                 label = (f"{v['year']} {v['make']} {v['model']}"
                          + (f" {v['trim']}" if v.get("trim") else ""))
-                p = normal(space_before=4, space_after=2, left_indent=0.3)
+                p = normal(space_before=4, space_after=1, left_indent=0.3)
                 add_run(p, label, bold=True)
-                extras = []
-                if v.get("vin"):   extras.append(f"VIN: {v['vin']}")
-                if v.get("plate"): extras.append(f"Plate: {v['plate']}")
-                if extras:
-                    normal("    " + "    ".join(extras), size=10, space_after=1, left_indent=0.3)
+                info = []
+                if v.get("vin"):   info.append(f"VIN: {v['vin']}")
+                if v.get("plate"): info.append(f"Plate: {v['plate']}")
+                if info:
+                    normal("    " + "    ".join(info), size=10, space_after=1, left_indent=0.3)
             normal(space_after=4)
+
 
         # ── Coverage / vehicle field changes ──────────────────────────────────
         changed_labels = {
@@ -642,10 +654,131 @@ class AutoChangeDocumentService:
     # ── Shared utilities ──────────────────────────────────────────────────────
 
     @staticmethod
-    def _ensure_output_dir() -> Path:
-        out = BASE_DIR / "instance" / "generated_documents" / "auto_policy"
-        out.mkdir(parents=True, exist_ok=True)
-        return out
+    def _print_vehicle_coverages(doc, v: dict, normal_fn) -> None:
+        """Emit a complete structured coverage block, showing 'Declined' for anything not selected."""
+        import json
+
+        cov_map = {c["coverage_code"]: c for c in v.get("coverages", []) if not c.get("is_waived")}
+
+        def line(label, detail):
+            normal_fn(f"        {label}: {detail}", size=10, space_after=1, left_indent=0.5)
+
+        def ab_line(label, detail):
+            normal_fn(f"            {label}: {detail}", size=9.5, space_after=1, left_indent=0.7)
+
+        def ded(c):
+            return f"${c['deductible']:,.0f} deductible" if c.get("deductible") else "Included"
+
+        # TPL
+        if "tpl" in cov_map:
+            c = cov_map["tpl"]
+            line("Third Party Liability", f"${c['limit_amount']:,.0f}" if c.get("limit_amount") else "Included")
+        else:
+            line("Third Party Liability", "Declined")
+
+        # Accident Benefits
+        if "accident_benefits" in cov_map:
+            line("Accident Benefits", "Included")
+            ab: dict = {}
+            raw = cov_map["accident_benefits"].get("notes")
+            if raw:
+                try:
+                    ab = json.loads(raw) if isinstance(raw, str) else raw
+                except Exception:
+                    pass
+
+            ab_line("Med/Rehab Upgrade", {
+                "none": "No Increase (Standard)",
+                "130k": "$130,000 Non-Catastrophic",
+                "1m":   "$1,000,000 All-Injuries",
+            }.get(ab.get("med_rehab_upgrade", "none"), ab.get("med_rehab_upgrade", "none")))
+
+            ab_line("Additional Catastrophic Impairment", "Included" if ab.get("med_rehab_catastrophic") else "Declined")
+
+            ab_line("Income Replacement", {
+                "none": "Declined", "400": "$400/week (Standard)",
+                "600": "$600/week", "800": "$800/week", "1000": "$1,000/week",
+            }.get(ab.get("income_replacement", "400"), ab.get("income_replacement", "")))
+
+            ab_line("Non-Earner Benefit", "$185/week" if ab.get("non_earner") not in (None, "none") else "Declined")
+
+            cg = ab.get("caregiver", "none")
+            if cg == "none":
+                ab_line("Caregiver", "Declined")
+            else:
+                cond = {"catastrophic_only": "Catastrophic Only", "impairment": "All Impairment"}.get(
+                    ab.get("caregiver_condition") or "", "")
+                ab_line("Caregiver", f"$250/week + $50/dependant" + (f" ({cond})" if cond else ""))
+
+            ab_line("Lost Education", "$15,000" if ab.get("lost_education") not in (None, "none") else "Declined")
+            ab_line("Visitors Expenses", "Included" if ab.get("visitors_expenses") else "Declined")
+
+            hk = ab.get("housekeeping", "none")
+            if hk == "none":
+                ab_line("Housekeeping", "Declined")
+            else:
+                cond = {"catastrophic_only": "Catastrophic Only", "impairment": "All Impairment"}.get(
+                    ab.get("housekeeping_condition") or "", "")
+                ab_line("Housekeeping", f"$100/week" + (f" ({cond})" if cond else ""))
+
+            ab_line("Personal Items", "Included" if ab.get("personal_items") else "Declined")
+
+            ab_line("Death Benefit", {
+                "none": "Declined", "20k_10k": "$20,000 / $10,000", "50k_10k": "$50,000 / $10,000",
+            }.get(ab.get("death_benefit", "20k_10k"), ab.get("death_benefit", "")))
+
+            ab_line("Funeral", {
+                "none": "Declined", "6000": "$6,000", "8000": "$8,000",
+            }.get(ab.get("funeral", "6000"), ab.get("funeral", "")))
+
+            ab_line("Dependant Care", "$150/week" if ab.get("dependant_care") not in (None, "none") else "Declined")
+            ab_line("Indexation Benefits", "Included" if ab.get("indexation") else "Declined")
+            ab_line("OPCF 48 \u2013 Offset Tort Deductibles", "Included" if ab.get("opcf48") else "Declined")
+        else:
+            line("Accident Benefits", "Declined")
+
+        # DCPD
+        if "dcpd" in cov_map:
+            line("Direct Compensation \u2013 Property Damage", ded(cov_map["dcpd"]))
+        else:
+            line("Direct Compensation \u2013 Property Damage", "Declined")
+
+        # Uninsured
+        line("Uninsured Automobile", "Included" if "uninsured" in cov_map else "Declined")
+
+        # All Perils / Collision / Comprehensive / Specified Perils
+        if "all_perils" in cov_map:
+            line("All Perils", ded(cov_map["all_perils"]))
+        else:
+            line("Collision", ded(cov_map["collision"]) if "collision" in cov_map else "Declined")
+            has_comp = "comprehensive" in cov_map
+            line("Comprehensive", ded(cov_map["comprehensive"]) if has_comp else "Declined")
+            if not has_comp:
+                # Only show Specified Perils when comprehensive is not chosen
+                line("Specified Perils", ded(cov_map["specified_perils"]) if "specified_perils" in cov_map else "Declined")
+
+        # Optional coverages in display order
+        for code, label, fmt in [
+            ("loss_of_use",           "Loss of Use (OPCF 20)",                      "limit"),
+            ("opcf27",                "OPCF 27 \u2013 Non-Owned Auto Liability",     "limit"),
+            ("opcf_44",               "OPCF 44 \u2013 Family Protection",            "included"),
+            ("opcf_5a",               "OPCF 5A \u2013 Permission to Rent or Lease",  "included"),
+            ("opcf_43",               "OPCF 43 \u2013 Waiver of Depreciation",       "months"),
+            ("opcf_28a",              "OPCF 28A \u2013 Excluded Driver",             "included"),
+            ("conviction_protection", "Conviction Protection",                        "included"),
+            ("accident_forgiveness",  "Accident Forgiveness",                         "included"),
+        ]:
+            if code in cov_map:
+                c = cov_map[code]
+                if fmt == "limit":
+                    val = f"${c['limit_amount']:,.0f}" if c.get("limit_amount") else "Included"
+                elif fmt == "months":
+                    val = f"{int(c['limit_amount'])} months" if c.get("limit_amount") else "Included"
+                else:
+                    val = "Included"
+            else:
+                val = "Declined"
+            line(label, val)
 
     @staticmethod
     def _to_pdf(docx_path: str, output_dir: str) -> str:

@@ -512,7 +512,7 @@ defineExpose({ openNewPolicy, openShortRate });
                         </span>
                       </p>
                       <p class="text-sm text-surface-500 m-0 mt-1">
-                        {{ formatDate(ev.transaction_date ?? ev.start_date) }}
+                        {{ formatDate(ev.transaction_date ?? (ev.transaction_type !== 'PCH' ? ev.start_date : null)) }}
                       </p>
                     </div>
                     <p class="text-sm font-semibold text-primary m-0 shrink-0">
@@ -785,7 +785,7 @@ defineExpose({ openNewPolicy, openShortRate });
                 <Column header="Tx Date" style="width: 110px">
                   <template #body="{ data: ev }"
                     ><span class="text-surface-700">{{
-                      formatDate(ev.transaction_date ?? ev.start_date)
+                      formatDate(ev.transaction_date ?? (ev.transaction_type !== 'PCH' ? ev.start_date : null))
                     }}</span></template
                   >
                 </Column>

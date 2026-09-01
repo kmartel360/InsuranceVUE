@@ -70,6 +70,7 @@ export const policiesApi = {
   action(policyId: number, payload: {
     action: string;
     effective_date?: string | null;
+    transaction_date?: string | null;
     reason?: string | null;
     notes?: string | null | undefined;
     commission_rate?: number | null | undefined;

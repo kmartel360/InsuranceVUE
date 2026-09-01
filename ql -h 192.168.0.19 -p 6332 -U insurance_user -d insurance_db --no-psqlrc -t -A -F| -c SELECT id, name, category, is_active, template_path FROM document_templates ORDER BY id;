@@ -1,0 +1,21 @@
+ id |                     name                     |        category        | is_active |                                    template_path                                     
+----+----------------------------------------------+------------------------+-----------+--------------------------------------------------------------------------------------
+ 11 | Auto Binder                                  | AUTO FORMS             | t         | instance/document_templates/auto_binder_2e859744.docx
+ 12 | Home Binder                                  | HOME FORMS             | t         | instance/document_templates/home_binder_5c7fb972.docx
+ 14 | Cancellation                                 | CANCELLATION           | t         | instance/document_templates/Cancellation_e65589cc.docx
+ 21 | Commercial Dec sign page                     | COMMERCIAL NB          | t         | instance/document_templates/Commercial_Dec_sign_page_880a5770.docx
+ 24 | Blank Liability Slip                         | AUTO FORMS             | t         | instance/document_templates/liability_slip_0f201ca0_4aaa4440.docx
+ 25 | Retainer                                     | GENERAL FORMS          | t         | instance/document_templates/retainer_a8727b18.docx
+ 26 | Commercial Liability Certificate             | COMMERCIAL FORMS       | t         | instance/document_templates/certifcateofliability_509798db.docx
+ 30 | NB and remarket checklist (DO NOT SAVE INFO) | GENERAL FORMS          | t         | instance/document_templates/NB_and_remarket_checklist_DO_NOT_SAVE_INFO_af7c11d5.docx
+ 34 | Liability Slip Prefilled                     | AUTO FORMS             | t         | instance/document_templates/liability_slip_multi_8833decc.docx
+ 41 | Economical PAC - Personal IRCA               | PAC FORMS              | t         | /app/instance/document_templates/Economical_PAC_-_Personal_IRCA_3523e77e.pdf
+ 42 | Inatct PAC                                   | PAC FORMS              | t         | /app/instance/document_templates/InatctPAC_ac52ca5b.pdf
+ 43 | Aviva PAC Form                               | PAC FORMS              | t         | /app/instance/document_templates/Aviva_PAC_FormFill_8df574d3.pdf
+ 45 | Echelon - New                                | PAC FORMS              | t         | /app/instance/document_templates/Echelon_-_New_e7838a6b.pdf
+ 46 | Economical Commercial PAC Form               | PAC FORMS              | t         | /app/instance/document_templates/Eco-CommPropPAC_3b373be2.pdf
+ 47 | Economical Commercial PAC                    | PAC FORMS              | t         | /app/instance/document_templates/Eco-CommPropPACForm_42321023.pdf
+ 48 | Auto Remarks                                 | AUTO NEW BUSINESS DOCS | t         | /app/instance/document_templates/auto_remarks_5880b651.pdf
+ 49 | Standard Policy Change Form                  | POLICY CHANGE          | t         | /app/instance/document_templates/policy_change_b870aca3.docx
+(17 rows)
+
