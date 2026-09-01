@@ -649,11 +649,22 @@ class AutoChangeDocumentService:
 
     @staticmethod
     def _to_pdf(docx_path: str, output_dir: str) -> str:
-        result = subprocess.run(
-            ["libreoffice", "--headless", "--convert-to", "pdf",
-             "--outdir", output_dir, docx_path],
-            capture_output=True, text=True, timeout=120,
-        )
+        import tempfile
+        # Each call gets its own profile dir — avoids lock conflicts when run from a worker
+        with tempfile.TemporaryDirectory(prefix="lo_profile_") as profile_dir:
+            result = subprocess.run(
+                [
+                    "soffice",
+                    "--headless",
+                    "--norestore",
+                    "--nofirststartwizard",
+                    f"-env:UserInstallation=file://{profile_dir}",
+                    "--convert-to", "pdf",
+                    "--outdir", output_dir,
+                    docx_path,
+                ],
+                capture_output=True, text=True, timeout=120,
+            )
         if result.returncode != 0:
             raise RuntimeError(
                 f"LibreOffice conversion failed: {result.stderr or result.stdout}"
