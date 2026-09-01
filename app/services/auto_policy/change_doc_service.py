@@ -14,6 +14,7 @@ import copy
 import json
 import logging
 import os
+import shutil
 import subprocess
 import uuid
 from datetime import date, datetime
@@ -109,7 +110,7 @@ class AutoChangeDocumentService:
             dest_dir.mkdir(parents=True, exist_ok=True)
 
             final_pdf = dest_dir / f"{base_name}.pdf"
-            os.replace(pdf_path, str(final_pdf))
+            shutil.move(pdf_path, str(final_pdf))
 
         relative_path = final_pdf.relative_to(BASE_DIR)
         file_size = os.path.getsize(str(final_pdf))
