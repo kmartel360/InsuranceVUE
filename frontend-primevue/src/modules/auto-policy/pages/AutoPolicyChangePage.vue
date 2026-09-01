@@ -57,6 +57,7 @@
               :index="i"
               @update:model-value="vehicles[i] = $event"
               @remove="removeVehicle(i)"
+              @substitute="openSubstitute(i)"
             />
             <Button
               icon="pi pi-plus"
@@ -143,6 +144,13 @@
       </div>
     </div>
   </div>
+
+  <!-- Substitute vehicle dialog -->
+  <SubstituteVehicleDialog
+    v-model="showSubstituteDialog"
+    :old-vehicle="substituteTarget"
+    @substitute="applySubstitution"
+  />
 
   <!-- Save as Draft dialog -->
   <Dialog
@@ -274,6 +282,7 @@ import TabPanel from "primevue/tabpanel";
 import VehicleCard from "../components/VehicleCard.vue";
 import DriverCard from "../components/DriverCard.vue";
 import VehicleCoverageGrid from "../components/VehicleCoverageGrid.vue";
+import SubstituteVehicleDialog from "../components/SubstituteVehicleDialog.vue";
 import {
   autoApi,
   newVehicle,
@@ -325,6 +334,22 @@ function toIso(d: Date): string {
 
 function addVehicle() { vehicles.value.push(newVehicle()); }
 function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
+
+const showSubstituteDialog = ref(false);
+const substituteTarget = ref<AutoVehicle | null>(null);
+
+function openSubstitute(i: number) {
+  substituteTarget.value = vehicles.value[i];
+  showSubstituteDialog.value = true;
+}
+
+function applySubstitution(newV: AutoVehicle) {
+  const idx = vehicles.value.findIndex(
+    (v) => v.vehicle_uuid === substituteTarget.value?.vehicle_uuid,
+  );
+  if (idx !== -1) vehicles.value.splice(idx, 1, newV);
+  substituteTarget.value = null;
+}
 function addDriver() { drivers.value.push(newDriver()); }
 function removeDriver(i: number) { drivers.value.splice(i, 1); }
 

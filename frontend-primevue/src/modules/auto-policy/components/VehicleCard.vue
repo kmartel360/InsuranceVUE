@@ -8,7 +8,10 @@
             {{ props.modelValue.year }} {{ props.modelValue.make }} {{ props.modelValue.model }}
           </span>
         </span>
-        <Button icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove vehicle'" @click="emit('remove')" />
+        <div class="flex items-center gap-1">
+          <Button icon="pi pi-arrow-right-arrow-left" text rounded severity="secondary" size="small" v-tooltip="'Substitute vehicle'" @click="emit('substitute')" />
+          <Button v-if="props.showRemove !== false" icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove vehicle'" @click="emit('remove')" />
+        </div>
       </div>
     </template>
     <template #content>
@@ -151,10 +154,11 @@ import { api } from "@/services/api";
 import type { AutoVehicle } from "@/services/autoApi";
 import { COVERAGE_META } from "@/services/autoApi";
 
-const props = defineProps<{ modelValue: AutoVehicle; index: number }>();
+const props = defineProps<{ modelValue: AutoVehicle; index: number; showRemove?: boolean }>();
 const emit = defineEmits<{
   "update:modelValue": [v: AutoVehicle];
   remove: [];
+  substitute: [];
 }>();
 
 const uid = Math.random().toString(36).slice(2, 8);
