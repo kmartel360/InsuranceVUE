@@ -16,6 +16,7 @@ from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     CommercialCoverage, LineOfBusiness, User,
     AutoCoverage, HomeCoverage, AccountMember, AccountMemberLink,
+    AutoPolicy, AutoVehicle,
 )
 
 # Maximum number of vehicle slots exposed to templates
@@ -61,6 +62,87 @@ def _is_orm_field_visible(col_name: str) -> bool:
     if col_name.endswith('_id'):
         return False
     return True
+
+
+def _vehicle_row_to_legacy_dict(v) -> dict:
+    """Convert an AutoVehicle row (+ its AutoVehicleCoverage rows) to the legacy
+    OntarioVehicle dict shape that templates and computed fields expect."""
+    covs = {c.coverage_code: c for c in v.coverages if not c.is_waived}
+
+    def _amt(code):
+        c = covs.get(code)
+        return float(c.limit_amount) if c and c.limit_amount is not None else None
+
+    def _ded(code):
+        c = covs.get(code)
+        return float(c.deductible) if c and c.deductible is not None else None
+
+    if 'all_perils' in covs:
+        cap_type, cap_ded = 'all_perils', _ded('all_perils')
+    elif 'collision' in covs:
+        cap_type, cap_ded = 'collision', _ded('collision')
+    else:
+        cap_type, cap_ded = 'none', None
+
+    if 'comprehensive' in covs:
+        cs_type, cs_ded = 'comprehensive', _ded('comprehensive')
+    elif 'specified_perils' in covs:
+        cs_type, cs_ded = 'specified_perils', _ded('specified_perils')
+    else:
+        cs_type, cs_ded = 'none', None
+
+    return {
+        'year': v.year,
+        'make': v.make,
+        'model': v.model,
+        'trim': v.trim,
+        'vin': v.vin,
+        'plate': v.plate,
+        'ownership': v.ownership,
+        'purchase_date': v.purchase_date.isoformat() if v.purchase_date else '',
+        'purchase_condition': v.purchase_condition,
+        'km_at_purchase': v.km_at_purchase,
+        'lienholder_name': v.lienholder_name,
+        'lienholder_address1': v.lienholder_address,
+        'lienholder_city': v.lienholder_city,
+        'lienholder_province': v.lienholder_province,
+        'lienholder_postal_code': v.lienholder_postal,
+        'liability_limit': _amt('tpl'),
+        'dcpd_deductible': _ded('dcpd'),
+        'collision_all_perils_type': cap_type,
+        'collision_all_perils_deductible': cap_ded,
+        'comp_specified_type': cs_type,
+        'comp_specified_deductible': cs_ded,
+        'opcf_5a': 'opcf_5a' in covs,
+        'opcf_20': 'loss_of_use' in covs,
+        'opcf_20_limit': _amt('loss_of_use'),
+        'opcf_23a': 'opcf_23a' in covs,
+        'opcf_43': 'opcf_43' in covs,
+        'opcf_43_months': _amt('opcf_43'),
+        'opcf_44': 'opcf_44' in covs,
+        'accident_waiver': 'accident_forgiveness' in covs,
+        'minor_conviction_protection': 'conviction_protection' in covs,
+    }
+
+
+def vehicles_for_policy(policy_id: int) -> List[dict]:
+    """Return vehicle dicts in the legacy OntarioVehicle shape for a policy.
+
+    If the policy is linked to a new-module AutoPolicy, the relational
+    AutoVehicle/AutoVehicleCoverage tables are authoritative. Otherwise fall back
+    to the legacy AutoCoverage.vehicles JSON blob.
+    """
+    ap = AutoPolicy.query.filter_by(linked_policy_id=policy_id).first()
+    if ap:
+        rows = (
+            ap.vehicles.filter_by(removed_date=None)
+            .order_by(AutoVehicle.id)
+            .all()
+        )
+        return [_vehicle_row_to_legacy_dict(v) for v in rows]
+
+    ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
+    return (ac.vehicles or []) if ac else []
 
 
 class FieldResolver:
@@ -463,8 +545,7 @@ class FieldResolver:
             if slot >= len(indices):
                 return ""
             vehicle_idx = indices[slot]              # actual 0-based index into vehicles array
-            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
-            vehicles = (ac.vehicles or []) if ac else []
+            vehicles = vehicles_for_policy(policy_id)
             if vehicle_idx >= len(vehicles):
                 return ""
             v = vehicles[vehicle_idx]
@@ -488,8 +569,7 @@ class FieldResolver:
             if not policy_id:
                 raise ValueError("policy_id required to resolve auto_vehicle fields")
             slot = int(table_name.split('_')[-1]) - 1   # 0-based index
-            ac = AutoCoverage.query.filter_by(policy_id=policy_id).first()
-            vehicles = (ac.vehicles or []) if ac else []
+            vehicles = vehicles_for_policy(policy_id)
             if slot >= len(vehicles):
                 return ""
             v = vehicles[slot]

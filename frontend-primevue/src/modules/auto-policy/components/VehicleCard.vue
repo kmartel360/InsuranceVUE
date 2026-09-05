@@ -48,6 +48,18 @@
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Price</label>
           <InputNumber :model-value="props.modelValue.purchase_price" mode="currency" currency="CAD" locale="en-CA" placeholder="$0.00" fluid @update:model-value="update('purchase_price', $event)" />
         </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Date</label>
+          <DatePicker :model-value="purchaseDate" date-format="yy-mm-dd" fluid @update:model-value="onPurchaseDateChange" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">Purchase Condition</label>
+          <Select :model-value="props.modelValue.purchase_condition" :options="CONDITION_OPTIONS" option-label="label" option-value="value" placeholder="Select" fluid show-clear @update:model-value="update('purchase_condition', $event)" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider">KM at Purchase</label>
+          <InputNumber :model-value="props.modelValue.km_at_purchase" :use-grouping="true" placeholder="45 000" fluid @update:model-value="update('km_at_purchase', $event)" />
+        </div>
       </div>
 
       <!-- Use -->
@@ -132,7 +144,10 @@
             />
           </div>
           <p v-if="props.modelValue.lienholder_address" class="text-xs text-surface-500 mt-1 ml-1">
-            {{ props.modelValue.lienholder_address }}<span v-if="props.modelValue.lienholder_postal"> · {{ props.modelValue.lienholder_postal }}</span>
+            {{ props.modelValue.lienholder_address }}
+            <template v-if="props.modelValue.lienholder_city">, {{ props.modelValue.lienholder_city }}</template>
+            <template v-if="props.modelValue.lienholder_province"> {{ props.modelValue.lienholder_province }}</template>
+            <span v-if="props.modelValue.lienholder_postal"> · {{ props.modelValue.lienholder_postal }}</span>
           </p>
         </div>
       </div>
@@ -150,6 +165,7 @@ import InputNumber from "primevue/inputnumber";
 import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import AutoComplete from "primevue/autocomplete";
+import DatePicker from "primevue/datepicker";
 import { api } from "@/services/api";
 import type { AutoVehicle } from "@/services/autoApi";
 import { COVERAGE_META } from "@/services/autoApi";
@@ -164,7 +180,7 @@ const emit = defineEmits<{
 const uid = Math.random().toString(36).slice(2, 8);
 const showLienholder = ref(!!props.modelValue.lienholder_name);
 
-interface LienholderOption { id: number; name: string; address1?: string | null; address2?: string | null; postal_code?: string | null }
+interface LienholderOption { id: number; name: string; address1?: string | null; address2?: string | null; city?: string | null; province?: string | null; postal_code?: string | null }
 const lienholderSuggestions = ref<LienholderOption[]>([]);
 
 // Show the current lienholder name as the query value
@@ -186,6 +202,8 @@ function onLienholderSelect(event: { value: LienholderOption }) {
     ...props.modelValue,
     lienholder_name: c.name,
     lienholder_address: addressParts || null,
+    lienholder_city: c.city ?? null,
+    lienholder_province: c.province ?? null,
     lienholder_postal: c.postal_code ?? null,
   });
 }
@@ -195,6 +213,8 @@ function clearLienholder() {
     ...props.modelValue,
     lienholder_name: null,
     lienholder_address: null,
+    lienholder_city: null,
+    lienholder_province: null,
     lienholder_postal: null,
   });
 }
@@ -222,6 +242,20 @@ const USE_CLASS_OPTIONS = [
   { value: 36, label: "Class 36" },
   { value: 44, label: "Class 44" },
 ];
+const CONDITION_OPTIONS = [
+  { value: "new", label: "New" },
+  { value: "used", label: "Used" },
+];
+
+const purchaseDate = computed(() =>
+  props.modelValue.purchase_date ? new Date(props.modelValue.purchase_date + "T00:00:00") : null,
+);
+function onPurchaseDateChange(val: unknown) {
+  const iso = val instanceof Date
+    ? `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, "0")}-${String(val.getDate()).padStart(2, "0")}`
+    : null;
+  update("purchase_date", iso);
+}
 
 function update<K extends keyof AutoVehicle>(key: K, val: AutoVehicle[K]) {
   emit("update:modelValue", { ...props.modelValue, [key]: val });

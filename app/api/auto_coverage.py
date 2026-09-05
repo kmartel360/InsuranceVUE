@@ -43,11 +43,14 @@ def get_policy_auto_coverage(policy_id):
     """
     Get auto coverage for a specific policy.
     Returns vehicles (JSON) plus drivers built from PolicyDriver + MemberAutoProfile.
+    Vehicles come from the new auto policy module when an AutoPolicy is linked;
+    otherwise from the legacy AutoCoverage.vehicles JSON.
     """
-    models.Policy.query.get_or_404(policy_id)
-    coverage = models.AutoCoverage.query.filter_by(policy_id=policy_id).first()
+    from app.utils.documents.field_resolver import vehicles_for_policy
 
-    vehicles = (coverage.vehicles or []) if coverage else []
+    models.Policy.query.get_or_404(policy_id)
+
+    vehicles = vehicles_for_policy(policy_id)
     drivers = _build_drivers_payload(policy_id)
 
     return jsonify({

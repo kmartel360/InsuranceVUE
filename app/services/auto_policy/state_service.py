@@ -276,10 +276,18 @@ class AutoPolicyStateService:
                       "annual_km", "km_one_way", "ownership", "is_commercial",
                       "use_class", "pleasure_pct", "business_pct",
                       "normal_radius", "max_radius", "gvw",
-                      "purchase_price", "lienholder_name",
-                      "lienholder_address", "lienholder_postal"):
+                      "purchase_price", "purchase_condition", "km_at_purchase",
+                      "lienholder_name", "lienholder_address", "lienholder_city",
+                      "lienholder_province", "lienholder_postal"):
                 if f in vd:
                     setattr(v, f, vd[f])
+            if vd.get("purchase_date"):
+                v.purchase_date = (
+                    date.fromisoformat(vd["purchase_date"])
+                    if isinstance(vd["purchase_date"], str) else vd["purchase_date"]
+                )
+            elif "purchase_date" in vd:
+                v.purchase_date = None
             v.updated_at = datetime.utcnow()
 
             # replace coverages

@@ -33,8 +33,13 @@ def _serialize_vehicle(v):
         "km_one_way": v.km_one_way,
         "ownership": v.ownership,
         "purchase_price": float(v.purchase_price) if v.purchase_price is not None else None,
+        "purchase_date": v.purchase_date.isoformat() if v.purchase_date else None,
+        "purchase_condition": v.purchase_condition,
+        "km_at_purchase": v.km_at_purchase,
         "lienholder_name": v.lienholder_name,
         "lienholder_address": v.lienholder_address,
+        "lienholder_city": v.lienholder_city,
+        "lienholder_province": v.lienholder_province,
         "lienholder_postal": v.lienholder_postal,
         "added_date": v.added_date.isoformat() if v.added_date else None,
         "removed_date": v.removed_date.isoformat() if v.removed_date else None,
@@ -48,12 +53,15 @@ def _serialize_vehicle(v):
 
 def _apply_vehicle_data(v, data):
     for f in ("year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
-              "km_one_way", "ownership",
-              "lienholder_name", "lienholder_address", "lienholder_postal"):
+              "km_one_way", "ownership", "purchase_condition", "km_at_purchase",
+              "lienholder_name", "lienholder_address", "lienholder_city",
+              "lienholder_province", "lienholder_postal"):
         if f in data:
             setattr(v, f, data[f])
     if "purchase_price" in data:
         v.purchase_price = data["purchase_price"]
+    if "purchase_date" in data:
+        v.purchase_date = date.fromisoformat(data["purchase_date"]) if data["purchase_date"] else None
     if "added_date" in data:
         v.added_date = date.fromisoformat(data["added_date"])
     for f in ("class_rating", "liability_star", "collision_star"):

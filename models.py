@@ -4282,8 +4282,13 @@ class AutoVehicle(db.Model):
     use_code         = db.Column(db.String(20))  # pleasure | commute | business | farm
     annual_km        = db.Column(db.Integer)
     purchase_price   = db.Column(db.Numeric(12, 2))
+    purchase_date    = db.Column(db.Date)
+    purchase_condition = db.Column(db.String(10))  # new | used
+    km_at_purchase   = db.Column(db.Integer)
     lienholder_name    = db.Column(db.String(255))
     lienholder_address = db.Column(db.String(255))
+    lienholder_city    = db.Column(db.String(100))
+    lienholder_province = db.Column(db.String(50))
     lienholder_postal  = db.Column(db.String(10))
     added_date       = db.Column(db.Date, nullable=False)
     removed_date     = db.Column(db.Date)  # null = still active

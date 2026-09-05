@@ -39,8 +39,13 @@ export interface AutoVehicle {
   max_radius?: number | null;
   gvw?: number | null;
   purchase_price?: number | null;
+  purchase_date?: string | null;
+  purchase_condition?: string | null;  // new | used
+  km_at_purchase?: number | null;
   lienholder_name?: string | null;
   lienholder_address?: string | null;
+  lienholder_city?: string | null;
+  lienholder_province?: string | null;
   lienholder_postal?: string | null;
   added_date?: string | null;
   removed_date?: string | null;
@@ -222,6 +227,7 @@ export const COVERAGE_META: CoverageMeta[] = [
   { code: "opcf27",                label: "OPCF 27 – Non-Owned Auto Liability",       hasLimit: true,  hasDeductible: false, mandatory: false, limitOptions: [50_000, 75_000, 100_000], endorsement: true },
   { code: "opcf_44",               label: "OPCF 44 – Family Protection",              hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
   { code: "opcf_5a",               label: "OPCF 5A – Permission to Rent or Lease",    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, autoRequiredWhen: "leased" },
+  { code: "opcf_23a",              label: "OPCF 23A – Lienholder Protection",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
   { code: "opcf_43",               label: "OPCF 43 – Waiver of Depreciation",         hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true, monthsOptions: [24, 36, 48, 60] },
   { code: "opcf_28a",              label: "OPCF 28A – Excluded Driver",               hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
   { code: "conviction_protection", label: "Conviction Protection",                    hasLimit: false, hasDeductible: false, mandatory: false, endorsement: true },
@@ -260,8 +266,13 @@ export function newVehicle(): AutoVehicle {
     max_radius: null,
     gvw: null,
     purchase_price: null,
+    purchase_date: null,
+    purchase_condition: null,
+    km_at_purchase: null,
     lienholder_name: null,
     lienholder_address: null,
+    lienholder_city: null,
+    lienholder_province: null,
     lienholder_postal: null,
     added_date: null,
     coverages: defaultCoverages(),
