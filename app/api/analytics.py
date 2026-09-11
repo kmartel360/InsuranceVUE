@@ -8,6 +8,7 @@ import models
 from datetime import datetime
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
+from app.utils.audit import get_operator
 
 
 @api_bp.route('/analytics/book-of-business', methods=['GET'])
@@ -531,6 +532,7 @@ def get_month_earnings_details():
     
     query = db.session.query(
         models.PolicyEvent.id,
+        models.PolicyEvent.policy_id,
         models.PolicyEvent.policy_number,
         models.PolicyEvent.client_customer_code,
         models.Policy.client_customer_code.label('policy_customer_code'),
@@ -539,6 +541,9 @@ def get_month_earnings_details():
         models.PolicyEvent.premium,
         models.PolicyEvent.commission_rate,
         models.PolicyEvent.actual_commission,
+        models.PolicyEvent.reconciled,
+        models.PolicyEvent.reconciled_at,
+        models.PolicyEvent.reconciled_by,
         models.Policy.term_type,
         models.Policy_Type.name.label('event_lob_name'),
         PolicyLOB.name.label('policy_lob_name'),
@@ -570,6 +575,48 @@ def get_month_earnings_details():
     
     events = query.all()
     
+    # ── Resolve "Last, First" display names from the policy's named insureds ──
+    # (matches how insurer statements list names) — falls back to Account.name
+    # (First Last / joint / company) when a policy has no PolicyInsured rows.
+    policy_ids = {event.policy_id for event in events}
+    insured_rows = (
+        db.session.query(models.PolicyInsured.policy_id, models.AccountMember)
+        .join(models.AccountMember, models.PolicyInsured.member_id == models.AccountMember.id)
+        .filter(
+            models.PolicyInsured.policy_id.in_(policy_ids),
+            models.PolicyInsured.role == 'named_insured'
+        )
+        .all()
+    ) if policy_ids else []
+
+    names_by_policy: dict = {}
+    for policy_id, member in insured_rows:
+        if member.company_name:
+            name = member.company_name.strip()
+        else:
+            first = (member.first_name or '').strip()
+            last = (member.last_name or '').strip()
+            name = f"{last}, {first}" if (first and last) else (last or first)
+        if name:
+            names_by_policy.setdefault(policy_id, []).append(name)
+
+    display_name_by_policy = {
+        policy_id: ' & '.join(names) for policy_id, names in names_by_policy.items()
+    }
+
+    def _fallback_last_first(name):
+        """Best-effort 'Last, First' for names with no PolicyInsured rows.
+
+        Leaves joint ("A & B") and single-word names untouched — splitting
+        those safely isn't possible from a plain display string.
+        """
+        if not name or '&' in name:
+            return name
+        parts = name.strip().split(' ')
+        if len(parts) < 2:
+            return name
+        return f"{parts[-1]}, {' '.join(parts[:-1])}"
+
     # Build transaction list
     transactions = []
     for event in events:
@@ -588,11 +635,13 @@ def get_month_earnings_details():
         else:
             is_renewal = (event.term_type or 'NBS').upper() == 'RWL'
         
+        display_name = display_name_by_policy.get(event.policy_id) or _fallback_last_first(event.client_name)
+
         transactions.append({
             'id': event.id,
             'policy_number': event.policy_number,
             'client_customer_code': event.client_customer_code or event.policy_customer_code,
-            'client_name': event.client_name,
+            'client_name': display_name,
             'company_name': event.company_name,
             'lob_name': event.event_lob_name or event.policy_lob_name,
             'transaction_type': event.transaction_type,
@@ -600,12 +649,42 @@ def get_month_earnings_details():
             'premium': float(premium),
             'commission_rate': float(commission_rate) if commission_rate else None,
             'commission': float(commission),
+            'reconciled': bool(event.reconciled),
+            'reconciled_at': event.reconciled_at.isoformat() if event.reconciled_at else None,
+            'reconciled_by': event.reconciled_by,
         })
     
     return jsonify({
         'month': month,
         'statement_month': statement_month_str,
         'transactions': transactions
+    })
+
+
+@api_bp.route('/analytics/earnings/transactions/<int:event_id>/reconcile', methods=['PATCH'])
+def toggle_transaction_reconciled(event_id):
+    """
+    Toggle the manual 'reconciled' checkmark on a PolicyEvent transaction.
+
+    Body: {"reconciled": true|false}
+    """
+    event = models.PolicyEvent.query.get_or_404(event_id)
+    data = request.get_json(silent=True) or {}
+    reconciled = bool(data.get('reconciled', True))
+
+    event.reconciled = reconciled
+    event.reconciled_at = datetime.utcnow() if reconciled else None
+    event.reconciled_by = get_operator() if reconciled else None
+    db.session.commit()
+
+    return jsonify({
+        'success': True,
+        'data': {
+            'id': event.id,
+            'reconciled': event.reconciled,
+            'reconciled_at': event.reconciled_at.isoformat() if event.reconciled_at else None,
+            'reconciled_by': event.reconciled_by,
+        }
     })
 
 

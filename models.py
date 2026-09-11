@@ -1047,6 +1047,11 @@ class PolicyEvent(db.Model):
     # Branch and agent at time of transaction (always mirrors parent policy; enables future transfer tracking)
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True, index=True)
     writing_user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    # Manual statement reconciliation (Earnings month-detail checkmark) — attests the
+    # transaction was checked against the insurer's printed statement.
+    reconciled = db.Column(db.Boolean, nullable=False, default=False)
+    reconciled_at = db.Column(db.DateTime, nullable=True)
+    reconciled_by = db.Column(db.String(256), nullable=True)
     # Relationships
     line_of_business_rel = db.relationship("LineOfBusiness", foreign_keys=[line_of_business_id])
     commission_agreement_rel = db.relationship("CommissionCompanyAgreement", foreign_keys=[commission_agreement_id])

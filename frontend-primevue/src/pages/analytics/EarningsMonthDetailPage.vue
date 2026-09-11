@@ -28,7 +28,7 @@
 
     <template v-else-if="detail">
       <!-- KPI row -->
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-4 gap-4">
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Commission</p>
           <p class="text-2xl font-bold text-primary m-0">{{ fmt(totals.commission) }}</p>
@@ -40,6 +40,12 @@
         <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
           <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Transactions</p>
           <p class="text-2xl font-bold text-surface-700 m-0">{{ detail.transactions.length }}</p>
+        </div>
+        <div class="bg-surface-50 border border-surface-200 rounded-xl p-4">
+          <p class="text-xs uppercase tracking-wide text-surface-400 m-0 mb-1">Reconciled</p>
+          <p class="text-2xl font-bold m-0" :class="reconciledCount === detail.transactions.length && detail.transactions.length > 0 ? 'text-emerald-600' : 'text-surface-700'">
+            {{ reconciledCount }} / {{ detail.transactions.length }}
+          </p>
         </div>
       </div>
 
@@ -127,6 +133,17 @@
                 <span class="text-sm font-semibold text-primary">{{ fmt(tx.commission) }}</span>
               </template>
             </Column>
+
+            <Column field="reconciled" header="Reconciled" sortable style="width: 100px">
+              <template #body="{ data: tx }: { data: EarningsTransaction }">
+                <Checkbox
+                  :model-value="tx.reconciled"
+                  binary
+                  :disabled="reconcilingIds.has(tx.id)"
+                  @update:model-value="(val: boolean) => toggleReconciled(tx, val)"
+                />
+              </template>
+            </Column>
           </DataTable>
         </template>
       </Card>
@@ -141,6 +158,7 @@ import Button from "primevue/button";
 import Card from "primevue/card";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
+import Checkbox from "primevue/checkbox";
 import Skeleton from "primevue/skeleton";
 import Tag from "primevue/tag";
 import {
@@ -187,6 +205,31 @@ const totals = computed(() => {
     { commission: 0, premium: 0 },
   );
 });
+
+const reconciledCount = computed(() => {
+  if (!detail.value) return 0;
+  return detail.value.transactions.filter((tx: EarningsTransaction) => tx.reconciled).length;
+});
+
+// ─── Reconciliation ───────────────────────────────────────────────────────────
+
+const reconcilingIds = ref<Set<number>>(new Set());
+
+async function toggleReconciled(tx: EarningsTransaction, value: boolean) {
+  reconcilingIds.value.add(tx.id);
+  const previous = tx.reconciled;
+  tx.reconciled = value; // optimistic
+  try {
+    const result = await analyticsApi.setTransactionReconciled(tx.id, value);
+    tx.reconciled = result.reconciled;
+    tx.reconciled_at = result.reconciled_at;
+    tx.reconciled_by = result.reconciled_by;
+  } catch {
+    tx.reconciled = previous; // revert on failure
+  } finally {
+    reconcilingIds.value.delete(tx.id);
+  }
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

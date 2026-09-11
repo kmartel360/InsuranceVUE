@@ -60,6 +60,9 @@ export interface EarningsTransaction {
   premium: number;
   commission_rate: number;
   commission: number;
+  reconciled: boolean;
+  reconciled_at: string | null;
+  reconciled_by: string | null;
 }
 
 export interface EarningsMonthDetail {
@@ -121,6 +124,14 @@ export const analyticsApi = {
       params: { month, ...(fiscalYear ? { fiscal_year: fiscalYear } : {}) },
     });
     return res.data as EarningsMonthDetail;
+  },
+
+  async setTransactionReconciled(
+    eventId: number,
+    reconciled: boolean,
+  ): Promise<{ id: number; reconciled: boolean; reconciled_at: string | null; reconciled_by: string | null }> {
+    const res = await api.patch(`/analytics/earnings/transactions/${eventId}/reconcile`, { reconciled });
+    return (res.data as { data: { id: number; reconciled: boolean; reconciled_at: string | null; reconciled_by: string | null } }).data;
   },
 
   // ── Earnings Adjustments ────────────────────────────────────────────────
