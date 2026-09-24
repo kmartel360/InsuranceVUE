@@ -61,7 +61,7 @@ from models import (
 
 logger = logging.getLogger(__name__)
 
-marketing_bp = Blueprint('marketing', __name__, url_prefix='/api/marketing')
+marketing_bp = Blueprint('marketing', __name__, url_prefix='/marketing')
 
 
 # ─────────────────────────────────────────────────────────────────────────────

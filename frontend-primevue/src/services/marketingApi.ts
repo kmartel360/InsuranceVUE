@@ -112,7 +112,7 @@ export const segmentsApi = {
     return api.get("/marketing/segments").then((r: AxiosResponse) => r.data.data);
   },
   get(id: number): Promise<MarketingSegment> {
-    return api.get(`/api/marketing/segments/${id}`).then((r: AxiosResponse) => r.data.data);
+    return api.get(`/marketing/segments/${id}`).then((r: AxiosResponse) => r.data.data);
   },
   create(payload: {
     name: string;
@@ -126,14 +126,14 @@ export const segmentsApi = {
     payload: Partial<{ name: string; description: string; filters: SegmentFilters }>,
   ): Promise<MarketingSegment> {
     return api
-      .put(`/api/marketing/segments/${id}`, payload)
+      .put(`/marketing/segments/${id}`, payload)
       .then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
-    return api.delete(`/api/marketing/segments/${id}`);
+    return api.delete(`/marketing/segments/${id}`);
   },
   preview(id: number): Promise<SegmentPreview> {
-    return api.get(`/api/marketing/segments/${id}/preview`).then((r: AxiosResponse) => r.data.data);
+    return api.get(`/marketing/segments/${id}/preview`).then((r: AxiosResponse) => r.data.data);
   },
 };
 
@@ -146,7 +146,7 @@ export const campaignsApi = {
       .then((r: AxiosResponse) => r.data);
   },
   get(id: number): Promise<MarketingCampaign> {
-    return api.get(`/api/marketing/campaigns/${id}`).then((r: AxiosResponse) => r.data.data);
+    return api.get(`/marketing/campaigns/${id}`).then((r: AxiosResponse) => r.data.data);
   },
   create(payload: {
     name: string;
@@ -166,14 +166,14 @@ export const campaignsApi = {
     }>,
   ): Promise<MarketingCampaign> {
     return api
-      .put(`/api/marketing/campaigns/${id}`, payload)
+      .put(`/marketing/campaigns/${id}`, payload)
       .then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
-    return api.delete(`/api/marketing/campaigns/${id}`);
+    return api.delete(`/marketing/campaigns/${id}`);
   },
   send(id: number): Promise<CampaignSendResult> {
-    return api.post(`/api/marketing/campaigns/${id}/send`).then((r: AxiosResponse) => r.data.data);
+    return api.post(`/marketing/campaigns/${id}/send`).then((r: AxiosResponse) => r.data.data);
   },
   getSends(
     id: number,
@@ -181,7 +181,7 @@ export const campaignsApi = {
     perPage = 50,
   ): Promise<{ data: MarketingEmailSend[]; total: number }> {
     return api
-      .get(`/api/marketing/campaigns/${id}/sends`, { params: { page, per_page: perPage } })
+      .get(`/marketing/campaigns/${id}/sends`, { params: { page, per_page: perPage } })
       .then((r: AxiosResponse) => r.data);
   },
 };
@@ -193,7 +193,7 @@ export const automationsApi = {
     return api.get("/marketing/automations").then((r: AxiosResponse) => r.data.data);
   },
   get(id: number): Promise<MarketingAutomation> {
-    return api.get(`/api/marketing/automations/${id}`).then((r: AxiosResponse) => r.data.data);
+    return api.get(`/marketing/automations/${id}`).then((r: AxiosResponse) => r.data.data);
   },
   create(payload: {
     name: string;
@@ -217,15 +217,15 @@ export const automationsApi = {
     }>,
   ): Promise<MarketingAutomation> {
     return api
-      .put(`/api/marketing/automations/${id}`, payload)
+      .put(`/marketing/automations/${id}`, payload)
       .then((r: AxiosResponse) => r.data.data);
   },
   delete(id: number): Promise<void> {
-    return api.delete(`/api/marketing/automations/${id}`);
+    return api.delete(`/marketing/automations/${id}`);
   },
   toggle(id: number): Promise<{ is_active: boolean }> {
     return api
-      .post(`/api/marketing/automations/${id}/toggle`)
+      .post(`/marketing/automations/${id}/toggle`)
       .then((r: AxiosResponse) => r.data.data);
   },
   runDaily(): Promise<{ fired: number; skipped: number; failed: number }> {
