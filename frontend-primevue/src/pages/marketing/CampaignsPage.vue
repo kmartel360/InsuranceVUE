@@ -5,7 +5,7 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Email Campaigns</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Create and send one-time email blasts to audience segments
+          Build a send queue for a segment, then copy each email into your mail client
         </p>
       </div>
       <Button label="New Campaign" icon="pi pi-plus" @click="openCreate" />
@@ -38,14 +38,14 @@
               <Tag :severity="statusSeverity(data.status)" :value="data.status" />
             </template>
           </Column>
-          <Column field="total_sent" header="Sent" style="width: 80px; text-align: right">
+          <Column field="total_sent" header="Sent" style="width: 100px; text-align: right">
             <template #body="{ data }">
               <span class="text-sm text-surface-700">{{
-                data.status === "sent" ? data.total_sent : "—"
+                data.status === "draft" ? "—" : `${data.total_sent} / ${data.total_recipients}`
               }}</span>
             </template>
           </Column>
-          <Column field="sent_at" header="Sent At" style="width: 140px">
+          <Column field="sent_at" header="Completed" style="width: 140px">
             <template #body="{ data }">
               <span class="text-sm text-surface-500">{{
                 data.sent_at ? fmtDate(data.sent_at) : "—"
@@ -56,12 +56,12 @@
             <template #body="{ data }">
               <div class="flex gap-1 justify-end">
                 <Button
-                  v-if="data.status === 'sent'"
+                  v-if="data.status === 'sending' || data.status === 'sent'"
                   icon="pi pi-list"
                   text
                   rounded
                   size="small"
-                  title="Send Log"
+                  title="Send Queue"
                   @click="openSendLog(data)"
                 />
                 <Button
@@ -75,11 +75,11 @@
                 />
                 <Button
                   v-if="data.status === 'draft'"
-                  icon="pi pi-send"
+                  icon="pi pi-list"
                   text
                   rounded
                   size="small"
-                  title="Send"
+                  title="Generate Send Queue"
                   @click="confirmSend(data)"
                 />
                 <Button
@@ -165,13 +165,16 @@
       </template>
     </Dialog>
 
-    <!-- Send log dialog -->
+    <!-- Send Queue dialog -->
     <Dialog
       v-model:visible="showSendLog"
-      :header="`Send Log — ${sendLogCampaignName}`"
-      :style="{ width: '700px' }"
+      :header="`Send Queue — ${sendLogCampaignName}`"
+      :style="{ width: '820px' }"
       modal
     >
+      <p class="text-sm text-surface-500 m-0 mb-3">
+        Copy each email into your mail client, send it, then check it off below.
+      </p>
       <DataTable :value="sendLog" size="small" :loading="sendLogLoading">
         <template #empty><span class="text-sm text-surface-500">No records.</span></template>
         <Column field="client_name" header="Client">
@@ -191,16 +194,27 @@
             <Tag :severity="sendStatusSeverity(data.status)" :value="data.status" />
           </template>
         </Column>
-        <Column field="sent_at" header="Sent At" style="width: 140px">
+        <Column header="" style="width: 140px">
           <template #body="{ data }">
-            <span class="text-sm text-surface-500">{{
-              data.sent_at ? fmtDate(data.sent_at) : "—"
-            }}</span>
-          </template>
-        </Column>
-        <Column field="error_message" header="Error">
-          <template #body="{ data }">
-            <span class="text-sm text-red-500">{{ data.error_message ?? "" }}</span>
+            <div class="flex gap-1 justify-end">
+              <Button
+                icon="pi pi-copy"
+                text
+                rounded
+                size="small"
+                title="Copy email body"
+                @click="copySend(data)"
+              />
+              <Button
+                :icon="data.status === 'sent' ? 'pi pi-check-square' : 'pi pi-stop'"
+                text
+                rounded
+                size="small"
+                :severity="data.status === 'sent' ? 'success' : 'secondary'"
+                :title="data.status === 'sent' ? 'Mark as not sent' : 'Mark as sent'"
+                @click="toggleSent(data)"
+              />
+            </div>
           </template>
         </Column>
       </DataTable>
@@ -266,6 +280,7 @@ import {
   segmentsApi,
   letterTemplatesApi,
   mailMergeApi,
+  queueApi,
   type MarketingCampaign,
   type MarketingEmailSend,
   type MarketingSegment,
@@ -390,29 +405,51 @@ function confirmDelete(c: MarketingCampaign) {
 
 function confirmSend(c: MarketingCampaign) {
   confirm.require({
-    message: `Send campaign "${c.name}" to all clients in the assigned segment? This cannot be undone.`,
-    header: "Confirm Send",
-    icon: "pi pi-send",
+    message: `Generate the send queue for campaign "${c.name}" from its assigned segment? You'll copy each email into your mail client afterward.`,
+    header: "Generate Send Queue",
+    icon: "pi pi-list",
     rejectLabel: "Cancel",
-    acceptLabel: "Send Now",
+    acceptLabel: "Generate",
     accept: async () => {
       try {
         const result = await campaignsApi.send(c.id);
         toast.add({
           severity: "success",
-          summary: "Campaign sent",
-          detail: `${result.sent} sent, ${result.failed} failed`,
+          summary: "Send queue generated",
+          detail: `${result.queued} email(s) ready to copy and send`,
           life: 5000,
         });
         await load();
+        openSendLog(c);
       } catch (err: unknown) {
         const msg =
           (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-          "Send failed";
-        toast.add({ severity: "error", summary: "Send failed", detail: msg, life: 5000 });
+          "Generate failed";
+        toast.add({ severity: "error", summary: "Generate failed", detail: msg, life: 5000 });
       }
     },
   });
+}
+
+async function copySend(send: MarketingEmailSend) {
+  const text = `Subject: ${send.subject}\n\n${send.body ?? ""}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.add({ severity: "success", summary: "Copied to clipboard", life: 2000 });
+  } catch {
+    toast.add({ severity: "error", summary: "Copy failed", life: 3000 });
+  }
+}
+
+async function toggleSent(send: MarketingEmailSend) {
+  const nextSent = send.status !== "sent";
+  try {
+    const updated = await queueApi.markSent(send.id, nextSent);
+    const idx = sendLog.value.findIndex((s) => s.id === send.id);
+    if (idx !== -1) sendLog.value[idx] = updated;
+  } catch {
+    toast.add({ severity: "error", summary: "Update failed", life: 3000 });
+  }
 }
 
 async function openSendLog(c: MarketingCampaign) {

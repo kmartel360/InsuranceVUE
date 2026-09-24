@@ -136,7 +136,10 @@
           <div class="text-xs text-surface-400 mt-1">
             <strong>expiry_days</strong> lte 90 = policies expiring within 90 days.
             <strong>policy_status</strong> eq active. <strong>customer_type</strong> eq
-            personal/commercial.
+            personal/commercial. <strong>is_prospect</strong> eq true/false.
+            <strong>lifecycle_status</strong> eq new/contacted/quoted/won/lost/client.
+            <strong>source</strong> eq referral/cold_call/web/walk_in/other. Marketing
+            opt-outs (do-not-solicit) are always excluded automatically.
           </div>
         </div>
       </div>
@@ -233,6 +236,10 @@ const fieldOptions = [
   { label: "Policy Status", value: "policy_status" },
   { label: "Line of Business ID", value: "lob_id" },
   { label: "Expiry Days", value: "expiry_days" },
+  { label: "Is Prospect", value: "is_prospect" },
+  { label: "Lifecycle Status", value: "lifecycle_status" },
+  { label: "Prospect Stage", value: "prospect_stage" },
+  { label: "Source", value: "source" },
 ];
 
 function opOptionsFor(field: string) {
@@ -242,7 +249,7 @@ function opOptionsFor(field: string) {
       { label: "≥ (at least)", value: "gte" },
       { label: "= (exact)", value: "eq" },
     ];
-  if (field === "active") return [{ label: "=", value: "eq" }];
+  if (field === "active" || field === "is_prospect") return [{ label: "=", value: "eq" }];
   return [
     { label: "=", value: "eq" },
     { label: "≠", value: "neq" },

@@ -18,7 +18,7 @@
     </div>
 
     <!-- KPI row -->
-    <div v-if="stats" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div v-if="stats" class="grid grid-cols-2 md:grid-cols-5 gap-4">
       <Card>
         <template #content>
           <div class="flex flex-col gap-1">
@@ -33,6 +33,18 @@
             <span class="text-xs uppercase tracking-wide text-surface-400">Total Campaigns</span>
             <span class="text-2xl font-bold text-surface-700">{{ stats.total_campaigns }}</span>
             <span class="text-xs text-surface-400">{{ stats.sent_campaigns }} sent</span>
+          </div>
+        </template>
+      </Card>
+      <Card
+        class="cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all"
+        @click="$router.push('/marketing/queue')"
+      >
+        <template #content>
+          <div class="flex flex-col gap-1">
+            <span class="text-xs uppercase tracking-wide text-surface-400">Pending Queue</span>
+            <span class="text-2xl font-bold text-amber-600">{{ stats.pending_queue }}</span>
+            <span class="text-xs text-surface-400">awaiting manual send</span>
           </div>
         </template>
       </Card>
@@ -58,8 +70,8 @@
         </template>
       </Card>
     </div>
-    <div v-else-if="loading" class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <Skeleton v-for="i in 4" :key="i" height="80px" />
+    <div v-else-if="loading" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <Skeleton v-for="i in 5" :key="i" height="80px" />
     </div>
 
     <!-- Recent campaigns -->
@@ -119,7 +131,7 @@
     </Card>
 
     <!-- Quick links -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <Card
         class="cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all"
         @click="$router.push('/marketing/segments')"
@@ -158,6 +170,20 @@
             <div>
               <div class="text-sm font-semibold text-surface-900">Automations</div>
               <div class="text-xs text-surface-500">Renewal reminders &amp; win-back flows</div>
+            </div>
+          </div>
+        </template>
+      </Card>
+      <Card
+        class="cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all"
+        @click="$router.push('/marketing/queue')"
+      >
+        <template #content>
+          <div class="flex items-center gap-3">
+            <i class="pi pi-inbox text-2xl text-amber-600" />
+            <div>
+              <div class="text-sm font-semibold text-surface-900">Send Queue</div>
+              <div class="text-xs text-surface-500">Copy queued emails into your mail client</div>
             </div>
           </div>
         </template>

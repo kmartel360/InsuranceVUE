@@ -4,7 +4,17 @@ import type { AxiosResponse } from "axios";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface SegmentRule {
-  field: "customer_type" | "province" | "active" | "expiry_days" | "policy_status" | "lob_id";
+  field:
+    | "customer_type"
+    | "province"
+    | "active"
+    | "expiry_days"
+    | "policy_status"
+    | "lob_id"
+    | "is_prospect"
+    | "lifecycle_status"
+    | "prospect_stage"
+    | "source";
   op: "eq" | "neq" | "lte" | "gte" | "in";
   value: string | number | boolean | string[] | number[];
 }
@@ -50,13 +60,24 @@ export interface MarketingEmailSend {
   client_name: string | null;
   email_address: string;
   subject: string;
+  body: string | null;
   status: "pending" | "sent" | "failed";
   error_message: string | null;
   sent_at: string | null;
+  sent_by: string | null;
   created_at: string;
+  // Present only on /marketing/queue results
+  source?: "campaign" | "automation";
+  source_name?: string | null;
 }
 
-export type AutomationTrigger = "renewal_reminder" | "win_back" | "welcome" | "custom";
+export type AutomationTrigger =
+  | "renewal_reminder"
+  | "win_back"
+  | "welcome"
+  | "birthday"
+  | "prospect_x_date"
+  | "custom";
 
 export interface MarketingAutomation {
   id: number;
@@ -78,6 +99,7 @@ export interface MarketingDashboard {
   sent_campaigns: number;
   active_automations: number;
   emails_last_30_days: number;
+  pending_queue: number;
   recent_campaigns: MarketingCampaign[];
   renewals_next_7_days: number;
 }
@@ -93,8 +115,7 @@ export interface SegmentPreview {
 }
 
 export interface CampaignSendResult {
-  sent: number;
-  failed: number;
+  queued: number;
   total: number;
 }
 
@@ -228,8 +249,29 @@ export const automationsApi = {
       .post(`/marketing/automations/${id}/toggle`)
       .then((r: AxiosResponse) => r.data.data);
   },
-  runDaily(): Promise<{ fired: number; skipped: number; failed: number }> {
+  runDaily(): Promise<{ queued: number; skipped: number }> {
     return api.post("/marketing/automations/run-daily").then((r: AxiosResponse) => r.data.data);
+  },
+};
+
+// ─── Send Queue ───────────────────────────────────────────────────────────────
+
+export const queueApi = {
+  /** List queued (or sent) emails across all campaigns + automations. */
+  list(
+    status: "pending" | "sent" = "pending",
+    page = 1,
+    perPage = 50,
+  ): Promise<PaginatedResult<MarketingEmailSend>> {
+    return api
+      .get("/marketing/queue", { params: { status, page, per_page: perPage } })
+      .then((r: AxiosResponse) => r.data);
+  },
+  /** Mark a queued row as sent (or back to pending) after copying it into a mail client. */
+  markSent(sendId: number, sent: boolean): Promise<MarketingEmailSend> {
+    return api
+      .patch(`/marketing/sends/${sendId}`, { sent })
+      .then((r: AxiosResponse) => r.data.data);
   },
 };
 

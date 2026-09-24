@@ -144,6 +144,12 @@ const router = createRouter({
           meta: { title: "Automations", icon: "pi-bolt" },
         },
         {
+          path: "marketing/queue",
+          name: "marketing-queue",
+          component: () => import("@/pages/marketing/QueuePage.vue"),
+          meta: { title: "Send Queue", icon: "pi-inbox" },
+        },
+        {
           path: "email-templates",
           name: "email-templates",
           component: () => import("@/pages/email-templates/EmailTemplatesPage.vue"),

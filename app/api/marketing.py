@@ -1,5 +1,11 @@
 """
-Marketing module API — Audience Segments, Email Campaigns, Automations, and Send Log.
+Marketing module API — Audience Segments, Email Campaigns, Automations, and Send Queue.
+
+IMPORTANT: There is no Outlook/SMTP delivery integration in this application. Campaigns
+and automations do NOT send email themselves — they resolve recipients, render each
+recipient's personalised subject/body, and persist a "queue" of MarketingEmailSend rows
+for a human to review, copy into their own mail client, and mark as sent (see /queue and
+/sends/<id> below). This mirrors the existing per-prospect ProspectEmailDialog workflow.
 
 Endpoints (all under /api/marketing):
   Segments
@@ -16,8 +22,8 @@ Endpoints (all under /api/marketing):
     GET    /campaigns/<id>            get single campaign
     PUT    /campaigns/<id>            update campaign (draft only)
     DELETE /campaigns/<id>            delete campaign (draft only)
-    POST   /campaigns/<id>/send       execute send to segment
-    GET    /campaigns/<id>/sends      individual send log
+    POST   /campaigns/<id>/send       generate the send queue for the segment
+    GET    /campaigns/<id>/sends      individual queue rows for this campaign
 
   Automations
     GET    /automations               list automations
@@ -26,7 +32,12 @@ Endpoints (all under /api/marketing):
     PUT    /automations/<id>          update automation
     DELETE /automations/<id>          delete automation
     POST   /automations/<id>/toggle   toggle is_active
-    POST   /automations/run-daily     run the daily automation pass (manual trigger)
+    POST   /automations/run-daily     queue today's automation emails (manual trigger;
+                                       also called automatically once/day by the scheduler)
+
+  Send Queue
+    GET    /queue                     list pending/sent rows across all campaigns+automations
+    PATCH  /sends/<id>                mark a queued row as sent (or back to pending)
 
   Dashboard
     GET    /dashboard                 summary stats
@@ -35,18 +46,16 @@ Endpoints (all under /api/marketing):
 from __future__ import annotations
 
 import logging
-import os
-import smtplib
 from datetime import date, datetime, timedelta
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 from typing import List
 
 from flask import Blueprint, jsonify, request
 
 from app.extensions import db
+from app.utils.audit import get_operator
 from app.utils.email_renderer import render_email_template
 from models import (
+    AccountMember,
     Client,
     ClientQuote,
     DocumentTemplate,
@@ -67,37 +76,6 @@ marketing_bp = Blueprint('marketing', __name__, url_prefix='/marketing')
 # ─────────────────────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────────────────────
-
-def _send_email(to_email: str, subject: str, body: str) -> None:
-    """Send a plain/HTML email via Gmail SMTP. Raises RuntimeError if unconfigured."""
-    gmail_user = os.environ.get('GMAIL_USER', '').strip()
-    gmail_password = os.environ.get('GMAIL_APP_PASSWORD', '').strip()
-
-    if not gmail_user or not gmail_password:
-        raise RuntimeError(
-            'Email is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD environment variables.'
-        )
-
-    msg = MIMEMultipart('alternative')
-    msg['Subject'] = subject
-    msg['From'] = f'InsureManager <{gmail_user}>'
-    msg['To'] = to_email
-
-    msg.attach(MIMEText(body, 'plain'))
-    html_body = (
-        '<html><body style="font-family:sans-serif;color:#333;max-width:600px;line-height:1.6">'
-        + body.replace('\n', '<br>')
-        + '</body></html>'
-    )
-    msg.attach(MIMEText(html_body, 'html'))
-
-    with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as server:
-        server.ehlo()
-        server.starttls()
-        server.ehlo()
-        server.login(gmail_user, gmail_password)
-        server.sendmail(gmail_user, [to_email], msg.as_string())
-
 
 def _resolve_segment_clients(segment: MarketingSegment) -> List[Client]:
     """Evaluate a segment's filter rules and return matching Client objects."""
@@ -171,6 +149,33 @@ def _resolve_segment_clients(segment: MarketingSegment) -> List[Client]:
         elif field == 'active':
             active_val = value if isinstance(value, bool) else str(value).lower() == 'true'
             client_q = client_q.filter(Client.active == active_val)
+
+        elif field == 'is_prospect':
+            prospect_val = value if isinstance(value, bool) else str(value).lower() == 'true'
+            client_q = client_q.filter(Client.is_prospect == prospect_val)
+
+        elif field == 'lifecycle_status':
+            if op == 'eq':
+                client_q = client_q.filter(Client.lifecycle_status == value)
+            elif op == 'neq':
+                client_q = client_q.filter(Client.lifecycle_status != value)
+            elif op == 'in' and isinstance(value, list):
+                client_q = client_q.filter(Client.lifecycle_status.in_(value))
+
+        elif field == 'prospect_stage':
+            if op == 'eq':
+                client_q = client_q.filter(Client.prospect_stage == value)
+            elif op == 'in' and isinstance(value, list):
+                client_q = client_q.filter(Client.prospect_stage.in_(value))
+
+        elif field == 'source':
+            if op == 'eq':
+                client_q = client_q.filter(Client.source == value)
+            elif op == 'in' and isinstance(value, list):
+                client_q = client_q.filter(Client.source.in_(value))
+
+    # Marketing opt-out is always enforced, regardless of segment rules.
+    client_q = client_q.filter(Client.do_not_solicit == False)  # noqa: E712
 
     return client_q.all()
 
@@ -351,7 +356,12 @@ def delete_campaign(campaign_id: int):
 
 @marketing_bp.route('/campaigns/<int:campaign_id>/send', methods=['POST'])
 def send_campaign(campaign_id: int):
-    """Resolve the segment, build send records, send emails, update campaign stats."""
+    """Resolve the segment and generate a queue of personalised, copyable emails.
+
+    No email is actually delivered here — each recipient gets a MarketingEmailSend
+    row (status='pending') with the fully rendered subject/body, which the operator
+    reviews and sends manually from their own mail client (see /queue, /sends/<id>).
+    """
     campaign = MarketingCampaign.query.get_or_404(campaign_id)
     if campaign.status not in ('draft',):
         return jsonify({'success': False, 'error': 'Campaign is not in draft status'}), 409
@@ -380,15 +390,6 @@ def send_campaign(campaign_id: int):
     if not recipients:
         return jsonify({'success': False, 'error': 'No valid email addresses found in segment'}), 422
 
-    campaign.status          = 'sending'
-    campaign.total_recipients = len(recipients)
-    campaign.total_sent       = 0
-    campaign.total_failed     = 0
-    db.session.commit()
-
-    sent_count   = 0
-    failed_count = 0
-
     for client, email in recipients:
         rendered_body = render_email_template(template.body, client=client)
         rendered_subj = render_email_template(subject, client=client)
@@ -398,35 +399,21 @@ def send_campaign(campaign_id: int):
             client_customer_code = client.customer_code,
             email_address        = email,
             subject              = rendered_subj,
+            body                 = rendered_body,
             status               = 'pending',
         )
         db.session.add(send_record)
-        db.session.flush()
 
-        try:
-            _send_email(email, rendered_subj, rendered_body)
-            send_record.status  = 'sent'
-            send_record.sent_at = datetime.utcnow()
-            sent_count += 1
-        except Exception as exc:
-            logger.error('Marketing send failed for %s: %s', email, exc)
-            send_record.status        = 'failed'
-            send_record.error_message = str(exc)
-            failed_count += 1
-
-        db.session.commit()
-
-    campaign.status       = 'sent'
-    campaign.sent_at      = datetime.utcnow()
-    campaign.total_sent   = sent_count
-    campaign.total_failed = failed_count
+    campaign.status           = 'sending'  # queued, awaiting manual copy/send
+    campaign.total_recipients = len(recipients)
+    campaign.total_sent       = 0
+    campaign.total_failed     = 0
     db.session.commit()
 
     return jsonify({
         'success': True,
         'data': {
-            'sent':   sent_count,
-            'failed': failed_count,
+            'queued': len(recipients),
             'total':  len(recipients),
         },
     })
@@ -451,6 +438,72 @@ def list_campaign_sends(campaign_id: int):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Send Queue — mark rows as manually sent
+# ─────────────────────────────────────────────────────────────────────────────
+
+@marketing_bp.route('/queue', methods=['GET'])
+def list_queue():
+    """Unified queue of campaign + automation sends awaiting manual delivery."""
+    status   = request.args.get('status', 'pending')
+    page     = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 500)
+
+    q = MarketingEmailSend.query
+    if status in ('pending', 'sent'):
+        q = q.filter(MarketingEmailSend.status == status)
+    q = q.order_by(MarketingEmailSend.created_at.desc())
+
+    paginated = q.paginate(page=page, per_page=per_page, error_out=False)
+    items = []
+    for s in paginated.items:
+        d = s.to_dict()
+        d['source']      = 'campaign' if s.campaign_id else 'automation'
+        d['source_name'] = (
+            s.campaign.name if s.campaign_id and s.campaign
+            else (s.automation.name if s.automation_id and s.automation else None)
+        )
+        items.append(d)
+
+    return jsonify({
+        'success': True,
+        'data':  items,
+        'total': paginated.total,
+        'page':  paginated.page,
+        'pages': paginated.pages,
+    })
+
+
+@marketing_bp.route('/sends/<int:send_id>', methods=['PATCH'])
+def update_send_status(send_id: int):
+    """Mark a queued email as sent (or revert to pending) once the operator has
+    copied it into their own mail client — no email is delivered by this app."""
+    send = MarketingEmailSend.query.get_or_404(send_id)
+    body = request.get_json(silent=True) or {}
+    mark_sent = bool(body.get('sent', True))
+
+    send.status  = 'sent' if mark_sent else 'pending'
+    send.sent_at = datetime.utcnow() if mark_sent else None
+    send.sent_by = get_operator() if mark_sent else None
+    db.session.commit()
+
+    if send.campaign_id:
+        campaign = MarketingCampaign.query.get(send.campaign_id)
+        if campaign:
+            total = MarketingEmailSend.query.filter_by(campaign_id=campaign.id).count()
+            sent  = MarketingEmailSend.query.filter_by(campaign_id=campaign.id, status='sent').count()
+            campaign.total_recipients = total
+            campaign.total_sent       = sent
+            if total > 0 and sent == total:
+                campaign.status = 'sent'
+                campaign.sent_at = campaign.sent_at or datetime.utcnow()
+            else:
+                campaign.status = 'sending'
+            db.session.commit()
+
+    return jsonify({'success': True, 'data': send.to_dict()})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Automations
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -468,7 +521,7 @@ def create_automation():
 
     if not name:
         return jsonify({'success': False, 'error': 'name is required'}), 422
-    valid_triggers = ('renewal_reminder', 'win_back', 'welcome', 'custom')
+    valid_triggers = ('renewal_reminder', 'win_back', 'welcome', 'birthday', 'prospect_x_date', 'custom')
     if trigger_type not in valid_triggers:
         return jsonify({'success': False, 'error': f'trigger_type must be one of {valid_triggers}'}), 422
 
@@ -502,6 +555,9 @@ def update_automation(auto_id: int):
             return jsonify({'success': False, 'error': 'name cannot be empty'}), 422
         auto.name = name
     if 'trigger_type' in body:
+        valid_triggers = ('renewal_reminder', 'win_back', 'welcome', 'birthday', 'prospect_x_date', 'custom')
+        if body['trigger_type'] not in valid_triggers:
+            return jsonify({'success': False, 'error': f'trigger_type must be one of {valid_triggers}'}), 422
         auto.trigger_type = body['trigger_type']
     if 'config' in body:
         auto.config = body['config'] or {}
@@ -536,11 +592,22 @@ def toggle_automation(auto_id: int):
 
 @marketing_bp.route('/automations/run-daily', methods=['POST'])
 def run_daily_automations():
-    """Execute all active automations. Intended to be called by a cron job or manually."""
-    today      = date.today()
-    fired      = 0
-    skipped    = 0
-    failed_cnt = 0
+    """Queue today's automation emails for every active automation (manual trigger)."""
+    result = run_daily_automations_core()
+    return jsonify({'success': True, 'data': result})
+
+
+def run_daily_automations_core() -> dict:
+    """Queue today's automation emails for every active automation.
+
+    No email is delivered here — rows are added to the send queue (status='pending')
+    for the operator to review and send manually (see /queue, /sends/<id>). Called by
+    the /automations/run-daily route and, once/day, by the in-process scheduler
+    (see app/scheduler.py).
+    """
+    today   = date.today()
+    queued  = 0
+    skipped = 0
 
     active_automations = MarketingAutomation.query.filter_by(is_active=True).all()
 
@@ -569,10 +636,10 @@ def run_daily_automations():
 
             for policy in policies:
                 client = policy.client
-                if not client:
+                if not client or client.do_not_solicit:
                     continue
 
-                # Dedup: skip if already fired for this automation + client + trigger_date
+                # Dedup: skip if already queued for this automation + client + trigger_date
                 already = MarketingAutomationLog.query.filter_by(
                     automation_id        = auto.id,
                     client_customer_code = client.customer_code,
@@ -591,43 +658,24 @@ def run_daily_automations():
                         client_customer_code = client.customer_code,
                         email_address        = email,
                         subject              = rendered_subj,
+                        body                 = rendered_body,
                         status               = 'pending',
                     )
                     db.session.add(send_record)
                     db.session.flush()
 
-                    try:
-                        _send_email(email, rendered_subj, rendered_body)
-                        send_record.status  = 'sent'
-                        send_record.sent_at = datetime.utcnow()
-
-                        log = MarketingAutomationLog(
-                            automation_id        = auto.id,
-                            client_customer_code = client.customer_code,
-                            policy_id            = policy.id,
-                            trigger_date         = target_date,
-                            email_send_id        = send_record.id,
-                            status               = 'fired',
-                        )
-                        db.session.add(log)
-                        fired += 1
-                    except Exception as exc:
-                        logger.error('Automation %d send failed: %s', auto.id, exc)
-                        send_record.status        = 'failed'
-                        send_record.error_message = str(exc)
-
-                        log = MarketingAutomationLog(
-                            automation_id        = auto.id,
-                            client_customer_code = client.customer_code,
-                            policy_id            = policy.id,
-                            trigger_date         = target_date,
-                            email_send_id        = send_record.id,
-                            status               = 'failed',
-                        )
-                        db.session.add(log)
-                        failed_cnt += 1
-
+                    log = MarketingAutomationLog(
+                        automation_id        = auto.id,
+                        client_customer_code = client.customer_code,
+                        policy_id            = policy.id,
+                        trigger_date         = target_date,
+                        email_send_id        = send_record.id,
+                        status               = 'queued',
+                    )
+                    db.session.add(log)
+                    queued += 1
                     db.session.commit()
+
 
         elif auto.trigger_type == 'win_back':
             # Multi-step sequence: fire at specific days after policy lapse.
@@ -679,7 +727,7 @@ def run_daily_automations():
 
                     seen_clients.add(policy.client_customer_code)
                     client = policy.client
-                    if not client:
+                    if not client or client.do_not_solicit:
                         continue
 
                     # Dedup: one log per automation + client + trigger_date
@@ -701,21 +749,11 @@ def run_daily_automations():
                             client_customer_code = client.customer_code,
                             email_address        = email,
                             subject              = rendered_subj,
+                            body                 = rendered_body,
                             status               = 'pending',
                         )
                         db.session.add(send_record)
                         db.session.flush()
-
-                        try:
-                            _send_email(email, rendered_subj, rendered_body)
-                            send_record.status  = 'sent'
-                            send_record.sent_at = datetime.utcnow()
-                            fired += 1
-                        except Exception as exc:
-                            logger.error('Automation %d win_back send failed: %s', auto.id, exc)
-                            send_record.status        = 'failed'
-                            send_record.error_message = str(exc)
-                            failed_cnt += 1
 
                         log = MarketingAutomationLog(
                             automation_id        = auto.id,
@@ -723,9 +761,10 @@ def run_daily_automations():
                             policy_id            = policy.id,
                             trigger_date         = trigger_date,
                             email_send_id        = send_record.id,
-                            status               = 'fired' if send_record.status == 'sent' else 'failed',
+                            status               = 'queued',
                         )
                         db.session.add(log)
+                        queued += 1
                         db.session.commit()
 
         elif auto.trigger_type == 'welcome':
@@ -776,30 +815,21 @@ def run_daily_automations():
                             client_customer_code  = prospect.customer_code,
                             email_address         = email,
                             subject               = rendered_subj,
+                            body                  = rendered_body,
                             status                = 'pending',
                         )
                         db.session.add(send_record)
                         db.session.flush()
-
-                        try:
-                            _send_email(email, rendered_subj, rendered_body)
-                            send_record.status  = 'sent'
-                            send_record.sent_at = datetime.utcnow()
-                            fired += 1
-                        except Exception as exc:
-                            logger.error('Automation %d welcome send failed: %s', auto.id, exc)
-                            send_record.status        = 'failed'
-                            send_record.error_message = str(exc)
-                            failed_cnt += 1
 
                         log = MarketingAutomationLog(
                             automation_id         = auto.id,
                             client_customer_code  = prospect.customer_code,
                             trigger_date          = trigger_date,
                             email_send_id         = send_record.id,
-                            status                = 'fired' if send_record.status == 'sent' else 'failed',
+                            status                = 'queued',
                         )
                         db.session.add(log)
+                        queued += 1
                         db.session.commit()
 
         elif auto.trigger_type == 'prospect_x_date':
@@ -864,36 +894,90 @@ def run_daily_automations():
                         client_customer_code = prospect.customer_code,
                         email_address        = email,
                         subject              = rendered_subj,
+                        body                 = rendered_body,
                         status               = 'pending',
                     )
                     db.session.add(send_record)
                     db.session.flush()
-
-                    try:
-                        _send_email(email, rendered_subj, rendered_body)
-                        send_record.status  = 'sent'
-                        send_record.sent_at = datetime.utcnow()
-                        fired += 1
-                    except Exception as exc:
-                        logger.error('Automation %d x-date send failed: %s', auto.id, exc)
-                        send_record.status        = 'failed'
-                        send_record.error_message = str(exc)
-                        failed_cnt += 1
 
                     log = MarketingAutomationLog(
                         automation_id        = auto.id,
                         client_customer_code = prospect.customer_code,
                         trigger_date         = target_date,
                         email_send_id        = send_record.id,
-                        status               = 'fired' if send_record.status == 'sent' else 'failed',
+                        status               = 'queued',
                     )
                     db.session.add(log)
+                    queued += 1
                     db.session.commit()
 
-    return jsonify({
-        'success': True,
-        'data': {'fired': fired, 'skipped': skipped, 'failed': failed_cnt},
-    })
+        elif auto.trigger_type == 'birthday':
+            # Send a birthday greeting on (or N days before) each account member's birthday.
+            # Config: {"days_before": 0}
+            days_before = int((auto.config or {}).get('days_before', 0))
+            target_date = today + timedelta(days=days_before)
+
+            rows = (
+                db.session.query(AccountMember, Client)
+                .join(Client, AccountMember.customer_code == Client.customer_code)
+                .filter(
+                    AccountMember.dob.isnot(None),
+                    db.extract('month', AccountMember.dob) == target_date.month,
+                    db.extract('day', AccountMember.dob) == target_date.day,
+                    Client.do_not_solicit == False,  # noqa: E712
+                )
+                .all()
+            )
+
+            for member, client in rows:
+                emails = _get_client_emails(client)
+                if not emails:
+                    continue
+
+                already = MarketingAutomationLog.query.filter_by(
+                    automation_id        = auto.id,
+                    client_customer_code = client.customer_code,
+                    trigger_date         = target_date,
+                ).first()
+                if already:
+                    skipped += 1
+                    continue
+
+                ctx_extra = {
+                    'first_name':     member.first_name or client.contact or '',
+                    'birthday_name':  member.first_name or client.display_name or '',
+                }
+                rendered_body = render_email_template(template.body, client=client)
+                rendered_subj = render_email_template(subject, client=client)
+                for key, val in ctx_extra.items():
+                    rendered_body = rendered_body.replace('{' + key + '}', val)
+                    rendered_subj = rendered_subj.replace('{' + key + '}', val)
+
+                for email in emails:
+                    send_record = MarketingEmailSend(
+                        automation_id        = auto.id,
+                        client_customer_code = client.customer_code,
+                        email_address        = email,
+                        subject              = rendered_subj,
+                        body                 = rendered_body,
+                        status               = 'pending',
+                    )
+                    db.session.add(send_record)
+                    db.session.flush()
+
+                    log = MarketingAutomationLog(
+                        automation_id        = auto.id,
+                        client_customer_code = client.customer_code,
+                        trigger_date         = target_date,
+                        email_send_id        = send_record.id,
+                        status               = 'queued',
+                    )
+                    db.session.add(log)
+                    queued += 1
+                    db.session.commit()
+
+    return {'queued': queued, 'skipped': skipped}
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -991,6 +1075,7 @@ def dashboard():
         .filter(MarketingEmailSend.status == 'sent', MarketingEmailSend.sent_at >= thirty_days_ago)
         .count()
     )
+    pending_queue = MarketingEmailSend.query.filter(MarketingEmailSend.status == 'pending').count()
 
     # Last 5 campaigns
     recent_campaigns = (
@@ -1023,6 +1108,7 @@ def dashboard():
             'sent_campaigns':      sent_campaigns,
             'active_automations':  active_autos,
             'emails_last_30_days': recent_sent,
+            'pending_queue':       pending_queue,
             'recent_campaigns':    [c.to_dict() for c in recent_campaigns],
             'renewals_next_7_days': upcoming_renewals,
         },

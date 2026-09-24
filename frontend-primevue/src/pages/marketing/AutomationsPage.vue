@@ -5,7 +5,8 @@
       <div>
         <h2 class="text-xl font-semibold text-surface-900 m-0">Automations</h2>
         <p class="text-sm text-surface-500 m-0 mt-0.5">
-          Trigger-based email rules: renewal reminders, win-back, and more
+          Trigger-based rules that queue emails automatically every day — renewal
+          reminders, win-back, birthdays, and prospect follow-up
         </p>
       </div>
       <div class="flex gap-2">
@@ -147,6 +148,44 @@
           </p>
         </div>
 
+        <!-- Config: birthday -->
+        <div v-if="form.trigger_type === 'birthday'">
+          <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+            >Days Before Birthday</label
+          >
+          <InputText v-model="form.config_days" class="w-full" type="number" placeholder="0" />
+          <p class="text-xs text-surface-400 mt-1">
+            0 = send on the birthday itself. Matches any account member's date of birth.
+          </p>
+        </div>
+
+        <!-- Config: prospect_x_date (prospect follow-up) -->
+        <div v-if="form.trigger_type === 'prospect_x_date'" class="flex flex-col gap-4">
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Days Before X-Date</label
+            >
+            <InputText v-model="form.config_days" class="w-full" type="number" placeholder="30" />
+            <p class="text-xs text-surface-400 mt-1">
+              Fires for prospects with a quote whose X-date is exactly N days away.
+            </p>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
+              >Line of Business <span class="text-surface-400 font-normal">(optional)</span></label
+            >
+            <Select
+              v-model="form.config_lob"
+              :options="lobOptions"
+              option-label="label"
+              option-value="value"
+              class="w-full"
+              placeholder="All"
+              show-clear
+            />
+          </div>
+        </div>
+
         <div>
           <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1 block"
             >Email Template</label
@@ -209,12 +248,14 @@ const form = ref<{
   name: string;
   trigger_type: AutomationTrigger;
   config_days: string;
+  config_lob: string | null;
   email_template_id: number | null;
   is_active: boolean;
 }>({
   name: "",
   trigger_type: "renewal_reminder",
   config_days: "90",
+  config_lob: null,
   email_template_id: null,
   is_active: true,
 });
@@ -223,7 +264,17 @@ const triggerOptions = [
   { label: "Renewal Reminder", value: "renewal_reminder" },
   { label: "Win-Back", value: "win_back" },
   { label: "Welcome", value: "welcome" },
+  { label: "Birthday", value: "birthday" },
+  { label: "Prospect Follow-up (Before X-Date)", value: "prospect_x_date" },
   { label: "Custom", value: "custom" },
+];
+
+const lobOptions = [
+  { label: "Home", value: "home" },
+  { label: "Auto", value: "auto" },
+  { label: "Commercial", value: "commercial" },
+  { label: "Life", value: "life" },
+  { label: "Other", value: "other" },
 ];
 
 function triggerLabel(t: string) {
@@ -237,6 +288,9 @@ function configSummary(auto: MarketingAutomation) {
     return `days: ${Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(", ") : (cfg.sequence_days ?? "30,60,90")}`;
   if (auto.trigger_type === "welcome")
     return `days: ${Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(", ") : (cfg.sequence_days ?? "1,3,7,14")}`;
+  if (auto.trigger_type === "birthday") return `${cfg.days_before ?? 0} days before`;
+  if (auto.trigger_type === "prospect_x_date")
+    return `${cfg.days_before ?? "?"} days before${cfg.lob ? `, ${cfg.lob}` : ""}`;
   return JSON.stringify(cfg);
 }
 
@@ -262,6 +316,7 @@ function openCreate() {
     name: "",
     trigger_type: "renewal_reminder",
     config_days: "90",
+    config_lob: null,
     email_template_id: null,
     is_active: true,
   };
@@ -271,6 +326,8 @@ function openCreate() {
 function defaultConfigDays(trigger: AutomationTrigger): string {
   if (trigger === "win_back") return "30, 60, 90";
   if (trigger === "welcome") return "1, 3, 7, 14";
+  if (trigger === "birthday") return "0";
+  if (trigger === "prospect_x_date") return "30";
   return "90";
 }
 
@@ -284,6 +341,10 @@ function openEdit(a: MarketingAutomation) {
     configDays = Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(", ") : "30, 60, 90";
   } else if (a.trigger_type === "welcome") {
     configDays = Array.isArray(cfg.sequence_days) ? cfg.sequence_days.join(", ") : "1, 3, 7, 14";
+  } else if (a.trigger_type === "birthday") {
+    configDays = String(cfg.days_before ?? 0);
+  } else if (a.trigger_type === "prospect_x_date") {
+    configDays = String(cfg.days_before ?? 30);
   } else {
     configDays = "";
   }
@@ -291,6 +352,7 @@ function openEdit(a: MarketingAutomation) {
     name: a.name,
     trigger_type: a.trigger_type,
     config_days: configDays,
+    config_lob: (cfg.lob as string) ?? null,
     email_template_id: a.email_template_id,
     is_active: a.is_active,
   };
@@ -314,6 +376,14 @@ function buildConfig() {
       .map((s) => parseInt(s.trim()))
       .filter((n) => !isNaN(n) && n > 0);
     return { sequence_days: seqDays.length ? seqDays : [1, 3, 7, 14] };
+  }
+  if (form.value.trigger_type === "birthday") {
+    return { days_before: parseInt(form.value.config_days) || 0 };
+  }
+  if (form.value.trigger_type === "prospect_x_date") {
+    const config: Record<string, unknown> = { days_before: parseInt(form.value.config_days) || 30 };
+    if (form.value.config_lob) config.lob = form.value.config_lob;
+    return config;
   }
   return {};
 }
@@ -384,7 +454,7 @@ async function runDaily() {
     toast.add({
       severity: "success",
       summary: "Daily pass complete",
-      detail: `${result.fired} fired, ${result.skipped} skipped, ${result.failed} failed`,
+      detail: `${result.queued} email(s) queued, ${result.skipped} already queued today`,
       life: 6000,
     });
   } catch {

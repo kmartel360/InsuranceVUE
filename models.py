@@ -3889,198 +3889,6 @@ class ClientQuote(db.Model):
         }
 
 
-class Prospect(db.Model):
-    """A prospective client tracked through a sales pipeline before conversion."""
-    __tablename__ = 'prospects'
-
-    id = db.Column(db.Integer, primary_key=True)
-
-    # Org ownership
-    brokerage_id = db.Column(db.Integer, db.ForeignKey('brokerages.id', ondelete='SET NULL'), nullable=True, index=True)
-    branch_id    = db.Column(db.Integer, db.ForeignKey('branches.id',   ondelete='SET NULL'), nullable=True, index=True)
-    assigned_user_id = db.Column(db.Integer, db.ForeignKey('users.id',  ondelete='SET NULL'), nullable=True, index=True)
-
-    # Type
-    customer_type = db.Column(db.String(16), nullable=False, default='personal')  # personal | commercial
-
-    # Name
-    first_name   = db.Column(db.String(64))
-    last_name    = db.Column(db.String(64))
-    company_name = db.Column(db.String(128))
-
-    # Contact
-    phones      = db.Column(db.JSON, default=list)
-    emails      = db.Column(db.JSON, default=list)
-    address     = db.Column(db.String(512))
-    city        = db.Column(db.String(128))
-    province    = db.Column(db.String(64))
-    postal_code = db.Column(db.String(32))
-
-    # CRM pipeline
-    source = db.Column(db.String(64))   # referral | cold_call | web | walk_in | other
-    status = db.Column(db.String(32), nullable=False, default='new', index=True)  # new | contacted | quoted | won | lost
-    lines_of_business_interest = db.Column(db.JSON, default=list)  # list of LOB ids
-    estimated_annual_premium   = db.Column(db.Numeric(12, 2))
-    notes          = db.Column(db.Text)
-    follow_up_date = db.Column(db.Date)
-
-    # Conversion
-    converted_at          = db.Column(db.DateTime)
-    converted_client_code = db.Column(db.String(6), db.ForeignKey('account.customer_code', ondelete='SET NULL'), nullable=True)
-
-    # Marketing opt-out — excluded from all automation and bulk sends
-    do_not_solicit = db.Column(db.Boolean, nullable=False, default=False)
-
-    # Timestamps
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    # Relationships
-    brokerage_rel       = db.relationship('Brokerage', foreign_keys=[brokerage_id])
-    branch_rel          = db.relationship('Branch',    foreign_keys=[branch_id])
-    assigned_user_rel   = db.relationship('User',      foreign_keys=[assigned_user_id])
-    converted_client_rel = db.relationship('Account',  foreign_keys=[converted_client_code])
-    quotes              = db.relationship(
-        'ProspectQuote',
-        back_populates='prospect',
-        cascade='all, delete-orphan',
-        order_by='ProspectQuote.x_date',
-    )
-
-    def __repr__(self):
-        return f'<Prospect {self.id} {self.display_name} [{self.status}]>'
-
-    @property
-    def display_name(self):
-        if self.customer_type == 'commercial' and self.company_name:
-            return self.company_name
-        parts = [p for p in [self.first_name, self.last_name] if p]
-        return ' '.join(parts) if parts else '(No name)'
-
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'brokerage_id': self.brokerage_id,
-            'branch_id':    self.branch_id,
-            'assigned_user_id': self.assigned_user_id,
-            'assigned_user_name': (
-                self.assigned_user_rel.personal_info.first_name + ' ' + self.assigned_user_rel.personal_info.last_name
-                if self.assigned_user_rel and self.assigned_user_rel.personal_info
-                else self.assigned_user_rel.email if self.assigned_user_rel else None
-            ),
-            'customer_type': self.customer_type,
-            'first_name':   self.first_name,
-            'last_name':    self.last_name,
-            'company_name': self.company_name,
-            'display_name': self.display_name,
-            'phones': self.phones or [],
-            'emails': self.emails or [],
-            'address':     self.address,
-            'city':        self.city,
-            'province':    self.province,
-            'postal_code': self.postal_code,
-            'source': self.source,
-            'status': self.status,
-            'lines_of_business_interest': self.lines_of_business_interest or [],
-            'estimated_annual_premium': float(self.estimated_annual_premium) if self.estimated_annual_premium else None,
-            'notes': self.notes,
-            'follow_up_date': self.follow_up_date.isoformat() if self.follow_up_date else None,
-            'do_not_solicit': self.do_not_solicit,
-            'converted_at': self.converted_at.isoformat() if self.converted_at else None,
-            'converted_client_code': self.converted_client_code,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-            'quotes': [
-                {
-                    'id': q.id,
-                    'lob': q.lob,
-                    'x_date': q.x_date.isoformat() if q.x_date else None,
-                    'current_insurer': q.current_insurer,
-                    'current_premium': float(q.current_premium) if q.current_premium else None,
-                    'quoted_premium': float(q.quoted_premium) if q.quoted_premium else None,
-                    'status': q.status,
-                }
-                for q in (self.quotes or [])
-            ],
-        }
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Prospect Quotes
-# ─────────────────────────────────────────────────────────────────────────────
-
-class ProspectQuote(db.Model):
-    """A line-of-business quote attached to a Prospect.
-
-    Stores the current carrier details (X-date, current insurer, current
-    premium) plus the quoted premium and any LOB-specific rating fields in
-    the ``lob_data`` JSON column.
-
-    lob_data schema per LOB
-    -----------------------
-    home:  { policy_type, location, dwelling_amount, contents_amount,
-              deductible, year_built, construction, sewer_backup_amount,
-              overland_water_amount, current_insurer_details }
-    auto:  { vehicles: [{year, make, model, vin, ...}],
-              drivers: [{name, dob, licence}],
-              liability_limit, collision_deductible, comp_deductible }
-    """
-    __tablename__ = 'prospect_quotes'
-
-    id              = db.Column(db.Integer, primary_key=True)
-    prospect_id     = db.Column(
-        db.Integer,
-        db.ForeignKey('prospects.id', ondelete='CASCADE'),
-        nullable=False,
-        index=True,
-    )
-
-    # Line of business
-    lob             = db.Column(db.String(32), nullable=False)  # home|auto|commercial|life|other
-
-    # X-date — expiry/renewal date of the prospect's CURRENT policy
-    x_date          = db.Column(db.Date, nullable=True, index=True)
-
-    # Current carrier info
-    current_insurer = db.Column(db.String(128), nullable=True)
-    current_premium = db.Column(db.Numeric(12, 2), nullable=True)
-
-    # Our quote
-    quoted_premium    = db.Column(db.Numeric(12, 2), nullable=True)
-    quote_date        = db.Column(db.Date, nullable=True)
-    quote_valid_until = db.Column(db.Date, nullable=True)
-
-    # Quote pipeline: draft | presented | accepted | declined | expired
-    status = db.Column(db.String(32), nullable=False, default='draft')
-
-    notes    = db.Column(db.Text, nullable=True)
-    lob_data = db.Column(db.JSON, nullable=True, default=dict)
-
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow,
-                           onupdate=datetime.utcnow)
-
-    prospect = db.relationship('Prospect', back_populates='quotes')
-
-    def to_dict(self):
-        return {
-            'id':               self.id,
-            'prospect_id':      self.prospect_id,
-            'lob':              self.lob,
-            'x_date':           self.x_date.isoformat() if self.x_date else None,
-            'current_insurer':  self.current_insurer,
-            'current_premium':  float(self.current_premium) if self.current_premium else None,
-            'quoted_premium':   float(self.quoted_premium) if self.quoted_premium else None,
-            'quote_date':       self.quote_date.isoformat() if self.quote_date else None,
-            'quote_valid_until': self.quote_valid_until.isoformat() if self.quote_valid_until else None,
-            'status':           self.status,
-            'notes':            self.notes,
-            'lob_data':         self.lob_data or {},
-            'created_at':       self.created_at.isoformat() if self.created_at else None,
-            'updated_at':       self.updated_at.isoformat() if self.updated_at else None,
-        }
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Marketing Module
 # ─────────────────────────────────────────────────────────────────────────────
@@ -4159,11 +3967,13 @@ class MarketingAutomation(db.Model):
 
     id                = db.Column(db.Integer, primary_key=True)
     name              = db.Column(db.String(128), nullable=False)
-    # trigger_type: renewal_reminder | win_back | welcome | custom
+    # trigger_type: renewal_reminder | win_back | welcome | custom | birthday | prospect_x_date
     trigger_type      = db.Column(db.String(32),  nullable=False)
     # config examples:
-    #   renewal_reminder: {"days_before": 90}
-    #   win_back:         {"inactive_days": 365}
+    #   renewal_reminder:  {"days_before": 90}
+    #   win_back:          {"inactive_days": 365}
+    #   birthday:          {"days_before": 0}
+    #   prospect_x_date:   {"days_before": 30, "lob": "home"}  (lob optional; fires on ClientQuote x_date)
     config            = db.Column(db.JSON, nullable=False, default=dict)
     email_template_id = db.Column(db.Integer, db.ForeignKey('email_template.id',       ondelete='SET NULL'), nullable=True)
     segment_id        = db.Column(db.Integer, db.ForeignKey('marketing_segment.id',    ondelete='SET NULL'), nullable=True)
@@ -4200,13 +4010,19 @@ class MarketingEmailSend(db.Model):
     client_customer_code  = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True, index=True)
     email_address         = db.Column(db.String(256), nullable=False)
     subject               = db.Column(db.String(256), nullable=False)
-    # status: pending | sent | failed
+    # Rendered email body, persisted so it can be reviewed/copied later — we do not
+    # auto-deliver mail (no Outlook/SMTP integration), the operator copies this
+    # into their own mail client and marks the row as sent.
+    body                  = db.Column(db.Text, nullable=True)
+    # status: pending | sent
     status                = db.Column(db.String(20), nullable=False, default='pending')
     error_message         = db.Column(db.Text, nullable=True)
     sent_at               = db.Column(db.DateTime, nullable=True)
+    sent_by               = db.Column(db.String(256), nullable=True)
     created_at            = db.Column(db.DateTime, default=datetime.utcnow)
 
     campaign  = db.relationship('MarketingCampaign',   foreign_keys=[campaign_id],  backref='sends')
+    automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])
     client    = db.relationship('Account',             foreign_keys=[client_customer_code])
 
     def to_dict(self):
@@ -4218,9 +4034,11 @@ class MarketingEmailSend(db.Model):
             'client_name':          self.client.display_name if self.client else None,
             'email_address':        self.email_address,
             'subject':              self.subject,
+            'body':                 self.body,
             'status':               self.status,
             'error_message':        self.error_message,
             'sent_at':              self.sent_at.isoformat() if self.sent_at else None,
+            'sent_by':              self.sent_by,
             'created_at':           self.created_at.isoformat() if self.created_at else None,
         }
 
@@ -4233,10 +4051,9 @@ class MarketingAutomationLog(db.Model):
     automation_id        = db.Column(db.Integer, db.ForeignKey('marketing_automation.id', ondelete='CASCADE'),  nullable=False, index=True)
     client_customer_code = db.Column(db.String(6), db.ForeignKey('account.customer_code',  ondelete='SET NULL'), nullable=True,  index=True)
     policy_id            = db.Column(db.Integer, db.ForeignKey('policy.id',               ondelete='SET NULL'), nullable=True)
-    prospect_id          = db.Column(db.Integer, db.ForeignKey('prospects.id',            ondelete='SET NULL'), nullable=True,  index=True)
     trigger_date         = db.Column(db.Date,     nullable=False)
     email_send_id        = db.Column(db.Integer, db.ForeignKey('marketing_email_send.id', ondelete='SET NULL'), nullable=True)
-    status               = db.Column(db.String(20), nullable=False, default='fired')  # fired | skipped | failed
+    status               = db.Column(db.String(20), nullable=False, default='queued')  # queued | skipped | failed
     created_at           = db.Column(db.DateTime, default=datetime.utcnow)
 
     automation = db.relationship('MarketingAutomation', foreign_keys=[automation_id])
