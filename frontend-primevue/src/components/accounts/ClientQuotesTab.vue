@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
 import { clientsApi, type ImportedQuotePreview, type Policy, type Client, type AccountMember } from "@/services/clientsApi";
+import { policiesApi } from "@/services/policiesApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
 import NewPolicyDialog from "@/components/policies/NewPolicyDialog.vue";
@@ -92,21 +93,42 @@ function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   router.push({ ...loc, query: { returnTo } });
 }
 
-function onCoverage(q: Policy) {
-  const lob = (q.line_of_business ?? "").toLowerCase();
-  const isAuto = lob.includes("auto") || lob.includes("automobile") || lob.includes("fleet");
+async function onCoverage(q: Policy) {
+  // lob_coverage_type is authoritative; fall back to name-matching for LOBs without it set
+  const lobName = (q.line_of_business ?? "").toLowerCase();
+  const isAuto =
+    q.lob_coverage_type === "auto" ||
+    lobName.includes("auto") ||
+    lobName.includes("automobile") ||
+    lobName.includes("fleet") ||
+    lobName.includes("garage");
   if (isAuto) {
+    // q.auto_policy_id may be stale — fetch fresh if null
+    let autoId: number | null = q.auto_policy_id ?? null;
+    if (!autoId) {
+      try {
+        const fresh = await policiesApi.get(q.id);
+        autoId = fresh.auto_policy_id ?? null;
+      } catch { /* fall through */ }
+    }
+    if (autoId) {
+      tabStore.pendingNewTab = true;
+      router.push({ path: `/auto-policies/${autoId}`, query: { returnTo: router.currentRoute.value.fullPath } });
+      return;
+    }
     openCoverageTab({ name: "auto-coverage", params: { policyId: q.id } });
     return;
   }
   const isHome =
-    lob.includes("home") ||
-    lob.includes("tenant") ||
-    lob.includes("condo") ||
-    lob.includes("dwelling") ||
-    lob.includes("property");
+    q.lob_coverage_type === "home" ||
+    lobName.includes("home") ||
+    lobName.includes("tenant") ||
+    lobName.includes("condo") ||
+    lobName.includes("dwelling") ||
+    lobName.includes("property");
   if (isHome) {
-    openCoverageTab({ name: "home-coverage", params: { policyId: q.id } });
+    tabStore.pendingNewTab = true;
+    router.push({ path: `/home-policy/${q.id}`, query: { returnTo: router.currentRoute.value.fullPath } });
     return;
   }
   openCoverageTab({ name: "commercial-coverage", params: { policyId: q.id } });

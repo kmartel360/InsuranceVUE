@@ -54,6 +54,7 @@ def _serialize_policy(p):
         "id": p.id,
         "policy_number": p.policy_number,
         "policy_status": p.policy_status,
+        "issued_at": p.issued_at.isoformat() if p.issued_at else None,
         "insurance_company": p.insurance_company_rel.name if p.insurance_company_rel else None,
         "insurance_company_id": p.insurance_company_id,
         "line_of_business": p.line_of_business_rel.name if p.line_of_business_rel else None,
@@ -121,7 +122,7 @@ def bind_quote(policy_id):
         db.joinedload(models.Policy.line_of_business_rel),
     ).get_or_404(policy_id)
 
-    if p.policy_status != "quote":
+    if p.issued_at is not None:
         return jsonify({"success": False, "error": "Policy is not a quote"}), 400
 
     data = request.get_json() or {}

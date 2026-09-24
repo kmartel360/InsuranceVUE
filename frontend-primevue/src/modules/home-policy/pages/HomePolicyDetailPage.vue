@@ -25,13 +25,13 @@
       <div class="flex items-center gap-2">
         <Button
           icon="pi pi-pencil"
-          :label="record.policy.policy_status === 'quote' ? 'Edit Quote' : 'Edit Coverage'"
+          :label="!record.policy.issued_at ? 'Edit Quote' : 'Edit Coverage'"
           size="small"
           severity="secondary"
           @click="router.push(`/home-policy/${policyId}/coverage`)"
         />
         <Button
-          v-if="record.policy.policy_status === 'quote'"
+          v-if="!record.policy.issued_at"
           icon="pi pi-check"
           label="Issue Policy"
           size="small"
@@ -363,7 +363,7 @@ function fmtCurrency(v: number): string {
 function statusSeverity(s: string): "success" | "danger" | "warn" | "secondary" {
   if (s === "active") return "success";
   if (s === "cancelled") return "danger";
-  if (s === "quote") return "warn";
+  if (s === "pending" || s === "quote") return "warn";
   return "secondary";
 }
 

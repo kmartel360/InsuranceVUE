@@ -17,7 +17,7 @@ from datetime import datetime, date
 from decimal import Decimal
 import os
 import tempfile
-from app.services.quote_import_service import build_quote_policy_payload
+from app.services.quote_import_service import build_quote_policy_payload, map_home_extracted_to_detail
 from app.api.auto_coverage import _save_drivers_payload
 
 policy_schema = PolicySchema()
@@ -111,6 +111,37 @@ def _parse_iso_date(value):
         return datetime.strptime(value, '%Y-%m-%d').date()
     except (ValueError, TypeError):
         return None
+
+
+def _ensure_auto_policy_stub(policy, client):
+    """Create and link an AutoPolicy stub for an auto-LOB Policy if it doesn't have one.
+
+    Mirrors the AutoPolicy module's own "quote" -> "active" status vocabulary so
+    PolicyLifecycleService.issue() can flip it in step with the main Policy.
+    Errors are logged and swallowed — coverage-model linkage must never block
+    policy/quote creation.
+    """
+    try:
+        lob = policy.line_of_business_rel
+        if not (lob and lob.coverage_type == "auto" and not policy.auto_policy_id):
+            return
+        insured_name = (client.name if client else None) or policy.client_customer_code
+        auto_policy = models.AutoPolicy(
+            policy_number=policy.policy_number,
+            insured_name=insured_name,
+            insurance_company_id=policy.insurance_company_id,
+            start_date=policy.start_date,
+            expiry_date=policy.expiry_date,
+            premium=policy.premium,
+            client_customer_code=policy.client_customer_code,
+            linked_policy_id=policy.id,
+            policy_status="active" if policy.issued_at is not None else "quote",
+        )
+        db.session.add(auto_policy)
+        db.session.flush()
+        policy.auto_policy_id = auto_policy.id
+    except Exception as e:
+        logger.warning("Could not auto-create AutoPolicy for policy %s: %s", policy.id, e)
 
 
 @api_bp.route('/accounts/<customer_code>/quotes/import-pdf', methods=['POST'])
@@ -260,9 +291,10 @@ def import_quote(customer_code):
         db.session.add(auto_coverage)
         db.session.flush()
         _save_drivers_payload(policy.id, customer_code, extracted.get('drivers') or [])
+        _ensure_auto_policy_stub(policy, client)
     else:
-        home_coverage = models.HomeCoverage(policy_id=policy.id, coverage_data=extracted)
-        db.session.add(home_coverage)
+        home_detail = models.HomePolicyDetail(policy_id=policy.id, **map_home_extracted_to_detail(extracted))
+        db.session.add(home_detail)
 
     try:
         db.session.commit()
@@ -394,6 +426,7 @@ def create_policy(policy):
     db.session.commit()
     
     # Create directory structure for the new policy
+    client = None
     try:
         client = models.Account.query.filter_by(customer_code=policy.client_customer_code).first()
         if client:
@@ -409,27 +442,8 @@ def create_policy(policy):
         logger.warning("Could not create policy directory: %s", e)
 
     # Auto-create a linked AutoPolicy record for any auto LOB policy
-    try:
-        lob = policy.line_of_business_rel
-        if lob and lob.coverage_type == "auto" and not policy.auto_policy_id:
-            insured_name = (client.name if client else None) or policy.client_customer_code
-            auto_policy = models.AutoPolicy(
-                policy_number=policy.policy_number,
-                insured_name=insured_name,
-                insurance_company_id=policy.insurance_company_id,
-                start_date=policy.start_date,
-                expiry_date=policy.expiry_date,
-                premium=policy.premium,
-                client_customer_code=policy.client_customer_code,
-                linked_policy_id=policy.id,
-                policy_status="active",
-            )
-            db.session.add(auto_policy)
-            db.session.flush()
-            policy.auto_policy_id = auto_policy.id
-            db.session.commit()
-    except Exception as e:
-        logger.warning("Could not auto-create AutoPolicy for policy %s: %s", policy.id, e)
+    _ensure_auto_policy_stub(policy, client)
+    db.session.commit()
 
     return policy
 

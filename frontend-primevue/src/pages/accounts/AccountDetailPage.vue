@@ -63,12 +63,6 @@
                     <span class="text-surface-300 select-none">·</span>
                     <Tag value="Prospect" severity="warn" class="!text-[10px] !py-0.5" />
                   </template>
-                  <template v-if="client.is_test_auto_account">
-                    <span class="text-surface-300 select-none">·</span>
-                    <Tag value="Test Auto" severity="info" class="!text-[10px] !py-0.5">
-                      <template #default><i class="pi pi-car mr-1" style="font-size:10px" />Test Auto</template>
-                    </Tag>
-                  </template>
                   <span class="text-surface-300 select-none">·</span>
                   <!-- Customer code -->
                   <button
@@ -234,7 +228,7 @@
                 <Tab v-if="client.customer_type === 'commercial'" value="commercial-apps">
                   <i class="pi pi-briefcase mr-1.5" />Commercial Applications
                 </Tab>
-                <Tab v-if="client.is_test_auto_account" value="auto-policies">
+                <Tab value="auto-policies">
                   <i class="pi pi-car mr-1.5" />Auto Policies
                 </Tab>
               </TabList>
@@ -281,7 +275,7 @@
                 <TabPanel v-if="client.customer_type === 'commercial'" value="commercial-apps">
                   <ClientCommercialAppsTab :key="customerCode" :customer-code="customerCode" />
                 </TabPanel>
-                <TabPanel v-if="client.is_test_auto_account" value="auto-policies">
+                <TabPanel value="auto-policies">
                   <ClientAutoPoliciesTab
                     :key="customerCode"
                     :customer-code="customerCode"
@@ -456,7 +450,6 @@ import {
   type MemberRelationshipType,
   type MemberSearchResult,
 } from "@/services/clientsApi";
-import { accountsApi } from "@/services/accountsApi";
 import { api } from "@/services/api";
 import { prospectsApi } from "@/services/prospectsApi";
 import ClientEditDrawer from "@/components/accounts/ClientEditDrawer.vue";
@@ -725,11 +718,6 @@ const actionItems = computed(() => {
           command: () =>
             client.value?.active ? (showDeactivateDialog.value = true) : toggleClientActive(),
         },
-        {
-          label: client.value?.is_test_auto_account ? "Disable Test Auto" : "Enable Test Auto",
-          icon: "pi pi-car",
-          command: () => toggleTestAuto(),
-        },
       ],
     },
   ];
@@ -889,21 +877,6 @@ async function toggleClientActive() {
     });
   } finally {
     deactivateLoading.value = false;
-  }
-}
-
-async function toggleTestAuto() {
-  if (!client.value) return;
-  try {
-    const res = await accountsApi.toggleTestAutoAccount(client.value.customer_code);
-    client.value.is_test_auto_account = res.is_test_auto_account;
-    toast.add({
-      severity: res.is_test_auto_account ? "info" : "secondary",
-      summary: res.is_test_auto_account ? "Test Auto enabled" : "Test Auto disabled",
-      life: 2500,
-    });
-  } catch {
-    toast.add({ severity: "error", summary: "Failed to update flag", life: 3000 });
   }
 }
 

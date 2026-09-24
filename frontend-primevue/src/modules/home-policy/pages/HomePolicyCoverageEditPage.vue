@@ -16,7 +16,7 @@
         <Button icon="pi pi-arrow-left" text rounded severity="secondary" size="small" @click="router.back()" />
         <div>
           <h2 class="text-2xl font-bold text-surface-900 m-0">
-            {{ record.policy.policy_status === 'quote' ? 'Edit Quote' : 'Edit Coverage' }}
+            {{ !record.policy.issued_at ? 'Edit Quote' : 'Edit Coverage' }}
           </h2>
           <p class="text-sm text-surface-500 m-0 mt-0.5">{{ record.policy.policy_number }} · Direct save, no change log</p>
         </div>

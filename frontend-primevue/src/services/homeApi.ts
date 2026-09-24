@@ -52,6 +52,7 @@ export interface HomePolicyRecord {
     id: number;
     policy_number: string;
     policy_status: string;
+    issued_at: string | null;
     insurance_company: string | null;
     insurance_company_id: number | null;
     line_of_business: string | null;

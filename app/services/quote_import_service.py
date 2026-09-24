@@ -54,3 +54,54 @@ def build_quote_policy_payload(
         payload["expiry_date"] = expiry_date
 
     return payload
+
+
+_POLICY_TYPE_MAP = {
+    "homeowners": "homeowner",
+    "homeowner": "homeowner",
+    "tenants": "tenant",
+    "tenant": "tenant",
+    "condo": "condo",
+    "condominium": "condo",
+}
+
+# (extracted amount key, extracted deductible key) -> HomePolicyDetail endorsement code/label
+_WATER_ENDORSEMENTS = [
+    ("sewer_backup_amount", "sewer_backup_deductible", "SEWER_BU", "Sewer Backup"),
+    ("overland_water_amount", "overland_water_deductible", "OVERLAND", "Overland Water"),
+    ("ground_water_amount", "ground_water_deductible", "GROUND_WATER", "Ground Water"),
+    ("above_ground_water_amount", "above_ground_water_deductible", "ABOVE_GROUND", "Above Ground Water Damage"),
+]
+
+
+def map_home_extracted_to_detail(extracted: Dict[str, Any]) -> Dict[str, Any]:
+    """Map AppliedSystemsHomeExtractor output onto HomePolicyDetail fields.
+
+    Only fields with a direct structured-model equivalent are carried over;
+    fields with no HomePolicyDetail column (security details, bath counts,
+    single-limit flag, etc.) are intentionally dropped.
+    """
+    raw_policy_type = (extracted.get("policy_type") or "").strip().lower()
+    policy_type = _POLICY_TYPE_MAP.get(raw_policy_type, "homeowner")
+
+    endorsements = []
+    for amt_key, ded_key, code, label in _WATER_ENDORSEMENTS:
+        amount = extracted.get(amt_key)
+        deductible = extracted.get(ded_key)
+        if amount is not None or deductible is not None:
+            endorsements.append({"code": code, "label": label, "limit": amount, "deductible": deductible})
+
+    return {
+        "policy_type": policy_type,
+        "risk_address": extracted.get("location"),
+        "year_built": extracted.get("year_built"),
+        "construction_type": extracted.get("construction"),
+        "square_footage": extracted.get("total_living_area_sqft"),
+        "num_stories": extracted.get("num_storeys"),
+        "dwelling_limit": extracted.get("dwelling_amount"),
+        "contents_limit": extracted.get("contents_amount"),
+        "all_peril_deductible": extracted.get("deductible"),
+        "liability_limit": extracted.get("liability_amount"),
+        "all_risk_contents": (extracted.get("coverage_type") or "").strip().lower().startswith("all risk"),
+        "endorsements": endorsements,
+    }

@@ -121,6 +121,15 @@ class PolicyLifecycleService:
             policy.is_renewal = policy.term_type == 'RWL'
         db.session.flush()
 
+        # Keep the linked AutoPolicy module record's status in step with the
+        # main Policy so its "quote"/"active" vocabulary stays accurate
+        # regardless of which UI issued the policy.
+        if policy.auto_policy_id:
+            auto_policy = models.AutoPolicy.query.get(policy.auto_policy_id)
+            if auto_policy and auto_policy.policy_status != 'active':
+                auto_policy.policy_status = 'active'
+                db.session.flush()
+
         _uid = current_user.id if current_user else policy.writing_user_id
 
         # Find the pre-existing NBS event (created when quote was saved)
