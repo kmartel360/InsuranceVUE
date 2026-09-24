@@ -105,6 +105,14 @@
             </template>
           </Card>
 
+          <Tabs v-model:value="activeTab" class="coverage-tabs">
+            <TabList>
+              <Tab value="property"><i class="pi pi-building mr-2" />Property</Tab>
+              <Tab value="liability"><i class="pi pi-shield mr-2" />Liability</Tab>
+              <Tab value="floaters"><i class="pi pi-box mr-2" />Floaters</Tab>
+            </TabList>
+            <TabPanels>
+              <TabPanel value="liability" class="flex flex-col gap-6 pt-1 sm:pt-2">
           <!-- Liability Coverage -->
           <Card class="detail-card">
             <template #title>
@@ -1036,7 +1044,8 @@
               </div>
             </template>
           </Card>
-
+              </TabPanel>
+              <TabPanel value="property" class="flex flex-col gap-6 pt-1 sm:pt-2">
           <!-- Property Coverage -->
           <Card class="detail-card">
             <template #title>
@@ -1093,15 +1102,16 @@
               </div>
             </template>
           </Card>
-
-          <!-- Custom Coverages -->
+              </TabPanel>
+              <TabPanel value="floaters" class="flex flex-col gap-6 pt-1 sm:pt-2">
+          <!-- Floaters & Scheduled Items -->
           <Card class="detail-card">
             <template #title>
               <div
                 class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
               >
                 <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider"
-                  >Custom Coverages</span
+                  >Floaters &amp; Scheduled Items</span
                 >
                 <Button
                   label="Add Coverage"
@@ -1114,14 +1124,40 @@
               </div>
             </template>
             <template #content>
+              <p class="max-w-[70ch] text-sm text-surface-500 m-0 mb-4">
+                Schedule equipment, tools, installations, or any other miscellaneous/manuscript
+                coverage that doesn't fit the standard sections above.
+              </p>
+              <div class="mb-4 flex flex-wrap gap-2">
+                <Button
+                  label="+ Contractor's Equipment Floater"
+                  size="small"
+                  outlined
+                  @click="addFloaterPreset(&quot;Contractor's Equipment Floater (CEF)&quot;)"
+                />
+                <Button
+                  label="+ Tool Floater"
+                  size="small"
+                  outlined
+                  @click="addFloaterPreset('Tool Floater')"
+                />
+                <Button
+                  label="+ Installation Floater"
+                  size="small"
+                  outlined
+                  @click="addFloaterPreset('Installation Floater')"
+                />
+              </div>
               <div
                 v-if="customCoverages.length === 0"
                 class="rounded-lg border border-dashed border-surface-300 bg-surface-50 px-4 py-6 text-center"
               >
-                <p class="text-sm font-semibold text-surface-900 m-0">No custom coverages added</p>
+                <p class="text-sm font-semibold text-surface-900 m-0">
+                  No floaters or scheduled items added
+                </p>
                 <p class="text-sm text-surface-500 m-0 mt-1">
-                  Add manuscript or package-specific coverages here when the standard sections above
-                  do not capture the policy wording.
+                  Use a quick-add preset above, or add a custom coverage for anything the standard
+                  sections don't capture.
                 </p>
               </div>
               <div v-else class="flex flex-col gap-3">
@@ -1184,6 +1220,9 @@
               </div>
             </template>
           </Card>
+              </TabPanel>
+            </TabPanels>
+          </Tabs>
         </div>
       </div>
     </PageLoadState>
@@ -1255,6 +1294,7 @@ const loading = ref(true);
 const saving = ref(false);
 const loadError = ref<string | null>(null);
 const policy = ref<PolicySummary | null>(null);
+const activeTab = ref("property");
 
 function emptyAdditionalCoverages(): AdditionalCoverages {
   return {
@@ -1395,6 +1435,10 @@ function onOccurrenceChange() {
 
 function addCustomCoverage() {
   customCoverages.value.push({ name: "", limit: "", deductible: "", checked: true });
+}
+
+function addFloaterPreset(name: string) {
+  customCoverages.value.push({ name, limit: "", deductible: "", checked: true });
 }
 
 function removeCustomCoverage(idx: number) {
