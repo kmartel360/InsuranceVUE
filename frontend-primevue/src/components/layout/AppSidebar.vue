@@ -153,23 +153,26 @@ onMounted(loadXDateCount);
 
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "pi-home" },
-  { label: "Accounts", to: "/accounts", icon: "pi-users" },
+  { label: "Members", to: "/members", icon: "pi-id-card" },
   { label: "Prospects", to: "/prospects", icon: "pi-user" },
+  { label: "Activities", to: "/activities", icon: "pi-list-check" },
+  { label: "Book of Business", to: "/book-of-business", icon: "pi-briefcase" },
+  { label: "Renewals", to: "/renewals", icon: "pi-refresh" },
+  { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
+  { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
+  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
   { label: "X-Dates", to: "/prospects/x-dates", icon: "pi-calendar-clock" },
   { label: "Additional Interests", to: "/contacts", icon: "pi-address-book" },
-  { label: "Members", to: "/members", icon: "pi-id-card" },
-  { label: "Activities", to: "/activities", icon: "pi-list-check" },
+  { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
   { label: "Google Contacts", to: "/google-contacts", icon: "pi-google" },
-  { label: "Renewals", to: "/renewals", icon: "pi-refresh" },
   { label: "Marketing", to: "/marketing", icon: "pi-megaphone" },
   { label: "Email Templates", to: "/email-templates", icon: "pi-envelope" },
 
-  { label: "Insurers", to: "/insurance-companies", icon: "pi-building" },
-  { label: "Earnings", to: "/earnings", icon: "pi-wallet" },
-  { label: "Book of Business", to: "/book-of-business", icon: "pi-briefcase" },
+ 
+ 
+
   { label: "Report", to: "/reports", icon: "pi-chart-bar" },
-  { label: "Budget & Tax", to: "/budget", icon: "pi-wallet" },
-  { label: "Tax Estimator", to: "/tax-estimator", icon: "pi-calculator" },
+
   { label: "Account Settings", to: "/account-settings", icon: "pi-user-edit" },
 ];
 
