@@ -471,7 +471,6 @@ async function submit() {
       start_date: f.start_date,
       expiry_date: f.expiry_date,
       premium: f.premium ?? 0,
-      policy_status: "quote",
     };
     if (f.commission_agreement_id) payload.commission_agreement_id = f.commission_agreement_id;
 
