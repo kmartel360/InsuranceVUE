@@ -22,6 +22,22 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <input
+          ref="importFileInput"
+          type="file"
+          accept=".pdf"
+          class="hidden"
+          @change="onImportFileSelected"
+        />
+        <Button
+          label="Import from PDF"
+          icon="pi pi-upload"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="importing"
+          @click="importFileInput?.click()"
+        />
         <Button label="Cancel" severity="secondary" size="small" @click="router.back()" />
         <Button label="Save" icon="pi pi-check" size="small" :loading="saving" @click="save" />
       </div>
@@ -279,6 +295,7 @@ import {
   type HomePolicyDetail,
   type HomePolicyEndorsement,
 } from "@/services/homeApi";
+import { accountsApi } from "@/services/accountsApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -384,6 +401,61 @@ function updateEndorsement(code: string, field: "limit" | "deductible", value: n
     e.code === code ? { ...e, [field]: value } : e
   );
   form.value = { ...form.value, endorsements: list };
+}
+
+const importing = ref(false);
+const importFileInput = ref<HTMLInputElement | null>(null);
+
+function onImportFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  void importFromPdf(file);
+  if (importFileInput.value) importFileInput.value.value = "";
+}
+
+async function importFromPdf(file: File) {
+  const customerCode = record.value?.policy.client_customer_code;
+  if (!customerCode) {
+    toast.add({ severity: "error", summary: "No client linked to this policy", life: 4000 });
+    return;
+  }
+  importing.value = true;
+  try {
+    const preview = await accountsApi.importQuotePreview(customerCode, file, "home");
+    const mapped = (preview.mapped_detail ?? {}) as Partial<HomePolicyDetail>;
+
+    for (const [key, value] of Object.entries(mapped)) {
+      if (key === "endorsements" || value === null || value === undefined) continue;
+      (form.value as Record<string, unknown>)[key] = value;
+    }
+    if (Array.isArray(mapped.endorsements) && mapped.endorsements.length) {
+      const byCode = new Map<string, HomePolicyEndorsement>(
+        (form.value.endorsements ?? []).map((e) => [e.code, e]),
+      );
+      for (const e of mapped.endorsements) {
+        byCode.set(e.code, { ...byCode.get(e.code), ...e });
+      }
+      form.value = { ...form.value, endorsements: Array.from(byCode.values()) };
+    }
+
+    toast.add({
+      severity: "success",
+      summary: "Imported from PDF",
+      detail: "Review the fields and Save.",
+      life: 4000,
+    });
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    toast.add({
+      severity: "error",
+      summary: "Import failed",
+      detail: resp?.error ?? resp?.message ?? "Unable to import PDF.",
+      life: 5000,
+    });
+  } finally {
+    importing.value = false;
+  }
 }
 
 async function save() {

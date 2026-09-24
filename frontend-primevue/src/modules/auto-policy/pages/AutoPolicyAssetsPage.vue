@@ -24,6 +24,22 @@
         </p>
       </div>
       <div class="flex items-center gap-2">
+        <input
+          ref="importFileInput"
+          type="file"
+          accept=".pdf"
+          class="hidden"
+          @change="onImportFileSelected"
+        />
+        <Button
+          label="Import from PDF"
+          icon="pi pi-upload"
+          severity="secondary"
+          outlined
+          size="small"
+          :loading="importing"
+          @click="importFileInput?.click()"
+        />
         <Button
           v-if="policy.policy_status === 'quote'"
           label="Issue Policy"
@@ -149,6 +165,7 @@ import {
   type AutoVehicle,
   type AutoDriver,
 } from "@/services/autoApi";
+import { accountsApi } from "@/services/accountsApi";
 
 const route = useRoute();
 const router = useRouter();
@@ -167,6 +184,60 @@ function addVehicle() { vehicles.value.push(newVehicle()); }
 function removeVehicle(i: number) { vehicles.value.splice(i, 1); }
 function addDriver() { drivers.value.push(newDriver()); }
 function removeDriver(i: number) { drivers.value.splice(i, 1); }
+
+const importing = ref(false);
+const importFileInput = ref<HTMLInputElement | null>(null);
+
+function onImportFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  void importFromPdf(file);
+  if (importFileInput.value) importFileInput.value.value = "";
+}
+
+async function importFromPdf(file: File) {
+  const customerCode = policy.value?.client_customer_code;
+  if (!customerCode) {
+    toast.add({ severity: "error", summary: "No client linked to this policy", life: 4000 });
+    return;
+  }
+  importing.value = true;
+  try {
+    const preview = await accountsApi.importQuotePreview(customerCode, file, "auto");
+    const mappedVehicles = (preview.mapped_vehicles ?? []) as Partial<AutoVehicle>[];
+    const mappedDrivers = (preview.mapped_drivers ?? []) as Partial<AutoDriver>[];
+
+    for (const mv of mappedVehicles) {
+      const base = newVehicle();
+      const coverages = base.coverages.map((dc) => {
+        const found = mv.coverages?.find((c) => c.coverage_code === dc.coverage_code);
+        return found ? { ...dc, ...found } : dc;
+      });
+      vehicles.value.push({ ...base, ...mv, vehicle_uuid: crypto.randomUUID(), coverages });
+    }
+    for (const md of mappedDrivers) {
+      drivers.value.push({ ...newDriver(), ...md });
+    }
+
+    toast.add({
+      severity: "success",
+      summary: "Imported from PDF",
+      detail: `${mappedVehicles.length} vehicle(s), ${mappedDrivers.length} driver(s) added — review and Save.`,
+      life: 5000,
+    });
+  } catch (err: unknown) {
+    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response?.data;
+    toast.add({
+      severity: "error",
+      summary: "Import failed",
+      detail: resp?.error ?? resp?.message ?? "Unable to import PDF.",
+      life: 5000,
+    });
+  } finally {
+    importing.value = false;
+  }
+}
 
 async function save() {
   saving.value = true;

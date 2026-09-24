@@ -349,6 +349,12 @@ export interface ImportedQuotePreview {
   suggested_line_of_business_id: number | null;
   suggested_line_of_business_name: string | null;
   suggested_start_date: string | null;
+  /** Present when quote_type === "auto" — pre-mapped onto AutoVehicle shape (minus id/vehicle_uuid). */
+  mapped_vehicles?: Record<string, unknown>[];
+  /** Present when quote_type === "auto" — pre-mapped onto AutoDriver shape (minus id). */
+  mapped_drivers?: Record<string, unknown>[];
+  /** Present when quote_type === "home" — pre-mapped onto HomePolicyDetail shape. */
+  mapped_detail?: Record<string, unknown>;
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────

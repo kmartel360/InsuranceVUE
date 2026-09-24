@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
 import { api } from "@/services/api";
-import { clientsApi, type ImportedQuotePreview, type Policy, type Client, type AccountMember } from "@/services/clientsApi";
+import { type Policy, type Client, type AccountMember } from "@/services/clientsApi";
 import { policiesApi } from "@/services/policiesApi";
 import EditQuoteDialog from "@/components/policies/EditQuoteDialog.vue";
 import IssueQuoteDialog from "@/components/policies/IssueQuoteDialog.vue";
@@ -28,64 +28,6 @@ const deletingQuote = ref<Policy | null>(null);
 const deleteLoading = ref(false);
 const showGenerateDialog = ref(false);
 const generateDocPolicyId = ref<number | null>(null);
-const quoteFileInput = ref<HTMLInputElement | null>(null);
-const quoteImportLoading = ref(false);
-const showImportDialog = ref(false);
-const quoteImportType = ref<"auto" | "home">("auto");
-const importPreview = ref<ImportedQuotePreview | null>(null);
-const importError = ref<string | null>(null);
-const creatingImportedQuote = ref(false);
-
-interface LookupOption {
-  id: number;
-  name: string;
-}
-const insuranceCompanyOptions = ref<LookupOption[]>([]);
-const lineOfBusinessOptions = ref<LookupOption[]>([]);
-const loadingLookup = ref(false);
-
-interface ImportForm {
-  policy_number: string;
-  insurance_company_id: number | null;
-  line_of_business_id: number | null;
-  premium: number | null;
-  start_date: string;
-  expiry_date: string;
-}
-const importForm = ref<ImportForm>({
-  policy_number: "",
-  insurance_company_id: null,
-  line_of_business_id: null,
-  premium: null,
-  start_date: "",
-  expiry_date: "",
-});
-
-async function loadImportLookupData() {
-  if (insuranceCompanyOptions.value.length && lineOfBusinessOptions.value.length) return;
-  loadingLookup.value = true;
-  try {
-    const [companies, lobs] = await Promise.all([
-      api.get("/insurance-companies"),
-      api.get("/policy-types"),
-    ]);
-    const companiesRaw = companies.data;
-    insuranceCompanyOptions.value = Array.isArray(companiesRaw)
-      ? companiesRaw
-      : (companiesRaw?.data ?? []);
-    const lobRaw = lobs.data;
-    lineOfBusinessOptions.value = Array.isArray(lobRaw) ? lobRaw : (lobRaw?.data ?? []);
-  } catch {
-    // leave lookups empty; Selects just show no options
-  } finally {
-    loadingLookup.value = false;
-  }
-}
-
-const quoteTypeOptions = computed(() => [
-  { label: "Auto", value: "auto" },
-  { label: "Home", value: "home" },
-]);
 
 function openCoverageTab(loc: { name: string; params: { policyId: number } }) {
   tabStore.pendingNewTab = true;
@@ -205,87 +147,6 @@ async function onDeleteQuote() {
     deleteLoading.value = false;
   }
 }
-
-function onQuoteImportSelected(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-
-  void importQuoteFile(file);
-  if (quoteFileInput.value) quoteFileInput.value.value = "";
-}
-
-async function importQuoteFile(file: File) {
-  quoteImportLoading.value = true;
-  importError.value = null;
-  try {
-    const preview = await clientsApi.importQuotePreview(
-      props.customerCode,
-      file,
-      quoteImportType.value,
-    );
-    importPreview.value = preview;
-    const today = new Date().toISOString().slice(0, 10);
-    const startDate = preview.suggested_start_date || today;
-    const expiryDate = new Date(
-      new Date(startDate).setFullYear(new Date(startDate).getFullYear() + 1),
-    )
-      .toISOString()
-      .slice(0, 10);
-    importForm.value = {
-      policy_number: preview.policy_number,
-      insurance_company_id: preview.suggested_insurance_company_id,
-      line_of_business_id: preview.suggested_line_of_business_id,
-      premium: preview.premium,
-      start_date: startDate,
-      expiry_date: expiryDate,
-    };
-    void loadImportLookupData();
-    showImportDialog.value = true;
-  } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
-      ?.data;
-    importError.value = resp?.error ?? resp?.message ?? "Unable to import this quote PDF.";
-  } finally {
-    quoteImportLoading.value = false;
-  }
-}
-
-async function confirmQuoteImport() {
-  if (!importPreview.value) return;
-  creatingImportedQuote.value = true;
-  try {
-    await clientsApi.createImportedQuote(props.customerCode, {
-      quote_type: importPreview.value.quote_type,
-      extracted: importPreview.value.extracted,
-      policy_number: importForm.value.policy_number,
-      premium: importForm.value.premium,
-      insurance_company_id: importForm.value.insurance_company_id,
-      line_of_business_id: importForm.value.line_of_business_id,
-      start_date: importForm.value.start_date || null,
-      expiry_date: importForm.value.expiry_date || null,
-    });
-    showImportDialog.value = false;
-    toast.add({
-      severity: "success",
-      summary: "Quote Imported",
-      detail: "The imported quote is now available in Quotes.",
-      life: 4000,
-    });
-    emit("reload");
-  } catch (err: unknown) {
-    const resp = (err as { response?: { data?: { error?: string; message?: string } } })?.response
-      ?.data;
-    toast.add({
-      severity: "error",
-      summary: "Import Failed",
-      detail: resp?.error ?? resp?.message ?? "Unable to create the imported quote.",
-      life: 5000,
-    });
-  } finally {
-    creatingImportedQuote.value = false;
-  }
-}
 </script>
 
 <template>
@@ -299,28 +160,6 @@ async function confirmQuoteImport() {
           icon="pi pi-plus"
           size="small"
           @click="showNewQuoteDialog = true"
-        />
-        <Select
-          v-model="quoteImportType"
-          :options="quoteTypeOptions"
-          option-label="label"
-          option-value="value"
-          class="w-32"
-          size="small"
-        />
-        <input
-          ref="quoteFileInput"
-          type="file"
-          accept=".pdf"
-          class="hidden"
-          @change="onQuoteImportSelected"
-        />
-        <Button
-          label="Import Quote"
-          icon="pi pi-upload"
-          size="small"
-          :loading="quoteImportLoading"
-          @click="quoteFileInput?.click()"
         />
       </div>
     </div>
@@ -436,158 +275,6 @@ async function confirmQuoteImport() {
       :policies="quotes"
       :preselected-policy-id="generateDocPolicyId"
     />
-    <Dialog
-      v-model:visible="showImportDialog"
-      header="Review Imported Quote"
-      :style="{ width: 'min(640px, calc(100vw - 2rem))' }"
-      modal
-      :closable="!creatingImportedQuote"
-    >
-      <div v-if="importPreview" class="space-y-4">
-        <div class="rounded-lg border border-surface-200 bg-surface-50 p-4">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-            Quote details
-          </p>
-          <p class="text-xs text-surface-400 mt-1 mb-3">
-            Pulled from the PDF — review and adjust before saving.
-          </p>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Type</label
-              >
-              <p class="text-sm font-semibold text-surface-900 m-0 py-1.5">
-                {{ importPreview.quote_type === "home" ? "Home" : "Auto" }}
-              </p>
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Policy / Quote Number</label
-              >
-              <InputText v-model="importForm.policy_number" class="w-full" size="small" />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Insurance Company</label
-              >
-              <Select
-                v-model="importForm.insurance_company_id"
-                :options="insuranceCompanyOptions"
-                option-label="name"
-                option-value="id"
-                placeholder="Select company..."
-                class="w-full"
-                size="small"
-                :loading="loadingLookup"
-                filter
-                show-clear
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Line of Business</label
-              >
-              <Select
-                v-model="importForm.line_of_business_id"
-                :options="lineOfBusinessOptions"
-                option-label="name"
-                option-value="id"
-                placeholder="Select LOB..."
-                class="w-full"
-                size="small"
-                :loading="loadingLookup"
-                filter
-                show-clear
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                >Premium</label
-              >
-              <InputNumber
-                v-model="importForm.premium"
-                :min="0"
-                :min-fraction-digits="2"
-                :max-fraction-digits="2"
-                prefix="$"
-                placeholder="0.00"
-                class="w-full"
-                size="small"
-              />
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Start Date</label
-                >
-                <InputText
-                  v-model="importForm.start_date"
-                  type="date"
-                  class="w-full"
-                  size="small"
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-surface-500 uppercase tracking-wider"
-                  >Expiry Date</label
-                >
-                <InputText
-                  v-model="importForm.expiry_date"
-                  type="date"
-                  class="w-full"
-                  size="small"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div
-          v-if="importPreview.quote_type === 'auto'"
-          class="rounded-lg border border-surface-200 p-4"
-        >
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-            Auto import details
-          </p>
-          <p class="text-sm text-surface-700 mt-2 m-0">
-            {{ importPreview.summary?.vehicles ?? 0 }} vehicle(s) and
-            {{ importPreview.summary?.drivers ?? 0 }} driver(s) detected from the PDF.
-          </p>
-        </div>
-        <div v-else class="rounded-lg border border-surface-200 p-4">
-          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-surface-500 m-0">
-            Home import details
-          </p>
-          <p class="text-sm text-surface-700 mt-2 m-0">
-            {{ importPreview.summary?.insured_name || "Home quote" }} at
-            {{ importPreview.summary?.location || "unknown location" }}.
-          </p>
-        </div>
-      </div>
-      <div v-else class="text-sm text-surface-500">Select a PDF to inspect an imported quote.</div>
-      <div
-        v-if="importError"
-        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-      >
-        {{ importError }}
-      </div>
-      <template #footer>
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          :disabled="creatingImportedQuote"
-          @click="showImportDialog = false"
-        />
-        <Button
-          label="Import Quote"
-          icon="pi pi-check"
-          size="small"
-          :loading="creatingImportedQuote"
-          :disabled="!importPreview"
-          @click="confirmQuoteImport"
-        />
-      </template>
-    </Dialog>
 
     <Dialog
       v-model:visible="showDeleteConfirm"

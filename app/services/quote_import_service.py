@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import json
+from typing import Any, Dict, List, Optional
 
 
 def build_quote_policy_payload(
@@ -105,3 +106,125 @@ def map_home_extracted_to_detail(extracted: Dict[str, Any]) -> Dict[str, Any]:
         "all_risk_contents": (extracted.get("coverage_type") or "").strip().lower().startswith("all risk"),
         "endorsements": endorsements,
     }
+
+
+def _map_accident_benefits(ab: Dict[str, Any]) -> Dict[str, Any]:
+    """Map AppliedSystemsExtractor's per-benefit accident_benefits dict onto the
+    simplified AccidentBenefitsOptions vocabulary used by the frontend's
+    coverage row `notes` field (see autoApi.ts `AccidentBenefitsOptions`)."""
+    tier = ab.get("medical_rehab_optional_tier")
+    income_amt = ab.get("income_replacement_weekly_amount")
+    income_map = {400: "400", 600: "600", 800: "800", 1000: "1000"}
+    death_amt = ab.get("death_benefit_amount") or 0
+    funeral_amt = ab.get("funeral_benefit_amount") or 0
+    return {
+        "med_rehab_upgrade": "1m" if tier == "1m_2m" else ("130k" if tier else "none"),
+        "med_rehab_catastrophic": bool(ab.get("catastrophic_impairment_benefit")),
+        "income_replacement": (income_map.get(income_amt, "400") if ab.get("income_replacement_benefit") else "none"),
+        "non_earner": "185" if ab.get("non_earner_benefit") else "none",
+        "caregiver": "250_50" if ab.get("caregiver_benefit") else "none",
+        "caregiver_condition": None,
+        "lost_education": "15k" if ab.get("lost_educational_expenses_benefit") else "none",
+        "visitors_expenses": bool(ab.get("visitor_expenses_benefit")),
+        "housekeeping": "100" if ab.get("housekeeping_home_maintenance_benefit") else "none",
+        "housekeeping_condition": None,
+        "personal_items": bool(ab.get("damage_to_clothing_benefit")),
+        "death_benefit": "50k_10k" if death_amt >= 50_000 else ("20k_10k" if ab.get("death_benefit") else "none"),
+        "funeral": "8000" if funeral_amt >= 8000 else ("6000" if ab.get("funeral_benefit") else "none"),
+        "dependant_care": "150" if ab.get("dependant_care_benefit") else "none",
+        "indexation": bool(ab.get("indexation_benefit")),
+        "opcf48": False,
+    }
+
+
+def map_auto_extracted_to_assets(extracted: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    """Map AppliedSystemsExtractor (auto) output onto AutoVehicle/AutoDriver-shaped
+    dicts ready to be merged into an AutoPolicy's vehicles/drivers lists.
+
+    Coverage rows are included only for codes actually found in the PDF — the
+    frontend fills in the remaining mandatory coverage codes (waived) from its
+    own defaults (`defaultCoverages()`) when merging these into the vehicle.
+    """
+    vehicles: List[Dict[str, Any]] = []
+    for v in extracted.get("vehicles") or []:
+        address_parts = [p for p in (v.get("lienholder_address1"), v.get("lienholder_address2")) if p]
+        coverages: List[Dict[str, Any]] = []
+
+        if v.get("liability_limit") is not None:
+            coverages.append({"coverage_code": "tpl", "limit_amount": v["liability_limit"], "deductible": None, "is_waived": False})
+        if v.get("dcpd_deductible") is not None:
+            coverages.append({"coverage_code": "dcpd", "limit_amount": None, "deductible": v["dcpd_deductible"], "is_waived": False})
+        if v.get("collision_all_perils_type"):
+            code = "all_perils" if v["collision_all_perils_type"] == "all_perils" else "collision"
+            coverages.append({"coverage_code": code, "limit_amount": None, "deductible": v.get("collision_all_perils_deductible"), "is_waived": False})
+        if v.get("comp_specified_type"):
+            code = "specified_perils" if v["comp_specified_type"] == "specified_perils" else "comprehensive"
+            coverages.append({"coverage_code": code, "limit_amount": None, "deductible": v.get("comp_specified_deductible"), "is_waived": False})
+        if v.get("opcf_20"):
+            coverages.append({"coverage_code": "loss_of_use", "limit_amount": v.get("opcf_20_limit"), "deductible": None, "is_waived": False})
+        if v.get("opcf_5a"):
+            coverages.append({"coverage_code": "opcf_5a", "limit_amount": None, "deductible": None, "is_waived": False})
+        if v.get("opcf_23a"):
+            coverages.append({"coverage_code": "opcf_23a", "limit_amount": None, "deductible": None, "is_waived": False})
+        if v.get("opcf_43"):
+            coverages.append({
+                "coverage_code": "opcf_43", "limit_amount": None, "deductible": None, "is_waived": False,
+                "notes": str(v["opcf_43_months"]) if v.get("opcf_43_months") else None,
+            })
+        if v.get("opcf_44"):
+            coverages.append({"coverage_code": "opcf_44", "limit_amount": None, "deductible": None, "is_waived": False})
+        if v.get("accident_waiver"):
+            coverages.append({"coverage_code": "accident_forgiveness", "limit_amount": None, "deductible": None, "is_waived": False})
+        if v.get("minor_conviction_protection"):
+            coverages.append({"coverage_code": "conviction_protection", "limit_amount": None, "deductible": None, "is_waived": False})
+
+        ab = v.get("accident_benefits") or {}
+        if any(ab.values()):
+            coverages.append({
+                "coverage_code": "accident_benefits", "limit_amount": None, "deductible": None, "is_waived": False,
+                "notes": json.dumps(_map_accident_benefits(ab)),
+            })
+
+        vehicles.append({
+            "year": v.get("year"),
+            "make": v.get("make"),
+            "model": v.get("model"),
+            "vin": v.get("vin") or None,
+            "ownership": v.get("ownership"),
+            "purchase_date": v.get("purchase_date"),
+            "purchase_condition": v.get("purchase_condition"),
+            "km_at_purchase": v.get("km_at_purchase"),
+            "lienholder_name": v.get("lienholder_name"),
+            "lienholder_address": ", ".join(address_parts) or None,
+            "lienholder_city": v.get("lienholder_city"),
+            "lienholder_province": v.get("lienholder_province"),
+            "lienholder_postal": v.get("lienholder_postal_code"),
+            "coverages": coverages,
+        })
+
+    drivers: List[Dict[str, Any]] = []
+    for d in extracted.get("drivers") or []:
+        drivers.append({
+            "first_name": d.get("first_name") or "",
+            "last_name": d.get("last_name") or "",
+            "date_of_birth": d.get("date_of_birth"),
+            "gender": d.get("gender"),
+            "marital_status": d.get("marital_status"),
+            "licence_number": d.get("license_number"),
+            "licence_province": "ON",
+            "g1_date": d.get("g1_date"),
+            "g2_date": d.get("g2_date"),
+            "g_date": d.get("g_date"),
+            "drivers_training": bool(d.get("drivers_training")),
+            "relationship": d.get("relationship"),
+            "occupation": d.get("occupation"),
+            "retired": bool(d.get("retired")),
+            "current_carrier": d.get("current_carrier"),
+            "continuously_insured_since": d.get("continuously_insured_since"),
+            "current_company_since": d.get("current_company_since"),
+            "claims": d.get("claims") or [],
+            "convictions": d.get("convictions") or [],
+            "lapses": d.get("lapses") or [],
+        })
+
+    return {"vehicles": vehicles, "drivers": drivers}

@@ -17,7 +17,11 @@ from datetime import datetime, date
 from decimal import Decimal
 import os
 import tempfile
-from app.services.quote_import_service import build_quote_policy_payload, map_home_extracted_to_detail
+from app.services.quote_import_service import (
+    build_quote_policy_payload,
+    map_home_extracted_to_detail,
+    map_auto_extracted_to_assets,
+)
 from app.api.auto_coverage import _save_drivers_payload
 
 policy_schema = PolicySchema()
@@ -203,21 +207,31 @@ def import_quote_preview(customer_code):
             if quoted_premiums and isinstance(quoted_premiums[0], dict):
                 effective_date = quoted_premiums[0].get('effective_date')
 
-        return jsonify({
-            'success': True,
-            'data': {
-                'quote_type': quote_type,
-                'summary': summary,
-                'premium': payload['premium'],
-                'policy_number': payload['policy_number'],
-                'extracted': extracted,
-                'suggested_insurance_company_id': insurance_company.id if insurance_company else None,
-                'suggested_insurance_company_name': insurance_company.name if insurance_company else carrier_name,
-                'suggested_line_of_business_id': line_of_business.id if line_of_business else None,
-                'suggested_line_of_business_name': line_of_business.name if line_of_business else None,
-                'suggested_start_date': effective_date,
-            },
-        })
+        response_data = {
+            'quote_type': quote_type,
+            'summary': summary,
+            'premium': payload['premium'],
+            'policy_number': payload['policy_number'],
+            'extracted': extracted,
+            'suggested_insurance_company_id': insurance_company.id if insurance_company else None,
+            'suggested_insurance_company_name': insurance_company.name if insurance_company else carrier_name,
+            'suggested_line_of_business_id': line_of_business.id if line_of_business else None,
+            'suggested_line_of_business_name': line_of_business.name if line_of_business else None,
+            'suggested_start_date': effective_date,
+        }
+
+        # Pre-mapped, model-shaped data so an "Import from PDF" action on an
+        # already-created quote's coverage/detail page can merge results
+        # directly into its editable form/list without re-deriving field
+        # mappings on the frontend.
+        if quote_type == 'auto':
+            mapped = map_auto_extracted_to_assets(extracted)
+            response_data['mapped_vehicles'] = mapped['vehicles']
+            response_data['mapped_drivers'] = mapped['drivers']
+        else:
+            response_data['mapped_detail'] = map_home_extracted_to_detail(extracted)
+
+        return jsonify({'success': True, 'data': response_data})
     except Exception as exc:
         logger.exception('Failed to extract quote PDF for %s', customer_code)
         return jsonify({'success': False, 'error': 'Failed to extract quote data', 'message': str(exc)}), 500
