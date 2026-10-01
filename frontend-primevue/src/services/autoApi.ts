@@ -194,6 +194,40 @@ export function defaultAccidentBenefits(): AccidentBenefitsOptions {
   };
 }
 
+const ACCIDENT_BENEFIT_CONDITION_LABELS: Record<string, string> = {
+  catastrophic_only: "Catastrophic Only",
+  impairment: "All Impairment",
+};
+
+/** Human-readable list of every non-default Accident Benefits sub-option selected — empty array means standard benefits only (base $65,000 / $1,000,000 catastrophic, always included). */
+export function formatAccidentBenefits(opts: AccidentBenefitsOptions): string[] {
+  const lines: string[] = [];
+  if (opts.med_rehab_upgrade === "130k") lines.push("Medical, Rehab & Attendant Care: $130,000 Non-Catastrophic");
+  if (opts.med_rehab_upgrade === "1m") lines.push("Medical, Rehab & Attendant Care: $1,000,000 All-Injuries");
+  if (opts.med_rehab_catastrophic) lines.push("Additional Catastrophic Impairment Upgrade");
+  if (opts.income_replacement !== "none") lines.push(`Income Replacement: $${opts.income_replacement} / week`);
+  if (opts.non_earner !== "none") lines.push(`Non-Earner Benefit: $${opts.non_earner} / week`);
+  if (opts.caregiver !== "none") {
+    const cond = opts.caregiver_condition ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.caregiver_condition] ?? opts.caregiver_condition}` : "";
+    lines.push(`Caregiver Benefit: $250 / week (+ $50 per dependant)${cond}`);
+  }
+  if (opts.lost_education !== "none") lines.push("Lost Education Expense: $15,000");
+  if (opts.visitors_expenses) lines.push("Expense of Visitors");
+  if (opts.housekeeping !== "none") {
+    const cond = opts.housekeeping_condition ? ` — ${ACCIDENT_BENEFIT_CONDITION_LABELS[opts.housekeeping_condition] ?? opts.housekeeping_condition}` : "";
+    lines.push(`Housekeeping & Home Maintenance: $100 / week${cond}`);
+  }
+  if (opts.personal_items) lines.push("Damage to Personal Items");
+  if (opts.death_benefit === "20k_10k") lines.push("Death Benefit: $20,000 / $10,000");
+  if (opts.death_benefit === "50k_10k") lines.push("Death Benefit: $50,000 / $10,000");
+  if (opts.funeral === "6000") lines.push("Funeral Expense: $6,000");
+  if (opts.funeral === "8000") lines.push("Funeral Expense: $8,000");
+  if (opts.dependant_care !== "none") lines.push("Dependant Care: $150 / week");
+  if (opts.indexation) lines.push("Indexation Benefits");
+  if (opts.opcf48) lines.push("OPCF 48 — Offset Tort Deductibles");
+  return lines;
+}
+
 // ─── Coverage metadata (shared across components) ─────────────────────────────
 
 export interface CoverageMeta {
@@ -239,7 +273,9 @@ export function defaultCoverages(): AutoVehicleCoverage[] {
     coverage_code: m.code,
     limit_amount: m.code === "tpl" ? 2_000_000 : m.code === "loss_of_use" ? 1500 : m.code === "opcf27" ? 100_000 : null,
     deductible: m.code === "dcpd" ? 0 : (m.deductibleOptions ? 500 : null),
-    is_waived: m.mandatory ? false : !["collision", "comprehensive"].includes(m.code),
+    // Only mandatory coverages are pre-selected — every optional coverage (including
+    // Collision/Comprehensive) starts waived until the agent explicitly turns it on.
+    is_waived: !m.mandatory,
     endorsements: [],
     notes: m.code === "accident_benefits" ? JSON.stringify(defaultAccidentBenefits()) : null,
   }));

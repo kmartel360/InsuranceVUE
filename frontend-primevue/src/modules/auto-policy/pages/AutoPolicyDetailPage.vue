@@ -152,11 +152,14 @@
                 <Column header="Coverage">
                   <template #body="{ data: c }">
                     <span class="font-semibold text-surface-900">{{ COVERAGE_LABELS[c.coverage_code] ?? c.coverage_code }}</span>
+                    <ul v-if="c.coverage_code === 'accident_benefits'" class="list-disc list-inside text-surface-500 font-normal mt-1 space-y-0.5">
+                      <li v-for="line in accidentBenefitLines(c)" :key="line">{{ line }}</li>
+                    </ul>
                   </template>
                 </Column>
                 <Column header="Limit">
                   <template #body="{ data: c }">
-                    <span class="text-surface-700">{{ fmtLimit(c.coverage_code, c.limit_amount) }}</span>
+                    <span class="text-surface-700">{{ c.coverage_code === 'accident_benefits' ? 'Included' : fmtLimit(c.coverage_code, c.limit_amount) }}</span>
                   </template>
                 </Column>
                 <Column header="Deductible">
@@ -592,7 +595,7 @@ import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Checkbox from "primevue/checkbox";
-import { autoApi, COVERAGE_META, type AutoPolicy, type AutoVehicle, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
+import { autoApi, COVERAGE_META, defaultAccidentBenefits, formatAccidentBenefits, type AutoPolicy, type AutoVehicle, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { api } from "@/services/api";
@@ -693,6 +696,14 @@ function fmtLimit(code: string, amount: number | null): string {
   if (amount == null) return '—';
   if (code === 'opcf_43') return `${amount} months`;
   return fmtCurrency(amount);
+}
+
+function accidentBenefitLines(coverage: AutoVehicleCoverage): string[] {
+  let opts = defaultAccidentBenefits();
+  if (coverage.notes) {
+    try { opts = { ...opts, ...JSON.parse(coverage.notes) }; } catch { /* fall back to defaults */ }
+  }
+  return formatAccidentBenefits(opts);
 }
 
 // Coverage rows accumulate as history (Stage 3 supersede-and-insert) so API order no

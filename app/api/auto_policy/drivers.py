@@ -27,16 +27,28 @@ def _serialize_driver(d):
         "added_date": d.added_date.isoformat() if d.added_date else None,
         "removed_date": d.removed_date.isoformat() if d.removed_date else None,
         "linked_member_id": d.linked_member_id,
+        "occupation": d.occupation,
+        "relationship": d.relationship,
+        "retired": d.retired,
+        "continuously_insured_since": d.continuously_insured_since.isoformat() if d.continuously_insured_since else None,
+        "current_company_since": d.current_company_since.isoformat() if d.current_company_since else None,
+        "current_carrier": d.current_carrier,
+        "convictions": d.convictions or [],
+        "claims": d.claims or [],
+        "lapses": d.lapses or [],
     }
 
 
 def _apply_driver_data(d, data):
     for f in ("first_name", "last_name", "gender", "marital_status", "licence_number",
               "licence_province", "licence_class", "drivers_training", "years_licensed",
-              "role", "principal_vehicle_id", "linked_member_id"):
+              "role", "principal_vehicle_id", "linked_member_id",
+              "occupation", "relationship", "retired", "current_carrier",
+              "convictions", "claims", "lapses"):
         if f in data:
             setattr(d, f, data[f])
-    for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date", "added_date"):
+    for date_f in ("date_of_birth", "g1_date", "g2_date", "g_date", "added_date",
+                   "continuously_insured_since", "current_company_since"):
         if date_f in data:
             setattr(d, date_f, date.fromisoformat(data[date_f]) if data[date_f] else None)
     d.updated_at = datetime.utcnow()

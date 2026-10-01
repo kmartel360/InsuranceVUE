@@ -43,6 +43,13 @@ def _serialize_vehicle(v):
         "lienholder_postal": v.lienholder_postal,
         "added_date": v.added_date.isoformat() if v.added_date else None,
         "removed_date": v.removed_date.isoformat() if v.removed_date else None,
+        "is_commercial": v.is_commercial,
+        "use_class": v.use_class,
+        "pleasure_pct": float(v.pleasure_pct) if v.pleasure_pct is not None else None,
+        "business_pct": float(v.business_pct) if v.business_pct is not None else None,
+        "normal_radius": v.normal_radius,
+        "max_radius": v.max_radius,
+        "gvw": v.gvw,
         "class_rating": v.class_rating,
         "liability_star": v.liability_star,
         "collision_star": v.collision_star,
@@ -56,7 +63,9 @@ def _apply_vehicle_data(v, data):
     for f in ("year", "make", "model", "trim", "vin", "plate", "use_code", "annual_km",
               "km_one_way", "ownership", "purchase_condition", "km_at_purchase",
               "lienholder_name", "lienholder_address", "lienholder_city",
-              "lienholder_province", "lienholder_postal"):
+              "lienholder_province", "lienholder_postal",
+              "is_commercial", "use_class", "pleasure_pct", "business_pct",
+              "normal_radius", "max_radius", "gvw"):
         if f in data:
             setattr(v, f, data[f])
     if "purchase_price" in data:
