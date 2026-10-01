@@ -67,7 +67,7 @@ def _is_orm_field_visible(col_name: str) -> bool:
 def _vehicle_row_to_legacy_dict(v) -> dict:
     """Convert an AutoVehicle row (+ its AutoVehicleCoverage rows) to the legacy
     OntarioVehicle dict shape that templates and computed fields expect."""
-    covs = {c.coverage_code: c for c in v.coverages if not c.is_waived}
+    covs = {c.coverage_code: c for c in v.coverages if not c.is_waived and c.superseded_in_change_log_id is None}
 
     def _amt(code):
         c = covs.get(code)

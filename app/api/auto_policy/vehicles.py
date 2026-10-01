@@ -47,7 +47,8 @@ def _serialize_vehicle(v):
         "liability_star": v.liability_star,
         "collision_star": v.collision_star,
         "quoted_premium": float(v.quoted_premium) if v.quoted_premium is not None else None,
-        "coverages": [_serialize_coverage(c) for c in v.coverages],
+        # superseded rows are history, not current state — see AUTO_POLICY_VERSIONING_PLAN.md
+        "coverages": [_serialize_coverage(c) for c in v.coverages if c.superseded_in_change_log_id is None],
     }
 
 
@@ -145,7 +146,7 @@ def replace_coverages(policy_id, vehicle_id):
     data = request.get_json() or {}
     incoming = {c["coverage_code"]: c for c in data.get("coverages", [])}
 
-    existing = {c.coverage_code: c for c in v.coverages}
+    existing = {c.coverage_code: c for c in v.coverages if c.superseded_in_change_log_id is None}
     for code, cov_data in incoming.items():
         if code in existing:
             c = existing[code]

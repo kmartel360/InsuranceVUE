@@ -148,7 +148,7 @@
                 <div v-if="data.lienholder_name"><span class="text-surface-400">Lender / Lessor</span><br><span class="font-semibold text-surface-900">{{ data.lienholder_name }}</span><span v-if="data.lienholder_postal" class="text-surface-500 ml-1">{{ data.lienholder_postal }}</span></div>
               </div>
               <!-- Coverages sub-table -->
-              <DataTable :value="data.coverages?.filter((c: AutoVehicleCoverage) => !c.is_waived) ?? []" size="small" class="text-xs">
+              <DataTable :value="sortedActiveCoverages(data)" size="small" class="text-xs">
                 <Column header="Coverage">
                   <template #body="{ data: c }">
                     <span class="font-semibold text-surface-900">{{ COVERAGE_LABELS[c.coverage_code] ?? c.coverage_code }}</span>
@@ -592,7 +592,7 @@ import Select from "primevue/select";
 import InputNumber from "primevue/inputnumber";
 import InputText from "primevue/inputtext";
 import Checkbox from "primevue/checkbox";
-import { autoApi, type AutoPolicy, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
+import { autoApi, COVERAGE_META, type AutoPolicy, type AutoVehicle, type AutoVehicleCoverage, type AutoChangeLog, type BindQuotePayload } from "@/services/autoApi";
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { api } from "@/services/api";
@@ -673,19 +673,9 @@ const boundChangeLogByEventId = computed(() => {
   return map;
 });
 
-const COVERAGE_LABELS: Record<string, string> = {
-  tpl: "Third Party Liability", accident_benefits: "Accident Benefits",
-  dcpd: "Direct Compensation – Property Damage", uninsured: "Uninsured Automobile",
-  collision: "Collision", comprehensive: "Comprehensive", all_perils: "All Perils",
-  specified_perils: "Specified Perils", loss_of_use: "Loss of Use (OPCF 20)",
-  opcf27: "OPCF 27 – Non-Owned Auto Liability",
-  opcf_44: "OPCF 44 – Family Protection",
-  opcf_5a: "OPCF 5A – Permission to Rent or Lease",
-  opcf_43: "OPCF 43 – Waiver of Depreciation",
-  opcf_28a: "OPCF 28A – Excluded Driver",
-  conviction_protection: "Conviction Protection",
-  accident_forgiveness: "Accident Forgiveness",
-};
+// Single source of truth for coverage labels/order is COVERAGE_META (autoApi.ts) — avoid a
+// second hand-maintained copy drifting out of sync with it.
+const COVERAGE_LABELS: Record<string, string> = Object.fromEntries(COVERAGE_META.map((m) => [m.code, m.label]));
 
 const premiumDisplay = computed(() => {
   const p = mainPolicy.value?.latest_premium ?? mainPolicy.value?.premium ?? policy.value?.premium;
@@ -703,6 +693,16 @@ function fmtLimit(code: string, amount: number | null): string {
   if (amount == null) return '—';
   if (code === 'opcf_43') return `${amount} months`;
   return fmtCurrency(amount);
+}
+
+// Coverage rows accumulate as history (Stage 3 supersede-and-insert) so API order no
+// longer reflects category order — sort by the canonical COVERAGE_META order instead.
+const COVERAGE_ORDER = new Map(COVERAGE_META.map((m, i) => [m.code, i]));
+function sortedActiveCoverages(vehicle: AutoVehicle): AutoVehicleCoverage[] {
+  return (vehicle.coverages ?? [])
+    .filter((c) => !c.is_waived)
+    .slice()
+    .sort((a, b) => (COVERAGE_ORDER.get(a.coverage_code) ?? 99) - (COVERAGE_ORDER.get(b.coverage_code) ?? 99));
 }
 
 function fmtCurrency(n: number) {

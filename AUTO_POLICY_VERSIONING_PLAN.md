@@ -42,6 +42,42 @@ File: `app/services/auto_policy/state_service.py`.
   correctly, old coverage superseded + new row created on a real change, snapshot shows only
   current, and a no-op resubmit does not spawn a duplicate row.
 
+### Follow-up regression found + fixed (2026-10-01)
+
+Missed at the time: every *other* place reading `vehicle.coverages` directly also needed the
+`superseded_in_change_log_id IS NULL` filter, or superseded history rows leak back in as if they
+were still current (duplicate/stale entries). Found via a user report that the Auto Policy Detail
+page's coverage sub-table looked "out of order" — the real cause was superseded rows mixed back in,
+not just missing sort order. Fixed:
+- `app/api/auto_policy/vehicles.py`'s `_serialize_vehicle()` — the `GET /auto-policy/<id>` detail
+  endpoint `AutoPolicyDetailPage.vue` actually reads from (the main bug).
+- `app/api/auto_policy/vehicles.py`'s `replace_coverages()` — currently unused by the frontend, but
+  filtered anyway for correctness if ever called directly.
+- `app/utils/documents/field_resolver.py`'s `_vehicle_row_to_legacy_dict()` — document/certificate
+  generation; without this fix, generated documents could print a stale superseded limit/deductible.
+- Also added frontend-side sorting (`AutoPolicyDetailPage.vue`'s `sortedActiveCoverages()`, by the
+  canonical `COVERAGE_META` order from `autoApi.ts`) since even the filtered, correct set still has
+  no inherent category order once coverage rows can be recreated with newer ids after an edit.
+
+### Coverage label/order consolidation (2026-10-01)
+
+Design decision (user asked: DB-backed configurable "coverage matrix" vs. plain ordered list vs.
+hardcoded?): coverage codes are a fixed, regulator-defined set (Ontario OPCF/SABS categories), not
+something a brokerage customizes or reorders at runtime, and adding a genuinely new code already
+requires real code changes elsewhere (extractor regex, document generator) regardless of how the
+label/order list is stored — so a dynamic DB-backed matrix would be complexity with no payoff. Kept
+as a plain ordered list (array position = sort order, no separate `sort_order` column), but
+consolidated from **four** independently-hand-maintained copies down to one per runtime:
+- Frontend: `autoApi.ts`'s `COVERAGE_META` is the sole source. `AutoPolicyDetailPage.vue`'s
+  duplicate local `COVERAGE_LABELS` now derives from it (`Object.fromEntries(COVERAGE_META.map(...))`)
+  instead of hand-copying labels.
+- Backend: `change_doc_service.py`'s `COVERAGE_LABELS` (the complete 16-entry one) is the sole
+  source; `state_service.py` now imports it instead of keeping its own stale copy that was missing
+  6 of the newer OPCF/endorsement codes (meaning change-summary diffs for those codes were showing
+  raw codes like `opcf_44` instead of a readable label until now).
+- Verified: `pnpm run type-check` clean, backend `py_compile` clean, and a live import check
+  confirms no circular-import issue and the full 16-label set loads correctly.
+
 ## Stage 4 — Rewrite undo to use provenance instead of snapshot-replay ✅ COMPLETE
 
 Added `AutoPolicyStateService.is_latest_change_log()` and `.undo_change_log()`

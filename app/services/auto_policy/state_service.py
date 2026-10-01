@@ -11,6 +11,7 @@ import logging
 from datetime import date, datetime
 from app.extensions import db
 import models
+from app.services.auto_policy.change_doc_service import COVERAGE_LABELS
 
 log = logging.getLogger(__name__)
 
@@ -30,20 +31,6 @@ def _fmt_cov_val(field: str, val) -> str:
 def _coverage_changed(existing, new_vals: dict) -> bool:
     """True if any of new_vals differs from the current AutoVehicleCoverage row."""
     return any(getattr(existing, field) != val for field, val in new_vals.items())
-
-# Coverage label map for human-readable diff output
-COVERAGE_LABELS = {
-    "tpl": "Third Party Liability",
-    "accident_benefits": "Accident Benefits",
-    "dcpd": "Direct Compensation – Property Damage",
-    "uninsured": "Uninsured Automobile",
-    "collision": "Collision",
-    "comprehensive": "Comprehensive",
-    "all_perils": "All Perils",
-    "specified_perils": "Specified Perils",
-    "loss_of_use": "Loss of Use",
-    "opcf27": "Liability for Non-Owned Autos (OPCF 27)",
-}
 
 VEHICLE_FIELD_LABELS = {
     "year": "Year", "make": "Make", "model": "Model", "trim": "Trim",
