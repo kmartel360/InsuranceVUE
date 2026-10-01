@@ -150,6 +150,11 @@ def oauth_callback():
     # scheme appears as HTTP.  requests-oauthlib raises InsecureTransportError
     # unless this flag is set.  The actual transport is HTTPS at the edge.
     os.environ.setdefault('OAUTHLIB_INSECURE_TRANSPORT', '1')
+    # include_granted_scopes='true' makes Google return every scope the user has
+    # ever granted (not just the ones requested this flow), which almost always
+    # differs from our requested _SCOPES list — oauthlib raises a bare `Warning`
+    # exception on that mismatch unless told to relax the check.
+    os.environ.setdefault('OAUTHLIB_RELAX_TOKEN_SCOPE', '1')
 
     error = request.args.get('error')
     if error:
