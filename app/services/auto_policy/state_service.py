@@ -26,6 +26,11 @@ def _fmt_cov_val(field: str, val) -> str:
             pass
     return str(val)
 
+
+def _coverage_changed(existing, new_vals: dict) -> bool:
+    """True if any of new_vals differs from the current AutoVehicleCoverage row."""
+    return any(getattr(existing, field) != val for field, val in new_vals.items())
+
 # Coverage label map for human-readable diff output
 COVERAGE_LABELS = {
     "tpl": "Third Party Liability",
@@ -108,7 +113,7 @@ class AutoPolicyStateService:
                     "endorsements": c.endorsements or [],
                     "notes": c.notes,
                 }
-                for c in v.coverages
+                for c in v.coverages if c.superseded_in_change_log_id is None
             ],
         }
 
@@ -246,8 +251,12 @@ class AutoPolicyStateService:
         return sorted(types) or ["general_change"]
 
     @staticmethod
-    def apply_state(policy_id: int, after_state: dict, effective_date: date) -> None:
-        """Write after_state vehicles and drivers back to DB rows atomically."""
+    def apply_state(policy_id: int, after_state: dict, effective_date: date, change_log_id: int = None) -> None:
+        """Write after_state vehicles and drivers back to DB rows atomically.
+
+        change_log_id (if given) is stamped onto every row this call creates,
+        removes, or supersedes, so history can be reconstructed/undone later.
+        """
         after_vehicles = after_state.get("vehicles", [])
         after_drivers = after_state.get("drivers", [])
 
@@ -268,6 +277,7 @@ class AutoPolicyStateService:
                     vehicle_uuid=vuuid,
                     year=vd["year"], make=vd["make"], model=vd["model"],
                     added_date=effective_date,
+                    created_in_change_log_id=change_log_id,
                 )
                 db.session.add(v)
                 db.session.flush()
@@ -290,35 +300,38 @@ class AutoPolicyStateService:
                 v.purchase_date = None
             v.updated_at = datetime.utcnow()
 
-            # replace coverages
-            existing_covs = {c.coverage_code: c for c in v.coverages}
+            # coverages: supersede-and-insert on change, never update in place, so
+            # history survives (current = superseded_in_change_log_id IS NULL)
+            existing_covs = {c.coverage_code: c for c in v.coverages if c.superseded_in_change_log_id is None}
             incoming_covs = {c["coverage_code"]: c for c in vd.get("coverages", [])}
             for code, cdata in incoming_covs.items():
-                if code in existing_covs:
-                    c = existing_covs[code]
-                    c.limit_amount = cdata.get("limit_amount")
-                    c.deductible = cdata.get("deductible")
-                    c.is_waived = cdata.get("is_waived", False)
-                    c.endorsements = cdata.get("endorsements", [])
-                    c.notes = cdata.get("notes")
-                else:
-                    db.session.add(models.AutoVehicleCoverage(
-                        auto_vehicle_id=v.id,
-                        coverage_code=code,
-                        limit_amount=cdata.get("limit_amount"),
-                        deductible=cdata.get("deductible"),
-                        is_waived=cdata.get("is_waived", False),
-                        endorsements=cdata.get("endorsements", []),
-                        notes=cdata.get("notes"),
-                    ))
+                new_vals = {
+                    "limit_amount": cdata.get("limit_amount"),
+                    "deductible": cdata.get("deductible"),
+                    "is_waived": cdata.get("is_waived", False),
+                    "endorsements": cdata.get("endorsements", []),
+                    "notes": cdata.get("notes"),
+                }
+                existing = existing_covs.get(code)
+                if existing and not _coverage_changed(existing, new_vals):
+                    continue
+                if existing:
+                    existing.superseded_in_change_log_id = change_log_id
+                db.session.add(models.AutoVehicleCoverage(
+                    auto_vehicle_id=v.id,
+                    coverage_code=code,
+                    created_in_change_log_id=change_log_id,
+                    **new_vals,
+                ))
             for code, c in existing_covs.items():
                 if code not in incoming_covs:
-                    db.session.delete(c)
+                    c.superseded_in_change_log_id = change_log_id
 
         # mark removed vehicles
         for vuuid, v in existing_vehicles.items():
             if vuuid not in seen_uuids:
                 v.removed_date = effective_date
+                v.removed_in_change_log_id = change_log_id
                 v.updated_at = datetime.utcnow()
 
         # ── Drivers ───────────────────────────────────────────────────────────
@@ -337,6 +350,7 @@ class AutoPolicyStateService:
                     auto_policy_id=policy_id,
                     first_name=dd["first_name"], last_name=dd["last_name"],
                     added_date=effective_date,
+                    created_in_change_log_id=change_log_id,
                 )
                 db.session.add(d)
                 db.session.flush()
@@ -358,6 +372,7 @@ class AutoPolicyStateService:
         for did, d in existing_drivers.items():
             if did not in seen_driver_ids:
                 d.removed_date = effective_date
+                d.removed_in_change_log_id = change_log_id
                 d.updated_at = datetime.utcnow()
 
     @staticmethod
@@ -365,22 +380,25 @@ class AutoPolicyStateService:
                       notes: str = None, requested_by: str = None,
                       generate_document: bool = True) -> "models.AutoChangeLog":
         before_state = AutoPolicyStateService.snapshot(policy_id)
-        AutoPolicyStateService.apply_state(policy_id, after_state, effective_date)
 
-        summary = AutoPolicyStateService.diff(before_state, after_state)
-        change_types = AutoPolicyStateService._infer_change_types(summary)
-
+        # Created (and flushed for its id) before apply_state so new/superseded/removed
+        # rows can be stamped with created_in/superseded_in/removed_in_change_log_id.
         change_log = models.AutoChangeLog(
             auto_policy_id=policy_id,
             effective_date=effective_date,
-            change_types=change_types,
             before_state=before_state,
-            after_state=after_state,
-            change_summary=summary,
             notes=notes,
             requested_by=requested_by,
         )
         db.session.add(change_log)
+        db.session.flush()
+
+        AutoPolicyStateService.apply_state(policy_id, after_state, effective_date, change_log_id=change_log.id)
+
+        summary = AutoPolicyStateService.diff(before_state, after_state)
+        change_log.change_types = AutoPolicyStateService._infer_change_types(summary)
+        change_log.after_state = after_state
+        change_log.change_summary = summary
         db.session.commit()
 
         if generate_document and summary:
@@ -391,3 +409,44 @@ class AutoPolicyStateService:
                 log.warning("Change letter generation failed for log %s: %s", change_log.id, e)
 
         return change_log
+
+    @staticmethod
+    def is_latest_change_log(change_log_id: int) -> bool:
+        """True if change_log_id is the most recent AutoChangeLog for its policy."""
+        current = models.AutoChangeLog.query.get(change_log_id)
+        if not current:
+            return False
+        latest = models.AutoChangeLog.query.filter_by(
+            auto_policy_id=current.auto_policy_id
+        ).order_by(models.AutoChangeLog.id.desc()).first()
+        return latest is not None and latest.id == change_log_id
+
+    @staticmethod
+    def undo_change_log(change_log_id: int) -> None:
+        """Reverse this change log's effect on vehicles/drivers/coverages and delete it.
+
+        Caller must confirm is_latest_change_log() first — reversing anything but the
+        most recent change log would corrupt whatever a newer one did on top of it.
+        Does not commit; caller controls the transaction.
+        """
+        # Delete everything this log created *first* — restoring a superseded/removed
+        # row to "current" while its replacement still exists would collide with the
+        # partial unique index (both rows "current" for the same vehicle+code at once).
+        models.AutoVehicleCoverage.query.filter_by(created_in_change_log_id=change_log_id).delete(synchronize_session=False)
+        models.AutoVehicle.query.filter_by(created_in_change_log_id=change_log_id).delete(synchronize_session=False)
+        models.AutoDriver.query.filter_by(created_in_change_log_id=change_log_id).delete(synchronize_session=False)
+
+        models.AutoVehicle.query.filter_by(removed_in_change_log_id=change_log_id).update(
+            {"removed_in_change_log_id": None, "removed_date": None}, synchronize_session=False
+        )
+        models.AutoDriver.query.filter_by(removed_in_change_log_id=change_log_id).update(
+            {"removed_in_change_log_id": None, "removed_date": None}, synchronize_session=False
+        )
+        models.AutoVehicleCoverage.query.filter_by(superseded_in_change_log_id=change_log_id).update(
+            {"superseded_in_change_log_id": None}, synchronize_session=False
+        )
+
+        log_row = models.AutoChangeLog.query.get(change_log_id)
+        if log_row:
+            db.session.delete(log_row)
+

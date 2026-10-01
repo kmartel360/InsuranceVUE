@@ -4114,6 +4114,9 @@ class AutoVehicle(db.Model):
     lienholder_postal  = db.Column(db.String(10))
     added_date       = db.Column(db.Date, nullable=False)
     removed_date     = db.Column(db.Date)  # null = still active
+    # provenance — which AutoChangeLog added/removed this vehicle (null = predates this feature)
+    created_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
+    removed_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
     # ownership / usage
     km_one_way       = db.Column(db.Integer)          # km one-way to work
     ownership        = db.Column(db.String(20))       # owned | leased | financed
@@ -4150,10 +4153,19 @@ class AutoVehicleCoverage(db.Model):
     is_waived        = db.Column(db.Boolean, nullable=False, default=False)
     endorsements     = db.Column(db.JSON)  # [{"code":"OPCF43","label":"Waiver of Depreciation"}, ...]
     notes            = db.Column(db.Text)   # JSON for accident_benefits options; free text otherwise
+    # provenance — which AutoChangeLog created/superseded this row (null = predates this feature, or still current)
+    created_in_change_log_id    = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
+    superseded_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
 
     vehicle = db.relationship('AutoVehicle', back_populates='coverages')
 
-    __table_args__ = (db.UniqueConstraint('auto_vehicle_id', 'coverage_code', name='uq_auto_vehicle_coverage'),)
+    # Only one *current* (non-superseded) row per vehicle+code — history rows may repeat both.
+    __table_args__ = (
+        db.Index(
+            'uq_auto_vehicle_coverage_current', 'auto_vehicle_id', 'coverage_code',
+            unique=True, postgresql_where=db.text('superseded_in_change_log_id IS NULL'),
+        ),
+    )
 
 
 class AutoDriver(db.Model):
@@ -4178,6 +4190,9 @@ class AutoDriver(db.Model):
     principal_vehicle_id  = db.Column(db.Integer, db.ForeignKey('auto_vehicle.id', ondelete='SET NULL'), nullable=True)
     added_date            = db.Column(db.Date, nullable=False)
     removed_date          = db.Column(db.Date)  # null = still on policy
+    # provenance — which AutoChangeLog added/removed this driver (null = predates this feature)
+    created_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
+    removed_in_change_log_id = db.Column(db.Integer, db.ForeignKey('auto_change_log.id', ondelete='SET NULL'), nullable=True, index=True)
     # history / background
     convictions           = db.Column(db.JSON)   # [{date, conviction_type, severity}]
     claims                = db.Column(db.JSON)   # [{date, at_fault, description}]

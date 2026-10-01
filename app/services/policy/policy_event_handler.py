@@ -494,20 +494,22 @@ class PolicyEventHandler:
                 self.rebuild_policy_state(policy)
 
     def _revert_auto_change_if_linked(self, event: PolicyEvent) -> None:
-        """If event has a linked AutoChangeLog, restore before_state and delete the log."""
+        """If event has a linked AutoChangeLog, reverse its effect and delete the log.
+
+        Raises ValueError if that log isn't the most recent one for its policy —
+        reversing it would corrupt whatever a newer change did on top of it.
+        """
         import models as _models
+        from app.services.auto_policy.state_service import AutoPolicyStateService
+
         log = _models.AutoChangeLog.query.filter_by(linked_policy_event_id=event.id).first()
         if not log:
             return
-        if log.before_state:
-            from app.services.auto_policy.state_service import AutoPolicyStateService
-            from datetime import date
-            AutoPolicyStateService.apply_state(
-                log.auto_policy_id,
-                log.before_state,
-                log.effective_date or date.today(),
+        if not AutoPolicyStateService.is_latest_change_log(log.id):
+            raise ValueError(
+                "Cannot delete this event: a newer auto policy change exists on top of it. Undo that change first."
             )
-        db.session.delete(log)
+        AutoPolicyStateService.undo_change_log(log.id)
         db.session.flush()
 
     # ------------------------------------------------------------------

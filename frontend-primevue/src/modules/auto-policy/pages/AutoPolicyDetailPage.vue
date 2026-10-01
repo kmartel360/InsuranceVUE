@@ -414,7 +414,8 @@
                   text
                   rounded
                   size="small"
-                  v-tooltip.top="'Discard draft'"
+                  v-tooltip.top="canDiscard(data) ? 'Discard draft' : 'Undo newer changes on this policy first'"
+                  :disabled="!canDiscard(data)"
                   :loading="deletingDraft === data.id"
                   @click="discardDraft(data)"
                 />
@@ -654,6 +655,15 @@ const pendingChanges = computed(() =>
   ),
 );
 
+// Only the single most recent change log (by id, across ALL logs — bound or not) can be
+// undone/discarded — mirrors the backend guard in AutoPolicyStateService.is_latest_change_log.
+const latestChangeLogId = computed(() =>
+  changeLogs.value.length ? Math.max(...changeLogs.value.map((l) => l.id)) : null,
+);
+function canDiscard(log: AutoChangeLog) {
+  return log.id === latestChangeLogId.value;
+}
+
 // event_id → bound change log (for reprint buttons in Transaction History)
 const boundChangeLogByEventId = computed(() => {
   const map = new Map<number, AutoChangeLog>();
@@ -789,6 +799,10 @@ async function regenerateLetter(log: AutoChangeLog) {
 }
 
 function discardDraft(log: AutoChangeLog) {
+  if (!canDiscard(log)) {
+    toast.add({ severity: "warn", summary: "Undo newer changes on this policy first", life: 4000 });
+    return;
+  }
   confirm.require({
     message: `Discard the draft change from ${log.effective_date}? This will restore the policy to its previous state.`,
     header: "Discard Draft",
