@@ -78,66 +78,6 @@ export interface OntarioAccidentBenefits {
   indexation_benefit: boolean;
 }
 
-/** Ontario-specific driver record — stored as JSON array in AutoCoverage.drivers */
-export interface OntarioDriverClaim {
-  id: string;
-  date: string;
-  at_fault: boolean;
-  description: string;
-}
-
-export interface OntarioDriverConviction {
-  id: string;
-  date: string;
-  conviction_type: string;
-  severity: "MINOR" | "MAJOR" | "CRIMINAL" | null;
-}
-
-/**
- * A driver on this policy — a flattened view merging:
- *   PolicyDriver       (policy linkage: role, principal_vehicle_id)
- *   AccountMember      (identity: name, DOB, relationship)
- *   MemberAutoProfile  (driving record: license, G-dates, claims, convictions)
- *
- * GET /policies/:id/auto-coverage returns this merged shape.
- * POST /policies/:id/auto-coverage accepts the same shape.
- */
-export interface OntarioDriver {
-  /** "pd-{policy_driver_id}" for existing rows; temp uuid for new unsaved drivers */
-  id: string;
-  /** PolicyDriver.id — null for drivers not yet saved */
-  policy_driver_id: number | null;
-  /** AccountMember.id — null until confirm-members is called */
-  member_id: number | null;
-  /** 'principal' | 'occasional' | 'excluded' */
-  role: "principal" | "occasional" | "excluded";
-  /** Soft ref to OntarioVehicle.id they primarily drive */
-  principal_vehicle_id: string | null;
-  // ── From AccountMember ────────────────────────────────────────────────
-  first_name: string;
-  last_name: string;
-  date_of_birth: string | null;
-  relationship: string | null;
-  // ── From MemberAutoProfile ────────────────────────────────────────────
-  license_number: string | null;
-  license_province: string | null;
-  license_class: string | null;
-  g1_date: string | null;
-  g2_date: string | null;
-  g_date: string | null;
-  drivers_training: boolean;
-  drivers_training_date: string | null;
-  gender: string | null;
-  marital_status: string | null;
-  occupation: string | null;
-  retired: boolean;
-  continuously_insured_since: string | null;
-  current_carrier: string | null;
-  current_company_since: string | null;
-  claims: OntarioDriverClaim[];
-  convictions: OntarioDriverConviction[];
-}
-
 // Legacy types (kept for backward compatibility reference)
 export interface ClaimsHistory {
   date?: string;
@@ -229,7 +169,6 @@ export interface Vehicle {
 
 export interface AutoCoverage {
   policy_id?: number;
-  drivers: OntarioDriver[];
   vehicles: OntarioVehicle[];
 }
 

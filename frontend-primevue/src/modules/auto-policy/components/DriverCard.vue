@@ -7,8 +7,14 @@
           <span v-if="driver.first_name" class="text-xs text-surface-400 font-normal ml-2">
             {{ driver.first_name }} {{ driver.last_name }}
           </span>
+          <span v-if="driver.linked_member_id" class="text-xs font-medium text-emerald-700 ml-2 rounded-full bg-emerald-50 px-2 py-0.5">
+            <i class="pi pi-link mr-1" />linked
+          </span>
         </span>
-        <Button icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove driver'" @click="emit('remove')" />
+        <div class="flex items-center gap-1">
+          <Button icon="pi pi-search" text rounded size="small" v-tooltip="'Link existing driver'" @click="showMemberFinder = true" />
+          <Button icon="pi pi-trash" text rounded severity="danger" size="small" v-tooltip="'Remove driver'" @click="emit('remove')" />
+        </div>
       </div>
     </template>
     <template #content>
@@ -205,10 +211,17 @@
 
     </template>
   </Card>
+
+  <MemberFinderDialog
+    v-model="showMemberFinder"
+    title="Link existing driver"
+    :allow-create="false"
+    @select="onMemberSelected"
+  />
 </template>
 
 <script setup lang="ts">
-import { } from "vue";
+import { ref } from "vue";
 import Card from "primevue/card";
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
@@ -217,7 +230,10 @@ import Select from "primevue/select";
 import Checkbox from "primevue/checkbox";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
-import type { AutoDriver } from "@/services/autoApi";
+import { useToast } from "primevue/usetoast";
+import MemberFinderDialog from "@/components/members/MemberFinderDialog.vue";
+import type { MemberSearchResult } from "@/services/accountsApi";
+import { autoApi, type AutoDriver } from "@/services/autoApi";
 
 const props = defineProps<{ modelValue: AutoDriver; index: number; vehicles?: Array<{ id?: number; year: number | null; make: string; model: string }> }>();
 const emit = defineEmits<{
@@ -227,6 +243,8 @@ const emit = defineEmits<{
 
 const uid = Math.random().toString(36).slice(2, 8);
 const driver = props.modelValue;
+const toast = useToast();
+const showMemberFinder = ref(false);
 
 const GENDERS = ["Male", "Female", "Non-binary", "Prefer not to say"];
 const MARITAL_STATUSES = ["Single", "Married", "Common-law", "Divorced", "Widowed", "Separated"];
@@ -242,6 +260,36 @@ const SEVERITIES = ["Minor", "Major", "Criminal"];
 
 function update<K extends keyof AutoDriver>(key: K, val: AutoDriver[K]) {
   emit("update:modelValue", { ...props.modelValue, [key]: val });
+}
+
+/** Link this card to an existing AccountMember and pull their most recent
+ * driving history (license, G-dates, claims, convictions, etc.) forward from
+ * whatever other policy they were last a driver on, if any. */
+async function onMemberSelected(member: MemberSearchResult) {
+  showMemberFinder.value = false;
+
+  const updated: AutoDriver = {
+    ...props.modelValue,
+    linked_member_id: member.id,
+    first_name: member.first_name || props.modelValue.first_name,
+    last_name: member.last_name || props.modelValue.last_name,
+    date_of_birth: member.dob ?? props.modelValue.date_of_birth ?? null,
+  };
+
+  try {
+    const latest = await autoApi.getLatestDriverForMember(member.id, props.modelValue.id);
+    if (latest) {
+      const { id, auto_policy_id, added_date, removed_date, first_name, last_name, date_of_birth, linked_member_id, ...history } = latest as any;
+      Object.assign(updated, history);
+      toast.add({ severity: "success", summary: "Driver linked", detail: "Pre-filled from their most recent policy.", life: 4000 });
+    } else {
+      toast.add({ severity: "success", summary: "Driver linked", detail: "No prior driving history found for this person yet.", life: 4000 });
+    }
+  } catch {
+    toast.add({ severity: "warn", summary: "Linked, but history lookup failed", detail: "Driver linked; could not fetch prior history.", life: 4000 });
+  }
+
+  emit("update:modelValue", updated);
 }
 
 function addConviction() {

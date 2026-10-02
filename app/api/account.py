@@ -905,7 +905,9 @@ def change_customer_code(old_customer_code):
         )
 
         # Step 4: Rename client document directories on disk.
-        dirs_renamed = DocumentService.rename_client_directory(old_customer_code, new_customer_code)
+        dirs_renamed = DocumentService.rename_client_directory(
+            old_customer_code, new_customer_code, client_name=client.name
+        )
         affected_records['directories_renamed'] = dirs_renamed
 
         # Log the change

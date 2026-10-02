@@ -15,6 +15,7 @@ import os
 import logging
 logger = logging.getLogger(__name__)
 import json
+import traceback
 from flask import Blueprint, request, jsonify, g, send_file, current_app
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from marshmallow import ValidationError
@@ -154,6 +155,8 @@ def list_templates():
         }), 200
         
     except Exception as e:
+        current_app.logger.error(f"Error listing templates: {e}")
+        current_app.logger.error(traceback.format_exc())
         return jsonify({'error': 'An unexpected error occurred'}), 500
 
 

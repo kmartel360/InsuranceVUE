@@ -75,6 +75,8 @@ export interface AutoDriver {
   role?: string | null;
   principal_vehicle_id?: number | null;
   added_date?: string | null;
+  /** Link to AccountMember.id — enables pulling this person's driving history forward onto other policies. */
+  linked_member_id?: number | null;
   // background
   occupation?: string | null;
   relationship?: string | null;
@@ -393,6 +395,14 @@ async function addDriver(policyId: number, payload: Omit<AutoDriver, "id">): Pro
   return data.data;
 }
 
+/** Most recent AutoDriver record linked to this member across all policies (or null). */
+async function getLatestDriverForMember(memberId: number, excludeId?: number): Promise<AutoDriver | null> {
+  const { data } = await api.get(`/auto-policy/members/${memberId}/latest-driver`, {
+    params: excludeId ? { exclude_id: excludeId } : undefined,
+  });
+  return data.data;
+}
+
 async function startChange(policyId: number) {
   const { data } = await api.post(`/auto-policy/${policyId}/changes/start`);
   return data.data as { vehicles: AutoVehicle[]; drivers: AutoDriver[] };
@@ -568,6 +578,7 @@ export const autoApi = {
   addVehicle,
   replaceCoverages,
   addDriver,
+  getLatestDriverForMember,
   startChange,
   commitChange,
   listChanges,

@@ -245,14 +245,58 @@ class FileStorageService:
         cls,
         old_customer_code: str,
         new_customer_code: str,
+        client_name: str | None = None,
     ) -> int:
-        """Customer-code changes no longer require renaming the directory on disk
-        because the directory name is now based solely on the client's name.
+        """Rename a client's document directory after a customer-code change.
 
-        This method is kept for API compatibility but always returns 0.
-        Call ``_rename_client_dir_if_changed`` instead when the *name* changes.
+        Directory names are ``{sanitized_name}_{customer_code}`` (see
+        ``build_client_directory_path``), so a code change requires renaming
+        the whole directory tree, not just individual files.
+
+        Args:
+            old_customer_code: The customer code being replaced.
+            new_customer_code: The new customer code.
+            client_name: The client's name (unchanged by a code change) —
+                required to reconstruct the directory name; renaming is
+                skipped (returns 0) if not supplied or the old directory
+                doesn't exist.
+
+        Returns:
+            Number of :class:`~models.Document` rows whose ``file_path`` was
+            updated to point at the renamed directory.
         """
-        return 0
+        if not client_name or old_customer_code == new_customer_code:
+            return 0
+
+        base = cls._get_upload_dir()
+        sanitized = cls.sanitize_client_name(client_name)
+        old_dir_name = f"{sanitized}_{old_customer_code}"
+        new_dir_name = f"{sanitized}_{new_customer_code}"
+        old_dir = base / old_dir_name
+        new_dir = base / new_dir_name
+
+        if not old_dir.exists() or new_dir.exists():
+            logger.info(
+                "rename_client_directory: skipped (old_dir.exists=%s, new_dir.exists=%s): %s → %s",
+                old_dir.exists(), new_dir.exists(), old_dir, new_dir,
+            )
+            return 0
+
+        old_dir.rename(new_dir)
+
+        from models import Document as _Doc
+        updated = 0
+        for doc in _Doc.query.filter_by(client_customer_code=new_customer_code).all():
+            normalized = (doc.file_path or '').replace('\\', '/')
+            if f'/{old_dir_name}/' in normalized:
+                doc.file_path = normalized.replace(f'/{old_dir_name}/', f'/{new_dir_name}/', 1)
+                updated += 1
+
+        logger.info(
+            "rename_client_directory: %s → %s (%d Document row(s) updated)",
+            old_dir, new_dir, updated,
+        )
+        return updated
 
     @classmethod
     def create_policy_directory(

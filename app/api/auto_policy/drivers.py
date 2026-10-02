@@ -54,6 +54,29 @@ def _apply_driver_data(d, data):
     d.updated_at = datetime.utcnow()
 
 
+@auto_policy_bp.route("/members/<int:member_id>/latest-driver", methods=["GET"])
+def latest_driver_for_member(member_id):
+    """
+    Return this member's most recent AutoDriver record across ALL auto
+    policies (if any), so the "link existing driver" feature can pre-fill a
+    new driver's license/claims/conviction history instead of re-typing it.
+    Excludes the current policy's own in-progress driver when `exclude_id`
+    is passed (avoids matching the row currently being edited).
+    """
+    models.AccountMember.query.get_or_404(member_id)
+    exclude_id = request.args.get("exclude_id", type=int)
+
+    q = models.AutoDriver.query.filter_by(linked_member_id=member_id)
+    if exclude_id:
+        q = q.filter(models.AutoDriver.id != exclude_id)
+
+    driver = q.order_by(models.AutoDriver.added_date.desc(), models.AutoDriver.id.desc()).first()
+    if not driver:
+        return jsonify({"success": True, "data": None})
+
+    return jsonify({"success": True, "data": _serialize_driver(driver)})
+
+
 @auto_policy_bp.route("/<int:policy_id>/drivers", methods=["GET"])
 def list_drivers(policy_id):
     models.AutoPolicy.query.get_or_404(policy_id)

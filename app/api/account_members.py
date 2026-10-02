@@ -4,7 +4,7 @@ Account Members API — CRUD for account-scoped Member links.
 A Member (AccountMember) is a GLOBAL identity — the same person/entity can be
 linked to multiple accounts (e.g. a son who is a driver on his parents'
 policy but also has his own account) via AccountMemberLink, and can
-independently be a PolicyDriver/PolicyInsured on any policy regardless of
+independently be an AutoDriver/PolicyInsured on any policy regardless of
 which account(s) they're linked to.
 
 An active AccountMemberLink (end_date IS NULL) is what makes a member show up
@@ -392,8 +392,8 @@ def audit_members():
         .exists()
     )
     driver_role_exists = (
-        db.session.query(models.PolicyDriver.id)
-        .filter(models.PolicyDriver.member_id == models.AccountMember.id)
+        db.session.query(models.AutoDriver.id)
+        .filter(models.AutoDriver.linked_member_id == models.AccountMember.id)
         .exists()
     )
 
@@ -753,17 +753,11 @@ def merge_member(survivor_id: int):
         else:
             pi.member = survivor
 
-    for pd_row in list(duplicate.policy_drivers):
-        exists = models.PolicyDriver.query.filter_by(policy_id=pd_row.policy_id, member_id=survivor.id).first()
-        if exists:
-            db.session.delete(pd_row)
-        else:
-            pd_row.member = survivor
-
-    # Auto profile — survivor's wins if both exist (duplicate's cascades away
-    # with the member delete below); otherwise move the duplicate's over.
-    if duplicate.auto_profile is not None and survivor.auto_profile is None:
-        duplicate.auto_profile.member = survivor
+    # Auto drivers — reassign linked_member_id to the survivor (AutoDriver has
+    # no unique constraint on linked_member_id, so no conflict handling needed).
+    models.AutoDriver.query.filter_by(linked_member_id=duplicate.id).update(
+        {'linked_member_id': survivor.id}
+    )
 
     # Google Contact link — survivor's wins if both exist.
     if duplicate.google_contact_id is not None and survivor.google_contact_id is None:
@@ -960,7 +954,7 @@ def update_member(customer_code: str, member_id: int):
 def delete_member(customer_code: str, member_id: int):
     """Removes a member from this account's Contacts list — soft-deletes the
     AccountMemberLink (sets end_date). Never touches the global Member record
-    or any of their PolicyDriver/PolicyInsured roles (which are independent of
+    or any of their AutoDriver/PolicyInsured roles (which are independent of
     account links), so the member can be re-linked to this or any other
     account later without losing history."""
     client = models.Account.query.get_or_404(customer_code)

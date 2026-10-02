@@ -44,8 +44,8 @@ class TemplateService:
             p = _Path(val)
             if p.is_absolute():
                 return str(p)
-            # Resolve relative to project root
-            project_root = _Path(__file__).parent.parent.parent
+            # Resolve relative to project root (documents/ -> utils/ -> app/ -> repo root)
+            project_root = _Path(__file__).parent.parent.parent.parent
             return str(project_root / p)
         except Exception:
             return cls.TEMPLATE_STORAGE_PATH
@@ -615,12 +615,12 @@ class TemplateService:
                     from pathlib import Path as _PPath
                     _ob = _PPath(output_base)
                     if not _ob.is_absolute():
-                        _project_root = _PPath(__file__).parent.parent.parent
+                        _project_root = _PPath(__file__).parent.parent.parent.parent
                         _ob = _project_root / _ob
                     output_dir = str(_ob / template_folder)
                 except Exception:
                     from pathlib import Path as _PPath
-                    _project_root = _PPath(__file__).parent.parent.parent
+                    _project_root = _PPath(__file__).parent.parent.parent.parent
                     output_dir = str(_project_root / 'docs' / 'templates' / template_folder)
                 from pathlib import Path
                 DocumentService.ensure_directory(Path(output_dir))

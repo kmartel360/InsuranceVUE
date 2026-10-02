@@ -40,8 +40,6 @@ declare module 'vue' {
     DataTable: typeof import('primevue/datatable')['default']
     Dialog: typeof import('primevue/dialog')['default']
     Divider: typeof import('primevue/divider')['default']
-    DriverMemberDiffPanel: typeof import('./components/coverage/DriverMemberDiffPanel.vue')['default']
-    DriversSection: typeof import('./components/coverage/DriversSection.vue')['default']
     DynamicForm: typeof import('./components/wizard/DynamicForm.vue')['default']
     DynamicRepeater: typeof import('./components/wizard/DynamicRepeater.vue')['default']
     DynamicStep: typeof import('./components/wizard/DynamicStep.vue')['default']

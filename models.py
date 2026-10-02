@@ -696,7 +696,7 @@ class AccountMember(db.Model):
     # Member's account associations now live in AccountMemberLink, since the
     # same Member can be linked to multiple accounts. ondelete='SET NULL'
     # (not CASCADE) so deleting an account never destroys a Member that may
-    # still be linked to OTHER accounts or referenced by PolicyDriver/
+    # still be linked to OTHER accounts or referenced by AutoDriver/
     # PolicyInsured elsewhere.
     customer_code = db.Column(
         db.String(6),
@@ -714,7 +714,7 @@ class AccountMember(db.Model):
     emails        = db.Column(db.JSON,         default=list)     # [{"type":"personal","email":"..."}]
     addresses     = db.Column(db.JSON,         default=list)     # [{"type":"mailing","is_primary":true,"address1":"","address2":null,"city":"","province":"","postal_code":""}]
     is_primary    = db.Column(db.Boolean,      default=False, nullable=False)
-    # True for members that exist purely to back a PolicyDriver link (e.g. an
+    # True for members that exist purely to back an AutoDriver link (e.g. an
     # employee/occasional driver picked up from a quote PDF import) — everyone
     # linked to a policy needs an AccountMember row, but not everyone should
     # clutter the client's Contacts list. Hidden from ClientMembersCard by
@@ -732,9 +732,6 @@ class AccountMember(db.Model):
 
     google_contact_rel = db.relationship('GoogleContact', foreign_keys=[google_contact_id])
     policy_insureds    = db.relationship('PolicyInsured', back_populates='member', cascade='all, delete-orphan')
-    auto_profile       = db.relationship('MemberAutoProfile', back_populates='member',
-                                         uselist=False, cascade='all, delete-orphan')
-    policy_drivers     = db.relationship('PolicyDriver', back_populates='member', cascade='all, delete-orphan')
     account_links      = db.relationship('AccountMemberLink', back_populates='member', cascade='all, delete-orphan')
 
     def __repr__(self):
@@ -747,7 +744,7 @@ class AccountMemberLink(db.Model):
     Join table linking a global Member (AccountMember) to an Account (Client).
     A Member is a global entity — the same person can be linked to multiple
     accounts (e.g. a son who is a driver on his parents' policy but also has
-    his own account), and can independently be a PolicyDriver/PolicyInsured on
+    his own account), and can independently be an AutoDriver/PolicyInsured on
     any policy regardless of which account(s) they're linked to.
 
     An active link (end_date IS NULL) IS what makes a member show up in an
@@ -973,9 +970,6 @@ class Policy(db.Model):
 
     # Named insureds on this policy
     policy_insureds = db.relationship('PolicyInsured', back_populates='policy', cascade='all, delete-orphan')
-
-    # Drivers on this auto policy
-    policy_drivers = db.relationship('PolicyDriver', back_populates='policy', cascade='all, delete-orphan')
 
 
 class PolicyInsured(db.Model):
@@ -1272,99 +1266,6 @@ class CommercialCoverage(db.Model):
     created_at = db.Column(db.Date, default=date.today)
     updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
 
-
-class MemberAutoProfile(db.Model):
-    """
-    Driving record for a person (AccountMember).
-    One-to-one with AccountMember — one person, one driving profile.
-
-    This data travels WITH the person, not with any particular policy:
-    license number, G-dates, claims history, and convictions all
-    belong to the driver, not to the coverage term.
-    """
-    __tablename__ = 'member_auto_profiles'
-
-    id        = db.Column(db.Integer, primary_key=True)
-    member_id = db.Column(
-        db.Integer,
-        db.ForeignKey('account_members.id', ondelete='CASCADE'),
-        nullable=False,
-        unique=True,
-        index=True,
-    )
-
-    # Licence
-    license_number   = db.Column(db.String(20),  nullable=True)
-    license_province = db.Column(db.String(5),   nullable=True, default='ON')
-    license_class    = db.Column(db.String(10),  nullable=True)   # G, G2, G1, M, etc.
-    g1_date          = db.Column(db.Date,         nullable=True)
-    g2_date          = db.Column(db.Date,         nullable=True)
-    g_date           = db.Column(db.Date,         nullable=True)
-    drivers_training = db.Column(db.Boolean,      nullable=False, default=False)
-    drivers_training_date = db.Column(db.Date,    nullable=True)
-
-    # Auto-underwriting personal details (separate from AccountMember identity fields)
-    gender         = db.Column(db.String(16),  nullable=True)   # Male | Female | Non-Binary
-    marital_status = db.Column(db.String(20),  nullable=True)   # Single | Married | ...
-    occupation     = db.Column(db.String(128), nullable=True)
-    retired        = db.Column(db.Boolean,     nullable=False, default=False)
-
-    # Insurance history
-    continuously_insured_since = db.Column(db.Date, nullable=True)
-    current_carrier            = db.Column(db.String(128), nullable=True)
-    current_company_since      = db.Column(db.Date, nullable=True)
-
-    # Loss / conviction history (travels with the person across policies)
-    claims      = db.Column(db.JSON, nullable=True, default=list)
-    # [{ "id": str, "date": "YYYY-MM-DD", "at_fault": bool, "description": str }]
-    convictions = db.Column(db.JSON, nullable=True, default=list)
-    # [{ "id": str, "date": "YYYY-MM-DD", "conviction_type": str, "severity": "MINOR"|"MAJOR"|"CRIMINAL" }]
-
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    member = db.relationship('AccountMember', back_populates='auto_profile')
-
-    def __repr__(self):
-        return f"<MemberAutoProfile member_id={self.member_id} license={self.license_number}>"
-
-
-class PolicyDriver(db.Model):
-    """
-    Links an AccountMember to a specific auto policy as a driver.
-    Stores only the policy-specific linkage — role and which vehicle
-    they primarily drive.  All personal driving-record data lives on
-    MemberAutoProfile.
-    """
-    __tablename__ = 'policy_drivers'
-
-    id        = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(
-        db.Integer,
-        db.ForeignKey('policy.id', ondelete='CASCADE'),
-        nullable=False,
-        index=True,
-    )
-    member_id = db.Column(
-        db.Integer,
-        db.ForeignKey('account_members.id', ondelete='CASCADE'),
-        nullable=False,
-        index=True,
-    )
-    # 'principal' | 'occasional' | 'excluded'
-    role = db.Column(db.String(20), nullable=False, default='principal')
-    # Soft reference to a vehicle JSON object id in AutoCoverage.vehicles
-    principal_vehicle_id = db.Column(db.String(32), nullable=True)
-
-    __table_args__ = (
-        db.UniqueConstraint('policy_id', 'member_id', name='uq_policy_driver'),
-    )
-
-    policy = db.relationship('Policy',         back_populates='policy_drivers')
-    member = db.relationship('AccountMember',  back_populates='policy_drivers')
-
-    def __repr__(self):
-        return f"<PolicyDriver policy={self.policy_id} member={self.member_id} role={self.role}>"
 
 
 
