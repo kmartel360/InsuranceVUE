@@ -296,8 +296,13 @@ class AutoPolicyStateService:
                 v.purchase_date = None
             v.updated_at = datetime.utcnow()
 
-            # coverages: supersede-and-insert on change, never update in place, so
-            # history survives (current = superseded_in_change_log_id IS NULL)
+            # coverages: supersede-and-insert on change (preserves history) — but
+            # when there's no change_log_id to tag the supersession with (e.g. the
+            # untracked /assets PUT endpoint), setting superseded_in_change_log_id
+            # to None is a no-op (it's already None), so the old "current" row
+            # never actually stops being current and collides with the new insert
+            # on the partial unique index. With no change log there's no history
+            # to preserve anyway, so update/delete in place instead.
             existing_covs = {c.coverage_code: c for c in v.coverages if c.superseded_in_change_log_id is None}
             incoming_covs = {c["coverage_code"]: c for c in vd.get("coverages", [])}
             for code, cdata in incoming_covs.items():
@@ -311,6 +316,10 @@ class AutoPolicyStateService:
                 existing = existing_covs.get(code)
                 if existing and not _coverage_changed(existing, new_vals):
                     continue
+                if existing and change_log_id is None:
+                    for field, val in new_vals.items():
+                        setattr(existing, field, val)
+                    continue
                 if existing:
                     existing.superseded_in_change_log_id = change_log_id
                 db.session.add(models.AutoVehicleCoverage(
@@ -321,7 +330,10 @@ class AutoPolicyStateService:
                 ))
             for code, c in existing_covs.items():
                 if code not in incoming_covs:
-                    c.superseded_in_change_log_id = change_log_id
+                    if change_log_id is None:
+                        db.session.delete(c)
+                    else:
+                        c.superseded_in_change_log_id = change_log_id
 
         # mark removed vehicles
         for vuuid, v in existing_vehicles.items():
