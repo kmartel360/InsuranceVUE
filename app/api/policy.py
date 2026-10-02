@@ -22,7 +22,6 @@ from app.services.quote_import_service import (
     map_home_extracted_to_detail,
     map_auto_extracted_to_assets,
 )
-from app.api.auto_coverage import _save_drivers_payload
 
 policy_schema = PolicySchema()
 policies_schema = PolicySchema(many=True)
@@ -301,11 +300,25 @@ def import_quote(customer_code):
     db.session.flush()
 
     if quote_type == 'auto':
-        auto_coverage = models.AutoCoverage(policy_id=policy.id, vehicles=(extracted.get('vehicles') or []))
-        db.session.add(auto_coverage)
+        from app.services.auto_policy.state_service import AutoPolicyStateService
+        insured_name = (client.name if client else None) or customer_code
+        auto_policy = models.AutoPolicy(
+            policy_number=policy.policy_number,
+            insured_name=insured_name,
+            insurance_company_id=policy.insurance_company_id,
+            start_date=policy.start_date,
+            expiry_date=policy.expiry_date,
+            premium=policy.premium,
+            client_customer_code=customer_code,
+            linked_policy_id=policy.id,
+            policy_status='quote',
+        )
+        db.session.add(auto_policy)
         db.session.flush()
-        _save_drivers_payload(policy.id, customer_code, extracted.get('drivers') or [])
-        _ensure_auto_policy_stub(policy, client)
+        policy.auto_policy_id = auto_policy.id
+
+        after_state = map_auto_extracted_to_assets(extracted)
+        AutoPolicyStateService.apply_state(auto_policy.id, after_state, effective_date=start_date)
     else:
         home_detail = models.HomePolicyDetail(policy_id=policy.id, **map_home_extracted_to_detail(extracted))
         db.session.add(home_detail)
