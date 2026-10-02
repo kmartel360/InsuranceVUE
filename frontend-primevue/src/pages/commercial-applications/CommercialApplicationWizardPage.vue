@@ -95,6 +95,16 @@
         class="text-xs"
       />
       <Button
+        v-if="isPolicyMode && routePolicyId"
+        label="Generate Document"
+        icon="pi pi-file-export"
+        severity="secondary"
+        outlined
+        size="small"
+        @click="openGenerateMenu"
+      />
+      <Menu ref="generateMenuRef" :model="generateMenuItems" popup />
+      <Button
         v-if="isPolicyMode && recordId && formData.status !== 'bound'"
         label="Bind &amp; Issue Policy"
         icon="pi pi-check-circle"
@@ -177,7 +187,7 @@
             @click="goNext"
           />
           <Button
-            v-else
+            v-else-if="!isPolicyMode"
             label="Submit Application"
             icon="pi pi-send"
             icon-pos="right"
@@ -201,6 +211,14 @@
       @click="router.push(`/accounts/${clientCode}`)"
     />
   </div>
+
+  <GenerateDocumentDialog
+    v-if="isPolicyMode && mainPolicy && clientCode"
+    v-model="showGenerateDialog"
+    :client-code="clientCode"
+    :policies="[mainPolicy]"
+    :preselected-policy-id="mainPolicy.id"
+  />
 </template>
 
 <script setup lang="ts">
@@ -215,6 +233,8 @@ import Step from "primevue/step";
 import StepPanels from "primevue/steppanels";
 import StepPanel from "primevue/steppanel";
 import ProgressSpinner from "primevue/progressspinner";
+import Menu from "primevue/menu";
+import type { MenuItem } from "primevue/menuitem";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services/api";
 import { commercialApplicationsApi } from "@/services/commercialApplicationsApi";
@@ -224,8 +244,10 @@ import {
   type WizardConfigStep,
   type FullConfigStep,
 } from "@/services/commercialWizardApi";
+import type { Policy } from "@/services/policiesApi";
 import DynamicStep from "@/components/wizard/DynamicStep.vue";
 import CommAppSignoffPicker from "@/components/wizard/CommAppSignoffPicker.vue";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 
 // ─── Router / route ──────────────────────────────────────────────────────────
 
@@ -271,6 +293,31 @@ const fullConfigSteps = ref<Record<string, FullConfigStep>>({});
 
 const currentStep = ref("0");
 const formData = ref<Record<string, any>>({ status: "draft" });
+
+// Generate Document (policy-mode quote flow — print the application itself
+// via its assigned CommAppDocumentTemplate, or any other general template)
+const mainPolicy = ref<Policy | null>(null);
+const showGenerateDialog = ref(false);
+const generateMenuRef = ref<InstanceType<typeof Menu> | null>(null);
+const generateMenuItems = ref<MenuItem[]>([
+  {
+    label: "Print Application",
+    icon: "pi pi-file-word",
+    command: () => printApplication(),
+  },
+  { separator: true },
+  {
+    label: "Other Document Template…",
+    icon: "pi pi-file",
+    command: () => {
+      showGenerateDialog.value = true;
+    },
+  },
+]);
+
+function openGenerateMenu(event: MouseEvent) {
+  generateMenuRef.value?.show(event);
+}
 
 // ─── Computed ────────────────────────────────────────────────────────────────
 
@@ -401,10 +448,11 @@ async function loadByPolicy() {
   loading.value = true;
   try {
     const [policyRes, app] = await Promise.all([
-      api.get<{ client_customer_code: string }>(`/policies/${routePolicyId.value}`),
+      api.get<Policy & { client_customer_code: string }>(`/policies/${routePolicyId.value}`),
       commercialApplicationsApi.getByPolicy(routePolicyId.value!),
     ]);
     linkedClientCode.value = policyRes.data?.client_customer_code ?? null;
+    mainPolicy.value = policyRes.data;
 
     if (!app) {
       // No application linked yet — fall through to the type-picker, which
@@ -579,6 +627,43 @@ async function submitApplication() {
     router.push(`/accounts/${clientCode.value}`);
   } catch {
     showError("Failed to submit application");
+  } finally {
+    saving.value = false;
+  }
+}
+
+// ─── Print application (policy-mode quote flow) ──────────────────────────────
+// Generates the filled Word document from the application's assigned
+// CommAppDocumentTemplate and downloads it — the document is also saved to
+// the client's file system via the standard Document record, same as any
+// other document generation.
+
+async function printApplication() {
+  if (!recordId.value) {
+    showError("Save the application before generating a document.");
+    return;
+  }
+  saving.value = true;
+  try {
+    // Ensure the latest form_data is persisted before generating.
+    await saveAsDraft(true);
+    await commercialApplicationsApi.generate(recordId.value, auth.user?.username);
+    const response = await commercialApplicationsApi.download(recordId.value);
+    const url = URL.createObjectURL(response.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `application_${recordId.value}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showSuccess("Application document generated");
+  } catch (err: any) {
+    const data = err?.response?.data ?? {};
+    const msg: string = data?.error ?? err?.message ?? "Unknown error";
+    if (msg.includes("No template configured")) {
+      showError("No Word template is configured for this application type. Upload one in Application Builder.");
+    } else {
+      showError("Failed to generate document: " + msg);
+    }
   } finally {
     saving.value = false;
   }
