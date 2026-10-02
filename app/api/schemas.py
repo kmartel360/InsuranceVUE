@@ -640,32 +640,6 @@ class HomeOfficeExpenseSchema(ma.SQLAlchemySchema):
     updated_at = ma.auto_field(dump_only=True)
 
 
-class DocumentTemplateSchema(ma.SQLAlchemySchema):
-    """Schema for DocumentTemplate model"""
-    class Meta:
-        model = models.DocumentTemplate
-        load_instance = True
-
-    id = ma.auto_field(dump_only=True)
-    name = ma.auto_field(required=True)
-    description = ma.auto_field()
-    category = ma.auto_field()
-    template_filename = ma.auto_field(required=True)
-    template_path = ma.auto_field(required=True)
-    file_size = ma.auto_field()
-    uploaded_at = ma.auto_field(dump_only=True)
-    uploaded_by = ma.auto_field()
-    field_mappings = fields.Raw()  # JSON field
-    custom_fields = fields.Raw()   # JSON field
-    is_active = ma.auto_field()
-    requires_policy = ma.auto_field()
-    policy_type = ma.auto_field()
-    default_filename_pattern = ma.auto_field()
-    created_at = ma.auto_field(dump_only=True)
-    updated_at = ma.auto_field(dump_only=True)
-    version = ma.auto_field()
-
-
 class DocumentGenerationLogSchema(ma.SQLAlchemySchema):
     """Schema for DocumentGenerationLog model"""
     class Meta:
@@ -2128,6 +2102,7 @@ class TemplateUpdateSchema(Schema):
     show_certificate_holder  = fields.Bool()
     show_named_insured       = fields.Bool()
     policy_type              = fields.Str(allow_none=True)
+    template_purpose         = fields.Str(allow_none=True)
 
 
 class FieldMappingsSchema(Schema):

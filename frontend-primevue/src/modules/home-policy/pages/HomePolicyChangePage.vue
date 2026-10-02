@@ -454,6 +454,7 @@ const bindPremium = ref<number | null>(null);
 const bindStatementMonth = ref<Date | null>(null);
 const bindCommissionRate = ref<number | null>(null);
 const bindNotes = ref("");
+const lastChangeLogId = ref<number | null>(null);
 
 const TXN_TYPES = [
   { label: "Policy Change (PCH)", value: "PCH" },
@@ -576,8 +577,14 @@ function resetDraft() {
 }
 
 async function _doSave(): Promise<boolean> {
+  if (!effectiveDate.value) return false;
   try {
-    await homeApi.save(policyId, form.value);
+    const log = await homeApi.commitChange(policyId, {
+      after_state: form.value,
+      effective_date: toIso(effectiveDate.value),
+      notes: notes.value || bindNotes.value || undefined,
+    });
+    lastChangeLogId.value = log.id;
     return true;
   } catch (err: unknown) {
     console.error("[HomePolicyChangePage] save coverage failed", err);
@@ -606,12 +613,12 @@ async function commitWithBind() {
   }
   saving.value = true;
   try {
-    await _doSave();
+    if (!await _doSave()) return;
     if (!deferFinancials.value) {
       const statementMonth = bindStatementMonth.value
         ? toIso(bindStatementMonth.value).slice(0, 7)
         : toIso(effectiveDate.value).slice(0, 7);
-      await policiesApi.action(policyId, {
+      const { event } = await policiesApi.action(policyId, {
         action: "policy_change",
         effective_date: toIso(effectiveDate.value),
         premium: bindPremium.value,
@@ -619,6 +626,11 @@ async function commitWithBind() {
         commission_rate: bindCommissionRate.value ?? undefined,
         notes: bindNotes.value || notes.value || undefined,
       });
+      if (lastChangeLogId.value && event) {
+        await homeApi.patchChangeFinancials(policyId, lastChangeLogId.value, {
+          linked_policy_event_id: event.id,
+        });
+      }
       toast.add({ severity: "success", summary: "Changes bound", life: 3000 });
     } else {
       toast.add({ severity: "info", summary: "Change bound — premium pending confirmation", life: 4000 });

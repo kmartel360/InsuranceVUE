@@ -43,6 +43,8 @@ export interface TemplateUploadMetadata {
   show_coverages?: boolean;
   show_certificate_holder?: boolean;
   show_named_insured?: boolean;
+  /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
+  template_purpose?: string | null;
 }
 
 export interface TemplateUpdatePayload {
@@ -55,6 +57,7 @@ export interface TemplateUpdatePayload {
   show_certificate_holder?: boolean;
   show_named_insured?: boolean;
   is_active?: boolean;
+  template_purpose?: string | null;
 }
 
 export interface DocumentTemplate {
@@ -75,6 +78,8 @@ export interface DocumentTemplate {
   version: number;
   /** 'docx' = Word/Jinja2 template; 'pdf_form' = AcroForm PDF filled via pdftk */
   template_type: "docx" | "pdf_form";
+  /** Explicit hook for code that looks up "the" template for a system purpose (e.g. 'policy_change_letter') */
+  template_purpose?: string | null;
   field_count?: number;
   generation_count?: number;
   last_generated_at?: string | null;
@@ -165,6 +170,7 @@ export const templateApi = {
     form.append("show_certificate_holder", String(metadata.show_certificate_holder ?? false));
     form.append("show_named_insured", String(metadata.show_named_insured ?? false));
     if (metadata.policy_type) form.append("policy_type", metadata.policy_type);
+    if (metadata.template_purpose) form.append("template_purpose", metadata.template_purpose);
     const res = await api.post("/document-templates/upload", form, {
       headers: { "Content-Type": "multipart/form-data" },
     });

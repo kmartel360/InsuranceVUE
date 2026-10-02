@@ -1,29 +1,18 @@
 """
 AutoChangeDocumentService — generates a formatted policy change request letter.
 
-Two paths:
-  1. Template-based (preferred): opens the brokerage's uploaded DocumentTemplate
-     (category='Auto Policy Change'), fills {{scalar}} placeholders, injects
-     the dynamic changes content at the {{changes_body}} marker via XML insertion.
-  2. Programmatic fallback: builds the letter entirely from code if no template
-     is registered.
-
-In both cases the PDF is saved as a Document record linked to AutoChangeLog.
+Thin wrapper around TemplateService.generate_document(): resolves the shared,
+LOB-agnostic DocumentTemplate (template_purpose='policy_change_letter'), builds
+the letterhead scalars + a docxtpl subdoc for the dynamic "what changed" content
+(inserted at a {{p changes_body }} tag), and delegates storage/PDF conversion/
+Document record/audit-log creation to TemplateService — same as every other
+template-based document in the system.
 """
-import copy
-import json
 import logging
-import os
-import shutil
-import subprocess
-import uuid
-from datetime import date, datetime
-from pathlib import Path
-from typing import Any, Callable
+from datetime import datetime
+from typing import Any
 
 log = logging.getLogger(__name__)
-
-BASE_DIR = Path(__file__).parent.parent.parent.parent  # project root
 
 COVERAGE_LABELS = {
     "tpl":                   "Third Party Liability",
@@ -44,8 +33,7 @@ COVERAGE_LABELS = {
     "accident_forgiveness":  "Accident Forgiveness",
 }
 
-TEMPLATE_CATEGORY = "Auto Policy Change"
-CHANGES_BODY_MARKER = "{{changes_body}}"
+TEMPLATE_PURPOSE = "policy_change_letter"
 POLICY_CHANGE_CATEGORY_ID = 18  # document_category id 18 = "POLICY CHANGE"
 
 
@@ -55,9 +43,8 @@ class AutoChangeDocumentService:
 
     @staticmethod
     def generate(change_log_id: int) -> None:
-        import tempfile
         from app.extensions import db
-        from app.utils.documents.file_storage import FileStorageService
+        from app.utils.documents.template_service import TemplateService
         import models
 
         log_record = models.AutoChangeLog.query.get(change_log_id)
@@ -71,105 +58,14 @@ class AutoChangeDocumentService:
                       log_record.auto_policy_id, change_log_id)
             return
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe_num = policy.policy_number.replace("/", "-").replace(" ", "_")
-        base_name = f"AutoChange_{safe_num}_{timestamp}_{uuid.uuid4().hex[:8]}"
-
         template_rec = AutoChangeDocumentService._find_template()
-        if template_rec and os.path.exists(template_rec.template_path):
-            docx = AutoChangeDocumentService._build_letter_from_template(
-                log_record, policy, template_rec.template_path
+        if not template_rec:
+            raise ValueError(
+                "No active document template is configured with "
+                f"Template Purpose = '{TEMPLATE_PURPOSE}'. Upload one in "
+                "Admin \u2192 Document Templates (use the starter template for the "
+                "required layout) and set its Template Purpose accordingly."
             )
-        else:
-            if template_rec:
-                log.warning(
-                    "DocumentTemplate id=%s file not found at %s \u2014 using programmatic fallback",
-                    template_rec.id, template_rec.template_path,
-                )
-            docx = AutoChangeDocumentService._build_letter_programmatic(log_record, policy)
-
-        # Convert in a temp dir, then move into the client's policy folder
-        with tempfile.TemporaryDirectory(prefix="auto_change_") as tmp_work:
-            tmp_work_path = Path(tmp_work)
-            tmp_docx = tmp_work_path / f"{base_name}.docx"
-            docx.save(str(tmp_docx))
-            pdf_path = AutoChangeDocumentService._to_pdf(str(tmp_docx), tmp_work)
-
-            # Resolve destination: docs/clientdocuments/{name}_{code}/{policy_folder}/
-            customer_code = policy.client_customer_code or None
-            client_name: str | None = None
-            if customer_code:
-                client_obj = models.Account.query.filter_by(customer_code=customer_code).first()
-                client_name = client_obj.name if client_obj else None
-
-            dest_dir = FileStorageService.build_client_directory_path(
-                client_customer_code=customer_code or "unknown",
-                client_name=client_name,
-                policy_number=policy.policy_number,
-            )
-            dest_dir.mkdir(parents=True, exist_ok=True)
-
-            final_pdf = dest_dir / f"{base_name}.pdf"
-            shutil.move(pdf_path, str(final_pdf))
-
-        relative_path = final_pdf.relative_to(BASE_DIR)
-        file_size = os.path.getsize(str(final_pdf))
-
-        doc_record = models.Document(
-            document_type="client",
-            client_customer_code=customer_code,
-            policy_id=None,
-            document_category_id=POLICY_CHANGE_CATEGORY_ID,
-            filename=f"{base_name}.pdf",
-            stored_filename=f"{base_name}.pdf",
-            file_path=str(relative_path),
-            file_size=file_size,
-            mime_type="application/pdf",
-            uploaded_by=log_record.requested_by or "System",
-            uploaded_at=date.today(),
-            notes=f"Auto policy change letter \u2014 {policy.policy_number}",
-            metadata_json=json.dumps({"auto_change_log_id": change_log_id}),
-        )
-        db.session.add(doc_record)
-        db.session.flush()
-
-        log_record.change_document_id = doc_record.id
-        db.session.commit()
-        log.info("Change letter generated for AutoChangeLog id=%s \u2192 Document id=%s",
-                 change_log_id, doc_record.id)
-
-    # ── Template path ─────────────────────────────────────────────────────────
-
-    @staticmethod
-    def _find_template():
-        """Return first active DocumentTemplate whose category contains 'policy change' (case-insensitive)."""
-        try:
-            import models
-            template = (
-                models.DocumentTemplate.query
-                .filter(
-                    models.DocumentTemplate.is_active == True,  # noqa: E712
-                    models.DocumentTemplate.category.ilike("%policy change%"),
-                )
-                .order_by(models.DocumentTemplate.id.desc())
-                .first()
-            )
-            if template:
-                log.info("Using DocumentTemplate id=%s category=%r for change letter", template.id, template.category)
-            else:
-                log.warning(
-                    "No active DocumentTemplate with category matching 'policy change' found — "
-                    "using programmatic fallback. Upload a .docx template via Template Management "
-                    "and assign it a category containing 'Policy Change'."
-                )
-            return template
-        except Exception:
-            return None
-
-    @staticmethod
-    def _build_letter_from_template(log_record: Any, policy: Any, template_path: str):
-        from docx import Document as DocxDoc
-        import models
 
         # Resolve insurer name: AutoPolicy field → InsuranceCompany → linked Policy's insurer
         insurer_name = policy.insurer_name or ""
@@ -194,7 +90,7 @@ class AutoChangeDocumentService:
                             brokerage = models.Brokerage.query.get(branch.brokerage_id)
                             broker_name = brokerage.name if brokerage else ""
 
-        context = {
+        scalar_context = {
             "date":           datetime.now().strftime("%B %d, %Y"),
             "to_insurer":     insurer_name,
             "from_broker":    broker_name,
@@ -205,81 +101,42 @@ class AutoChangeDocumentService:
             "notes":          log_record.notes or "",
         }
 
-        doc = DocxDoc(template_path)
-        AutoChangeDocumentService._replace_scalar_placeholders(doc, context)
+        def build_extra_context(docxtpl_instance) -> dict:
+            subdoc = docxtpl_instance.new_subdoc()
+            for p in list(subdoc.paragraphs):
+                p._element.getparent().remove(p._element)
+            AutoChangeDocumentService._build_changes_content(subdoc, log_record, policy)
+            return {**scalar_context, "changes_body": subdoc}
 
-        found = AutoChangeDocumentService._inject_changes_body(
-            doc,
-            lambda tmp: AutoChangeDocumentService._build_changes_content(tmp, log_record, policy),
+        document = TemplateService.generate_document(
+            template_id=template_rec.id,
+            client_code=policy.client_customer_code,
+            policy_id=policy.linked_policy_id,
+            custom_values={},
+            generated_by=log_record.requested_by or "System",
+            extra_context_builder=build_extra_context,
         )
-        if not found:
-            log.warning("{{changes_body}} marker not found in template \u2014 appending to end")
-            AutoChangeDocumentService._build_changes_content(doc, log_record, policy)
 
-        return doc
+        log_record.change_document_id = document.id
+        db.session.commit()
+        log.info("Change letter generated for AutoChangeLog id=%s \u2192 Document id=%s",
+                 change_log_id, document.id)
 
-    @staticmethod
-    def _replace_scalar_placeholders(doc, context: dict) -> None:
-        def replace_in_para(para):
-            if "{{" not in para.text:
-                return
-            combined = "".join(r.text for r in para.runs)
-            replaced = combined
-            for key, val in context.items():
-                replaced = replaced.replace("{{" + key + "}}", str(val) if val else "")
-            if replaced == combined:
-                return
-            if para.runs:
-                para.runs[0].text = replaced
-                for r in para.runs[1:]:
-                    r.text = ""
-
-        for para in doc.paragraphs:
-            replace_in_para(para)
-        for table in doc.tables:
-            for row in table.rows:
-                for cell in row.cells:
-                    for para in cell.paragraphs:
-                        replace_in_para(para)
-        for section in doc.sections:
-            for para in section.header.paragraphs:
-                replace_in_para(para)
-            for para in section.footer.paragraphs:
-                replace_in_para(para)
+    # ── Template lookup ───────────────────────────────────────────────────────
 
     @staticmethod
-    def _inject_changes_body(doc, build_fn: Callable) -> bool:
-        """
-        Find the {{changes_body}} paragraph, remove it, and inject the content
-        produced by build_fn(tmp_doc) at that position.
-        """
-        from docx import Document as DocxDoc
-
-        marker_elem = None
-        for para in doc.paragraphs:
-            if CHANGES_BODY_MARKER in para.text:
-                marker_elem = para._element
-                break
-        if marker_elem is None:
-            return False
-
-        tmp = DocxDoc()
-        for p in list(tmp.paragraphs):
-            p._element.getparent().remove(p._element)
-        build_fn(tmp)
-
-        content_elems = [
-            e for e in tmp.element.body
-            if not e.tag.endswith("}sectPr")
-        ]
-
-        parent = marker_elem.getparent()
-        idx = list(parent).index(marker_elem)
-        parent.remove(marker_elem)
-        for elem in reversed(content_elems):
-            parent.insert(idx, copy.deepcopy(elem))
-
-        return True
+    def _find_template():
+        """Return the active DocumentTemplate registered for policy change letters."""
+        import models
+        return (
+            models.DocumentTemplate.query
+            .filter(
+                models.DocumentTemplate.is_active == True,  # noqa: E712
+                models.DocumentTemplate.template_purpose == TEMPLATE_PURPOSE,
+            )
+            .order_by(models.DocumentTemplate.id.desc())
+            .first()
+        )
 
     # ── Shared changes-body builder (used by both paths) ─────────────────────
 
@@ -467,111 +324,6 @@ class AutoChangeDocumentService:
 
         divider()
 
-    # ── Programmatic fallback ─────────────────────────────────────────────────
-
-    @staticmethod
-    def _build_letter_programmatic(log_record: Any, policy: Any):
-        from docx import Document as DocxDoc
-        from docx.shared import Pt, Inches
-
-        doc = DocxDoc()
-        for section in doc.sections:
-            section.top_margin = Inches(0.9)
-            section.bottom_margin = Inches(0.9)
-            section.left_margin = Inches(1.1)
-            section.right_margin = Inches(1.1)
-
-        def normal(text="", bold=False, size=10.5, space_before=0, space_after=4, left_indent=0):
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(space_before)
-            p.paragraph_format.space_after = Pt(space_after)
-            p.paragraph_format.keep_together = False
-            p.paragraph_format.keep_with_next = False
-            if left_indent:
-                p.paragraph_format.left_indent = Inches(left_indent)
-            if text:
-                r = p.add_run(text)
-                r.bold = bold
-                r.font.size = Pt(size)
-            return p
-
-        def run(p, text, bold=False, size=10.5):
-            r = p.add_run(text)
-            r.bold = bold
-            r.font.size = Pt(size)
-            return r
-
-        def divider():
-            p = doc.add_paragraph("\u2500" * 72)
-            p.paragraph_format.space_before = Pt(6)
-            p.paragraph_format.space_after = Pt(6)
-            for r in p.runs:
-                r.font.size = Pt(9)
-
-        p = doc.add_paragraph(datetime.now().strftime("%B %d, %Y"))
-        p.paragraph_format.space_after = Pt(12)
-        for r in p.runs:
-            r.font.size = Pt(10.5)
-
-        # Resolve insurer / brokerage / branch same way as template path
-        import models as _m
-        insurer_name = policy.insurer_name or ""
-        if not insurer_name and policy.insurance_company_id:
-            ic = _m.InsuranceCompany.query.get(policy.insurance_company_id)
-            insurer_name = ic.name if ic else ""
-        broker_name = policy.broker_name or ""
-        branch_name = policy.broker_branch or ""
-        if policy.linked_policy_id:
-            linked = _m.Policy.query.get(policy.linked_policy_id)
-            if linked:
-                if not insurer_name and linked.insurance_company_rel:
-                    insurer_name = linked.insurance_company_rel.name or ""
-                if linked.branch_id:
-                    branch = _m.Branch.query.get(linked.branch_id)
-                    if branch:
-                        if not branch_name:
-                            branch_name = branch.name or ""
-                        if not broker_name and branch.brokerage_id:
-                            brokerage = _m.Brokerage.query.get(branch.brokerage_id)
-                            broker_name = brokerage.name if brokerage else ""
-
-        fields = [
-            ("TO",             insurer_name or "\u2014 Insurer \u2014"),
-            ("FROM",           (f"{broker_name}" + (f"  \u2014  {branch_name}" if branch_name else "")).strip(" \u2014")),
-            ("RE",             "Policy Change Request"),
-            ("Policy Number",  policy.policy_number),
-            ("Named Insured",  policy.insured_name),
-            ("Effective Date", str(log_record.effective_date)),
-        ]
-        for label, value in fields:
-            p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(2)
-            run(p, f"{label:<18}", bold=True, size=10.5)
-            run(p, value, size=10.5)
-
-        normal(space_before=6, space_after=4)
-        p = doc.add_paragraph("Please process the following changes to the above noted policy:")
-        p.paragraph_format.space_after = Pt(8)
-        for r in p.runs:
-            r.font.size = Pt(10.5)
-
-        divider()
-
-        AutoChangeDocumentService._build_changes_content(doc, log_record, policy)
-
-        if log_record.notes:
-            normal(f"Notes: {log_record.notes}", size=10, space_before=4, space_after=8)
-
-        normal(space_before=12, space_after=2)
-        normal("_" * 40, size=10.5, space_after=1)
-        if broker_name:
-            normal(broker_name, bold=True, size=10.5, space_after=1)
-        if branch_name:
-            normal(branch_name, size=10, space_after=0)
-
-        return doc
-
     # ── Starter template builder ──────────────────────────────────────────────
 
     @staticmethod
@@ -624,8 +376,8 @@ class AutoChangeDocumentService:
         for line in [
             "1. Add your brokerage letterhead ABOVE the {{date}} line (logo, name, address, phone).",
             "2. Keep all {{placeholder}} tokens exactly as written \u2014 the system replaces them.",
-            "3. Do NOT rename or remove {{changes_body}} \u2014 the system injects the change sections there.",
-            "4. Save as .docx, upload via Template Management, set Category = \"Auto Policy Change\".",
+            "3. Do NOT rename or remove {{p changes_body }} — the system injects the change sections there.",
+            "4. Save as .docx, upload via Document Templates, set Template Purpose = \"Policy Change Letter\".",
             "",
             "Placeholders: {{date}}  {{to_insurer}}  {{from_broker}}  {{from_branch}}",
             "              {{policy_number}}  {{named_insured}}  {{effective_date}}  {{notes}}",
@@ -681,8 +433,8 @@ class AutoChangeDocumentService:
 
         divider_line()
 
-        # ── Changes body marker ───────────────────────────────────────────────
-        p = doc.add_paragraph(CHANGES_BODY_MARKER)
+        # ── Changes body (docxtpl subdoc tag) ──────────────────────────────────
+        p = doc.add_paragraph("{{p changes_body }}")
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after  = Pt(6)
         for r in p.runs:
@@ -831,32 +583,3 @@ class AutoChangeDocumentService:
             else:
                 val = "Declined"
             line(label, val)
-
-    @staticmethod
-    def _to_pdf(docx_path: str, output_dir: str) -> str:
-        import tempfile
-        # Each call gets its own profile dir — avoids lock conflicts when run from a worker
-        with tempfile.TemporaryDirectory(prefix="lo_profile_") as profile_dir:
-            result = subprocess.run(
-                [
-                    "soffice",
-                    "--headless",
-                    "--norestore",
-                    "--nofirststartwizard",
-                    f"-env:UserInstallation=file://{profile_dir}",
-                    "--convert-to", "pdf",
-                    "--outdir", output_dir,
-                    docx_path,
-                ],
-                capture_output=True, text=True, timeout=120,
-            )
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"LibreOffice conversion failed: {result.stderr or result.stdout}"
-            )
-        pdf_path = os.path.splitext(docx_path)[0] + ".pdf"
-        if not os.path.exists(pdf_path):
-            raise RuntimeError(
-                f"LibreOffice did not produce expected PDF: {pdf_path}"
-            )
-        return pdf_path

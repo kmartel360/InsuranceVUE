@@ -28,7 +28,7 @@
           label="Upload Template"
           icon="pi pi-upload"
           size="small"
-          @click="showUploadDialog = true"
+          @click="openUploadWizard"
         />
       </div>
     </div>
@@ -303,13 +303,10 @@
 
     <!-- ── Dialogs ───────────────────────────────────────────────────────── -->
 
-    <!-- Upload template -->
-    <TemplateUploadDialog v-model="showUploadDialog" @upload-complete="handleUploadComplete" />
-
-    <!-- Field mapping -->
-    <FieldMappingDialog
-      v-model="showFieldMappingDialog"
-      :template-id="selectedTemplateId"
+    <!-- Upload + field mapping (single continuous flow) -->
+    <TemplateWizardDialog
+      v-model="showWizardDialog"
+      :template-id="wizardTemplateId"
       @saved="loadTemplates"
     />
 
@@ -408,6 +405,21 @@
             option-label="label"
             option-value="value"
             placeholder="All policies (no filter)"
+            class="w-full"
+            size="small"
+            show-clear
+          />
+        </div>
+        <div class="mt-3">
+          <label class="block text-xs font-semibold text-surface-500 uppercase tracking-wider mb-1"
+            >Template Purpose</label
+          >
+          <Select
+            v-model="editForm.template_purpose"
+            :options="[{ label: 'Policy Change Letter (shared, all LOBs)', value: 'policy_change_letter' }]"
+            option-label="label"
+            option-value="value"
+            placeholder="None (plain client document)"
             class="w-full"
             size="small"
             show-clear
@@ -531,8 +543,7 @@ import {
   type DocumentCategory,
   type DocumentCategoryForm,
 } from "@/services/documentCategoriesApi";
-import TemplateUploadDialog from "@/components/templates/TemplateUploadDialog.vue";
-import FieldMappingDialog from "@/components/templates/FieldMappingDialog.vue";
+import TemplateWizardDialog from "@/components/templates/TemplateWizardDialog.vue";
 
 const toast = useToast();
 const confirm = useConfirm();
@@ -547,7 +558,8 @@ const searchQuery = ref("");
 const showInactive = ref(false);
 
 // ─── Dialog flags ─────────────────────────────────────────────────────────────
-const showUploadDialog = ref(false);
+const showWizardDialog = ref(false);
+const wizardTemplateId = ref<number | null>(null);
 
 async function downloadStarterTemplate() {
   try {
@@ -564,12 +576,10 @@ async function downloadStarterTemplate() {
     toast.add({ severity: "error", summary: "Download failed", life: 4000 });
   }
 }
-const showFieldMappingDialog = ref(false);
 const showEditDialog = ref(false);
 const showCategoryDialog = ref(false);
 
 // ─── Selected items ───────────────────────────────────────────────────────────
-const selectedTemplateId = ref<number | null>(null);
 const editingTemplate = ref<DocumentTemplate | null>(null);
 const editingCategory = ref<DocumentCategory | null>(null);
 
@@ -584,6 +594,7 @@ const editForm = ref({
   show_certificate_holder: false,
   show_named_insured: false,
   is_active: true,
+  template_purpose: null as string | null,
 });
 
 const catForm = ref<DocumentCategoryForm>({
@@ -676,15 +687,8 @@ function toggleExpand(id: number) {
 }
 
 function getFieldCount(tpl: DocumentTemplate): number {
-  try {
-    const fm =
-      typeof tpl.field_mappings === "string"
-        ? JSON.parse(tpl.field_mappings as unknown as string)
-        : tpl.field_mappings;
-    return (fm?.database_fields?.length ?? 0) + (fm?.custom_fields?.length ?? 0);
-  } catch {
-    return 0;
-  }
+  const fm = tpl.field_mappings;
+  return (fm?.database_fields?.length ?? 0) + (fm?.custom_fields?.length ?? 0);
 }
 
 function formatDate(dateStr: string | null | undefined): string {
@@ -744,21 +748,14 @@ async function loadTemplates() {
 onMounted(loadAll);
 
 // ─── Template actions ─────────────────────────────────────────────────────────
-function handleUploadComplete(tpl: DocumentTemplate) {
-  toast.add({
-    severity: "success",
-    summary: "Uploaded",
-    detail: `"${tpl.name}" uploaded`,
-    life: 3000,
-  });
-  loadTemplates();
-  selectedTemplateId.value = tpl.id;
-  showFieldMappingDialog.value = true;
+function openUploadWizard() {
+  wizardTemplateId.value = null;
+  showWizardDialog.value = true;
 }
 
 function openFieldMapping(tpl: DocumentTemplate) {
-  selectedTemplateId.value = tpl.id;
-  showFieldMappingDialog.value = true;
+  wizardTemplateId.value = tpl.id;
+  showWizardDialog.value = true;
 }
 
 function openGenerate(_tpl: DocumentTemplate) {
@@ -783,6 +780,7 @@ function openEditTemplate(tpl: DocumentTemplate) {
     show_certificate_holder: tpl.show_certificate_holder,
     show_named_insured: tpl.show_named_insured,
     is_active: tpl.is_active,
+    template_purpose: tpl.template_purpose ?? null,
   };
   showEditDialog.value = true;
 }

@@ -126,6 +126,33 @@ export interface BindQuotePayload {
   notes?: string;
 }
 
+export interface HomePolicyChangeLog {
+  id: number;
+  policy_id: number;
+  effective_date: string;
+  change_summary: Array<{ field: string; before: string; after: string }>;
+  notes?: string | null;
+  requested_by?: string | null;
+  premium_change?: number | null;
+  premium_type?: string | null;
+  premium_notes?: string | null;
+  change_document_id?: number | null;
+  linked_policy_event_id?: number | null;
+  created_at: string;
+  before_state?: object;
+  after_state?: object;
+}
+
+export interface CommitHomeChangePayload {
+  after_state: Partial<HomePolicyDetail>;
+  effective_date: string;
+  notes?: string | undefined;
+  requested_by?: string | undefined;
+  premium_change?: number | null | undefined;
+  premium_type?: string | null | undefined;
+  premium_notes?: string | null | undefined;
+}
+
 export const homeApi = {
   get(policyId: number): Promise<HomePolicyRecord> {
     return api
@@ -142,6 +169,38 @@ export const homeApi = {
   bindQuote(policyId: number, payload: BindQuotePayload): Promise<HomePolicyRecord["policy"]> {
     return api
       .post<{ success: boolean; data: HomePolicyRecord["policy"] }>(`/home-policy/${policyId}/bind`, payload)
+      .then((r) => r.data.data);
+  },
+
+  startChange(policyId: number): Promise<HomePolicyDetail> {
+    return api
+      .post<{ success: boolean; data: HomePolicyDetail }>(`/home-policy/${policyId}/changes/start`)
+      .then((r) => r.data.data);
+  },
+
+  commitChange(policyId: number, payload: CommitHomeChangePayload): Promise<HomePolicyChangeLog> {
+    return api
+      .post<{ success: boolean; data: HomePolicyChangeLog }>(`/home-policy/${policyId}/changes/commit`, payload)
+      .then((r) => r.data.data);
+  },
+
+  listChanges(policyId: number): Promise<HomePolicyChangeLog[]> {
+    return api
+      .get<{ success: boolean; data: HomePolicyChangeLog[] }>(`/home-policy/${policyId}/changes`)
+      .then((r) => r.data.data);
+  },
+
+  deleteChange(policyId: number, logId: number): Promise<void> {
+    return api.delete(`/home-policy/${policyId}/changes/${logId}`).then(() => undefined);
+  },
+
+  patchChangeFinancials(
+    policyId: number,
+    logId: number,
+    payload: { premium_change?: number | null; premium_type?: string | null; premium_notes?: string | null; linked_policy_event_id?: number | null },
+  ): Promise<HomePolicyChangeLog> {
+    return api
+      .patch<{ success: boolean; data: HomePolicyChangeLog }>(`/home-policy/${policyId}/changes/${logId}/financials`, payload)
       .then((r) => r.data.data);
   },
 };

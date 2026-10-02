@@ -10,7 +10,7 @@ import os
 import uuid
 import json
 from datetime import datetime
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Callable
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 from docxtpl import DocxTemplate
@@ -59,7 +59,16 @@ class TemplateService:
             return int(mb) * 1024 * 1024
         except Exception:
             return cls.MAX_FILE_SIZE
-    
+
+    @staticmethod
+    def _category_folder_name(category: Optional[str]) -> str:
+        """Filesystem-safe subfolder name for a template category (falls back to 'uncategorized')."""
+        import re
+        if not category or not category.strip():
+            return "uncategorized"
+        slug = re.sub(r'[^a-z0-9]+', '_', category.strip().lower()).strip('_')
+        return slug or "uncategorized"
+
     @staticmethod
     def extract_pdf_fields(pdf_path: str) -> List[str]:
         """
@@ -217,9 +226,11 @@ class TemplateService:
         if existing:
             raise ValueError(f"Template with name '{metadata['name']}' already exists")
         
-        # Ensure storage directory exists
+        # Ensure storage directory exists — templates are sorted into a per-category
+        # subfolder (falls back to 'uncategorized') rather than one flat directory.
         from pathlib import Path
-        storage_path = Path(TemplateService._get_storage_path())
+        category_folder = TemplateService._category_folder_name(metadata.get('category'))
+        storage_path = Path(TemplateService._get_storage_path()) / category_folder
         DocumentService.ensure_directory(storage_path)
 
         # Use original filename with short UUID suffix to prevent collisions
@@ -228,7 +239,7 @@ class TemplateService:
         name_without_ext = original_filename.rsplit('.', 1)[0] if '.' in original_filename else original_filename
         unique_suffix = str(uuid.uuid4())[:8]
         stored_filename = f"{name_without_ext}_{unique_suffix}.{file_ext}"
-        file_path = os.path.join(TemplateService._get_storage_path(), stored_filename)
+        file_path = os.path.join(str(storage_path), stored_filename)
         file.save(file_path)
         DocumentService.set_file_permissions(Path(file_path))
 
@@ -256,8 +267,8 @@ class TemplateService:
                 file_size=file_size,
                 uploaded_at=datetime.utcnow(),
                 uploaded_by=metadata.get('uploaded_by'),
-                field_mappings=json.dumps({"database_fields": [], "extracted_variables": variables}),
-                custom_fields=json.dumps({"fields": []}),
+                field_mappings={"database_fields": [], "custom_fields": [], "extracted_variables": variables},
+                template_purpose=metadata.get('template_purpose'),
                 is_active=metadata.get('is_active', True),
                 requires_policy=metadata.get('requires_policy', False),
                 show_coverages=metadata.get('show_coverages', False),
@@ -310,12 +321,8 @@ class TemplateService:
         
         context = {}
         
-        # Parse field mappings
-        try:
-            mappings = json.loads(template.field_mappings)
-            database_fields = mappings.get('database_fields', [])
-        except json.JSONDecodeError:
-            raise ValueError("Invalid field mappings JSON")
+        mappings = template.field_mappings or {}
+        database_fields = mappings.get('database_fields', [])
         
         # Resolve database fields
         for field_mapping in database_fields:
@@ -357,8 +364,7 @@ class TemplateService:
         
         # Process custom field values with proper type handling
         try:
-            custom_fields_data = json.loads(template.custom_fields) if template.custom_fields else {}
-            custom_fields_list = custom_fields_data.get('fields', [])
+            custom_fields_list = mappings.get('custom_fields', [])
             
             for field_def in custom_fields_list:
                 field_name = field_def.get('name')
@@ -507,7 +513,8 @@ class TemplateService:
                          named_insured_id: Optional[int] = None,
                          generated_by: Optional[str] = None,
                          activity_params: Optional[Dict[str, Any]] = None,
-                         selected_vehicle_indices: Optional[List[int]] = None) -> Document:
+                         selected_vehicle_indices: Optional[List[int]] = None,
+                         extra_context_builder: Optional[Callable[[Any], Dict[str, Any]]] = None) -> Document:
         """
         Generate a document from template.
         
@@ -520,6 +527,10 @@ class TemplateService:
             named_insured_id: Contact ID for named insured (optional)
             generated_by: Username/email of generator
             activity_params: Activity tracking parameters (status, priority, description, follow_up_date)
+            extra_context_builder: Optional callback invoked with the live DocxTemplate instance
+                (docx path only) right before render() — lets callers build docxtpl subdocs
+                (via doc.new_subdoc()) for rich, code-generated content and merge them into the
+                render context. Returned dict is merged into context, overriding any colliding keys.
             
         Returns:
             Document instance with generated file
@@ -563,7 +574,6 @@ class TemplateService:
             client_name = None
             if client_code:
                 from models import Client
-                from app.utils.document_service import DocumentService
                 client = Client.query.filter_by(customer_code=client_code).first()
                 if client:
                     client_name = client.name or client.customer_code
@@ -630,6 +640,8 @@ class TemplateService:
             else:
                 # ── Word/Jinja2 path: docxtpl → LibreOffice PDF ────────────────────
                 doc = DocxTemplate(template.template_path)
+                if extra_context_builder:
+                    context.update(extra_context_builder(doc))
                 doc.render(context, autoescape=True)
 
                 temp_docx_path = output_path.replace('.pdf', '.docx')
@@ -741,6 +753,8 @@ class TemplateService:
                 db.session.add(activity)
             
             # Create generation log (success)
+            # default=str covers rich-content values (e.g. docxtpl Subdoc from
+            # extra_context_builder) that aren't natively JSON-serializable.
             generation_log = DocumentGenerationLog(
                 template_id=template_id,
                 document_id=document.id,
@@ -748,7 +762,7 @@ class TemplateService:
                 policy_id=policy_id,
                 generated_by=generated_by,
                 generated_at=datetime.utcnow(),
-                field_values_snapshot=json.dumps(context),
+                field_values_snapshot=json.dumps(context, default=str),
                 success=True
             )
             

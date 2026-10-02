@@ -24,6 +24,14 @@
       </div>
       <div class="flex items-center gap-2">
         <Button
+          icon="pi pi-file-export"
+          label="Generate Document"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="showGenerateDialog = true"
+        />
+        <Button
           icon="pi pi-pencil"
           :label="!record.policy.issued_at ? 'Edit Quote' : 'Edit Coverage'"
           size="small"
@@ -255,6 +263,59 @@
         </DataTable>
       </template>
     </Card>
+
+    <!-- Change history -->
+    <Card class="mt-4">
+      <template #title>
+        <span class="text-sm font-semibold text-surface-500 uppercase tracking-wider">Change History</span>
+      </template>
+      <template #content>
+        <div v-if="changeLogsLoading" class="py-6 text-center text-surface-400 text-sm">Loading…</div>
+        <div v-else-if="changeLogs.length === 0" class="py-6 text-center text-surface-400 text-sm">No changes recorded yet.</div>
+        <DataTable v-else :value="changeLogs" size="small">
+          <Column field="effective_date" header="Effective" style="width: 110px">
+            <template #body="{ data }"><span class="text-sm text-surface-700">{{ data.effective_date }}</span></template>
+          </Column>
+          <Column header="Summary">
+            <template #body="{ data }">
+              <ul v-if="data.change_summary?.length" class="text-xs text-surface-700 m-0 pl-4 space-y-0.5">
+                <li v-for="(c, i) in data.change_summary" :key="i">
+                  <span class="font-semibold">{{ c.field }}:</span> {{ c.before }} → {{ c.after }}
+                </li>
+              </ul>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
+          <Column field="premium_change" header="Premium Change" style="width: 140px">
+            <template #body="{ data }">
+              <span v-if="data.premium_change != null" class="text-sm font-semibold text-primary">{{ fmtCurrency(data.premium_change) }}</span>
+              <span v-else class="text-surface-300">—</span>
+            </template>
+          </Column>
+          <Column field="notes" header="Notes">
+            <template #body="{ data }"><span class="text-sm text-surface-500">{{ data.notes ?? '—' }}</span></template>
+          </Column>
+          <Column field="created_at" header="Saved" style="width: 160px">
+            <template #body="{ data }"><span class="text-sm text-surface-500">{{ fmtDateTime(data.created_at) }}</span></template>
+          </Column>
+          <Column style="width: 80px">
+            <template #body="{ data }">
+              <Button
+                icon="pi pi-undo"
+                severity="danger"
+                text
+                rounded
+                size="small"
+                v-tooltip.top="canUndo(data) ? 'Undo this change' : 'Undo newer changes on this policy first'"
+                :disabled="!canUndo(data)"
+                :loading="undoingLog === data.id"
+                @click="undoChange(data)"
+              />
+            </template>
+          </Column>
+        </DataTable>
+      </template>
+    </Card>
   </div>
 
   <!-- Issue Policy dialog -->
@@ -316,12 +377,21 @@
       <Button label="Issue Policy" icon="pi pi-check" :loading="issuing" :disabled="!issueInsurerId || !issueLobId" @click="issueQuote" />
     </template>
   </Dialog>
+
+  <GenerateDocumentDialog
+    v-if="record"
+    v-model="showGenerateDialog"
+    :client-code="record.policy.client_customer_code"
+    :policies="mainPolicy ? [mainPolicy] : []"
+    :preselected-policy-id="record.policy.id"
+  />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "primevue/usetoast";
+import { useConfirm } from "primevue/useconfirm";
 import Button from "primevue/button";
 import Card from "primevue/card";
 import Tag from "primevue/tag";
@@ -333,14 +403,16 @@ import InputText from "primevue/inputtext";
 import ProgressSpinner from "primevue/progressspinner";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
-import { homeApi, POLICY_TYPES, type HomePolicyRecord, type HomePolicyDetail, type BindQuotePayload } from "@/services/homeApi";
-import { policiesApi, type PolicyEvent } from "@/services/policiesApi";
+import { homeApi, POLICY_TYPES, type HomePolicyRecord, type HomePolicyDetail, type BindQuotePayload, type HomePolicyChangeLog } from "@/services/homeApi";
+import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { api } from "@/services/api";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const confirm = useConfirm();
 
 const policyId = Number(route.params.id);
 
@@ -348,6 +420,52 @@ const record = ref<HomePolicyRecord | null>(null);
 const loading = ref(true);
 const eventsLoading = ref(true);
 const events = ref<PolicyEvent[]>([]);
+const showGenerateDialog = ref(false);
+const mainPolicy = ref<Policy | null>(null);
+const changeLogs = ref<HomePolicyChangeLog[]>([]);
+const changeLogsLoading = ref(true);
+const undoingLog = ref<number | null>(null);
+
+// Only the single most recent change log can be undone — mirrors the backend guard
+// in HomePolicyStateService.is_latest_change_log.
+const latestChangeLogId = computed(() =>
+  changeLogs.value.length ? Math.max(...changeLogs.value.map((l) => l.id)) : null,
+);
+function canUndo(log: HomePolicyChangeLog) {
+  return log.id === latestChangeLogId.value;
+}
+
+function fmtDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function undoChange(log: HomePolicyChangeLog) {
+  if (!canUndo(log)) {
+    toast.add({ severity: "warn", summary: "Undo newer changes on this policy first", life: 4000 });
+    return;
+  }
+  confirm.require({
+    message: `Undo the change from ${log.effective_date}? This will restore the policy to its previous state.`,
+    header: "Undo Change",
+    icon: "pi pi-exclamation-triangle",
+    rejectProps: { label: "Cancel", severity: "secondary", outlined: true },
+    acceptProps: { label: "Undo", severity: "danger" },
+    accept: async () => {
+      undoingLog.value = log.id;
+      try {
+        await homeApi.deleteChange(policyId, log.id);
+        changeLogs.value = await homeApi.listChanges(policyId);
+        record.value = await homeApi.get(policyId);
+        toast.add({ severity: "success", summary: "Change undone", life: 3000 });
+      } catch (err: unknown) {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "Failed to undo.";
+        toast.add({ severity: "error", summary: msg, life: 5000 });
+      } finally {
+        undoingLog.value = null;
+      }
+    },
+  });
+}
 
 const detail = computed<HomePolicyDetail | null>(() => record.value?.detail ?? null);
 
@@ -450,6 +568,7 @@ onMounted(async () => {
         issueEffective.value = new Date(record.value.policy.start_date + "T00:00:00");
       if (record.value.policy.expiry_date)
         issueExpiry.value = new Date(record.value.policy.expiry_date + "T00:00:00");
+      try { mainPolicy.value = await policiesApi.get(policyId); } catch { /* non-fatal */ }
     }
   } catch (err: unknown) {
     console.error("[HomePolicyDetailPage] load failed", err);
@@ -464,6 +583,14 @@ onMounted(async () => {
     // non-critical
   } finally {
     eventsLoading.value = false;
+  }
+
+  try {
+    changeLogs.value = await homeApi.listChanges(policyId);
+  } catch {
+    // non-critical
+  } finally {
+    changeLogsLoading.value = false;
   }
 });
 </script>

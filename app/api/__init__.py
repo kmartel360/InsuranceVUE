@@ -7,7 +7,7 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 register_error_handlers(api_bp)
 
 # Import all API modules to register routes
-from . import account, policy, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, commercial_coverage, auto_coverage, home_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, commercial_application, activities, prospects, search
+from . import account, policy, policy_event, insurance_company, line_of_business, additional_interests, user, budget, debt, commercial_coverage, auto_coverage, dashboard, tax, analytics, tax_profile, vehicle_expense, home_office_expense, data_integrity, document, system_settings, commercial_application, activities, prospects, search
 
 # Import and register commission system blueprints
 from .organizations import organizations_bp
@@ -61,10 +61,6 @@ api_bp.register_blueprint(email_template_bp)
 # User management (admin CRUD)
 from .user_management import bp as user_management_bp
 api_bp.register_blueprint(user_management_bp)
-
-# Doc Wizard (independent document template + wizard system)
-from .doc_wizard import doc_wizard_bp
-api_bp.register_blueprint(doc_wizard_bp)
 
 # Commercial app sign-off library
 from .commapp_signoffs import commapp_signoffs_bp

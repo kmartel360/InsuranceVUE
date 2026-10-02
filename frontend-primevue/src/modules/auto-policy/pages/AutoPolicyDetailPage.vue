@@ -25,6 +25,16 @@
       </div>
       <div class="flex items-center gap-2">
         <Button
+          icon="pi pi-file-export"
+          label="Generate Document"
+          size="small"
+          severity="secondary"
+          outlined
+          :disabled="!mainPolicy || !policy.client_customer_code"
+          v-tooltip.top="!mainPolicy || !policy.client_customer_code ? 'No linked policy record yet' : ''"
+          @click="showGenerateDialog = true"
+        />
+        <Button
           icon="pi pi-database"
           label="Edit Assets"
           size="small"
@@ -576,6 +586,14 @@
       />
     </template>
   </Dialog>
+
+  <GenerateDocumentDialog
+    v-if="mainPolicy && policy?.client_customer_code"
+    v-model="showGenerateDialog"
+    :client-code="policy.client_customer_code"
+    :policies="[mainPolicy]"
+    :preselected-policy-id="mainPolicy.id"
+  />
 </template>
 
 <script setup lang="ts">
@@ -599,6 +617,7 @@ import { autoApi, COVERAGE_META, defaultAccidentBenefits, formatAccidentBenefits
 import { policiesApi, type PolicyEvent, type Policy } from "@/services/policiesApi";
 import { insuranceCompaniesApi } from "@/services/insuranceCompaniesApi";
 import { api } from "@/services/api";
+import GenerateDocumentDialog from "@/components/documents/GenerateDocumentDialog.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -615,6 +634,7 @@ const events = ref<PolicyEvent[]>([]);
 const changeLogs = ref<AutoChangeLog[]>([]);
 const expandedVehicles = ref<Record<string, boolean>>({});
 const expandedDrivers = ref<Record<string, boolean>>({});
+const showGenerateDialog = ref(false);
 
 // ── Bind-draft dialog state ────────────────────────────────────────────────
 const showBindDialog = ref(false);

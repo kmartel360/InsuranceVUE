@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import commercialAppRoutes from "@/modules/commercial-app/router";
 import documentTemplatesRoutes from "@/modules/document-templates/router";
-import docWizardRoutes from "@/modules/doc-wizard/router";
 import autoPolicyRoutes from "@/modules/auto-policy/router";
 import homePolicyRoutes from "@/modules/home-policy/router";
 
@@ -223,7 +222,6 @@ const router = createRouter({
         },
         ...documentTemplatesRoutes,
         ...commercialAppRoutes,
-        ...docWizardRoutes,
         ...autoPolicyRoutes,
         ...homePolicyRoutes,
         {
@@ -323,12 +321,6 @@ const router = createRouter({
           name: "auto-coverage",
           component: () => import("@/pages/coverage/AutoCoveragePage.vue"),
           meta: { title: "Auto Coverage", icon: "pi-car" },
-        },
-        {
-          path: "policies/:policyId/home-coverage",
-          name: "home-coverage",
-          component: () => import("@/pages/coverage/HomeCoveragePage.vue"),
-          meta: { title: "Home Coverage", icon: "pi-home" },
         },
         {
           path: "policies/:policyId/commercial-coverage",

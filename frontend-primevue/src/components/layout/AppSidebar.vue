@@ -174,7 +174,6 @@ const navItems = [
 const adminItem = { label: "Admin", to: "/admin", icon: "pi-shield" };
 const adminSubItems: Array<{ label: string; to: string; icon: string }> = [
   { label: "System Settings", to: "/admin/system-settings", icon: "pi-sliders-h" },
-  { label: "Doc Wizard", to: "/admin/doc-wizard", icon: "pi-file-edit" },
   { label: "Sign-off Library", to: "/admin/signoff-library", icon: "pi-file-check" },
   { label: "Vueform Sandbox", to: "/admin/vueform-sandbox", icon: "pi-bolt" },
 ];

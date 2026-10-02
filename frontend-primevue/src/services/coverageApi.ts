@@ -328,75 +328,6 @@ export interface CommercialCoverage {
   custom_coverages?: { coverages?: CustomCoverage[] };
 }
 
-// ─── Home / Property Coverage Types ──────────────────────────────────────────
-
-/** A single line item from the carrier quote breakdown. */
-export interface HomeCoverageLineItem {
-  name: string;
-  deductible: number | null;
-  amount: number | null;
-  premium: number | null;
-}
-
-/** Extracted from an Applied Systems homeowners / tenants / condo PDF. */
-export interface HomePolicy {
-  id: string;
-  // Policy identity
-  policy_type: "Homeowners" | "Tenants" | "Condo" | null;
-  location: string | null;
-  // Insured
-  insured_name: string | null;
-  insured_dob: string | null;
-  insured_gender: string | null;
-  insured_retired: boolean;
-  insured_occupation: string | null;
-  co_insured_name: string | null;
-  co_insured_dob: string | null;
-  co_insured_gender: string | null;
-  current_property_insurer: string | null;
-  property_insured_since: string | null;
-  // Core coverages (requested values from page 2)
-  coverage_type: string | null;
-  single_limit: boolean;
-  rccc_included: boolean;
-  /** Replacement value — Homeowners / Condo only */
-  dwelling_amount: number | null;
-  /** Contents limit — Tenants / Condo */
-  contents_amount: number | null;
-  deductible: number | null;
-  liability_amount: number | null;
-  // Dwelling facts (Option A — coverage-focused subset)
-  year_built: number | null;
-  structure_type: string | null;
-  construction: string | null;
-  total_living_area_sqft: number | null;
-  num_storeys: number | null;
-  num_full_baths: number | null;
-  num_half_baths: number | null;
-  // Security
-  burglar_alarm: string | null;
-  fire_alarm: string | null;
-  dead_bolt_locks: boolean;
-  sump_pump: boolean;
-  backflow_valve: string | null;
-  // Extended water coverages (requested values from page 3)
-  sewer_backup_amount: number | null;
-  sewer_backup_deductible: number | null;
-  overland_water_amount: number | null;
-  overland_water_deductible: number | null;
-  ground_water_amount: number | null;
-  ground_water_deductible: number | null;
-  above_ground_water_amount: number | null;
-  above_ground_water_deductible: number | null;
-  claim_free_protection: boolean;
-  // Carrier quote breakdown (actual quoted values from pages 5–6)
-  quoted_carrier: string | null;
-  quoted_annual_premium: number | null;
-  quoted_tax_amount: number | null; // float — e.g. 164.64
-  quoted_total_premium: number | null; // float — e.g. 2222.64
-  quoted_coverages: HomeCoverageLineItem[];
-}
-
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 export const autoCoverageApi = {
@@ -414,29 +345,5 @@ export const commercialCoverageApi = {
   },
   save(policyId: number | string, data: Partial<CommercialCoverage>) {
     return api.post<CommercialCoverage>(`/policies/${policyId}/commercial-coverage`, data);
-  },
-};
-
-export const homeCoverageApi = {
-  getByPolicy(policyId: number | string) {
-    return api.get<{ policy_id: number; coverage_data: HomePolicy | null }>(
-      `/policies/${policyId}/home-coverage`,
-    );
-  },
-  save(policyId: number | string, coverageData: Partial<HomePolicy>) {
-    return api.post<{ success: boolean; policy_id: number; coverage_data: HomePolicy }>(
-      `/policies/${policyId}/home-coverage`,
-      { coverage_data: coverageData },
-    );
-  },
-  /** Upload an Applied Systems home coverage PDF and extract structured data. */
-  extractFromPdf(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    return api.post<{ success: boolean; data: HomePolicy; message: string }>(
-      "/home-coverage/extract-pdf",
-      form,
-      { headers: { "Content-Type": "multipart/form-data" } },
-    );
   },
 };

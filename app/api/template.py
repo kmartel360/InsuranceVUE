@@ -114,14 +114,10 @@ def list_templates():
                 success=True
             ).order_by(DocumentGenerationLog.generated_at.desc()).first()
             
-            # Parse field mappings to count fields
-            try:
-                mappings = json.loads(template.field_mappings)
-                field_count = len(mappings.get('database_fields', []))
-                extracted_vars = mappings.get('extracted_variables', [])
-            except:
-                field_count = 0
-                extracted_vars = []
+            # Count fields from the native field_mappings dict
+            mappings = template.field_mappings or {}
+            field_count = len(mappings.get('database_fields', []))
+            extracted_vars = mappings.get('extracted_variables', [])
             
             templates.append({
                 'id': template.id,
@@ -139,6 +135,7 @@ def list_templates():
                 'show_certificate_holder': template.show_certificate_holder,
                 'show_named_insured': template.show_named_insured,
                 'template_type': getattr(template, 'template_type', 'docx'),
+                'template_purpose': template.template_purpose,
                 'version': template.version,
                 'field_count': field_count,
                 'extracted_variables': extracted_vars,
@@ -213,6 +210,7 @@ def upload_template():
             'show_coverages': request.form.get('show_coverages', 'false').lower() == 'true',
             'show_certificate_holder': request.form.get('show_certificate_holder', 'false').lower() == 'true',
             'show_named_insured': request.form.get('show_named_insured', 'false').lower() == 'true',
+            'template_purpose': request.form.get('template_purpose') or None,
             'uploaded_by': g.current_user.email if hasattr(g, 'current_user') else None
         }
         
@@ -232,13 +230,8 @@ def upload_template():
         
         current_app.logger.info(f"Template saved successfully: ID={template.id}")
         
-        # Parse extracted variables
-        try:
-            mappings = json.loads(template.field_mappings)
-            extracted_vars = mappings.get('extracted_variables', [])
-        except Exception as e:
-            current_app.logger.warning(f"Failed to parse field mappings: {e}")
-            extracted_vars = []
+        # Extracted variables are stored natively — no parsing needed
+        extracted_vars = (template.field_mappings or {}).get('extracted_variables', [])
         
         response_data = {
             'message': 'Template uploaded successfully',
@@ -298,13 +291,8 @@ def get_template(template_id):
         if not template:
             return jsonify({'error': 'Template not found'}), 404
         
-        # Parse field mappings
-        try:
-            field_mappings = json.loads(template.field_mappings)
-            custom_fields = json.loads(template.custom_fields) if template.custom_fields else {"fields": []}
-        except:
-            field_mappings = {"database_fields": [], "extracted_variables": []}
-            custom_fields = {"fields": []}
+        # Field mappings are stored natively — no parsing needed
+        field_mappings = template.field_mappings or {"database_fields": [], "custom_fields": [], "extracted_variables": []}
         
         return jsonify({
             'id': template.id,
@@ -317,7 +305,6 @@ def get_template(template_id):
             'uploaded_at': template.uploaded_at.isoformat() if template.uploaded_at else None,
             'uploaded_by': template.uploaded_by,
             'field_mappings': field_mappings,
-            'custom_fields': custom_fields,
             'is_active': template.is_active,
             'requires_policy': template.requires_policy,
             'policy_type': template.policy_type,
@@ -326,6 +313,7 @@ def get_template(template_id):
             'show_certificate_holder': template.show_certificate_holder,
             'show_named_insured': template.show_named_insured,
             'template_type': getattr(template, 'template_type', 'docx'),
+            'template_purpose': template.template_purpose,
             'version': template.version,
             'created_at': template.created_at.isoformat() if template.created_at else None,
             'updated_at': template.updated_at.isoformat() if template.updated_at else None,
@@ -379,6 +367,8 @@ def update_template(template_id):
                 setattr(template, field, data[field])
         if 'policy_type' in data:
             template.policy_type = data['policy_type'] or None
+        if 'template_purpose' in data:
+            template.template_purpose = data['template_purpose'] or None
 
         template.version += 1
         db.session.commit()
@@ -392,6 +382,7 @@ def update_template(template_id):
                 'category': template.category,
                 'is_active': template.is_active,
                 'requires_policy': template.requires_policy,
+                'template_purpose': template.template_purpose,
                 'version': template.version,
             }
         }), 200
@@ -473,18 +464,16 @@ def update_field_mappings(template_id):
                     return jsonify({'error': error}), 400
 
         try:
-            existing_mappings = json.loads(template.field_mappings)
+            existing_mappings = template.field_mappings or {}
             extracted_vars = existing_mappings.get('extracted_variables', [])
         except Exception:
             extracted_vars = []
 
-        template.field_mappings = json.dumps({
+        template.field_mappings = {
             'database_fields': data['database_fields'],
             'custom_fields':   data['custom_fields'],
             'extracted_variables': extracted_vars,
-        })
-        if data['custom_fields']:
-            template.custom_fields = json.dumps({'fields': data['custom_fields']})
+        }
         template.version += 1
 
         db.session.commit()

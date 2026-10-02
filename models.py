@@ -1367,28 +1367,6 @@ class PolicyDriver(db.Model):
         return f"<PolicyDriver policy={self.policy_id} member={self.member_id} role={self.role}>"
 
 
-# Auto coverage information tied to a specific Policy
-class HomeCoverage(db.Model):
-    """Stores home / tenants / condo coverage data for a policy (JSON blob)."""
-    __tablename__ = "home_coverage"
-
-    id = db.Column(db.Integer, primary_key=True)
-    policy_id = db.Column(
-        db.Integer,
-        db.ForeignKey("policy.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
-        index=True,
-    )
-
-    # All coverage fields stored as a single JSON document (HomePolicy shape)
-    coverage_data = db.Column(db.JSON, nullable=True)
-
-    created_at = db.Column(db.Date, default=date.today)
-    updated_at = db.Column(db.Date, default=date.today, onupdate=date.today)
-
-    policy = db.relationship("Policy", backref=db.backref("home_coverage", uselist=False, cascade="all, delete-orphan"))
-
 
 class AutoCoverage(db.Model):
     __tablename__ = "auto_coverage"
@@ -1983,9 +1961,15 @@ class DocumentTemplate(db.Model):
     # Template type: 'docx' (Word/Jinja2) or 'pdf_form' (AcroForm PDF filled via pdftk)
     template_type = db.Column(db.String(20), nullable=False, default='docx', server_default='docx')
 
-    # Configuration (JSON stored as text)
-    field_mappings = db.Column(db.Text, nullable=False)  # JSON
-    custom_fields = db.Column(db.Text)  # JSON
+    # Configuration — single source of truth for database_fields, custom_fields,
+    # and extracted_variables. Native JSON (not a hand-encoded Text column).
+    field_mappings = db.Column(db.JSON, nullable=False, default=dict)
+
+    # Explicit hook for code that needs to find "the" template for a specific
+    # system purpose (e.g. the shared change-letter template) instead of
+    # string-matching against the free-text `category` field.
+    # NULL = plain client document template, no special behavior.
+    template_purpose = db.Column(db.String(50), nullable=True, index=True)
     
     # Settings
     is_active = db.Column(db.Boolean, default=True, nullable=False, index=True)
@@ -2035,31 +2019,6 @@ class CommAppSignOff(db.Model):
 
     def __repr__(self):
         return f"<CommAppSignOff {self.name}>"
-
-
-# ─── Doc Wizard (independent system) ─────────────────────────────────────────
-
-class DocWizardTemplate(db.Model):
-    """Self-contained document template with a user-defined wizard for collecting fill-in data."""
-    __tablename__ = "doc_wizard_templates"
-
-    id               = db.Column(db.Integer, primary_key=True)
-    name             = db.Column(db.String(200), nullable=False, unique=True)
-    description      = db.Column(db.Text)
-    original_filename = db.Column(db.String(255), nullable=False)
-    stored_path      = db.Column(db.Text, nullable=False)
-    file_size        = db.Column(db.Integer)
-    # List of {{placeholder}} keys extracted from the docx
-    placeholders     = db.Column(db.JSON, default=list)
-    # { steps: [{ title, fields: [{ key, label, type, required, options, placeholder, helper }] }] }
-    wizard_config    = db.Column(db.JSON, default=dict)
-    is_active        = db.Column(db.Boolean, default=True, nullable=False)
-    uploaded_by      = db.Column(db.String(128))
-    created_at       = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at       = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-
-    def __repr__(self):
-        return f"<DocWizardTemplate {self.name}>"
 
 
 class DocumentGenerationLog(db.Model):
@@ -3347,9 +3306,6 @@ class PolicyTransaction(db.Model):
     # confirmed = premium + statement received, commissions allocated
     # paid      = agent commission paid out
 
-    # Structural change link (set when this transaction was triggered by an asset change)
-    policy_change_log_id    = db.Column(db.Integer, db.ForeignKey('policy_change_logs.id', ondelete='SET NULL'), nullable=True, index=True)
-
     # Agreement and context
     line_of_business_id     = db.Column(db.Integer, db.ForeignKey('policy_type.id'), nullable=True)
     insurance_company_id    = db.Column(db.Integer, db.ForeignKey('insurance_company.id'), nullable=True)
@@ -3365,7 +3321,6 @@ class PolicyTransaction(db.Model):
 
     # Relationships
     policy                  = db.relationship('Policy', backref=sa_backref('transactions', passive_deletes=True), foreign_keys=[policy_id])
-    policy_change_log_rel   = db.relationship('PolicyChangeLog', foreign_keys=[policy_change_log_id], backref='transactions')
     line_of_business_rel    = db.relationship('LineOfBusiness', foreign_keys=[line_of_business_id])
     insurance_company_rel   = db.relationship('InsuranceCompany', foreign_keys=[insurance_company_id])
     commission_agreement_rel = db.relationship('CommissionCompanyAgreement', foreign_keys=[commission_agreement_id])
@@ -3419,58 +3374,6 @@ class CommissionAllocation(db.Model):
 
     def __repr__(self):
         return f'<CommissionAllocation {self.recipient_type} {self.amount} tx={self.transaction_id}>'
-
-
-class PolicyChangeLog(db.Model):
-    """
-    Structural layer: records what changed on a policy (assets, coverage, drivers).
-    Decoupled from the financial ledger — a change log can exist with no transaction
-    (pending premium) or be linked to a PolicyTransaction once premium is confirmed.
-
-    Document generation: generate a change request letter via PolicyChangeDocumentService
-    (mirrors AutoChangeDocumentService) and link the result to change_document_id.
-    The template engine resolves {{change_effective_date}}, {{vehicles_added}},
-    {{drivers_removed}}, etc. from the changes JSON.
-    """
-    __tablename__ = 'policy_change_logs'
-
-    id                          = db.Column(db.Integer, primary_key=True)
-    policy_id                   = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
-    effective_date              = db.Column(db.Date, nullable=False)
-
-    # What type(s) of changes: ["vehicle_added", "driver_removed", "coverage_change", ...]
-    change_types                = db.Column(db.JSON, nullable=True)
-
-    # Structured diff of what changed: [{action, type, data}, ...]
-    changes                     = db.Column(db.JSON, nullable=True)
-    # Example:
-    # [
-    #   {"action": "added",   "type": "vehicle",  "data": {"vin": "...", "make": "Honda", "year": 2023, "lienholder": "TD Bank"}},
-    #   {"action": "removed", "type": "driver",   "data": {"license": "...", "name": "John Smith"}},
-    #   {"action": "added",   "type": "coverage", "data": {"coverage_type": "collision", "deductible": 500}}
-    # ]
-
-    # Full policy asset snapshot AFTER this change (for document generation + audit)
-    after_state                 = db.Column(db.JSON, nullable=True)
-
-    # Financial reconciliation
-    awaiting_premium_confirmation = db.Column(db.Boolean, nullable=False, default=False)
-    # True = changes recorded but insurer hasn't confirmed the premium delta yet
-
-    # Generated change document (letter/PDF showing what changed)
-    change_document_id          = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
-
-    requested_by                = db.Column(db.String(255), nullable=True)
-    notes                       = db.Column(db.Text, nullable=True)
-    created_at                  = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    updated_at                  = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-    policy                      = db.relationship('Policy', backref=sa_backref('change_logs', passive_deletes=True), foreign_keys=[policy_id])
-    change_document_rel         = db.relationship('Document', foreign_keys=[change_document_id])
-
-    def __repr__(self):
-        pending = ' [PENDING]' if self.awaiting_premium_confirmation else ''
-        return f'<PolicyChangeLog policy={self.policy_id} {self.effective_date}{pending}>'
 
 
 # =============================================================================
@@ -3544,6 +3447,36 @@ class HomePolicyDetail(db.Model):
 
     def __repr__(self):
         return f'<HomePolicyDetail {self.policy_type} policy={self.policy_id}>'
+
+
+class HomePolicyChangeLog(db.Model):
+    """
+    Tracked change to a HomePolicyDetail row: full before/after snapshot + diff summary.
+    HomePolicyDetail is a single flat row per policy (no child-row collections like Auto),
+    so there's nothing to supersede — undo just re-applies before_state onto the row.
+    """
+    __tablename__ = 'home_policy_change_log'
+
+    id                      = db.Column(db.Integer, primary_key=True)
+    policy_id               = db.Column(db.Integer, db.ForeignKey('policy.id', ondelete='CASCADE'), nullable=False, index=True)
+    effective_date          = db.Column(db.Date, nullable=False)
+    before_state            = db.Column(db.JSON)  # full HomePolicyDetail snapshot before
+    after_state             = db.Column(db.JSON)  # full HomePolicyDetail snapshot after
+    change_summary          = db.Column(db.JSON)  # [{"field": "...", "before": "...", "after": "..."}]
+    notes                   = db.Column(db.Text)
+    requested_by            = db.Column(db.String(255))
+    # financial fields — nullable, filled at change time or updated later
+    premium_change          = db.Column(db.Numeric(10, 2), nullable=True)
+    premium_type            = db.Column(db.String(20), nullable=True)  # endorsement|discount|surcharge|correction|renewal|new_business
+    premium_notes           = db.Column(db.Text, nullable=True)
+    change_document_id      = db.Column(db.Integer, db.ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
+    linked_policy_event_id  = db.Column(db.Integer, db.ForeignKey('policy_event.id', ondelete='SET NULL'), nullable=True)
+    created_at              = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    policy                  = db.relationship('Policy', backref=sa_backref('home_policy_change_logs', passive_deletes=True))
+
+    def __repr__(self):
+        return f'<HomePolicyChangeLog policy={self.policy_id} {self.effective_date}>'
 
 
 # ---------------------------------------------------------------------------

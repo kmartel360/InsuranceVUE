@@ -15,7 +15,7 @@ from app.extensions import db
 from models import (
     Client, Policy, AdditionalInterest, InsuranceCompany,
     CommercialCoverage, LineOfBusiness, User,
-    AutoCoverage, HomeCoverage, AccountMember, AccountMemberLink,
+    AutoCoverage, HomePolicyDetail, AccountMember, AccountMemberLink,
     AutoPolicy, AutoVehicle,
 )
 
@@ -159,7 +159,9 @@ class FieldResolver:
         'commercial_coverage': CommercialCoverage,
         'policy_type': LineOfBusiness,
         'user': User,
-        'home_coverage': HomeCoverage,
+        # Bridges directly to the relational Home module (HomeCoverage, the
+        # legacy JSON-blob predecessor, has been removed).
+        'home_coverage': HomePolicyDetail,
         'auto_coverage': AutoCoverage,
         # Vehicle slot pseudo-tables (auto_vehicle_1 … auto_vehicle_8)
         **{f'auto_vehicle_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
@@ -167,174 +169,8 @@ class FieldResolver:
         **{f'auto_vehicle_selected_{n}': AutoCoverage for n in range(1, _MAX_VEHICLES + 1)},
     }
 
-    # NOTE: JSON field lists have moved to field_catalog.json — edit that file
-    # to add/remove fields without touching Python code.
-    #
-    # Legacy class references kept as properties for backwards compatibility.
-
-    @classmethod
-    def _catalog_fields(cls, key: str) -> List[Dict[str, str]]:
-        return _load_catalog().get(key, [])
-
-    # ── Shim kept so any code that referenced these directly still works ──
-    @classmethod
-    def _commercial_coverage_fields(cls) -> List[Dict[str, str]]:
-        return cls._catalog_fields('commercial_coverage')
-
-    # ─────────────────────────────────────────────────────────────────────
-    # TEMPORARY: keep old attribute name for validate_mapping compat
-    COMMERCIAL_COVERAGE_FIELDS = [  # will be overwritten at class-load time
-        # ── Top-level ──────────────────────────────────────────────────
-        {'name': 'description_of_operations', 'label': 'Description of Operations', 'type': 'String'},
-
-        # ── Liability ──────────────────────────────────────────────────
-        {'name': 'liability_data.general_aggregate',                          'label': 'Liability — General Aggregate',                           'type': 'String'},
-        {'name': 'liability_data.each_occurrence',                            'label': 'Liability — Each Occurrence',                             'type': 'String'},
-        {'name': 'liability_data.products_and_completed_operations_aggregate','label': 'Liability — Products & Completed Ops Aggregate',          'type': 'String'},
-        {'name': 'liability_data.personal_and_advertising_injury_liability',  'label': 'Liability — Personal & Advertising Injury',               'type': 'String'},
-        {'name': 'liability_data.medical_payments',                           'label': 'Liability — Medical Payments',                            'type': 'String'},
-        {'name': 'liability_data.tenants_legal_liability',                    'label': 'Liability — Tenants Legal Liability',                     'type': 'String'},
-        {'name': 'liability_data.non_owned_automobiles',                      'label': 'Liability — Non-Owned Automobiles',                       'type': 'String'},
-        {'name': 'liability_data.hired_automobiles',                          'label': 'Liability — Hired Automobiles',                           'type': 'String'},
-        {'name': 'liability_data.pollution_liability',                        'label': 'Liability — Pollution Liability Extension',               'type': 'String'},
-
-        # ── Liability deductibles ──────────────────────────────────────
-        {'name': 'additional_coverages.deductibles.each_occurrence_deductible',                               'label': 'Deductible — Each Occurrence',                                    'type': 'String'},
-        {'name': 'additional_coverages.deductibles.products_and_completed_operations_aggregate_deductible',   'label': 'Deductible — Products & Completed Ops',                          'type': 'String'},
-        {'name': 'additional_coverages.deductibles.personal_and_advertising_injury_liability_deductible',     'label': 'Deductible — Personal & Advertising Injury',                     'type': 'String'},
-        {'name': 'additional_coverages.deductibles.tenants_legal_liability_deductible',                       'label': 'Deductible — Tenants Legal Liability',                           'type': 'String'},
-        {'name': 'additional_coverages.deductibles.non_owned_automobiles_deductible',                         'label': 'Deductible — Non-Owned Automobiles',                             'type': 'String'},
-        {'name': 'additional_coverages.deductibles.hired_automobiles_deductible',                             'label': 'Deductible — Hired Automobiles',                                 'type': 'String'},
-        {'name': 'additional_coverages.deductibles.pollution_liability_deductible',                           'label': 'Deductible — Pollution Liability Extension',                     'type': 'String'},
-
-        # ── Liability checkboxes ───────────────────────────────────────
-        {'name': 'additional_coverages.checkboxes.chk_claims_made',                               'label': 'Checkbox — Claims Made',                                         'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_occurrence',                                'label': 'Checkbox — Occurrence',                                          'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_products_and_completed_operations_aggregate','label': 'Checkbox — Products & Completed Ops Aggregate',                 'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_personal_and_advertising_injury_liability', 'label': 'Checkbox — Personal & Advertising Injury',                      'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_medical_payments',                          'label': 'Checkbox — Medical Payments',                                   'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_tenants_legal_liability',                   'label': 'Checkbox — Tenants Legal Liability',                            'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_non_owned_automobiles',                     'label': 'Checkbox — Non-Owned Automobiles',                              'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_hired_automobiles',                         'label': 'Checkbox — Hired Automobiles',                                  'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_employers_liability',                       'label': 'Checkbox — Employers\' Liability',                              'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_cross_liability',                           'label': 'Checkbox — Cross Liability',                                    'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_waiver_of_subrogation',                     'label': 'Checkbox — Waiver of Subrogation',                              'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_productions_and_completed_operations',      'label': 'Checkbox — Productions & Completed Operations',                 'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_excess_liability',                          'label': 'Checkbox — Excess Liability',                                   'type': 'Boolean'},
-        {'name': 'additional_coverages.checkboxes.chk_pollution_liability',                       'label': 'Checkbox — Pollution Liability Extension',                      'type': 'Boolean'},
-
-        # ── Excess liability ───────────────────────────────────────────
-        {'name': 'additional_coverages.excess_liability.amount',            'label': 'Excess Liability — Amount',             'type': 'String'},
-        {'name': 'additional_coverages.excess_liability.policy_number',     'label': 'Excess Liability — Policy Number',      'type': 'String'},
-        {'name': 'additional_coverages.excess_liability.insurance_company', 'label': 'Excess Liability — Insurance Company',  'type': 'String'},
-        {'name': 'additional_coverages.excess_liability.start_date',        'label': 'Excess Liability — Effective Date',     'type': 'String'},
-        {'name': 'additional_coverages.excess_liability.end_date',          'label': 'Excess Liability — Expiry Date',        'type': 'String'},
-
-        # ── Automobile liability ───────────────────────────────────────
-        {'name': 'automobile_liability_data.chk_described_automobiles',  'label': 'Auto Liability — Checkbox: Described Automobiles',   'type': 'Boolean'},
-        {'name': 'automobile_liability_data.chk_all_owned_automobiles',  'label': 'Auto Liability — Checkbox: All Owned Automobiles',   'type': 'Boolean'},
-        {'name': 'automobile_liability_data.chk_leased_automobiles',     'label': 'Auto Liability — Checkbox: Leased Automobiles',      'type': 'Boolean'},
-        {'name': 'automobile_liability_data.insurance_company',          'label': 'Auto Liability — Insurance Company',                 'type': 'String'},
-        {'name': 'automobile_liability_data.policy_number',              'label': 'Auto Liability — Policy Number',                    'type': 'String'},
-        {'name': 'automobile_liability_data.effective_date',             'label': 'Auto Liability — Effective Date',                   'type': 'String'},
-        {'name': 'automobile_liability_data.expiry_date',                'label': 'Auto Liability — Expiry Date',                      'type': 'String'},
-        {'name': 'automobile_liability_data.bi_pd_deductible',           'label': 'Auto Liability — BI & PD Deductible',               'type': 'String'},
-        {'name': 'automobile_liability_data.bi_pd_limit',                'label': 'Auto Liability — BI & PD Limit',                    'type': 'String'},
-
-        # ── Property ───────────────────────────────────────────────────
-        {'name': 'property_data.building_limit',            'label': 'Property — Building Limit',                'type': 'String'},
-        {'name': 'property_data.building_deductible',       'label': 'Property — Building Deductible',           'type': 'String'},
-        {'name': 'property_data.business_personal_property','label': 'Property — Business Personal Property',    'type': 'String'},
-        {'name': 'property_data.bpp_deductible',            'label': 'Property — BPP Deductible',                'type': 'String'},
-    ]
-
-    # ── Home Coverage fields (see field_catalog.json) ──────────────────────
-    HOME_COVERAGE_FIELDS = [  # kept for validate_mapping; populated at class-load time
-        {'name': 'policy_type',                    'label': 'Policy Type (Homeowners/Tenants/Condo)',  'type': 'String'},
-        {'name': 'location',                       'label': 'Risk Address / Location',                'type': 'String'},
-        {'name': 'insured_name',                   'label': 'Named Insured',                          'type': 'String'},
-        {'name': 'insured_dob',                    'label': 'Insured — Date of Birth',                'type': 'String'},
-        {'name': 'insured_gender',                 'label': 'Insured — Gender',                       'type': 'String'},
-        {'name': 'insured_occupation',             'label': 'Insured — Occupation',                   'type': 'String'},
-        {'name': 'insured_retired',                'label': 'Insured — Retired (Yes/No)',              'type': 'Boolean'},
-        {'name': 'co_insured_name',                'label': 'Co-Insured Name',                        'type': 'String'},
-        {'name': 'co_insured_dob',                 'label': 'Co-Insured — Date of Birth',             'type': 'String'},
-        {'name': 'co_insured_gender',              'label': 'Co-Insured — Gender',                    'type': 'String'},
-        {'name': 'current_property_insurer',       'label': 'Current Property Insurer',               'type': 'String'},
-        {'name': 'property_insured_since',         'label': 'Property Insured Since',                 'type': 'String'},
-        # Coverage
-        {'name': 'coverage_type',                  'label': 'Coverage Type',                          'type': 'String'},
-        {'name': 'dwelling_amount',                'label': 'Dwelling Amount',                        'type': 'Numeric'},
-        {'name': 'contents_amount',                'label': 'Contents Amount',                        'type': 'Numeric'},
-        {'name': 'deductible',                     'label': 'Deductible',                             'type': 'Numeric'},
-        {'name': 'liability_amount',               'label': 'Liability',                              'type': 'Numeric'},
-        {'name': 'single_limit',                   'label': 'Single Limit (Yes/No)',                  'type': 'Boolean'},
-        {'name': 'rccc_included',                  'label': 'RCCC Included (Yes/No)',                 'type': 'Boolean'},
-        {'name': 'claim_free_protection',          'label': 'Claim Free Protection (Yes/No)',         'type': 'Boolean'},
-        # Dwelling
-        {'name': 'year_built',                     'label': 'Year Built',                             'type': 'Numeric'},
-        {'name': 'structure_type',                 'label': 'Structure Type',                         'type': 'String'},
-        {'name': 'construction',                   'label': 'Construction',                           'type': 'String'},
-        {'name': 'total_living_area_sqft',         'label': 'Total Living Area (sq ft)',              'type': 'Numeric'},
-        {'name': 'num_storeys',                    'label': 'Number of Storeys',                      'type': 'Numeric'},
-        {'name': 'num_full_baths',                 'label': 'Full Baths',                             'type': 'Numeric'},
-        {'name': 'num_half_baths',                 'label': 'Half Baths',                             'type': 'Numeric'},
-        # Security
-        {'name': 'burglar_alarm',                  'label': 'Burglar Alarm',                          'type': 'String'},
-        {'name': 'fire_alarm',                     'label': 'Fire Alarm',                             'type': 'String'},
-        {'name': 'dead_bolt_locks',                'label': 'Dead Bolt Locks (Yes/No)',               'type': 'Boolean'},
-        {'name': 'sump_pump',                      'label': 'Sump Pump (Yes/No)',                     'type': 'Boolean'},
-        {'name': 'backflow_valve',                 'label': 'Backflow Valve',                         'type': 'String'},
-        # Water coverages
-        {'name': 'sewer_backup_amount',            'label': 'Sewer Backup — Amount',                 'type': 'Numeric'},
-        {'name': 'sewer_backup_deductible',        'label': 'Sewer Backup — Deductible',             'type': 'Numeric'},
-        {'name': 'overland_water_amount',          'label': 'Overland Water — Amount',               'type': 'Numeric'},
-        {'name': 'overland_water_deductible',      'label': 'Overland Water — Deductible',           'type': 'Numeric'},
-        {'name': 'ground_water_amount',            'label': 'Ground Water — Amount',                 'type': 'Numeric'},
-        {'name': 'ground_water_deductible',        'label': 'Ground Water — Deductible',             'type': 'Numeric'},
-        {'name': 'above_ground_water_amount',      'label': 'Above-Ground Water — Amount',           'type': 'Numeric'},
-        {'name': 'above_ground_water_deductible',  'label': 'Above-Ground Water — Deductible',       'type': 'Numeric'},
-        # Carrier quote
-        {'name': 'quoted_carrier',                 'label': 'Quoted Carrier',                        'type': 'String'},
-        {'name': 'quoted_annual_premium',          'label': 'Quoted Annual Premium',                 'type': 'Numeric'},
-        {'name': 'quoted_tax_amount',              'label': 'Quoted Tax',                            'type': 'Numeric'},
-        {'name': 'quoted_total_premium',           'label': 'Quoted Total Premium',                  'type': 'Numeric'},
-    ]
-
-    # ── Auto Vehicle fields (see field_catalog.json) ──────────────────────────
-    AUTO_VEHICLE_FIELDS = [  # kept for validate_mapping; populated at class-load time
-        {'name': 'year',                              'label': 'Vehicle — Year',                          'type': 'Numeric'},
-        {'name': 'make',                              'label': 'Vehicle — Make',                          'type': 'String'},
-        {'name': 'model',                             'label': 'Vehicle — Model',                         'type': 'String'},
-        {'name': 'vin',                               'label': 'Vehicle — VIN',                           'type': 'String'},
-        {'name': 'year_make_model',                   'label': 'Vehicle — Year Make Model',               'type': 'String'},
-        {'name': 'ownership',                         'label': 'Vehicle — Ownership',                     'type': 'String'},
-        {'name': 'purchase_date',                     'label': 'Vehicle — Purchase Date',                 'type': 'String'},
-        {'name': 'purchase_condition',                'label': 'Vehicle — Purchase Condition',            'type': 'String'},
-        {'name': 'km_at_purchase',                    'label': 'Vehicle — KM at Purchase',                'type': 'Numeric'},
-        {'name': 'lienholder_name',                   'label': 'Vehicle — Lienholder Name',               'type': 'String'},
-        {'name': 'lienholder_address1',               'label': 'Vehicle — Lienholder Address',            'type': 'String'},
-        {'name': 'lienholder_city',                   'label': 'Vehicle — Lienholder City',               'type': 'String'},
-        {'name': 'lienholder_province',               'label': 'Vehicle — Lienholder Province',           'type': 'String'},
-        {'name': 'lienholder_postal_code',            'label': 'Vehicle — Lienholder Postal Code',        'type': 'String'},
-        # Coverages
-        {'name': 'liability_limit',                   'label': 'Vehicle — Liability Limit',               'type': 'Numeric'},
-        {'name': 'dcpd_deductible',                   'label': 'Vehicle — DCPD Deductible',               'type': 'String'},
-        {'name': 'collision_all_perils_type',         'label': 'Vehicle — Collision/All Perils Type',     'type': 'String'},
-        {'name': 'collision_all_perils_deductible',   'label': 'Vehicle — Collision Deductible',          'type': 'Numeric'},
-        {'name': 'comp_specified_type',               'label': 'Vehicle — Comp/Specified Type',           'type': 'String'},
-        {'name': 'comp_specified_deductible',         'label': 'Vehicle — Comp Deductible',               'type': 'Numeric'},
-        # Endorsements
-        {'name': 'opcf_5a',                           'label': 'Vehicle — OPCF 5a',                       'type': 'Boolean'},
-        {'name': 'opcf_20',                           'label': 'Vehicle — OPCF 20',                       'type': 'Boolean'},
-        {'name': 'opcf_20_limit',                     'label': 'Vehicle — OPCF 20 Limit',                 'type': 'Numeric'},
-        {'name': 'opcf_23a',                          'label': 'Vehicle — OPCF 23a',                      'type': 'Boolean'},
-        {'name': 'opcf_43',                           'label': 'Vehicle — OPCF 43',                       'type': 'Boolean'},
-        {'name': 'opcf_43_months',                    'label': 'Vehicle — OPCF 43 Months',                'type': 'Numeric'},
-        {'name': 'opcf_44',                           'label': 'Vehicle — OPCF 44',                       'type': 'Boolean'},
-        {'name': 'accident_waiver',                   'label': 'Vehicle — Accident Waiver',               'type': 'Boolean'},
-        {'name': 'minor_conviction_protection',       'label': 'Vehicle — Minor Conviction Protection',   'type': 'Boolean'},
-    ]
+    # NOTE: JSON field lists live in field_catalog.json — edit that file to
+    # add/remove fields without touching Python code.
 
     @staticmethod
     def resolve(table_name: str, 
@@ -522,11 +358,10 @@ class FieldResolver:
         elif table_name == 'home_coverage':
             if not policy_id:
                 raise ValueError("policy_id required to resolve home_coverage fields")
-            hc = HomeCoverage.query.filter_by(policy_id=policy_id).first()
-            if not hc or not hc.coverage_data:
+            hc = HomePolicyDetail.query.filter_by(policy_id=policy_id).first()
+            if not hc:
                 return ""
-            # Resolve directly from the coverage_data JSON dict
-            return FieldResolver._resolve_from_dict(hc.coverage_data, field_path)
+            return FieldResolver._get_nested_value(hc, field_path)
 
         elif table_name == 'auto_coverage':
             if not policy_id:
@@ -958,13 +793,10 @@ class FieldResolver:
         if table_name == 'commercial_coverage':
             return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('commercial_coverage', [])]
 
-        if table_name == 'home_coverage':
-            return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('home_coverage', [])]
-
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             return [{**f, 'nullable': True, 'is_json': True} for f in catalog.get('auto_vehicle', [])]
 
-        # ORM-backed tables — introspect columns, filter noise
+        # ORM-backed tables (including home_coverage -> HomePolicyDetail) — introspect columns, filter noise
         model = FieldResolver.TABLE_MODEL_MAP[table_name]
         mapper = class_mapper(model)
 
@@ -1013,12 +845,6 @@ class FieldResolver:
         catalog = _load_catalog()
 
         # JSON-backed tables: validate against the catalog
-        if table_name == 'home_coverage':
-            known = {f['name'] for f in catalog.get('home_coverage', [])}
-            if field_path not in known:
-                return False, f"Field '{field_path}' not found for home_coverage"
-            return True, None
-
         if table_name.startswith('auto_vehicle_selected_') or table_name.startswith('auto_vehicle_'):
             known = {f['name'] for f in catalog.get('auto_vehicle', [])}
             if field_path not in known:
